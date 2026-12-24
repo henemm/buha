@@ -1119,3 +1119,24 @@ def test_8_ac8_gleiche_gegenkonto_teile_nicht_geaendert(tmp_path):
     erg = _uebergib(k, "2026-4", SPAETER)
     assert erg.lauf == 2
     assert "Nach früherer Übergabe geändert" not in _anleitung(erg.ordner)
+
+
+
+# ==== #9: erkannter Barbeleg im Quartalspaket (docs/specs/fast/barbeleg-erkennen.md, AC-7) ============================
+
+def test_bar_9_ac7_erkannter_barbeleg_bucht_gegen_verrechnungskonto(tmp_path):
+    """AC-7: GIVEN ein erkannter Barbeleg (Aufwand 6805, 3,50 €) und `verrechnungskonto = 1350` WHEN das Quartalspaket
+    entsteht THEN steht im Stapel Soll 6805 an 1350 statt an den Kreditor (Buchung wie bei „privat bezahlt“)."""
+    from conftest import belegarten
+    from test_cli import KAFFEEHAUS_9, _bestand_9, _vorschlag_2
+
+    cfg = _bestand_9(tmp_path, {"bar.pdf": (KAFFEEHAUS_9, "07", "ERF-901", True)}, config=UEBERGABE_CONFIG)
+    assert main(cfg + ["kontieren"]) == 0  # erkennt den Barbeleg
+    sha = _vorschlag_2(tmp_path, "ERF-901")[0]
+    _entscheide(tmp_path, sha, 70050, 6805, "402")  # damit er sicher ins Paket kommt
+    belegarten(tmp_path / "bewegungen.sqlite", {sha: "rechnung"})
+    k = config.lade(tmp_path / "config.toml")
+    k.datev.verrechnungskonto = 1350
+    erg = _uebergib(k, "2026-2", JETZT)
+    stapel = _stapel(erg.ordner, "EXTF_Buchungsstapel_20260401_20260630.csv")
+    assert [(z[0], z[1], z[6], z[7], z[8]) for z in stapel] == [("3,50", "S", "6805", "1350", "402")]

@@ -1,0 +1,75 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /Users/hem/Developer/buha/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 60 items / 23 deselected / 37 selected
+
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Caf\xe9 Erfunden, 3,50 \u20ac, 7 %, Bar bezahlt] PASSED [  2%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Bar] PASSED [  5%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsweise: Barzahlung] PASSED [  8%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Betrag bar erhalten] PASSED [ 10%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBezahlt in bar] PASSED [ 13%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nbezahlt per Bar] PASSED [ 16%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBar beglichen] PASSED [ 18%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsmethode: Bar] PASSED [ 21%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsform: Barzahlung] PASSED [ 24%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlung: Bar] PASSED    [ 27%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBarzahlung\nVielen Dank f\xfcr Ihren Besuch] PASSED [ 29%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[BAR BEZAHLT] PASSED     [ 32%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Bar\r\n] FAILED [ 35%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Barzahlung\r\n] FAILED [ 37%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Total 5\r\nBarzahlung\r\n] FAILED [ 40%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Bar\r] FAILED [ 43%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlart: Bar] FAILED    [ 45%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Barcode 4006381333931] PASSED [ 48%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[\xdcberweisung oder Barzahlung m\xf6glich] PASSED [ 51%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Barzahlung nicht m\xf6glich] PASSED [ 54%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[bargeldlos] PASSED [ 56%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Lieferant AG\nMuster GmbH, Musterweg 1, 12345 Musterstadt\nRechnungsnummer: 4711\nSumme 119,00 \u20ac] PASSED [ 59%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Ansprechpartnerin Barbara Erfunden\nSumme 3,50 \u20ac] PASSED [ 62%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nZahlung bargeldlos per Karte] PASSED [ 64%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht bar] PASSED [ 67%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[] PASSED           [ 70%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Barzahlung nicht m\xf6glich] PASSED [ 72%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Bar oder \xdcberweisung] PASSED [ 75%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Bar-Code] PASSED [ 78%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\n\xdcberweisung oder\nBarzahlung] PASSED [ 81%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsarten:\nBarzahlung\n\xdcberweisung] PASSED [ 83%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht\nbar bezahlt] PASSED [ 86%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht in bar bezahlt] PASSED [ 89%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nbezahlt in bar nicht m\xf6glich] PASSED [ 91%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Der Betrag kann bar bezahlt werden] PASSED [ 94%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Bar (EUR) 5,00] PASSED [ 97%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Bar 5,00] PASSED   [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: assert False is True
+     +  where False = <function bar_bezahlt at 0x107556fc0>('Zahlungsart: Bar\r\n')
+     +    where <function bar_bezahlt at 0x107556fc0> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:140: AssertionError: assert False is True
+E   AssertionError: assert False is True
+     +  where False = <function bar_bezahlt at 0x107556fc0>('Zahlungsart: Barzahlung\r\n')
+     +    where <function bar_bezahlt at 0x107556fc0> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:140: AssertionError: assert False is True
+E   AssertionError: assert False is True
+     +  where False = <function bar_bezahlt at 0x107556fc0>('Total 5\r\nBarzahlung\r\n')
+     +    where <function bar_bezahlt at 0x107556fc0> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:140: AssertionError: assert False is True
+E   AssertionError: assert False is True
+     +  where False = <function bar_bezahlt at 0x107556fc0>('Zahlungsart: Bar\r')
+     +    where <function bar_bezahlt at 0x107556fc0> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:140: AssertionError: assert False is True
+E   AssertionError: assert False is True
+     +  where False = <function bar_bezahlt at 0x107556fc0>('Zahlart: Bar')
+     +    where <function bar_bezahlt at 0x107556fc0> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:140: AssertionError: assert False is True
+=========================== short test summary info ============================
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Bar\r\n]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Barzahlung\r\n]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Total 5\r\nBarzahlung\r\n]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Bar\r]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlart: Bar] - Asser...
+================= 5 failed, 32 passed, 23 deselected in 0.04s ==================

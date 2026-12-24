@@ -306,14 +306,17 @@ def cmd_kontieren(args, k) -> int:
     bekannt = kontierung.bekannte_aussteller(entschieden, angaben, vorgaben, regelzeiten)  # #2
     eigene = k.regeln.empfaenger + k.regeln.anschrift
     aufwand = kontierung.AUFWAND_SKR03 if k.datev.kontenrahmen.upper() == "SKR03" else kontierung.AUFWAND_SKR04  # #6
-    jetzt, zeilen = kern.jetzt_utc(), []
+    jetzt, zeilen, bar = kern.jetzt_utc(), [], []
     for e in belege:
         if e.sha256 not in entschieden:
             a = angaben[e.sha256]
             v = kontierung.schlage_vor(a, regelwerk, texte.get(e.sha256, ""), eigene, vorgaben, haeufig, bekannt, aufwand)
             zeilen.append(buchungen.zeile(e, a, v, *kontierung.stufe(v, regelwerk), jetzt))
+            if (v.konto is None or v.konto in buchungen.KREDITOREN) and erkennung.bar_bezahlt(texte.get(e.sha256, "")):
+                bar.append(e.sha256)  # #9: Barbeleg eines Lieferanten
     namen = [(n, l.name, "lieferant") for n, l in regelwerk.items()]
-    speicher.speichere(zeilen, neu, namen + [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()])
+    speicher.speichere(zeilen, neu, namen + [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()],
+                       bar, jetzt)
     stufen = Counter(z[5] for z in zeilen)
     print(f"{len(belege)} Belege, {stufen['sicher']} sicher, {stufen['wahrscheinlich']} wahrscheinlich, "
           f"{stufen['unsicher']} unsicher, {len(belege) - len(zeilen)} entschieden")
