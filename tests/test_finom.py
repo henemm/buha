@@ -36,7 +36,7 @@ REPO = Path(__file__).parent.parent
 ZUGANG, ERNEUERUNG, CODE = "ZUGANG-GEHEIM-1", "ERNEUERUNG-GEHEIM-1", "CODE-GEHEIM-1"
 GEHEIM = re.compile(r"(ZUGANG|ERNEUERUNG|CODE)-GEHEIM-\d+")
 SITZUNG = "sitzung-test-1"
-WERKZEUG = "transactions.listTransactions"
+WERKZEUG = "transactions__listTransactions"
 ZUGANG_TEXT = "Finom-Zugang fehlt oder ist abgelaufen. Neu verbinden:"
 
 
@@ -737,7 +737,7 @@ async def test_ac9_nur_lesendes_werkzeug(umgebung, finom):
     assert rc == 0, err
     assert finom.werkzeuge and set(finom.werkzeuge) == {WERKZEUG}
     quelle = (REPO / "src" / "belege" / "eingang" / "finom.py").read_text(encoding="utf-8")
-    genannte = set(re.findall(r"\b(?:transactions|wallets|cards|payments|invoices|transfers)\.[A-Za-z]+", quelle))
+    genannte = set(re.findall(r"\b(?:transactions|wallets|cards|payments|invoices|transfers)__[A-Za-z]+", quelle))
     assert genannte == {WERKZEUG}
 
 

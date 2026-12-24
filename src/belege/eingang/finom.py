@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 
 import aiohttp
 
-WERKZEUG = "transactions.listTransactions"  # das einzige Werkzeug, das aufgerufen wird (nur lesend)
+WERKZEUG = "transactions__listTransactions"  # das einzige Werkzeug, das aufgerufen wird (nur lesend)
 _FRIST = aiohttp.ClientTimeout(total=60)
 basis = lambda: os.environ.get("BELEGE_FINOM_BASIS") or "https://app.finom.co"  # noqa: E731
 lade = lambda pfad: json.loads(pfad.read_text(encoding="utf-8")) if pfad.exists() else {}  # noqa: E731

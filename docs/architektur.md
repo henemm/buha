@@ -200,7 +200,7 @@ Schreibwerkzeuge folgen in #17.
 ### Eingang Finom: Kontobewegungen (#18)
 
 `belege finom` (`src/belege/eingang/finom.py`) holt im täglichen Lauf nach `gmail` alle Kontobewegungen über den
-Finom-MCP (`https://app.finom.co/mcp`, nur das lesende Werkzeug `transactions.listTransactions`, JSON-RPC über aiohttp,
+Finom-MCP (`https://app.finom.co/mcp`, nur das lesende Werkzeug `transactions__listTransactions`, JSON-RPC über aiohttp,
 Antwort als JSON oder SSE). Zeitraum: letzter erfolgreicher Abruf (`finom_letzter_lauf` in `zustand.json`) minus 7 Tage,
 beim ersten Lauf der gesamte Verlauf; geblättert wird mit `dateBefore` (ältester Zeitpunkt plus 1 Sekunde, entdoppelt über
 `id`). Jede unbekannte Antwort bricht ab, ohne etwas zu speichern. Die Bewegungen liegen in `daten/bewegungen.sqlite`
