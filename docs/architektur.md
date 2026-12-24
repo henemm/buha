@@ -138,6 +138,21 @@ automatisch aufgeteilt (#98), wenn die Teile sicher erkannt sind, sonst bleibt e
 - Wortlaute unter `pruefen.…` und `zoom.…` in `texte_de.py`, Ansicht in `index.html`, `app.js` und `app.css`.
   Spec: [docs/specs/fast/buchungen-pruefen.md](specs/fast/buchungen-pruefen.md).
 
+### Hinweistext beim Prüfen (#15, Auslieferung 1)
+
+Ein kurzer Hinweis des Betreibers („Software“) wird nach festen Regeln zu Konto und Steuerschlüssel gedeutet, ohne Sprachmodell
+([ADR-0016](adr/0016-hinweistext-beim-pruefen.md)). `src/belege/hinweis.py` liest nur: Wörter ab 3 Buchstaben (klein, Umlaute
+gefaltet, Füllwörter entfallen); zuerst gilt das jüngste Gegenkonto eines früheren Hinweises mit denselben Wörtern, sonst das Konto,
+dessen Bezeichnung allein die meisten Wörter trifft (bei Gleichstand keine Deutung, `mehrdeutig`); der Schlüssel ist der häufigste
+frühere dieses Kontos. `buchungen.py` speichert den Hinweis (höchstens 80 Zeichen) in der Spalte `entscheidung.hinweis` (nachgerüstet
+wie `teile`); `Speicher.deute(sha256, text)` deutet gegen die Daten des Speichers.
+
+- `POST /api/buchungen/<sha256>/hinweis` `{"text"}` deutet und speichert nichts: 200 `{konto, steuer, quelle, mehrdeutig}`, 404
+  unbekannter Beleg, 400 `werte` bei leerem, zu langem oder nicht-String-Text. `…/entscheiden` nimmt optional `hinweis` (ungültig: 400 `werte`).
+- Der Hinweis wirkt über die Entscheidung: der nächste Beleg desselben Ausstellers kommt mit dem gewählten Konto (`bekannte_aussteller`).
+- Die Prüfansicht zeigt noch kein Feld (Auslieferung 2). Messung: `werkzeuge/hinweis_messen.py KONTOBLATT.csv` (nur Zahlen).
+  Spec: [docs/specs/fast/hinweistext-beim-pruefen.md](specs/fast/hinweistext-beim-pruefen.md).
+
 ### Konnektor für die Claude-App (#15)
 
 `POST /mcp` ist der Konnektor für die Claude-App (MCP über HTTP, `src/belege/konnektor.py`):

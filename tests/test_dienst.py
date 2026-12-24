@@ -2846,6 +2846,117 @@ async def test_5_ac4_unlesbare_datenbank_liste_ohne_teilzahlung(belege_client):
     assert len(belege) == 4 and all(set(b) == FELDER for b in belege)
 
 
+# ==== #15 Auslieferung 1, AC-7: Hinweis deuten (POST /api/buchungen/{sha256}/hinweis) und mit entscheiden speichern ====
+# Spec: docs/specs/fast/hinweistext-beim-pruefen.md. Antwort 200 {konto: {nummer, name}|null, steuer: {schluessel, text}|null,
+# quelle, mehrdeutig}; speichert nichts. Konten aus NAMEN_22 (conftest): 4920 „Telefon und Internet“,
+# 4964 „Software und Lizenzen“, 4930 „Bürobedarf“, 4650 „Bewirtung“.
+
+def _hinweis_15(c, sha, koerper=None, **kw):
+    """POST …/hinweis mit `koerper` als JSON; mit `data=…` stattdessen roh."""
+    return c.post_an(f"/api/buchungen/{sha}/hinweis", **(kw or {"json": koerper}))
+
+
+def _stand_15(c):
+    return [_db_22(c, f"SELECT * FROM {t} ORDER BY rowid") for t in ("vorschlag", "entscheidung", "regel", "konto_name")]
+
+
+async def test_15_ac7_software_200_mit_konto_quelle_und_datenbank_unveraendert(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    vorher, dateien = _stand_15(c), sorted(p.name for p in c.m.buchungen_db.parent.glob("buchungen*"))
+    antwort = await _hinweis_15(c, sha, {"text": "Software"})
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"konto": {"nummer": 4964, "name": "Software und Lizenzen"}, "steuer": None,
+                                    "quelle": "kontoname", "mehrdeutig": False}
+    assert _stand_15(c) == vorher
+    assert sorted(p.name for p in c.m.buchungen_db.parent.glob("buchungen*")) == dateien
+    assert sha in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]  # weiter offen
+
+
+async def test_15_ac7_schluessel_aus_frueherer_entscheidung_auf_dem_konto(buchungen_client):
+    from conftest import buchung
+
+    liste = buchungen_22() + [buchung("lizenz.pdf", lieferant=70104, konto=4964, schluessel="402", datum="2026-11-02",
+                                      rechnungsnummer="L-1")]
+    c = await buchungen_client(liste, entschieden=("lizenz.pdf",))
+    antwort = await _hinweis_15(c, c.sha["hosting-4471.pdf"], {"text": "Lizenz"})
+    assert antwort.status == 200
+    assert await antwort.json() == {"konto": {"nummer": 4964, "name": "Software und Lizenzen"},
+                                    "steuer": {"schluessel": "402", "text": "7 % Vorsteuer"},
+                                    "quelle": "kontoname", "mehrdeutig": False}
+
+
+async def test_15_ac7_gleichstand_mehrdeutig_ohne_konto(buchungen_client):
+    c = await buchungen_client()
+    antwort = await _hinweis_15(c, c.sha["hosting-4471.pdf"], {"text": "Internet Software"})
+    assert antwort.status == 200
+    assert await antwort.json() == {"konto": None, "steuer": None, "quelle": None, "mehrdeutig": True}
+    antwort = await _hinweis_15(c, c.sha["hosting-4471.pdf"], {"text": "Zahnpasta"})
+    assert await antwort.json() == {"konto": None, "steuer": None, "quelle": None, "mehrdeutig": False}
+
+
+async def test_15_ac7_unbekannter_beleg_404_und_ohne_datenbank_404_nichts_angelegt(buchungen_client):
+    c = await buchungen_client()
+    assert (await _hinweis_15(c, c.sha["hosting-4471.pdf"], {"text": "Software"})).status == 200  # der Weg gibt es
+    assert (await _hinweis_15(c, "a" * 64, {"text": "Software"})).status == 404
+    assert (await _hinweis_15(c, "kein-sha", {"text": "Software"})).status == 404
+    leer = await buchungen_client(False)
+    assert (await _hinweis_15(leer, "a" * 64, {"text": "Software"})).status == 404
+    assert sorted(p.name for p in leer.m.buchungen_db.parent.glob("buchungen*")) == []
+
+
+UNGUELTIG_15 = {"leer": {"text": ""}, "nur_leerzeichen": {"text": "   "}, "81_zeichen": {"text": "a" * 81},
+                "zahl": {"text": 42}, "null": {"text": None}, "liste": {"text": ["Software"]}, "ohne_text": {},
+                "kein_objekt": ["Software"]}
+
+
+@pytest.mark.parametrize("koerper", UNGUELTIG_15.values(), ids=UNGUELTIG_15.keys())
+async def test_15_ac7_ungueltiger_text_400_werte(buchungen_client, koerper):
+    c = await buchungen_client()
+    vorher = _stand_15(c)
+    antwort = await _hinweis_15(c, c.sha["hosting-4471.pdf"], koerper)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+    assert _stand_15(c) == vorher
+
+
+async def test_15_ac7_kein_json_400_und_80_zeichen_gehen(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    assert (await _hinweis_15(c, sha, data=b"kein json")).status == 400
+    assert (await _hinweis_15(c, sha, {"text": "a" * 80})).status == 200
+
+
+async def test_15_ac7_entscheiden_mit_hinweis_speichert_ihn_und_er_deutet_den_naechsten(buchungen_client):
+    c = await buchungen_client()
+    hosting, mobilfunk = c.sha["hosting-4471.pdf"], c.sha["mobilfunk-12.pdf"]
+    antwort = await c.entscheiden(hosting, lieferant=70101, konto=4930, steuer="401", hinweis=" Webspace ")
+    assert antwort.status == 200 and await antwort.json() == {"regel": True}
+    assert _db_22(c, "SELECT sha256, hinweis FROM entscheidung") == [(hosting, "Webspace")]
+    antwort = await _hinweis_15(c, mobilfunk, {"text": "webspace"})
+    assert await antwort.json() == {"konto": {"nummer": 4930, "name": "Bürobedarf"},
+                                    "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"},
+                                    "quelle": "frueher", "mehrdeutig": False}
+
+
+async def test_15_ac7_entscheiden_ohne_hinweis_wie_bisher(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4920, steuer="401")
+    assert antwort.status == 200 and await antwort.json() == {"regel": False}
+    assert _db_22(c, "SELECT sha256, hinweis FROM entscheidung") == [(sha, None)]
+
+
+@pytest.mark.parametrize("hinweis", ["a" * 81, 42, ["Software"], {"text": "Software"}],
+                         ids=["81_zeichen", "zahl", "liste", "objekt"])
+async def test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert(buchungen_client, hinweis):
+    c = await buchungen_client()
+    antwort = await c.entscheiden(c.sha["hosting-4471.pdf"], lieferant=70101, konto=4964, steuer="401", hinweis=hinweis)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+    assert _entscheidungen(c) == [] and _regeln(c) == []
+
+
+
+
 async def test_7b_ac1_aufgaben_tragen_privat_in_buchungen_und_gebucht(buchungen_client):
     from conftest import buchung
 

@@ -1,0 +1,582 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF................................ [ 16%]
+................................FFFFFFFFFFFFFFFFFF...................... [ 33%]
+........................................................................ [ 50%]
+........................................................................ [ 67%]
+........................................................................ [ 84%]
+............................................FFFFFFFFFFFFFFFFFFFFFF       [100%]
+=================================== FAILURES ===================================
+______ test_ac1_software_trifft_software_und_lizenzen_aus_dem_kontonamen _______
+tests/test_hinweis.py:44: in test_ac1_software_trifft_software_und_lizenzen_aus_dem_kontonamen
+    assert werte(deute("Software")) == (SOFTWARE, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+__________ test_ac1_lizenz_trifft_dasselbe_konto_ueber_den_wortanfang __________
+tests/test_hinweis.py:49: in test_ac1_lizenz_trifft_dasselbe_konto_ueber_den_wortanfang
+    assert werte(deute("Lizenz")) == (SOFTWARE, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_____________________ test_ac1_bueromaterial_trifft_keines _____________________
+tests/test_hinweis.py:53: in test_ac1_bueromaterial_trifft_keines
+    assert werte(deute("Büromaterial")) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+________ test_ac1_gross_klein_satzzeichen_und_laengeres_wort[software] _________
+tests/test_hinweis.py:59: in test_ac1_gross_klein_satzzeichen_und_laengeres_wort
+    assert deute(text).konto == SOFTWARE and deute(text).quelle == "kontoname"
+           ^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+________ test_ac1_gross_klein_satzzeichen_und_laengeres_wort[SOFTWARE] _________
+tests/test_hinweis.py:59: in test_ac1_gross_klein_satzzeichen_und_laengeres_wort
+    assert deute(text).konto == SOFTWARE and deute(text).quelle == "kontoname"
+           ^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+______ test_ac1_gross_klein_satzzeichen_und_laengeres_wort[  Software!  ] ______
+tests/test_hinweis.py:59: in test_ac1_gross_klein_satzzeichen_und_laengeres_wort
+    assert deute(text).konto == SOFTWARE and deute(text).quelle == "kontoname"
+           ^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+______ test_ac1_gross_klein_satzzeichen_und_laengeres_wort[Softwarepaket] ______
+tests/test_hinweis.py:59: in test_ac1_gross_klein_satzzeichen_und_laengeres_wort
+    assert deute(text).konto == SOFTWARE and deute(text).quelle == "kontoname"
+           ^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_________ test_ac1_wortanfang_auch_umgekehrt_reise_trifft_reisekosten __________
+tests/test_hinweis.py:63: in test_ac1_wortanfang_auch_umgekehrt_reise_trifft_reisekosten
+    assert werte(deute("Reise")) == (REISE, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_______________ test_ac1_umlaute_werden_gefaltet[B\xfcrobedarf] ________________
+tests/test_hinweis.py:69: in test_ac1_umlaute_werden_gefaltet
+    assert werte(deute(text, {BUERO: "Bürobedarf", REISE: "Reisekosten"})) == (BUERO, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+________________ test_ac1_umlaute_werden_gefaltet[Buerobedarf] _________________
+tests/test_hinweis.py:69: in test_ac1_umlaute_werden_gefaltet
+    assert werte(deute(text, {BUERO: "Bürobedarf", REISE: "Reisekosten"})) == (BUERO, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+__________________ test_ac1_umlaute_werden_gefaltet[b\xfcro] ___________________
+tests/test_hinweis.py:69: in test_ac1_umlaute_werden_gefaltet
+    assert werte(deute(text, {BUERO: "Bürobedarf", REISE: "Reisekosten"})) == (BUERO, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+___________________ test_ac1_umlaute_werden_gefaltet[Buero] ____________________
+tests/test_hinweis.py:69: in test_ac1_umlaute_werden_gefaltet
+    assert werte(deute(text, {BUERO: "Bürobedarf", REISE: "Reisekosten"})) == (BUERO, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+________________________ test_ac1_eszett_wird_gefaltet _________________________
+tests/test_hinweis.py:73: in test_ac1_eszett_wird_gefaltet
+    assert deute("Strasse", {ANDERES: "Straßenreinigung", REISE: "Reisekosten"}).konto == ANDERES
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+______________ test_ac2_ohne_frueheren_hinweis_gilt_der_kontoname ______________
+tests/test_hinweis.py:82: in test_ac2_ohne_frueheren_hinweis_gilt_der_kontoname
+    assert werte(deute("Cloud", KONTEN_CLOUD)) == (CLOUD, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_ test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt[cloud] _
+tests/test_hinweis.py:87: in test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt
+    assert werte(deute(text, KONTEN_CLOUD, [("Cloud", HOSTING)])) == (HOSTING, None, "frueher", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_ test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt[Cloud!] _
+tests/test_hinweis.py:87: in test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt
+    assert werte(deute(text, KONTEN_CLOUD, [("Cloud", HOSTING)])) == (HOSTING, None, "frueher", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_ test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt[ CLOUD ] _
+tests/test_hinweis.py:87: in test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt
+    assert werte(deute(text, KONTEN_CLOUD, [("Cloud", HOSTING)])) == (HOSTING, None, "frueher", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_________ test_ac2_bei_zwei_frueheren_gleichen_hinweisen_das_juengere __________
+tests/test_hinweis.py:92: in test_ac2_bei_zwei_frueheren_gleichen_hinweisen_das_juengere
+    assert werte(deute("Cloud", KONTEN_CLOUD, fruehere)) == (ANDERES, None, "frueher", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+__________ test_ac2_frueherer_hinweis_mit_anderen_woertern_gilt_nicht __________
+tests/test_hinweis.py:97: in test_ac2_frueherer_hinweis_mit_anderen_woertern_gilt_nicht
+    assert werte(deute("Cloud", KONTEN_CLOUD, [("Cloud Speicher", HOSTING)])) == (CLOUD, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+___________ test_ac2_fuellwoerter_im_frueheren_hinweis_zaehlen_nicht ___________
+tests/test_hinweis.py:101: in test_ac2_fuellwoerter_im_frueheren_hinweis_zaehlen_nicht
+    assert werte(deute("Cloud", KONTEN_CLOUD, [("Cloud Kosten", HOSTING)])) == (HOSTING, None, "frueher", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+________________ test_ac3_gleichstand_kein_konto_und_mehrdeutig ________________
+tests/test_hinweis.py:110: in test_ac3_gleichstand_kein_konto_und_mehrdeutig
+    assert werte(deute("Server", KONTEN_SERVER)) == (None, None, None, True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_____________________ test_ac3_mehr_treffer_gewinnt_allein _____________________
+tests/test_hinweis.py:114: in test_ac3_mehr_treffer_gewinnt_allein
+    assert werte(deute("Server Hosting", KONTEN_SERVER)) == (HOSTING, None, "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_________ test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig[Zahnpasta] _________
+tests/test_hinweis.py:120: in test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig
+    assert werte(deute(text)) == KEINE
+                 ^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+___________ test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig[Soft] ____________
+tests/test_hinweis.py:120: in test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig
+    assert werte(deute(text)) == KEINE
+                 ^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+____________ test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig[IT] _____________
+tests/test_hinweis.py:120: in test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig
+    assert werte(deute(text)) == KEINE
+                 ^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+__________ test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig[123 456] __________
+tests/test_hinweis.py:120: in test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig
+    assert werte(deute(text)) == KEINE
+                 ^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_____________ test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[] ______________
+tests/test_hinweis.py:125: in test_ac3_nur_fuellwoerter_oder_leer_keine_deutung
+    assert werte(deute(text, KONTEN, [("Kosten", REISE)], {REISE: ["401"]})) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+____________ test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[   ] ____________
+tests/test_hinweis.py:125: in test_ac3_nur_fuellwoerter_oder_leer_keine_deutung
+    assert werte(deute(text, KONTEN, [("Kosten", REISE)], {REISE: ["401"]})) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+____________ test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[!!] _____________
+tests/test_hinweis.py:125: in test_ac3_nur_fuellwoerter_oder_leer_keine_deutung
+    assert werte(deute(text, KONTEN, [("Kosten", REISE)], {REISE: ["401"]})) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+__________ test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[Kosten] ___________
+tests/test_hinweis.py:125: in test_ac3_nur_fuellwoerter_oder_leer_keine_deutung
+    assert werte(deute(text, KONTEN, [("Kosten", REISE)], {REISE: ["401"]})) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+___________ test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[Konto] ___________
+tests/test_hinweis.py:125: in test_ac3_nur_fuellwoerter_oder_leer_keine_deutung
+    assert werte(deute(text, KONTEN, [("Kosten", REISE)], {REISE: ["401"]})) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+______ test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[und die Kosten] _______
+tests/test_hinweis.py:125: in test_ac3_nur_fuellwoerter_oder_leer_keine_deutung
+    assert werte(deute(text, KONTEN, [("Kosten", REISE)], {REISE: ["401"]})) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_____ test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[f\xfcr das Konto] ______
+tests/test_hinweis.py:125: in test_ac3_nur_fuellwoerter_oder_leer_keine_deutung
+    assert werte(deute(text, KONTEN, [("Kosten", REISE)], {REISE: ["401"]})) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+___________________ test_ac3_kosten_trifft_reisekosten_nicht ___________________
+tests/test_hinweis.py:130: in test_ac3_kosten_trifft_reisekosten_nicht
+    assert werte(deute("Kosten", {REISE: "Reisekosten"})) == KEINE
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_______________ test_ac4_haeufigster_schluessel_des_gegenkontos ________________
+tests/test_hinweis.py:136: in test_ac4_haeufigster_schluessel_des_gegenkontos
+    assert werte(deute("Software", KONTEN, (), {SOFTWARE: ["401", "402", "401"]})) == (SOFTWARE, "401", "kontoname", False)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+____________________ test_ac4_bei_gleichstand_der_juengste _____________________
+tests/test_hinweis.py:140: in test_ac4_bei_gleichstand_der_juengste
+    assert deute("Software", KONTEN, (), {SOFTWARE: ["401", "402"]}).schluessel == "402"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_____________ test_ac4_ohne_fruehere_entscheidung_kein_schluessel ______________
+tests/test_hinweis.py:146: in test_ac4_ohne_fruehere_entscheidung_kein_schluessel
+    assert deute("Software", KONTEN, (), {}).schluessel is None
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+_______________ test_ac4_schluessel_auch_beim_frueheren_hinweis ________________
+tests/test_hinweis.py:151: in test_ac4_schluessel_auch_beim_frueheren_hinweis
+    d = deute("Cloud", KONTEN_CLOUD, [("Cloud", HOSTING)], {HOSTING: ["402"], CLOUD: ["401"]})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+____________________ test_ac4_ohne_deutung_kein_schluessel _____________________
+tests/test_hinweis.py:156: in test_ac4_ohne_deutung_kein_schluessel
+    assert werte(deute("Server", KONTEN_SERVER, (), {HOSTING: ["401"], SERVER_MIETE: ["401"]})) == (None, None, None, True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis.py:29: in deute
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+____________________ test_deute_aendert_die_eingaben_nicht _____________________
+tests/test_hinweis.py:161: in test_deute_aendert_die_eingaben_nicht
+    from belege.hinweis import deute as regel
+E   ModuleNotFoundError: No module named 'belege.hinweis'. Did you mean: 'belege.config'?
+________________ test_15_ac5_hinweis_wird_getrimmt_gespeichert _________________
+tests/test_buchungen.py:853: in test_15_ac5_hinweis_wird_getrimmt_gespeichert
+    assert s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_15, hinweis=" Software ") is False
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_____________ test_15_ac5_genau_80_zeichen_nach_dem_trimmen_gehen ______________
+tests/test_buchungen.py:861: in test_15_ac5_genau_80_zeichen_nach_dem_trimmen_gehen
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_15, hinweis="  " + "a" * 80 + "  ")
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-81_zeichen] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-81_zeichen_getrimmt] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-zahl] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-kommazahl] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-liste] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-81_zeichen] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-81_zeichen_getrimmt] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-zahl] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-kommazahl] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_ test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-liste] _
+tests/test_buchungen.py:871: in test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_____________ test_15_ac5_ohne_oder_mit_leerem_hinweis_wie_bisher ______________
+tests/test_buchungen.py:879: in test_15_ac5_ohne_oder_mit_leerem_hinweis_wie_bisher
+    assert s.entscheide(_sha(2), 70001, 6805, "401", ZEIT_15, hinweis="") is False
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+___ test_15_ac5_alte_datenbank_lesend_unveraendert_schreibend_nachgeruestet ____
+tests/test_buchungen.py:919: in test_15_ac5_alte_datenbank_lesend_unveraendert_schreibend_nachgeruestet
+    assert "hinweis" in _spalten_3(pfad)
+E   AssertionError: assert 'hinweis' in ['sha256', 'art', 'konto', 'gegenkonto', 'schluessel', 'zeitpunkt', ...]
+E    +  where ['sha256', 'art', 'konto', 'gegenkonto', 'schluessel', 'zeitpunkt', ...] = _spalten_3(PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmqzfgs1h0000gn/T/pytest-of-hem/pytest-4660/test_15_ac5_alte_datenbank_les0/buchungen.sqlite'))
+__ test_15_ac5_datenbank_ohne_teile_und_ohne_hinweis_wird_ganz_nachgeruestet ___
+tests/test_buchungen.py:932: in test_15_ac5_datenbank_ohne_teile_und_ohne_hinweis_wird_ganz_nachgeruestet
+    buchungen.Speicher(pfad).entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE, hinweis="Feinkost")
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+_____ test_15_speicher_deute_liest_konten_fruehere_hinweise_und_schluessel _____
+tests/test_buchungen.py:940: in test_15_speicher_deute_liest_konten_fruehere_hinweise_und_schluessel
+    s.entscheide(_sha(1), 70001, 6815, "402", ZEIT_15, hinweis="Webspace")
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'hinweis'
+______________ test_15_speicher_deute_unbekannter_beleg_keyerror _______________
+tests/test_buchungen.py:956: in test_15_speicher_deute_unbekannter_beleg_keyerror
+    s.deute("0" * 64, "Telefon")
+    ^^^^^^^
+E   AttributeError: 'Speicher' object has no attribute 'deute'
+__ test_15_ac6_hinweis_wirkt_ueber_die_entscheidung_fuer_denselben_aussteller __
+tests/test_buchungen.py:968: in test_15_ac6_hinweis_wirkt_ueber_die_entscheidung_fuer_denselben_aussteller
+    d = s.deute(erster, "Software")
+        ^^^^^^^
+E   AttributeError: 'Speicher' object has no attribute 'deute'
+----------------------------- Captured stdout call -----------------------------
+2 Dateien, 2 neu archiviert, 0 schon vorhanden
+  neu   570270cc2b17  pdf                        a1.pdf
+  neu   00f360d16e06  pdf                        a2.pdf
+0 Zahlungen geprüft, 0 neu zugeordnet, 0 insgesamt zugeordnet, 0 offen
+2 Belege, 0 sicher, 2 wahrscheinlich, 0 unsicher, 0 entschieden
+_____ test_15_ac7_software_200_mit_konto_quelle_und_datenbank_unveraendert _____
+tests/test_dienst.py:2832: in test_15_ac7_software_200_mit_konto_quelle_und_datenbank_unveraendert
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: 404: Not Found
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58251/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_______ test_15_ac7_schluessel_aus_frueherer_entscheidung_auf_dem_konto ________
+tests/test_dienst.py:2847: in test_15_ac7_schluessel_aus_frueherer_entscheidung_auf_dem_konto
+    assert antwort.status == 200
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58253/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+________________ test_15_ac7_gleichstand_mehrdeutig_ohne_konto _________________
+tests/test_dienst.py:2856: in test_15_ac7_gleichstand_mehrdeutig_ohne_konto
+    assert antwort.status == 200
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58255/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+___ test_15_ac7_unbekannter_beleg_404_und_ohne_datenbank_404_nichts_angelegt ___
+tests/test_dienst.py:2864: in test_15_ac7_unbekannter_beleg_404_und_ohne_datenbank_404_nichts_angelegt
+    assert (await _hinweis_15(c, c.sha["hosting-4471.pdf"], {"text": "Software"})).status == 200  # der Weg gibt es
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58257/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_________________ test_15_ac7_ungueltiger_text_400_werte[leer] _________________
+tests/test_dienst.py:2882: in test_15_ac7_ungueltiger_text_400_werte
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58259/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+___________ test_15_ac7_ungueltiger_text_400_werte[nur_leerzeichen] ____________
+tests/test_dienst.py:2882: in test_15_ac7_ungueltiger_text_400_werte
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58261/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+______________ test_15_ac7_ungueltiger_text_400_werte[81_zeichen] ______________
+tests/test_dienst.py:2882: in test_15_ac7_ungueltiger_text_400_werte
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58263/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_________________ test_15_ac7_ungueltiger_text_400_werte[zahl] _________________
+tests/test_dienst.py:2882: in test_15_ac7_ungueltiger_text_400_werte
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58265/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_________________ test_15_ac7_ungueltiger_text_400_werte[null] _________________
+tests/test_dienst.py:2882: in test_15_ac7_ungueltiger_text_400_werte
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58267/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+________________ test_15_ac7_ungueltiger_text_400_werte[liste] _________________
+tests/test_dienst.py:2882: in test_15_ac7_ungueltiger_text_400_werte
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58269/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+______________ test_15_ac7_ungueltiger_text_400_werte[ohne_text] _______________
+tests/test_dienst.py:2882: in test_15_ac7_ungueltiger_text_400_werte
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58271/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_____________ test_15_ac7_ungueltiger_text_400_werte[kein_objekt] ______________
+tests/test_dienst.py:2882: in test_15_ac7_ungueltiger_text_400_werte
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58273/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+________________ test_15_ac7_kein_json_400_und_80_zeichen_gehen ________________
+tests/test_dienst.py:2889: in test_15_ac7_kein_json_400_und_80_zeichen_gehen
+    assert (await _hinweis_15(c, sha, data=b"kein json")).status == 400
+E   AssertionError: assert 404 == 400
+E    +  where 404 = <ClientResponse(http://127.0.0.1:58275/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/... 'no-store', 'Content-Length': '14', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_ test_15_ac7_entscheiden_mit_hinweis_speichert_ihn_und_er_deutet_den_naechsten _
+tests/test_dienst.py:2898: in test_15_ac7_entscheiden_mit_hinweis_speichert_ihn_und_er_deutet_den_naechsten
+    assert _db_22(c, "SELECT sha256, hinweis FROM entscheidung") == [(hosting, "Webspace")]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_dienst.py:1698: in _db_22
+    return db.execute(sql).fetchall()
+           ^^^^^^^^^^^^^^^
+E   sqlite3.OperationalError: no such column: hinweis
+_______________ test_15_ac7_entscheiden_ohne_hinweis_wie_bisher ________________
+tests/test_dienst.py:2910: in test_15_ac7_entscheiden_ohne_hinweis_wie_bisher
+    assert _db_22(c, "SELECT sha256, hinweis FROM entscheidung") == [(sha, None)]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_dienst.py:1698: in _db_22
+    return db.execute(sql).fetchall()
+           ^^^^^^^^^^^^^^^
+E   sqlite3.OperationalError: no such column: hinweis
+_ test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert[81_zeichen] _
+tests/test_dienst.py:2918: in test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58281/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '15', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_ test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert[zahl] _
+tests/test_dienst.py:2918: in test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58283/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '15', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_ test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert[liste] _
+tests/test_dienst.py:2918: in test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58286/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '15', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_ test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert[objekt] _
+tests/test_dienst.py:2918: in test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58288/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '15', 'Date': 'Thu, 24 Dec 2026 14:47:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_____________________ test_ac8_zahlen_und_quote_der_regel ______________________
+tests/test_hinweis_messen.py:51: in test_ac8_zahlen_und_quote_der_regel
+    aus = messe(kontoblatt(tmp_path))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis_messen.py:40: in messe
+    assert erg.returncode == 0, erg.stderr
+E   AssertionError: /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python: can't open file '/Users/hem/Developer/buha/.claude/worktrees/eager-doodling-elephant/werkzeuge/hinweis_messen.py': [Errno 2] No such file or directory
+E     
+E   assert 2 == 0
+E    +  where 2 = CompletedProcess(args=['/Users/hem/Developer/buha/.claude/worktrees/eager-doodling-elephant/.venv/bin/python3.15', '/U...er/buha/.claude/worktrees/eager-doodling-elephant/werkzeuge/hinweis_messen.py': [Errno 2] No such file or directory\n").returncode
+_____________ test_ac8_nur_zahlen_keine_namen_konten_oder_betraege _____________
+tests/test_hinweis_messen.py:57: in test_ac8_nur_zahlen_keine_namen_konten_oder_betraege
+    aus = messe(kontoblatt(tmp_path))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis_messen.py:40: in messe
+    assert erg.returncode == 0, erg.stderr
+E   AssertionError: /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python: can't open file '/Users/hem/Developer/buha/.claude/worktrees/eager-doodling-elephant/werkzeuge/hinweis_messen.py': [Errno 2] No such file or directory
+E     
+E   assert 2 == 0
+E    +  where 2 = CompletedProcess(args=['/Users/hem/Developer/buha/.claude/worktrees/eager-doodling-elephant/.venv/bin/python3.15', '/U...er/buha/.claude/worktrees/eager-doodling-elephant/werkzeuge/hinweis_messen.py': [Errno 2] No such file or directory\n").returncode
+___________________ test_ac8_reproduzierbar_und_ohne_modell ____________________
+tests/test_hinweis_messen.py:74: in test_ac8_reproduzierbar_und_ohne_modell
+    assert messe(blatt, env=env) == messe(blatt, env=env)
+           ^^^^^^^^^^^^^^^^^^^^^
+tests/test_hinweis_messen.py:40: in messe
+    assert erg.returncode == 0, erg.stderr
+E   AssertionError: /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python: can't open file '/Users/hem/Developer/buha/.claude/worktrees/eager-doodling-elephant/werkzeuge/hinweis_messen.py': [Errno 2] No such file or directory
+E     
+E   assert 2 == 0
+E    +  where 2 = CompletedProcess(args=['/Users/hem/Developer/buha/.claude/worktrees/eager-doodling-elephant/.venv/bin/python3.15', '/U...er/buha/.claude/worktrees/eager-doodling-elephant/werkzeuge/hinweis_messen.py': [Errno 2] No such file or directory\n").returncode
+=========================== short test summary info ============================
+FAILED tests/test_hinweis.py::test_ac1_software_trifft_software_und_lizenzen_aus_dem_kontonamen
+FAILED tests/test_hinweis.py::test_ac1_lizenz_trifft_dasselbe_konto_ueber_den_wortanfang
+FAILED tests/test_hinweis.py::test_ac1_bueromaterial_trifft_keines - ModuleNo...
+FAILED tests/test_hinweis.py::test_ac1_gross_klein_satzzeichen_und_laengeres_wort[software]
+FAILED tests/test_hinweis.py::test_ac1_gross_klein_satzzeichen_und_laengeres_wort[SOFTWARE]
+FAILED tests/test_hinweis.py::test_ac1_gross_klein_satzzeichen_und_laengeres_wort[  Software!  ]
+FAILED tests/test_hinweis.py::test_ac1_gross_klein_satzzeichen_und_laengeres_wort[Softwarepaket]
+FAILED tests/test_hinweis.py::test_ac1_wortanfang_auch_umgekehrt_reise_trifft_reisekosten
+FAILED tests/test_hinweis.py::test_ac1_umlaute_werden_gefaltet[B\xfcrobedarf]
+FAILED tests/test_hinweis.py::test_ac1_umlaute_werden_gefaltet[Buerobedarf]
+FAILED tests/test_hinweis.py::test_ac1_umlaute_werden_gefaltet[b\xfcro] - Mod...
+FAILED tests/test_hinweis.py::test_ac1_umlaute_werden_gefaltet[Buero] - Modul...
+FAILED tests/test_hinweis.py::test_ac1_eszett_wird_gefaltet - ModuleNotFoundE...
+FAILED tests/test_hinweis.py::test_ac2_ohne_frueheren_hinweis_gilt_der_kontoname
+FAILED tests/test_hinweis.py::test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt[cloud]
+FAILED tests/test_hinweis.py::test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt[Cloud!]
+FAILED tests/test_hinweis.py::test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt[ CLOUD ]
+FAILED tests/test_hinweis.py::test_ac2_bei_zwei_frueheren_gleichen_hinweisen_das_juengere
+FAILED tests/test_hinweis.py::test_ac2_frueherer_hinweis_mit_anderen_woertern_gilt_nicht
+FAILED tests/test_hinweis.py::test_ac2_fuellwoerter_im_frueheren_hinweis_zaehlen_nicht
+FAILED tests/test_hinweis.py::test_ac3_gleichstand_kein_konto_und_mehrdeutig
+FAILED tests/test_hinweis.py::test_ac3_mehr_treffer_gewinnt_allein - ModuleNo...
+FAILED tests/test_hinweis.py::test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig[Zahnpasta]
+FAILED tests/test_hinweis.py::test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig[Soft]
+FAILED tests/test_hinweis.py::test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig[IT]
+FAILED tests/test_hinweis.py::test_ac3_ohne_treffer_kein_konto_nicht_mehrdeutig[123 456]
+FAILED tests/test_hinweis.py::test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[]
+FAILED tests/test_hinweis.py::test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[   ]
+FAILED tests/test_hinweis.py::test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[!!]
+FAILED tests/test_hinweis.py::test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[Kosten]
+FAILED tests/test_hinweis.py::test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[Konto]
+FAILED tests/test_hinweis.py::test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[und die Kosten]
+FAILED tests/test_hinweis.py::test_ac3_nur_fuellwoerter_oder_leer_keine_deutung[f\xfcr das Konto]
+FAILED tests/test_hinweis.py::test_ac3_kosten_trifft_reisekosten_nicht - Modu...
+FAILED tests/test_hinweis.py::test_ac4_haeufigster_schluessel_des_gegenkontos
+FAILED tests/test_hinweis.py::test_ac4_bei_gleichstand_der_juengste - ModuleN...
+FAILED tests/test_hinweis.py::test_ac4_ohne_fruehere_entscheidung_kein_schluessel
+FAILED tests/test_hinweis.py::test_ac4_schluessel_auch_beim_frueheren_hinweis
+FAILED tests/test_hinweis.py::test_ac4_ohne_deutung_kein_schluessel - ModuleN...
+FAILED tests/test_hinweis.py::test_deute_aendert_die_eingaben_nicht - ModuleN...
+FAILED tests/test_buchungen.py::test_15_ac5_hinweis_wird_getrimmt_gespeichert
+FAILED tests/test_buchungen.py::test_15_ac5_genau_80_zeichen_nach_dem_trimmen_gehen
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-81_zeichen]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-81_zeichen_getrimmt]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-zahl]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-kommazahl]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[wie_vorgeschlagen-liste]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-81_zeichen]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-81_zeichen_getrimmt]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-zahl]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-kommazahl]
+FAILED tests/test_buchungen.py::test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert[geaendert-liste]
+FAILED tests/test_buchungen.py::test_15_ac5_ohne_oder_mit_leerem_hinweis_wie_bisher
+FAILED tests/test_buchungen.py::test_15_ac5_alte_datenbank_lesend_unveraendert_schreibend_nachgeruestet
+FAILED tests/test_buchungen.py::test_15_ac5_datenbank_ohne_teile_und_ohne_hinweis_wird_ganz_nachgeruestet
+FAILED tests/test_buchungen.py::test_15_speicher_deute_liest_konten_fruehere_hinweise_und_schluessel
+FAILED tests/test_buchungen.py::test_15_speicher_deute_unbekannter_beleg_keyerror
+FAILED tests/test_buchungen.py::test_15_ac6_hinweis_wirkt_ueber_die_entscheidung_fuer_denselben_aussteller
+FAILED tests/test_dienst.py::test_15_ac7_software_200_mit_konto_quelle_und_datenbank_unveraendert
+FAILED tests/test_dienst.py::test_15_ac7_schluessel_aus_frueherer_entscheidung_auf_dem_konto
+FAILED tests/test_dienst.py::test_15_ac7_gleichstand_mehrdeutig_ohne_konto - ...
+FAILED tests/test_dienst.py::test_15_ac7_unbekannter_beleg_404_und_ohne_datenbank_404_nichts_angelegt
+FAILED tests/test_dienst.py::test_15_ac7_ungueltiger_text_400_werte[leer] - A...
+FAILED tests/test_dienst.py::test_15_ac7_ungueltiger_text_400_werte[nur_leerzeichen]
+FAILED tests/test_dienst.py::test_15_ac7_ungueltiger_text_400_werte[81_zeichen]
+FAILED tests/test_dienst.py::test_15_ac7_ungueltiger_text_400_werte[zahl] - A...
+FAILED tests/test_dienst.py::test_15_ac7_ungueltiger_text_400_werte[null] - A...
+FAILED tests/test_dienst.py::test_15_ac7_ungueltiger_text_400_werte[liste] - ...
+FAILED tests/test_dienst.py::test_15_ac7_ungueltiger_text_400_werte[ohne_text]
+FAILED tests/test_dienst.py::test_15_ac7_ungueltiger_text_400_werte[kein_objekt]
+FAILED tests/test_dienst.py::test_15_ac7_kein_json_400_und_80_zeichen_gehen
+FAILED tests/test_dienst.py::test_15_ac7_entscheiden_mit_hinweis_speichert_ihn_und_er_deutet_den_naechsten
+FAILED tests/test_dienst.py::test_15_ac7_entscheiden_ohne_hinweis_wie_bisher
+FAILED tests/test_dienst.py::test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert[81_zeichen]
+FAILED tests/test_dienst.py::test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert[zahl]
+FAILED tests/test_dienst.py::test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert[liste]
+FAILED tests/test_dienst.py::test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert[objekt]
+FAILED tests/test_hinweis_messen.py::test_ac8_zahlen_und_quote_der_regel - As...
+FAILED tests/test_hinweis_messen.py::test_ac8_nur_zahlen_keine_namen_konten_oder_betraege
+FAILED tests/test_hinweis_messen.py::test_ac8_reproduzierbar_und_ohne_modell
+80 failed, 346 passed in 6.22s

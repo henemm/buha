@@ -24,7 +24,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import anmeldung, archiv, buchungen, config, konnektor, manifest, oauth, texte_de, uebergaben, vorlage, zuordnung
+from . import anmeldung, archiv, buchungen, config, hinweis, konnektor, manifest, oauth, texte_de, uebergaben, vorlage, zuordnung
 from .eingang import gmail, kern
 from .eingang import finom
 from .formate import erkenne
@@ -565,7 +565,7 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
         return _json({"fehler": "werte"}, 400)
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     speichern = lambda: buchungen.Speicher(_buchungen_db(k)).entscheide(  # noqa: E731
-        sha, d["lieferant"], d["konto"], d.get("steuer"), jetzt, teile)
+        sha, d["lieferant"], d["konto"], d.get("steuer"), jetzt, teile, d.get("hinweis"))  # #15: Hinweis prüft der Speicher
     try:
         return _json({"regel": await asyncio.to_thread(speichern)})
     except KeyError:
@@ -607,6 +607,40 @@ async def buchung_privat(anfrage: web.Request) -> web.Response:
     except (sqlite3.Error, OSError):
         return _json({"fehler": "datenbank"}, 503)
     return _json({"privat": d["privat"], "geaendert": geaendert})
+
+
+def _deutung(s: buchungen.Speicher, sha: str, text: str) -> dict:
+    """#15: Deutung des Hinweises mit Kontoname und Steuer in Worten."""
+    d = s.deute(sha, text)
+    namen = {x["nummer"]: x["name"] for x in s.auswahl()["konten"]}
+    return {"konto": None if d.konto is None else {"nummer": d.konto, "name": namen.get(d.konto, "")},
+            "steuer": None if d.schluessel is None else {"schluessel": d.schluessel,
+                                                         "text": texte_de.STEUER.get(d.schluessel, d.schluessel)},
+            "quelle": d.quelle, "mehrdeutig": d.mehrdeutig}
+
+
+async def buchung_hinweis(anfrage: web.Request) -> web.Response:
+    """POST /api/buchungen/{sha256}/hinweis mit {text} (#15): deutet den Hinweis nach `belege.hinweis`, speichert nichts;
+    200 {konto, steuer, quelle, mehrdeutig}. Unbekannt 404; Text kein String, leer oder über 80 Zeichen 400."""
+    k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
+    if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
+        raise web.HTTPNotFound()
+    try:
+        d = await anfrage.json()
+    except ValueError:
+        d = None
+    text = d.get("text") if isinstance(d, dict) else None
+    if not isinstance(text, str) or not text.strip() or len(text.strip()) > hinweis.MAX_LAENGE:
+        return _json({"fehler": "werte"}, 400)
+    try:
+        return _json(await asyncio.to_thread(_deutung, buchungen.Speicher(_buchungen_db(k)), sha, text))
+    except KeyError:
+        raise web.HTTPNotFound()
+    except sqlite3.OperationalError as ex:
+        belegt = "locked" in str(ex) or "busy" in str(ex)
+        return _json({"fehler": "lauf" if belegt else "datenbank"}, 409 if belegt else 503)
+    except (sqlite3.Error, OSError):
+        return _json({"fehler": "datenbank"}, 503)
 
 
 async def _zahlung_kennung(anfrage: web.Request) -> str:
@@ -1072,6 +1106,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/privat", buchung_privat)
+    app.router.add_post("/api/buchungen/{sha256}/hinweis", buchung_hinweis)
     app.router.add_get("/sw.js", app_helfer)
     app.router.add_get("/api/belege", belege)
     app.router.add_get("/api/belege/{sha256}/datei", beleg_datei)
