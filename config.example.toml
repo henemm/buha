@@ -25,6 +25,8 @@ min_bildgroesse_kb = 30
 [erkennung]
 # Namen, auf die eigene Rechnungen lauten. Nennt eine Rechnung jemand anderen, wird sie vorgelegt.
 empfaenger = ["Muster"]
+# Eigene Anschrift (Ort, Straße): zählt bei Buchungsvorschlägen nie als Lieferant. Die Belegerkennung nutzt sie nicht.
+# anschrift = ["Musterstadt", "Erfundener Weg"]
 # Letzte vier Ziffern privater Karten: damit Bezahltes wird nicht archiviert.
 private_karten = []
 # Steht einer dieser Texte im Beleg, gilt er trotz privater Karte als Firmenbeleg.

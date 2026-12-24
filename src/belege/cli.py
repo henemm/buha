@@ -294,7 +294,7 @@ def cmd_kontieren(args, k) -> int:
     regelwerk = kontierung.lerne(gebucht)
     daten = k.zustand_pfad.parent
     speicher = buchungen.Speicher(daten / "buchungen.sqlite")
-    texte, vorgaben, entschieden = speicher.lese()
+    texte, vorgaben, entschieden, regelzeiten = speicher.lese()
     angaben = buchungen.lies_angaben(daten / "bewegungen.sqlite")
     try:
         belege, neu = _kontier_belege(k, angaben, texte)
@@ -303,11 +303,13 @@ def cmd_kontieren(args, k) -> int:
         return 1
     texte.update(neu)
     haeufig = kontierung.haeufige_woerter(regelwerk, [texte.get(e.sha256, "") for e in belege])
+    bekannt = kontierung.bekannte_aussteller(entschieden, angaben, vorgaben, regelzeiten)  # #2
+    eigene = k.regeln.empfaenger + k.regeln.anschrift
     jetzt, zeilen = kern.jetzt_utc(), []
     for e in belege:
         if e.sha256 not in entschieden:
             a = angaben[e.sha256]
-            v = kontierung.schlage_vor(a, regelwerk, texte.get(e.sha256, ""), k.regeln.empfaenger, vorgaben, haeufig)
+            v = kontierung.schlage_vor(a, regelwerk, texte.get(e.sha256, ""), eigene, vorgaben, haeufig, bekannt)
             zeilen.append(buchungen.zeile(e, a, v, *kontierung.stufe(v, regelwerk), jetzt))
     namen = [(n, l.name, "lieferant") for n, l in regelwerk.items()]
     speicher.speichere(zeilen, neu, namen + [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()])

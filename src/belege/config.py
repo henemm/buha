@@ -95,6 +95,7 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
         empfaenger=[str(x) for x in e.get("empfaenger", [])],
         private_karten=[str(x) for x in e.get("private_karten", [])],
         karten_ausnahmen=[str(x) for x in e.get("karten_ausnahmen", []) if str(x).strip()],
+        anschrift=[str(x) for x in e.get("anschrift", []) if str(x).strip()],
     )
     k.bestand = p(e["bestand"]) if e.get("bestand") else None
     ab = roh.get("zuordnung", {}).get("ab")

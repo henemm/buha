@@ -78,7 +78,7 @@ def _regel(t: dict, a: Angaben) -> str | None:
     nummer = normiert(a.rechnungsnummer or "")
     if len(nummer) >= MIN_NUMMER and nummer in normiert(t.get("zweck") or ""):
         return "nummer"
-    woerter = namenswoerter(t.get("gegenpartei") or "") | namenswoerter(t.get("zweck") or "")
+    woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     return "name" if a.aussteller and any(w in a.aussteller.lower() for w in woerter) else None
 
 
@@ -118,7 +118,7 @@ def _grund(t: dict, a: Angaben) -> str | None:
     nummer = normiert(a.rechnungsnummer or "")
     if len(nummer) >= MIN_NUMMER and nummer in normiert(t.get("zweck") or ""):
         return "nummer"
-    woerter = namenswoerter(t.get("gegenpartei") or "") | namenswoerter(t.get("zweck") or "")
+    woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     return "name" if a.aussteller and any(w in a.aussteller.lower() for w in woerter) else None
 
 
