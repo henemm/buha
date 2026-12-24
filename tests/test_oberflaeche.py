@@ -4025,3 +4025,59 @@ async def test_3b_f003_gleiche_steuer_ist_keine_aenderung(pruef_seite):
     await steuer.fill("1,40")
     await expect(steuer).not_to_have_class(re.compile(r"\bueberschrieben\b"))
     await expect(zeile.locator(".teil-hinweis")).not_to_be_visible()
+
+
+# ---- #16 Prüfansicht per Tastatur, Tooltips an Knöpfen mit Kürzel (ADR-0017) -------------------------------------
+
+async def test_16_pfeile_und_jk_blaettern_in_der_pruefansicht(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    stand = seite.locator("#pruefStand")
+    await expect(stand).to_have_text("1 von 3")
+    await seite.locator("#stimmt").blur()  # kein Eingabefeld im Fokus
+    for taste, erwartet in (("ArrowRight", "2 von 3"), ("j", "3 von 3"), ("ArrowRight", "3 von 3"),
+                            ("ArrowLeft", "2 von 3"), ("k", "1 von 3"), ("ArrowLeft", "1 von 3")):
+        await seite.keyboard.press(taste)
+        await expect(stand).to_have_text(erwartet)
+
+
+async def test_16_in_eingabefeldern_wird_nicht_geblaettert(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    feld = seite.locator("#wahlLieferant")
+    await feld.focus()
+    for taste in ("ArrowRight", "j", "k", "ArrowLeft"):
+        await seite.keyboard.press(taste)
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 3")
+
+
+async def test_16_blaetterknoepfe_haben_tooltip_mit_kuerzel(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#pruefVor")).to_have_attribute("title", "Vorige Buchung (←)")
+    await expect(seite.locator("#pruefNach")).to_have_attribute("title", "Nächste Buchung (→)")
+
+
+async def test_16_uebersicht_nennt_die_kuerzel_der_pruefansicht(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    await seite.keyboard.press("?")
+    dialog = seite.locator("#hilfe")
+    await expect(dialog).to_be_visible()
+    await expect(dialog.get_by_text("Vorige / nächste Buchung", exact=True)).to_be_visible()
+    tasten = await dialog.locator("kbd").all_text_contents()
+    for t in ("←", "→"):
+        assert t in tasten, t
+
+
+async def test_16_jeder_knopf_mit_kuerzel_hat_einen_tooltip(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    fehlt = await seite.evaluate("""() => [...document.querySelectorAll('button, a')]
+        .filter(e => e.querySelector('kbd') || e.dataset.kz)
+        .map(e => [e.id, e.title, e.dataset.kz || [...e.querySelectorAll('kbd')].map(k => k.textContent).join('')])
+        .filter(([, t, kz]) => !t || !t.includes('(' + kz + ')') && !t.includes('(' + kz.toLowerCase() + ')'))""")
+    assert fehlt == [], fehlt
+    ids = await seite.evaluate("() => [...document.querySelectorAll('button, a')].filter(e => e.querySelector('kbd') || e.dataset.kz).map(e => e.id)")
+    for i in ("pruefVor", "pruefNach", "archivieren", "weglassen", "ansehen", "tasten", "frageJa", "frageNein", "hilfeZu"):
+        assert i in ids, i
