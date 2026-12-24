@@ -83,7 +83,9 @@ es ihn per fast-forward ein, installiert (`pip install -e '.[google,web]'`), pr�
 `~/backups/buha-auslieferung.log`.
 
 - **Nichts eingespielt** wird zwischen 05:00 und 07:00 UTC (täglicher Lauf), solange `daten/lauf.lock` belegt ist,
-  solange die Tests laufen oder fehlen, und nie bei lokalen Änderungen oder einem anderen Zweig als `main`. Enden die
+  solange die Tests laufen oder fehlen (läuft der neueste Stand noch und ist ein neuerer Vorgänger als der ausgelieferte
+  schon grün, spielt das Skript stattdessen den neuesten grünen Vorgänger ein; geprüft werden höchstens die letzten 10
+  Commits, gescheiterte werden übersprungen), und nie bei lokalen Änderungen oder einem anderen Zweig als `main`. Enden die
   Tests ohne Aussage (`cancelled`, `skipped`, `neutral`, `stale`), wird nichts eingespielt und nicht gestempelt.
 - **Pause:** `touch ~/henemm-buchfuhrung/daten/auslieferung.aus`; das Skript tut dann nichts außer dem Stempel, der
   Monitor zeigt „pausiert“. Weiter mit `rm ~/henemm-buchfuhrung/daten/auslieferung.aus`.
