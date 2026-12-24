@@ -1,0 +1,315 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFF..FFFFFFFFFFFFFFFFFFFFFFFF.F..F               [100%]
+=================================== FAILURES ===================================
+_____ test_3_ac1_entscheide_mit_teilen_speichert_und_gebuchte_liefert_sie ______
+tests/test_buchungen.py:583: in test_3_ac1_entscheide_mit_teilen_speichert_und_gebuchte_liefert_sie
+    assert s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE) is False
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+____________ test_3_ac1_teile_stehen_in_der_spalte_als_json_listen _____________
+tests/test_buchungen.py:593: in test_3_ac1_teile_stehen_in_der_spalte_als_json_listen
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+____________ test_3_ac1_geaenderte_werte_mit_teilen_legen_regel_an _____________
+tests/test_buchungen.py:604: in test_3_ac1_geaenderte_werte_mit_teilen_legen_regel_an
+    assert s.entscheide(_sha(1), 70001, 6815, None, ZEIT_3, teile=GUTE_TEILE) is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+______ test_3_ac1_teil_ohne_steuer_leerer_schluessel_nur_mit_steuer_null _______
+tests/test_buchungen.py:613: in test_3_ac1_teil_ohne_steuer_leerer_schluessel_nur_mit_steuer_null
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[summe_zu_klein] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[summe_zu_gross] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[nur_ein_teil_zu_wenig] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[doppelter_schluessel] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[unbekannter_schluessel] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[betrag_null] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[betrag_negativ] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[betrag_nicht_ganzzahlig] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[leere_liste] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_11_cent_zu_hoch] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_11_cent_zu_niedrig] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_negativ] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_nicht_ganzzahlig] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_bei_leerem_schluessel] _
+tests/test_buchungen.py:644: in test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_ test_3_ac2_ungueltige_teile_auch_wenn_lieferant_unbekannt_nichts_gespeichert _
+tests/test_buchungen.py:652: in test_3_ac2_ungueltige_teile_auch_wenn_lieferant_unbekannt_nichts_gespeichert
+    s.entscheide(_sha(1), 99999, 6805, None, ZEIT_3, teile=GUTE_TEILE)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+___ test_3_ac3_ein_cent_abstand_wird_angenommen_und_unveraendert_gespeichert ___
+tests/test_buchungen.py:659: in test_3_ac3_ein_cent_abstand_wird_angenommen_und_unveraendert_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+______________ test_3_ac3_zehn_cent_abstand_ist_noch_erlaubt[130] ______________
+tests/test_buchungen.py:666: in test_3_ac3_zehn_cent_abstand_ist_noch_erlaubt
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(steuer=steuer))
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+______________ test_3_ac3_zehn_cent_abstand_ist_noch_erlaubt[150] ______________
+tests/test_buchungen.py:666: in test_3_ac3_zehn_cent_abstand_ist_noch_erlaubt
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(steuer=steuer))
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_______________ test_3_ac3_elf_cent_abstand_wird_abgelehnt[129] ________________
+tests/test_buchungen.py:674: in test_3_ac3_elf_cent_abstand_wird_abgelehnt
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(steuer=steuer))
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_______________ test_3_ac3_elf_cent_abstand_wird_abgelehnt[151] ________________
+tests/test_buchungen.py:674: in test_3_ac3_elf_cent_abstand_wird_abgelehnt
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(steuer=steuer))
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_____________ test_3_ac4_beleg_mit_einem_steuersatz_lehnt_teile_ab _____________
+tests/test_buchungen.py:681: in test_3_ac4_beleg_mit_einem_steuersatz_lehnt_teile_ab
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_3, teile=GUTE_TEILE)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+____________ test_3_ac4_beleg_ohne_bekannten_betrag_lehnt_teile_ab _____________
+tests/test_buchungen.py:688: in test_3_ac4_beleg_ohne_bekannten_betrag_lehnt_teile_ab
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+___________________ test_3_ac4_mehrere_ohne_teile_wie_bisher ___________________
+tests/test_buchungen.py:699: in test_3_ac4_mehrere_ohne_teile_wie_bisher
+    assert db.execute("SELECT teile FROM entscheidung").fetchone() == ("[]",)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   sqlite3.OperationalError: no such column: teile
+____ test_3_ac7_alte_datenbank_wird_beim_schreibenden_oeffnen_nachgeruestet ____
+tests/test_buchungen.py:761: in test_3_ac7_alte_datenbank_wird_beim_schreibenden_oeffnen_nachgeruestet
+    assert "teile" in _spalten_3(pfad)
+E   AssertionError: assert 'teile' in ['sha256', 'art', 'konto', 'gegenkonto', 'schluessel', 'zeitpunkt']
+E    +  where ['sha256', 'art', 'konto', 'gegenkonto', 'schluessel', 'zeitpunkt'] = _spalten_3(PosixPath('/private/var/folders/9n/w5wl_q1x7j17v9y0b5nw6vj80000gn/T/pytest-of-hem/pytest-15645/test_3_ac7_alte_datenbank_wird0/buchungen.sqlite'))
+_________ test_3_ac7_entscheide_mit_und_ohne_teile_auf_alter_datenbank _________
+tests/test_buchungen.py:774: in test_3_ac7_entscheide_mit_und_ohne_teile_auf_alter_datenbank
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE)
+E   TypeError: Speicher.entscheide() got an unexpected keyword argument 'teile'
+_____ test_3_ac7_zweites_nachruesten_bei_gleichzeitigem_start_ohne_fehler ______
+tests/test_buchungen.py:788: in test_3_ac7_zweites_nachruesten_bei_gleichzeitigem_start_ohne_fehler
+    assert _spalten_3(pfad).count("teile") == 1
+E   AssertionError: assert 0 == 1
+E    +  where 0 = <built-in method count of list object at 0x109a69ac0>('teile')
+E    +    where <built-in method count of list object at 0x109a69ac0> = ['sha256', 'art', 'konto', 'gegenkonto', 'schluessel', 'zeitpunkt'].count
+E    +      where ['sha256', 'art', 'konto', 'gegenkonto', 'schluessel', 'zeitpunkt'] = _spalten_3(PosixPath('/private/var/folders/9n/w5wl_q1x7j17v9y0b5nw6vj80000gn/T/pytest-of-hem/pytest-15645/test_3_ac7_zweites_nachruesten0/buchungen.sqlite'))
+________ test_3_ac8_offene_mehrere_hat_saetze_und_teile_des_vorschlags _________
+tests/test_buchungen.py:799: in test_3_ac8_offene_mehrere_hat_saetze_und_teile_des_vorschlags
+    assert offen[_sha(1)]["saetze"] == ["7", "19"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'saetze'
+________ test_3_ac8_offene_mehrere_ohne_vorschlag_teile_hat_leere_liste ________
+tests/test_buchungen.py:807: in test_3_ac8_offene_mehrere_ohne_vorschlag_teile_hat_leere_liste
+    assert e["saetze"] == ["7", "19"] and e["teile"] == []
+           ^^^^^^^^^^^
+E   KeyError: 'saetze'
+____________ test_3_ac5_gueltige_teile_antwort_200_und_gespeichert _____________
+tests/test_dienst.py:2677: in test_3_ac5_gueltige_teile_antwort_200_und_gespeichert
+    assert antwort.status == 200 and await antwort.json() == {"regel": False}
+E   AssertionError: assert (400 == 200)
+E    +  where 400 = <ClientResponse(http://127.0.0.1:58881/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 13:25:25 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_______________ test_3_ac5_teile_mit_steuer_im_koerper_ist_egal ________________
+tests/test_dienst.py:2686: in test_3_ac5_teile_mit_steuer_im_koerper_ist_egal
+    assert antwort.status == 200 and len(_teile_3(c)) == 1
+                                         ^^^^^^^^^^^
+tests/test_dienst.py:2669: in _teile_3
+    return _db_22(c, "SELECT sha256, teile FROM entscheidung")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_dienst.py:1696: in _db_22
+    return db.execute(sql).fetchall()
+           ^^^^^^^^^^^^^^^
+E   sqlite3.OperationalError: no such column: teile
+__ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[summe_falsch] __
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58886/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:25 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[steuer_zu_weit_weg] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58888/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[teile_keine_liste] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58890/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[teile_ein_objekt] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58892/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[eintrag_ohne_betrag] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58894/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[eintrag_ohne_schluessel] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58896/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[eintrag_ohne_steuer] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58898/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[betrag_als_text] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58900/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[steuer_als_text] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58902/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[schluessel_als_zahl] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58904/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[eintrag_keine_dict] _
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58906/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+__ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[leere_liste] ___
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58908/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+______ test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[null] ______
+tests/test_dienst.py:2711: in test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58910/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_____________ test_3_ac5_teile_bei_beleg_mit_einem_steuersatz_400 ______________
+tests/test_dienst.py:2719: in test_3_ac5_teile_bei_beleg_mit_einem_steuersatz_400
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:58912/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '16', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_______________________ test_3_ac5_ohne_teile_wie_bisher _______________________
+tests/test_dienst.py:2727: in test_3_ac5_ohne_teile_wie_bisher
+    assert _teile_3(c) == [(sha, "[]")]
+           ^^^^^^^^^^^
+tests/test_dienst.py:2669: in _teile_3
+    return _db_22(c, "SELECT sha256, teile FROM entscheidung")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_dienst.py:1696: in _db_22
+    return db.execute(sql).fetchall()
+           ^^^^^^^^^^^^^^^
+E   sqlite3.OperationalError: no such column: teile
+_______________________ test_3_ac5_teile_zweites_mal_409 _______________________
+tests/test_dienst.py:2733: in test_3_ac5_teile_zweites_mal_409
+    assert (await c.entscheiden(sha, lieferant=70104, konto=4650, teile=TEILE_3)).status == 200
+E   AssertionError: assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:58916/api/buchungen/dc808cbe46436143ea940d342cc39320962c5e4d82b7dceaa5d8cec9d3ccf998/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 13:25:26 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+___________ test_3_ac8_aufgaben_zeigen_saetze_und_teile_bei_mehrere ____________
+tests/test_dienst.py:2741: in test_3_ac8_aufgaben_zeigen_saetze_und_teile_bei_mehrere
+    assert b["saetze"] == ["7", "19"] and b["teile"] == []
+           ^^^^^^^^^^^
+E   KeyError: 'saetze'
+_______ test_3_ac6_abweichende_steuer_steht_als_zusatz_hinter_dem_posten _______
+tests/test_datev.py:541: in test_3_ac6_abweichende_steuer_steht_als_zusatz_hinter_dem_posten
+    assert [p.notiz for p in posten] == ["Steuer laut Beleg 1,41 € (berechnet 1,40 €)", ""]
+E   AssertionError: assert ['', ''] == ['Steuer laut... 1,40 €)', '']
+E     
+E     At index 0 diff: '' != 'Steuer laut Beleg 1,41 € (berechnet 1,40 €)'
+E     Use -v to get more diff
+________ test_3_ac6_leerer_schluessel_teil_kein_zusatz_bei_steuer_null _________
+tests/test_datev.py:570: in test_3_ac6_leerer_schluessel_teil_kein_zusatz_bei_steuer_null
+    assert [(p.bu, p.notiz) for p in posten] == [("", ""), ("401", "Steuer laut Beleg 2,86 € (berechnet 2,85 €)")]
+E   AssertionError: assert [('', ''), ('401', '')] == [('', ''), ('...net 2,85 €)')]
+E     
+E     At index 1 diff: ('401', '') != ('401', 'Steuer laut Beleg 2,86 € (berechnet 2,85 €)')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_buchungen.py::test_3_ac1_entscheide_mit_teilen_speichert_und_gebuchte_liefert_sie
+FAILED tests/test_buchungen.py::test_3_ac1_teile_stehen_in_der_spalte_als_json_listen
+FAILED tests/test_buchungen.py::test_3_ac1_geaenderte_werte_mit_teilen_legen_regel_an
+FAILED tests/test_buchungen.py::test_3_ac1_teil_ohne_steuer_leerer_schluessel_nur_mit_steuer_null
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[summe_zu_klein]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[summe_zu_gross]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[nur_ein_teil_zu_wenig]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[doppelter_schluessel]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[unbekannter_schluessel]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[betrag_null]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[betrag_negativ]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[betrag_nicht_ganzzahlig]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[leere_liste]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_11_cent_zu_hoch]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_11_cent_zu_niedrig]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_negativ]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_nicht_ganzzahlig]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts[steuer_bei_leerem_schluessel]
+FAILED tests/test_buchungen.py::test_3_ac2_ungueltige_teile_auch_wenn_lieferant_unbekannt_nichts_gespeichert
+FAILED tests/test_buchungen.py::test_3_ac3_ein_cent_abstand_wird_angenommen_und_unveraendert_gespeichert
+FAILED tests/test_buchungen.py::test_3_ac3_zehn_cent_abstand_ist_noch_erlaubt[130]
+FAILED tests/test_buchungen.py::test_3_ac3_zehn_cent_abstand_ist_noch_erlaubt[150]
+FAILED tests/test_buchungen.py::test_3_ac3_elf_cent_abstand_wird_abgelehnt[129]
+FAILED tests/test_buchungen.py::test_3_ac3_elf_cent_abstand_wird_abgelehnt[151]
+FAILED tests/test_buchungen.py::test_3_ac4_beleg_mit_einem_steuersatz_lehnt_teile_ab
+FAILED tests/test_buchungen.py::test_3_ac4_beleg_ohne_bekannten_betrag_lehnt_teile_ab
+FAILED tests/test_buchungen.py::test_3_ac4_mehrere_ohne_teile_wie_bisher - sq...
+FAILED tests/test_buchungen.py::test_3_ac7_alte_datenbank_wird_beim_schreibenden_oeffnen_nachgeruestet
+FAILED tests/test_buchungen.py::test_3_ac7_entscheide_mit_und_ohne_teile_auf_alter_datenbank
+FAILED tests/test_buchungen.py::test_3_ac7_zweites_nachruesten_bei_gleichzeitigem_start_ohne_fehler
+FAILED tests/test_buchungen.py::test_3_ac8_offene_mehrere_hat_saetze_und_teile_des_vorschlags
+FAILED tests/test_buchungen.py::test_3_ac8_offene_mehrere_ohne_vorschlag_teile_hat_leere_liste
+FAILED tests/test_dienst.py::test_3_ac5_gueltige_teile_antwort_200_und_gespeichert
+FAILED tests/test_dienst.py::test_3_ac5_teile_mit_steuer_im_koerper_ist_egal
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[summe_falsch]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[steuer_zu_weit_weg]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[teile_keine_liste]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[teile_ein_objekt]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[eintrag_ohne_betrag]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[eintrag_ohne_schluessel]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[eintrag_ohne_steuer]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[betrag_als_text]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[steuer_als_text]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[schluessel_als_zahl]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[eintrag_keine_dict]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[leere_liste]
+FAILED tests/test_dienst.py::test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert[null]
+FAILED tests/test_dienst.py::test_3_ac5_teile_bei_beleg_mit_einem_steuersatz_400
+FAILED tests/test_dienst.py::test_3_ac5_ohne_teile_wie_bisher - sqlite3.Opera...
+FAILED tests/test_dienst.py::test_3_ac5_teile_zweites_mal_409 - AssertionErro...
+FAILED tests/test_dienst.py::test_3_ac8_aufgaben_zeigen_saetze_und_teile_bei_mehrere
+FAILED tests/test_datev.py::test_3_ac6_abweichende_steuer_steht_als_zusatz_hinter_dem_posten
+FAILED tests/test_datev.py::test_3_ac6_leerer_schluessel_teil_kein_zusatz_bei_steuer_null
+53 failed, 5 passed, 334 deselected in 2.25s

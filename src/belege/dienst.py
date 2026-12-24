@@ -362,7 +362,7 @@ _STAPEL_FELDER = ("grund", "dateiname", "datum", "von", "betreff")
 _BERLIN = ZoneInfo("Europe/Berlin")
 _ZAHLUNG_KENNUNG = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _GRUENDE = {"bankgebuehr": "zahlung.grund.bankgebuehr", "umbuchung": "zahlung.grund.umbuchung",
-            "finanzamt": "zahlung.grund.finanzamt"}  # Schlüssel -> Wortlaut im Katalog; „anderer“ nimmt den freien Text
+            "finanzamt": "zahlung.grund.finanzamt", "privat": "zahlung.grund.privat"}  # Schlüssel -> Wortlaut im Katalog; „anderer“ nimmt den freien Text
 
 
 def _bewegungen(k):
@@ -537,6 +537,13 @@ def _ganz(wert) -> bool:
     return isinstance(wert, int) and not isinstance(wert, bool)
 
 
+def _teile_form(teile) -> bool:
+    """#3: Form der Teile im Körper: Liste von {schluessel: Text, betrag: ganz, steuer: ganz}; Inhalt prüft der Speicher."""
+    return isinstance(teile, list) and all(
+        isinstance(x, dict) and isinstance(x.get("schluessel"), str) and _ganz(x.get("betrag")) and _ganz(x.get("steuer"))
+        for x in teile)
+
+
 async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
     """POST /api/buchungen/{sha256}/entscheiden mit {lieferant, konto, steuer}: speichert über `buchungen.entscheide`
     (#96); 200 {"regel": …}. Unbekannt 404, schon entschieden 409, Werte außerhalb der Auswahl 400; dann nichts gespeichert."""
@@ -549,12 +556,13 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
         d = await anfrage.json()
     except ValueError:
         d = None
+    teile = d.get("teile") if isinstance(d, dict) else None
     if not isinstance(d, dict) or not _ganz(d.get("lieferant")) or not _ganz(d.get("konto")) or \
-            not isinstance(d.get("steuer"), str):
+            ("teile" in d and not _teile_form(teile)) or ("teile" not in d and not isinstance(d.get("steuer"), str)):
         return _json({"fehler": "werte"}, 400)
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     speichern = lambda: buchungen.Speicher(_buchungen_db(k)).entscheide(  # noqa: E731
-        sha, d["lieferant"], d["konto"], d["steuer"], jetzt)
+        sha, d["lieferant"], d["konto"], d.get("steuer"), jetzt, teile)
     try:
         return _json({"regel": await asyncio.to_thread(speichern)})
     except KeyError:

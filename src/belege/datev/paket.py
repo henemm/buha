@@ -25,13 +25,14 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from ..archiv import Archiv, dokument_schluessel, meta_schluessel
-from ..buchungen import DEBITOREN, KREDITOREN
+from ..buchungen import DEBITOREN, KREDITOREN, SATZ_JE_SCHLUESSEL, berechnete_steuer
 from ..config import DatevKonfig
 from ..formate import mime_typ
-from ..texte_de import TEXTE
+from ..texte_de import GRUND_PRIVAT, TEXTE
 from . import belegzip, extf
 
 PLATZHALTER_BERATER, PLATZHALTER_MANDANT, PLATZHALTER_BANK = 1001, 1, 1800
+PLATZHALTER_VERRECHNUNG = 1370  # #7: Verrechnung Gesellschafter, bis das Steuerbüro das Konto nennt
 BELEGKREISE = {"eingang": belegzip.EINGANG, "ausgang": belegzip.AUSGANG, "": belegzip.SONSTIGE}
 
 
@@ -188,8 +189,19 @@ def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv) -> list[Posten]:
                 datum=date.fromisoformat(z["datum"]), betrag=Decimal(teil["betrag"]).scaleb(-2), art=art,
                 konto=z["gegenkonto"], bu="" if kreis == belegzip.AUSGANG else (teil["schluessel"] or ""),
                 belegnummer=extf.bereinige_belegfeld(nummer), text=(z["name"] or nummer)[:60], belegkreis=kreis,
-                beleg=beleg, personenkonto=pk, gutschrift=bool(z.get("gutschrift"))))
+                beleg=beleg, personenkonto=pk, gutschrift=bool(z.get("gutschrift")), notiz=_steuer_notiz(teil)))
     return posten
+
+
+def _steuer_notiz(teil: dict) -> str:
+    """#3: Zusatz für die Textliste, wenn die Steuer laut Beleg von der berechneten abweicht; sonst leer."""
+    if teil.get("steuer") is None or teil["schluessel"] not in SATZ_JE_SCHLUESSEL:
+        return ""
+    soll = berechnete_steuer(teil["betrag"], SATZ_JE_SCHLUESSEL[teil["schluessel"]])
+    if teil["steuer"] == soll:
+        return ""
+    return (f"Steuer laut Beleg {_euro(Decimal(teil['steuer']).scaleb(-2))} € "
+            f"(berechnet {_euro(Decimal(soll).scaleb(-2))} €)")
 
 
 def _archivbeleg(archiv: Archiv, h: str) -> ZipBelegQuelle:
@@ -219,6 +231,15 @@ def _kopf(dk: DatevKonfig, von: date, bis: date, bezeichnung: str, jetzt: dateti
         diktatkuerzel=dk.diktatkuerzel,
         erzeugt_am=jetzt,
     )
+
+
+def _privat_posten(zahlungen: list[dict], konto: int) -> list[Posten]:
+    """#7: je Zahlung mit dem Grund „Privat (Gesellschafter)“ ein Posten über die Bank gegen das Verrechnungskonto
+    (Auszahlung Haben Bank, Rückbuchung Soll Bank)."""
+    return [Posten(datum=date.fromisoformat(z["datum"][:10]), betrag=abs(Decimal(z["betrag"]).scaleb(-2)),
+                   art="ausgabe" if z["betrag"] < 0 else "einnahme", konto=konto, bu="", belegnummer="",
+                   text=(z["gegenpartei"] or GRUND_PRIVAT)[:60], belegkreis=None)
+            for z in zahlungen if z["grund"] == GRUND_PRIVAT]
 
 
 def _sammle_belege(posten: list[Posten]) -> dict[str, belegzip.ZipBeleg]:
@@ -293,6 +314,8 @@ def erzeuge_aus_posten(posten: list[Posten], von: date, bis: date, bezeichnung: 
     ohne Beleg als eigene Liste; ohne Posten entstehen dann weder Stapel noch ZIPs."""
     jetzt, zahlungen = jetzt or datetime.now(), zahlungen or []
     quartal = bool(posten or zahlungen) and all(p.personenkonto is not None for p in posten)
+    privat = _privat_posten(zahlungen, dk.verrechnungskonto or PLATZHALTER_VERRECHNUNG) if quartal else []
+    posten = posten + privat  # #7: private Zahlungen buchen über die Bank, das Paket bleibt ein Quartalspaket
     bankkonto = dk.bankkonto or PLATZHALTER_BANK
     kopf = _kopf(dk, von, bis, bezeichnung, jetzt)
     kopf.pruefe()
@@ -302,12 +325,13 @@ def erzeuge_aus_posten(posten: list[Posten], von: date, bis: date, bezeichnung: 
     if posten or not quartal:
         inhalt.append((ausgabe / extf.dateiname(kopf),
                        extf.buchungsstapel(kopf, _buchungen(posten, belege, bankkonto, True))))
-        zips = _baue_zips(belege, kopf, dk, jetzt)
-        inhalt += [(ausgabe / name, daten) for name, daten in zips.values()]
-        ohne = ausgabe / "ohne_Beleglink"
-        inhalt.append((ohne / extf.dateiname(kopf, "_ohne_Beleglink"),
-                       extf.buchungsstapel(kopf, _buchungen(posten, belege, bankkonto, False))))
-        inhalt += [(ohne / "Belege" / b.dateiname(nr), b.daten) for nr, b in enumerate(belege.values(), start=1)]
+        if belege or not quartal:
+            zips = _baue_zips(belege, kopf, dk, jetzt)
+            inhalt += [(ausgabe / name, daten) for name, daten in zips.values()]
+            ohne = ausgabe / "ohne_Beleglink"
+            inhalt.append((ohne / extf.dateiname(kopf, "_ohne_Beleglink"),
+                           extf.buchungsstapel(kopf, _buchungen(posten, belege, bankkonto, False))))
+            inhalt += [(ohne / "Belege" / b.dateiname(nr), b.daten) for nr, b in enumerate(belege.values(), start=1)]
     if zahlungen:
         inhalt.append((ausgabe / "Zahlungen_ohne_Beleg.csv", _zahlungen_csv(zahlungen)))
 
@@ -325,7 +349,8 @@ def erzeuge_aus_posten(posten: list[Posten], von: date, bis: date, bezeichnung: 
         pfad.parent.mkdir(parents=True, exist_ok=True)
         pfad.write_bytes(daten)
     return Ergebnis(ordner=ausgabe, dateien=[pfad for pfad, _ in inhalt],
-                    platzhalter=[x for x in dk.platzhalter if not (quartal and x == "Bankkonto")],
+                    platzhalter=[x for x in dk.platzhalter if not (quartal and x == "Bankkonto" and not privat)]
+                    + (["Verrechnungskonto"] if privat and not dk.verrechnungskonto else []),
                     anzahl_buchungen=len(posten), anzahl_belege=len(belege))
 
 
@@ -360,9 +385,11 @@ def _gebucht_text(b: dict) -> str:
 def _abschnitt_stapel(kopf, dk, posten, zip_namen) -> str:
     zeilen = []
     for p in posten:
-        _, soll, haben = _richtung(p, 0)
+        _, soll, haben = _richtung(p, dk.bankkonto or PLATZHALTER_BANK)
         zeilen.append(f"  {p.datum:%d.%m.%Y}  {_euro(p.betrag):>10} €  {soll} an {haben}  BU {p.bu or '-':<4}"
                       f"  {p.belegnummer or '-':<14}  {p.text}")
+        if p.notiz:
+            zeilen.append(f"{'':14}{p.notiz}")
     zips = "\n".join(
         f"       {name}  → Verzeichnis „{ {1: 'Rechnungseingang', 2: 'Rechnungsausgang'}.get(k, 'Sonstige') }“"
         for k, name in zip_namen.items()
@@ -406,6 +433,7 @@ def _paketname(lauf: int) -> str:
 def _anleitung_quartal(kopf, dk, posten, belege, zip_namen, jetzt, zahlungen, b: Begleit) -> str:
     """#108: Anleitung für echte Übergaben (erstes Paket oder Nachlieferung) und Proben."""
     von = kopf.datum_von
+    privat = [z for z in zahlungen if z["grund"] == GRUND_PRIVAT]
     teile = ["PROBE – nicht an das Steuerbüro geben\n"] if b.probe else []
     teile.append(f"{_paketname(b.lauf)} zum {(von.month + 2) // 3}. Quartal {von.year} – {dk.mandantenname}, "
                  f"{von:%d.%m.%Y} bis {kopf.datum_bis:%d.%m.%Y}\n"
@@ -419,6 +447,11 @@ def _anleitung_quartal(kopf, dk, posten, belege, zip_namen, jetzt, zahlungen, b:
 Ausgangsrechnungen Debitor an Erlös. Enthalten sind geprüfte Buchungen und sichere Vorschläge,
 die ohne Prüfung gebucht wurden. Der Stapel ist NICHT festgeschrieben (Festschreibung = 0).
 Zahlungen sind nicht enthalten, bitte buchen Sie die Zahlungen wie bisher aus dem Bankabruf.
+""" if not privat else f"""Vorkontierte Rechnungen des Quartals nach Belegdatum: Eingangsrechnungen Aufwand an Kreditor,
+Ausgangsrechnungen Debitor an Erlös. Der Stapel ist NICHT festgeschrieben (Festschreibung = 0).
+Private Zahlungen (Grund „{GRUND_PRIVAT}“) stehen als Buchung über die Bank gegen das Verrechnungskonto
+{_nummer(dk.verrechnungskonto, PLATZHALTER_VERRECHNUNG, 'das Verrechnungskonto Gesellschafter')} im Stapel. Alle übrigen
+Zahlungen sind nicht enthalten, bitte buchen Sie sie wie bisher aus dem Bankabruf.
 """)
     if posten:
         teile.append(_abschnitt_stapel(kopf, dk, posten, zip_namen))

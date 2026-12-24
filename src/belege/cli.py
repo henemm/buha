@@ -305,11 +305,12 @@ def cmd_kontieren(args, k) -> int:
     haeufig = kontierung.haeufige_woerter(regelwerk, [texte.get(e.sha256, "") for e in belege])
     bekannt = kontierung.bekannte_aussteller(entschieden, angaben, vorgaben, regelzeiten)  # #2
     eigene = k.regeln.empfaenger + k.regeln.anschrift
+    aufwand = kontierung.AUFWAND_SKR03 if k.datev.kontenrahmen.upper() == "SKR03" else kontierung.AUFWAND_SKR04  # #6
     jetzt, zeilen = kern.jetzt_utc(), []
     for e in belege:
         if e.sha256 not in entschieden:
             a = angaben[e.sha256]
-            v = kontierung.schlage_vor(a, regelwerk, texte.get(e.sha256, ""), eigene, vorgaben, haeufig, bekannt)
+            v = kontierung.schlage_vor(a, regelwerk, texte.get(e.sha256, ""), eigene, vorgaben, haeufig, bekannt, aufwand)
             zeilen.append(buchungen.zeile(e, a, v, *kontierung.stufe(v, regelwerk), jetzt))
     namen = [(n, l.name, "lieferant") for n, l in regelwerk.items()]
     speicher.speichere(zeilen, neu, namen + [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()])

@@ -17,6 +17,7 @@ from lxml import etree
 from belege.archiv import LokalesArchiv
 from belege.config import DatevKonfig
 from belege.datev import belegzip, extf, paket
+from belege import texte_de
 from belege.eingang.kern import nimm_auf
 
 XSD = Path(__file__).parent / "xsd" / "Document_v050.xsd"
@@ -510,3 +511,134 @@ def test_98_ac5_je_teil_eine_buchungszeile_beleg_einmal(tmp_path):
     assert sum(Decimal(x[0].replace(",", ".")) for x in stapel) == Decimal("345.00")
     with zipfile.ZipFile(ordner / "Belege_Eingang_20261001_20261231.zip") as zf:
         assert [zf.read(n) for n in zf.namelist()].count(PDF_EINGANG) == 1
+
+
+# ---- #3 Auslieferung 1, AC-6: Teile mit Steuer laut Beleg im Paket --------------------------------------------------
+
+def _mit_teilen_3(s1, teile):
+    return {**_gebucht(s1, 70001, 6805, "mehrere", 3925, "2026-11-04", "ERF 3", "Beispielfirma GmbH"), "teile": teile}
+
+
+def _anleitung_3(tmp_path):
+    return (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+
+
+def test_3_ac6_je_teil_ein_posten_summe_ist_belegbrutto(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 2140, "steuer": 140}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [(p.bu, p.betrag) for p in posten] == [("402", Decimal("21.40")), ("401", Decimal("17.85"))]
+    assert sum(p.betrag for p in posten) == Decimal("39.25")
+    assert {(p.personenkonto, p.konto, p.belegnummer, p.beleg.sha256) for p in posten} == {(70001, 6805, "ERF3", s1)}
+    _quartalspaket(tmp_path, posten)
+    stapel = _stapel(tmp_path / "paket")
+    assert sorted((x[0], x[8]) for x in stapel) == [("17,85", "401"), ("21,40", "402")]
+
+
+def test_3_ac6_abweichende_steuer_steht_als_zusatz_hinter_dem_posten(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 2140, "steuer": 141}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [p.notiz for p in posten] == ["Steuer laut Beleg 1,41 € (berechnet 1,40 €)", ""]
+    _quartalspaket(tmp_path, posten)
+    zeilen_ = _anleitung_3(tmp_path).splitlines()
+    i = next(n for n, z in enumerate(zeilen_) if "BU 402" in z)
+    assert "Steuer laut Beleg 1,41 € (berechnet 1,40 €)" in zeilen_[i + 1]
+    assert "BU 401" in zeilen_[i + 2] and "Steuer laut Beleg" not in zeilen_[i + 2]
+    assert _anleitung_3(tmp_path).count("Steuer laut Beleg") == 1
+
+
+def test_3_ac6_berechnete_steuer_kein_zusatz(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 2140, "steuer": 140}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [p.notiz for p in posten] == ["", ""]
+    _quartalspaket(tmp_path, posten)
+    assert "Steuer laut Beleg" not in _anleitung_3(tmp_path)
+
+
+def test_3_ac6_teile_ohne_steuer_wie_in_98_kein_zusatz(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 10700}, {"schluessel": "401", "betrag": 23800}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [p.notiz for p in posten] == ["", ""]
+
+
+def test_3_ac6_leerer_schluessel_teil_kein_zusatz_bei_steuer_null(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "", "betrag": 2140, "steuer": 0}, {"schluessel": "401", "betrag": 1785, "steuer": 286}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [(p.bu, p.notiz) for p in posten] == [("", ""), ("401", "Steuer laut Beleg 2,86 € (berechnet 2,85 €)")]
+
+
+def test_3_f001_teile_ohne_steuer_nach_euro_umrechnung_kein_zusatz(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 1900}, {"schluessel": "401", "betrag": 1600}]  # Steuer entfallen
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [p.notiz for p in posten] == ["", ""]
+
+
+# ==== #7: Privat (Gesellschafter) im Paket ==========================================================================
+
+PRIVAT = texte_de.GRUND_PRIVAT
+PRIVAT_ZAHLUNGEN = [
+    {"finom_id": "P-1", "datum": "2026-11-05", "betrag": -4000, "gegenpartei": "Taxi Beispielstadt",
+     "zweck": "Fahrt privat", "grund": PRIVAT, "zeitpunkt": "2026-12-22T08:00:00+00:00"},
+    {"finom_id": "P-2", "datum": "2026-11-12", "betrag": 4000, "gegenpartei": "Taxi Beispielstadt",
+     "zweck": "Erstattung Fahrt", "grund": PRIVAT, "zeitpunkt": "2026-12-22T08:00:00+00:00"},
+    {"finom_id": "P-3", "datum": "2026-11-20", "betrag": -490, "gegenpartei": "Beispielbank AG",
+     "zweck": "Kontoführung", "grund": "Bankgebühr", "zeitpunkt": "2026-12-22T08:00:00+00:00"},
+]
+DK_VERR = DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840, verrechnungskonto=1350)
+
+
+def _privat_paket(tmp_path, posten=(), zahlungen=PRIVAT_ZAHLUNGEN, dk=DK_VERR):
+    return paket.erzeuge_aus_posten(list(posten), von=date(2026, 10, 1), bis=date(2026, 12, 31),
+                                    bezeichnung="Quartal 4/2026", ausgabe=tmp_path / "paket", dk=dk, jetzt=JETZT,
+                                    neu=True, zahlungen=zahlungen)
+
+
+def test_7_ac2_ac3_private_auszahlung_und_rueckbuchung_gegen_verrechnungskonto(tmp_path):
+    _privat_paket(tmp_path)
+    a, b = _stapel(tmp_path / "paket")
+    assert (a[0], a[1], a[6], a[7], a[8]) == ("40,00", "H", "1840", "1350", "")
+    assert a[13] == "Taxi Beispielstadt"
+    assert (b[0], b[1], b[6], b[7]) == ("40,00", "S", "1840", "1350")
+
+
+def test_7_ac4_andere_gruende_bleiben_ohne_posten(tmp_path):
+    _privat_paket(tmp_path, zahlungen=[PRIVAT_ZAHLUNGEN[2]])
+    assert not list((tmp_path / "paket").glob("EXTF_Buchungsstapel*"))
+    assert "Zahlungen_ohne_Beleg.csv" in {p.name for p in (tmp_path / "paket").iterdir()}
+
+
+def test_7_ac5_fehlendes_verrechnungskonto_ist_platzhalter(tmp_path):
+    dk = DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840)
+    erg = _privat_paket(tmp_path, dk=dk)
+    assert "Verrechnungskonto" in erg.platzhalter
+    assert _stapel(tmp_path / "paket")[0][7] == str(paket.PLATZHALTER_VERRECHNUNG) == "1370"
+    assert "PLATZHALTER" in (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text("utf-8")
+
+
+def test_7_ac5_ohne_private_zahlung_kein_hinweis(tmp_path):
+    dk = DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840)
+    erg = _privat_paket(tmp_path, zahlungen=[PRIVAT_ZAHLUNGEN[2]], dk=dk)
+    assert "Verrechnungskonto" not in erg.platzhalter
+
+
+def test_7_ac7_nur_private_zahlungen_sind_quartalspaket_ohne_zips(tmp_path):
+    erg = _privat_paket(tmp_path)
+    namen = {p.name for p in (tmp_path / "paket").iterdir()}
+    assert not [n for n in namen if n.endswith(".zip")] and "ohne_Beleglink" not in namen
+    assert erg.anzahl_buchungen == 2 and "Bankkonto" not in erg.platzhalter
+    assert "Verrechnungskonto" in (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text("utf-8")
+
+
+def test_7_ac8_belege_und_private_zahlung_bleiben_quartalspaket(tmp_path):
+    p = _posten_mit_personenkonto(70001, 6805, "401", "119.00", "ERF-101", belegzip.EINGANG, PDF_EINGANG)
+    dk = DatevKonfig(beraternummer=1234567, mandantennummer=12345, verrechnungskonto=1350)
+    erg = _privat_paket(tmp_path, [p], zahlungen=PRIVAT_ZAHLUNGEN[:1], dk=dk)
+    beleg, privat = _stapel(tmp_path / "paket")
+    assert (beleg[1], beleg[6], beleg[7]) == ("S", "6805", "70001")  # Aufwand an Kreditor, nicht über die Bank
+    assert (privat[1], privat[6], privat[7]) == ("H", str(paket.PLATZHALTER_BANK), "1350")
+    assert "Bankkonto" in erg.platzhalter and len([n for n in (tmp_path / "paket").glob("*.zip")]) == 1

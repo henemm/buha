@@ -100,6 +100,20 @@ testergebnis() {
         --json status,conclusion --jq '.[] | .status + " " + .conclusion'
 }
 
+# Neuester Vorgänger von $2 (nach $1), dessen Tests grün sind; leer, wenn es keinen gibt (#10).
+# Gescheiterte Commits und Commits ohne Ergebnis werden übersprungen.
+gruener_vorgaenger() {
+    local alt="$1" neu="$2" sha ergebnis
+    for sha in $(git rev-list --first-parent -n 10 "$alt..$neu~1"); do
+        [ "$sha" != "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ] || continue
+        ergebnis=$(testergebnis "$sha") || continue
+        if [ "$ergebnis" = "completed success" ]; then
+            echo "$sha"
+            return 0
+        fi
+    done
+}
+
 klon_pruefen() {
     local zweig
     mkdir -p "$STAND" 2>/dev/null
@@ -113,7 +127,7 @@ klon_pruefen() {
 }
 
 ausliefern() {
-    local alt neu ergebnis
+    local alt neu ergebnis vorgaenger
     klon_pruefen || return 1
     git fetch -q origin || { echo "GitHub nicht erreichbar (git fetch)."; return 1; }
     alt=$(git rev-parse HEAD)
@@ -158,6 +172,11 @@ ausliefern() {
             return 1 ;;
         *)
             echo "Tests für ${neu:0:7} laufen noch oder fehlen, warte."
+            vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
+            if [ -n "$vorgaenger" ]; then
+                echo "Spiele stattdessen den grünen Vorgänger ${vorgaenger:0:7} ein."
+                einspielen "$alt" "$vorgaenger" || return 1
+            fi
             stempeln ;;
     esac
 }
