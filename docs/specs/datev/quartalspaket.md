@@ -107,10 +107,11 @@ Quartal und Zeitraum richten sich nach dem Belegdatum (`vorschlag.datum`, Text J
 | Schlüssel des Vorschlags ist `mehrere` (#98), auch mit Entscheidung | offen, Grund „mehrere Steuersätze“ | – |
 | Datum oder Betrag fehlt | offen, Grund „ohne Datum“ bzw. „ohne Betrag“ | Zeilen ohne Datum gehören zu keinem Quartal und werden nur als Zahl gemeldet |
 | Konto oder Gegenkonto fehlt | offen, Grund „ohne Konto“ | – |
-| Art des Belegs laut `beleg_angaben` ist „gutschrift“ | offen, Grund „Gutschrift“ | – |
+| Art „gutschrift“, Personenkonto Kreditor (#4) | gebucht als Gegenbuchung (Aufwand im Haben an Kreditor, gleicher Schlüssel) | `gutschrift: True` |
+| Art „gutschrift“, Personenkonto Debitor | offen, Grund „Gutschrift an Kunden“ | – |
 | kein Eintrag in `beleg_angaben` (Art unbekannt) | offen, Grund „Art unbekannt“ | – |
 
-Gutschriften sind in `vorschlag` nicht unterscheidbar, weil das Vorzeichen in `vorschlag.betrag` verloren geht (`int(abs(...))`). Die Art des Belegs („rechnung“ oder „gutschrift“) steht aber im Zwischenstand `beleg_angaben` in `bewegungen.sqlite`, den `buchungen.lies_angaben(pfad)` schon heute nur lesend liefert. Der Befehl liest ihn und gibt `gebuchte(von, bis, arten)` die Art je SHA-256 mit. Gutschriften und Belege ohne Eintrag bleiben offen, damit nie eine Gutschrift als Rechnung mit positivem Betrag ans Steuerbüro geht (Entscheidung des Tech Leads: „Gutschriften bleiben vorerst offen“). Eine echte Buchung von Gutschriften (Kreditor an Aufwand) gehört in einen eigenen Schritt.
+Gutschriften sind in `vorschlag` nicht unterscheidbar, weil das Vorzeichen in `vorschlag.betrag` verloren geht (`int(abs(...))`). Die Art des Belegs („rechnung“ oder „gutschrift“) steht aber im Zwischenstand `beleg_angaben` in `bewegungen.sqlite`, den `buchungen.lies_angaben(pfad)` schon heute nur lesend liefert. Der Befehl liest ihn und gibt `gebuchte(von, bis, arten)` die Art je SHA-256 mit. Gutschriften und Belege ohne Eintrag bleiben offen, damit nie eine Gutschrift als Rechnung mit positivem Betrag ans Steuerbüro geht (Entscheidung des Tech Leads: „Gutschriften bleiben vorerst offen“). Seit #4 werden Lieferanten-Gutschriften gegengebucht (Spec `gutschrift-ins-paket`).
 
 ### Quartalsgrenzen (quartal.py)
 
@@ -137,7 +138,7 @@ Ordner mit `EXTF_Buchungsstapel_<von>_<bis>.csv`, `Belege_Eingang_…zip` und `B
 ## Known Limitations
 
 - Mehrfaches Erzeugen für dasselbe Quartal liefert jedes Mal alles Gebuchte (kein Delta, kein Festhalten); erst #108 verhindert eine zweite Übergabe derselben Belege.
-- Gutschriften kommen noch nicht ins Paket, sie bleiben offen (siehe oben); ebenso Belege, deren Art im Zwischenstand fehlt.
+- Kundengutschriften kommen nicht ins Paket, sie bleiben offen (siehe oben); ebenso Belege, deren Art im Zwischenstand fehlt.
 - Zahlungen und Zahlungen ohne Beleg stehen nicht im Paket.
 - Der Name im Buchungstext ist der Name des Personenkontos, nicht der Rechnungsaussteller aus dem Beleg.
 

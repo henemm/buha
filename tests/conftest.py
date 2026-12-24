@@ -607,7 +607,7 @@ UEBERSICHT_FAELLE = [  # (Personenkonto, Gegenkonto, Schlüssel, Betrag in Cent,
     (70001, 6815, "401", 4200, "2026-12-10", "unsicher"),     # 3 offen: prüfen
     (70002, 6815, "401", 3100, "2026-12-11", "unsicher"),     # 4 offen: prüfen
     (70001, 6805, "mehrere", 5000, "2026-11-20", "sicher"),   # 5 offen: mehrere Steuersätze
-    (70002, 6805, "401", 1000, "2026-11-25", "sicher"),       # 6 offen: Gutschrift (andere)
+    (10011, 4400, "", 1000, "2026-11-25", "sicher"),         # 6 offen: Gutschrift an Kunden (andere)
 ]
 
 

@@ -444,6 +444,16 @@ def test_109_ac1_zahlen_kommt_und_offen(tmp_path):
     assert _uebersicht(k) == {"kommt": KOMMT_AC1, "offen": OFFEN_AC1}
 
 
+def test_4_gutschrift_mindert_die_ausgaben(tmp_path):
+    """#4: Eine Lieferanten-Gutschrift (10,00 €) im Quartal ist gebucht und zieht von den Ausgaben ab."""
+    from conftest import belegarten, uebersicht_bestand
+
+    k, shas = uebersicht_bestand(tmp_path, zusatz=[(70001, 6805, "401", 1000, "2026-11-26", "sicher")])
+    belegarten(tmp_path / "bewegungen.sqlite", {shas[-1]: "gutschrift"})
+    kommt = _uebersicht(k)["kommt"]
+    assert (kommt["buchungen"], kommt["ausgaben"]) == (4, KOMMT_AC1["ausgaben"] - 1000)
+
+
 def test_109_ac2_nur_noch_nie_uebergebenes(tmp_path):
     """AC-2: GIVEN eine erste Übergabe mit zwei der drei Belege und einer der zwei Zahlungen WHEN die Übersicht kommt
     THEN zählt kommt nur noch 1 Buchung und 1 Zahlung, die Summen enthalten nur diese Buchung (den Debitor)."""

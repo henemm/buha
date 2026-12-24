@@ -311,11 +311,18 @@ def test_gebuchte_offen_mit_grund(tmp_path):
         _sha(5): "ohne Betrag", _sha(6): "ohne Konto", _sha(7): "ohne Konto"}
 
 
-def test_gebuchte_gutschrift_und_art_unbekannt_bleiben_offen(tmp_path):
-    """AC-4: Eine Gutschrift und ein Beleg ohne Eintrag in beleg_angaben gehen nie als Rechnung ins Paket."""
-    gebucht, offen = _gebuchte(tmp_path, [_v(1), _v(2), _v(3)], arten={_sha(1): "rechnung", _sha(2): "gutschrift"})
-    assert set(gebucht) == {_sha(1)}
-    assert {s: z["grund"] for s, z in offen.items()} == {_sha(2): "Gutschrift", _sha(3): "Art unbekannt"}
+def test_gebuchte_gutschrift_auf_kreditor_ist_gebucht(tmp_path):
+    """#4 AC-2/AC-3: Eine Gutschrift auf einen Kreditor ist gebucht und gekennzeichnet; Beleg ohne Art bleibt offen;
+    Gutschrift auf einen Debitor, unsicher oder ohne Datum bleibt offen mit Grund."""
+    vorschlaege = [_v(1), _v(2), _v(3), _v(4, konto=10011, gegenkonto=4400, schluessel=""), _v(5, stufe="unsicher"),
+                   _v(6, datum=None)]
+    arten = {_sha(1): "rechnung", _sha(2): "gutschrift", _sha(4): "gutschrift", _sha(5): "gutschrift",
+             _sha(6): "gutschrift"}
+    gebucht, offen = _gebuchte(tmp_path, vorschlaege, arten=arten)
+    assert set(gebucht) == {_sha(1), _sha(2)}
+    assert (gebucht[_sha(1)]["gutschrift"], gebucht[_sha(2)]["gutschrift"]) == (False, True)
+    assert {s: z["grund"] for s, z in offen.items()} == {
+        _sha(3): "Art unbekannt", _sha(4): "Gutschrift an Kunden", _sha(5): "unsicher", _sha(6): "ohne Datum"}
 
 
 def test_gebuchte_personenkonto_ausserhalb_der_bereiche_offen(tmp_path):

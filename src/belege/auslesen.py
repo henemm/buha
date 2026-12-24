@@ -353,10 +353,16 @@ def _nummer(text: str) -> str | None:
     return min(treffer, key=lambda t: t[0])[1] if treffer else None
 
 
+# #4: „Gutschrift“ gilt überall im Text; Erstattung, Refund und Storno nur im Kopf (Fußzeilen und Bedingungen nennen sie auch).
+GUTSCHRIFT_WORT = re.compile(r"\bGutschrift\b|\bCredit (?:note|memo)\b", re.I)
+GUTSCHRIFT_KOPF = re.compile(r"\b(?:Rück)?erstattung\b|\brefund\b|\bstorno\w*", re.I)
+KOPF_LAENGE = 600
+
+
 def _aus_text(text: str, regeln: Regeln) -> Angaben:
     zeilen = text.splitlines()
-    a = Angaben(quelle="text", art="gutschrift" if re.search(r"\bGutschrift\b|\bCredit note\b", text, re.I)
-                else "rechnung")
+    gutschrift = GUTSCHRIFT_WORT.search(text) or GUTSCHRIFT_KOPF.search(text[:KOPF_LAENGE])
+    a = Angaben(quelle="text", art="gutschrift" if gutschrift else "rechnung")
     i_brutto = _betraege(a, zeilen)
     a.datum = _datum_hinter(text, DATUM_WORT) or _datum(text)
     a.leistungsdatum = _datum_hinter(text, LEISTUNG_WORT)

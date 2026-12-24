@@ -437,3 +437,26 @@ def test_111_ac6_invoice_n_grad(zeile):
                                        (["Rechnung Nr. 4711 100,00"], "4711"), (["Invoice number AB12 0001"], "AB12 0001")])
 def test_111_leerzeichen_gruppe(zeilen, nr):
     assert _text111(zeilen).rechnungsnummer == nr
+
+
+# --- #4: Erstattung, Refund, Storno im Kopf des Belegs sind eine Gutschrift (alle Texte erfunden) ---
+def _text(kopf: str, fuss: str = "") -> str:
+    return "\n".join([kopf, "Muster Werkstatt GmbH", "Hauptstraße 1", "12345 Musterstadt", "Nr. R-77",
+                      "Datum: 03.04.2026", "1 Stunde Reparatur 100,00 €", "Netto 100,00 €", "MwSt 19 % 19,00 €",
+                      "Gesamt 119,00 €", *([" " * 5] * 0), fuss])
+
+
+@pytest.mark.parametrize("kopf", ["Erstattung", "Rückerstattung zu Rechnung R-1", "Refund", "Storno R-1",
+                                  "Stornorechnung", "Credit note", "Credit memo", "Gutschrift"])
+def test_gutschrift_wort_im_kopf(kopf):
+    assert _aus_text(_text(kopf), EIGENE).art == "gutschrift"
+
+
+@pytest.mark.parametrize("fuss", ["Erstattung bei Rücktritt nach unseren Bedingungen", "Refund policy: siehe Webseite",
+                                  "Stornobedingungen: 30 Tage vorher"])
+def test_erstattung_nur_weit_hinten_bleibt_rechnung(fuss):
+    assert _aus_text(_text("Rechnung", "x" * 700 + "\n" + fuss), EIGENE).art == "rechnung"
+
+
+def test_kostenerstattung_im_wort_ist_keine_gutschrift():
+    assert _aus_text(_text("Rechnung Reisekostenerstattung"), EIGENE).art == "rechnung"

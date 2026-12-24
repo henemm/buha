@@ -85,8 +85,8 @@ def _offen_grund(z, w: dict, art: str | None) -> str | None:
         return "ohne Konto"
     if w["personenkonto"] not in KREDITOREN and w["personenkonto"] not in DEBITOREN:
         return "weder Kreditor noch Debitor"
-    if art == "gutschrift":
-        return "Gutschrift"
+    if art == "gutschrift":  # #4: Lieferanten-Gutschrift wird gegengebucht, Kundengutschrift bleibt offen
+        return None if w["personenkonto"] in KREDITOREN else "Gutschrift an Kunden"
     return None if art == "rechnung" else "Art unbekannt"
 
 
@@ -227,6 +227,7 @@ class Speicher:
                     w["betrag"] = None
                 else:
                     _in_euro(w, euro[z["sha256"]])
+            w["gutschrift"] = arten.get(z["sha256"]) == "gutschrift"
             grund = _offen_grund(z, w, arten.get(z["sha256"]))
             if grund:
                 offen.append({**w, "grund": grund})

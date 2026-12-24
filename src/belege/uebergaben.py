@@ -220,7 +220,8 @@ def uebersicht(k, quartal: str, bis_zahlungen: str) -> dict:
                                                min(bis.isoformat(), bis_zahlungen)) if k.zuordnung_ab else []
     gruende = [o["grund"] for o in offen]
     return {"kommt": {"buchungen": len(neu_b), "geprueft": sum(b["geprueft"] for b in neu_b), "zahlungen": len(neu_z),
-                      "ausgaben": sum(b["betrag"] for b in neu_b if b["personenkonto"] in buchungen.KREDITOREN),
+                      "ausgaben": sum(-b["betrag"] if b.get("gutschrift") else b["betrag"] for b in neu_b
+                                      if b["personenkonto"] in buchungen.KREDITOREN),  # #4: Gutschrift mindert
                       "einnahmen": sum(b["betrag"] for b in neu_b if b["personenkonto"] in buchungen.DEBITOREN)},
             "offen": {"pruefen": gruende.count("unsicher"), "zahlungen": len(offene_z),
                       "mehrere": gruende.count("mehrere Steuersätze"),
