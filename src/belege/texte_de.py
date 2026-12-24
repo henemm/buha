@@ -197,6 +197,11 @@ TEXTE = {
     "pruefen.fertig": "Alle Buchungen geprüft.",
     "pruefen.mehrere.satz": "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.",
     "pruefen.mehrere.hinweis": "„Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.",
+    # #7: „privat bezahlt“ (Schalter in der Prüfansicht, Kennzeichen in der Liste)
+    "privat.schalter": "Privat bezahlt",
+    "privat.schalter.hinweis": "Gegen das Verrechnungskonto buchen",
+    "privat.kennzeichen": "Privat bezahlt",
+    "privat.fehler": "Das Markieren hat nicht geklappt. Bitte versuche es noch einmal.",
     "pruefen.aufteilen.titel": "Steuer aufteilen",
     "pruefen.aufteilen.gesamt": "Gesamtbetrag {betrag}",
     "pruefen.aufteilen.satz": "Steuersatz",

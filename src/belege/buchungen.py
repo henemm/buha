@@ -240,6 +240,7 @@ class Speicher:
             zeilen = db.execute(f"SELECT * FROM vorschlag v WHERE stufe IN ({', '.join('?' * len(stufen))}) AND NOT EXISTS "
                                 "(SELECT 1 FROM entscheidung e WHERE e.sha256 = v.sha256) ORDER BY datum DESC, sha256",
                                 stufen).fetchall()
+            privat = _privat_stand(db)
         finally:
             db.close()
 
@@ -261,7 +262,7 @@ class Speicher:
                  "konto": konto(z["gegenkonto"], "gegenkonto"), "steuer": steuer(z), "stufe": z["stufe"],
                  "stufe_grund": z["stufe_grund"], "gruende": [GRUENDE.get(g, g) for g in json.loads(z["gruende"])],
                  "betrag": z["betrag"], "datum": z["datum"], "rechnungsnummer": z["rechnungsnummer"], "format": z["format"],
-                 "dateiname": z["dateiname"], **mehrere(z)} for z in zeilen]
+                 "dateiname": z["dateiname"], "privat": privat.get(z["sha256"], 0), **mehrere(z)} for z in zeilen]
 
     def gebuchte(self, von: date, bis: date, arten: dict[str, str | None],
                  euro: dict[str, int | None] | None = None) -> tuple[list[dict], list[dict]]:

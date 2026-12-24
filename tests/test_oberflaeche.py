@@ -3541,6 +3541,124 @@ async def test_5_ac6_voll_bezahlt_nach_neuladen_ohne_marke_und_block(belege_seit
     await expect(seite.locator("#beleg h2")).to_have_text("Muster Büroservice GmbH")
     await expect(seite.locator("#belegZahlung")).to_be_hidden()
     assert await zahlung_block(seite) == []
+
+
+# ==== #7 Auslieferung 3: „Privat bezahlt“ als Schalter in der Prüfansicht, Kennzeichen in der Liste =====================
+
+def privat_schalter(seite):
+    return seite.locator("#pruefen").get_by_role("switch", name="Privat bezahlt")
+
+
+def privat_posts(seite):
+    return [a for a in seite.anfragen if a.startswith("POST ") and a.endswith("/privat")]
+
+
+def privat_zeilen(seite):
+    import sqlite3
+
+    db = sqlite3.connect(seite.m.buchungen_db)
+    try:
+        return db.execute("SELECT sha256, privat FROM bezahlung ORDER BY rowid").fetchall()
+    finally:
+        db.close()
+
+
+async def test_7b_ac2_schalter_zwischen_steuer_und_stimmt_so_aus(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    schalter = privat_schalter(seite)
+    await expect(schalter).to_be_visible()
+    await expect(schalter).to_have_attribute("aria-checked", "false")
+    await expect(seite.locator("#pruefKasten")).to_contain_text("Gegen das Verrechnungskonto buchen")
+    steuer, privat, knopf = [await seite.locator(x).bounding_box() for x in ("#steuerZeile", "#privatZeile", "#stimmt")]
+    assert steuer["y"] < privat["y"] < knopf["y"]
+    await expect(seite.locator("#pruefSub .privat-kz")).to_have_count(0)
+
+
+async def test_7b_ac3_umlegen_markiert_und_nimmt_zurueck(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    sha = seite.sha["hosting-4471.pdf"]
+    await privat_schalter(seite).click()
+    await expect(privat_schalter(seite)).to_have_attribute("aria-checked", "true")
+    await expect(seite.locator("#pruefSub .privat-kz")).to_have_text("Privat bezahlt")
+    assert privat_zeilen(seite) == [(sha, 1)]
+    await privat_schalter(seite).click()
+    await expect(privat_schalter(seite)).to_have_attribute("aria-checked", "false")
+    await expect(seite.locator("#pruefSub .privat-kz")).to_have_count(0)
+    assert privat_zeilen(seite) == [(sha, 1), (sha, 0)] and len(privat_posts(seite)) == 2
+
+
+async def test_7b_ac4_liste_zeigt_nur_kennzeichen_ohne_zweiten_knopf(pruef_seite):
+    seite = await pruef_seite()
+    from belege import buchungen
+
+    buchungen.Speicher(seite.m.buchungen_db).setze_privat(seite.sha["mobilfunk-12.pdf"], True, "2026-12-20T08:00:00+00:00")
+    await seite.reload()
+    zeilen = buchung_zeilen(seite)
+    await expect(zeilen).to_have_count(3)
+    await expect(zeilen.locator(".privat-kz")).to_have_count(1)
+    await expect(zeilen.nth(1).locator(".privat-kz")).to_have_text("Privat bezahlt")
+    assert await seite.locator("#buchungZeilen button").count() == 3, "die Zeile ist die einzige Schaltfläche"
+    await oeffne_pruefen(seite, 1)
+    await expect(privat_schalter(seite)).to_have_attribute("aria-checked", "true")
+    await expect(seite.locator("#pruefSub .privat-kz")).to_have_text("Privat bezahlt")
+
+
+async def test_7b_ac4_kennzeichen_auch_in_der_gruppe_ohne_pruefung_gebucht(pruef_seite):
+    from conftest import buchung
+
+    from belege import buchungen
+
+    seite = await pruef_seite([buchung("sicher.pdf", gruende=(), stufe="sicher", stufe_grund="Regel")])
+    buchungen.Speicher(seite.m.buchungen_db).setze_privat(seite.sha["sicher.pdf"], True, "2026-12-20T08:00:00+00:00")
+    await seite.reload()
+    await expect(seite.locator("#gebuchtZeilen .zeile .privat-kz")).to_have_text("Privat bezahlt")
+
+
+async def test_7b_ac5_ohne_lieferant_oder_mit_debitor_kein_schalter(pruef_seite):
+    from conftest import buchung
+
+    seite = await pruef_seite([buchung("kunde.pdf", lieferant=10011, konto=4400)])
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#privatZeile")).to_be_hidden()
+
+
+async def test_7b_ac6_fehler_schalter_springt_zurueck(pruef_seite):
+    seite = await pruef_seite()
+    await seite.route("**/privat", lambda r: r.fulfill(status=503, content_type="application/json", body='{"fehler":"datenbank"}'))
+    await oeffne_pruefen(seite)
+    await privat_schalter(seite).click()
+    await expect(seite.locator("#pruefMeldung")).to_have_text("Das Markieren hat nicht geklappt. Bitte versuche es noch einmal.")
+    await expect(privat_schalter(seite)).to_have_attribute("aria-checked", "false")
+    await expect(seite.locator("#pruefSub .privat-kz")).to_have_count(0)
+
+
+async def test_7b_ac7_stimmt_so_aendert_die_markierung_nicht(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    await privat_schalter(seite).click()
+    await expect(privat_schalter(seite)).to_have_attribute("aria-checked", "true")
+    await stimmt(seite).click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    assert len(privat_posts(seite)) == 1
+    assert privat_zeilen(seite) == [(seite.sha["hosting-4471.pdf"], 1)]
+
+
+@pytest.mark.parametrize("groesse,schema", [(BREIT, "hell"), ((390, 844), "hell"), (BREIT, "dunkel")])
+async def test_7b_ac8_tastatur_name_und_keine_ueberlaeufe(pruef_seite, groesse, schema):
+    seite = await pruef_seite(groesse=groesse, schema=schema)
+    await oeffne_pruefen(seite)
+    schalter = privat_schalter(seite)
+    await schalter.focus()
+    await seite.keyboard.press("Space")
+    await expect(schalter).to_have_attribute("aria-checked", "true")
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    box, vp = await seite.locator("#privatZeile").bounding_box(), seite.viewport_size
+    assert box["x"] >= 0 and box["x"] + box["width"] <= vp["width"]
+    farbe = await seite.evaluate("getComputedStyle(document.querySelector('#privatZeile small')).color")
+    hintergrund = await seite.evaluate("getComputedStyle(document.querySelector('#privatZeile')).backgroundColor")
+    assert farbe != hintergrund
 # ==== #3 Auslieferung 2: Steuer von Hand aufteilen in der Prüfansicht (Spec steuer-aufteilen-oberflaeche, AC-1 bis AC-8) ==
 #
 # Vereinbarte Bausteine (die Umsetzung baut genau diese; Tests lesen nur darüber):
