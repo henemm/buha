@@ -149,7 +149,7 @@
       <div class="pkopf">
         <button type="button" id="pruefZurueck" class="zurueck" data-t="pruefen.zurueck"></button>
         <h2 data-t="buchungen.titel"></h2>
-        <div class="schritt"><button type="button" id="pruefVor" data-ta="pruefen.vorige"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pruefStand"></span><button type="button" id="pruefNach" data-ta="pruefen.naechste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+        <div class="schritt"><button type="button" id="pruefVor" data-kz="←" data-ta="pruefen.vorige"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pruefStand"></span><button type="button" id="pruefNach" data-kz="→" data-ta="pruefen.naechste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
       </div>
       <div class="pbody">
         <div class="betrachter">
@@ -168,7 +168,8 @@
           <div id="pruefKasten" class="kasten">
             <h3 data-t="pruefen.vorschlag"></h3>
             <div class="feldzeile"><label for="wahlLieferant" data-t="pruefen.lieferant"></label><select id="wahlLieferant" class="feld"></select></div>
-            <div class="feldzeile"><label for="wahlKonto" data-t="pruefen.konto"></label><select id="wahlKonto" class="feld"></select></div>
+            <div id="kontoZeile" class="feldzeile"><label for="wahlKonto" data-t="pruefen.konto"></label><select id="wahlKonto" class="feld"></select></div>
+            <button type="button" id="kontenLink" class="konten-link" data-t="pruefen.konten.link" hidden></button>
             <div id="steuerZeile" class="feldzeile"><label for="wahlSteuer" data-t="pruefen.steuer"></label><select id="wahlSteuer" class="feld"></select></div>
             <div id="privatZeile" class="privatzeile" hidden><span class="privattext"><b id="privatName" data-t="privat.schalter"></b><small id="privatHinweis" data-t="privat.schalter.hinweis"></small></span><button type="button" id="privatSchalter" class="schalter" role="switch" aria-checked="false" aria-labelledby="privatName" aria-describedby="privatHinweis"><i aria-hidden="true"></i></button></div>
             <div id="mehrere" class="mehrere" hidden><b id="mehrereSaetze"></b><span data-t="pruefen.mehrere.satz"></span></div>
@@ -182,6 +183,19 @@
               </div>
               <p id="aufteilenMeldung" class="meldung" aria-live="polite"></p>
             </div>
+            <div id="konten" class="auf" hidden>
+              <div class="k"><h3 data-t="pruefen.konten.titel"></h3><span id="kontenGesamt"></span></div>
+              <div class="kopf" aria-hidden="true"><span data-t="pruefen.konten.konto"></span><span data-t="pruefen.aufteilen.betrag"></span></div>
+              <div id="kontoZeilen"></div>
+              <button type="button" id="kontoNeu" class="mehr" data-t="pruefen.konten.neu"></button>
+              <p id="kontenSteuer" class="steuerhinweis"></p>
+              <div id="kontenSummen" aria-live="polite">
+                <div class="summe"><span data-t="pruefen.aufteilen.zusammen"></span><span id="kontenZusammen"></span></div>
+                <div class="rest"><span data-t="pruefen.aufteilen.rest"></span><span id="kontenRest"></span></div>
+              </div>
+              <p id="kontenMeldung" class="meldung" aria-live="polite"></p>
+            </div>
+            <button type="button" id="kontenAufheben" class="auf-aufheben" data-t="pruefen.konten.aufheben" hidden></button>
             <p id="pruefMeldung" class="meldung" role="alert" hidden></p>
             <button type="button" id="stimmt" class="btn primaer voll" data-t="pruefen.stimmt"></button>
             <p id="pruefHinweis" class="hinweis"></p>
@@ -230,6 +244,8 @@
         <li><span data-tk="hilfe.archivieren.tasten"></span><span data-t="hilfe.archivieren"></span></li>
         <li><span data-tk="hilfe.weglassen.tasten"></span><span data-t="anhang.weglassen"></span></li>
         <li><span data-tk="hilfe.zurueck.tasten"></span><span data-t="hilfe.zurueck"></span></li>
+    </ul><p class="ueber" data-t="hilfe.pruefen"></p><ul class="kuerzel">
+        <li><span data-tk="hilfe.blaettern.tasten"></span><span data-t="hilfe.blaettern"></span></li>
     </ul><p class="ueber" data-t="hilfe.allgemein"></p><ul class="kuerzel">
         <li><span data-tk="hilfe.uebersicht.tasten"></span><span data-t="hilfe.uebersicht"></span></li>
     </ul></div>

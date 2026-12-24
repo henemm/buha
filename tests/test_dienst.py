@@ -120,7 +120,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "anmeldung.code.andere": "Andere Adresse",
         "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
         **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
-        **NEUE_WORTLAUTE_5,
+        **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16,
         # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
         "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
         "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
@@ -1652,6 +1652,15 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.aufteilen.hinweis": "„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Steuersatz entsteht eine eigene Buchungszeile.",
     "pruefen.aufteilen.abweichung": "Die Steuer darf höchstens 0,10 € von der Berechnung abweichen.",
     "pruefen.aufteilen.zahl": "Bitte einen Betrag wie 17,85 eintragen.",
+    # #8 (Auslieferung 2): auf mehrere Gegenkonten aufteilen
+    "pruefen.konten.link": "Auf mehrere Konten aufteilen", "pruefen.konten.titel": "Konto aufteilen",
+    "pruefen.konten.konto": "Konto", "pruefen.konten.waehlen": "– bitte wählen –", "pruefen.konten.neu": "+ Weiteres Konto",
+    "pruefen.konten.steuer": "Steuer: {steuer}, wie beim Beleg", "pruefen.konten.aufheben": "Aufteilung aufheben",
+    "pruefen.konten.hinweis": "„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Konto entsteht eine eigene Buchungszeile.",
+    "pruefen.konten.meldung.konto": "Bitte für jede Zeile ein Konto wählen.",
+    "pruefen.konten.meldung.doppelt": "Jedes Konto darf nur einmal vorkommen.",
+    "pruefen.konten.meldung.betrag": "Bitte für jede Zeile einen Betrag über 0,00 € eintragen.",
+    "pruefen.konten.meldung.rest": "Der Restbetrag muss 0,00 € sein.",
     "pruefen.xml.titel": "E-Rechnung ohne Bild – das sind ihre Angaben", "pruefen.xml.aussteller": "Aussteller",
     "pruefen.xml.rechnungsnummer": "Rechnungsnummer", "pruefen.xml.datum": "Datum", "pruefen.xml.brutto": "Brutto",
     "pruefen.laden.fehler": "Der Beleg lässt sich gerade nicht laden.",
@@ -2790,6 +2799,8 @@ async def test_7_ac9_debitor_beleg_409(buchungen_client):
 
 # ==== #5: teilweise bezahlt mit Restbetrag (AC-3, AC-4) ===========================================================
 
+NEUE_WORTLAUTE_16 = {"hilfe.pruefen": "Prüfansicht", "hilfe.blaettern.tasten": "{←}{K} {→}{J}",
+                     "hilfe.blaettern": "Vorige / nächste Buchung"}
 NEUE_WORTLAUTE_5 = {"belege.marke.teilweise": "teilweise bezahlt", "beleg.zahlung": "Zahlung",
                     "beleg.rechnungsbetrag": "Rechnungsbetrag", "beleg.zahlung.vom": "Zahlung vom {datum}",
                     "beleg.offen": "Noch offen"}  # Wortlaut der Spec
