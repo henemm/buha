@@ -301,6 +301,11 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
 3. Stufe nach festen Gründen: **sicher** nur mit Regel (mit Teilen auch bei `mehrere`), **wahrscheinlich** gelernt ohne Gründe
    („Bisher n Belege, immer dieses Konto“), sonst **unsicher** mit dem ersten Grund in fester Reihenfolge
    (Sätze in `texte_de.py`).
+4. **Anlagegüter (#6):** Liegt das Gegenkonto auf einem Aufwandskonto (SKR04 5000–7999, SKR03 4000–4999 nach
+   `[datev] kontenrahmen`) und der Nettobetrag über 800 €, kommt der Grund „möglicherweise Anlagegut“ dazu; die Stufe ist
+   dann **unsicher**, auch mit Regel. Über 250 € bis 800 € gibt es nur den Zusatz „geringwertiges Wirtschaftsgut?“ im
+   Stufentext, Konto und Stufe bleiben. Nichts davon bei wiederkehrenden Leistungen: Stichwort im Belegtext (Abo, Lizenz,
+   Miete, Leasing, Pacht) oder mindestens zwei frühere Buchungen desselben Lieferanten mit Brutto ±5 %.
 
 Offene Vorschläge werden bei jedem Lauf neu berechnet, entschiedene bleiben. Eine Entscheidung (`Speicher.entscheide`)
 mit anderen Werten als der Vorschlag legt eine Regel für den Lieferanten an. Belegtexte liegen als Zwischenstand in

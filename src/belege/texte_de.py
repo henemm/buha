@@ -429,6 +429,7 @@ KONNEKTOR = {
 # #96: Buchungsvorschläge (kontierung.py, buchungen.py): Steuer, Gründe und Stufen in Alltagssprache.
 STEUER = {"401": "19 % Vorsteuer", "402": "7 % Vorsteuer", "511": "Ausland (Steuer schuldet der Empfänger)", "": "ohne Steuer"}
 GRUENDE = {  # technischer Grund aus kontierung.py → Satz für den Nutzer
+    "möglicherweise Anlagegut": "Möglicherweise Anlagegut",
     "Lieferant mehrdeutig": "Zwei Firmennamen im Beleg",
     "Lieferant unbekannt": "Neuer Lieferant",
     "Beleg hat mehrere Steuersätze": "Mehrere Steuersätze",
