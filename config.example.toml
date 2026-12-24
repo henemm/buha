@@ -52,6 +52,6 @@ ab = "2026-10-01"  # Beispielwert, vor dem Einsatz anpassen
 sachkontenlaenge = 4
 wj_beginn = "01-01"          # Beginn des Wirtschaftsjahres, MM-TT
 # bankkonto = 1800           # Sachkonto des Finom-Kontos (SKR04: 1800, SKR03: 1200 – beim StB erfragen)
-# verrechnungskonto = 1370   # Sachkonto Verrechnung Gesellschafter für „Privat (Gesellschafter)“ – beim StB erfragen
+# verrechnungskonto = 3640   # Sachkonto Verrechnung Gesellschafter für „Privat (Gesellschafter)“ (SKR04: 3640 Verbindlichk. ggb. GmbH-Gesellschaftern)
 # kontenrahmen = "SKR04"
 mandantenname = "Muster GmbH"
