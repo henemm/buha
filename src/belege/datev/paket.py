@@ -190,7 +190,8 @@ def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv, verrechnung: int =
         for teil in z.get("teile") or [z]:  # #98: je Steuersatz ein Posten zum selben Beleg
             posten.append(Posten(
                 datum=date.fromisoformat(z["datum"]), betrag=Decimal(teil["betrag"]).scaleb(-2), art=art,
-                konto=z["gegenkonto"], bu="" if kreis == belegzip.AUSGANG else (teil["schluessel"] or ""),
+                konto=teil.get("gegenkonto", z["gegenkonto"]),  # #8: Teil mit eigenem Gegenkonto
+                bu="" if kreis == belegzip.AUSGANG else (teil["schluessel"] or ""),
                 belegnummer=extf.bereinige_belegfeld(nummer), text=(z["name"] or nummer)[:60], belegkreis=kreis,
                 beleg=beleg, personenkonto=verrechnung if privat else pk, privat=privat,
                 gutschrift=bool(z.get("gutschrift")), notiz=_steuer_notiz(teil)))

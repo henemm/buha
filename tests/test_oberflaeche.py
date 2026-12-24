@@ -2408,14 +2408,16 @@ async def test_22_ac9_hinweis_nennt_den_gewaehlten_lieferanten(pruef_seite):
 # ---- #22 AC-10, AC-11 ------------------------------------------------------------------------------------------
 
 async def test_22_ac10_mehrere_steuersaetze_kasten_statt_auswahl(pruef_seite):
+    """Bei „mehrere“ ohne bekannten Betrag bleibt es wie vor #3: Kasten mit Hinweis statt Steuer-Auswahl (mit Betrag: #3b)."""
     from conftest import buchung
 
-    seite = await pruef_seite([buchung("feinkost.pdf", lieferant=70104, konto=4650, schluessel="mehrere", saetze=("7", "19"),
-                                       gruende=("Beleg hat mehrere Steuersätze",))])
+    seite = await pruef_seite([{**buchung("feinkost.pdf", lieferant=70104, konto=4650, schluessel="mehrere", saetze=("7", "19"),
+                                          gruende=("Beleg hat mehrere Steuersätze",)), "betrag": None}])
     await oeffne_pruefen(seite)
     p = seite.locator("#pruefen")
     await expect(p.locator("#pruefFlaeche .vorschau")).to_be_visible()
     await expect(p.get_by_label("Steuer", exact=True)).to_be_hidden()
+    await expect(p.locator("#aufteilen")).to_be_hidden()
     kasten = p.locator("#mehrere")
     await expect(kasten).to_be_visible()
     await expect(kasten.get_by_text("7 % und 19 % Vorsteuer", exact=True)).to_be_visible()
@@ -3539,3 +3541,369 @@ async def test_5_ac6_voll_bezahlt_nach_neuladen_ohne_marke_und_block(belege_seit
     await expect(seite.locator("#beleg h2")).to_have_text("Muster Büroservice GmbH")
     await expect(seite.locator("#belegZahlung")).to_be_hidden()
     assert await zahlung_block(seite) == []
+# ==== #3 Auslieferung 2: Steuer von Hand aufteilen in der Prüfansicht (Spec steuer-aufteilen-oberflaeche, AC-1 bis AC-8) ==
+#
+# Vereinbarte Bausteine (die Umsetzung baut genau diese; Tests lesen nur darüber):
+#   #aufteilen              Kasten „Steuer aufteilen“ in #pruefKasten (nur bei „mehrere“ mit Betrag > 0, sonst hidden/nicht da);
+#                           ersetzt #mehrere (der alte Kasten ist dann weg), die Steuer-Auswahl (#steuerZeile) bleibt ausgeblendet
+#   #aufteilen h3           Kopf „Steuer aufteilen“; #gesamtbetrag zeigt „Gesamtbetrag 39,25 €“ (Kopfzeile rechts)
+#   #aufteilen .teil-zeile  eine Zeile je Satz; darin
+#       select.teil-satz    Steuersatz (aria-label „Steuersatz“), Optionen „19 %“ (401), „7 %“ (402), „ohne Steuer“ ("");
+#                           ein schon in anderer Zeile gewählter Satz ist hier option.disabled
+#       input.teil-betrag   „Betrag mit Steuer“ (aria-label), Text, deutsches Format, mit oder ohne „€“
+#       input.teil-steuer   „Steuer“ (aria-label), berechnet und überschreibbar; bei „ohne Steuer“ „0,00“ und readonly/disabled;
+#                           überschrieben: Klasse „ueberschrieben“ am Feld
+#       .teil-hinweis       nur bei überschriebener Steuer: „berechnet 1,40 €, von dir geändert“
+#       button.teil-weg     „×“, aria-label „Entfernen“
+#   #teilNeu                Knopf „+ Weiterer Steuersatz“ (weg, wenn alle drei Sätze gewählt sind)
+#   #summen                 aria-live="polite", enthält #zusammen („Zusammen“-Wert, z. B. „17,85 €“) und #restbetrag
+#                           („21,40 €“; Klasse „ok“ nur bei genau 0,00 €, sonst Warnfarbe)
+#   #aufteilenMeldung       aria-live="polite", role bleibt frei; zeigt die Fehlermeldungen („Bitte einen Betrag wie 17,85
+#                           eintragen.“, „Die Steuer darf höchstens 0,10 € von der Berechnung abweichen.“), sonst leer/hidden
+#   #stimmt                 „Stimmt so“, disabled bis alles gilt; #pruefHinweis zeigt den neuen Hinweistext
+#   Anfrage                 POST …/entscheiden mit {lieferant, konto, steuer: "mehrere", teile: [{schluessel, betrag, steuer}]},
+#                           Beträge ganzzahlig in Cent, Reihenfolge der Zeilen
+
+AUFTEILEN_HINWEIS = ("„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Steuersatz entsteht eine eigene Buchungszeile.")
+ALT_SATZ = "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt."
+ALT_HINWEIS = "„Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt."
+MELDUNG_ZAHL = "Bitte einen Betrag wie 17,85 eintragen."
+MELDUNG_STEUER = "Die Steuer darf höchstens 0,10 € von der Berechnung abweichen."
+
+
+def mehrere_beleg(name="baumarkt-mehrere.pdf", datum="2026-12-10", **kw):
+    """Erfundener Beleg „Beispiel Baumarkt KG“ mit 7 % und 19 %, 39,25 €."""
+    from conftest import buchung
+
+    werte = {"lieferant": 70103, "konto": 4930, "schluessel": "mehrere", "saetze": ("7", "19"), "betrag": 3925,
+             "gruende": ("Beleg hat mehrere Steuersätze",), "datum": datum, "rechnungsnummer": "B-77"}
+    return buchung(name, **{**werte, **kw})
+
+
+def teil_zeilen(seite):
+    return seite.locator("#aufteilen .teil-zeile")
+
+
+async def teil_tippen(seite, nr, feld, text):
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+
+
+async def teil_satz(seite, nr, label):
+    await teil_zeilen(seite).nth(nr).locator("select.teil-satz").select_option(label=label)
+
+
+async def pruefen_mit(pruef_seite, belege=None, **kw):
+    seite = await pruef_seite([mehrere_beleg()] if belege is None else belege, **kw)
+    seite.bodies = []
+    seite.on("request", lambda a: seite.bodies.append(a.post_data_json)
+             if a.method == "POST" and a.url.endswith("/entscheiden") else None)
+    await oeffne_pruefen(seite)
+    return seite
+
+
+async def voll_aufteilen(seite):
+    """7 % 21,40 € und 19 % 17,85 €: Restbetrag 0,00 €."""
+    await teil_tippen(seite, 0, "betrag", "21,40")
+    await teil_tippen(seite, 1, "betrag", "17,85")
+
+
+# ---- #3b AC-1: der Kasten erscheint -----------------------------------------------------------------------------
+
+async def test_3b_ac1_kasten_mit_gesamtbetrag_zeilen_und_restbetrag(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    p = seite.locator("#pruefen")
+    kasten = p.locator("#aufteilen")
+    await expect(kasten).to_be_visible()
+    await expect(kasten.get_by_text("Steuer aufteilen", exact=True)).to_be_visible()
+    await expect(kasten.locator("#gesamtbetrag")).to_have_text("Gesamtbetrag 39,25 €")
+    await expect(teil_zeilen(seite)).to_have_count(2)
+    assert await teil_zeilen(seite).locator("select.teil-satz").evaluate_all("l => l.map(s => s.value)") == ["402", "401"]
+    assert await teil_zeilen(seite).locator(".teil-betrag").evaluate_all("l => l.map(i => i.value)") == ["", ""]
+    await expect(kasten.locator("#restbetrag")).to_have_text("39,25 €")
+    await expect(kasten.locator("#zusammen")).to_have_text("0,00 €")
+    await expect(stimmt(seite)).to_be_disabled()
+    await expect(p.locator("#steuerZeile")).to_be_hidden()
+    await expect(p.locator("#mehrere")).to_be_hidden()
+    await expect(p.get_by_text(ALT_SATZ, exact=True)).to_be_hidden()
+    await expect(p.get_by_text(ALT_HINWEIS, exact=True)).to_have_count(0)
+    await expect(p.locator("#pruefHinweis")).to_have_text(AUFTEILEN_HINWEIS)
+
+
+async def test_3b_ac1_beschriftungen_und_tastatur(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    zeile1 = teil_zeilen(seite).nth(0)
+    await expect(zeile1.locator("select.teil-satz")).to_have_attribute("aria-label", "Steuersatz")
+    await expect(zeile1.locator(".teil-betrag")).to_have_attribute("aria-label", "Betrag mit Steuer")
+    await expect(zeile1.locator(".teil-steuer")).to_have_attribute("aria-label", "Steuer")
+    await expect(zeile1.locator("button.teil-weg")).to_have_attribute("aria-label", "Entfernen")
+    await expect(seite.locator("#aufteilen #teilNeu")).to_have_text("+ Weiterer Steuersatz")
+    await expect(seite.locator("#summen")).to_have_attribute("aria-live", "polite")
+    await expect(seite.locator("#aufteilenMeldung")).to_have_attribute("aria-live", "polite")
+    await zeile1.locator("select.teil-satz").focus()
+    # WebKit (macOS-Voreinstellung) lässt Tab nicht auf Knöpfen halten; dort gilt die Reihenfolge bis zum Steuerfeld
+    for erwartet in (".teil-betrag", ".teil-steuer") + ((".teil-weg",) if seite.art != "webkit" else ()):
+        await seite.keyboard.press("Tab")
+        assert await seite.evaluate("(s) => document.activeElement.matches(s) && "
+                                    "!!document.activeElement.closest('.teil-zeile')", erwartet), erwartet
+
+
+async def test_3b_ac1_texte_aus_texte_de(pruef_seite):
+    from belege import texte_de
+
+    erwartet = {"pruefen.aufteilen.titel": "Steuer aufteilen", "pruefen.aufteilen.gesamt": "Gesamtbetrag {betrag}",
+                "pruefen.aufteilen.satz": "Steuersatz", "pruefen.aufteilen.betrag": "Betrag mit Steuer",
+                "pruefen.aufteilen.steuer": "Steuer", "pruefen.aufteilen.neu": "+ Weiterer Steuersatz",
+                "pruefen.aufteilen.zusammen": "Zusammen", "pruefen.aufteilen.rest": "Restbetrag",
+                "pruefen.aufteilen.berechnet": "berechnet {betrag}, von dir geändert",
+                "pruefen.aufteilen.weg": "Entfernen", "pruefen.aufteilen.hinweis": AUFTEILEN_HINWEIS,
+                "pruefen.aufteilen.abweichung": MELDUNG_STEUER, "pruefen.aufteilen.zahl": MELDUNG_ZAHL}
+    texte = {k: v for d in (getattr(texte_de, n) for n in dir(texte_de) if isinstance(getattr(texte_de, n), dict))
+             for k, v in d.items()}
+    assert {k: texte.get(k) for k in erwartet} == erwartet
+
+
+# ---- #3b AC-2: Rechnen ------------------------------------------------------------------------------------------
+
+async def test_3b_ac2_betrag_rechnet_steuer_zusammen_und_rest(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await teil_tippen(seite, 1, "betrag", "17,85")
+    await expect(teil_zeilen(seite).nth(1).locator(".teil-steuer")).to_have_value(re.compile(r"^2,85( €)?$"))
+    await expect(seite.locator("#zusammen")).to_have_text("17,85 €")
+    await expect(seite.locator("#restbetrag")).to_have_text("21,40 €")
+    await expect(seite.locator("#restbetrag")).not_to_have_class(re.compile(r"\bok\b"))
+    await expect(stimmt(seite)).to_be_disabled()
+    await teil_tippen(seite, 0, "betrag", "21,40 €")
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    await expect(seite.locator("#restbetrag")).to_have_class(re.compile(r"\bok\b"))
+    await expect(teil_zeilen(seite).nth(0).locator(".teil-steuer")).to_have_value(re.compile(r"^1,40( €)?$"))
+    await expect(stimmt(seite)).to_be_enabled()
+
+
+async def test_3b_ac2_ohne_steuer_ist_null_und_nicht_aenderbar(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await teil_satz(seite, 0, "ohne Steuer")
+    await teil_tippen(seite, 0, "betrag", "10,00")
+    steuer = teil_zeilen(seite).nth(0).locator(".teil-steuer")
+    await expect(steuer).to_have_value(re.compile(r"^0,00( €)?$"))
+    assert await steuer.evaluate("e => e.readOnly || e.disabled")
+
+
+async def test_3b_ac2_satzwechsel_rechnet_neu(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await teil_tippen(seite, 0, "betrag", "10,70")
+    await expect(teil_zeilen(seite).nth(0).locator(".teil-steuer")).to_have_value(re.compile(r"^0,70( €)?$"))
+    await teil_satz(seite, 0, "ohne Steuer")
+    await expect(teil_zeilen(seite).nth(0).locator(".teil-steuer")).to_have_value(re.compile(r"^0,00( €)?$"))
+
+
+# ---- #3b AC-3: Steuer überschreiben -----------------------------------------------------------------------------
+
+async def test_3b_ac3_ueberschreiben_bis_zehn_cent_dann_meldung_und_neu_rechnen(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await voll_aufteilen(seite)
+    zeile = teil_zeilen(seite).nth(0)
+    steuer = zeile.locator(".teil-steuer")
+    await expect(steuer).to_have_value(re.compile(r"^1,40( €)?$"))
+    await steuer.fill("1,41")
+    await expect(steuer).to_have_value(re.compile(r"^1,41( €)?$"))
+    await expect(steuer).to_have_class(re.compile(r"\bueberschrieben\b"))
+    await expect(zeile.locator(".teil-hinweis")).to_have_text("berechnet 1,40 €, von dir geändert")
+    await expect(seite.locator("#aufteilenMeldung")).not_to_contain_text(MELDUNG_STEUER)
+    await expect(stimmt(seite)).to_be_enabled()
+    await steuer.fill("1,60")
+    await expect(seite.locator("#aufteilenMeldung")).to_have_text(MELDUNG_STEUER)
+    await expect(stimmt(seite)).to_be_disabled()
+    await steuer.fill("1,41")
+    await expect(stimmt(seite)).to_be_enabled()
+    await teil_tippen(seite, 0, "betrag", "20,00")  # Betrag ändern: neu rechnen, Überschreiben aufgehoben
+    await expect(steuer).to_have_value(re.compile(r"^1,31( €)?$"))
+    await expect(steuer).not_to_have_class(re.compile(r"\bueberschrieben\b"))
+    await expect(zeile.locator(".teil-hinweis")).not_to_be_visible()
+
+
+async def test_3b_ac3_satzwechsel_hebt_ueberschreiben_auf(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await teil_tippen(seite, 1, "betrag", "17,85")
+    await teil_tippen(seite, 1, "steuer", "2,90")
+    steuer = teil_zeilen(seite).nth(1).locator(".teil-steuer")
+    await expect(steuer).to_have_class(re.compile(r"\bueberschrieben\b"))
+    await teil_satz(seite, 1, "ohne Steuer")
+    await expect(steuer).to_have_value(re.compile(r"^0,00( €)?$"))
+    await expect(steuer).not_to_have_class(re.compile(r"\bueberschrieben\b"))
+    await teil_satz(seite, 1, "19 %")
+    await expect(steuer).to_have_value(re.compile(r"^2,85( €)?$"))
+
+
+# ---- #3b AC-4: Absenden und Speicher (Ende zu Ende) -------------------------------------------------------------
+
+async def test_3b_ac4_stimmt_so_schickt_teile_in_cent_und_speichert_sie(pruef_seite):
+    from datetime import date
+
+    from belege import buchungen
+
+    seite = await pruefen_mit(pruef_seite)
+    await voll_aufteilen(seite)
+    await teil_tippen(seite, 0, "steuer", "1,41")
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    await expect(buchung_zeilen(seite)).to_have_count(0)
+    assert seite.bodies == [{"lieferant": 70103, "konto": 4930, "steuer": "mehrere",
+                             "teile": [{"schluessel": "402", "betrag": 2140, "steuer": 141},
+                                       {"schluessel": "401", "betrag": 1785, "steuer": 285}]}]
+    sha = seite.sha["baumarkt-mehrere.pdf"]
+    [(s, art, konto, gegenkonto, schluessel)] = entscheidungen(seite)
+    assert (s, art, konto, gegenkonto, schluessel) == (sha, "bestaetigt", 70103, 4930, None)  # Steuer wird bei „mehrere“ nicht als Schlüssel entschieden
+    gebucht, offen = buchungen.Speicher(seite.m.buchungen_db).gebuchte(date(2026, 10, 1), date(2026, 12, 31), {sha: "rechnung"})
+    [b] = [g for g in gebucht if g["sha256"] == sha]
+    assert b["teile"] == [{"schluessel": "402", "betrag": 2140, "steuer": 141},
+                          {"schluessel": "401", "betrag": 1785, "steuer": 285}] and b["geprueft"]
+    assert not offen
+
+
+async def test_3b_ac4_betrag_aus_text_ganzzahlig_ohne_gleitkomma(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [mehrere_beleg(betrag=3003)])
+    await teil_tippen(seite, 0, "betrag", "10,10 €")
+    await teil_tippen(seite, 1, "betrag", "19,93")  # 10,10 + 19,93 = 30,03 (Gleitkomma gäbe 30,029999…)
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    teile = seite.bodies[0]["teile"]
+    assert [(t["schluessel"], t["betrag"]) for t in teile] == [("402", 1010), ("401", 1993)]
+    assert all(type(t["betrag"]) is int and type(t["steuer"]) is int for t in teile)
+
+
+# ---- #3b AC-5: ungültige Eingaben -------------------------------------------------------------------------------
+
+async def test_3b_ac5_satz_nicht_doppelt_und_weiterer_satz_nur_frei(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    zeile2 = teil_zeilen(seite).nth(1).locator("select.teil-satz")
+    sperren = await zeile2.evaluate("s => [...s.options].filter(o => o.disabled).map(o => o.text)")
+    assert sperren == ["7 %"]
+    neu = seite.locator("#teilNeu")
+    await expect(neu).to_have_text("+ Weiterer Steuersatz")
+    await neu.click()
+    await expect(teil_zeilen(seite)).to_have_count(3)
+    assert await teil_zeilen(seite).nth(2).locator("select.teil-satz").input_value() == ""  # „ohne Steuer“, der freie Satz
+    await expect(neu).to_be_hidden()
+    await teil_zeilen(seite).nth(2).locator("button.teil-weg").click()
+    await expect(teil_zeilen(seite)).to_have_count(2)
+    await expect(neu).to_be_visible()
+
+
+async def test_3b_ac5_keine_zahl_oder_null_sperrt_stimmt_so(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await teil_tippen(seite, 0, "betrag", "abc")
+    await expect(seite.locator("#aufteilenMeldung")).to_have_text(MELDUNG_ZAHL)
+    await expect(stimmt(seite)).to_be_disabled()
+    await teil_tippen(seite, 0, "betrag", "39,25")
+    await expect(seite.locator("#aufteilenMeldung")).not_to_contain_text(MELDUNG_ZAHL)
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    await expect(stimmt(seite)).to_be_disabled()  # die zweite Zeile hat keinen Betrag > 0 (Spec: gesperrt)
+    await teil_zeilen(seite).nth(1).locator("button.teil-weg").click()
+    await expect(stimmt(seite)).to_be_enabled()
+    await seite.locator("#teilNeu").click()
+    await teil_tippen(seite, 1, "betrag", "0")
+    await expect(stimmt(seite)).to_be_disabled()
+    await teil_tippen(seite, 1, "betrag", "-1,00")
+    await expect(stimmt(seite)).to_be_disabled()
+
+
+async def test_3b_ac5_zeile_entfernt_aendert_rest(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await voll_aufteilen(seite)
+    await teil_zeilen(seite).nth(1).locator("button.teil-weg").click()
+    await expect(teil_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#restbetrag")).to_have_text("17,85 €")
+    await expect(stimmt(seite)).to_be_disabled()
+
+
+# ---- #3b AC-6: Absicherung, nichts ändert sich für andere Belege -------------------------------------------------
+
+async def test_3b_ac6_ein_steuersatz_ohne_kasten(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#aufteilen")).to_be_hidden()
+    await expect(seite.locator("#pruefen").get_by_label("Steuer", exact=True)).to_be_visible()
+    await stimmt(seite).click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    assert [e[1] for e in entscheidungen(seite)] == ["bestaetigt"]
+
+
+async def test_3b_ac6_mehrere_ohne_betrag_ohne_kasten_wie_heute(pruef_seite):
+    ohne = {**mehrere_beleg(), "betrag": None}  # PDF mit Betrag, der Vorschlag kennt ihn aber nicht
+    seite = await pruef_seite([ohne])
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#aufteilen")).to_be_hidden()
+    await expect(seite.locator("#pruefen").get_by_label("Steuer", exact=True)).to_be_hidden()
+
+
+# ---- #3b AC-7: Zustand gehört zum Beleg -------------------------------------------------------------------------
+
+async def test_3b_ac7_blaettern_setzt_den_zustand_aus_dem_vorschlag_neu(pruef_seite):
+    zweiter = {**mehrere_beleg("tischler-mehrere.pdf", datum="2026-12-05", lieferant=70104, konto=4650),
+               "teile": [["402", 2140], ["401", 1785]]}
+    seite = await pruefen_mit(pruef_seite, [mehrere_beleg(datum="2026-12-10"), zweiter])
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    await teil_tippen(seite, 0, "betrag", "5,00")
+    await expect(seite.locator("#restbetrag")).to_have_text("34,25 €")
+    await seite.locator("#pruefNach").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("2 von 2")
+    betraege = await teil_zeilen(seite).locator(".teil-betrag").evaluate_all("l => l.map(i => i.value.replace(' €', ''))")
+    assert betraege == ["21,40", "17,85"]
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    await seite.locator("#pruefVor").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    betraege = await teil_zeilen(seite).locator(".teil-betrag").evaluate_all("l => l.map(i => i.value)")
+    assert betraege == ["", ""]
+    await expect(seite.locator("#restbetrag")).to_have_text("39,25 €")
+    await expect(stimmt(seite)).to_be_disabled()
+
+
+# ---- #3b AC-8: schmal und breit, hell und dunkel ----------------------------------------------------------------
+
+@pytest.mark.parametrize("schema", ["hell", "dunkel"])
+@pytest.mark.parametrize("groesse", [HANDY, BREIT], ids=["390", "breit"])
+async def test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag(pruef_seite, groesse, schema):
+    seite = await pruef_seite([mehrere_beleg()], groesse=groesse, schema=schema)
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    await teil_tippen(seite, 0, "betrag", "abc")
+    for ort in (teil_zeilen(seite).locator("select.teil-satz"), teil_zeilen(seite).locator(".teil-betrag"),
+                teil_zeilen(seite).locator(".teil-steuer"), teil_zeilen(seite).locator("button.teil-weg"),
+                seite.locator("#teilNeu"), seite.locator("#stimmt")):
+        for i in range(await ort.count()):
+            await ort.nth(i).scroll_into_view_if_needed()
+            assert (await ort.nth(i).bounding_box())["height"] >= 43.99, str(ort)
+    for ort in (seite.locator("#restbetrag"), seite.locator("#aufteilenMeldung"), seite.locator("#zusammen")):
+        assert await ort.evaluate(KONTRAST) >= 4.5, (schema, str(ort))
+    await teil_tippen(seite, 0, "betrag", "21,40")
+    await teil_tippen(seite, 1, "betrag", "17,85")
+    await expect(seite.locator("#restbetrag")).to_have_class(re.compile(r"\bok\b"))
+    assert await seite.locator("#restbetrag").evaluate(KONTRAST) >= 4.5, schema
+    await teil_zeilen(seite).nth(0).locator(".teil-steuer").fill("1,41")
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+
+
+# ---- #3b Befunde der Gegenprüfung -------------------------------------------------------------------------------
+
+async def test_3b_f002_leerzeichen_in_der_zahl_ungueltig_am_rand_egal(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    for text in ("17 85", "1 234,50"):
+        await teil_tippen(seite, 0, "betrag", text)
+        await expect(seite.locator("#aufteilenMeldung")).to_have_text(MELDUNG_ZAHL)
+        await expect(stimmt(seite)).to_be_disabled()
+    await teil_tippen(seite, 0, "betrag", "\u00a0 21,40\u00a0€ ")
+    await expect(seite.locator("#aufteilenMeldung")).to_have_text("")
+    await expect(seite.locator("#zusammen")).to_have_text("21,40 €")
+
+
+async def test_3b_f003_gleiche_steuer_ist_keine_aenderung(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await teil_tippen(seite, 0, "betrag", "21,40")
+    steuer, zeile = teil_zeilen(seite).nth(0).locator(".teil-steuer"), teil_zeilen(seite).nth(0)
+    await steuer.fill("1,41")
+    await expect(zeile.locator(".teil-hinweis")).to_have_text("berechnet 1,40 €, von dir geändert")
+    await steuer.fill("1,40")
+    await expect(steuer).not_to_have_class(re.compile(r"\bueberschrieben\b"))
+    await expect(zeile.locator(".teil-hinweis")).not_to_be_visible()

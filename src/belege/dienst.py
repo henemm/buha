@@ -538,9 +538,11 @@ def _ganz(wert) -> bool:
 
 
 def _teile_form(teile) -> bool:
-    """#3: Form der Teile im Körper: Liste von {schluessel: Text, betrag: ganz, steuer: ganz}; Inhalt prüft der Speicher."""
+    """#3: Form der Teile im Körper: Liste von {schluessel: Text, betrag: ganz, steuer: ganz}, #8: oder {gegenkonto: ganz,
+    betrag: ganz}; Inhalt prüft der Speicher."""
     return isinstance(teile, list) and all(
-        isinstance(x, dict) and isinstance(x.get("schluessel"), str) and _ganz(x.get("betrag")) and _ganz(x.get("steuer"))
+        isinstance(x, dict) and _ganz(x.get("betrag")) and (_ganz(x.get("gegenkonto")) if "gegenkonto" in x else
+                                                             isinstance(x.get("schluessel"), str) and _ganz(x.get("steuer")))
         for x in teile)
 
 
@@ -558,7 +560,8 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
         d = None
     teile = d.get("teile") if isinstance(d, dict) else None
     if not isinstance(d, dict) or not _ganz(d.get("lieferant")) or not _ganz(d.get("konto")) or \
-            ("teile" in d and not _teile_form(teile)) or ("teile" not in d and not isinstance(d.get("steuer"), str)):
+            ("teile" in d and not _teile_form(teile)) or (("teile" not in d or buchungen._konto_teile(teile)) and
+                                                         not isinstance(d.get("steuer"), str)):
         return _json({"fehler": "werte"}, 400)
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     speichern = lambda: buchungen.Speicher(_buchungen_db(k)).entscheide(  # noqa: E731

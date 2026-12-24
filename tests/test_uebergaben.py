@@ -1046,3 +1046,76 @@ def test_7_ac8_debitor_beleg_nicht_markierbar_und_ignoriert(tmp_path):
     erg = _uebergib(k, "2026-4", JETZT)
     assert ("107,00", "10011") in [(z[0], z[7]) for z in _stapel(erg.ordner)] or \
         ("107,00", "4400") in [(z[0], z[7]) for z in _stapel(erg.ordner)]
+
+
+# ==== #8: Gegenkonto-Teile eines übergebenen Belegs (Spec docs/specs/fast/beleg-gegenkonten-aufteilen.md, AC-8) =======
+
+KONTO_TEILE_8 = [{"gegenkonto": 6805, "betrag": 8000}, {"gegenkonto": 6815, "betrag": 3900}]  # Beleg 0: 119,00 €
+
+
+def _entscheide_teile_8(tmp_path, sha, teile=KONTO_TEILE_8):
+    """Beleg 0 (70001, 6805, 401) wie vorgeschlagen entscheiden, aufgeteilt auf zwei Gegenkonten (erfunden)."""
+    buchungen.Speicher(tmp_path / "buchungen.sqlite").entscheide(sha, 70001, 6805, "401", "2027-01-10T08:00:00+00:00",
+                                                                 teile=teile)
+
+
+def _setze_entscheidung_teile_8(tmp_path, sha, teile):
+    """Teile einer Entscheidung von Hand ersetzen (nur im Test; Format [Schlüssel, Betrag, Steuer, Gegenkonto])."""
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("UPDATE entscheidung SET teile = ? WHERE sha256 = ?", (json.dumps(teile), sha))
+    db.commit()
+    db.close()
+
+
+def _geaendert_8(ordner):
+    anleitung = _anleitung(ordner)
+    if "Nach früherer Übergabe geändert" not in anleitung:
+        return ""
+    return anleitung.split("Nach früherer Übergabe geändert", 1)[1]
+
+
+def test_8_ac8_andere_gegenkonten_der_teile_gilt_als_geaendert(tmp_path):
+    """GIVEN Beleg 0 mit Gegenkonto-Teilen (80,00 € auf 6805, 39,00 € auf 6815) ist übergeben; die Momentaufnahme hält
+    die Gegenkonten fest
+    WHEN danach nur die Gegenkonten der Teile getauscht sind (Beträge und Schlüssel gleich) und ein anderer Beleg neu ist
+    THEN steht Beleg 0 in der Nachlieferung unter „geändert“ und nicht noch einmal im Stapel."""
+    _, shas, k = _bestand(tmp_path)
+    _entscheide_teile_8(tmp_path, shas[0])
+    assert _uebergib(k, "2026-4", JETZT).lauf == 1
+    [(momentaufnahme,)] = _abfrage(tmp_path, "SELECT teile FROM uebergabe_beleg WHERE sha256 = ?", shas[0])
+    eintraege = json.loads(momentaufnahme)
+    assert len(eintraege) == 2 and [6805 in e for e in eintraege] == [True, False] and \
+        [6815 in e for e in eintraege] == [False, True], momentaufnahme
+    _setze_entscheidung_teile_8(tmp_path, shas[0], [["401", 8000, None, 6815], ["401", 3900, None, 6805]])
+    _entscheide(tmp_path, shas[3], 70001, 6815)  # neu gebucht
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert erg.lauf == 2
+    assert [(z[0], z[6], z[7]) for z in _stapel(erg.ordner)] == [("42,00", "6815", "70001")], "geänderter nicht im Stapel"
+    assert "ERF-0" in _geaendert_8(erg.ordner), _anleitung(erg.ordner)
+
+
+def test_8_ac8_ohne_teile_uebergeben_jetzt_gegenkonto_teile_gilt_als_geaendert(tmp_path):
+    """GIVEN Beleg 0 ist ohne Teile übergeben
+    WHEN er danach mit gleichem Lieferanten, Konto und Schlüssel, aber aufgeteilt auf zwei Gegenkonten entschieden wird
+    THEN meldet die Nachlieferung ihn als geändert."""
+    _, shas, k = _bestand(tmp_path)
+    assert _uebergib(k, "2026-4", JETZT).lauf == 1
+    _entscheide_teile_8(tmp_path, shas[0])
+    _entscheide(tmp_path, shas[3], 70001, 6815)  # neu gebucht
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert erg.lauf == 2
+    assert "ERF-0" in _geaendert_8(erg.ordner), _anleitung(erg.ordner)
+
+
+def test_8_ac8_gleiche_gegenkonto_teile_nicht_geaendert(tmp_path):
+    """GIVEN Beleg 0 mit Gegenkonto-Teilen ist übergeben
+    WHEN seine Teile heute gleich sind (nur in anderer Reihenfolge) und ein anderer Beleg neu ist
+    THEN steht er nicht unter „geändert“."""
+    _, shas, k = _bestand(tmp_path)
+    _entscheide_teile_8(tmp_path, shas[0])
+    assert _uebergib(k, "2026-4", JETZT).lauf == 1
+    _setze_entscheidung_teile_8(tmp_path, shas[0], [["401", 3900, None, 6815], ["401", 8000, None, 6805]])
+    _entscheide(tmp_path, shas[3], 70001, 6815)  # neu gebucht, damit eine Nachlieferung entsteht
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert erg.lauf == 2
+    assert "Nach früherer Übergabe geändert" not in _anleitung(erg.ordner)

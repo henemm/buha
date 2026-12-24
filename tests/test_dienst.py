@@ -1641,6 +1641,15 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.fertig": "Alle Buchungen geprüft.",
     "pruefen.mehrere.satz": "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.",
     "pruefen.mehrere.hinweis": "„Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.",
+    # #3 (Auslieferung 2): Steuer von Hand aufteilen
+    "pruefen.aufteilen.titel": "Steuer aufteilen", "pruefen.aufteilen.gesamt": "Gesamtbetrag {betrag}",
+    "pruefen.aufteilen.satz": "Steuersatz", "pruefen.aufteilen.betrag": "Betrag mit Steuer",
+    "pruefen.aufteilen.steuer": "Steuer", "pruefen.aufteilen.neu": "+ Weiterer Steuersatz",
+    "pruefen.aufteilen.zusammen": "Zusammen", "pruefen.aufteilen.rest": "Restbetrag",
+    "pruefen.aufteilen.berechnet": "berechnet {betrag}, von dir geändert", "pruefen.aufteilen.weg": "Entfernen",
+    "pruefen.aufteilen.hinweis": "„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Steuersatz entsteht eine eigene Buchungszeile.",
+    "pruefen.aufteilen.abweichung": "Die Steuer darf höchstens 0,10 € von der Berechnung abweichen.",
+    "pruefen.aufteilen.zahl": "Bitte einen Betrag wie 17,85 eintragen.",
     "pruefen.xml.titel": "E-Rechnung ohne Bild – das sind ihre Angaben", "pruefen.xml.aussteller": "Aussteller",
     "pruefen.xml.rechnungsnummer": "Rechnungsnummer", "pruefen.xml.datum": "Datum", "pruefen.xml.brutto": "Brutto",
     "pruefen.laden.fehler": "Der Beleg lässt sich gerade nicht laden.",
@@ -2942,3 +2951,55 @@ async def test_15_ac7_entscheiden_mit_ungueltigem_hinweis_400_nichts_gespeichert
     antwort = await c.entscheiden(c.sha["hosting-4471.pdf"], lieferant=70101, konto=4964, steuer="401", hinweis=hinweis)
     assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
     assert _entscheidungen(c) == [] and _regeln(c) == []
+
+
+# ==== #8 Auslieferung 1, AC-4: Entscheiden mit Gegenkonto-Teilen über den Dienst (alle Daten erfunden) ================
+
+KONTO_TEILE_8 = [{"gegenkonto": 4964, "betrag": 8000}, {"gegenkonto": 4920, "betrag": 3900}]  # Hosting-Beleg 119,00 €
+
+
+async def test_8_ac4_gueltige_gegenkonto_teile_200_und_gespeichert(buchungen_client):
+    import json
+
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4920, steuer="401", teile=KONTO_TEILE_8)
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"regel": False}
+    [(s, teile)] = _teile_3(c)
+    assert s == sha and json.loads(teile) == [["401", 8000, None, 4964], ["401", 3900, None, 4920]]
+    assert sha not in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+
+
+UNGUELTIG_8 = {
+    "betrag_als_text": [{"gegenkonto": 4964, "betrag": "8000"}, KONTO_TEILE_8[1]],
+    "gegenkonto_fehlt": [{"betrag": 8000}, KONTO_TEILE_8[1]],
+    "gegenkonto_als_text": [{"gegenkonto": "4964", "betrag": 8000}, KONTO_TEILE_8[1]],
+    "betrag_fehlt": [{"gegenkonto": 4964}, KONTO_TEILE_8[1]],
+    "summe_falsch": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "betrag": 3000}],
+    "unbekanntes_gegenkonto": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "gegenkonto": 4999}],
+    "doppeltes_gegenkonto": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "gegenkonto": 4964}],
+    "nur_ein_teil": [{"gegenkonto": 4964, "betrag": 11900}],
+}
+
+
+@pytest.mark.parametrize("teile", UNGUELTIG_8.values(), ids=UNGUELTIG_8.keys())
+async def test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert(buchungen_client, teile):
+    """Falsche Form oder ungültige Teile: 400 werte, nichts gespeichert; danach gelingt derselbe Aufruf mit gültigen
+    Teilen (die Ablehnung kommt vom Fehler in den Teilen)."""
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4920, steuer="401", teile=teile)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+    assert _entscheidungen(c) == [] and _regeln(c) == []
+    gut = await c.entscheiden(sha, lieferant=70101, konto=4920, steuer="401", teile=KONTO_TEILE_8)
+    assert gut.status == 200, await gut.text()
+
+
+async def test_8_ac4_gegenkonto_teile_ohne_steuer_400(buchungen_client):
+    """`steuer` (Einzelsatz) bleibt bei Gegenkonto-Teilen Pflicht."""
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4920, teile=KONTO_TEILE_8)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+    assert _entscheidungen(c) == []
