@@ -48,6 +48,11 @@ gesund() {
 # Installiert, prüft und startet den Stand, auf dem der Klon gerade steht.
 # Gibt bei einem Fehler den Grund aus (pip, Rauchtest, Neustart, Gesundheit).
 starte_stand() {
+    # Fehlt pip (etwa weil ein Commit die Umgebung überschrieben hat, #46), entsteht sie neu.
+    if [ ! -x .venv/bin/pip ]; then
+        echo "Programmumgebung .venv ist beschädigt, lege sie neu an." >&2
+        { rm -rf .venv && python3 -m venv .venv >&2; } || { echo "pip"; return 1; }
+    fi
     .venv/bin/pip install -e '.[google,web]' -q >&2 || { echo "pip"; return 1; }
     .venv/bin/belege --help > /dev/null || { echo "Rauchtest"; return 1; }
     sudo systemctl restart buha buha-abnahme >&2 || { echo "Neustart"; return 1; }

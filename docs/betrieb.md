@@ -89,6 +89,8 @@ es ihn per fast-forward ein, installiert (`pip install -e '.[google,web]'`), pr�
   Tests ohne Aussage (`cancelled`, `skipped`, `neutral`, `stale`), wird nichts eingespielt und nicht gestempelt.
 - **Pause:** `touch ~/henemm-buchfuhrung/daten/auslieferung.aus`; das Skript tut dann nichts außer dem Stempel, der
   Monitor zeigt „pausiert“. Weiter mit `rm ~/henemm-buchfuhrung/daten/auslieferung.aus`.
+- **Programmumgebung:** Lässt sich pip in `.venv` nicht starten, legt das Skript die Umgebung vor dem Einspielen neu an
+  (#46). `.venv` gehört nie ins Repo, ein Test wacht darüber.
 - **Stand-Dateien** unter `daten/auslieferung/`: `ausgeliefert` nennt den Commit, der läuft; `gescheitert` den Commit,
   dessen Einspielen gescheitert ist (samt fast-forward) und der nicht noch einmal versucht wird; `rot` den Commit mit
   roten Tests (`failure`, `timed_out`, `startup_failure`, `action_required`), für den schon gewarnt wurde. Rot sperrt

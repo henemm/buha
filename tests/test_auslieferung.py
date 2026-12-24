@@ -701,3 +701,30 @@ def test_f10_vorgaenger_scheitert_wird_zurueckgenommen(u):
     # gescheiterter Vorgänger wird nicht erneut versucht
     u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
     assert u.kopf() == u.alt and len(u.meldungen()) == 1
+
+
+# --- #46: Programmumgebung ------------------------------------------------------------------
+
+
+def test_beschaedigte_umgebung_wird_neu_angelegt(u):
+    """GIVEN `.venv` ist ein Verweis auf sich selbst (so geschehen am 24.12.2026)
+    WHEN ein grüner neuer Commit kommt
+    THEN legt das Skript die Umgebung neu an, spielt ein und stempelt, ohne Warnung.
+    """
+    neu = u.neuer_stand()
+    umgebung = u.klon / ".venv"
+    umgebung.rename(u.tmp / "heile-umgebung")
+    umgebung.symlink_to(".venv")
+    _programm(u.bin / "python3", f'[ "$*" = "-m venv .venv" ] && cp -r "{u.tmp}/heile-umgebung" .venv\n')
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == neu and not umgebung.is_symlink()
+    assert u.neustarts() and u.meldungen() == []
+
+
+def test_umgebung_liegt_nicht_im_repo():
+    """Eine versionierte `.venv` überschreibt beim Einspielen die des Servers."""
+    repo = SKRIPT.parent.parent
+    if not (repo / ".git").exists():
+        pytest.skip("kein git-Klon")
+    assert _git(repo, "ls-files", ".venv") == ""
