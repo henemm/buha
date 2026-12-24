@@ -642,3 +642,29 @@ def test_7_ac8_belege_und_private_zahlung_bleiben_quartalspaket(tmp_path):
     assert (beleg[1], beleg[6], beleg[7]) == ("S", "6805", "70001")  # Aufwand an Kreditor, nicht über die Bank
     assert (privat[1], privat[6], privat[7]) == ("H", str(paket.PLATZHALTER_BANK), "1350")
     assert "Bankkonto" in erg.platzhalter and len([n for n in (tmp_path / "paket").glob("*.zip")]) == 1
+
+
+# ---- #8 Auslieferung 1, AC-5: Teile mit je eigenem Gegenkonto im Paket (alle Daten erfunden) ------------------------
+
+def test_8_ac5_je_gegenkonto_teil_eine_buchungszeile_summe_ist_belegbrutto(tmp_path):
+    """AC-5: Beleg 119,00 € (BU 401), Teile 80,00 € auf 6815 und 39,00 € auf 6805: je Teil eine Zeile mit eigenem
+    Betrag und Gegenkonto des Teils, gleichem BU und Belegfeld; Summe ist das Belegbrutto."""
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    z = {**_gebucht(s1, 70001, 6805, "401", 11900, "2026-11-04", "ERF 8", "Beispielfirma GmbH"),
+         "teile": [{"schluessel": "401", "betrag": 8000, "steuer": None, "gegenkonto": 6815},
+                   {"schluessel": "401", "betrag": 3900, "steuer": None, "gegenkonto": 6805}]}
+    posten = paket.posten_aus_buchungen([z], archiv)
+    assert [(p.konto, p.bu, p.betrag) for p in posten] == [(6815, "401", Decimal("80.00")),
+                                                           (6805, "401", Decimal("39.00"))]
+    assert sum(p.betrag for p in posten) == Decimal("119.00")
+    assert {(p.personenkonto, p.belegnummer, p.datum, p.beleg.sha256, p.notiz) for p in posten} == \
+        {(70001, "ERF8", date(2026, 11, 4), s1, "")}
+
+    _quartalspaket(tmp_path, posten)
+    ordner = tmp_path / "paket"
+    stapel = _stapel(ordner)
+    assert sorted((x[0], x[6]) for x in stapel) == [("39,00", "6805"), ("80,00", "6815")]
+    assert {(x[1], x[7], x[8], x[10]) for x in stapel} == {("S", "70001", "401", "ERF8")}
+    assert sum(Decimal(x[0].replace(",", ".")) for x in stapel) == Decimal("119.00")
+    with zipfile.ZipFile(ordner / "Belege_Eingang_20261001_20261231.zip") as zf:
+        assert [zf.read(n) for n in zf.namelist()].count(PDF_EINGANG) == 1

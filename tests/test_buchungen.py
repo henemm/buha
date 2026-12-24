@@ -824,3 +824,152 @@ def test_3_f002_schluessel_kein_text_wirft_valueerror(tmp_path):
         with pytest.raises(ValueError):
             s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(schluessel=falsch))
     assert _entscheidung_3(tmp_path) == ([], 0)
+
+
+# --- #8 Auslieferung 1: Beleg auf mehrere Gegenkonten aufteilen, Speicher (AC-1 bis AC-3, AC-6, AC-7) -------------------
+# Spec docs/specs/fast/beleg-gegenkonten-aufteilen.md; alle Daten erfunden.
+
+ZEIT_8 = "2026-12-24T08:00:00+00:00"
+KONTO_TEILE_8 = [{"gegenkonto": 6815, "betrag": 8000}, {"gegenkonto": 6805, "betrag": 3900}]  # 80,00 € + 39,00 €
+
+
+def _einzelsatz_8(tmp_path, **kw):
+    """Ein offener Beleg mit einem Steuersatz (19 %, 119,00 €, Vorschlag 70001/6805/401); der Speicher dazu."""
+    from conftest import buchungsdaten
+
+    werte = dict(stufe="unsicher")
+    werte.update(kw)
+    return buchungsdaten(tmp_path / "buchungen.sqlite", [_v(1, **werte)], (), NAMEN)
+
+
+def _gespeicherte_teile_8(tmp_path):
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    try:
+        return [json.loads(t) for (t,) in db.execute("SELECT teile FROM entscheidung")]
+    finally:
+        db.close()
+
+
+def test_8_ac1_gegenkonto_teile_gespeichert_und_gebuchte_liefert_sie(tmp_path):
+    """AC-1: zwei gültige Gegenkonto-Teile werden mit der Entscheidung gespeichert; gebuchte liefert sie samt Gegenkonto
+    und dem Schlüssel des Belegs."""
+    s = _einzelsatz_8(tmp_path)
+    assert s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8) is False
+    assert _entscheidung_3(tmp_path) == ([(_sha(1), "bestaetigt", 70001, 6805, "401")], 0)
+    assert _gespeicherte_teile_8(tmp_path) == [[["401", 8000, None, 6815], ["401", 3900, None, 6805]]]
+    gebucht, offen = _gebucht_3(s)
+    assert not offen and set(gebucht) == {_sha(1)}
+    z = gebucht[_sha(1)]
+    assert z["teile"] == [{"schluessel": "401", "betrag": 8000, "steuer": None, "gegenkonto": 6815},
+                          {"schluessel": "401", "betrag": 3900, "steuer": None, "gegenkonto": 6805}]
+    assert z["schluessel"] == "401" and z["betrag"] == 11900 and z["personenkonto"] == 70001
+
+
+def test_8_ac1_schluessel_der_teile_ist_der_entschiedene(tmp_path):
+    """Der Steuerschlüssel aller Teile ist der des Belegs laut Entscheidung (hier 402 statt vorgeschlagen 401)."""
+    s = _einzelsatz_8(tmp_path)
+    assert s.entscheide(_sha(1), 70001, 6805, "402", ZEIT_8, teile=KONTO_TEILE_8) is True
+    z = _gebucht_3(s)[0][_sha(1)]
+    assert z["schluessel"] == "402" and [t["schluessel"] for t in z["teile"]] == ["402", "402"]
+    assert [t["gegenkonto"] for t in z["teile"]] == [6815, 6805]
+
+
+UNGUELTIGE_KONTO_TEILE_8 = {
+    "summe_zu_klein": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "betrag": 3899}],
+    "summe_zu_gross": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "betrag": 3901}],
+    "doppeltes_gegenkonto": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "gegenkonto": 6815}],
+    "unbekanntes_gegenkonto": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "gegenkonto": 6999}],
+    "gegenkonto_ist_lieferant": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "gegenkonto": 70002}],
+    "gegenkonto_als_text": [KONTO_TEILE_8[0], {**KONTO_TEILE_8[1], "gegenkonto": "6805"}],
+    "betrag_null": [{**KONTO_TEILE_8[0], "betrag": 0}, {**KONTO_TEILE_8[1], "betrag": 11900}],
+    "betrag_negativ": [{**KONTO_TEILE_8[0], "betrag": -100}, {**KONTO_TEILE_8[1], "betrag": 12000}],
+    "betrag_nicht_ganzzahlig": [{**KONTO_TEILE_8[0], "betrag": 8000.5}, {**KONTO_TEILE_8[1], "betrag": 3899.5}],
+    "nur_ein_teil": [{"gegenkonto": 6815, "betrag": 11900}],
+    "leere_liste": [],
+    "gemischt_mit_steuer_teil": [KONTO_TEILE_8[0], {"schluessel": "401", "betrag": 3900, "steuer": 623}],
+    "teil_mit_steuer": [{**KONTO_TEILE_8[0], "steuer": 0}, KONTO_TEILE_8[1]],
+    "teil_mit_schluessel": [{**KONTO_TEILE_8[0], "schluessel": "401"}, KONTO_TEILE_8[1]],
+}
+
+
+@pytest.mark.parametrize("teile", UNGUELTIGE_KONTO_TEILE_8.values(), ids=UNGUELTIGE_KONTO_TEILE_8.keys())
+def test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert(tmp_path, teile):
+    """AC-2: ungültige Gegenkonto-Teile: ValueError, keine Entscheidung; danach gelingt dasselbe mit gültigen Teilen
+    (die Ablehnung kommt vom Fehler in den Teilen, nicht davon, dass der Beleg nur einen Steuersatz hat)."""
+    s = _einzelsatz_8(tmp_path)
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=teile)
+    assert _entscheidung_3(tmp_path) == ([], 0)
+    assert _sha(1) in _gebucht_3(s)[1]  # unsicher, ohne Entscheidung: bleibt offen
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+    assert _gespeicherte_teile_8(tmp_path) == [[["401", 8000, None, 6815], ["401", 3900, None, 6805]]]
+
+
+def test_8_ac3_gegenkonto_teile_bei_mehrere_abgelehnt(tmp_path):
+    """AC-3: Beleg „mehrere Steuersätze“ (39,25 €) mit Gegenkonto-Teilen: ValueError, nichts gespeichert."""
+    s = _mehrere_3(tmp_path)
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 70001, 6805, None, ZEIT_8,
+                     teile=[{"gegenkonto": 6815, "betrag": 2140}, {"gegenkonto": 6805, "betrag": 1785}])
+    assert _entscheidung_3(tmp_path) == ([], 0)
+
+
+def test_8_ac3_gegenkonto_teile_ohne_bekannten_betrag_abgelehnt(tmp_path):
+    """AC-3: Beleg mit einem Steuersatz, aber ohne bekannten Betrag: ValueError, nichts gespeichert."""
+    s = _einzelsatz_8(tmp_path, betrag=None)
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+    assert _entscheidung_3(tmp_path) == ([], 0)
+
+
+def test_8_ac3_steuer_teile_aus_3_unveraendert(tmp_path):
+    """AC-3: Steuer-Teile aus #3 wirken wie bisher (gespeichert mit drei Werten, gebuchte ohne Gegenkonto)."""
+    s = _mehrere_3(tmp_path)
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_8, teile=GUTE_TEILE)
+    assert _gespeicherte_teile_8(tmp_path) == [[["402", 2140, 140], ["401", 1785, 285]]]
+    assert _gebucht_3(s)[0][_sha(1)]["teile"] == GUTE_TEILE
+
+
+def test_8_ac6_alte_entscheidungen_mit_drei_werten_lesbar(tmp_path):
+    """AC-6: Entscheidungen im alten Format (drei Werte je Teil) liest gebuchte ohne Fehler, ohne Gegenkonto."""
+    s = _mehrere_3(tmp_path)
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("INSERT INTO entscheidung (sha256, art, konto, gegenkonto, schluessel, zeitpunkt, teile) "
+               "VALUES (?, 'bestaetigt', 70001, 6805, NULL, ?, ?)",
+               (_sha(1), ZEIT_8, json.dumps([["402", 2140, 140], ["401", 1785, 285]])))
+    db.commit()
+    db.close()
+    gebucht, offen = _gebucht_3(s)
+    assert not offen and gebucht[_sha(1)]["teile"] == GUTE_TEILE
+    assert all("gegenkonto" not in t for t in gebucht[_sha(1)]["teile"])
+
+
+def test_8_ac6_alte_und_neue_entscheidungen_nebeneinander(tmp_path):
+    """AC-6: in derselben Datenbank ein Beleg mit Steuer-Teilen (drei Werte) und einer mit Gegenkonto-Teilen (vier Werte):
+    beide lesbar, nur die neuen Teile tragen ein Gegenkonto."""
+    from conftest import buchungsdaten
+
+    s = buchungsdaten(tmp_path / "buchungen.sqlite", [
+        _v(1, schluessel="mehrere", saetze=["7", "19"], betrag=3925, stufe="unsicher"),
+        _v(2, stufe="unsicher")], (), NAMEN)
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_8, teile=GUTE_TEILE)
+    s.entscheide(_sha(2), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung", _sha(2): "rechnung"})
+    gebucht = {z["sha256"]: z for z in gebucht}
+    assert not offen
+    assert gebucht[_sha(1)]["teile"] == GUTE_TEILE
+    assert [t["gegenkonto"] for t in gebucht[_sha(2)]["teile"]] == [6815, 6805]
+
+
+def test_8_ac7_fremdwaehrung_gegenkonto_bleibt_summe_ist_euro_betrag(tmp_path):
+    """AC-7: USD 20.00 (Schlüssel 511), Teile 15.00 auf 6815 und 5.00 auf 6805, Euro-Betrag 18,55 €: anteilig in
+    ganzen Cent, je Teil bleibt das Gegenkonto, Summe 18,55 €."""
+    s = _einzelsatz_8(tmp_path, schluessel="511", betrag=2000)
+    s.entscheide(_sha(1), 70001, 6805, "511", ZEIT_8,
+                 teile=[{"gegenkonto": 6815, "betrag": 1500}, {"gegenkonto": 6805, "betrag": 500}])
+    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung"}, {_sha(1): 1855})
+    z = {g["sha256"]: g for g in gebucht}[_sha(1)]
+    assert not offen and z["betrag"] == 1855
+    assert [(t["schluessel"], t["betrag"], t["gegenkonto"]) for t in z["teile"]] == [("511", 1391, 6815),
+                                                                                    ("511", 464, 6805)]
+    assert sum(t["betrag"] for t in z["teile"]) == 1855

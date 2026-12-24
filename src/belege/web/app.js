@@ -650,8 +650,9 @@ function buchungZeigen() {
   wahlFuellen('#wahlKonto', auswahl.konten, x => String(x.nummer), name, b.konto && String(b.konto.nummer));
   wahlFuellen('#wahlSteuer', auswahl.steuer, x => 'k' + x.schluessel, x => x.text, b.steuer && 'k' + b.steuer.schluessel);
   $('#steuerZeile').hidden = mehrere(b);
-  $('#mehrere').hidden = !mehrere(b);
+  $('#mehrere').hidden = !mehrere(b) || b.betrag > 0;
   $('#mehrereSaetze').textContent = mehrere(b) ? b.steuer.text : '';
+  teileAufbauen(b);
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
 }
@@ -679,11 +680,116 @@ async function privatUmlegen() {
   buchungenListe();
 }
 $('#privatSchalter').addEventListener('click', privatUmlegen);
+// ---- Steuer von Hand aufteilen (#3): Zustand gehört zum angezeigten Beleg, buchungZeigen baut ihn neu aus dem Vorschlag ----
+const SATZ_PROZENT = { 401: 19, 402: 7, '': 0 }, SATZ_SCHLUESSEL = { 19: '401', 7: '402', 0: '' };
+let teile = null; // null: kein Aufteilen; sonst Zeilen { satz, betrag, steuer, hinweis, wirkt, cent, steuerCent, ueb, fehler }
+/** Text wie „17,85“ oder „1.017,85 €“ in ganze Cent; nie Gleitkomma, null bei allem anderen. */
+function centLesen(text) {
+  const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(text.replace(/€/g, '').trim());
+  return m ? Number(m[1].replace(/\./g, '')) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : null;
+}
+const cent = c => fGeld.format(c / 100);
+/** Kaufmännisch gerundet wie berechnete_steuer im Dienst: Steuer im Bruttobetrag. */
+const steuerBerechnet = (c, p) => Math.floor((c * p * 2 + (100 + p)) / (2 * (100 + p)));
+function teilFeld(zeile, art) {
+  const f = el('div', 'fl'), i = el('input', 'feld teil-' + art);
+  i.type = 'text';
+  i.inputMode = 'decimal';
+  i.autocomplete = 'off';
+  i.setAttribute('aria-label', T['pruefen.aufteilen.' + art]);
+  f.append(el('small', null, T['pruefen.aufteilen.' + art]), i);
+  zeile.append(f);
+  return i;
+}
+function teilZeile(satz, betragCent) {
+  const z = { ueb: false }, row = el('div', 'teil-zeile r'), fs = el('div', 'fl'), sel = el('select', 'feld teil-satz');
+  sel.setAttribute('aria-label', T['pruefen.aufteilen.satz']);
+  for (const k of ['401', '402', '']) {
+    const o = el('option', null, (auswahl.steuer.find(x => x.schluessel === k)?.text ?? k).replace(' Vorsteuer', ''));
+    o.value = k;
+    sel.append(o);
+  }
+  sel.value = satz;
+  fs.append(el('small', null, T['pruefen.aufteilen.satz']), sel);
+  row.append(fs);
+  z.satz = sel;
+  z.betrag = teilFeld(row, 'betrag');
+  z.steuer = teilFeld(row, 'steuer');
+  z.hinweis = el('p', 'teil-hinweis unter');
+  const weg = el('button', 'weg teil-weg', '×');
+  weg.type = 'button';
+  weg.setAttribute('aria-label', T['pruefen.aufteilen.weg']);
+  row.append(weg, z.hinweis);
+  if (betragCent != null) z.betrag.value = cent(betragCent);
+  const neu = () => { z.ueb = false; teileRechnen(); };
+  sel.addEventListener('change', neu);
+  z.betrag.addEventListener('input', neu);
+  z.steuer.addEventListener('input', () => { z.ueb = true; teileRechnen(); });
+  weg.addEventListener('click', () => { z.row.remove(); teile.splice(teile.indexOf(z), 1); teileRechnen(); });
+  z.row = row;
+  return z;
+}
+function teileAufbauen(b) {
+  const an = mehrere(b) && b.betrag > 0;
+  $('#aufteilen').hidden = !an;
+  $('#teilZeilen').replaceChildren();
+  teile = an ? [] : null;
+  if (!an) return;
+  $('#gesamtbetrag').textContent = T['pruefen.aufteilen.gesamt'].replace('{betrag}', euro(b.betrag));
+  $('#aufteilenMeldung').textContent = '';
+  const start = b.teile?.length ? b.teile.map(t => [t.schluessel, t.betrag]) : (b.saetze ?? []).map(x => [SATZ_SCHLUESSEL[Number(x)], null]);
+  for (const [k, c] of start) if (k != null) teile.push(teilZeile(k, c));
+  $('#teilZeilen').append(...teile.map(z => z.row));
+  teileRechnen(b.betrag);
+}
+/** Rechnet alle Zeilen neu, setzt Summen, Meldung, Sperren der Sätze und den Knopf. */
+function teileRechnen(gesamt = pruefListe[pruefI].betrag) {
+  let summe = 0, meldung = '', ok = true;
+  const frei = ['401', '402', ''].filter(k => !teile.some(z => z.satz.value === k));
+  for (const z of teile) {
+    const p = SATZ_PROZENT[z.satz.value], text = z.betrag.value.trim();
+    z.cent = text ? centLesen(text) : null;
+    z.steuerCent = null;
+    for (const o of z.satz.options) o.disabled = o.value !== z.satz.value && teile.some(x => x !== z && x.satz.value === o.value);
+    z.steuer.readOnly = p === 0;
+    const berechnet = z.cent > 0 ? steuerBerechnet(z.cent, p) : null;
+    if (p === 0) z.ueb = false;
+    if (!z.ueb) z.steuer.value = berechnet == null ? '' : cent(berechnet);
+    const abweichend = z.ueb && centLesen(z.steuer.value) !== berechnet; // gleicher Wert gilt nicht als Änderung
+    z.steuer.classList.toggle('ueberschrieben', abweichend);
+    z.hinweis.hidden = !abweichend;
+    z.hinweis.textContent = abweichend && berechnet != null ? T['pruefen.aufteilen.berechnet'].replace('{betrag}', cent(berechnet) + ' €') : '';
+    if (text && !(z.cent > 0)) { meldung ||= T['pruefen.aufteilen.zahl']; ok = false; }
+    if (!(z.cent > 0)) { ok = false; continue; }
+    summe += z.cent;
+    z.steuerCent = centLesen(z.steuer.value);
+    if (z.steuerCent == null) { meldung ||= T['pruefen.aufteilen.zahl']; ok = false; }
+    else if (Math.abs(z.steuerCent - berechnet) > 10) { meldung ||= T['pruefen.aufteilen.abweichung']; ok = false; }
+  }
+  const rest = gesamt - summe;
+  $('#zusammen').textContent = cent(summe) + ' €';
+  $('#restbetrag').textContent = cent(rest) + ' €';
+  $('#restbetrag').classList.toggle('ok', rest === 0);
+  $('#aufteilenMeldung').textContent = meldung;
+  $('#teilNeu').hidden = !frei.length;
+  teile.gueltig = ok && rest === 0 && teile.length > 0;
+  hinweisSetzen();
+}
+const teileGueltig = () => teile.gueltig;
+$('#teilNeu').addEventListener('click', () => {
+  const k = ['401', '402', ''].find(x => !teile.some(z => z.satz.value === x));
+  if (k == null) return;
+  const z = teilZeile(k, null);
+  teile.push(z);
+  $('#teilZeilen').append(z.row);
+  teileRechnen();
+});
 /** Hinweis mit dem gewählten Lieferanten; Der Knopf erst, wenn alles gewählt ist und keine Anfrage läuft. */
 function hinweisSetzen() {
   const b = pruefListe[pruefI], name = $('#wahlLieferant').selectedOptions[0]?.textContent || lieferantName(b);
-  $('#pruefHinweis').textContent = mehrere(b) ? T['pruefen.mehrere.hinweis'] : T['pruefen.hinweis'].replace('{lieferant}', () => name);
-  $('#stimmt').disabled = pruefLaeuft || !$('#wahlLieferant').value || !$('#wahlKonto').value || (!mehrere(b) && !$('#wahlSteuer').value);
+  $('#pruefHinweis').textContent = teile ? T['pruefen.aufteilen.hinweis'] : mehrere(b) ? T['pruefen.mehrere.hinweis'] : T['pruefen.hinweis'].replace('{lieferant}', () => name);
+  $('#stimmt').disabled = pruefLaeuft || !$('#wahlLieferant').value || !$('#wahlKonto').value ||
+    (teile ? !teileGueltig() : !mehrere(b) && !$('#wahlSteuer').value);
 }
 /** Links der Beleg: PDF eingebettet, Bild als Bild, XML als Tabelle; liefert das Archiv nicht, ein Satz statt der Vorschau. */
 async function vorschauZeigen(b, nr) {
@@ -748,7 +854,8 @@ async function stimmtSo() {
   $('#pruefMeldung').hidden = true;
   const name = $('#wahlLieferant').selectedOptions[0].textContent;
   const [status, , antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', { lieferant: Number($('#wahlLieferant').value),
-    konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1) });
+    konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1),
+    ...(teile ? { teile: teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, steuer: z.steuerCent })) } : {}) });
   pruefLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   if (status !== 200) { hinweisSetzen(); $('#pruefMeldung').textContent = T['pruefen.fehler']; $('#pruefMeldung').hidden = false; return; }
