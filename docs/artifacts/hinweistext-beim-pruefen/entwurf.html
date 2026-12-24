@@ -1,0 +1,248 @@
+<!DOCTYPE html><html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F2F3F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+<!-- Name der installierten App: iOS liest ihn vor dem Laden der Texte; ein Test hält ihn gleich mit app.name. -->
+<meta name="apple-mobile-web-app-title" content="BuHa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>BuHa</title>
+<link rel="icon" href="/app/symbol.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/symbol-apple-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="../../../src/belege/web/app.css">
+</head>
+<body class="mit-leiste zeige-pruefen">
+<!-- Gerüst ohne sichtbare Texte: alle Wortlaute setzt app.js aus dem Textkatalog (data-t). -->
+<div class="page">
+  <header class="top">
+    <svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><rect x="4" y="4" width="48" height="48" rx="14" fill="var(--accent)"></rect><path d="M17 13h22v31l-3.7-3.2-3.6 3.2-3.7-3.2-3.7 3.2-3.6-3.2L17 44z" fill="var(--on-accent)"></path><path d="M22.5 27l4.2 4.2 7.3-8" fill="none" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    <span class="name" data-t="app.name">BuHa</span>
+    <h1 id="titel" data-t="aufgaben.titel">Aufgaben</h1>
+    <nav id="nav"><a id="navAufgaben" href="/" data-t="aufgaben.titel" aria-current="page">Aufgaben<i class="zahl">3</i></a><a id="navBelege" href="/#belege" data-t="nav.belege">Belege</a><a id="navUebergabe" href="/#uebergabe" data-t="nav.uebergabe">Übergabe</a></nav>
+    <button type="button" id="tasten" class="tk" data-tk="tasten.knopf"><kbd>?</kbd> Tastenkürzel</button>
+    <button type="button" id="abmelden" class="abmelden" data-t="aufgaben.abmelden">Abmelden</button>
+  </header>
+  <main>
+    <section id="anmeldung" class="anmeldung" hidden="">
+      <form id="schritt1" novalidate="" hidden="">
+        <p data-t="anmeldung.adresse.einleitung">Mit deiner E-Mail-Adresse. Du bekommst einen Code per Mail, ein Passwort brauchst du nicht.</p>
+        <label for="adresse" data-t="anmeldung.adresse.label">E-Mail-Adresse</label>
+        <input id="adresse" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" data-tp="anmeldung.adresse.platzhalter" placeholder="name@beispiel.de" style="">
+        <button class="btn" id="adresseLos" data-t="anmeldung.adresse.knopf" disabled="">Code per Mail schicken</button>
+      </form>
+      <form id="schritt2" novalidate="" hidden="">
+        <p id="hinweis"></p>
+        <label for="code" data-t="anmeldung.code.label">Code aus der Mail</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" style="">
+        <button class="btn" id="codeLos" data-t="anmeldung.code.knopf" disabled="">Anmelden</button>
+        <p data-t="anmeldung.code.spam">Keine Mail da? Schau im Spam-Ordner nach.</p>
+        <div class="verweise"><button type="button" class="verweis" id="neuerCode" data-t="anmeldung.code.neu">Neuen Code schicken</button><button type="button" class="verweis" id="andere" data-t="anmeldung.code.andere">Andere Adresse</button></div>
+      </form>
+      <p id="meldung" class="meldung" role="alert" hidden=""></p>
+    </section>
+    <section id="leer" class="leer" hidden="">
+      <div class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+      <strong data-t="aufgaben.leer.titel">Alles erledigt</strong>
+      <span data-t="aufgaben.leer.satz">Im Moment wartet nichts auf dich.</span>
+    </section>
+    <section id="belege" class="belege" hidden="">
+      <div id="belegListe" class="liste">
+        <label class="suche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5L20 20"></path></svg><input id="suche" type="search" autocomplete="off" data-tp="belege.suche" placeholder="Suchen: Absender, Betreff, Datei" style=""></label>
+        <div id="belegZeilen"></div>
+        <p id="keineTreffer" class="keine" data-t="belege.keine.treffer" hidden="">Keine Belege gefunden.</p>
+      </div>
+      <div id="beleg" class="detail">
+        <button type="button" id="zurueck" class="zurueck" data-t="beleg.zurueck">Zurück zur Liste</button>
+        <p class="dkopf" data-t="beleg.titel">Beleg</p>
+        <h2 id="belegTitel"></h2>
+        <p id="belegBetreff" class="dsub"></p>
+        <a id="oeffnen" class="btn primaer" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"></path></svg><span data-t="beleg.oeffnen">Original öffnen</span></a>
+        <p class="hinweis" data-t="beleg.oeffnen.hinweis">Öffnet die archivierte Datei unverändert in einem neuen Fenster.</p>
+        <div id="belegZahlung" hidden=""><p class="zkopf"><span data-t="beleg.zahlung">Zahlung</span><i class="marke m-warn" data-t="belege.marke.teilweise">teilweise bezahlt</i></p><dl id="belegZahlungen" class="angaben"></dl></div>
+        <dl id="belegZeiten" class="angaben"></dl>
+        <p class="ueber" data-t="beleg.herkunft">Herkunft</p>
+        <dl id="belegHerkunft" class="angaben"></dl>
+      </div>
+    </section>
+    <section id="anhaenge" class="belege" hidden="">
+      <div id="anhangListe" class="liste">
+        <div id="anhangGruppe" hidden="">
+          <p class="einl" data-t="aufgaben.einleitung">Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.</p>
+          <div class="monat"><b data-t="anhaenge.titel">Offene Anhänge</b><span id="anhangAnzahl">0 Anhänge</span></div>
+          <div id="anhangZeilen" class="gruppe"></div>
+        </div>
+        <div id="zahlungGruppe" hidden="">
+          <div id="zahlungKopf" class="zkopf"><b data-t="zahlungen.titel">Zahlungen ohne Beleg</b><span id="zahlungAnzahl">0 Zahlungen</span></div>
+          <div id="zahlungZeilen" class="gruppe"></div>
+        </div>
+        <div id="buchungGruppe">
+          <div id="buchungKopf" class="zkopf"><b data-t="buchungen.titel">Buchungen zum Prüfen</b><span id="buchungAnzahl">3 Buchungen</span></div>
+          <div id="buchungZeilen" class="gruppe"><button class="zeile" type="button"><span class="sym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6z"></path><path d="M9 8h6M9 12h6"></path></svg></span><span class="txt"><b>Beispiel Hosting GmbH</b><span class="vorschlag">Vorschlag: Telefon und Internet</span><i class="sicher"><em class="stufe s1"><i class="punkte" role="img" aria-label="Unsicher"><u class="pt an"></u><u class="pt"></u><u class="pt"></u></i>Unsicher</em><small class="stufegrund">Zwei Firmennamen im Beleg</small></i></span><span class="rechts"><time>18.12.</time><span class="betrag">119,00 €</span></span></button><button class="zeile" type="button"><span class="sym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6z"></path><path d="M9 8h6M9 12h6"></path></svg></span><span class="txt"><b>Beispiel Mobilfunk AG</b><span class="vorschlag">Vorschlag: Telefon und Internet</span><i class="sicher"><em class="stufe s1"><i class="punkte" role="img" aria-label="Unsicher"><u class="pt an"></u><u class="pt"></u><u class="pt"></u></i>Unsicher</em><small class="stufegrund">Neuer Lieferant</small></i></span><span class="rechts"><time>15.12.</time><span class="betrag">39,90 €</span></span></button><button class="zeile" type="button"><span class="sym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6z"></path><path d="M9 8h6M9 12h6"></path></svg></span><span class="txt"><b>Beispiel Baumarkt KG</b><span class="vorschlag">Vorschlag: Bürobedarf</span><i class="sicher"><em class="stufe s1"><i class="punkte" role="img" aria-label="Unsicher"><u class="pt an"></u><u class="pt"></u><u class="pt"></u></i>Unsicher</em><small class="stufegrund">Zwei Firmennamen im Beleg</small></i></span><span class="rechts"><time>01.12.</time><span class="betrag">23,80 €</span></span></button></div>
+        </div>
+        <div id="gebuchtGruppe" hidden="">
+          <div id="gebuchtKopf" class="zkopf"><b data-t="gebucht.titel">Ohne Prüfung gebucht</b><span id="gebuchtAnzahl">0 Buchungen</span></div>
+          <div id="gebuchtZeilen" class="gruppe"></div>
+          <button type="button" id="gebuchtAlle" class="alle" hidden="">Alle 0 ansehen</button>
+        </div>
+        <p class="listhinweis" data-tk="liste.hinweis">Mit <kbd>↑</kbd> <kbd>↓</kbd> durch die Liste, <kbd>?</kbd> zeigt alle Kürzel.</p>
+      </div>
+      <div id="anhang" class="detail" hidden="">
+        <button type="button" id="anhangZurueck" class="zurueck" data-t="beleg.zurueck">Zurück zur Liste</button>
+        <p class="dkopf" data-t="anhang.titel">Offener Anhang</p>
+        <h2 id="anhangTitel"></h2>
+        <p id="anhangBetreff" class="dsub"></p>
+        <a id="ansehen" class="btn quiet primaer" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"></path></svg><span data-t="anhang.ansehen">Anhang ansehen</span><kbd aria-hidden="true" data-t="taste.enter">Enter</kbd></a>
+        <p class="hinweis" data-t="anhang.ansehen.hinweis">Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.</p>
+        <dl id="anhangAngaben" class="angaben"></dl>
+        <div id="anhangMeldung" class="meldung" role="alert" hidden=""><span id="anhangMeldungText"></span><button type="button" id="anhangNochmal" class="verweis" data-t="fehler.nochmal" hidden="">Erneut versuchen</button></div>
+        <div id="entscheiden" class="knoepfe"><button type="button" id="archivieren" class="btn"><span data-t="anhang.archivieren">Archivieren</span><kbd class="buchstabe" aria-hidden="true" data-t="taste.a">A</kbd></button><button type="button" id="weglassen" class="btn quiet"><span data-t="anhang.weglassen">Weglassen</span><kbd class="buchstabe" aria-hidden="true" data-t="taste.w">W</kbd></button></div>
+        <div id="frage" class="frage" hidden=""><b data-t="frage.titel">Wirklich archivieren?</b><span data-t="frage.satz">Das lässt sich nicht rückgängig machen.</span><div class="knoepfe"><button type="button" id="frageJa" class="btn"><span data-t="frage.ja">Ja, archivieren</span><kbd aria-hidden="true" data-t="taste.enter">Enter</kbd></button><button type="button" id="frageNein" class="btn quiet"><span data-t="frage.nein">Abbrechen</span><kbd aria-hidden="true" data-t="taste.esc">Esc</kbd></button></div></div>
+        <p class="hinweis" data-t="anhang.hinweis">Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder.</p>
+      </div>
+      <div id="zahlung" class="detail" hidden="">
+        <button type="button" id="zahlungZurueck" class="zurueck" data-t="beleg.zurueck">Zurück zur Liste</button>
+        <p class="dkopf" data-t="zahlung.titel">Zahlung ohne Beleg</p>
+        <h2 id="zahlungTitel" class="gross"></h2>
+        <p id="zahlungSub" class="dsub"></p>
+        <dl id="zahlungAngaben" class="angaben"></dl>
+        <div class="kasten nachreichen">
+          <h3 data-t="nachreichen.titel">Beleg nachreichen</h3>
+          <div id="ablage" class="ablage">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"></path><path d="M4 14v4.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V14"></path></svg>
+            <b data-t="nachreichen.ziehen">Datei hierher ziehen</b>
+            <span data-t="nachreichen.arten">PDF, Foto oder E-Rechnung</span>
+            <button type="button" id="dateiWaehlen" class="btn" data-t="nachreichen.waehlen">Datei auswählen</button>
+            <input id="nachreichenDatei" type="file" accept="application/pdf,.pdf,image/*,.heic,.tif,.tiff,application/xml,text/xml,.xml" hidden="" style="">
+          </div>
+          <p id="nachreichenHinweis" class="hinweis" data-t="nachreichen.hinweis">Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.</p>
+          <div id="gewaehlteDatei" class="gewaehlt-datei" hidden="">
+            <div class="txt"><b id="dateiName"></b><span id="dateiArt"></span></div>
+            <button type="button" id="andereDatei" class="verweis" data-t="nachreichen.andere">Andere Datei</button>
+          </div>
+          <div id="nachreichenMeldung" class="meldung" role="alert" hidden=""></div>
+          <div id="ablegenKnoepfe" class="knoepfe" hidden=""><button type="button" id="belegAblegen" class="btn primaer" data-t="nachreichen.ablegen">Beleg ablegen</button></div>
+          <p id="nachreichenWarnung" class="hinweis" data-t="nachreichen.warnung" hidden="">Abgelegte Belege bleiben für immer im Archiv. Prüfe, ob es die richtige Datei ist.</p>
+        </div>
+        <div class="kasten">
+          <h3 data-t="zahlung.frage">Kein Beleg nötig?</h3>
+          <div id="zahlungWahl" class="wahl" role="radiogroup">
+            <label><input type="radio" name="grund" data-grund="bankgebuehr" style=""><span data-t="zahlung.grund.bankgebuehr">Bankgebühr</span></label>
+            <label><input type="radio" name="grund" data-grund="umbuchung" style=""><span data-t="zahlung.grund.umbuchung">Umbuchung zwischen eigenen Konten</span></label>
+            <label><input type="radio" name="grund" data-grund="finanzamt" style=""><span data-t="zahlung.grund.finanzamt">Zahlung ans Finanzamt</span></label>
+            <label><input type="radio" name="grund" data-grund="anderer" style=""><span data-t="zahlung.grund.anderer">Anderer Grund</span></label>
+          </div>
+          <input id="zahlungText" class="feld" type="text" maxlength="200" autocomplete="off" data-tp="zahlung.grund.platzhalter" hidden="" placeholder="Grund in ein paar Worten" style="">
+          <div id="zahlungMeldung" class="meldung" role="alert" hidden=""><span id="zahlungMeldungText"></span><button type="button" id="zahlungNochmal" class="verweis" data-t="fehler.nochmal" hidden="">Erneut versuchen</button></div>
+          <div class="knoepfe"><button type="button" id="keinBeleg" class="btn primaer" data-t="zahlung.kein.beleg" disabled="">Kein Beleg nötig</button></div>
+          <p class="hinweis" data-t="zahlung.kein.beleg.hinweis">Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.</p>
+        </div>
+      </div>
+    </section>
+    <section id="pruefen" class="pruefen">
+      <div class="pkopf">
+        <button type="button" id="pruefZurueck" class="zurueck" data-t="pruefen.zurueck">‹ Aufgaben</button>
+        <h2 data-t="buchungen.titel">Buchungen zum Prüfen</h2>
+        <div class="schritt"><button type="button" id="pruefVor" data-ta="pruefen.vorige" aria-label="Vorige Buchung" disabled=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><span id="pruefStand">1 von 3</span><button type="button" id="pruefNach" data-ta="pruefen.naechste" aria-label="Nächste Buchung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>
+      </div>
+      <div class="pbody">
+        <div class="betrachter">
+          <div class="b-leiste">
+            <span id="pruefDatei">hosting-4471.pdf</span>
+            <div id="zoom" class="zoom"><button type="button" id="zoomAus" data-ta="zoom.aus" aria-label="Verkleinern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button><span id="zoomWert">100 %</span><button type="button" id="zoomEin" data-ta="zoom.ein" aria-label="Vergrößern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button><button type="button" id="zoomBreit" class="verweis" data-t="zoom.breit">Ganze Breite</button></div>
+            <a id="pruefOeffnen" target="_blank" rel="noopener" data-t="pruefen.oeffnen" href="/api/belege/b838c84812267fad3c55d4eaaf8fd3ec9913a6f0e68a36a553bace11d7882837/datei">In neuem Fenster öffnen</a>
+          </div>
+          <div id="pruefFlaeche" class="b-flaeche"><iframe class="vorschau" title="hosting-4471.pdf" src="/api/belege/b838c84812267fad3c55d4eaaf8fd3ec9913a6f0e68a36a553bace11d7882837/datei#view=FitH" style="width: 100%; height: 100%;"></iframe></div>
+        </div>
+        <div class="seite-rechts">
+          <p class="dkopf" data-t="pruefen.titel">Buchung zum Prüfen</p>
+          <h2 id="pruefBetrag" class="gross">119,00 €</h2>
+          <p id="pruefSub" class="dsub">Beispiel Hosting GmbH · 18.12.2026</p>
+          <div class="sicher-box"><div class="zeile1"><b data-t="pruefen.sicher">Wie sicher</b><span id="pruefStufe"><em class="stufe s1"><i class="punkte" role="img" aria-label="Unsicher"><u class="pt an"></u><u class="pt"></u><u class="pt"></u></i>Unsicher</em></span></div><p id="pruefGrund">Zwei Firmennamen im Beleg</p><ul id="pruefGruende"></ul></div>
+          <div id="pruefKasten" class="kasten">
+            <h3 data-t="pruefen.vorschlag">Vorschlag des Programms</h3>
+            <div class="feldzeile"><label for="wahlLieferant" data-t="pruefen.lieferant">Lieferant</label><select id="wahlLieferant" class="feld"><option value=""></option><option value="70101">Beispiel Hosting GmbH</option><option value="70102">Beispiel Mobilfunk AG</option><option value="70103">Beispiel Baumarkt KG</option><option value="70104">Beispiel Feinkost GmbH</option></select></div>
+            <div class="feldzeile"><label for="wahlKonto" data-t="pruefen.konto">Konto</label><select id="wahlKonto" class="feld"><option value=""></option><option value="4650">Bewirtung</option><option value="4920">Telefon und Internet</option><option value="4930">Bürobedarf</option><option value="4964">Software und Lizenzen</option></select></div>
+            <div id="steuerZeile" class="feldzeile"><label for="wahlSteuer" data-t="pruefen.steuer">Steuer</label><select id="wahlSteuer" class="feld"><option value=""></option><option value="k401">19 % Vorsteuer</option><option value="k402">7 % Vorsteuer</option><option value="k511">Ausland (Steuer schuldet der Empfänger)</option><option value="k">ohne Steuer</option></select></div>
+<div class="feldzeile" id="mHinweis"><label for="mH">Hinweis</label>
+<div><input id="mH" class="feld" style="" value="Software" placeholder="z. B. Software, Telefon, Bewirtung">
+<p class="hinweis" style="margin:6px 2px 0;color:var(--ink)"><b style="color:var(--accent)">✓</b> Konto und Steuer oben eingetragen: <b>Software und Lizenzen</b>, 19 % Vorsteuer.
+<span style="color:var(--muted)"> Gemerkt für diesen Lieferanten.</span></p></div></div>
+            <div id="privatZeile" class="privatzeile"><span class="privattext"><b id="privatName" data-t="privat.schalter">Privat bezahlt</b><small id="privatHinweis" data-t="privat.schalter.hinweis">Gegen das Verrechnungskonto buchen</small></span><button type="button" id="privatSchalter" class="schalter" role="switch" aria-checked="false" aria-labelledby="privatName" aria-describedby="privatHinweis"><i aria-hidden="true"></i></button></div>
+            <div id="mehrere" class="mehrere" hidden=""><b id="mehrereSaetze"></b><span data-t="pruefen.mehrere.satz">Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.</span></div>
+            <div id="aufteilen" class="auf" hidden="">
+              <div class="k"><h3 data-t="pruefen.aufteilen.titel">Steuer aufteilen</h3><span id="gesamtbetrag"></span></div>
+              <div id="teilZeilen"></div>
+              <button type="button" id="teilNeu" class="mehr" data-t="pruefen.aufteilen.neu">+ Weiterer Steuersatz</button>
+              <div id="summen" aria-live="polite">
+                <div class="summe"><span data-t="pruefen.aufteilen.zusammen">Zusammen</span><span id="zusammen"></span></div>
+                <div class="rest"><span data-t="pruefen.aufteilen.rest">Restbetrag</span><span id="restbetrag"></span></div>
+              </div>
+              <p id="aufteilenMeldung" class="meldung" aria-live="polite"></p>
+            </div>
+            <p id="pruefMeldung" class="meldung" role="alert" hidden=""></p>
+            <button type="button" id="stimmt" class="btn primaer voll" data-t="pruefen.stimmt">Stimmt so</button>
+            <p id="pruefHinweis" class="hinweis">Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von Beispiel Hosting GmbH.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="uebergabe" hidden="">
+      <p class="einl" data-t="uebergabe.einleitung">Einmal im Quartal entsteht hier das Paket fürs Steuerbüro: Buchungen im DATEV-Format und die Belege dazu. Du lädst es herunter und schickst es wie gewohnt weiter.</p>
+      <div id="reiter" class="qreiter" role="tablist"></div>
+      <div class="zwei">
+        <div class="kasten"><h3 data-t="uebergabe.kommt.titel">Kommt ins Paket</h3><p class="unter" data-t="uebergabe.kommt.unter">Buchungen fertig vorkontiert, die Belege hängen daran.</p><div id="kommtZeilen"></div></div>
+        <div class="kasten offen"><h3 data-t="uebergabe.offen.titel">Noch offen</h3><p class="unter" data-t="uebergabe.offen.unter">Das kommt erst mit einer Nachlieferung, sobald es erledigt ist.</p><div id="offenZeilen"></div></div>
+      </div>
+      <div class="tun"><button type="button" id="paketLos" class="btn primaer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"></path></svg><span id="paketText" data-t="uebergabe.knopf">Paket erzeugen und herunterladen</span></button><p id="paketHinweis" data-t="uebergabe.hinweis">Offenes bleibt draußen und kommt später mit einer Nachlieferung. Schon Übergebenes wird nie ein zweites Mal geliefert.</p></div>
+      <div id="verlauf" class="verlauf" hidden=""><h2 data-t="uebergabe.verlauf">Bisherige Übergaben</h2>
+        <table class="tabelle"><thead id="verlaufKopf"></thead><tbody id="verlaufZeilen"></tbody></table></div>
+    </section>
+    <section id="belegeLeer" class="leer" hidden="">
+      <strong data-t="belege.leer.titel">Noch keine Belege</strong>
+      <span data-t="belege.leer.satz">Sobald der tägliche Lauf Belege archiviert, stehen sie hier.</span>
+    </section>
+    <section id="fehler" class="leer" role="alert" hidden="">
+      <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+      <button type="button" id="nochmal" data-t="fehler.nochmal">Erneut versuchen</button>
+    </section>
+  </main>
+</div>
+<div class="leiste" id="leiste" role="status" hidden=""><span id="leisteText"></span><span id="leisteMeldung" hidden=""></span><button type="button" id="rueckgaengig" data-t="anhang.rueckgaengig">Rückgängig</button></div>
+<div class="neu" id="neu" role="status" hidden="">
+  <strong id="neuTitel" data-t="neu.titel">Neue Version verfügbar</strong><p id="neuSatz" data-t="neu.satz">BuHa lädt dabei einmal neu.</p>
+  <div class="neu-zeile"><button type="button" class="btn quiet" id="neuSpaeter" data-t="neu.spaeter">Später</button><button type="button" class="btn" id="neuLaden" data-t="neu.laden">Aktualisieren</button></div>
+</div>
+<dialog id="hilfe" class="dialog" aria-labelledby="hilfeTitel">
+  <div class="dkopfz"><h2 id="hilfeTitel" data-t="hilfe.titel">Tastenkürzel</h2><button type="button" id="hilfeZu" class="zu"><span data-t="hilfe.zu">Schließen</span><kbd aria-hidden="true" data-t="taste.esc">Esc</kbd></button></div>
+  <div class="spalten">
+    <div><p class="ueber" data-t="hilfe.liste">Liste</p><ul class="kuerzel">
+        <li><span data-tk="hilfe.naechster.tasten"><kbd>↓</kbd><kbd>J</kbd></span><span data-t="hilfe.naechster">Nächster Eintrag</span></li>
+        <li><span data-tk="hilfe.vorheriger.tasten"><kbd>↑</kbd><kbd>K</kbd></span><span data-t="hilfe.vorheriger">Vorheriger Eintrag</span></li>
+        <li><span data-tk="hilfe.rand.tasten"><kbd>Pos1</kbd><kbd>Ende</kbd></span><span data-t="hilfe.rand">Erster / letzter Eintrag</span></li>
+        <li><span data-tk="hilfe.oeffnen.tasten"><kbd>Enter</kbd><kbd>O</kbd></span><span data-t="hilfe.oeffnen">Original bzw. Anhang ansehen</span></li>
+        <li><span data-tk="hilfe.suche.tasten"><kbd>/</kbd></span><span data-t="hilfe.suche">In die Suche (Belege)</span></li>
+        <li><span data-tk="hilfe.suche.weg.tasten"><kbd>Esc</kbd></span><span data-t="hilfe.suche.weg">Suche verlassen, zurück zur Liste</span></li>
+    </ul></div>
+    <div><p class="ueber" data-t="anhaenge.titel">Offene Anhänge</p><ul class="kuerzel">
+        <li><span data-tk="hilfe.archivieren.tasten"><kbd>A</kbd></span><span data-t="hilfe.archivieren">Archivieren, mit Rückfrage</span></li>
+        <li><span data-tk="hilfe.weglassen.tasten"><kbd>W</kbd></span><span data-t="anhang.weglassen">Weglassen</span></li>
+        <li><span data-tk="hilfe.zurueck.tasten"><kbd>Z</kbd></span><span data-t="hilfe.zurueck">Letztes Weglassen rückgängig</span></li>
+    </ul><p class="ueber" data-t="hilfe.allgemein">Allgemein</p><ul class="kuerzel">
+        <li><span data-tk="hilfe.uebersicht.tasten"><kbd>?</kbd></span><span data-t="hilfe.uebersicht">Diese Übersicht</span></li>
+    </ul></div>
+  </div>
+  <label class="schalter"><input type="checkbox" id="ohneBuchstaben" class="knipser" style=""><span data-t="hilfe.aus">Buchstaben-Kürzel ausschalten</span><small data-t="hilfe.aus.hinweis">(Pfeiltasten, Enter und Esc gehen weiter)</small></label>
+</dialog>
+<template id="symMail"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><path d="M4 7l8 6 8-6"></path></svg></template>
+<template id="symGeld"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"></rect><circle cx="12" cy="12" r="2.5"></circle></svg></template>
+<template id="symBuch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6z"></path><path d="M9 8h6M9 12h6"></path></svg></template>
+<template id="symOrdner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5a2 2 0 012-2h4l2 2h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg></template>
+
+
+
+</body></html>
