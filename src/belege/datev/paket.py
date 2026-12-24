@@ -50,6 +50,7 @@ class Posten:
     beleg: ZipBelegQuelle | None = None
     leistungsdatum: date | None = None
     notiz: str = ""
+    gutschrift: bool = False  # #4: Gegenbuchung, Soll und Haben vertauscht
     personenkonto: int | None = None  # #23: Kreditor 7xxxx oder Debitor 1xxxx; ohne: Buchung über die Bank
 
 
@@ -187,7 +188,7 @@ def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv) -> list[Posten]:
                 datum=date.fromisoformat(z["datum"]), betrag=Decimal(teil["betrag"]).scaleb(-2), art=art,
                 konto=z["gegenkonto"], bu="" if kreis == belegzip.AUSGANG else (teil["schluessel"] or ""),
                 belegnummer=extf.bereinige_belegfeld(nummer), text=(z["name"] or nummer)[:60], belegkreis=kreis,
-                beleg=beleg, personenkonto=pk))
+                beleg=beleg, personenkonto=pk, gutschrift=bool(z.get("gutschrift"))))
     return posten
 
 
@@ -242,7 +243,7 @@ def _richtung(p: Posten, bankkonto: int) -> tuple[str, int, int]:
         return ("H" if p.art == "ausgabe" else "S"), bankkonto, p.konto
     if p.belegkreis == belegzip.AUSGANG:
         return "S", p.personenkonto, p.konto
-    return "S", p.konto, p.personenkonto
+    return ("H" if p.gutschrift else "S"), p.konto, p.personenkonto
 
 
 def _buchungen(posten: list[Posten], belege: dict, bankkonto: int, mit_link: bool) -> list[extf.Buchung]:

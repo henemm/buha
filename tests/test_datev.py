@@ -313,6 +313,17 @@ def test_ac3_ausgangsrechnung_debitor_an_erloes(tmp_path):
     assert not (tmp_path / "paket" / "Belege_Eingang_20261001_20261231.zip").exists()
 
 
+def test_gutschrift_buchungsstapel_umgekehrt(tmp_path):
+    """#4 AC-4: Gutschrift desselben Lieferanten: gleiches Gegenkonto und Schlüssel, Aufwand 6805 im Haben, Betrag positiv."""
+    rechnung = _posten_mit_personenkonto(70001, 6805, "401", "119.00", "ERF-101", belegzip.EINGANG, PDF_EINGANG)
+    gutschrift = _posten_mit_personenkonto(70001, 6805, "401", "50.00", "GS-4711", belegzip.EINGANG)
+    gutschrift.gutschrift = True
+    _quartalspaket(tmp_path, [rechnung, gutschrift])
+    r, g = _stapel(tmp_path / "paket")
+    assert (r[0], r[1], r[6], r[7], r[8]) == ("119,00", "S", "6805", "70001", "401")
+    assert (g[0], g[1], g[6], g[7], g[8]) == ("50,00", "H", "6805", "70001", "401")
+
+
 def test_ohne_personenkonto_bleibt_bank_an_gegenkonto(tmp_path):
     """Posten ohne Personenkonto buchen wie bisher über das Bankkonto (TOML-Export)."""
     p = _posten_mit_personenkonto(None, 6815, "9", "23.80", "R4711", belegzip.EINGANG)
