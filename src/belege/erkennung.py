@@ -111,6 +111,8 @@ BAR_WORT = re.compile(r"\bbar\s+(?:bezahlt|erhalten|beglichen)\b|\bbezahlt\s+(?:
 BAR_FELD = re.compile(r"\bZahl(?:ung(?:sart|sweise|smethode|sform)?|art)\s*:\s*Bar(?:zahlung)?[ \t]*(?:[.,;]|$)",
                       re.I | re.M)
 BAR_ZEILE = re.compile(r"^[ \t]*Barzahlung[ \t]*$", re.I | re.M)
+# #37: Kassenbon-Prüfcode „Kassenbeleg-V1;Beleg^…^2.50:Bar_1.00:Unbar;…“; ein Bar-Anteil genügt, „:Unbar“ nicht.
+KASSENBON_BAR = re.compile(r"Kassenbeleg-V\d+[^\n]*?\d[.,]\d{2}:Bar(?![A-Za-z])", re.I)
 _VERNEINT_VOR = re.compile(r"\bnicht\s+(?:in\s+)?$", re.I)
 _NACH_BAR = re.compile(r"[ \t]+(?:nicht|werden)\b", re.I)  # „… nicht möglich“, „kann bar bezahlt werden“ (Angebot)
 _AUSWAHL_VOR = re.compile(r"(?:\boder|/|,|(?:arten|weisen)\s*:)\s*$", re.I)  # Barzahlung als eine von mehreren Arten
@@ -120,6 +122,8 @@ def bar_bezahlt(text: str) -> bool:
     """#9: Zahlungsart „bar“ steht im Beleg (Regel, nur deutsche Muster); Wortteile, Verneinungen, Angebote und
     Auswahllisten zählen nicht."""
     text = re.sub(r"\r\n?", "\n", text)  # CRLF und CR wie LF, sonst greifen die Zeilenanker nicht
+    if KASSENBON_BAR.search(text):
+        return True
     if any(not _VERNEINT_VOR.search(text, 0, m.start()) and not _NACH_BAR.match(text, m.end())
            for m in BAR_WORT.finditer(text)):
         return True
