@@ -135,6 +135,10 @@ def test_import_mit_regeln(tmp_path, monkeypatch):
     "Total 5\r\nBarzahlung\r\n",
     "Zahlungsart: Bar\r",
     "Zahlart: Bar",  # Tech-Lead-Entscheidung: „Zahlart“ als weiterer Feldname
+    "Kassenbeleg-V1;Beleg^0.00_0.00_0.00_0.00_2.50^2.50:Bar;Kasse1;2026-01-05T10:00:00",  # #37: Prüfcode, Bar
+    "Kassenbeleg-V1;Beleg^0.00_0.00_0.00_0.00_7.50^2.50:Bar_5.00:Unbar;Kasse1",  # Mischzahlung: Bar-Anteil
+    "Kassenbeleg-V1;Beleg^0.00_0.00_0.00_0.00_7.50^5.00:Unbar_2.50:Bar;Kasse1",
+    "Summe 2,50 €\nkassenbeleg-v1;Beleg^0.00_0.00_0.00_0.00_2,50^2,50:Bar;Kasse1",
 ])
 def test_bar_9_ac1_barbeleg(text):
     assert e.bar_bezahlt(text) is True
@@ -161,6 +165,10 @@ def test_bar_9_ac1_barbeleg(text):
     "Der Betrag kann bar bezahlt werden",  # F004: Angebot, keine Zahlung
     "Bar (EUR) 5,00",  # Tech-Lead-Entscheidung: Kassenzeile ohne Feldnamen bleibt bewusst kein Treffer
     "Bar 5,00",
+    "Kassenbeleg-V1;Beleg^0.00_0.00_0.00_0.00_2.50^2.50:Unbar;Kasse1;2026-01-05T10:00:00",  # #37: Karte, nicht bar
+    "Kassenbeleg-V1;Beleg^0.00_0.00_0.00_0.00_7.50^5.00:Unbar_2.50:Unbar;Kasse1",
+    "Kassenbeleg-V1;Beleg^0.00_0.00_0.00_0.00_2.50^2.50:Barzahlung;Kasse1",
+    "Beleg^0.00_0.00_0.00_0.00_2.50^2.50:Bar;Kasse1",  # ohne Kassenbeleg-Kennung kein Treffer
 ])
 def test_bar_9_ac2_kein_barbeleg(text):
     assert e.bar_bezahlt(text) is False
