@@ -21,7 +21,9 @@ from .erkennung import normiert
 KOPF = ["Konto", "Beschriftung Konto", "Datum", "BU", "Gegenkonto", "Beschriftung Gegenkonto", "Buchungstext",
         "Belegfeld 1", "Umsatz Soll", "Umsatz Haben"]
 VEREINHEITLICHT = {"9": "401", "A": ""}  # 9 und 401 sind derselbe Steuerschlüssel; A: Automatikkonto, nichts einzutragen
-ALLERWELTSWOERTER = {"gmbh", "deutschland", "germany", "europe", "international", "limited", "services"}
+ALLERWELTSWOERTER = {"gmbh", "deutschland", "germany", "europe", "international", "limited", "services",
+                     "und", "der", "die", "das", "den", "dem", "des", "für", "von", "mit", "bei", "zum", "zur",
+                     "the", "and", "for", "ltd", "inc", "llc", "ohg", "plc"}  # #2: kurze Füllwörter zählen nie
 MIN_BUCHUNGEN = 2
 
 LIEFERANT_UNBEKANNT = "Lieferant unbekannt"
@@ -135,14 +137,20 @@ def _haeufigster(zaehler: Counter, l: Lieferant, art: str):
     return max(zaehler, key=lambda w: (zaehler[w], l.zuletzt[(art, w)]))
 
 
-def namenswoerter(name: str) -> set[str]:
-    return {w.lower() for w in re.findall(r"[^\W\d_]{4,}", name)} - ALLERWELTSWOERTER
+def namenswoerter(name: str, ab: int = 3) -> set[str]:
+    """Wörter ab `ab` Buchstaben (#2: drei, Kurznamen wie „MuP“), ohne Allerweltswörter."""
+    return {w.lower() for w in re.findall(rf"[^\W\d_]{{{ab},}}", name)} - ALLERWELTSWOERTER
+
+
+def _wort(w: str) -> re.Pattern:
+    """#2: Ein Wort mit drei Buchstaben trifft nur als ganzes Wort, längere auch als Teil eines Worts."""
+    return re.compile(rf"\b{re.escape(w)}\b" if len(w) <= 3 else re.escape(w))
 
 
 def _erkenne(regeln: Regelwerk, text: str) -> tuple[int | None, bool]:
     """(Konto, mehrdeutig): das Konto mit den meisten Namenswörtern im Text, nur wenn es allein vorn liegt."""
     text = text.lower()
-    punkte = Counter({k: sum(w in text for w in namenswoerter(l.name)) for k, l in regeln.items()})
+    punkte = Counter({k: sum(bool(_wort(w).search(text)) for w in namenswoerter(l.name)) for k, l in regeln.items()})
     beste = [k for k, p in punkte.items() if p and p == max(punkte.values())]
     return (beste[0], False) if len(beste) == 1 else (None, len(beste) > 1)
 
@@ -177,8 +185,29 @@ def _ohne(text: str, eigene: set[str]) -> str:
     """Text ohne die eigenen Namenswörter: sie zählen nie als Treffer (#96)."""
     text = text.lower()
     for w in eigene:
-        text = text.replace(w, " ")
+        text = _wort(w).sub(" ", text)
     return text
+
+
+def schreibweise(aussteller: str | None) -> str:
+    """#2: Aussteller vereinheitlicht (klein, nur Buchstaben und Ziffern, einfache Leerzeichen)."""
+    return " ".join(re.sub(r"[\W_]+", " ", (aussteller or "").lower()).split())
+
+
+def bekannte_aussteller(entscheidungen: dict, angaben: dict, vorgaben: dict, regelzeiten: dict) -> dict:
+    """#2: Schreibweise → (Konto, Gegenkonto, Schlüssel) aus der jüngsten Entscheidung je Schreibweise; ist für deren
+    Konto eine Regel jünger, gelten Gegenkonto und Schlüssel der Regel. Belege ohne Aussteller tragen nichts bei."""
+    juengste = {}
+    for sha, (konto, gegenkonto, schluessel, zeit) in entscheidungen.items():
+        s = schreibweise(angaben[sha].aussteller) if sha in angaben else ""
+        if s and zeit >= juengste.get(s, ("",))[0]:  # Gleichstand: die später gelesene (Speicher.lese sortiert)
+            juengste[s] = (zeit, konto, gegenkonto, schluessel)
+    bekannt = {}
+    for s, (zeit, konto, gegenkonto, schluessel) in juengste.items():
+        if konto in vorgaben and regelzeiten.get(konto, "") > zeit:
+            gegenkonto, schluessel = vorgaben[konto]
+        bekannt[s] = (konto, gegenkonto, schluessel)
+    return bekannt
 
 
 def haeufige_woerter(regeln: Regelwerk, texte, anteil: float = 0.2, mindestens: int = 20) -> set[str]:
@@ -187,19 +216,26 @@ def haeufige_woerter(regeln: Regelwerk, texte, anteil: float = 0.2, mindestens: 
     if len(texte) < mindestens:
         return set()
     woerter = set().union(*(namenswoerter(l.name) for l in regeln.values()))
-    return {w for w in woerter if sum(w in t for t in texte) > anteil * len(texte)}
+    return {w for w in woerter if sum(bool(_wort(w).search(t)) for t in texte) > anteil * len(texte)}
 
 
 def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
-                vorgaben: dict[int, tuple[int, str | None]] | None = None, haeufig=()) -> Vorschlag:
-    """eigene: Namen aus [erkennung] empfaenger; vorgaben: je Personenkonto die jüngste Regel (Gegenkonto, Schlüssel);
-    haeufig: Wörter aus `haeufige_woerter`. Eigene und häufige Wörter zählen nie als Treffer."""
+                vorgaben: dict[int, tuple[int, str | None]] | None = None, haeufig=(),
+                bekannt: dict[str, tuple[int, int, str | None]] | None = None) -> Vorschlag:
+    """eigene: Namen und Anschrift aus [erkennung] empfaenger und anschrift; vorgaben: je Personenkonto die jüngste
+    Regel (Gegenkonto, Schlüssel); haeufig: Wörter aus `haeufige_woerter`. Eigene und häufige Wörter zählen nie als
+    Treffer. bekannt (#2): aus `bekannte_aussteller`; steht die Schreibweise des Ausstellers darin, gilt sie wie eine Regel."""
     v = Vorschlag(schluessel=_schluessel_aus_beleg(angaben))
     saetze = _saetze(angaben)
     if len(saetze) > 1 and angaben.hinweis != "13b":
         v.schluessel, v.saetze, v.teile = MEHRERE, saetze, _teile(angaben)
         if not v.teile:
             v.gruende.append(MEHRERE_SAETZE)
+    wert = (bekannt or {}).get(schreibweise(angaben.aussteller))
+    if wert:
+        _wie_regel(v, wert[0], wert[1:])
+        v.sicher = not v.gruende
+        return v
     eigen = set(haeufig).union(*map(namenswoerter, eigene))
     konto, mehrdeutig = _erkenne(regeln, _ohne(angaben.aussteller or "", eigen))
     if konto is None and not mehrdeutig and text:
@@ -209,13 +245,18 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     if konto is None:
         v.gruende.append(LIEFERANT_MEHRDEUTIG if mehrdeutig else LIEFERANT_UNBEKANNT)
     elif konto in (vorgaben or {}):
-        v.konto, (v.gegenkonto, schluessel), v.regel = konto, vorgaben[konto], True
-        if v.schluessel is None:
-            v.schluessel = schluessel
+        _wie_regel(v, konto, vorgaben[konto])
     else:
         _nach_historie(v, konto, regeln[konto])
     v.sicher = not v.gruende
     return v
+
+
+def _wie_regel(v: Vorschlag, konto: int, werte: tuple[int, str | None]) -> None:
+    """Konto und Gegenkonto aus Regel bzw. Zuordnung; der Schlüssel aus dem Beleg hat Vorrang."""
+    v.konto, (v.gegenkonto, schluessel), v.regel = konto, werte, True
+    if v.schluessel is None:
+        v.schluessel = schluessel
 
 
 def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:

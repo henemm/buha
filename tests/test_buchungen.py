@@ -97,11 +97,12 @@ def anzahl(tmp_path, tabelle: str) -> int:
 
 
 def test_ac6_offen_neu_berechnet_entschieden_unveraendert_archiv_nicht_gelesen(tmp_path, monkeypatch, capsys):
-    cfg = bestand(tmp_path, ("a1.pdf", "a2.pdf"))
+    cfg = bestand(tmp_path, ("a1.pdf", "a2.pdf", "b.pdf"))
     assert main(cfg + ["zuordnen"]) == 0  # Angaben als Zwischenstand in bewegungen.sqlite
     kontieren(cfg)
     s = speicher(tmp_path)
-    erster, zweiter = sha_von(tmp_path, "ERF-101"), sha_von(tmp_path, "ERF-102")
+    # #2: entschieden wird ein anderer Lieferant; eine Entscheidung für Alpha gälte auch für den zweiten Alpha-Beleg
+    erster, zweiter = sha_von(tmp_path, "ERF-201"), sha_von(tmp_path, "ERF-102")
     assert vorschlag(tmp_path, zweiter)[1] == 6300
     assert entscheide_wie_vorgeschlagen(s, tmp_path, erster) is False
     entschieden_vorher = vorschlag(tmp_path, erster)
@@ -120,7 +121,7 @@ def test_ac6_offen_neu_berechnet_entschieden_unveraendert_archiv_nicht_gelesen(t
     kontieren(cfg)
     assert vorschlag(tmp_path, zweiter)[1] == 6310
     assert vorschlag(tmp_path, erster) == entschieden_vorher
-    assert anzahl(tmp_path, "vorschlag") == 2
+    assert anzahl(tmp_path, "vorschlag") == 3
 
 
 def test_ac7_bestaetigt_ohne_regel_zweiter_aufruf_valueerror(tmp_path):
@@ -441,7 +442,7 @@ def test_98_ac6_alte_datenbank_ohne_spalte_teile(tmp_path):
     assert [g["sha256"] for g in gebucht] == [_sha(2)] and "teile" not in gebucht[0]
     assert [(o["sha256"], o["grund"]) for o in offen] == [(_sha(1), "mehrere Steuersätze")]
     s = buchungen.Speicher(pfad)
-    assert s.offene("sicher") and s.lese()[2] == set()  # nachgerüstet, ohne Fehler
+    assert s.offene("sicher") and s.lese()[2] == {}  # nachgerüstet, ohne Fehler
     gebucht, offen = buchungen.Speicher.lesend(pfad).gebuchte(date(2026, 10, 1), date(2026, 12, 31), arten)
     assert [g["sha256"] for g in gebucht] == [_sha(2)] and [o["grund"] for o in offen] == ["mehrere Steuersätze"]
 
@@ -510,3 +511,32 @@ def test_145_ac6_ohne_euro_angabe_wie_vorher(tmp_path):
         gebucht, offen = _gebuchte_euro(tmp_path / f"fall{i}", vorschlaege, euro)
         assert not offen and gebucht[_sha(1)]["betrag"] == 11900
         assert gebucht[_sha(2)]["teile"] == [{"schluessel": "402", "betrag": 10700}, {"schluessel": "401", "betrag": 23800}]
+
+
+# ---- #2: lese liefert Entscheidungen mit Werten und Zeitpunkt (AC-4, AC-5) ---------------------------------------
+
+def test_2_lese_entscheidungen_mit_werten_und_zeitpunkt_und_regelzeiten(tmp_path):
+    cfg = bestand(tmp_path, ("a1.pdf", "b.pdf"))
+    kontieren(cfg)
+    s = speicher(tmp_path)
+    alpha, bravo = sha_von(tmp_path, "ERF-101"), sha_von(tmp_path, "ERF-201")
+    spaeter = "2026-04-21T08:00:00+00:00"
+    schema = zeilen(tmp_path, "SELECT name, sql FROM sqlite_master ORDER BY name")
+    assert entscheide_wie_vorgeschlagen(s, tmp_path, alpha) is False  # „Stimmt so“: keine Regel
+    assert s.entscheide(bravo, 70003, 6500, "511", spaeter) is True  # geändert: Regel
+    texte, vorgaben, entscheidungen, regelzeiten = s.lese()
+    assert entscheidungen == {alpha: (70001, 6300, "401", JETZT), bravo: (70003, 6500, "511", spaeter)}
+    assert vorgaben == {70003: (6500, "511")} and regelzeiten == {70003: spaeter}
+    assert set(texte) == {alpha, bravo}
+    assert zeilen(tmp_path, "SELECT name, sql FROM sqlite_master ORDER BY name") == schema  # Schema unverändert
+
+
+def test_2_f2_lese_entscheidungen_nach_zeitpunkt_und_einfuegung(tmp_path):
+    cfg = bestand(tmp_path, ("a1.pdf", "a2.pdf", "b.pdf"))
+    kontieren(cfg)
+    s = speicher(tmp_path)
+    a1, a2, bravo = sha_von(tmp_path, "ERF-101"), sha_von(tmp_path, "ERF-102"), sha_von(tmp_path, "ERF-201")
+    for sha, zeit in ((a1, "2026-04-21T08:00:00+00:00"), (bravo, JETZT), (a2, JETZT)):
+        konto, gegenkonto, schluessel = vorschlag(tmp_path, sha)[:3]
+        s.entscheide(sha, konto, gegenkonto, schluessel, zeit)
+    assert list(s.lese()[2]) == [bravo, a2, a1]  # nach Zeitpunkt, bei Gleichstand in Reihenfolge des Einfügens

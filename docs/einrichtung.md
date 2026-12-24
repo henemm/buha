@@ -17,6 +17,8 @@ Label geht es auch: Mit `suche = "has:attachment"` sieht das Programm jeden Anha
 entscheidet nach festen Regeln, was ein Beleg ist. Dafür den Abschnitt `[erkennung]` ausfüllen:
 
 - `empfaenger`: Namen, auf die eigene Rechnungen lauten. Andere Empfänger werden vorgelegt.
+- `anschrift`: die eigene Anschrift, etwa `["Musterstadt", "Erfundener Weg"]`. Sie zählt bei Buchungsvorschlägen
+  nie als Lieferant (der eigene Ort steht auf jedem Beleg); die Belegerkennung nutzt sie nicht.
 - `private_karten`: letzte vier Ziffern privater Karten. Damit Bezahltes wird nie archiviert,
   auch wenn die Rechnung auf die Firma lautet.
 - `karten_ausnahmen`: Texte wie `Beispiel Entwicklerprogramm`; steht einer davon im Beleg, gilt er

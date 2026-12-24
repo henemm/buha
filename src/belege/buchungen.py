@@ -135,17 +135,20 @@ class Speicher:
         _spalte_teile(db)
         return db
 
-    def lese(self) -> tuple[dict[str, str], dict[int, tuple], set[str]]:
-        """(Belegtexte der laufenden Version, jüngste Regel je Personenkonto, entschiedene Belege)."""
+    def lese(self) -> tuple[dict[str, str], dict[int, tuple], dict[str, tuple], dict[int, str]]:
+        """(Belegtexte der laufenden Version, jüngste Regel je Personenkonto, Entscheidungen je Beleg (Konto,
+        Gegenkonto, Schlüssel, Zeitpunkt), Zeitpunkt der jüngsten Regel je Personenkonto)."""
         db = self._verbinde()
         try:
             texte = {z[0]: z[1] for z in db.execute("SELECT sha256, text FROM beleg_text WHERE programm = ?", (PROGRAMM,))}
             vorgaben = {z[0]: (z[1], z[2]) for z in db.execute(
                 "SELECT konto, gegenkonto, schluessel FROM regel ORDER BY zeitpunkt, rowid")}
-            entschieden = {z[0] for z in db.execute("SELECT sha256 FROM entscheidung")}
+            entscheidungen = {z[0]: tuple(z[1:]) for z in db.execute(
+                "SELECT sha256, konto, gegenkonto, schluessel, zeitpunkt FROM entscheidung ORDER BY zeitpunkt, rowid")}
+            regelzeiten = {z[0]: z[1] for z in db.execute("SELECT konto, zeitpunkt FROM regel ORDER BY zeitpunkt, rowid")}
         finally:
             db.close()
-        return texte, vorgaben, entschieden
+        return texte, vorgaben, entscheidungen, regelzeiten
 
     def speichere(self, zeilen: list[tuple], texte: dict[str, str], namen: list[tuple]) -> None:
         """In einer Transaktion: offene Vorschläge ersetzen, neue Belegtexte, Kontonamen erneuern."""

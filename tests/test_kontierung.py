@@ -303,3 +303,144 @@ def test_133_steuerfreier_teil_ohne_teile_unsicher():
     v = schlage_vor(angaben("Alpha Wartung GmbH", ["7", "0"]), regeln, vorgaben={70001: (6300, "402")})
     assert v.schluessel == "mehrere" and v.teile == [] and not v.sicher
     assert stufe(v, regeln) == ("unsicher", "Mehrere Steuersätze")
+
+
+# ---- #2: Bekannte Lieferanten sicher erkennen (AC-1 bis AC-6) -----------------------------------------------------
+
+def _mup_regeln():
+    return lerne([b(70030, "MuP Service", 6600), b(70030, "MuP Service", 6600, datum="2026-02-01"),
+                  b(70031, "Musterstadt Druck", 6400), b(70031, "Musterstadt Druck", 6400, datum="2026-02-01")])
+
+
+def test_2_ac1_kurzname_zaehlt_eigene_anschrift_nicht():
+    regeln = _mup_regeln()
+    text = ("MuP Service, Erfundene Straße 2, 54321 Erfundenhausen · Rechnung an Beispielfirma, Erfundener Weg 1, "
+            "12345 Musterstadt · 500 Flyer Druck")
+    v = schlage_vor(angaben(None, ["19"]), regeln, text=text, eigene=["Beispielfirma", "Musterstadt"])
+    assert v.konto == 70030 and v.gegenkonto == 6600 and LIEFERANT_MEHRDEUTIG not in v.gruende
+    # nur das Kurzname-Logo, Empfängeranschrift in Musterstadt
+    v = schlage_vor(angaben(None, ["19"]), regeln, text="MuP · Rechnung an Beispielfirma, 12345 Musterstadt",
+                    eigene=["Beispielfirma", "Musterstadt"])
+    assert v.konto == 70030 and v.gruende == [LIEFERANT_NUR_TEXT]
+
+
+def test_2_ac2_nur_eigene_anschrift_trifft_kein_vorschlag():
+    regeln = _mup_regeln()
+    text = "Ganz Anders KG · Rechnung an Beispielfirma, Erfundener Weg 1, 12345 Musterstadt"
+    v = schlage_vor(angaben(None, ["19"]), regeln, text=text, eigene=["Beispielfirma", "Musterstadt"])
+    assert v.konto is None and v.gruende == [LIEFERANT_UNBEKANNT]
+    ohne = schlage_vor(angaben(None, ["19"]), regeln, text=text, eigene=["Beispielfirma"])
+    assert ohne.konto == 70031 and ohne.gruende == [LIEFERANT_NUR_TEXT]  # Gegenprobe ohne Anschrift
+
+
+def test_2_ac3_dreibuchstaben_nur_als_ganzes_wort_fuellwoerter_nie():
+    from belege.kontierung import namenswoerter
+
+    regeln = lerne([b(70030, "MuP Service", 6600), b(70030, "MuP Service", 6600, datum="2026-02-01")])
+    for text in ("MuPa Leistungen, Erfundene Straße 2", "Kmup Beratung, Erfundene Straße 2", "Rechnung MUPX-17"):
+        assert schlage_vor(angaben(None, ["19"]), regeln, text=text).konto is None, text
+    v = schlage_vor(angaben(None, ["19"]), regeln, text="Rechnung von MuP, Erfundene Straße 2")
+    assert v.konto == 70030 and v.gruende == [LIEFERANT_NUR_TEXT]
+    assert schlage_vor(angaben("MuP", ["19"]), regeln).konto == 70030
+    assert namenswoerter("MuP und Partner für Bau GmbH") == {"mup", "partner", "bau"}
+    for wort in ("und", "für", "der", "die", "das", "von", "mit", "the", "and", "for", "ltd", "inc", "llc", "ohg", "plc"):
+        assert namenswoerter(f"Erfunden {wort.capitalize()} Werk") == {"erfunden", "werk"}, wort
+
+
+def test_2_ac3_eigener_dreibuchstaben_name_blendet_nur_ganzes_wort_aus():
+    regeln = lerne([b(70033, "Arkon Labor", 6450), b(70033, "Arkon Labor", 6450, datum="2026-02-01"),
+                    b(70034, "Labor Nord", 6460), b(70034, "Labor Nord", 6460, datum="2026-02-01")])
+    v = schlage_vor(angaben("Arkon Labor GmbH", ["19"]), regeln, eigene=["Ark"])
+    assert v.konto == 70033 and LIEFERANT_MEHRDEUTIG not in v.gruende
+    v = schlage_vor(angaben(None, ["19"]), regeln, text="Ark GmbH · Rechnung an Ark, Labor Nord", eigene=["Ark"])
+    assert v.konto == 70034
+
+
+def _druck_regeln():
+    """Zwei Lieferanten mit denselben Namenswörtern: „Erfunden Druck GmbH“ ist ohne Zuordnung mehrdeutig."""
+    return lerne([b(70020, "Erfunden Druck GmbH", 6600), b(70020, "Erfunden Druck GmbH", 6600, datum="2026-02-01"),
+                  b(70021, "Erfunden Druck Service", 6610, "402"),
+                  b(70021, "Erfunden Druck Service", 6610, "402", datum="2026-02-01")])
+
+
+def test_2_ac4_bekannte_schreibweise_sicher():
+    regeln = _druck_regeln()
+    assert schlage_vor(angaben("Erfunden Druck GmbH", ["19"]), regeln).gruende == [LIEFERANT_MEHRDEUTIG]  # Gegenprobe
+    bekannt = {"erfunden druck gmbh": (70020, 6600, "401")}
+    for aussteller in ("Erfunden Druck GmbH", "ERFUNDEN DRUCK GMBH", "erfunden  druck, GmbH.", " Erfunden Druck GmbH "):
+        v = schlage_vor(angaben(aussteller), regeln, bekannt=bekannt)
+        assert (v.konto, v.gegenkonto, v.schluessel, v.regel, v.gruende) == (70020, 6600, "401", True, []), aussteller
+        assert stufe(v, regeln) == ("sicher", "Deine Regel für diesen Lieferanten")
+    v = schlage_vor(angaben("Erfunden Druck GmbH", ["7"]), regeln, bekannt=bekannt)
+    assert (v.konto, v.gegenkonto, v.schluessel) == (70020, 6600, "402")  # Schlüssel aus dem Beleg hat Vorrang
+    # die Zuordnung gilt auch, wenn der Namensvergleich ein anderes Konto wählen würde
+    regeln = lerne([b(70020, "Erfunden Druck GmbH", 6600), b(70020, "Erfunden Druck GmbH", 6600, datum="2026-02-01")])
+    v = schlage_vor(angaben("Erfunden Druck GmbH", ["19"]), regeln, bekannt={"erfunden druck gmbh": (70021, 6610, "402")})
+    assert (v.konto, v.gegenkonto, v.schluessel, v.sicher) == (70021, 6610, "401", True)
+
+
+def _beleg_von(aussteller):
+    return angaben(aussteller, ["19"])
+
+
+def test_2_ac5_juengste_entscheidung_und_juengere_regel():
+    from belege.kontierung import bekannte_aussteller
+
+    angaben_je_sha = {"s1": _beleg_von("Erfunden Druck GmbH"), "s2": _beleg_von("ERFUNDEN DRUCK GMBH."),
+                      "s3": _beleg_von(None), "s4": _beleg_von("Musterstadt Druck")}
+    entscheidungen = {  # jüngere zuerst: es gilt der Zeitpunkt, nicht die Reihenfolge
+        "s2": (70021, 6610, "402", "2026-04-12T08:00:00+00:00"),
+        "s1": (70020, 6600, "401", "2026-04-10T08:00:00+00:00"),
+        "s3": (70031, 6400, "401", "2026-04-13T08:00:00+00:00"),
+        "s4": (70031, 6400, "401", "2026-04-09T08:00:00+00:00"),
+    }
+    erwartet_s4 = {"musterstadt druck": (70031, 6400, "401")}
+    assert bekannte_aussteller(entscheidungen, angaben_je_sha, {}, {}) == {
+        "erfunden druck gmbh": (70021, 6610, "402"), **erwartet_s4}
+    # Regel für das Konto der jüngsten Entscheidung, älter als die Entscheidung: die Entscheidung gilt
+    vorgaben, zeiten = {70021: (6700, "511")}, {70021: "2026-04-11T08:00:00+00:00"}
+    assert bekannte_aussteller(entscheidungen, angaben_je_sha, vorgaben, zeiten)["erfunden druck gmbh"] == (
+        70021, 6610, "402")
+    # jünger als die Entscheidung: Gegenkonto und Schlüssel der Regel
+    zeiten = {70021: "2026-04-15T08:00:00+00:00"}
+    assert bekannte_aussteller(entscheidungen, angaben_je_sha, vorgaben, zeiten)["erfunden druck gmbh"] == (
+        70021, 6700, "511")
+    # eine Regel für ein anderes Konto ändert nichts
+    vorgaben, zeiten = {70020: (6800, "511")}, {70020: "2026-04-15T08:00:00+00:00"}
+    assert bekannte_aussteller(entscheidungen, angaben_je_sha, vorgaben, zeiten)["erfunden druck gmbh"] == (
+        70021, 6610, "402")
+
+
+def test_2_ac6_ohne_aussteller_oder_unbekannte_schreibweise_wie_bisher():
+    from belege.kontierung import bekannte_aussteller
+
+    assert bekannte_aussteller({"s1": (70020, 6600, "401", "2026-04-10T08:00:00+00:00")}, {"s1": _beleg_von(None)},
+                               {}, {}) == {}
+    regeln, bekannt = _druck_regeln(), {"erfunden druck gmbh": (70020, 6600, "401")}
+    v = schlage_vor(angaben("Erfunden Druck", ["19"]), regeln, bekannt=bekannt)
+    assert v.konto is None and v.gruende == [LIEFERANT_MEHRDEUTIG]
+    regeln = lerne([b(70001, "Alpha Wartung GmbH", 6495), b(70001, "Alpha Wartung GmbH", 6495)])
+    text = "Rechnung der ALPHAWARTUNG GmbH, Erfundene Straße 3"
+    v = schlage_vor(angaben(None, ["19"]), regeln, text=text, bekannt=bekannt)
+    assert (v.konto, v.gegenkonto, v.gruende) == (70001, 6495, [LIEFERANT_NUR_TEXT])
+    v = schlage_vor(angaben("Alpha Wartung GmbH", ["19"]), regeln, bekannt=bekannt)
+    assert (v.konto, v.gegenkonto, v.sicher, v.regel) == (70001, 6495, True, None)
+
+
+def test_2_f1_haeufige_woerter_kurzname_nur_als_ganzes_wort():
+    from belege.kontierung import haeufige_woerter
+
+    regeln = lerne([b(70030, "MuP Service", 6600), b(70035, "Erfundenhausen Werke", 6450)])
+    texte = [f"Rechnung {i} von MuPa Leistungen und Kmup Beratung, 12345 Erfundenhausen" for i in range(6)]
+    texte += [f"Quittung {i}, Lieferung frei Haus" for i in range(15)]
+    assert len(texte) == 21
+    assert haeufige_woerter(regeln, texte) == {"erfundenhausen"}  # "mup" steht nie als eigenes Wort
+
+
+def test_2_f2_gleicher_zeitpunkt_spaeter_gelesene_entscheidung_gilt():
+    from belege.kontierung import bekannte_aussteller
+
+    zeit = "2026-04-10T08:00:00+00:00"
+    angaben_je_sha = {"s1": _beleg_von("Erfunden Druck GmbH"), "s2": _beleg_von("Erfunden Druck GmbH")}
+    entscheidungen = {"s1": (70020, 6600, "401", zeit), "s2": (70021, 6610, "402", zeit)}
+    assert bekannte_aussteller(entscheidungen, angaben_je_sha, {}, {}) == {"erfunden druck gmbh": (70021, 6610, "402")}

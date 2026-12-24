@@ -281,9 +281,15 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
 (Gegenkonto) und Steuerschlüssel vor, ohne Modell. Das Regelwerk lernt jeder Lauf frisch aus dem DATEV-Kontoblatt
 (`[kontierung] kontoblatt`). Regeln:
 
-1. Der Lieferant ist das Personenkonto mit den meisten Namenswörtern im Aussteller, sonst im Belegtext. Die eigenen
-   Namen (`[erkennung] empfaenger`) und Namenswörter, die in mehr als 20 % der Belegtexte des Laufs stehen
-   (`haeufige_woerter`, etwa der eigene Ort; erst ab 20 Texten), zählen nie als Treffer.
+1. Der Lieferant ist das Personenkonto mit den meisten Namenswörtern im Aussteller, sonst im Belegtext. Namenswörter
+   haben ab drei Buchstaben; eines mit genau drei (Kurzname wie „MuP“) trifft nur als ganzes Wort, kurze Füllwörter
+   zählen nie (#2). Die eigenen Namen (`[erkennung] empfaenger`), die eigene Anschrift (`[erkennung] anschrift`) und
+   Namenswörter, die in mehr als 20 % der Belegtexte des Laufs stehen
+   (`haeufige_woerter`, etwa der eigene Ort; erst ab 20 Texten), zählen nie als Treffer. Vorrang hat die
+   Aussteller-Schreibweise (`bekannte_aussteller`, #2): Wurde schon ein Beleg derselben Schreibweise (klein, nur
+   Buchstaben und Ziffern) entschieden, bestätigt oder geändert, gilt die jüngste Entscheidung wie eine Regel; ist für
+   ihr Konto eine Regel jünger, gelten deren Gegenkonto und Schlüssel. Abgeleitet bei jedem Lauf aus `entscheidung`,
+   ohne neues Feld. Spec: [docs/specs/fast/lieferanten-erkennen.md](specs/fast/lieferanten-erkennen.md).
 2. Gibt es für den Lieferanten eine Regel (die jüngste gilt), kommt das Konto aus ihr; sonst das meistgebuchte aus der
    Historie. Die Steuer kommt aus dem Beleg, sonst aus Regel bzw. Historie; mehr als ein Satz außer 0 % ergibt
    `mehrere`. Liest `auslesen` dazu je Steuersatz Netto und Steuer (`Angaben.teile`; E-Rechnung je Steuergruppe, Text-PDF

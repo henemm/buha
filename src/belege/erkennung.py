@@ -72,6 +72,7 @@ class Regeln:
     empfaenger: list[str] = field(default_factory=list)
     private_karten: list[str] = field(default_factory=list)
     karten_ausnahmen: list[str] = field(default_factory=list)  # Firmenbeleg trotz privater Karte
+    anschrift: list[str] = field(default_factory=list)  # #2: eigene Anschrift, nur für die Kontierung
 
 
 @dataclass

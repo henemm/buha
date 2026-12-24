@@ -547,3 +547,114 @@ def test_140_ac10_zuordnen_eins_zu_eins_sammel_und_teil(tmp_path, capsys):
     assert aus == "5 Zahlungen geprüft, 0 neu zugeordnet, 5 insgesamt zugeordnet, 1 offen\n"
     assert _alle_zeilen(tmp_path) == erster_lauf
     assert _stand(tmp_path) == vorher  # Archiv und Index nur gelesen
+
+
+# ---- #2: Bekannte Lieferanten sicher erkennen, „Stimmt so“ wirkt beim nächsten Beleg (AC-2, AC-4, AC-6, AC-7) -------
+
+KOPF_2 = ("Konto;Beschriftung Konto;Datum;BU;Gegenkonto;Beschriftung Gegenkonto;Buchungstext;Belegfeld 1;"
+          "Umsatz Soll;Umsatz Haben")
+JETZT_2 = "2026-04-20T08:00:00+00:00"
+
+
+def _kontoblatt_2(tmp_path, zeilen):
+    (tmp_path / "kontoblatt.csv").write_bytes(("\n".join(["Kontoblatt erfunden;;;;;;;;;", KOPF_2, *zeilen]) + "\n")
+                                              .encode("utf-8-sig"))
+
+
+def _beleg_2(name: str, tag: str, nummer: str) -> bytes:
+    from conftest import text_pdf
+
+    return text_pdf([name, "Erfundene Straße 1, 54321 Erfundenhausen", "Rechnung an Beispielfirma",
+                     "Erfundener Weg 1, 12345 Musterstadt", f"Rechnungsnummer: {nummer}", f"Rechnungsdatum: {tag}.04.2026",
+                     "1 Leistung 119,00 €", "MwSt 19 %", "Gesamtbetrag 119,00 €"])
+
+
+def _bestand_2(ordner, belege: dict, kontoblatt: list[str], erkennung: str = "") -> list[str]:
+    ordner.mkdir(parents=True, exist_ok=True)
+    (ordner / "config.toml").write_text(CONFIG + erkennung + '[zuordnung]\nab = "2026-04-01"\n'
+                                        '[kontierung]\nkontoblatt = "kontoblatt.csv"\n', encoding="utf-8")
+    _kontoblatt_2(ordner, kontoblatt)
+    cfg = ["--config", str(ordner / "config.toml")]
+    _einlegen_2(ordner, cfg, "eingang", belege)
+    return cfg
+
+
+def _einlegen_2(ordner, cfg, name: str, belege: dict) -> None:
+    eingang = ordner / name
+    eingang.mkdir()
+    for datei, (aussteller, tag, nummer) in belege.items():
+        (eingang / datei).write_bytes(_beleg_2(aussteller, tag, nummer))
+    assert main(cfg + ["ordner", str(eingang)]) == 0
+
+
+def _vorschlag_2(ordner, nummer: str) -> tuple:
+    db = sqlite3.connect(ordner / "buchungen.sqlite")
+    try:
+        return db.execute("SELECT sha256, konto, gegenkonto, schluessel, stufe, gruende FROM vorschlag "
+                          "WHERE rechnungsnummer = ?", (nummer,)).fetchone()
+    finally:
+        db.close()
+
+
+MUP_KONTOBLATT = [
+    "70030;MuP Service;05.01.2026;401;6600;Druckkosten;MuP;ERF-M1;;119,00",
+    "70030;MuP Service;05.02.2026;401;6600;Druckkosten;MuP;ERF-M2;;119,00",
+    "70031;Musterstadt Druck;06.01.2026;401;6400;Werbekosten;Musterstadt;ERF-S1;;119,00",
+    "70031;Musterstadt Druck;06.02.2026;401;6400;Werbekosten;Musterstadt;ERF-S2;;119,00",
+]
+
+
+def test_2_ac2_kontieren_eigene_anschrift_aus_config_zaehlt_nie(tmp_path):
+    belege = {"g.pdf": ("Ganz Anders KG", "07", "ERF-701")}
+    mit = _bestand_2(tmp_path / "mit", belege, MUP_KONTOBLATT, '[erkennung]\nanschrift = ["Musterstadt"]\n')
+    assert main(mit + ["kontieren"]) == 0
+    _, konto, _, _, _, gruende = _vorschlag_2(tmp_path / "mit", "ERF-701")
+    assert konto is None and json.loads(gruende) == ["Lieferant unbekannt"]
+    ohne = _bestand_2(tmp_path / "ohne", belege, MUP_KONTOBLATT)  # AC-7: ohne anschrift wie bisher
+    assert main(ohne + ["kontieren"]) == 0
+    _, konto, _, _, _, gruende = _vorschlag_2(tmp_path / "ohne", "ERF-701")
+    assert konto == 70031 and json.loads(gruende) == ["Lieferant nur im Belegtext"]
+
+
+def test_2_ac4_stimmt_so_gilt_fuer_naechsten_beleg_derselben_schreibweise(tmp_path, capsys):
+    from belege import buchungen
+
+    kontoblatt = ["70020;Erfunden Druck GmbH;05.03.2026;401;6600;Druckkosten;Druck;ERF-E1;;119,00",
+                  "70040;Alpha Software GmbH;05.03.2026;401;6300;Software;Alpha;ERF-A1;;119,00"]
+    cfg = _bestand_2(tmp_path, {"e1.pdf": ("Erfunden Druck GmbH", "03", "ERF-501")}, kontoblatt)
+    assert main(cfg + ["kontieren"]) == 0
+    erster, konto, gegenkonto, schluessel, stufe, _ = _vorschlag_2(tmp_path, "ERF-501")
+    assert (konto, gegenkonto, schluessel, stufe) == (70020, 6600, "401", "unsicher")  # nur 1 Buchung
+    speicher = buchungen.Speicher(tmp_path / "buchungen.sqlite")
+    assert speicher.entscheide(erster, 70020, 6600, "401", JETZT_2) is False  # „Stimmt so“, keine Regel
+
+    # Ein zweiter Lieferant mit denselben Namenswörtern kommt dazu: der Name allein ist jetzt mehrdeutig.
+    _kontoblatt_2(tmp_path, kontoblatt + ["70021;Erfunden Druck Service;06.03.2026;402;6610;Satz;Druck;ERF-E2;;107,00",
+                                          "70021;Erfunden Druck Service;07.03.2026;402;6610;Satz;Druck;ERF-E3;;107,00"])
+    _einlegen_2(tmp_path, cfg, "eingang2", {"e2.pdf": ("ERFUNDEN DRUCK GmbH.", "10", "ERF-502"),
+                                            "e3.pdf": ("Erfunden Druck AG", "11", "ERF-503")})
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 0
+    assert capsys.readouterr().out == "3 Belege, 1 sicher, 0 wahrscheinlich, 1 unsicher, 1 entschieden\n"
+    _, konto, gegenkonto, schluessel, stufe, gruende = _vorschlag_2(tmp_path, "ERF-502")
+    assert (konto, gegenkonto, schluessel, stufe, json.loads(gruende)) == (70020, 6600, "401", "sicher", [])
+    _, konto, _, _, stufe, gruende = _vorschlag_2(tmp_path, "ERF-503")  # AC-6: andere Schreibweise wie bisher
+    assert (konto, stufe, json.loads(gruende)) == (None, "unsicher", ["Lieferant mehrdeutig"])
+
+
+def test_2_ac7_config_anschrift_belegerkennung_unveraendert(tmp_path):
+    from belege import config, erkennung
+
+    (tmp_path / "ohne.toml").write_text(CONFIG, encoding="utf-8")
+    assert config.lade(tmp_path / "ohne.toml").regeln.anschrift == []
+    (tmp_path / "mit.toml").write_text(CONFIG + '[erkennung]\nempfaenger = ["Beispielfirma"]\n'
+                                       'anschrift = ["Musterstadt", "Erfundener Weg"]\n', encoding="utf-8")
+    regeln = config.lade(tmp_path / "mit.toml").regeln
+    assert regeln.anschrift == ["Musterstadt", "Erfundener Weg"] and regeln.empfaenger == ["Beispielfirma"]
+    ohne = erkennung.Regeln(empfaenger=["Beispielfirma"])
+    texte = ["Rechnung Nr. 4711\nRechnung an: Andere Firma, Erfundener Weg 1, 12345 Musterstadt\nGesamtbetrag 119,00 €",
+             "Rechnung Nr. 4712\nRechnung an: Beispielfirma, Erfundener Weg 1, 12345 Musterstadt\nGesamtbetrag 19,00 €"]
+    for text in texte:
+        urteile = [erkennung.beurteile("r.pdf", b"%PDF-1.4 erfunden", text, r, erkennung.Bekannt())
+                   for r in (ohne, regeln)]
+        assert urteile[0] == urteile[1], text
