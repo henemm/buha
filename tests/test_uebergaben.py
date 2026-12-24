@@ -912,3 +912,16 @@ def test_145_ac6_eur_beleg_betrag_vom_beleg_trotz_zuordnung(tmp_path):
         [("Z-EUR", shas[0], 11000, "name"), ("Z-OHNE", shas[1], 2000, "name")], "2026-12-22T08:00:00+00:00")
     erg = _uebergib(k, "2026-4", JETZT)
     assert sorted(z[0] for z in _stapel(erg.ordner)) == ["107,00", "119,00", "23,80"]
+
+
+def test_7_ac6_private_zahlung_nur_einmal_im_stapel(tmp_path):
+    from belege import texte_de
+
+    _, _, k = _bestand(tmp_path)
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").kein_beleg("Z-OFFEN", texte_de.GRUND_PRIVAT,
+                                                                  "2027-01-12T08:00:00+00:00")
+    k.datev.verrechnungskonto = 1350
+    _uebergib(k, "2026-4", JETZT)
+    stapel = [z for z in _stapel(tmp_path / "uebergaben" / "2026-Q4_1") if z[7] == "1350"]
+    assert len(stapel) == 1 and stapel[0][0] == "20,00"
+    assert _uebergib(k, "2026-4", SPAETER) is None

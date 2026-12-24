@@ -362,7 +362,7 @@ _STAPEL_FELDER = ("grund", "dateiname", "datum", "von", "betreff")
 _BERLIN = ZoneInfo("Europe/Berlin")
 _ZAHLUNG_KENNUNG = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _GRUENDE = {"bankgebuehr": "zahlung.grund.bankgebuehr", "umbuchung": "zahlung.grund.umbuchung",
-            "finanzamt": "zahlung.grund.finanzamt"}  # Schlüssel -> Wortlaut im Katalog; „anderer“ nimmt den freien Text
+            "finanzamt": "zahlung.grund.finanzamt", "privat": "zahlung.grund.privat"}  # Schlüssel -> Wortlaut im Katalog; „anderer“ nimmt den freien Text
 
 
 def _bewegungen(k):

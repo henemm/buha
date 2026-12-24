@@ -1292,6 +1292,7 @@ NEUE_WORTLAUTE_84 = {
                        "verschwindet die Zahlung von selbst aus der Liste.",
     "zahlung.frage": "Kein Beleg nötig?", "zahlung.grund.bankgebuehr": "Bankgebühr",
     "zahlung.grund.umbuchung": "Umbuchung zwischen eigenen Konten", "zahlung.grund.finanzamt": "Zahlung ans Finanzamt",
+    "zahlung.grund.privat": "Privat (Gesellschafter)",
     "zahlung.grund.anderer": "Anderer Grund", "zahlung.grund.platzhalter": "Grund in ein paar Worten",
     "zahlung.kein.beleg": "Kein Beleg nötig",
     "zahlung.kein.beleg.hinweis": "Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.",
@@ -2739,3 +2740,13 @@ async def test_3_ac8_aufgaben_zeigen_saetze_und_teile_bei_mehrere(buchungen_clie
     c, sha = await _mehrere_3(buchungen_client)
     [b] = (await _aufgaben(c))["buchungen"]
     assert b["saetze"] == ["7", "19"] and b["teile"] == []
+
+
+async def test_7_ac1_grund_privat_gesellschafter_wird_gespeichert(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -4000, "Taxi Beispielstadt", "Fahrt")])
+    antwort = await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "privat"})
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    assert [(z[0], z[1]) for z in _ohne_beleg(c)] == [("Z1", "Privat (Gesellschafter)")]
+    assert await _zahlungen(c) == []

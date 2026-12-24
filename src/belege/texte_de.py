@@ -141,6 +141,7 @@ TEXTE = {
     "zahlung.grund.bankgebuehr": "Bankgebühr",
     "zahlung.grund.umbuchung": "Umbuchung zwischen eigenen Konten",
     "zahlung.grund.finanzamt": "Zahlung ans Finanzamt",
+    "zahlung.grund.privat": "Privat (Gesellschafter)",  # #7: Paket bucht gegen das Verrechnungskonto
     "zahlung.grund.anderer": "Anderer Grund",
     "zahlung.grund.platzhalter": "Grund in ein paar Worten",
     "zahlung.kein.beleg": "Kein Beleg nötig",
@@ -447,3 +448,6 @@ def steuer_text(schluessel: str, saetze=()) -> str:
     if schluessel == "mehrere":
         return " und ".join(f"{format(s.normalize(), 'f').replace('.', ',')} %" for s in saetze) + " Vorsteuer"
     return STEUER.get(schluessel, f"Schlüssel {schluessel}")
+
+
+GRUND_PRIVAT = TEXTE["zahlung.grund.privat"]  # #7: das Paket erkennt private Zahlungen an diesem gespeicherten Wortlaut
