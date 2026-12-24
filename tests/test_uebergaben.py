@@ -372,7 +372,7 @@ def test_108_ac14_beleg_mit_neuem_datum_nicht_noch_einmal(tmp_path):
     "INSERT OR REPLACE INTO uebergabe (quartal, lauf, art, zeitpunkt, ordner, pruefsumme, programm) "
     "SELECT quartal, lauf, art, zeitpunkt, 'anders', pruefsumme, programm FROM uebergabe",
     "INSERT OR REPLACE INTO uebergabe_beleg SELECT sha256, uebergabe, personenkonto, 9999, schluessel, betrag, datum, "
-    "rechnungsnummer, teile FROM uebergabe_beleg",
+    "rechnungsnummer, teile, privat FROM uebergabe_beleg",
     "INSERT OR REPLACE INTO uebergabe_zahlung SELECT finom_id, uebergabe, datum, betrag, gegenpartei, zweck, 'anders' "
     "FROM uebergabe_zahlung",
 ], ids=["uebergabe-nr", "uebergabe-quartal-lauf", "uebergabe_beleg", "uebergabe_zahlung"])
@@ -925,3 +925,124 @@ def test_7_ac6_private_zahlung_nur_einmal_im_stapel(tmp_path):
     stapel = [z for z in _stapel(tmp_path / "uebergaben" / "2026-Q4_1") if z[7] == "1350"]
     assert len(stapel) == 1 and stapel[0][0] == "20,00"
     assert _uebergib(k, "2026-4", SPAETER) is None
+
+
+# ==== #7 Auslieferung 2: Beleg „privat bezahlt“ (docs/specs/fast/privat-bezahlter-beleg.md) ==========================
+
+def _privat(tmp_path, sha, privat=True, jetzt="2027-01-12T08:00:00+00:00"):
+    return buchungen.Speicher(tmp_path / "buchungen.sqlite").setze_privat(sha, privat, jetzt)
+
+
+def _gebucht_q4(k):
+    from datetime import date
+
+    from belege import uebergaben
+
+    return {g["sha256"]: g for g in uebergaben.bestand(k, date(2026, 10, 1), date(2026, 12, 31))[0]}
+
+
+def test_7_ac1_setze_privat_nur_ergaenzend_und_gleicher_stand_schreibt_nichts(tmp_path):
+    _, shas, k = _bestand(tmp_path)
+    assert _gebucht_q4(k)[shas[0]]["privat"] == 0
+    assert _privat(tmp_path, shas[0]) is True
+    assert _gebucht_q4(k)[shas[0]]["privat"] == 1
+    assert _privat(tmp_path, shas[0]) is False, "gleicher Stand"
+    assert _privat(tmp_path, shas[0], False) is True
+    assert _gebucht_q4(k)[shas[0]]["privat"] == 0
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    assert [z[0] for z in db.execute("SELECT privat FROM bezahlung ORDER BY rowid")] == [1, 0], "Zeilen bleiben"
+    db.close()
+    with pytest.raises(KeyError):
+        _privat(tmp_path, "0" * 64)
+
+
+def test_7_ac2_privat_bezahlter_beleg_bucht_gegen_verrechnungskonto(tmp_path):
+    _, shas, k = _bestand(tmp_path)
+    k.datev.verrechnungskonto = 1350
+    _privat(tmp_path, shas[0])
+    erg = _uebergib(k, "2026-4", JETZT)
+    stapel = {z[0]: z for z in _stapel(erg.ordner)}
+    z = stapel["119,00"]
+    assert (z[1], z[6], z[7], z[8]) == ("S", "6805", "1350", "401"), z
+    assert (stapel["23,80"][6], stapel["23,80"][7]) == ("6805", "70002"), "ohne Markierung wie bisher"
+    assert z[9] and "Beleg" in " ".join(z), "Belegfeld bleibt"
+    assert any(n.startswith("Belege_Eingang") for n in (p.name for p in erg.ordner.iterdir()))
+    assert erg.platzhalter.count("Verrechnungskonto") == 0
+
+
+def test_7_ac3_privat_bezahlter_beleg_mit_teilen_bucht_jeden_teil_gegen_verrechnungskonto(tmp_path):
+    _, shas, k = _bestand_teile(tmp_path)
+    k.datev.verrechnungskonto = 1350
+    _privat(tmp_path, shas[0])
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert sorted((z[0], z[8], z[7]) for z in _stapel(erg.ordner) if z[7] == "1350") == [
+        ("107,00", "402", "1350"), ("119,00", "401", "1350")]
+
+
+def test_7_ac4_platzhalter_ohne_verrechnungskonto_nur_wenn_privat(tmp_path):
+    _, shas, k = _bestand(tmp_path)
+    assert "Verrechnungskonto" not in _uebergib(k, "2026-4", JETZT, probe=tmp_path / "probe1").platzhalter
+    _privat(tmp_path, shas[0])
+    erg = _uebergib(k, "2026-4", JETZT, probe=tmp_path / "probe2")
+    assert "Verrechnungskonto" in erg.platzhalter
+    assert "1370" in [z[7] for z in _stapel(erg.ordner)]
+    assert "1370" in _anleitung(erg.ordner) and "PLATZHALTER" in _anleitung(erg.ordner)
+
+
+@pytest.mark.parametrize("hin", [True, False])
+def test_7_ac5_wechsel_nach_uebergabe_steht_unter_geaendert(tmp_path, hin):
+    _, shas, k = _bestand(tmp_path)
+    k.datev.verrechnungskonto = 1350
+    if not hin:
+        _privat(tmp_path, shas[0])
+    _uebergib(k, "2026-4", JETZT)
+    assert _privat(tmp_path, shas[0], hin)
+    _entscheide(tmp_path, shas[3], 70001, 6815)  # neu gebucht, damit eine Nachlieferung entsteht
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert [(z[0], z[7]) for z in _stapel(erg.ordner)] == [("42,00", "70001")], "geänderter nicht im Stapel"
+    abschnitt = _anleitung(erg.ordner).split("Nach früherer Übergabe geändert", 1)[1]
+    assert "ERF-0" in abschnitt
+    erwartet = ("früher.*70001.*heute.*privat bezahlt" if hin else "früher.*privat bezahlt.*heute.*70001")
+    assert re.search(erwartet, abschnitt), abschnitt
+
+
+def test_7_ac6_unveraenderter_privater_beleg_nicht_geaendert(tmp_path):
+    _, shas, k = _bestand(tmp_path)
+    k.datev.verrechnungskonto = 1350
+    _privat(tmp_path, shas[0])
+    _uebergib(k, "2026-4", JETZT)
+    assert _abfrage(tmp_path, "SELECT privat FROM uebergabe_beleg WHERE sha256 = ?", shas[0]) == [(1,)]
+    _entscheide(tmp_path, shas[3], 70001, 6815)
+    assert "Nach früherer Übergabe geändert" not in _anleitung(_uebergib(k, "2026-4", SPAETER).ordner)
+
+
+def test_7_ac7_alter_speicher_ruestet_spalte_nach_probe_nicht_und_gebuchte_ohne_tabelle(tmp_path):
+    _, shas, k = _bestand_teile(tmp_path)
+    _alter_speicher(tmp_path, shas)
+    pfad = tmp_path / "uebergaben.sqlite"
+    vorher = hashlib.sha256(pfad.read_bytes()).hexdigest()
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("DROP TABLE IF EXISTS bezahlung")
+    db.commit()
+    db.close()
+    assert all(g["privat"] == 0 for g in _gebucht_q4(k).values()), "ohne Tabelle bezahlung"
+    _uebergib(k, "2026-4", SPAETER, probe=tmp_path / "probe")
+    assert "privat" not in _spalten(tmp_path) and hashlib.sha256(pfad.read_bytes()).hexdigest() == vorher
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert erg.lauf == 2 and "privat" in _spalten(tmp_path)
+    assert {p for (p,) in _abfrage(tmp_path, "SELECT privat FROM uebergabe_beleg")} == {0}
+
+
+def test_7_ac8_debitor_beleg_nicht_markierbar_und_ignoriert(tmp_path):
+    _, shas, k = _bestand(tmp_path)
+    with pytest.raises(ValueError):
+        _privat(tmp_path, shas[2])  # Debitor 10011
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("CREATE TABLE IF NOT EXISTS bezahlung (sha256 TEXT NOT NULL, privat INTEGER NOT NULL, zeitpunkt TEXT NOT NULL)")
+    db.execute("INSERT INTO bezahlung VALUES (?, 1, '2027-01-12T08:00:00+00:00')", (shas[2],))
+    db.commit()
+    db.close()
+    assert _gebucht_q4(k)[shas[2]]["privat"] == 0
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert ("107,00", "10011") in [(z[0], z[7]) for z in _stapel(erg.ordner)] or \
+        ("107,00", "4400") in [(z[0], z[7]) for z in _stapel(erg.ordner)]

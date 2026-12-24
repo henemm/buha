@@ -53,6 +53,7 @@ class Posten:
     notiz: str = ""
     gutschrift: bool = False  # #4: Gegenbuchung, Soll und Haben vertauscht
     personenkonto: int | None = None  # #23: Kreditor 7xxxx oder Debitor 1xxxx; ohne: Buchung über die Bank
+    privat: bool = False  # #7: privat bezahlt, personenkonto ist dann das Verrechnungskonto Gesellschafter
 
 
 @dataclass
@@ -171,9 +172,10 @@ def erzeuge(
     return erzeuge_aus_posten(posten, von, bis, bezeichnung, ausgabe, dk, jetzt)
 
 
-def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv) -> list[Posten]:
+def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv, verrechnung: int = PLATZHALTER_VERRECHNUNG) -> list[Posten]:
     """#23: Posten aus den Zeilen von `buchungen.Speicher.gebuchte`; Belegkreis aus dem Personenkonto, jedes Dokument
-    nur lesend aus dem Archiv und gegen seinen SHA-256 geprüft (ListenFehler, wenn es fehlt oder beschädigt ist)."""
+    nur lesend aus dem Archiv und gegen seinen SHA-256 geprüft (ListenFehler, wenn es fehlt oder beschädigt ist). #7: Ein
+    privat bezahlter Beleg eines Kreditors bucht gegen `verrechnung` statt gegen den Kreditor."""
     posten = []
     for z in gebucht:
         pk = z["personenkonto"]
@@ -183,13 +185,15 @@ def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv) -> list[Posten]:
             kreis, art = belegzip.AUSGANG, "einnahme"
         else:
             raise ListenFehler(f"Personenkonto {pk} ist weder Kreditor noch Debitor")
+        privat = bool(z.get("privat")) and pk in KREDITOREN
         nummer, beleg = z["rechnungsnummer"] or "", _archivbeleg(archiv, z["sha256"])
         for teil in z.get("teile") or [z]:  # #98: je Steuersatz ein Posten zum selben Beleg
             posten.append(Posten(
                 datum=date.fromisoformat(z["datum"]), betrag=Decimal(teil["betrag"]).scaleb(-2), art=art,
                 konto=z["gegenkonto"], bu="" if kreis == belegzip.AUSGANG else (teil["schluessel"] or ""),
                 belegnummer=extf.bereinige_belegfeld(nummer), text=(z["name"] or nummer)[:60], belegkreis=kreis,
-                beleg=beleg, personenkonto=pk, gutschrift=bool(z.get("gutschrift")), notiz=_steuer_notiz(teil)))
+                beleg=beleg, personenkonto=verrechnung if privat else pk, privat=privat,
+                gutschrift=bool(z.get("gutschrift")), notiz=_steuer_notiz(teil)))
     return posten
 
 
@@ -315,6 +319,7 @@ def erzeuge_aus_posten(posten: list[Posten], von: date, bis: date, bezeichnung: 
     jetzt, zahlungen = jetzt or datetime.now(), zahlungen or []
     quartal = bool(posten or zahlungen) and all(p.personenkonto is not None for p in posten)
     privat = _privat_posten(zahlungen, dk.verrechnungskonto or PLATZHALTER_VERRECHNUNG) if quartal else []
+    mit_verrechnung = bool(privat) or any(p.privat for p in posten)
     posten = posten + privat  # #7: private Zahlungen buchen über die Bank, das Paket bleibt ein Quartalspaket
     bankkonto = dk.bankkonto or PLATZHALTER_BANK
     kopf = _kopf(dk, von, bis, bezeichnung, jetzt)
@@ -350,7 +355,7 @@ def erzeuge_aus_posten(posten: list[Posten], von: date, bis: date, bezeichnung: 
         pfad.write_bytes(daten)
     return Ergebnis(ordner=ausgabe, dateien=[pfad for pfad, _ in inhalt],
                     platzhalter=[x for x in dk.platzhalter if not (quartal and x == "Bankkonto" and not privat)]
-                    + (["Verrechnungskonto"] if privat and not dk.verrechnungskonto else []),
+                    + (["Verrechnungskonto"] if mit_verrechnung and not dk.verrechnungskonto else []),
                     anzahl_buchungen=len(posten), anzahl_belege=len(belege))
 
 
@@ -378,7 +383,8 @@ def _zahlungen_csv(zahlungen: list[dict]) -> bytes:
 
 def _gebucht_text(b: dict) -> str:
     teile = ", ".join(f"BU {t['schluessel']} {_euro(Decimal(t['betrag']).scaleb(-2))} €" for t in b.get("teile") or [])
-    return (f"{b['personenkonto']}/{b['gegenkonto']} BU {b['schluessel'] or '-'} {_euro(Decimal(b['betrag']).scaleb(-2))} €"
+    konten = f"privat bezahlt, Konto {b['gegenkonto']}" if b.get("privat") else f"{b['personenkonto']}/{b['gegenkonto']}"
+    return (f"{konten} BU {b['schluessel'] or '-'} {_euro(Decimal(b['betrag']).scaleb(-2))} €"
             f" am {_tag(b['datum'])}" + (f" (Teile: {teile})" if teile else ""))
 
 
@@ -453,6 +459,10 @@ Private Zahlungen (Grund „{GRUND_PRIVAT}“) stehen als Buchung über die Bank
 {_nummer(dk.verrechnungskonto, PLATZHALTER_VERRECHNUNG, 'das Verrechnungskonto Gesellschafter')} im Stapel. Alle übrigen
 Zahlungen sind nicht enthalten, bitte buchen Sie sie wie bisher aus dem Bankabruf.
 """)
+    if any(p.privat for p in posten):  # #7
+        teile.append("Privat bezahlte Belege (vom Gesellschafter privat bezahlt) stehen als Aufwand an das Verrechnungskonto "
+                     f"{_nummer(dk.verrechnungskonto, PLATZHALTER_VERRECHNUNG, 'das Verrechnungskonto Gesellschafter')}, "
+                     "nicht an den Kreditor.\n")
     if posten:
         teile.append(_abschnitt_stapel(kopf, dk, posten, zip_namen))
     if zahlungen:

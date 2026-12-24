@@ -2750,3 +2750,28 @@ async def test_7_ac1_grund_privat_gesellschafter_wird_gespeichert(zahlungen_clie
     assert antwort.status == 200 and await antwort.json() == {"ok": True}
     assert [(z[0], z[1]) for z in _ohne_beleg(c)] == [("Z1", "Privat (Gesellschafter)")]
     assert await _zahlungen(c) == []
+
+
+# ==== #7 Auslieferung 2: POST /api/buchungen/{sha256}/privat =========================================================
+
+async def test_7_ac9_privat_markieren_ueber_den_dienst(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    privat = lambda sha, daten: c.post_an(f"/api/buchungen/{sha}/privat", json=daten)  # noqa: E731
+    antwort = await privat(sha, {"privat": True})
+    assert antwort.status == 200 and await antwort.json() == {"privat": True, "geaendert": True}
+    assert _db_22(c, "SELECT sha256, privat FROM bezahlung") == [(sha, 1)]
+    assert await (await privat(sha, {"privat": True})).json() == {"privat": True, "geaendert": False}
+    assert (await privat("a" * 64, {"privat": True})).status == 404
+    for kaputt in ({"privat": "ja"}, {}, [True]):
+        assert (await privat(sha, kaputt)).status == 400
+    assert _db_22(c, "SELECT count(*) FROM bezahlung") == [(1,)]
+
+
+async def test_7_ac9_debitor_beleg_409(buchungen_client):
+    from conftest import buchung
+
+    c = await buchungen_client([buchung("kunde.pdf", lieferant=10011, konto=4400, datum="2026-12-12")])
+    antwort = await c.post_an(f"/api/buchungen/{c.sha['kunde.pdf']}/privat", json={"privat": True})
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "kein-lieferant"}
+    assert _db_22(c, "SELECT count(*) FROM bezahlung") == [(0,)]
