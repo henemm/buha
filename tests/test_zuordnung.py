@@ -670,3 +670,93 @@ def test_140_ac9_vergebene_zahlung_und_nummer_ausserhalb_des_fensters():
     spaet = t("T1", betrag=-1000, datum="2026-06-03T09:00:00+00:00", zweck="Rate R-1001")  # 61 Tage danach
     assert _teil([spaet], belege) == []
 
+
+# ==== #5: teilweise bezahlt mit Restbetrag ========================================================================
+
+def _teil_db(tmp_path, belege, paare, zahlungen):
+    from conftest import zahlungen_anlegen
+
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, zahlungen)
+    zuordnung.Speicher(pfad).speichere(dict(belege), paare, "2026-12-04T05:17:00+00:00")
+    return pfad
+
+
+def _r1001(sha="R1", brutto="480.00"):
+    return b(sha, brutto=brutto, nummer="R-1001", datum="2026-11-10", aussteller="Muster Büroservice GmbH")
+
+
+def test_5_ac1_rechnungsbetrag_und_zahlungen_nach_datum(tmp_path):
+    # GIVEN R-1001 (480,00 €) und zwei Zahlungen vom 12.11. (200,00 €) und 03.12.2026 (100,00 €) mit Regel teil
+    # WHEN lies_teilzahlungen läuft
+    # THEN Rechnungsbetrag 48000, die beiden Zahlungen nach Datum, Summe 30000
+    from conftest import zahlung
+
+    pfad = _teil_db(tmp_path, [_r1001()], [("T2", "R1", 10000, "teil"), ("T1", "R1", 20000, "teil")],
+                    [zahlung("T1", "2026-11-12", -20000, zweck="Rate 1 R-1001"),
+                     zahlung("T2", "2026-12-03", -10000, zweck="Rate 2 R-1001")])
+    ergebnis = zuordnung.lies_teilzahlungen(pfad)
+    assert ergebnis == {"R1": {"rechnungsbetrag": 48000, "zahlungen": [{"datum": "2026-11-12", "betrag": 20000},
+                                                                        {"datum": "2026-12-03", "betrag": 10000}]}}
+    assert sum(z["betrag"] for z in ergebnis["R1"]["zahlungen"]) == 30000
+
+
+def test_5_ac1_gleicher_tag_nach_finom_id(tmp_path):
+    from conftest import zahlung
+
+    pfad = _teil_db(tmp_path, [_r1001()], [("T9", "R1", 1000, "teil"), ("T3", "R1", 2000, "teil")],
+                    [zahlung("T9", "2026-11-12", -1000), zahlung("T3", "2026-11-12", -2000)])
+    assert zuordnung.lies_teilzahlungen(pfad)["R1"]["zahlungen"] == [{"datum": "2026-11-12", "betrag": 2000},
+                                                                      {"datum": "2026-11-12", "betrag": 1000}]
+
+
+def test_5_ac2_bezahlt_eins_zu_eins_ohne_zuordnung_und_gemischt_fehlen(tmp_path):
+    # GIVEN ein voll bezahlter (Summe = Betrag), ein überzahlter, ein 1:1 zugeordneter (Regel nummer), einer ohne
+    #       Zuordnung und einer mit gemischten Regeln; dazu R-1001, teilweise bezahlt
+    # WHEN lies_teilzahlungen läuft
+    # THEN steht nur R-1001 im Ergebnis
+    from conftest import zahlung
+
+    belege = [_r1001(), _r1001("VOLL", "300.00"), _r1001("MEHR", "300.00"), _r1001("EINS", "119.00"),
+              _r1001("OHNE", "50.00"), _r1001("MIX", "500.00")]
+    paare = [("T1", "R1", 20000, "teil"), ("V1", "VOLL", 10000, "teil"), ("V2", "VOLL", 20000, "teil"),
+             ("U1", "MEHR", 20000, "teil"), ("U2", "MEHR", 20000, "teil"), ("E1", "EINS", 11900, "nummer"),
+             ("M1", "MIX", 10000, "teil"), ("M2", "MIX", 5000, "name")]
+    pfad = _teil_db(tmp_path, belege, paare, [zahlung(p[0], "2026-11-20", -p[2]) for p in paare])
+    assert set(zuordnung.lies_teilzahlungen(pfad)) == {"R1"}
+
+
+def test_5_ac2_ohne_bekanntes_positives_brutto_kein_eintrag(tmp_path):
+    from conftest import zahlung
+
+    belege = [_r1001("LEER", None), _r1001("NULL", "0.00")]
+    paare = [("T1", "LEER", 1000, "teil"), ("T2", "NULL", 1000, "teil"), ("T3", "FEHLT", 1000, "teil")]
+    pfad = _teil_db(tmp_path, belege, paare, [zahlung(p[0], "2026-11-20", -p[2]) for p in paare])
+    assert zuordnung.lies_teilzahlungen(pfad) == {}
+
+
+def test_5_ac2_ohne_datei_oder_tabelle_leer_und_legt_nichts_an(tmp_path):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    assert zuordnung.lies_teilzahlungen(pfad) == {} and not pfad.exists()
+    sqlite3.connect(pfad).close()
+    assert zuordnung.lies_teilzahlungen(pfad) == {}
+    db = sqlite3.connect(pfad)
+    assert db.execute("SELECT count(*) FROM sqlite_master").fetchone() == (0,)
+    db.close()
+    # zuordnung und beleg_angaben, aber keine transaktion
+    zuordnung.Speicher(pfad).speichere(dict([_r1001()]), [("T1", "R1", 20000, "teil")], "2026-12-04T05:17:00+00:00")
+    assert zuordnung.lies_teilzahlungen(pfad) == {}
+    # transaktion und zuordnung, aber kein beleg_angaben
+    pfad2 = tmp_path / "zwei" / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad2, [zahlung("T1", "2026-11-12", -20000)])
+    db = sqlite3.connect(pfad2)
+    db.execute(zuordnung.TABELLEN[0])
+    db.execute("INSERT INTO zuordnung VALUES ('T1', 'R1', 20000, 'teil', 'x', 'x')")
+    db.commit()
+    db.close()
+    assert zuordnung.lies_teilzahlungen(pfad2) == {}
+    db = sqlite3.connect(pfad2)
+    assert {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")} == {"transaktion", "zuordnung"}
+    db.close()

@@ -192,6 +192,7 @@ function zeileBauen(b) {
   txt.append(el('b', null, absender(b)), el('span', null, b.betreff || art(b)));
   rechts.append(el('time', null, fTag.format(datum(b))));
   if (b.format === 'zugferd' || b.format === 'e-rechnung-xml') rechts.append(el('i', 'marke', T['belege.marke.erechnung']));
+  if (b.teilzahlung) rechts.append(el('i', 'marke m-warn', T['belege.marke.teilweise']));
   z.append(sym, txt, rechts);
   z.addEventListener('click', () => {
     gewaehlt = b.sha256;
@@ -226,12 +227,25 @@ function angabenSetzen(ziel, zeilen) {
     return d;
   }));
 }
+/** #5: Rechnungsbetrag, jede Zahlung, zuletzt rot der offene Rest; ohne `teilzahlung` verborgen und leer. */
+function zahlungSetzen(tz) {
+  $('#belegZahlung').hidden = !tz;
+  const zeilen = !tz ? [] : [[T['beleg.rechnungsbetrag'], tz.rechnungsbetrag],
+    ...tz.zahlungen.map(z => [T['beleg.zahlung.vom'].replace('{datum}', vollDatum(z.datum)), z.betrag]),
+    [T['beleg.offen'], tz.offen, 'rest']];
+  $('#belegZahlungen').replaceChildren(...zeilen.map(([name, cent, klasse]) => {
+    const d = el('div', klasse);
+    d.append(el('dt', null, name), el('dd', null, euro(cent)));
+    return d;
+  }));
+}
 function belegZeigen(b) {
   $('#beleg').hidden = !b;
   if (!b) return;
   $('#belegTitel').textContent = absender(b);
   $('#belegBetreff').textContent = b.betreff || '';
   $('#oeffnen').href = '/api/belege/' + b.sha256 + '/datei';
+  zahlungSetzen(b.teilzahlung);
   angabenSetzen('#belegZeiten', [['beleg.eingegangen', zeit(b.eingegangen)], ['beleg.archiviert', zeit(b.archiviert)]]);
   angabenSetzen('#belegHerkunft', [['beleg.quelle', T['quelle.' + b.quelle] ?? b.quelle], ['beleg.von', b.von],
     ['beleg.betreff', b.betreff], ['beleg.datei', b.dateiname + ' · ' + groesse(b.groesse)], ['beleg.art', art(b)]]);

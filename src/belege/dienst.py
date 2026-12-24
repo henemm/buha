@@ -934,7 +934,15 @@ async def belege(anfrage: web.Request) -> web.Response:
     if (eintraege := _index(anfrage)) is None:
         return _json({"fehler": "archiv"}, 503)
     eintraege.sort(key=lambda e: (e.empfangen_am or e.aufgenommen_am, e.sha256), reverse=True)
-    return _json({"belege": [_beleg(e) for e in eintraege]})
+    try:  # #5: teilweise bezahlte Belege; bei jedem Abruf neu gelesen, eine unlesbare Datenbank lässt das Feld weg
+        teile = zuordnung.lies_teilzahlungen(_bewegungen(anfrage.app[KONFIG]))
+    except (sqlite3.Error, OSError):
+        teile = {}
+    liste = [_beleg(e) for e in eintraege]
+    for b in liste:
+        if (t := teile.get(b["sha256"])) is not None:
+            b["teilzahlung"] = {**t, "offen": t["rechnungsbetrag"] - sum(z["betrag"] for z in t["zahlungen"])}
+    return _json({"belege": liste})
 
 
 def _datei_koepfe(format: str, mime: str, dateiname: str, einbetten: bool = False) -> dict:
