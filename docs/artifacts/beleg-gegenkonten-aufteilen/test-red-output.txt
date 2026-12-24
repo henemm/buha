@@ -1,0 +1,278 @@
+................................................................FFFFFFFF [ 14%]
+FFFFFFFF....FF.......................................................... [ 28%]
+........................................................................ [ 43%]
+........................................................................ [ 57%]
+........................................................................ [ 72%]
+........FFFFFFFFF....................................................... [ 86%]
+.....F.........................................................FFF       [100%]
+=================================== FAILURES ===================================
+_______ test_8_ac1_gegenkonto_teile_gespeichert_und_gebuchte_liefert_sie _______
+tests/test_buchungen.py:857: in test_8_ac1_gegenkonto_teile_gespeichert_und_gebuchte_liefert_sie
+    assert s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8) is False
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_____________ test_8_ac1_schluessel_der_teile_ist_der_entschiedene _____________
+tests/test_buchungen.py:871: in test_8_ac1_schluessel_der_teile_ist_der_entschiedene
+    assert s.entscheide(_sha(1), 70001, 6805, "402", ZEIT_8, teile=KONTO_TEILE_8) is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[summe_zu_klein] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[summe_zu_gross] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[doppeltes_gegenkonto] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[unbekanntes_gegenkonto] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[gegenkonto_ist_lieferant] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[gegenkonto_als_text] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[betrag_null] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[betrag_negativ] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[betrag_nicht_ganzzahlig] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[nur_ein_teil] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[leere_liste] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[gemischt_mit_steuer_teil] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[teil_mit_steuer] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_ test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[teil_mit_schluessel] _
+tests/test_buchungen.py:904: in test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+____________ test_8_ac6_alte_und_neue_entscheidungen_nebeneinander _____________
+tests/test_buchungen.py:956: in test_8_ac6_alte_und_neue_entscheidungen_nebeneinander
+    s.entscheide(_sha(2), 70001, 6805, "401", ZEIT_8, teile=KONTO_TEILE_8)
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_______ test_8_ac7_fremdwaehrung_gegenkonto_bleibt_summe_ist_euro_betrag _______
+tests/test_buchungen.py:968: in test_8_ac7_fremdwaehrung_gegenkonto_bleibt_summe_ist_euro_betrag
+    s.entscheide(_sha(1), 70001, 6805, "511", ZEIT_8,
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+___________ test_8_ac4_gueltige_gegenkonto_teile_200_und_gespeichert ___________
+tests/test_dienst.py:2824: in test_8_ac4_gueltige_gegenkonto_teile_200_und_gespeichert
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55043/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:45 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[betrag_als_text] _
+tests/test_dienst.py:2853: in test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert
+    assert gut.status == 200, await gut.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55045/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:45 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[gegenkonto_fehlt] _
+tests/test_dienst.py:2853: in test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert
+    assert gut.status == 200, await gut.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55047/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:45 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[gegenkonto_als_text] _
+tests/test_dienst.py:2853: in test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert
+    assert gut.status == 200, await gut.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55049/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:45 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[betrag_fehlt] _
+tests/test_dienst.py:2853: in test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert
+    assert gut.status == 200, await gut.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55051/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:45 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[summe_falsch] _
+tests/test_dienst.py:2853: in test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert
+    assert gut.status == 200, await gut.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55053/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:46 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[unbekanntes_gegenkonto] _
+tests/test_dienst.py:2853: in test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert
+    assert gut.status == 200, await gut.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55055/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:46 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[doppeltes_gegenkonto] _
+tests/test_dienst.py:2853: in test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert
+    assert gut.status == 200, await gut.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55057/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:46 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[nur_ein_teil] _
+tests/test_dienst.py:2853: in test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert
+    assert gut.status == 200, await gut.text()
+E   AssertionError: {"fehler": "werte"}
+E   assert 400 == 200
+E    +  where 400 = <ClientResponse(http://127.0.0.1:55059/api/buchungen/11b2c8968dfb74feec3ec7a204efd0cefd3a4441ece619e6f814bab63ae837a5/...rset=utf-8', 'Content-Length': '19', 'Date': 'Thu, 24 Dec 2026 14:43:46 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_8_ac5_je_gegenkonto_teil_eine_buchungszeile_summe_ist_belegbrutto ____
+tests/test_datev.py:657: in test_8_ac5_je_gegenkonto_teil_eine_buchungszeile_summe_ist_belegbrutto
+    assert [(p.konto, p.bu, p.betrag) for p in posten] == [(6815, "401", Decimal("80.00")),
+E   AssertionError: assert [(6805, '401'...mal('39.00'))] == [(6815, '401'...mal('39.00'))]
+E     
+E     At index 0 diff: (6805, '401', Decimal('80.00')) != (6815, '401', Decimal('80.00'))
+E     Use -v to get more diff
+__________ test_8_ac8_andere_gegenkonten_der_teile_gilt_als_geaendert __________
+tests/test_uebergaben.py:962: in test_8_ac8_andere_gegenkonten_der_teile_gilt_als_geaendert
+    _entscheide_teile_8(tmp_path, shas[0])
+tests/test_uebergaben.py:937: in _entscheide_teile_8
+    buchungen.Speicher(tmp_path / "buchungen.sqlite").entscheide(sha, 70001, 6805, "401", "2027-01-10T08:00:00+00:00",
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+__ test_8_ac8_ohne_teile_uebergeben_jetzt_gegenkonto_teile_gilt_als_geaendert __
+tests/test_uebergaben.py:982: in test_8_ac8_ohne_teile_uebergeben_jetzt_gegenkonto_teile_gilt_als_geaendert
+    _entscheide_teile_8(tmp_path, shas[0])
+tests/test_uebergaben.py:937: in _entscheide_teile_8
+    buchungen.Speicher(tmp_path / "buchungen.sqlite").entscheide(sha, 70001, 6805, "401", "2027-01-10T08:00:00+00:00",
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+_____________ test_8_ac8_gleiche_gegenkonto_teile_nicht_geaendert ______________
+tests/test_uebergaben.py:994: in test_8_ac8_gleiche_gegenkonto_teile_nicht_geaendert
+    _entscheide_teile_8(tmp_path, shas[0])
+tests/test_uebergaben.py:937: in _entscheide_teile_8
+    buchungen.Speicher(tmp_path / "buchungen.sqlite").entscheide(sha, 70001, 6805, "401", "2027-01-10T08:00:00+00:00",
+src/belege/buchungen.py:317: in entscheide
+    _pruefe_teile(teile, mehrere, v["betrag"])
+src/belege/buchungen.py:131: in _pruefe_teile
+    raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+E   ValueError: Teile nur bei mehreren Steuersätzen mit bekanntem Betrag
+=========================== short test summary info ============================
+FAILED tests/test_buchungen.py::test_8_ac1_gegenkonto_teile_gespeichert_und_gebuchte_liefert_sie
+FAILED tests/test_buchungen.py::test_8_ac1_schluessel_der_teile_ist_der_entschiedene
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[summe_zu_klein]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[summe_zu_gross]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[doppeltes_gegenkonto]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[unbekanntes_gegenkonto]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[gegenkonto_ist_lieferant]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[gegenkonto_als_text]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[betrag_null]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[betrag_negativ]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[betrag_nicht_ganzzahlig]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[nur_ein_teil]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[leere_liste]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[gemischt_mit_steuer_teil]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[teil_mit_steuer]
+FAILED tests/test_buchungen.py::test_8_ac2_ungueltige_gegenkonto_teile_valueerror_nichts_gespeichert[teil_mit_schluessel]
+FAILED tests/test_buchungen.py::test_8_ac6_alte_und_neue_entscheidungen_nebeneinander
+FAILED tests/test_buchungen.py::test_8_ac7_fremdwaehrung_gegenkonto_bleibt_summe_ist_euro_betrag
+FAILED tests/test_dienst.py::test_8_ac4_gueltige_gegenkonto_teile_200_und_gespeichert
+FAILED tests/test_dienst.py::test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[betrag_als_text]
+FAILED tests/test_dienst.py::test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[gegenkonto_fehlt]
+FAILED tests/test_dienst.py::test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[gegenkonto_als_text]
+FAILED tests/test_dienst.py::test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[betrag_fehlt]
+FAILED tests/test_dienst.py::test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[summe_falsch]
+FAILED tests/test_dienst.py::test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[unbekanntes_gegenkonto]
+FAILED tests/test_dienst.py::test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[doppeltes_gegenkonto]
+FAILED tests/test_dienst.py::test_8_ac4_ungueltige_gegenkonto_teile_400_werte_nichts_gespeichert[nur_ein_teil]
+FAILED tests/test_datev.py::test_8_ac5_je_gegenkonto_teil_eine_buchungszeile_summe_ist_belegbrutto
+FAILED tests/test_uebergaben.py::test_8_ac8_andere_gegenkonten_der_teile_gilt_als_geaendert
+FAILED tests/test_uebergaben.py::test_8_ac8_ohne_teile_uebergeben_jetzt_gegenkonto_teile_gilt_als_geaendert
+FAILED tests/test_uebergaben.py::test_8_ac8_gleiche_gegenkonto_teile_nicht_geaendert
+31 failed, 467 passed in 6.72s
