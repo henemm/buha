@@ -1,0 +1,43 @@
+# Systemdienst der Web-App BuHa (Issue #14).
+# Vorlage: Benutzer und Pfade (/home/buha/…) an den eigenen Server anpassen.
+# Einrichten und Rückbau: docs/betrieb.md. Werte (BUHA_*, Kennwort für den Mailversand) stehen nur in der
+# EnvironmentFile (Rechte 600, Besitzer buha), nie hier.
+[Unit]
+Description=BuHa - Web-App der Belegablage (lauscht nur lokal auf 127.0.0.1:8437, davor nginx)
+After=network-online.target
+Wants=network-online.target
+# Höchstens 5 Starts in 10 Minuten; fehlt etwa daten/ oder token.json (BindPaths ohne "-"), bleibt er danach aus.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=buha
+Group=buha
+WorkingDirectory=/home/buha/henemm-buchfuhrung
+EnvironmentFile=/home/buha/.config/buha/buha.env
+# Schlüssel des Dienst-Accounts für das GCS-Archiv (nur der Pfad, liegt lesbar im Klon); ohne ihn findet der Dienst
+# hinter ProtectHome=tmpfs keine Google-Anmeldung und jedes Belegbild endet mit {"fehler": "archiv"} (#14).
+Environment=GOOGLE_APPLICATION_CREDENTIALS=/home/buha/henemm-buchfuhrung/belege-job.key.json
+ExecStart=/home/buha/henemm-buchfuhrung/.venv/bin/belege dienst
+Restart=on-failure
+RestartSec=5
+
+# Härtung: das Home ist leer (tmpfs); sichtbar ist nur der Klon (lesend), schreibbar nur daten/ und token.json.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/buha/henemm-buchfuhrung
+BindPaths=/home/buha/henemm-buchfuhrung/daten /home/buha/henemm-buchfuhrung/token.json
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

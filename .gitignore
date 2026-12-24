@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+
+# Lokale Konfiguration und Zugangsdaten – nie committen
+config.toml
+credentials.json
+token.json
+*.key.json
+
+# Lokale Arbeitsdaten
+daten/
+
+# Lokaler Zustand von Claude Code und Workflow-Werkzeug
+.claude/

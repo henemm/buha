@@ -1,0 +1,501 @@
+import csv
+import hashlib
+import io
+import os
+import re
+import shutil
+import time as _time
+import zipfile
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from lxml import etree
+
+from belege.archiv import LokalesArchiv
+from belege.config import DatevKonfig
+from belege.datev import belegzip, extf, paket
+from belege.eingang.kern import nimm_auf
+
+XSD = Path(__file__).parent / "xsd" / "Document_v050.xsd"
+JETZT = datetime(2027, 1, 5, 10, 30, 0, 123000)
+
+
+def kopf(**kw):
+    werte = dict(beraternummer=1234567, mandantennummer=12345, wj_beginn=date(2026, 1, 1),
+                 datum_von=date(2026, 12, 1), datum_bis=date(2026, 12, 31), erzeugt_am=JETZT,
+                 exportiert_von="HENEMM GmbH")
+    werte.update(kw)
+    return extf.Kopf(**werte)
+
+
+def zeilen(daten: bytes) -> list[list[str]]:
+    text = daten.decode("cp1252")
+    assert text.endswith("\r\n") and "\n" not in text.replace("\r\n", "")
+    return list(csv.reader(io.StringIO(text), delimiter=";"))
+
+
+def test_buchungsstapel_aufbau():
+    guid = belegzip.guid_fuer("ab" * 32)
+    b = extf.Buchung(umsatz=Decimal("23.80"), soll_haben="H", konto=1800, gegenkonto=6815, bu="9",
+                     belegdatum=date(2026, 12, 2), belegfeld1="R-4711", buchungstext="Hosting „Dez“ ä",
+                     beleg_guid=guid, leistungsdatum=date(2026, 12, 1), zusatz=[("Beleg-SHA256", "ab" * 32)])
+    roh = extf.buchungsstapel(kopf(), [b])
+    k, spalten, z = zeilen(roh)
+    assert len(k) == 31 and len(spalten) == 125 and len(z) == 125
+    assert k[:6] == ["EXTF", "700", "21", "Buchungsstapel", "13", "20270105103000123"]
+    assert k[10:16] == ["1234567", "12345", "20260101", "4", "20261201", "20261231"]
+    assert k[20] == "0", "nicht festschreiben"
+    assert z[0] == "23,80" and z[1] == "H" and z[6] == "1800" and z[7] == "6815" and z[8] == "9"
+    assert z[9] == "0212" and z[10] == "R-4711" and z[13] == "Hosting „Dez“ ä"
+    assert z[19] == f'BEDI "{guid}"'
+    assert z[spalten.index("Zusatzinformation – Art 1")] == "Beleg-SHA256"
+    assert z[spalten.index("Leistungsdatum")] == "01122026"
+    # Im Rohtext ist der Beleglink CSV-gerecht mit verdoppelten Anführungszeichen geschrieben
+    assert f'"BEDI ""{guid}"""'.encode() in roh
+
+
+def test_konto_wird_aufgefuellt():
+    b = extf.Buchung(umsatz=Decimal("1"), soll_haben="S", konto=800, gegenkonto=70001,
+                     belegdatum=date(2026, 12, 5))
+    z = zeilen(extf.buchungsstapel(kopf(), [b]))[2]
+    assert z[6] == "0800" and z[7] == "70001"
+
+
+@pytest.mark.parametrize("aenderung,meldung", [
+    (dict(belegdatum=date(2026, 11, 30)), "außerhalb"),
+    (dict(belegfeld1="RE 2026_1"), "Belegfeld"),
+    (dict(umsatz=Decimal("-5")), "positiv"),
+    (dict(umsatz=Decimal("1.234")), "Nachkommastellen"),
+    (dict(buchungstext="x" * 61), "60"),
+    (dict(gegenkonto=123456), "länger"),
+    (dict(soll_haben="X"), "Soll/Haben"),
+])
+def test_pruefungen(aenderung, meldung):
+    werte = dict(umsatz=Decimal("10"), soll_haben="S", konto=1800, gegenkonto=4400,
+                 belegdatum=date(2026, 12, 5))
+    werte.update(aenderung)
+    with pytest.raises(extf.ExportFehler, match=meldung):
+        extf.buchungsstapel(kopf(), [extf.Buchung(**werte)])
+
+
+def test_stapel_nur_ein_wirtschaftsjahr():
+    with pytest.raises(extf.ExportFehler, match="Wirtschaftsjahr"):
+        kopf(datum_bis=date(2027, 1, 31)).pruefe()
+
+
+def test_zeichensatz_ersatz():
+    assert extf._cp1252("Łódź Größe €") == "Lódz Größe €".encode("cp1252")
+    assert extf._cp1252("日本") == b"??"
+
+
+def test_bereinige_belegfeld():
+    assert extf.bereinige_belegfeld("RE 2026/001_ä") == "RE2026/001"
+
+
+def test_document_xml_gegen_xsd(zugferd_pdf, einfaches_pdf):
+    belege = [
+        belegzip.ZipBeleg("a" * 64, zugferd_pdf, "application/pdf", belegzip.EINGANG, "R-4711 Hosting"),
+        belegzip.ZipBeleg("b" * 64, einfaches_pdf, "application/pdf", belegzip.SONSTIGE, "Kontoauszug"),
+    ]
+    xml, namen = belegzip.document_xml(belege, mandantenname="HENEMM GmbH", beschreibung="Test",
+                                       beraternummer=1234567, mandantennummer=12345, erzeugt_am=JETZT)
+    schema = etree.XMLSchema(etree.parse(str(XSD)))
+    schema.assertValid(etree.fromstring(xml))
+    wurzel = etree.fromstring(xml)
+    ns = {"d": belegzip.DOC_NS}
+    docs = wurzel.findall("d:content/d:document", ns)
+    assert [d.get("guid") for d in docs] == [b.guid for b in belege]
+    assert docs[0].get("type") == "1" and docs[1].get("type") is None
+    assert namen[0].startswith("001_R-4711_Hosting_aaaaaaaa") and namen[0].endswith(".pdf")
+
+    roh = belegzip.baue_zip(belege, mandantenname="HENEMM GmbH", beschreibung="Test")
+    with zipfile.ZipFile(io.BytesIO(roh)) as z:
+        assert z.namelist() == ["document.xml", *namen]
+        assert z.read(namen[0]) == zugferd_pdf
+
+
+def test_guid_ist_stabil():
+    assert belegzip.guid_fuer("a" * 64) == belegzip.guid_fuer("a" * 64)
+    assert belegzip.guid_fuer("a" * 64) != belegzip.guid_fuer("b" * 64)
+    assert re.fullmatch(r"[0-9A-F-]{36}", belegzip.guid_fuer("a" * 64))
+
+
+def _liste(tmp_path: Path, belegzeilen: list[str]) -> Path:
+    liste = tmp_path / "liste.toml"
+    liste.write_text(
+        "[paket]\nvon = 2026-12-01\nbis = 2026-12-31\n\n" + "\n".join(belegzeilen), encoding="utf-8"
+    )
+    return liste
+
+
+def test_paket_ende_zu_ende(tmp_path, zugferd_pdf, einfaches_pdf):
+    (tmp_path / "b").mkdir()
+    (tmp_path / "b" / "re.pdf").write_bytes(zugferd_pdf)
+    (tmp_path / "b" / "ar.pdf").write_bytes(einfaches_pdf)
+    liste = _liste(tmp_path, [
+        '[[buchung]]\ndatum = 2026-12-02\nbetrag = "23.80"\nart = "ausgabe"\nkonto = 6815\nbu = "9"\n'
+        'belegnummer = "R 4711"\ntext = "Hosting"\nbeleg = "b/re.pdf"\n',
+        '[[buchung]]\ndatum = 2026-12-03\nbetrag = "1,50"\nart = "ausgabe"\nkonto = 6855\n'
+        'text = "Kontoführung"\n',
+        '[[buchung]]\ndatum = 2026-12-15\nbetrag = 5950\nart = "einnahme"\nkonto = 4400\n'
+        'belegnummer = "2026-014"\ntext = "AR 2026-014"\nbeleg = "b/ar.pdf"\n',
+    ])
+    erg = paket.erzeuge(liste, tmp_path / "aus", DatevKonfig(), jetzt=JETZT)
+    assert erg.platzhalter == ["Beraternummer", "Mandantennummer", "Bankkonto"]
+    namen = sorted(p.relative_to(tmp_path / "aus").as_posix() for p in erg.dateien)
+    assert "EXTF_Buchungsstapel_20261201_20261231.csv" in namen
+    assert "Belege_Eingang_20261201_20261231.zip" in namen
+    assert "Belege_Ausgang_20261201_20261231.zip" in namen
+    assert "ohne_Beleglink/EXTF_Buchungsstapel_20261201_20261231_ohne_Beleglink.csv" in namen
+
+    k, _, *buchungen = zeilen((tmp_path / "aus" / namen[namen.index(
+        "EXTF_Buchungsstapel_20261201_20261231.csv")]).read_bytes())
+    assert k[10:12] == ["1001", "1"]
+    assert [(b[0], b[1], b[6], b[7], b[10]) for b in buchungen] == [
+        ("23,80", "H", "1800", "6815", "R4711"),
+        ("1,50", "H", "1800", "6855", ""),
+        ("5950,00", "S", "1800", "4400", "2026-014"),
+    ]
+    links = [b[19] for b in buchungen]
+    assert links[1] == ""
+
+    # Die GUIDs im Stapel stehen genau so in den document.xml der ZIPs
+    guids = set()
+    for name in ("Belege_Eingang_20261201_20261231.zip", "Belege_Ausgang_20261201_20261231.zip"):
+        with zipfile.ZipFile(tmp_path / "aus" / name) as z:
+            doc = etree.fromstring(z.read("document.xml"))
+            etree.XMLSchema(etree.parse(str(XSD))).assertValid(doc)
+            guids |= {d.get("guid") for d in doc.iter(f"{{{belegzip.DOC_NS}}}document")}
+    assert {f'BEDI "{g}"' for g in guids} == {links[0], links[2]}
+
+    ohne = zeilen((tmp_path / "aus" / "ohne_Beleglink" /
+                   "EXTF_Buchungsstapel_20261201_20261231_ohne_Beleglink.csv").read_bytes())
+    assert all(z[19] == "" for z in ohne[2:])
+    assert len(list((tmp_path / "aus" / "ohne_Beleglink" / "Belege").iterdir())) == 2
+
+    anleitung = (tmp_path / "aus" / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+    assert "PLATZHALTER" in anleitung and "Rechnungseingang" in anleitung
+    summen = (tmp_path / "aus" / "Pruefsummen.txt").read_text(encoding="utf-8")
+    assert len(summen.strip().splitlines()) == len(erg.dateien) - 1
+
+
+def test_paket_mit_beleg_aus_archiv(tmp_path, zugferd_pdf):
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    h = nimm_auf(archiv, zugferd_pdf, dateiname="re.pdf", quelle="datei").eintrag.sha256
+    liste = _liste(tmp_path, [
+        f'[[buchung]]\ndatum = 2026-12-02\nbetrag = "119.00"\nart = "ausgabe"\nkonto = 6815\n'
+        f'bu = "9"\nbelegnummer = "RE-2027-001"\nbeleg_sha256 = "{h}"\n'
+    ])
+    dk = DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1810)
+    erg = paket.erzeuge(liste, tmp_path / "aus", dk, archiv, jetzt=JETZT)
+    assert erg.platzhalter == [] and erg.anzahl_belege == 1
+    z = zeilen((tmp_path / "aus" / "EXTF_Buchungsstapel_20261201_20261231.csv").read_bytes())
+    assert z[0][10:12] == ["1234567", "12345"] and z[2][6] == "1810"
+    assert z[2][19] == f'BEDI "{belegzip.guid_fuer(h)}"'
+
+
+@pytest.mark.parametrize("zeile,meldung", [
+    ('datum = 2026-12-02\nbetrag = "1"\nart = "kauf"\nkonto = 1', "art"),
+    ('datum = 2026-12-02\nbetrag = "-1"\nart = "ausgabe"\nkonto = 1', "positiv"),
+    ('datum = 2026-12-02\nart = "ausgabe"\nkonto = 1', "betrag"),
+    ('datum = 2026-12-02\nbetrag = "1"\nart = "ausgabe"\nkonto = 1\nbeleg = "fehlt.pdf"', "nicht gefunden"),
+])
+def test_listenfehler(tmp_path, zeile, meldung):
+    liste = _liste(tmp_path, ["[[buchung]]\n" + zeile])
+    with pytest.raises(paket.ListenFehler, match=meldung):
+        paket.erzeuge(liste, tmp_path / "aus", DatevKonfig())
+
+
+
+# --- #23 Quartalspaket aus den Buchungen eines Quartals (Spec docs/specs/datev/quartalspaket.md) ---------------------
+
+GOLDEN = Path(__file__).parent / "golden" / "datev_export"
+FESTE_ZEIT = 1799145000.0  # 2027-01-05 10:30 UTC; Zeitstempel der ZIP-Einträge im Golden-Test
+
+
+def _feste_zipzeit(monkeypatch):
+    """`zipfile` liest die Zeit der Einträge aus `time.time`/`time.localtime`; fest gesetzt sind die ZIPs reproduzierbar."""
+    monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
+    monkeypatch.setattr(zipfile, "time", SimpleNamespace(time=lambda: FESTE_ZEIT,
+                                                         localtime=lambda *_: _time.gmtime(FESTE_ZEIT),
+                                                         gmtime=_time.gmtime))
+
+
+def _dateien(ordner: Path) -> list[str]:
+    return sorted(p.relative_to(ordner).as_posix() for p in ordner.rglob("*") if p.is_file())
+
+
+def _zip_inhalt(pfad: Path) -> list[tuple]:
+    with zipfile.ZipFile(pfad) as z:
+        return [(i.filename, i.date_time, z.read(i.filename)) for i in z.infolist()]
+
+
+def _golden_erzeugen(ziel: Path, monkeypatch):
+    _feste_zipzeit(monkeypatch)
+    return paket.erzeuge(GOLDEN / "eingabe" / "liste.toml", ziel, DatevKonfig(), jetzt=JETZT)
+
+
+def test_ac1_golden_toml_export_unveraendert(tmp_path, monkeypatch):
+    """AC-1: Der TOML-Export liefert nach dem Umbau dieselben Dateien wie die Referenz vom Stand vor dem Umbau.
+
+    Die Referenz entsteht einmalig mit `GOLDEN_NEU=1 pytest -k golden` auf dem alten Stand. ZIPs werden Eintrag für
+    Eintrag verglichen (Name, Zeit, Inhalt), weil die Deflate-Bytes je zlib-Version abweichen dürfen; aus demselben Grund
+    prüft `Pruefsummen.txt` die ZIP-Zeilen gegen die neu erzeugten ZIPs, alle übrigen Zeilen Byte für Byte."""
+    erwartet = GOLDEN / "erwartet"
+    if os.environ.get("GOLDEN_NEU") == "1":
+        shutil.rmtree(erwartet, ignore_errors=True)
+        _golden_erzeugen(erwartet, monkeypatch)
+    _golden_erzeugen(tmp_path / "aus", monkeypatch)
+    ist = tmp_path / "aus"
+    assert _dateien(ist) == _dateien(erwartet)
+    assert len(_dateien(ist)) >= 10, "Referenz unvollständig"
+    for name in _dateien(erwartet):
+        if name.endswith(".zip"):
+            assert _zip_inhalt(ist / name) == _zip_inhalt(erwartet / name), name
+        elif name == "Pruefsummen.txt":
+            alt = (erwartet / name).read_text(encoding="utf-8").splitlines()
+            neu = (ist / name).read_text(encoding="utf-8").splitlines()
+            assert [z.split("  ", 1)[1] for z in neu] == [z.split("  ", 1)[1] for z in alt]
+            for a, n in zip(alt, neu):
+                datei = n.split("  ", 1)[1]
+                if datei.endswith(".zip"):
+                    assert n.split("  ")[0] == hashlib.sha256((ist / datei).read_bytes()).hexdigest()
+                else:
+                    assert n == a, datei
+        else:
+            assert (ist / name).read_bytes() == (erwartet / name).read_bytes(), name
+
+
+PDF_EINGANG = b"%PDF-1.4\n% erfunden: Beispielfirma GmbH, Rechnung ERF-101\n%%EOF\n"
+PDF_AUSGANG = b"%PDF-1.4\n% erfunden: HENEMM GmbH an Musterkunde, Rechnung AR-2026-031\n%%EOF\n"
+
+
+def _quelle(daten: bytes) -> paket.ZipBelegQuelle:
+    return paket.ZipBelegQuelle(daten, hashlib.sha256(daten).hexdigest(), "application/pdf", "Archiv")
+
+
+def _posten_mit_personenkonto(personenkonto, konto, bu, betrag, nummer, kreis, daten=None):
+    return paket.Posten(datum=date(2026, 11, 4), betrag=Decimal(betrag), art="ausgabe" if kreis == belegzip.EINGANG
+                        else "einnahme", konto=konto, bu=bu, belegnummer=nummer, text="Beispielfirma GmbH",
+                        belegkreis=kreis, beleg=_quelle(daten) if daten else None, personenkonto=personenkonto)
+
+
+def _quartalspaket(tmp_path, posten, dk=None, neu=True):
+    return paket.erzeuge_aus_posten(posten, von=date(2026, 10, 1), bis=date(2026, 12, 31),
+                                    bezeichnung="Quartal 4/2026", ausgabe=tmp_path / "paket",
+                                    dk=dk or DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840),
+                                    jetzt=JETZT, neu=neu)
+
+
+def _stapel(ordner: Path) -> list[list[str]]:
+    return zeilen((ordner / "EXTF_Buchungsstapel_20261001_20261231.csv").read_bytes())[2:]
+
+
+def test_ac2_eingangsrechnung_aufwand_an_kreditor(tmp_path):
+    """AC-2: Eingangsrechnung: Aufwand 6805 im Soll an Kreditor 70001, Schlüssel 401, Umsatz positiv."""
+    _quartalspaket(tmp_path, [_posten_mit_personenkonto(70001, 6805, "401", "119.00", "ERF-101", belegzip.EINGANG,
+                                                        PDF_EINGANG)])
+    [z] = _stapel(tmp_path / "paket")
+    assert (z[0], z[1], z[6], z[7], z[8]) == ("119,00", "S", "6805", "70001", "401")
+
+
+def test_ac3_ausgangsrechnung_debitor_an_erloes(tmp_path):
+    """AC-3: Ausgangsrechnung: Debitor 10011 im Soll an 4400, Schlüssel leer, Beleg im ZIP Rechnungsausgang."""
+    _quartalspaket(tmp_path, [_posten_mit_personenkonto(10011, 4400, "", "107.00", "AR-2026-031", belegzip.AUSGANG,
+                                                        PDF_AUSGANG)])
+    [z] = _stapel(tmp_path / "paket")
+    assert (z[0], z[1], z[6], z[7], z[8]) == ("107,00", "S", "10011", "4400", "")
+    with zipfile.ZipFile(tmp_path / "paket" / "Belege_Ausgang_20261001_20261231.zip") as zf:
+        assert PDF_AUSGANG in [zf.read(n) for n in zf.namelist()]
+    assert not (tmp_path / "paket" / "Belege_Eingang_20261001_20261231.zip").exists()
+
+
+def test_ohne_personenkonto_bleibt_bank_an_gegenkonto(tmp_path):
+    """Posten ohne Personenkonto buchen wie bisher über das Bankkonto (TOML-Export)."""
+    p = _posten_mit_personenkonto(None, 6815, "9", "23.80", "R4711", belegzip.EINGANG)
+    _quartalspaket(tmp_path, [p], neu=False)
+    [z] = _stapel(tmp_path / "paket")
+    assert (z[1], z[6], z[7]) == ("H", "1840", "6815")
+
+
+def _archiv_mit(tmp_path, *dokumente) -> tuple[LokalesArchiv, list[str]]:
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    return archiv, [nimm_auf(archiv, d, dateiname=f"beleg{i}.pdf", quelle="datei").eintrag.sha256
+                    for i, d in enumerate(dokumente)]
+
+
+def _gebucht(sha, personenkonto, gegenkonto, schluessel, betrag, datum, nummer, name):
+    """Eine Zeile, wie `buchungen.Speicher.gebuchte` sie in der Liste „gebucht“ liefert."""
+    return {"sha256": sha, "personenkonto": personenkonto, "gegenkonto": gegenkonto, "schluessel": schluessel,
+            "betrag": betrag, "datum": datum, "rechnungsnummer": nummer, "dateiname": "beleg.pdf", "name": name}
+
+
+def test_posten_aus_buchungen_belegkreis_aus_personenkonto(tmp_path):
+    """Belegkreis folgt aus der Kontonummer: 7xxxx Eingang, 1xxxx Ausgang; Beleg aus dem Archiv, Betrag aus Cent."""
+    archiv, (s1, s2) = _archiv_mit(tmp_path, PDF_EINGANG, PDF_AUSGANG)
+    gebucht = [_gebucht(s1, 70001, 6805, "401", 11900, "2026-11-04", "ERF 101", "Beispielfirma GmbH"),
+               _gebucht(s2, 10011, 4400, "", 10700, "2026-12-01", "AR-2026-031", "Musterkunde AG")]
+    posten = paket.posten_aus_buchungen(gebucht, archiv)
+    p1, p2 = sorted(posten, key=lambda p: p.personenkonto, reverse=True)
+    assert (p1.personenkonto, p1.konto, p1.bu, p1.betrag, p1.datum) == (70001, 6805, "401", Decimal("119.00"),
+                                                                        date(2026, 11, 4))
+    assert p1.belegnummer == "ERF101" and p1.text == "Beispielfirma GmbH" and p1.belegkreis == belegzip.EINGANG
+    assert p1.beleg.sha256 == s1 and p1.beleg.daten == PDF_EINGANG
+    assert (p2.personenkonto, p2.konto, p2.bu, p2.belegkreis) == (10011, 4400, "", belegzip.AUSGANG)
+
+    _quartalspaket(tmp_path, posten)
+    ordner = tmp_path / "paket"
+    with zipfile.ZipFile(ordner / "Belege_Eingang_20261001_20261231.zip") as zf:
+        assert PDF_EINGANG in [zf.read(n) for n in zf.namelist()]
+    with zipfile.ZipFile(ordner / "Belege_Ausgang_20261001_20261231.zip") as zf:
+        assert PDF_AUSGANG in [zf.read(n) for n in zf.namelist()]
+    stapel = _stapel(ordner)
+    assert {(z[6], z[7]) for z in stapel} == {("6805", "70001"), ("10011", "4400")}
+    assert all(z[19].startswith("BEDI") for z in stapel)
+
+
+def test_posten_aus_buchungen_ohne_name_nimmt_rechnungsnummer(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    [p] = paket.posten_aus_buchungen([_gebucht(s1, 70001, 6805, "401", 11900, "2026-11-04", "ERF-101", "")], archiv)
+    assert p.text == "ERF-101"
+
+
+@pytest.mark.parametrize("schaden", ["fehlt", "beschaedigt"])
+def test_posten_aus_buchungen_archivfehler(tmp_path, schaden):
+    """Fehlt ein Dokument oder passt sein Inhalt nicht zum SHA-256, bricht es mit einer Meldung ab."""
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    sha = "e" * 64 if schaden == "fehlt" else s1
+    if schaden == "beschaedigt":
+        archiv.lese = lambda _schluessel: b"%PDF-1.4 veraendert"
+    with pytest.raises(paket.ListenFehler, match=r"nicht im Archiv|beschädigt"):
+        paket.posten_aus_buchungen([_gebucht(sha, 70001, 6805, "401", 11900, "2026-11-04", "ERF-101", "X")], archiv)
+
+
+def test_erzeuge_aus_posten_neu_ueberschreibt_nichts(tmp_path):
+    """Mit neu=True führt ein vorhandener Ausgabeordner zum Fehler; nichts darin wird geändert."""
+    (tmp_path / "paket").mkdir()
+    (tmp_path / "paket" / "alt.txt").write_text("vorher", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        _quartalspaket(tmp_path, [_posten_mit_personenkonto(70001, 6805, "401", "119.00", "ERF-101",
+                                                            belegzip.EINGANG, PDF_EINGANG)])
+    assert _dateien(tmp_path / "paket") == ["alt.txt"]
+    assert (tmp_path / "paket" / "alt.txt").read_text(encoding="utf-8") == "vorher"
+
+
+def test_quartalspaket_anleitung_zahlungen_aus_bankabruf(tmp_path):
+    """AC-10 (Teil Paket): keine Zeile mit dem Bankkonto, Anleitung nennt den Bankabruf für Zahlungen."""
+    _quartalspaket(tmp_path, [_posten_mit_personenkonto(70001, 6805, "401", "119.00", "ERF-101", belegzip.EINGANG,
+                                                        PDF_EINGANG)])
+    assert all("1840" not in (z[6], z[7]) for z in _stapel(tmp_path / "paket"))
+    anleitung = (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+    assert re.search(r"Zahlungen[^.]*Bankabruf", anleitung, re.S)
+
+
+
+@pytest.mark.parametrize("eingabe,erwartet", [
+    ("2026-1", (date(2026, 1, 1), date(2026, 3, 31))),
+    ("2026-4", (date(2026, 10, 1), date(2026, 12, 31))),
+    ("2026-Q2", (date(2026, 4, 1), date(2026, 6, 30))),
+    ("2027-3", (date(2027, 7, 1), date(2027, 9, 30))),
+])
+def test_quartal_grenzen(eingabe, erwartet):
+    from belege.datev import quartal
+
+    assert quartal.grenzen(eingabe) == erwartet
+
+
+@pytest.mark.parametrize("eingabe", ["2026-5", "2026-0", "2026", "abc", "", "26-4", "2026-Q5"])
+def test_quartal_ungueltig(eingabe):
+    from belege.datev import quartal
+
+    with pytest.raises(ValueError, match=r"JJJJ-1 bis JJJJ-4.*2026-4"):
+        quartal.grenzen(eingabe)
+
+
+def test_erzeuge_aus_posten_fehler_hinterlaesst_keinen_ordner(tmp_path):
+    """Adversary F001: scheitert der Stapel (Betrag 0), entsteht mit neu=True kein Ausgabeordner."""
+    with pytest.raises(ValueError, match="positiv"):
+        _quartalspaket(tmp_path, [_posten_mit_personenkonto(70001, 6805, "401", "0", "ERF-101", belegzip.EINGANG,
+                                                            PDF_EINGANG)])
+    assert not (tmp_path / "paket").exists()
+
+
+def test_quartal_arabisch_indische_ziffern_ungueltig():
+    """Adversary F004: nur ASCII-Ziffern gelten als Jahr (arabisch-indische Ziffern für 2026)."""
+    from belege.datev import quartal
+
+    jahr = "".join(chr(0x660 + int(c)) for c in "2026")
+    with pytest.raises(ValueError, match=r"JJJJ-1 bis JJJJ-4"):
+        quartal.grenzen(jahr + "-4")
+
+
+# ==== #108: Zahlungen ohne Beleg im Paket ===========================================================================
+
+ZAHLUNGEN_OHNE_BELEG = [
+    {"finom_id": "Z-1", "datum": "2026-10-15", "betrag": -490, "gegenpartei": "Beispielbank AG",
+     "zweck": "Kontoführung Oktober", "grund": "Bankgebühr", "zeitpunkt": "2026-12-22T08:00:00+00:00"},
+    {"finom_id": "Z-2", "datum": "2026-12-30", "betrag": 125000, "gegenpartei": "Beispiel Kunde GmbH",
+     "zweck": "Erstattung; Überzahlung Rechnung 77", "grund": 'Rückzahlung "ohne Beleg"',
+     "zeitpunkt": "2027-01-02T08:00:00+00:00"},
+]
+KOPF_ZAHLUNGEN = "Datum;Betrag;Gegenpartei;Verwendungszweck;Grund;Festgehalten am"
+
+
+def _paket_nur_zahlungen(tmp_path, zahlungen=ZAHLUNGEN_OHNE_BELEG):
+    return paket.erzeuge_aus_posten([], von=date(2026, 10, 1), bis=date(2026, 12, 31), bezeichnung="Quartal 4/2026",
+                                    ausgabe=tmp_path / "paket",
+                                    dk=DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840),
+                                    jetzt=JETZT, neu=True, zahlungen=zahlungen)
+
+
+def test_108_ac10_zahlungen_ohne_beleg_csv(tmp_path):
+    """AC-10: UTF-8 mit BOM, Semikolon, Kopfzeile, deutsche Beträge mit Vorzeichen, TT.MM.JJJJ, CSV-Quoting."""
+    _paket_nur_zahlungen(tmp_path)
+    roh = (tmp_path / "paket" / "Zahlungen_ohne_Beleg.csv").read_bytes()
+    assert roh.startswith(b"\xef\xbb\xbf" + KOPF_ZAHLUNGEN.encode("utf-8"))
+    text = roh.decode("utf-8-sig")
+    assert '"Erstattung; Überzahlung Rechnung 77"' in text
+    kopf, *zeilen = csv.reader(io.StringIO(text, newline=""), delimiter=";")
+    assert kopf == KOPF_ZAHLUNGEN.split(";")
+    assert [z[:5] for z in zeilen] == [
+        ["15.10.2026", "-4,90", "Beispielbank AG", "Kontoführung Oktober", "Bankgebühr"],
+        ["30.12.2026", "1.250,00", "Beispiel Kunde GmbH", "Erstattung; Überzahlung Rechnung 77", 'Rückzahlung "ohne Beleg"']]
+    assert all(len(z) == 6 and z[5] for z in zeilen)
+
+
+def test_108_ac4_paket_ohne_buchungen_nur_anleitung_liste_und_pruefsummen(tmp_path):
+    """AC-4: nur Zahlungen ohne Beleg: kein Stapel, kein ZIP, kein ohne_Beleglink/; die Liste steht in Pruefsummen.txt."""
+    erg = _paket_nur_zahlungen(tmp_path, ZAHLUNGEN_OHNE_BELEG[:1])
+    ordner = tmp_path / "paket"
+    assert _dateien(ordner) == ["ANLEITUNG_Steuerberater.txt", "Pruefsummen.txt", "Zahlungen_ohne_Beleg.csv"]
+    assert not (ordner / "ohne_Beleglink").exists()
+    assert (erg.anzahl_buchungen, erg.anzahl_belege) == (0, 0)
+    summen = dict(reversed(z.split("  ", 1)) for z in (ordner / "Pruefsummen.txt").read_text(encoding="utf-8").splitlines())
+    for name in ("ANLEITUNG_Steuerberater.txt", "Zahlungen_ohne_Beleg.csv"):
+        assert summen[name] == hashlib.sha256((ordner / name).read_bytes()).hexdigest()
+    anleitung = (ordner / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+    assert "Zahlungen_ohne_Beleg.csv" in anleitung and "Beispielbank AG" in anleitung
+
+
+def test_98_ac5_je_teil_eine_buchungszeile_beleg_einmal(tmp_path):
+    """#98: Ein Beleg mit Teilen wird zu je einer Zeile je Steuersatz; Beleg, Belegnummer und Konten gleich."""
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    z = {**_gebucht(s1, 70001, 6805, "mehrere", 34500, "2026-11-04", "ERF 98", "Beispielfirma GmbH"),
+         "teile": [{"schluessel": "402", "betrag": 10700}, {"schluessel": "401", "betrag": 23800}]}
+    posten = paket.posten_aus_buchungen([z], archiv)
+    assert [(p.bu, p.betrag) for p in posten] == [("402", Decimal("107.00")), ("401", Decimal("238.00"))]
+    assert {(p.personenkonto, p.konto, p.belegnummer, p.datum, p.text, p.beleg.sha256) for p in posten} == \
+        {(70001, 6805, "ERF98", date(2026, 11, 4), "Beispielfirma GmbH", s1)}
+
+    _quartalspaket(tmp_path, posten)
+    ordner = tmp_path / "paket"
+    stapel = _stapel(ordner)
+    assert sorted((x[0], x[8]) for x in stapel) == [("107,00", "402"), ("238,00", "401")]
+    assert {(x[1], x[6], x[7], x[10], x[19]) for x in stapel} == {("S", "6805", "70001", "ERF98", stapel[0][19])}
+    assert stapel[0][19].startswith("BEDI")
+    assert sum(Decimal(x[0].replace(",", ".")) for x in stapel) == Decimal("345.00")
+    with zipfile.ZipFile(ordner / "Belege_Eingang_20261001_20261231.zip") as zf:
+        assert [zf.read(n) for n in zf.namelist()].count(PDF_EINGANG) == 1

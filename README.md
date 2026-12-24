@@ -1,0 +1,118 @@
+# henemm-buchfuhrung
+
+Belegerfassung und GoBD-konformes Archiv der HENEMM GmbH. Ziel: Belege automatisch
+einsammeln, unveränderbar archivieren, mit den Banktransaktionen abgleichen, vorkontieren
+und einmal im Quartal als DATEV-Paket (Buchungsstapel + Belege) an den Steuerberater geben.
+
+## Stand
+
+| Phase | Inhalt | Status |
+|---|---|---|
+| 0 | Testexport für den Steuerberater: Buchungsstapel (EXTF) + Beleg-ZIP | **fertig**, Import beim StB noch nicht getestet |
+| 1 | Eingang (Gmail, Ordner, Dateien), unveränderbares Archiv, Herkunftsnachweis, Prüfung | **fertig** |
+| 2 | Auslesen (E-Rechnung/Text, Befehl `belege auslesen`), Prüfung § 14 UStG, Abgleich mit Finom-Transaktionen | Auslesen und Prüfung **fertig** (#20), Abgleich offen |
+| 3 | Kontierungsregeln (aus dem eigenen DATEV-Export), Buchungsstapel EXTF, Saldenabstimmung | Buchungsvorschläge und Prüfung **fertig** (#21, #22), Quartalspaket aus den Buchungen **fertig** (#23), Übergabe festhalten und Nachlieferung **fertig** (#108), Übersicht je Quartal in BuHa **fertig** (#109), Knopf und Download in BuHa **fertig** (#110), Belege in USD mit Euro-Betrag der Zahlung im Paket **fertig** (#145), Saldenabstimmung offen |
+| 4 | Beleg-ZIP (DATEV XML-Schnittstelle online), USt-VA-Vorschau, MCP-Server | offen |
+
+Architektur: [docs/architektur.md](docs/architektur.md) ·
+Einrichtung: [docs/einrichtung.md](docs/einrichtung.md) ·
+Verfahrensdokumentation: [docs/verfahrensdokumentation.md](docs/verfahrensdokumentation.md)
+
+## Schnellstart (lokal, ohne Google)
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e '.[google,dev]'
+cp config.example.toml config.toml      # archiv.typ = "lokal"
+.venv/bin/belege format rechnung.pdf    # prüft, ob ein PDF eine echte E-Rechnung ist
+.venv/bin/belege ordner ~/Downloads/belege
+.venv/bin/belege liste
+.venv/bin/belege pruefen
+```
+
+Für den Betrieb mit Gmail und Google Cloud Storage siehe [docs/einrichtung.md](docs/einrichtung.md).
+
+## Befehle
+
+| Befehl | Was er tut |
+|---|---|
+| `belege gmail [--seit JJJJ-MM-TT] [--trocken]` | holt Anhänge aller Mails, die zur Gmail-Suche passen (nur lesend) |
+| `belege entscheiden [--nimm …] [--weglassen …]` | Notweg zu BuHa „Aufgaben“: offene Anhänge auflisten, archivieren oder weglassen |
+| `belege ordner PFAD` / `belege datei DATEI…` | archiviert Scans, Portal-Downloads, Finom-Exporte |
+| `belege format DATEI…` | erkennt ZUGFeRD/Factur-X/XRechnung und das Profil; archiviert nichts |
+| `belege auslesen DATEI…` | liest Betrag, Datum, Aussteller, Rechnungsnummer und Umsatzsteuer aus und nennt fehlende Pflichtangaben (§ 14 UStG); je Datei eine JSON-Zeile, archiviert nichts |
+| `belege vorschlagen --kontoblatt KB.csv DATEI…` | schlägt je Beleg Personenkonto, Gegenkonto und Steuerschlüssel vor, gelernt aus den Buchungen im DATEV-Kontoblatt, und sagt, ob der Vorschlag sicher ist (sonst mit Gründen); je Datei eine JSON-Zeile, archiviert und schreibt nichts |
+| `python werkzeuge/kontierung_messen.py KONTOBLATT.csv BELEGE.zip [--details]` | misst die Buchungsvorschläge gegen das Kontoblatt (ohne Selbsttreffer); gibt nur Zahlen aus, `--details` nur fürs Terminal |
+| `python werkzeuge/auslesen_messen.py KONTOBLATT.csv BELEGE.zip [--details]` | misst die Ausleseregeln gegen ein DATEV-Kontoblatt; gibt nur Zahlen aus, `--details` nur fürs Terminal |
+| `belege finom` | holt die Kontobewegungen von Finom (nur lesend) nach `daten/bewegungen.sqlite`; Exit-Code 4: Zugang fehlt oder abgelaufen, neu verbinden unter `<BUHA_BASIS>/api/finom/verbinden` (siehe [docs/betrieb.md](docs/betrieb.md#finom-verbinden)) |
+| `belege zuordnen` | ordnet erledigte Zahlungen aus `daten/bewegungen.sqlite` eindeutig passenden Belegen des Archivs zu: 1:1, dann Sammelzahlungen (eine Zahlung für mehrere Belege desselben Ausstellers) und Teilzahlungen (mehrere Zahlungen für einen Beleg mit Rechnungsnummer im Verwendungszweck), nur EUR-Belege (Archiv und Index nur lesend; Regeln: [docs/architektur.md](docs/architektur.md#zuordnung-zahlung--beleg-19)); Ausgabe nur Zahlen, Exit-Code 1: Archiv liefert ein Dokument nicht |
+| `belege kontieren` | speichert für jede Rechnung und Gutschrift ab `[zuordnung] ab` einen Buchungsvorschlag (Lieferant, Konto, Steuer) mit Sicherheitsstufe in `daten/buchungen.sqlite`, gelernt aus `[kontierung] kontoblatt` (Regeln: [docs/architektur.md](docs/architektur.md#buchungsvorschläge-96)); Archiv, Index und `bewegungen.sqlite` nur lesend; Ausgabe nur Zahlen; ohne `[kontierung]` geschieht nichts, Exit-Code 1 (ohne etwas zu speichern): Kontoblatt fehlt, ist leer oder kaputt (nur Kopfzeile, 0 Byte, ohne Kopfzeile) oder Archiv liefert ein Dokument nicht |
+| `belege liste [--monat 2027-01]` | zeigt archivierte Dokumente |
+| `belege pruefen` | prüft jedes Dokument gegen seinen Hash und zeigt den Schutz des Archivs |
+| `belege index` | baut den lokalen Index aus dem Archiv neu auf |
+| `belege datev-uebergabe --quartal 2026-4` | Übergabe ans Steuerbüro (#23, #108; Weg ohne BuHa, dieselbe Übergabe wie der Knopf in BuHa, #110): Paket aus den gebuchten Rechnungen des Quartals (nach Belegdatum; geprüfte Buchungen und sichere Vorschläge): EXTF-Buchungsstapel, Beleg-ZIPs Eingang/Ausgang, `Zahlungen_ohne_Beleg.csv` (Zahlungen mit „Kein Beleg nötig“ und Grund), Anleitung, Prüfsummen und Ordner `ohne_Beleglink`. Eingangsrechnung: Aufwand an Kreditor, Ausgangsrechnung: Debitor an Erlös. Die Übergabe wird in `daten/uebergaben.sqlite` unveränderbar festgehalten, das Paket liegt in `daten/uebergaben/2026-Q4_1/`. Jede weitere Übergabe desselben Quartals ist eine Nachlieferung (`2026-Q4_2/` …) mit nur dem, was noch nie übergeben wurde; ohne Neues Ausgang 1 und keine Übergabe. Belege mit mehreren Steuersätzen (z. B. 7 % und 19 %) werden aufgeteilt (#98): je Steuersatz eine Buchungszeile mit eigenem Betrag und Steuerschlüssel, sofern Netto und Steuer je Satz sicher erkannt sind und zum Brutto passen. Offenes (unsicher, mehrere Steuersätze ohne sicher erkannte Teile, ohne Datum oder Betrag, Gutschriften, unbekannte Art) bleibt draußen und wird gezählt; Zahlungsbuchungen sind nicht enthalten. Archiv und Datenbanken nur lesend, siehe [docs/architektur.md](docs/architektur.md#übergabe-festhalten-und-nachlieferung-108) |
+| `belege datev-uebergabe --quartal 2026-4 -o ORDNER` | Probe: dieselbe Auswahl (nur noch nicht Übergebenes) in einen neuen Ordner, Anleitung mit „PROBE – nicht an das Steuerbüro geben“; nichts wird festgehalten |
+| `belege datev-export LISTE.toml -o ORDNER` | Buchungsstapel + Beleg-ZIP + Anleitung für den Steuerberater, siehe [docs/datev-export.md](docs/datev-export.md) |
+| `belege dienst [--port N]` | startet die Web-App „BuHa“ auf `127.0.0.1` (Vorgabe-Port 8437); braucht `pip install -e '.[web]'`. Sie ist installierbar (Beschreibung `/manifest.webmanifest`), startet ihr Gerüst ohne Netz (Helfer `/sw.js`) und meldet neue Fassungen. Unter „Aufgaben“ entscheidet man über offene Anhänge (ansehen, archivieren, weglassen) und sieht Zahlungen ohne Beleg (ab `[zuordnung] ab` in `config.toml`, mindestens 7 Tage alt; „Kein Beleg nötig“ mit Grund, rückgängig machbar) und kann zu einer Zahlung ohne Beleg einen Beleg nachreichen (#85: PDF, Foto oder E-Rechnung, bis 20 MB; „Beleg ablegen“ archiviert die Datei unverändert und ordnet sie der Zahlung zu, in „Belege“ steht die Herkunft „In BuHa nachgereicht“; ADR-0014) und prüft unsichere Buchungsvorschläge (#22: Beleg links, Vorschlag mit Sicherheitsstufe rechts, „Stimmt so“ oder ändern; Änderungen gelten für alle Belege des Lieferanten, nach `belege kontieren`), unter „Belege“ sieht man das Archiv, unter „Übergabe“ je Quartal (Reiter), was das nächste Paket ans Steuerbüro enthielte („Kommt ins Paket“) und was noch offen ist („Noch offen“, mit Sprung zur Aufgabenliste; #109); der Knopf „Paket erzeugen und herunterladen“ hält eine Übergabe fest und lädt das Paket als ZIP herunter, „Bisherige Übergaben“ listet alle zum erneuten Herunterladen (#110; gesperrt, solange Berater- oder Mandantennummer fehlen). Daten gibt sie nur nach Anmeldung per Code heraus (Einstellungen über `BUHA_*`, siehe unten), siehe [docs/architektur.md](docs/architektur.md) |
+| `belege claude-widerrufen` | Notweg (#16): beendet alle Zugänge von Claude (widerruft alle Tokens, löscht offene Codes); die Anmeldung der Web-App bleibt; liest `BUHA_*` wie `belege dienst`, siehe [docs/betrieb.md](docs/betrieb.md) |
+| `python werkzeuge/symbole.py` | erzeugt die Symbole der installierten App (`src/belege/web/symbol-*.png`) aus `symbol.svg`; braucht Playwright aus der Gruppe `dev` |
+
+### Anmeldung in der Web-App (`belege dienst`)
+
+Ohne Anmeldung gibt der Dienst keine Daten heraus. Nur die hinterlegte Adresse bekommt einen sechsstelligen Code per
+Mail (im Betrieb über den eigenen Mailserver, siehe [docs/betrieb.md](docs/betrieb.md)); wer ihn eingibt, ist als Gerät angemeldet und bleibt es 365 Tage (bei Nutzung verlängert).
+Die Sitzungen liegen in `<BUHA_DATEN>/anmeldung.sqlite` (Code und Token nur als SHA-256). Einstellungen über die Umgebung:
+
+| Variable | Bedeutung | Vorgabe |
+|---|---|---|
+| `BUHA_ADRESSE` | die eine Mail-Adresse, die einen Code bekommt | keine: dann bekommt niemand einen Code |
+| `BUHA_BASIS` | Adresse der App im Browser (Schema, Host, Port, ohne Pfad); `https://…` oder `http://` nur mit `127.0.0.1`/`localhost`. Schema und Host werden kleingeschrieben, ein Schrägstrich am Ende wird entfernt (zwei sind ein Fehler), ein Port muss 1 bis 65535 sein. Im Betrieb `https://buha.example.com` | `http://127.0.0.1:<port>` |
+| `BUHA_DATEN` | Ordner der Datenbank `anmeldung.sqlite`; im Betrieb `~/henemm-buchfuhrung/daten/anmeldung` | `~/.local/share/buha` |
+| `BUHA_SMTP_HOST`, `BUHA_SMTP_PORT`, `BUHA_SMTP_USER`, `BUHA_SMTP_PASS` | Mailversand; `BUHA_SMTP_PORT` muss eine ganze Zahl von 1 bis 65535 sein | `smtp.resend.com`, `587`, `resend`, kein Kennwort |
+| `BUHA_ABSENDER` | Absender der Mail | `BuHa <buha@henemm.com>` |
+| `BUHA_MAIL_DATEI` | Mails als JSON-Zeilen in diese Datei statt Versand; nur für Tests und lokales Ausprobieren, im Betrieb nie setzen (der Code steht dort lesbar), außer in der Abnahme-Instanz (nur 127.0.0.1, erfundene Adresse, siehe [docs/betrieb.md](docs/betrieb.md#abnahme-instanz)) | nicht gesetzt |
+| `BUHA_NUR_LESEN` | `1`: nur lesend (Abnahme-Instanz, #62); Archivieren, Weglassen, Zurückholen, „Kein Beleg nötig“, Beleg nachreichen und das Entscheiden von Buchungen antworten mit 403 `{"fehler": "nur-lesen"}`. Erlaubt sind nur `1` und leer | nicht gesetzt (alles erlaubt) |
+
+Betrieb auf dem Server (Dienst, nginx, Zertifikat, nächtliche Sicherung, Wiederherstellung, Ausfallwarnung, Auslieferung neuer Stände nach grünen Tests von selbst, #51):
+[docs/betrieb.md](docs/betrieb.md).
+
+Eine ungültige `BUHA_BASIS`, `BUHA_SMTP_PORT` oder `BUHA_NUR_LESEN` meldet `belege dienst` auf stderr und endet mit 2.
+
+Die Ansicht „Belege“ zeigt die archivierten Belege aus dem lokalen Index (nach Monat, mit Suche) und öffnet jedes
+Original unverändert in einem neuen Fenster; das Archiv wird dabei nur gelesen. Unter `POST /mcp` liegt der Konnektor für
+die Claude-App (MCP; lesend: `offene_anhaenge`, `belege_monat`, `beleg_lesen`, `weggelassene_anhaenge`; nach dem Ja des Nutzers:
+`anhang_archivieren`, `anhang_weglassen`, `anhang_zurueckholen` über denselben Weg wie die Knöpfe, #17, ADR-0010; Buchungen
+prüfen, #97: lesend `offene_buchungen`, `buchungsauswahl`, nach dem Ja des Nutzers `buchung_entscheiden` wie „Stimmt so“ und
+„Ändern“ in der Prüfansicht; Löschen gibt es nicht), nur mit Zugangsschlüssel (OAuth 2.1 mit PKCE, #16: `/register`, `/token` und die
+Metadaten unter `/.well-known/…`; #66: Zustimmungsseite `/authorize`, nach der Anmeldung in der Web-App „Erlauben“ oder „Abbrechen“), siehe [docs/architektur.md](docs/architektur.md#konnektor-für-die-claude-app-15). Den Archivzugang liest der Dienst aus
+`BUHA_KONFIG`:
+
+| Variable | Bedeutung | Vorgabe |
+|---|---|---|
+| `BUHA_KONFIG` | Pfad zur `config.toml` mit Archiv und Index. Fehlt die Datei, läuft der Dienst ohne Belege (die Ansicht meldet „Das Archiv ist gerade nicht erreichbar.“); eine fehlerhafte Datei meldet `belege dienst` auf stderr und endet mit 2 | `config.toml` im aktuellen Ordner |
+
+## Grundsätze
+
+- **Originale bleiben Originale.** Jede Datei wird Byte für Byte unter ihrem SHA-256-Hash abgelegt,
+  nie verändert, nie gelöscht. Doppelt eingehende Dateien werden erkannt und nur einmal abgelegt.
+- **Herkunft zu jedem Dokument** (Quelle, Mail-ID, Absender, Betreff, Eingangszeit) als eigenes,
+  ebenfalls unveränderbares Objekt `meta/<sha256>.json`.
+- **Schutz durch die Ablage, nicht durch das Programm:** Im Betrieb liegt das Archiv in einem
+  Bucket mit gesperrter Aufbewahrungsfrist; der Dienst-Account darf nur anlegen und lesen.
+- **Lokale Daten sind Kopien.** `daten/manifest.jsonl` lässt sich jederzeit aus dem Archiv
+  neu aufbauen; Zugangsdaten (`credentials.json`, `token.json`, `config.toml`) werden nie committet.
+
+## Tests
+
+```bash
+.venv/bin/pytest
+```
+
+## Lizenz
+
+BuHa stammt von der HENEMM GmbH und steht unter der [GNU Affero General Public License 3.0](LICENSE).
+Mitgelieferte Fremdbestandteile: [THIRD_PARTY.md](THIRD_PARTY.md).
+
+Aufgabennummern (`#…`) bis #147 in Doku und Code gehören zum nicht öffentlichen Vorgängerprojekt und haben hier keine Entsprechung.
+
+**Alle Beispieldaten sind erfunden** (Belege in `beispiele/`, Testdaten in `tests/`).

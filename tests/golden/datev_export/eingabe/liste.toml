@@ -1,0 +1,53 @@
+# Erfundene Buchungsliste für den Golden-Test des TOML-Exports (#23). Keine echten Belegdaten.
+[paket]
+von = 2026-12-01
+bis = 2026-12-31
+bezeichnung = "Testexport Dezember"
+
+[[buchung]]
+datum = 2026-12-02
+betrag = "23.80"
+art = "ausgabe"
+konto = 6815
+bu = "9"
+belegnummer = "R 4711"
+text = "Hosting Beispielfirma"
+beleg = "re.pdf"
+leistungsdatum = 2026-12-01
+
+[[buchung]]
+datum = 2026-12-03
+betrag = "1,50"
+art = "ausgabe"
+konto = 6855
+text = "Kontoführung"
+notiz = "ohne Beleg"
+
+[[buchung]]
+datum = 2026-12-15
+betrag = 5950
+art = "einnahme"
+konto = 4400
+belegnummer = "2026-014"
+text = "AR 2026-014 Musterkunde"
+beleg = "ar.pdf"
+
+[[buchung]]
+datum = 2026-12-31
+betrag = "4.20"
+art = "ausgabe"
+konto = 6855
+belegnummer = "KA-12"
+text = "Kontoauszug Dezember"
+belegkreis = ""
+beleg = "kontoauszug.pdf"
+
+[[buchung]]
+datum = 2026-12-20
+betrag = "11.90"
+art = "ausgabe"
+konto = 6815
+bu = "9"
+belegnummer = "R 4711"
+text = "Hosting Nachtrag"
+beleg = "re.pdf"

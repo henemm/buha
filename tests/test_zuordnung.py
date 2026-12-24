@@ -1,0 +1,672 @@
+"""Zuordnung Zahlung ↔ Beleg (#19): Regeln (AC-1 bis AC-6) und Zwischenstand (AC-9). Alle Daten erfunden."""
+
+import sqlite3
+import stat
+from decimal import Decimal
+
+from belege import zuordnung
+from belege.auslesen import Angaben
+from belege.zuordnung import ordne_zu
+
+
+def t(fid: str, betrag: int = -11900, datum: str = "2026-04-10T09:00:00+00:00", gegen: str = "Beispiel Software GmbH",
+      zweck: str = "", status: str = "Completed", waehrung: str = "EUR") -> dict:
+    return {"finom_id": fid, "datum": datum, "betrag": betrag, "waehrung": waehrung, "status": status,
+            "gegenpartei": gegen, "zweck": zweck}
+
+
+def b(sha: str, brutto: str | None = "119.00", datum: str | None = "2026-04-03", aussteller: str = "Beispiel Software GmbH",
+      art: str = "rechnung", waehrung: str = "EUR", nummer: str | None = None, leistungsdatum: str | None = None):
+    return sha, Angaben(quelle="xml", art=art, brutto=None if brutto is None else Decimal(brutto), datum=datum,
+                        leistungsdatum=leistungsdatum, aussteller=aussteller, waehrung=waehrung, rechnungsnummer=nummer)
+
+
+def test_ac1_eindeutiges_paar_ueber_namen():
+    assert ordne_zu([t("T1")], [b("B1")], set()) == [("T1", "B1", 11900, "name")]
+
+
+def test_ac1_leistungsdatum_als_ersatz():
+    assert ordne_zu([t("T1")], [b("B1", datum=None, leistungsdatum="2026-04-03")], set()) == [("T1", "B1", 11900, "name")]
+
+
+def test_ac2_mehrdeutig_bleibt_offen():
+    assert ordne_zu([t("T1")], [b("B1"), b("B2", datum="2026-04-05")], set()) == []
+    assert ordne_zu([t("T1"), t("T2", datum="2026-04-12T09:00:00+00:00")], [b("B1")], set()) == []
+
+
+def test_ac3_ohne_gemeinsames_namenswort_offen_mit_nummer_paar():
+    fremd = dict(gegen="Zahlungsdienst Nord", zweck="Lastschrift Abo")
+    assert ordne_zu([t("T1", **fremd)], [b("B1", nummer="ERF-2026-0815")], set()) == []
+    mit_nummer = dict(gegen="Zahlungsdienst Nord", zweck="Lastschrift ERF20260815 Abo")
+    assert ordne_zu([t("T1", **mit_nummer)], [b("B1", nummer="ERF-2026-0815")], set()) == [("T1", "B1", 11900, "nummer")]
+
+
+def test_ac3_name_im_verwendungszweck_und_nummer_zu_kurz():
+    assert ordne_zu([t("T1", gegen="Zahlungsdienst Nord", zweck="Beispiel Abo")], [b("B1")], set()) == [
+        ("T1", "B1", 11900, "name")]
+    kurz = dict(gegen="Zahlungsdienst Nord", zweck="Lastschrift 815")
+    assert ordne_zu([t("T1", **kurz)], [b("B1", nummer="815")], set()) == []
+
+
+def test_ac4_grenzen_und_ausschluesse():
+    assert ordne_zu([t("T1")], [b("B1", datum="2026-04-18")], set()) == []  # 8 Tage davor
+    assert ordne_zu([t("T1")], [b("B1", datum="2026-04-17")], set()) == [("T1", "B1", 11900, "name")]  # 7 Tage davor
+    assert ordne_zu([t("T1")], [b("B1", datum="2026-02-08")], set()) == []  # 61 Tage danach
+    assert ordne_zu([t("T1")], [b("B1", datum="2026-02-09")], set()) == [("T1", "B1", 11900, "name")]  # 60 Tage danach
+    assert ordne_zu([t("T1", status="ToPay")], [b("B1")], set()) == []
+    assert ordne_zu([t("T1")], [b("B1", brutto=None)], set()) == []
+    assert ordne_zu([t("T1")], [b("B1", waehrung="GBP")], set()) == []  # #145: Währung ohne Kursband
+    assert ordne_zu([t("T1", waehrung="USD")], [b("B1")], set()) == []
+    assert ordne_zu([t("T1")], [b("B1", brutto="119.01")], set()) == []
+    assert ordne_zu([t("T1")], [b("B1", datum=None)], set()) == []
+
+
+def test_ac5_richtung():
+    rein = t("T1", betrag=11900)
+    raus = t("T2", betrag=-5000, gegen="Andere Firma")
+    belege = [b("G1", art="gutschrift"), b("G2", brutto="50.00", art="gutschrift", aussteller="Andere Firma")]
+    assert ordne_zu([rein, raus], belege, set()) == [("T1", "G1", 11900, "name")]
+    assert ordne_zu([t("T3", betrag=11900)], [b("R1")], set()) == [("T3", "R1", 11900, "name")]  # Ausgangsrechnung
+
+
+def test_ac6_vergebene_zaehlen_nicht_und_reihenfolge_egal():
+    assert ordne_zu([t("T1")], [b("B1"), b("B2")], {"B1"}) == [("T1", "B2", 11900, "name")]
+    assert ordne_zu([t("T1"), t("T2")], [b("B1")], {"T1"}) == [("T2", "B1", 11900, "name")]
+    assert ordne_zu([t("T1")], [b("B1")], {"T1"}) == []
+    assert ordne_zu([t("T1")], [b("B1")], {"B1"}) == []
+    tr = [t("T1"), t("T2", betrag=-5000, gegen="Andere Firma"), t("T3", betrag=-700, gegen="Dritte Stelle")]
+    be = [b("B1"), b("B2", brutto="50.00", aussteller="Andere Firma"), b("B3", brutto="7.00", aussteller="Dritte Stelle"),
+          b("B4", brutto="7.00", aussteller="Dritte Stelle")]
+    vorwaerts = ordne_zu(tr, be, set())
+    assert vorwaerts == [("T1", "B1", 11900, "name"), ("T2", "B2", 5000, "name")]
+    assert ordne_zu(tr[::-1], be[::-1], set()) == vorwaerts
+
+
+def test_ac9_speicher_zwischenstand_und_rechte(tmp_path):
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    s = zuordnung.Speicher(pfad)
+    assert stat.S_IMODE(pfad.stat().st_mode) == 0o600
+    assert s.lese() == ([], [], {})  # ohne Tabelle transaktion
+    s.speichere({"B1": b("B1")[1]}, [("T1", "B1", 11900, "name")], "2026-04-11T05:17:00+00:00")
+    _, paare, zwischen = s.lese()
+    assert paare == [("T1", "B1")]
+    assert zwischen["B1"].brutto == Decimal("119.00") and zwischen["B1"].aussteller == "Beispiel Software GmbH"
+    db = sqlite3.connect(pfad)
+    assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    zeile = db.execute("SELECT betrag, regel, programm FROM zuordnung").fetchone()
+    assert zeile == (11900, "name", zuordnung.PROGRAMM)
+    db.execute("UPDATE beleg_angaben SET programm = 'belege 0.0.0'")
+    db.commit()
+    db.close()
+    assert s.lese()[2] == {}  # andere Version: neu auslesen
+
+
+def test_f001_kaputter_zwischenstand_gilt_als_fehlend(tmp_path):
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    s.speichere({"B1": b("B1")[1], "B2": b("B2")[1], "B3": b("B3")[1]}, [], "2026-04-11T05:17:00+00:00")
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    db.execute("UPDATE beleg_angaben SET angaben = '{kaputt' WHERE sha256 = 'B1'")
+    db.execute("""UPDATE beleg_angaben SET angaben = '{"brutto": "x"}' WHERE sha256 = 'B2'""")
+    db.commit()
+    db.close()
+    assert set(s.lese()[2]) == {"B3"}
+    s.speichere({"B1": b("B1")[1], "B2": b("B2")[1]}, [], "2026-04-12T05:17:00+00:00")  # beim Speichern ersetzt
+    assert set(s.lese()[2]) == {"B1", "B2", "B3"}
+
+
+def test_f002_betrag_null_bildet_kein_paar():
+    assert ordne_zu([t("T1", betrag=0)], [b("B1", brutto="0.00")], set()) == []
+    assert ordne_zu([t("T1", betrag=0)], [b("B1", brutto="0")], set()) == []
+
+
+# ==== #84: Zahlungen ohne Beleg ===================================================================================
+
+def _zahlungen_db(tmp_path, zugeordnet=("Z-ZUGEORDNET",)):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [
+        zahlung("Z-NEU", "2026-11-30", -490, "Beispielbank AG", "Kontoführung November"),
+        zahlung("Z-ALT", "2026-11-28", 250000, "Beispiel Kunde GmbH", "Rechnung 77"),
+        zahlung("Z-ZUGEORDNET", "2026-11-20", -11900),
+        zahlung("Z-VORHER", "2026-09-30", -1000),
+        zahlung("Z-JUNG", "2026-12-20", -2000),
+        zahlung("Z-PENDING", "2026-11-25", -3000, status="Pending"),
+        zahlung("Z-USD", "2026-11-25", -3000, waehrung="USD"),
+        zahlung("Z-NULL", "2026-11-25", 0),
+    ], zugeordnet)
+    return pfad
+
+
+def test_84_ac1_offene_zahlungen_genau_die_zwei_neueste_zuerst_ohne_iban(tmp_path):
+    s = zuordnung.Speicher(_zahlungen_db(tmp_path))
+    offen = s.offene_zahlungen("2026-10-01", "2026-12-16")
+    assert offen == [
+        {"finom_id": "Z-NEU", "datum": "2026-11-30", "betrag": -490, "gegenpartei": "Beispielbank AG",
+         "zweck": "Kontoführung November"},
+        {"finom_id": "Z-ALT", "datum": "2026-11-28", "betrag": 250000, "gegenpartei": "Beispiel Kunde GmbH",
+         "zweck": "Rechnung 77"}]
+
+
+def test_84_ac1_grenzen_ab_und_bis_gelten_beide_einschliesslich(tmp_path):
+    s = zuordnung.Speicher(_zahlungen_db(tmp_path))
+    assert [z["finom_id"] for z in s.offene_zahlungen("2026-11-30", "2026-11-30")] == ["Z-NEU"]
+    assert s.offene_zahlungen("2026-12-01", "2026-12-31")[0]["finom_id"] == "Z-JUNG"
+    assert s.offene_zahlungen("2026-11-29", "2026-11-29") == []
+
+
+def test_84_ac1_gleiches_datum_sortiert_nach_finom_id(tmp_path):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [zahlung("B", "2026-11-30", -1), zahlung("A", "2026-11-30", -2), zahlung("C", "2026-12-01", -3)])
+    assert [z["finom_id"] for z in zuordnung.Speicher(pfad).offene_zahlungen("2026-01-01", "2026-12-31")] == ["C", "A", "B"]
+
+
+def test_84_ac1_ohne_datei_oder_tabelle_leer_und_lesen_legt_nichts_an(tmp_path):
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    assert zuordnung.lies_offene_zahlungen(pfad, "2026-01-01", "2026-12-31") == []
+    assert not pfad.exists() and not pfad.parent.exists()
+    pfad.parent.mkdir()
+    db = sqlite3.connect(pfad)
+    db.execute("CREATE TABLE andere (x)")
+    db.commit()
+    db.close()
+    assert zuordnung.lies_offene_zahlungen(pfad, "2026-01-01", "2026-12-31") == []
+    db = sqlite3.connect(pfad)
+    tabellen = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    db.close()
+    assert tabellen == {"andere"}  # kein Anlegen von ohne_beleg, zuordnung, transaktion beim Lesen
+
+
+def test_84_ac1_lesen_aendert_die_datei_nicht(tmp_path):
+    pfad = _zahlungen_db(tmp_path)
+    vorher = pfad.read_bytes()
+    zuordnung.lies_offene_zahlungen(pfad, "2026-01-01", "2026-12-31")
+    assert pfad.read_bytes() == vorher
+
+
+def test_84_ac2_kein_beleg_verbirgt_die_zahlung_und_zurueck_holt_sie(tmp_path):
+    pfad = _zahlungen_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    db = sqlite3.connect(pfad)
+    vorher = [db.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall() for t in ("transaktion", "zuordnung")]
+    db.close()
+    assert s.kein_beleg("Z-NEU", "Bankgebühr", "2026-12-23T08:00:00+00:00") is True
+    assert [z["finom_id"] for z in s.offene_zahlungen("2026-10-01", "2026-12-16")] == ["Z-ALT"]
+    db = sqlite3.connect(pfad)
+    assert db.execute("SELECT finom_id, grund, zeitpunkt, programm FROM ohne_beleg").fetchall() == [
+        ("Z-NEU", "Bankgebühr", "2026-12-23T08:00:00+00:00", zuordnung.PROGRAMM)]
+    assert [db.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall() for t in ("transaktion", "zuordnung")] == vorher
+    db.close()
+    assert s.kein_beleg("Z-NEU", "Anderer", "2026-12-23T09:00:00+00:00") is False  # schon eingetragen: nichts geändert
+    assert s.zurueck("Z-NEU") is True and s.zurueck("Z-NEU") is False
+    assert [z["finom_id"] for z in s.offene_zahlungen("2026-10-01", "2026-12-16")] == ["Z-NEU", "Z-ALT"]
+
+
+def test_84_ac2_beschreiben_nur_mit_eigener_tabelle_und_wal_bleibt(tmp_path):
+    pfad = _zahlungen_db(tmp_path)
+    zuordnung.Speicher(pfad).kein_beleg("Z-NEU", "Bankgebühr", "2026-12-23T08:00:00+00:00")
+    db = sqlite3.connect(pfad)
+    assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert "ohne_beleg" in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    db.close()
+
+
+def test_84_config_zuordnung_ab_datum_oder_fehlt(tmp_path):
+    import pytest
+
+    from belege import config
+
+    pfad = tmp_path / "config.toml"
+    pfad.write_text('[archiv]\ntyp = "lokal"\n', encoding="utf-8")
+    assert config.lade(pfad).zuordnung_ab is None  # ohne Eintrag: keine Zahlungen ohne Beleg
+    pfad.write_text('[zuordnung]\nab = "2026-10-01"\n', encoding="utf-8")
+    assert config.lade(pfad).zuordnung_ab == "2026-10-01"
+    pfad.write_text("[zuordnung]\nab = 2026-10-01\n", encoding="utf-8")  # TOML-Datum ohne Anführungszeichen
+    assert config.lade(pfad).zuordnung_ab == "2026-10-01"
+    for falsch in ('"morgen"', '"01.10.2026"', "5"):
+        pfad.write_text(f"[zuordnung]\nab = {falsch}\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="zuordnung.ab"):
+            config.lade(pfad)
+
+
+def test_99_ac6_kein_beleg_schreibt_nicht_wenn_der_lauf_inzwischen_zugeordnet_hat(tmp_path):
+    pfad = _zahlungen_db(tmp_path, zugeordnet=("Z-ZUGEORDNET", "Z-NEU"))  # der Lauf war zwischen Prüfung und Schreiben
+    s = zuordnung.Speicher(pfad)
+    assert s.kein_beleg("Z-NEU", "Bankgebühr", "2026-12-23T08:00:00+00:00") is False
+    db = sqlite3.connect(pfad)
+    assert db.execute("SELECT finom_id FROM ohne_beleg").fetchall() == []
+    db.close()
+    assert s.kein_beleg("Z-ALT", "Bankgebühr", "2026-12-23T08:00:00+00:00") is True  # ohne Zuordnung wie bisher
+
+
+# ==== #108: Zahlungen ohne Beleg eines Quartals =====================================================================
+
+def test_108_ac9_lies_ohne_beleg_nur_das_quartal_mit_grund_und_zeitpunkt(tmp_path):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [
+        zahlung("Z-SEPTEMBER", "2026-09-30", -1000, "Beispielbank AG", "Kontoführung September"),
+        zahlung("Z-SILVESTER", "2026-12-31", -1500, "Beispiel Versicherung AG", "Beitrag 4/2026"),
+        zahlung("Z-OKTOBER", "2026-10-01", 125000, "Beispiel Kunde GmbH", "Erstattung"),
+        zahlung("Z-ZUGEORDNET", "2026-11-20", -11900),
+        zahlung("Z-OHNE-EINTRAG", "2026-11-21", -2000),
+    ], ("Z-ZUGEORDNET",))
+    s = zuordnung.Speicher(pfad)
+    for fid, grund, zeit in (("Z-SEPTEMBER", "Bankgebühr", "2026-10-02T08:00:00+00:00"),
+                             ("Z-SILVESTER", "Versicherung ohne Rechnung", "2027-01-02T08:00:00+00:00"),
+                             ("Z-OKTOBER", "Erstattung ohne Rechnung", "2026-10-05T08:00:00+00:00")):
+        assert s.kein_beleg(fid, grund, zeit)
+    vorher = pfad.read_bytes()
+
+    assert zuordnung.lies_ohne_beleg(pfad, "2026-10-01", "2026-12-31") == [
+        {"finom_id": "Z-OKTOBER", "datum": "2026-10-01", "betrag": 125000, "gegenpartei": "Beispiel Kunde GmbH",
+         "zweck": "Erstattung", "grund": "Erstattung ohne Rechnung", "zeitpunkt": "2026-10-05T08:00:00+00:00"},
+        {"finom_id": "Z-SILVESTER", "datum": "2026-12-31", "betrag": -1500, "gegenpartei": "Beispiel Versicherung AG",
+         "zweck": "Beitrag 4/2026", "grund": "Versicherung ohne Rechnung", "zeitpunkt": "2027-01-02T08:00:00+00:00"}]
+    assert pfad.read_bytes() == vorher
+
+
+def test_108_ac9_lies_ohne_beleg_ohne_datei_oder_tabelle_leer_und_legt_nichts_an(tmp_path):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    assert zuordnung.lies_ohne_beleg(pfad, "2026-10-01", "2026-12-31") == []
+    assert not pfad.exists() and not pfad.parent.exists()
+
+    zahlungen_anlegen(pfad, [zahlung("Z-1", "2026-11-01", -100)])  # nur transaktion, keine Tabelle ohne_beleg
+    tabellen = "SELECT name FROM sqlite_master WHERE type = 'table'"
+    db = sqlite3.connect(pfad)
+    vorher = {z[0] for z in db.execute(tabellen)}
+    db.close()
+    assert "ohne_beleg" not in vorher
+    assert zuordnung.lies_ohne_beleg(pfad, "2026-10-01", "2026-12-31") == []
+    db = sqlite3.connect(pfad)
+    assert {z[0] for z in db.execute(tabellen)} == vorher
+    db.close()
+
+
+# ==== #85: Beleg nachreichen ======================================================================================
+
+def _zeilen(pfad):
+    db = sqlite3.connect(pfad)
+    try:
+        return db.execute("SELECT finom_id, sha256, betrag, regel, zeitpunkt FROM zuordnung ORDER BY 1, 2").fetchall()
+    finally:
+        db.close()
+
+
+def test_85_nachreichen_fuegt_eine_zeile_mit_regel_nachgereicht_ein(tmp_path):
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    assert s.nachreichen("Z1", "S1", 4990, "2026-12-23T08:00:00+00:00") is True
+    assert _zeilen(s.pfad) == [("Z1", "S1", 4990, "nachgereicht", "2026-12-23T08:00:00+00:00")]
+
+
+def test_85_nachreichen_nie_fuer_zugeordnete_oder_kein_beleg_noetig(tmp_path):
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    s.speichere({}, [("Z1", "S1", 1, "name")], "2026-12-01T05:17:00+00:00")
+    s.kein_beleg("Z2", "Bankgebühr", "2026-12-01T05:17:00+00:00")
+    vorher = _zeilen(s.pfad)
+    assert s.nachreichen("Z1", "S9", 1, "2026-12-23T08:00:00+00:00") is False
+    assert s.nachreichen("Z2", "S9", 2, "2026-12-23T08:00:00+00:00") is False
+    assert _zeilen(s.pfad) == vorher
+
+
+def test_85_nachreichen_nie_mit_einer_datei_einer_anderen_zahlung(tmp_path):
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    assert s.nachreichen("Z1", "S1", 1, "2026-12-23T08:00:00+00:00") is True
+    assert s.nachreichen("Z2", "S1", 2, "2026-12-23T08:00:00+00:00") is False
+    assert s.nachreichen("Z1", "S1", 1, "2026-12-23T09:00:00+00:00") is False  # zweites Mal: nichts geändert
+    assert _zeilen(s.pfad) == [("Z1", "S1", 1, "nachgereicht", "2026-12-23T08:00:00+00:00")]
+    assert s.vergeben("S1") is True and s.vergeben("S2") is False
+
+
+# ==== #113: Härtungen „Beleg nachreichen“ (F001: Schritt `ablegen` in derselben Schreib-Transaktion) ==================
+
+def test_113_f001_scheiterndes_ablegen_rollt_die_zeile_zurueck_und_gibt_den_fehler_weiter(tmp_path):
+    # GIVEN eine offene Zahlung und ein Schritt `ablegen`, der scheitert (Archiv nicht erreichbar)
+    # WHEN der Beleg nachgereicht wird
+    # THEN geht der Fehler an den Aufrufer, und in `zuordnung` steht keine Zeile
+    import pytest
+
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    aufrufe = []
+
+    def ablegen():
+        aufrufe.append(_zeilen(s.pfad))  # von außen: die neue Zeile ist noch nicht festgeschrieben
+        raise OSError("Archiv nicht erreichbar")
+
+    with pytest.raises(OSError, match="Archiv nicht erreichbar"):
+        s.nachreichen("Z1", "S1", 4990, "2026-12-23T08:00:00+00:00", ablegen=ablegen)
+    assert aufrufe == [[]]
+    assert _zeilen(s.pfad) == []
+    assert s.nachreichen("Z1", "S1", 4990, "2026-12-23T09:00:00+00:00", ablegen=lambda: None) is True  # danach geht es
+
+
+def test_113_f001_abgewiesene_zuordnung_ruft_ablegen_nicht_auf(tmp_path):
+    # GIVEN Z1 schon zugeordnet, Z2 „Kein Beleg nötig“, Datei S3 gehört schon Z3
+    # WHEN zu diesen Fällen nachgereicht wird
+    # THEN wird nichts zugeordnet und `ablegen` nie aufgerufen; bei Z4 (offen) genau einmal
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    s.speichere({}, [("Z1", "S1", 1, "name")], "2026-12-01T05:17:00+00:00")
+    s.kein_beleg("Z2", "Bankgebühr", "2026-12-01T05:17:00+00:00")
+    assert s.nachreichen("Z3", "S3", 3, "2026-12-01T06:00:00+00:00") is True
+    vorher = _zeilen(s.pfad)
+    aufrufe = []
+    for fid, sha in (("Z1", "S9"), ("Z2", "S9"), ("Z4", "S3")):
+        assert s.nachreichen(fid, sha, 1, "2026-12-23T08:00:00+00:00", ablegen=lambda: aufrufe.append(1)) is False
+    assert aufrufe == [] and _zeilen(s.pfad) == vorher
+    assert s.nachreichen("Z4", "S4", 4, "2026-12-23T08:00:00+00:00", ablegen=lambda: aufrufe.append(1)) is True
+    assert aufrufe == [1]
+
+
+# ==== #145: Sonderfall Fremdwährung (Spec docs/specs/fast/sonderfall-fremdwaehrung.md), alle Daten erfunden ==========
+
+def _usd(sha="U1", brutto="20.00", datum="2026-04-10"):
+    return b(sha, brutto=brutto, datum=datum, aussteller="Example Cloud Inc.", waehrung="USD")
+
+
+def _karte(fid="K1", betrag=-1855, tag="2026-04-10"):
+    return t(fid, betrag=betrag, datum=tag + "T09:00:00+00:00", gegen="EXAMPLE CLOUD")
+
+
+def test_145_ac1_usd_beleg_mit_kartenzahlung_im_kursband():
+    """AC-1: USD 20.00 und −18,55 € am Belegtag an „EXAMPLE CLOUD“: genau ein Paar, 1855 Cent, Regel „name“."""
+    assert ordne_zu([_karte()], [_usd()], set()) == [("K1", "U1", 1855, "name")]
+
+
+def test_145_ac2_ausserhalb_kursband_oder_fenster_kein_paar():
+    """AC-2: außerhalb des Kursbands (0,80–1,05 € je USD) oder mehr als 10 Tage danach: kein Paar."""
+    assert ordne_zu([_karte(betrag=-2500)], [_usd()], set()) == []
+    assert ordne_zu([_karte(betrag=-1600)], [_usd()], set()) == [("K1", "U1", 1600, "name")]  # untere Grenze
+    assert ordne_zu([_karte(betrag=-1599)], [_usd()], set()) == []
+    assert ordne_zu([_karte(betrag=-2100)], [_usd()], set()) == [("K1", "U1", 2100, "name")]  # obere Grenze
+    assert ordne_zu([_karte(betrag=-2101)], [_usd()], set()) == []
+    assert ordne_zu([_karte(tag="2026-04-20")], [_usd()], set()) == [("K1", "U1", 1855, "name")]  # 10 Tage danach
+    assert ordne_zu([_karte(tag="2026-04-21")], [_usd()], set()) == []  # 11 Tage danach
+    assert ordne_zu([_karte(tag="2026-04-03")], [_usd()], set()) == [("K1", "U1", 1855, "name")]  # 7 Tage davor
+    assert ordne_zu([_karte(tag="2026-04-02")], [_usd()], set()) == []  # 8 Tage davor
+
+
+def test_145_ac2_mehrdeutig_im_kursband_kein_paar():
+    """Zwei USD-Belege, deren Band dieselbe Zahlung trifft: kein Paar (nur eindeutige Paare)."""
+    assert ordne_zu([_karte()], [_usd("U1"), _usd("U2", brutto="21.00")], set()) == []
+
+
+def test_145_ac6_eur_und_ohne_waehrung_exakt_und_fremde_waehrung_ohne_kurs_nie():
+    """AC-6: EUR exakt wie vorher; Belege ohne Währung, eine Währung ohne Kursband und Zahlungen in USD nie."""
+    assert ordne_zu([t("T1", betrag=-11800)], [b("B1")], set()) == []  # EUR: kein Band
+    assert ordne_zu([t("T1")], [b("B1", datum="2026-02-09")], set()) == [("T1", "B1", 11900, "name")]  # 60 Tage
+    assert ordne_zu([t("T1")], [b("B1", waehrung=None)], set()) == []  # ohne Währung: wie vorher kein Paar
+    assert ordne_zu([t("T1")], [b("B1", waehrung="GBP")], set()) == []
+    assert ordne_zu([t("T1", betrag=-2000, waehrung="USD")], [_usd()], set()) == []
+
+
+def test_145_lies_euro_summiert_je_beleg_auch_nachgereicht_und_mehrere_zeilen(tmp_path):
+    """lies_euro: SHA-256 -> Summe von zuordnung.betrag in Cent, auch Regel „nachgereicht“ und mehrere Zeilen je Beleg."""
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    s.speichere({}, [("Z1", "S1", 1855, "name"), ("Z2", "S2", 1000, "name"), ("Z3", "S2", 500, "name")],
+                "2026-12-01T05:17:00+00:00")
+    assert s.nachreichen("Z4", "S3", 4990, "2026-12-23T08:00:00+00:00")
+    assert zuordnung.lies_euro(s.pfad) == {"S1": 1855, "S2": 1500, "S3": 4990}
+
+
+def test_145_lies_euro_ohne_datei_oder_tabelle_leer_und_legt_nichts_an(tmp_path):
+    pfad = tmp_path / "bewegungen.sqlite"
+    assert zuordnung.lies_euro(pfad) == {} and not pfad.exists()
+    sqlite3.connect(pfad).close()
+    assert zuordnung.lies_euro(pfad) == {}
+    db = sqlite3.connect(pfad)
+    assert db.execute("SELECT count(*) FROM sqlite_master").fetchone() == (0,)
+    db.close()
+
+
+# ==== #140: Sammelzahlung und Teilzahlung ==========================================================================
+
+def _sammel(transaktionen, belege, vergeben=frozenset()):
+    return sorted(zuordnung.ordne_sammel_zu(transaktionen, belege, set(vergeben)))
+
+
+def _teil(transaktionen, belege, vergeben=frozenset(), teile=None):
+    return sorted(zuordnung.ordne_teil_zu(transaktionen, belege, set(vergeben), dict(teile or {})))
+
+
+def _zwei_rechnungen():
+    return [b("B1", brutto="30.00", nummer="R-1001", datum="2026-04-01"),
+            b("B2", brutto="20.00", nummer="R-1002", datum="2026-04-02")]
+
+
+def test_140_ac1_sammelzahlung_ueber_nummern():
+    # GIVEN R-1001 (30,00 €) und R-1002 (20,00 €) desselben Ausstellers, eine Zahlung -50,00 € mit beiden Nummern
+    # WHEN ordne_sammel_zu läuft
+    # THEN genau zwei Zeilen mit Regel sammel-nummer und Beträgen 3000 und 2000
+    zahlung = t("T1", betrag=-5000, gegen="Zahlungsdienst Nord", zweck="Rechnungen R-1001 und R-1002")
+    assert _sammel([zahlung], _zwei_rechnungen()) == [("T1", "B1", 3000, "sammel-nummer"),
+                                                      ("T1", "B2", 2000, "sammel-nummer")]
+
+
+def test_140_ac1_sammelzahlung_mit_nummern_und_namen_bleibt_sammel_nummer():
+    zahlung = t("T1", betrag=-5000, zweck="R-1001 R-1002")  # Gegenpartei nennt zusätzlich den Aussteller
+    assert _sammel([zahlung], _zwei_rechnungen()) == [("T1", "B1", 3000, "sammel-nummer"),
+                                                      ("T1", "B2", 2000, "sammel-nummer")]
+
+
+def test_140_ac2_sammelzahlung_ueber_namen():
+    # GIVEN dieselben Rechnungen, Zahlung -50,00 € ohne Nummer, aber mit dem Namen des Ausstellers
+    # WHEN ordne_sammel_zu läuft
+    # THEN zwei Zeilen mit Regel sammel-name
+    zahlung = t("T1", betrag=-5000, zweck="Sammelüberweisung April")
+    assert _sammel([zahlung], _zwei_rechnungen()) == [("T1", "B1", 3000, "sammel-name"), ("T1", "B2", 2000, "sammel-name")]
+
+
+def test_140_ac2_name_im_zweck_genuegt():
+    zahlung = t("T1", betrag=-5000, gegen="Zahlungsdienst Nord", zweck="Beispiel April")
+    assert _sammel([zahlung], _zwei_rechnungen()) == [("T1", "B1", 3000, "sammel-name"), ("T1", "B2", 2000, "sammel-name")]
+
+
+def _drei_rechnungen():
+    return [b("B1", brutto="30.00", nummer="R-1001", datum="2026-04-01"),
+            b("B2", brutto="20.00", nummer="R-1002", datum="2026-04-02"),
+            b("B3", brutto="20.00", nummer="R-1003", datum="2026-04-03")]
+
+
+def test_140_ac3_zwei_kombinationen_nur_mit_namen_bleibt_offen():
+    # GIVEN Rechnungen 30 €, 20 €, 20 € desselben Ausstellers, Zahlung -50 € nur mit Namen
+    # WHEN ordne_sammel_zu läuft
+    # THEN keine Zeile (zwei Kombinationen)
+    assert _sammel([t("T1", betrag=-5000, zweck="Sammelüberweisung")], _drei_rechnungen()) == []
+
+
+def test_140_ac3_nummern_entscheiden_zwischen_kombinationen():
+    # GIVEN dieselben drei Rechnungen, der Zweck nennt R-1001 (30 €) und R-1002 (20 €)
+    # WHEN ordne_sammel_zu läuft
+    # THEN genau diese Kombination mit Regel sammel-nummer
+    zahlung = t("T1", betrag=-5000, zweck="R-1001 R-1002")
+    assert _sammel([zahlung], _drei_rechnungen()) == [("T1", "B1", 3000, "sammel-nummer"),
+                                                      ("T1", "B2", 2000, "sammel-nummer")]
+    ohne_namen = t("T1", betrag=-5000, gegen="Zahlungsdienst Nord", zweck="R-1001 R-1002")
+    assert _sammel([ohne_namen], _drei_rechnungen()) == [("T1", "B1", 3000, "sammel-nummer"),
+                                                         ("T1", "B2", 2000, "sammel-nummer")]
+
+
+def test_140_ac4_zwei_aussteller_ergeben_keine_sammelzahlung():
+    # GIVEN die Summe geht nur über Rechnungen zweier verschiedener Aussteller auf
+    # WHEN ordne_sammel_zu läuft
+    # THEN keine Zeile
+    belege = [b("B1", brutto="30.00", nummer="R-1001", datum="2026-04-01"),
+              b("B2", brutto="20.00", nummer="R-1002", datum="2026-04-02", aussteller="Muster Druck GmbH")]
+    assert _sammel([t("T1", betrag=-5000, zweck="R-1001 R-1002")], belege) == []
+    assert _sammel([t("T1", betrag=-5000, gegen="Beispiel Software und Muster Druck")], belege) == []
+
+
+def test_140_ac4_beleg_ausserhalb_des_fensters():
+    # GIVEN ein Beleg der Kombination liegt außerhalb des Fensters (8 Tage nach bzw. 61 Tage vor dem Zahltag)
+    # WHEN ordne_sammel_zu läuft
+    # THEN keine Zeile; an den Grenzen (7 bzw. 60 Tage) dagegen schon
+    zahlung = t("T1", betrag=-5000, zweck="R-1001 R-1002")
+    for datum in ("2026-04-18", "2026-02-08"):
+        belege = [b("B1", brutto="30.00", nummer="R-1001", datum="2026-04-01"),
+                  b("B2", brutto="20.00", nummer="R-1002", datum=datum)]
+        assert _sammel([zahlung], belege) == []
+    for datum in ("2026-04-17", "2026-02-09"):
+        belege = [b("B1", brutto="30.00", nummer="R-1001", datum="2026-04-01"),
+                  b("B2", brutto="20.00", nummer="R-1002", datum=datum)]
+        assert len(_sammel([zahlung], belege)) == 2
+
+
+def test_140_ac4_beleg_ist_eins_zu_eins_kandidat_einer_anderen_offenen_zahlung():
+    # GIVEN R-1002 (20 €) ist nach _regel Kandidat einer anderen offenen Zahlung -20 €
+    # WHEN ordne_sammel_zu läuft
+    # THEN keine Zeile (der Fall gehört der 1:1-Regel)
+    andere = t("T2", betrag=-2000, datum="2026-04-12T09:00:00+00:00")
+    assert _sammel([t("T1", betrag=-5000, zweck="R-1001 R-1002"), andere], _zwei_rechnungen()) == []
+
+
+def test_140_ac4_schon_vergebener_beleg_oder_zahlung():
+    # GIVEN ein Beleg der Kombination (oder die Zahlung) ist schon vergeben
+    # WHEN ordne_sammel_zu läuft
+    # THEN keine Zeile
+    zahlung = t("T1", betrag=-5000, zweck="R-1001 R-1002")
+    assert _sammel([zahlung], _zwei_rechnungen(), {"B2"}) == []
+    assert _sammel([zahlung], _zwei_rechnungen(), {"T1"}) == []
+
+
+def test_140_ac4_voraussetzungen_wie_bei_der_eins_zu_eins_regel():
+    zahlung = t("T1", betrag=-5000, zweck="R-1001 R-1002")
+    for anders in (dict(art="gutschrift"), dict(waehrung="USD"), dict(datum=None), dict(aussteller="")):
+        belege = [b("B1", brutto="30.00", nummer="R-1001", datum="2026-04-01"),
+                  b("B2", **{"brutto": "20.00", "nummer": "R-1002", "datum": "2026-04-02", **anders})]
+        assert _sammel([zahlung], belege) == [], anders
+    assert _sammel([t("T1", betrag=-5000, zweck="R-1001 R-1002", status="ToPay")], _zwei_rechnungen()) == []
+    assert _sammel([t("T1", betrag=-5000, zweck="R-1001 R-1002", waehrung="USD")], _zwei_rechnungen()) == []
+
+
+def test_140_f001_aussteller_ohne_wortzeichen_ist_nicht_frei():
+    # GIVEN R-1001 (30,00 €) von Aussteller „&&“ und R-1002 (20,00 €) von Aussteller „--“, beide normiert leer
+    # WHEN ordne_sammel_zu läuft für eine Zahlung -50,00 €, die beide Nummern nennt
+    # THEN keine Zeile (wie Belege ohne Aussteller)
+    belege = [b("B1", brutto="30.00", nummer="R-1001", datum="2026-04-01", aussteller="&&"),
+              b("B2", brutto="20.00", nummer="R-1002", datum="2026-04-02", aussteller="--")]
+    assert _sammel([t("T1", betrag=-5000, gegen="Zahlungsdienst Nord", zweck="Rechnungen R-1001 und R-1002")], belege) == []
+
+
+def test_140_ac5_gemeinsamer_beleg_zweier_zahlungen_beide_offen_reihenfolge_egal():
+    # GIVEN T1 (-50 €) geht nur mit B1 + B2, T2 (-35 €) nur mit B2 + B3 auf; T3 (-21 €) hat eine eigene Lösung
+    # WHEN ordne_sammel_zu läuft, auch mit umgedrehter Reihenfolge der Eingaben
+    # THEN bleiben T1 und T2 offen, T3 wird zugeordnet, und das Ergebnis ist in beiden Reihenfolgen gleich
+    zahlungen = [t("T1", betrag=-5000, zweck="Sammelüberweisung"),
+                 t("T2", betrag=-3500, datum="2026-04-12T09:00:00+00:00", zweck="Sammelüberweisung"),
+                 t("T3", betrag=-2100, gegen="Muster Druck GmbH", zweck="Sammelüberweisung")]
+    belege = [b("B1", brutto="30.00", datum="2026-04-01"), b("B2", brutto="20.00", datum="2026-04-02"),
+              b("B3", brutto="15.00", datum="2026-04-03"),
+              b("B4", brutto="12.00", datum="2026-04-01", aussteller="Muster Druck GmbH"),
+              b("B5", brutto="9.00", datum="2026-04-02", aussteller="Muster Druck GmbH")]
+    vorwaerts = zuordnung.ordne_sammel_zu(zahlungen, belege, set())
+    assert sorted(vorwaerts) == [("T3", "B4", 1200, "sammel-name"), ("T3", "B5", 900, "sammel-name")]
+    assert zuordnung.ordne_sammel_zu(zahlungen[::-1], belege[::-1], set()) == vorwaerts
+    assert _sammel(zahlungen[:2], belege[:3]) == [] and _sammel(zahlungen[1::-1], belege[2::-1]) == []
+
+
+def _gruppe(anzahl: int):
+    """Belege eines Ausstellers mit 1, 2, 4, … €: jede Summe hat genau eine Kombination."""
+    return [b(f"B{i:02d}", brutto=f"{2 ** i}.00", datum="2026-04-01") for i in range(anzahl)]
+
+
+def test_140_ac6_mehr_als_zwoelf_kandidaten_bleibt_offen_und_schnell():
+    # GIVEN eine Gruppe mit 13 Kandidaten eines Ausstellers und eine Zahlung -3,00 € (eindeutig 1 € + 2 €)
+    # WHEN ordne_sammel_zu läuft
+    # THEN bleibt die Zahlung offen, und der Aufruf endet in unter 1 Sekunde; mit 12 Kandidaten wird zugeordnet
+    import time
+
+    zahlung = t("T1", betrag=-300, zweck="Sammelüberweisung")
+    assert _sammel([zahlung], _gruppe(12)) == [("T1", "B00", 100, "sammel-name"), ("T1", "B01", 200, "sammel-name")]
+    start = time.perf_counter()
+    ergebnis = zuordnung.ordne_sammel_zu([zahlung], _gruppe(13), set())
+    dauer = time.perf_counter() - start
+    assert ergebnis == []
+    assert dauer < 1.0
+
+
+def test_140_ac6_hoechstens_sechs_belege_je_sammelzahlung():
+    zahlung6 = t("T1", betrag=-(2 ** 6 - 1) * 100, zweck="Sammelüberweisung")  # 1 + 2 + … + 32: sechs Belege
+    assert len(_sammel([zahlung6], _gruppe(8))) == 6
+    zahlung7 = t("T1", betrag=-(2 ** 7 - 1) * 100, zweck="Sammelüberweisung")  # sieben Belege: zu viele
+    assert _sammel([zahlung7], _gruppe(8)) == []
+
+
+def test_140_ac7_zwei_raten_auf_eine_rechnung():
+    # GIVEN R-1001 (30,00 €) und zwei Zahlungen -10,00 € und -20,00 € mit „R-1001“ im Zweck
+    # WHEN ordne_teil_zu läuft
+    # THEN beide mit Regel teil und Beträgen 1000 und 2000
+    zahlungen = [t("T1", betrag=-1000, zweck="Rate 1 R-1001"),
+                 t("T2", betrag=-2000, datum="2026-04-20T09:00:00+00:00", zweck="Rate 2 R-1001")]
+    belege = [b("B1", brutto="30.00", nummer="R-1001")]
+    assert _teil(zahlungen, belege) == [("T1", "B1", 1000, "teil"), ("T2", "B1", 2000, "teil")]
+
+
+def test_140_ac7_teilbetraege_und_spaeterer_lauf_ueber_den_speicher(tmp_path):
+    # GIVEN die beiden Raten sind gespeichert (Teile schon 3000)
+    # WHEN ein späterer Lauf eine Zahlung -5,00 € auf R-1001 sieht
+    # THEN wird sie nicht zugeordnet; teilbetraege zählt nur Belege, deren Zeilen alle Regel teil tragen
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    belege = [b("B1", brutto="30.00", nummer="R-1001")]
+    raten = [t("T1", betrag=-1000, zweck="Rate 1 R-1001"),
+             t("T2", betrag=-2000, datum="2026-04-20T09:00:00+00:00", zweck="Rate 2 R-1001")]
+    s.speichere({}, zuordnung.ordne_teil_zu(raten, belege, set(), s.teilbetraege()), "2026-04-21T05:17:00+00:00")
+    s.speichere({}, [("T7", "B7", 500, "teil"), ("T8", "B7", 700, "name"), ("T9", "B9", 4200, "sammel-name")],
+                "2026-04-21T05:17:00+00:00")
+    assert s.teilbetraege() == {"B1": 3000}
+    _, paare, _ = s.lese()
+    vergeben = {x for p in paare for x in p}
+    weitere = t("T3", betrag=-500, datum="2026-04-25T09:00:00+00:00", zweck="Rate 3 R-1001")
+    assert zuordnung.ordne_teil_zu(raten + [weitere], belege, vergeben, s.teilbetraege()) == []
+
+
+def test_140_ac7_teilbetraege_leer_ohne_zeilen(tmp_path):
+    assert zuordnung.Speicher(tmp_path / "bewegungen.sqlite").teilbetraege() == {}
+
+
+def test_140_ac8_spaetere_rate_bis_zum_brutto():
+    # GIVEN R-1001 (30,00 €) mit gespeicherter Teilzahlung 1000
+    # WHEN ein späterer Lauf eine Zahlung -20,00 € mit „R-1001“ sieht
+    # THEN wird sie zugeordnet; bei -25,00 € (Summe über Brutto) nicht
+    belege = [b("B1", brutto="30.00", nummer="R-1001")]
+    vorher = {"T1", "B1"}
+    zwanzig = t("T2", betrag=-2000, datum="2026-04-20T09:00:00+00:00", zweck="Rest R-1001")
+    assert _teil([zwanzig], belege, vorher, {"B1": 1000}) == [("T2", "B1", 2000, "teil")]
+    fuenfundzwanzig = t("T2", betrag=-2500, datum="2026-04-20T09:00:00+00:00", zweck="Rest R-1001")
+    assert _teil([fuenfundzwanzig], belege, vorher, {"B1": 1000}) == []
+
+
+def test_140_ac8_neue_raten_zusammen_ueber_brutto_keine():
+    belege = [b("B1", brutto="30.00", nummer="R-1001")]
+    zahlungen = [t("T2", betrag=-1500, datum="2026-04-20T09:00:00+00:00", zweck="Rate R-1001"),
+                 t("T3", betrag=-1000, datum="2026-04-21T09:00:00+00:00", zweck="Rate R-1001")]
+    assert _teil(zahlungen, belege, {"T1", "B1"}, {"B1": 1000}) == []  # 1000 + 1500 + 1000 > 3000
+    assert _teil(zahlungen, belege, {"T1", "B1"}, {"B1": 500}) == [("T2", "B1", 1500, "teil"),
+                                                                    ("T3", "B1", 1000, "teil")]  # genau 3000
+
+
+def test_140_ac9_keine_teilzahlung_ohne_eindeutige_nummer_oder_bei_zu_hohem_betrag():
+    # GIVEN ein Zweck mit zwei Belegnummern oder keiner, eine Nummer eines 1:1 oder per Sammelzahlung vergebenen
+    #       Belegs, oder ein Betrag gleich oder größer als das Brutto
+    # WHEN ordne_teil_zu läuft
+    # THEN keine Zeile
+    belege = [b("B1", brutto="30.00", nummer="R-1001"), b("B2", brutto="50.00", nummer="R-1002")]
+    assert _teil([t("T1", betrag=-1000, zweck="R-1001 R-1002")], belege) == []
+    assert _teil([t("T1", betrag=-1000, zweck="Rate April")], belege) == []
+    assert _teil([t("T1", betrag=-1000, zweck="Rate R-1001")], belege, {"B1"}) == []  # 1:1 vergeben
+    assert _teil([t("T1", betrag=-1000, zweck="Rate R-1001")], belege, {"B1", "B2"}, {"B2": 1000}) == []  # Sammel
+    assert _teil([t("T1", betrag=-3000, zweck="Rate R-1001")], belege) == []
+    assert _teil([t("T1", betrag=-3500, zweck="Rate R-1001")], belege) == []
+    assert _teil([t("T1", betrag=-1000, zweck="Rate R-1001")], belege) == [("T1", "B1", 1000, "teil")]  # Gegenprobe
+
+
+def test_140_ac9_vergebene_zahlung_und_nummer_ausserhalb_des_fensters():
+    belege = [b("B1", brutto="30.00", nummer="R-1001")]
+    assert _teil([t("T1", betrag=-1000, zweck="Rate R-1001")], belege, {"T1"}) == []
+    spaet = t("T1", betrag=-1000, datum="2026-06-03T09:00:00+00:00", zweck="Rate R-1001")  # 61 Tage danach
+    assert _teil([spaet], belege) == []
+

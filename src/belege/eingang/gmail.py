@@ -1,0 +1,271 @@
+"""Belege aus Gmail holen.
+
+Liest nur (Scope gmail.readonly): Mails werden weder verändert noch gelabelt.
+Welche Mails Belege enthalten, bestimmt die Gmail-Suche in config.toml. Doppelte
+Läufe sind unschädlich, weil das Archiv jedes Dokument über den Hash nur einmal
+aufnimmt.
+"""
+
+from __future__ import annotations
+
+import base64
+from collections.abc import Collection, Iterator
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from .. import erkennung
+from ..archiv import Archiv, meta_schluessel
+from ..formate import mime_typ
+from .kern import nimm_auf, sha256, soll_aufnehmen
+
+SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+
+# Gmail begrenzt die Abfragen pro Minute. Die Google-Bibliothek wartet zwischen den
+# Versuchen immer länger; acht Versuche überbrücken das Minutenfenster.
+VERSUCHE = 8
+
+
+def verbinde(credentials: Path, token: Path, browser: bool = True):
+    """Meldet sich bei Gmail an. Beim ersten Mal öffnet sich die Google-Anmeldung."""
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from google_auth_oauthlib.flow import InstalledAppFlow
+    from googleapiclient.discovery import build
+
+    creds = None
+    if token.exists():
+        creds = Credentials.from_authorized_user_file(str(token), SCOPES)
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            if not credentials.exists():
+                raise FileNotFoundError(
+                    f"{credentials} fehlt – OAuth-Client anlegen, siehe docs/einrichtung.md"
+                )
+            flow = InstalledAppFlow.from_client_secrets_file(str(credentials), SCOPES)
+            creds = flow.run_local_server(port=0, open_browser=browser)
+        token.write_text(creds.to_json(), encoding="utf-8")
+        token.chmod(0o600)
+    return build("gmail", "v1", credentials=creds, cache_discovery=False)
+
+
+@dataclass
+class Anhang:
+    teil_id: str
+    dateiname: str
+    mime: str
+    attachment_id: str | None
+    daten_b64: str | None
+
+
+@dataclass
+class Fund:
+    """Ein Anhang mit Inhalt, bevor über ihn entschieden ist."""
+
+    mail_id: str
+    teil_id: str
+    dateiname: str
+    daten: bytes
+    empfangen: str
+    info: dict
+    massenmail: bool
+    text: str = ""
+
+
+@dataclass
+class Bericht:
+    mails: int = 0
+    neu: list = field(default_factory=list)  # Eintrag
+    doppelt: list = field(default_factory=list)  # Eintrag, im Probelauf Fund
+    uebersprungen: list = field(default_factory=list)  # (Betreff, Dateiname, Grund)
+    vorgesehen: list = field(default_factory=list)  # nur Probelauf: Fund
+    unklar: list = field(default_factory=list)  # (Fund, Grund): nicht archiviert, bitte ansehen
+    ohne_anhang: list = field(default_factory=list)  # (Datum, Von, Betreff)
+    kein_beleg: set = field(default_factory=set)  # Prüfsummen, nach den Regeln ausgelassen
+
+
+def _anhaenge(teil: dict) -> Iterator[Anhang]:
+    """Geht rekursiv durch alle MIME-Teile, auch weitergeleitete Mails."""
+    dateiname = teil.get("filename") or ""
+    body = teil.get("body", {})
+    if dateiname and (body.get("attachmentId") or body.get("data")):
+        yield Anhang(
+            teil_id=teil.get("partId", ""),
+            dateiname=dateiname,
+            mime=teil.get("mimeType", ""),
+            attachment_id=body.get("attachmentId"),
+            daten_b64=body.get("data"),
+        )
+    for unterteil in teil.get("parts", []) or []:
+        yield from _anhaenge(unterteil)
+
+
+def _kopf(nachricht: dict, name: str) -> str | None:
+    for h in nachricht.get("payload", {}).get("headers", []):
+        if h.get("name", "").lower() == name.lower():
+            return h.get("value")
+    return None
+
+
+def _b64(daten: str) -> bytes:
+    return base64.urlsafe_b64decode(daten + "=" * (-len(daten) % 4))
+
+
+def _nachrichten_ids(service, suche: str) -> Iterator[str]:
+    seite = None
+    while True:
+        anfrage = service.users().messages().list(userId="me", q=suche, pageToken=seite)
+        antwort = anfrage.execute(num_retries=VERSUCHE)
+        for m in antwort.get("messages", []) or []:
+            yield m["id"]
+        seite = antwort.get("nextPageToken")
+        if not seite:
+            return
+
+
+def suche_mit_zeitraum(suche: str, seit: date | None) -> str:
+    return f"{suche} after:{seit:%Y/%m/%d}" if seit else suche
+
+
+def _lade(service, mid: str, anhang: Anhang) -> bytes:
+    if anhang.daten_b64 is not None:
+        return _b64(anhang.daten_b64)
+    anfrage = service.users().messages().attachments().get(userId="me", messageId=mid, id=anhang.attachment_id)
+    return _b64(anfrage.execute(num_retries=VERSUCHE)["data"])
+
+
+def _funde(service, mid: str) -> tuple[str, dict, list[Fund]]:
+    """Alle Anhänge einer Mail samt Eingangszeit und Kopfdaten."""
+    nachricht = service.users().messages().get(userId="me", id=mid, format="full").execute(num_retries=VERSUCHE)
+    eingang_ms = int(nachricht.get("internalDate", "0"))
+    empfangen = datetime.fromtimestamp(eingang_ms / 1000, tz=timezone.utc).isoformat(timespec="seconds")
+    info = {
+        "von": _kopf(nachricht, "From"),
+        "betreff": _kopf(nachricht, "Subject"),
+        "datum": _kopf(nachricht, "Date"),
+        "message_id": _kopf(nachricht, "Message-ID"),
+    }
+    massenmail = _kopf(nachricht, "List-Unsubscribe") is not None
+    return empfangen, info, [
+        Fund(mid, a.teil_id, a.dateiname, _lade(service, mid, a), empfangen, info, massenmail)
+        for a in _anhaenge(nachricht.get("payload", {}))
+    ]
+
+
+def hole(service, mail_id: str, pruefsumme: str) -> Fund | None:
+    """Lädt einen vorgemerkten Anhang erneut; None, wenn es ihn im Postfach nicht mehr gibt."""
+    from googleapiclient.errors import HttpError
+
+    try:
+        funde = _funde(service, mail_id)[2]
+    except HttpError as ex:
+        if ex.status_code == 404:
+            return None
+        raise
+    return next((f for f in funde if sha256(f.daten) == pruefsumme), None)
+
+
+def importiere(
+    service,
+    archiv: Archiv,
+    *,
+    suche: str,
+    seit: date | None,
+    endungen: list[str],
+    min_bildgroesse_kb: int,
+    index_pfad: Path | None,
+    trocken: bool = False,
+    regeln: erkennung.Regeln | None = None,
+    bestand: erkennung.Bekannt | None = None,
+    weglassen: Collection[str] = (),
+) -> Bericht:
+    """Ohne `regeln` kommt jeder Anhang mit passender Endung ins Archiv, außer seine
+    Prüfsumme steht in `weglassen`."""
+    bericht = Bericht()
+    kandidaten: list[Fund] = []
+    for mid in _nachrichten_ids(service, suche_mit_zeitraum(suche, seit)):
+        empfangen, info, funde = _funde(service, mid)
+        bericht.mails += 1
+        gefunden = False
+        for fund in funde:
+            ok, grund = soll_aufnehmen(fund.dateiname, fund.daten, endungen, min_bildgroesse_kb)
+            if ok:
+                gefunden = True
+                kandidaten.append(fund)
+            else:
+                bericht.uebersprungen.append((info["betreff"], fund.dateiname, grund))
+        if not gefunden:
+            bericht.ohne_anhang.append((empfangen[:10], info["von"], info["betreff"]))
+
+    if regeln is not None:
+        kandidaten = _belege(kandidaten, archiv, regeln, bestand or erkennung.Bekannt(), bericht, weglassen)
+    for fund in kandidaten:
+        if sha256(fund.daten) not in weglassen:
+            nimm_fund(archiv, fund, bericht, index_pfad, trocken)
+    return bericht
+
+
+def _belege(funde: list[Fund], archiv: Archiv, regeln, bekannt, bericht: Bericht, weglassen) -> list[Fund]:
+    """Wendet die Erkennungsregeln an. Erst alle Texte lesen: Zahlungsbestätigungen und
+    Fahrscheine lassen sich nur beurteilen, wenn die zugehörige Rechnung bekannt ist."""
+    for fund in funde:
+        if mime_typ(fund.daten, fund.dateiname) == "application/pdf":
+            fund.text = erkennung.pdf_text(fund.daten)
+            erkennung.merke(bekannt, fund.text, regeln)
+    aufnehmen, vorgelegt = [], set()
+    for fund in funde:
+        h = sha256(fund.daten)
+        if h in weglassen:
+            continue
+        if archiv.existiert(meta_schluessel(h)):
+            aufnehmen.append(fund)  # zählt als „schon vorhanden“
+            continue
+        urteil = erkennung.beurteile(fund.dateiname, fund.daten, fund.text, regeln, bekannt, massenmail=fund.massenmail)
+        if urteil.art == erkennung.BELEG:
+            aufnehmen.append(fund)
+        elif urteil.art == erkennung.KEIN_BELEG:
+            bericht.kein_beleg.add(h)
+            bericht.uebersprungen.append((fund.info["betreff"], fund.dateiname, urteil.grund))
+        elif h not in vorgelegt:
+            vorgelegt.add(h)
+            bericht.unklar.append((fund, urteil.grund))
+    return aufnehmen
+
+
+def nimm_fund(
+    archiv: Archiv, fund: Fund, bericht: Bericht, index_pfad: Path | None, trocken: bool = False
+) -> None:
+    if trocken:
+        if archiv.existiert(meta_schluessel(sha256(fund.daten))):
+            bericht.doppelt.append(fund)
+            return
+        bericht.vorgesehen.append(fund)
+        return
+    erg = nimm_auf(
+        archiv,
+        fund.daten,
+        dateiname=fund.dateiname,
+        quelle="gmail",
+        quell_id=f"{fund.mail_id}/{fund.teil_id}",
+        quell_info=fund.info,
+        empfangen_am=fund.empfangen,
+        index_pfad=index_pfad,
+    )
+    (bericht.neu if erg.neu else bericht.doppelt).append(erg.eintrag)
+
+
+def startdatum(zustand: dict, ueberlappung_tage: int = 3) -> date | None:
+    """Ab wann gesucht wird: letzter Lauf minus Überlappung. Erster Lauf: alles."""
+    letzter = zustand.get("gmail_letzter_lauf")
+    if not letzter:
+        return None
+    return date.fromisoformat(letzter[:10]) - timedelta(days=ueberlappung_tage)
+
+
+def schliesst_an(zustand: dict, seit: date | None) -> bool:
+    """Ob ein Lauf ab `seit` lückenlos an den letzten anschließt und als neuer Stand gelten darf.
+    Beim allerersten Lauf bestimmt `seit` bewusst den Anfang."""
+    bisher = startdatum(zustand)
+    return seit is None or bisher is None or seit <= bisher

@@ -1,0 +1,195 @@
+"""Entscheidet nach festen Regeln, ob ein Anhang ein Beleg ist.
+
+Drei Ausgänge: BELEG (aufnehmen), KEIN_BELEG (auslassen, mit Grund) und UNKLAR
+(nicht aufnehmen, aber zur Durchsicht vorlegen). Im Zweifel UNKLAR: Ein übersehener
+Beleg fehlt der Buchhaltung, ein zu viel archivierter lässt sich nicht mehr löschen.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .formate import mime_typ
+
+BELEG, KEIN_BELEG, UNKLAR = "beleg", "kein beleg", "unklar"
+
+# Ab so vielen Zeichen gilt ein PDF als lesbar bzw. ein Text als eindeutig genug zum Vergleich.
+MIN_TEXT = 50
+MIN_VERGLEICH = 80
+MAX_SEITEN = 5
+
+_WAEHRUNG = r"(?:€|EUR|Euro|\$|USD|CHF|£|GBP|DKK|SEK|kr)"
+_ZAHL = r"\d{1,3}(?:[.,  ]?\d{3})*[.,]\d{2}"
+BETRAG = re.compile(rf"{_WAEHRUNG}\s?-?{_ZAHL}(?!\d)|(?<![\d.,]){_ZAHL}\s?{_WAEHRUNG}(?!\w)", re.I)
+# Tabellen nennen die Währung oft nur im Spaltenkopf: „TOTAL (EUR) … 12.34“
+SPALTENKOPF = re.compile(rf"\({_WAEHRUNG}\).*?(?<![\d.,]){_ZAHL}(?![\d.,])", re.I | re.S)
+
+# Wörter, die einen Beleg benennen; deutsch, englisch, französisch.
+BELEGWORT = re.compile(
+    r"\b(?:\w*rechnung(?:s?-?(?:nummer|nr|datum))?|re\.?-?nr|gutschrift|quittung|\w*beleg(?:-?(?:nummer|nr|datum))?"
+    r"|geldzuwendungen|invoice|receipt|credit note|facture|reçu|lade-id)\b",
+    re.I,
+)
+# Schriftstücke, die Rechnungen nur erwähnen. Entscheidend ist der Anfang des Textes.
+KEIN_BELEG_TITEL = re.compile(
+    r"geschäftsbedingungen|nutzungsbedingungen|terms (?:of use|and conditions)|leitfaden|fehlende belege", re.I
+)
+# Keine Belege, aber womöglich aufzubewahren: entscheidet der Mensch.
+UNTERLAGE_TITEL = re.compile(
+    r"kontoauszug|balance statement|credit agreement|jahresabschluss|vollständigkeitserklärung"
+    r"|gesellschafterbeschluss",
+    re.I,
+)
+TITEL_LAENGE = 600
+NUMMER_WORT = re.compile(r"Rechnungsnummer|Invoice (?:number|no)\b", re.I)
+STORNO = re.compile(r"\bstorn\w+", re.I)
+
+# So benennen Outlook (image001.png) und Rundmail-Programme (32 Hexziffern) eingebettete Bilder.
+SIGNATURBILD = re.compile(r"^(?:image\d{3}(?:\[\d+\])?|[0-9a-f]{32})\.(?:png|jpe?g|gif)$", re.I)
+
+FAHRSCHEIN_NAME = re.compile(r"^Ticket_(\d{6,})", re.I)
+ZAHLUNGSBESTAETIGUNG = re.compile(
+    r"Receipt number\b.*\bDate paid\b|\bZahlungsbeleg\b.*\bBezahlt am\b", re.I | re.S
+)
+RECHNUNGSNUMMER = re.compile(
+    r"(?:Invoice number|Rechnungsnummer):?[ \t]*\n?[ \t]*([A-Z0-9]+(?:[- \xa0]\d{3,})?)", re.I
+)
+EMPFAENGER = re.compile(r"(?:Bill to|Invoice to|Rechnungsempfänger|Rechnung an)\s*:?\s*(.{3,120})", re.I | re.S)
+
+
+@dataclass
+class Urteil:
+    art: str
+    grund: str
+
+
+@dataclass
+class Regeln:
+    empfaenger: list[str] = field(default_factory=list)
+    private_karten: list[str] = field(default_factory=list)
+    karten_ausnahmen: list[str] = field(default_factory=list)  # Firmenbeleg trotz privater Karte
+
+
+@dataclass
+class Bekannt:
+    """Was schon anderswo liegt (DATEV) oder im selben Lauf gefunden wurde."""
+
+    hashes: set[str] = field(default_factory=set)
+    texte: set[str] = field(default_factory=set)
+    rechnungen: set[str] = field(default_factory=set)
+    kaufbelege: dict[str, bool] = field(default_factory=dict)  # Auftragsnummer → privat bezahlt
+
+
+def normiert(text: str) -> str:
+    return re.sub(r"[\W_]", "", text).upper()
+
+
+def pdf_text(daten: bytes) -> str:
+    """Text der ersten Seiten; leer, wenn das PDF ein Scan oder nicht lesbar ist."""
+    from pypdf import PdfReader
+
+    try:
+        seiten = PdfReader(io.BytesIO(daten)).pages[:MAX_SEITEN]
+        return "\n".join(s.extract_text() or "" for s in seiten)
+    except Exception:  # pypdf wirft bei beschädigten Dateien sehr verschiedene Fehler
+        return ""
+
+
+def privat_bezahlt(text: str, regeln: Regeln) -> bool:
+    """Kartennummern stehen verkürzt im Beleg: XXXXXXXXXXXX1234, **** 1234, - 1234."""
+    if any(normiert(a) in normiert(text) for a in regeln.karten_ausnahmen):
+        return False
+    return any(re.search(rf"(?:[X*•.]\s?|\s-\s){re.escape(k)}(?!\d)", text, re.I) for k in regeln.private_karten)
+
+
+def rechnungsnummer(text: str) -> str | None:
+    m = RECHNUNGSNUMMER.search(text)
+    return normiert(m[1]) if m else None
+
+
+def _kaufbeleg_auftrag(text: str) -> str | None:
+    m = re.search(r"Auftragsnummer:?\s*(\d{6,})", text)
+    return m[1] if m and re.search(r"Rechnungsnummer", text) else None
+
+
+def merke(bekannt: Bekannt, text: str, regeln: Regeln) -> None:
+    """Nimmt Rechnungen und Bahn-Kaufbelege auf, auf die sich andere Anhänge beziehen."""
+    nummer = rechnungsnummer(text)
+    if nummer and not ZAHLUNGSBESTAETIGUNG.search(text):
+        bekannt.rechnungen.add(nummer)
+    auftrag = _kaufbeleg_auftrag(text)
+    if auftrag:
+        bekannt.kaufbelege[auftrag] = privat_bezahlt(text, regeln)
+
+
+def lies_bestand(ordner: Path, regeln: Regeln) -> Bekannt:
+    """Belege, die schon bei DATEV liegen (heruntergeladener Bestand)."""
+    if not ordner.is_dir():
+        raise FileNotFoundError(f"Bestand {ordner} fehlt (config.toml, [erkennung] bestand)")
+    bekannt = Bekannt()
+    for pfad in sorted(p for p in ordner.rglob("*") if p.is_file() and not p.name.startswith(".")):
+        daten = pfad.read_bytes()
+        bekannt.hashes.add(hashlib.sha256(daten).hexdigest())
+        if mime_typ(daten, pfad.name) == "application/pdf":
+            text = pdf_text(daten)
+            if len(normiert(text)) > MIN_VERGLEICH:
+                bekannt.texte.add(normiert(text))
+            merke(bekannt, text, regeln)
+    return bekannt
+
+
+def _fremder_empfaenger(text: str, eigene: list[str]) -> bool:
+    if not eigene or any(e.lower() in text.lower() for e in eigene):
+        return False
+    return bool(EMPFAENGER.search(text))
+
+
+def beurteile(
+    dateiname: str, daten: bytes, text: str, regeln: Regeln, bekannt: Bekannt, *, massenmail: bool = False
+) -> Urteil:
+    if hashlib.sha256(daten).hexdigest() in bekannt.hashes or normiert(text) in bekannt.texte:
+        return Urteil(KEIN_BELEG, "liegt schon in DATEV")
+    mime = mime_typ(daten, dateiname)
+    if mime.endswith("/xml"):
+        return Urteil(BELEG, "XML")
+    if mime != "application/pdf":
+        if SIGNATURBILD.match(dateiname):
+            return Urteil(KEIN_BELEG, "Bild aus Mail-Signatur oder Rundmail")
+        if massenmail:
+            return Urteil(KEIN_BELEG, "Bild aus Rundmail")
+        return Urteil(UNKLAR, "Bild, Text nicht lesbar")
+    if len(text.strip()) < MIN_TEXT:
+        return Urteil(UNKLAR, "Scan ohne lesbaren Text")
+    if privat_bezahlt(text, regeln):
+        return Urteil(KEIN_BELEG, "mit privater Karte bezahlt")
+    fahrschein = FAHRSCHEIN_NAME.match(dateiname)
+    if fahrschein:
+        privat = bekannt.kaufbelege.get(fahrschein[1])
+        if privat is None:
+            return Urteil(UNKLAR, "Fahrschein ohne Kaufbeleg")
+        return Urteil(KEIN_BELEG, "Fahrschein, privat bezahlt" if privat else "Fahrschein, Kaufbeleg vorhanden")
+    if ZAHLUNGSBESTAETIGUNG.search(text) and rechnungsnummer(text) in bekannt.rechnungen:
+        return Urteil(KEIN_BELEG, "Zahlungsbestätigung, Rechnung vorhanden")
+    return _nach_inhalt(dateiname, text, regeln)
+
+
+def _nach_inhalt(dateiname: str, text: str, regeln: Regeln) -> Urteil:
+    if not NUMMER_WORT.search(text):
+        if UNTERLAGE_TITEL.search(text[:TITEL_LAENGE]):
+            return Urteil(UNKLAR, "Abschluss, Vertrag oder Kontoauszug")
+        if KEIN_BELEG_TITEL.search(text[:TITEL_LAENGE]):
+            return Urteil(KEIN_BELEG, "kein Rechnungsdokument")
+    name = re.sub(r"[_\-.]", " ", dateiname)
+    if not BELEGWORT.search(text) and not BELEGWORT.search(name):
+        if STORNO.search(text):
+            return Urteil(UNKLAR, "Stornierung")
+        return Urteil(KEIN_BELEG, "kein Belegmerkmal")
+    if not BETRAG.search(text) and not SPALTENKOPF.search(text):
+        return Urteil(UNKLAR, "Belegmerkmal ohne Betrag")
+    if _fremder_empfaenger(text, regeln.empfaenger):
+        return Urteil(UNKLAR, "anderer Rechnungsempfänger")
+    return Urteil(BELEG, "Belegmerkmal und Betrag")

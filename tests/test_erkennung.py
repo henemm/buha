@@ -1,0 +1,115 @@
+import pytest
+
+from belege import erkennung as e
+from belege.archiv import LokalesArchiv
+from belege.eingang import gmail
+from test_gmail import FakeGmail, b64, nachricht
+
+REGELN = e.Regeln(empfaenger=["Muster GmbH"], private_karten=["1234"])
+PDF = b"%PDF-1.7 "
+RECHNUNG = "Lieferant AG\nMuster GmbH, Musterweg 1, 12345 Musterstadt\nRechnungsnummer: 4711\nSumme 119,00 €"
+STRIPE = "Invoice\nInvoice number AB12 0001\nDate due May 1, 2027\nBill to\nMuster GmbH\n$19.00 due May 1, 2027"
+QUITTUNG = "Receipt\nInvoice number AB12-0001\nReceipt number 1-2\nDate paid May 1, 2027\nBill to\nMuster GmbH\n$19.00 paid"
+KAUFBELEG = "Muster GmbH\nAuftragsnummer: 123456789012\nRechnungsnummer: 2027123456789012\nBetrag 40,00 €\n"
+
+
+def urteil(text, name="x.pdf", daten=PDF, bekannt=None, **kw):
+    u = e.beurteile(name, daten, text, REGELN, bekannt or e.Bekannt(), **kw)
+    return u.art, u.grund
+
+
+@pytest.mark.parametrize("text", [
+    RECHNUNG,
+    STRIPE,
+    "Reçu\nNuméro de reçu : INV001\nProduits et services\nMontant total 10,00 € payé par carte",
+    "Invoice No: 2027-01 for Muster GmbH\nUnit Price (EUR) Amount (EUR)\nService 100.00 100.00",
+    "Ladepunkt-ID: 1 Lade-ID: 10000 kWh geladen: 20,0\nGesamtsumme 12,00 € inkl. Steuer",
+    "Rechnungsnummer: 9\nJahresabschluss 2026 für Muster GmbH erstellt\nBetrag 1.200,00 EUR netto",
+])
+def test_beleg(text):
+    assert urteil(text)[0] == e.BELEG
+
+
+def test_dateiname_zaehlt_als_merkmal():
+    text = "Thanks for your purchase! Account billed: Muster GmbH\nTotal $20.00 USD, charged to Visa"
+    assert urteil(text, "receipt-2027-01.pdf")[0] == e.BELEG
+    assert urteil(text, "anhang.pdf")[0] == e.KEIN_BELEG
+
+
+@pytest.mark.parametrize("text, grund", [
+    ("", "Scan ohne lesbaren Text"),
+    ("Jahresabschluss zum 31. Dezember 2026 der Muster GmbH, Bilanz und Rechnung", "Abschluss, Vertrag oder Kontoauszug"),
+    (STRIPE.replace("Muster GmbH", "Andere GmbH"), "anderer Rechnungsempfänger"),
+    ("Hallo, die Stornierung der Bestellung 100000 an Muster GmbH ist bestätigt.", "Stornierung"),
+    ("Rechnung an die Muster GmbH folgt in Kürze per Post an die bekannte Anschrift.", "Belegmerkmal ohne Betrag"),
+])
+def test_unklar(text, grund):
+    assert urteil(text) == (e.UNKLAR, grund)
+
+
+@pytest.mark.parametrize("karte", ["400000XXXXXX1234", "Visa •••• 1234", "Visa **** 1234", "Visa - 1234"])
+def test_private_karte(karte):
+    assert urteil(f"{RECHNUNG}\nKarte {karte}") == (e.KEIN_BELEG, "mit privater Karte bezahlt")
+
+
+def test_ausnahme_von_der_kartenregel():
+    regeln = e.Regeln(["Muster GmbH"], ["1234"], karten_ausnahmen=["Muster Developer Program"])
+    text = RECHNUNG + "\nMuster Developer\nProgram\nVisa •••• 1234"
+    assert e.beurteile("x.pdf", PDF, text, regeln, e.Bekannt()).art == e.BELEG
+    anderes = text.replace("Developer", "Musik")
+    assert e.beurteile("x.pdf", PDF, anderes, regeln, e.Bekannt()).art == e.KEIN_BELEG
+
+
+def test_vier_ziffern_allein_sind_keine_karte():
+    assert urteil(RECHNUNG + "\nKundennummer 1234\nTelefon 030 1234")[0] == e.BELEG
+
+
+def test_zahlungsbestaetigung_nur_mit_rechnung_auslassen():
+    assert urteil(QUITTUNG)[0] == e.BELEG
+    bekannt = e.Bekannt()
+    e.merke(bekannt, QUITTUNG, REGELN)  # verweist nur, ist selbst keine Rechnung
+    assert urteil(QUITTUNG, bekannt=bekannt)[0] == e.BELEG
+    e.merke(bekannt, STRIPE, REGELN)
+    assert urteil(QUITTUNG, bekannt=bekannt)[0] == e.KEIN_BELEG
+
+
+def test_fahrschein():
+    text = "Online-Ticket, bitte bei der Kontrolle vorzeigen. Gültig am 17.06.2027 in 2. Klasse"
+    name = "Ticket_123456789012_17.06.2027.pdf"
+    assert urteil(text, name) == (e.UNKLAR, "Fahrschein ohne Kaufbeleg")
+    bekannt = e.Bekannt()
+    e.merke(bekannt, KAUFBELEG, REGELN)
+    assert urteil(text, name, bekannt=bekannt) == (e.KEIN_BELEG, "Fahrschein, Kaufbeleg vorhanden")
+
+
+def test_bilder(scan_jpg):
+    assert urteil("", "beleg.jpg", scan_jpg)[0] == e.UNKLAR
+    assert urteil("", "image001.jpg", scan_jpg)[0] == e.KEIN_BELEG
+    assert urteil("", "4ab711e71a2081aad87709f80fc13cce.png", scan_jpg)[0] == e.KEIN_BELEG
+    assert urteil("", "banner.jpg", scan_jpg, massenmail=True)[0] == e.KEIN_BELEG
+
+
+def test_bestand(tmp_path, einfaches_pdf):
+    (tmp_path / "a.pdf").write_bytes(einfaches_pdf)
+    bekannt = e.lies_bestand(tmp_path, REGELN)
+    assert urteil("", daten=einfaches_pdf, bekannt=bekannt) == (e.KEIN_BELEG, "liegt schon in DATEV")
+    with pytest.raises(FileNotFoundError):
+        e.lies_bestand(tmp_path / "fehlt", REGELN)
+
+
+def test_import_mit_regeln(tmp_path, monkeypatch):
+    """Die Quittung kommt vor der Rechnung an und wird trotzdem als Doppel erkannt."""
+    texte = {PDF + b"Q": QUITTUNG, PDF + b"R": STRIPE, PDF + b"S": ""}
+    monkeypatch.setattr(e, "pdf_text", texte.__getitem__)
+
+    def mail(name, daten):
+        return nachricht(name, [{"partId": "1", "mimeType": "application/pdf", "filename": name,
+                                 "body": {"data": b64(daten)}}])
+
+    service = FakeGmail({"m1": mail("q.pdf", PDF + b"Q"), "m2": mail("r.pdf", PDF + b"R"),
+                         "m3": mail("scan.pdf", PDF + b"S"), "m4": mail("scan.pdf", PDF + b"S")}, {})
+    b = gmail.importiere(service, LokalesArchiv(tmp_path), suche="x", seit=None, endungen=["pdf"],
+                         min_bildgroesse_kb=30, index_pfad=None, regeln=REGELN)
+    assert [x.dateiname for x in b.neu] == ["r.pdf"]
+    assert [x[1] for x in b.uebersprungen] == ["q.pdf"]
+    assert [(f.dateiname, g) for f, g in b.unklar] == [("scan.pdf", "Scan ohne lesbaren Text")]

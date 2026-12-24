@@ -1,0 +1,47 @@
+TESTEXPORT DEZEMBER – HENEMM GmbH, 01.12.2026 bis 31.12.2026
+Erstellt am 05.01.2027 10:30 mit dem eigenen Belegsystem der HENEMM GmbH.
+
+Ziel: prüfen, ob Buchungsstapel und Belegbilder aus unserem System sauber in DATEV
+ankommen, damit wir ab 2027 quartalsweise vorkontierte Buchungen mit Belegen liefern können.
+Der Stapel ist NICHT festgeschrieben (Festschreibung = 0) und kann nach dem Test gelöscht werden.
+
+1. INHALT
+  02.12.2026       23,80 €  Ausgabe   Gegenkonto 6815  BU 9     R4711           Hosting Beispielfirma  (mit Beleg)
+  03.12.2026        1,50 €  Ausgabe   Gegenkonto 6855  BU -     -               Kontoführung  (ohne Beleg)
+  15.12.2026    5.950,00 €  Einnahme  Gegenkonto 4400  BU -     2026-014        AR 2026-014 Musterkunde  (mit Beleg)
+  31.12.2026        4,20 €  Ausgabe   Gegenkonto 6855  BU -     KA-12           Kontoauszug Dezember  (mit Beleg)
+  20.12.2026       11,90 €  Ausgabe   Gegenkonto 6815  BU 9     R4711           Hosting Nachtrag  (mit Beleg)
+
+  Kopfdaten:  Beraternummer   1001  ← PLATZHALTER, bitte die Beraternummer nennen
+              Mandantennummer 1  ← PLATZHALTER, bitte die Mandantennummer nennen
+              Sachkontenlänge 4
+              Bankkonto       1800  ← PLATZHALTER, bitte das Sachkonto des Finom-Kontos nennen
+              Wirtschaftsjahr ab 01.01.2026
+  Kontenrahmen, Gegenkonten und Steuerschlüssel sind Annahmen und bitte zu prüfen.
+
+2. WEG A – Buchungen mit verknüpften Belegbildern
+  Voraussetzung: Belegablage in DATEV Unternehmen online für unseren Mandanten aktiviert
+  (einen eigenen Zugang brauchen wir dafür nicht).
+  a) Beleg-ZIP(s) unverändert (nicht entpacken) über DATEV Belegtransfer in ein Verzeichnis
+     mit aktivierter XML-Schnittstelle hochladen:
+       Belege_Eingang_20261201_20261231.zip  → Verzeichnis „Rechnungseingang“
+       Belege_Ausgang_20261201_20261231.zip  → Verzeichnis „Rechnungsausgang“
+       Belege_Sonstige_20261201_20261231.zip  → Verzeichnis „Sonstige“
+  b) Danach EXTF_Buchungsstapel_20261201_20261231.csv in Kanzlei-Rechnungswesen importieren
+     (Import DATEV-Format / Buchungsstapel).
+  c) Prüfen: Hängt an jeder Buchung mit Beleg das Belegbild (Beleglink BEDI "GUID")?
+
+3. WEG B – falls Weg A nicht passt
+  Ordner ohne_Beleglink/: derselbe Stapel ohne Beleglink, die Belege als einzelne Dateien.
+  Jeder Dateiname enthält die Belegnummer (Belegfeld 1) der zugehörigen Buchung.
+
+4. UNSERE FRAGEN
+  - Stimmen Beraternummer, Mandantennummer, Sachkontenlänge und das Bankkonto?
+  - Welche Steuerschlüssel bzw. Automatikkonten sollen wir verwenden (auch für § 13b)?
+  - Buchen Sie Zahlungen direkt gegen Aufwand/Erlös, oder über Kreditoren/Debitoren?
+  - Entstehen für Weg A Kosten (Belegablage in DATEV Unternehmen online für unseren Mandanten)?
+  - Bitte den Buchungsstapel 2026 als DATEV-Format-Export, die Sachkontenbeschriftungen und die
+    Stammdaten der Kreditoren/Debitoren, damit wir Ihre Kontierung übernehmen können.
+
+Prüfsummen (SHA-256) aller Dateien: Pruefsummen.txt
+Belege im Paket: 3 · Buchungen: 5

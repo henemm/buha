@@ -1,0 +1,2652 @@
+"""Dienst der Web-App BuHa ohne Browser: Schnittstelle, Köpfe, Dateien, Textkatalog, Kontrast. Alle Daten sind erfunden."""
+import asyncio
+import json
+import os
+import re
+import shutil
+import struct
+import zlib
+from html.parser import HTMLParser
+
+import pytest
+
+from belege import cli, dienst, texte_de
+
+WEB = dienst.WEB
+KOEPFE = {
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "Referrer-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-cache",
+}
+
+
+@pytest.fixture
+async def client(aiohttp_client, aiohttp_unused_port, buha):
+    """Dienst mit eigenen Einstellungen (#11): Datenordner und Mail-Datei unter tmp_path, freier Port für BUHA_BASIS."""
+    port = aiohttp_unused_port()
+    c = await aiohttp_client(dienst.app_bauen(buha.einstellungen(port), jetzt=buha.uhr), server_kwargs={"port": port})
+    c.basis = f"http://127.0.0.1:{port}"
+    return c
+
+
+async def roh_status(client, pfad):
+    """Status einer Anfrage mit genau diesem Pfad (der Test-Client würde `..` selbst glätten)."""
+    leser, schreiber = await asyncio.open_connection(client.server.host, client.server.port)
+    schreiber.write(f"GET {pfad} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".encode())
+    zeile = (await leser.readline()).decode()
+    schreiber.close()
+    return int(zeile.split()[1])
+
+
+# ---- AC-1 ------------------------------------------------------------------------------------------------------
+
+async def test_ac1_gesundheit(client):
+    antwort = await client.get("/api/gesundheit")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+
+
+async def test_ac1_aufgaben_sind_eine_leere_liste(client, buha):
+    token = await buha.anmelden(client, client.basis)  # #11: die Aufgabenliste gibt es nur mit Anmeldung
+    assert await (await client.get("/api/aufgaben", headers={"Cookie": f"buha={token}"})).json() == {"stapel": [], "zahlungen": []}
+
+
+def test_ac1_befehl_dienst_port_und_vorgabe():
+    assert cli.baue_parser().parse_args(["dienst"]).port == 8437
+    args = cli.baue_parser().parse_args(["dienst", "--port", "9100"])
+    assert args.port == 9100 and args.befehl == "dienst"
+
+
+def test_ac1_dienst_lauscht_nur_auf_127_0_0_1(monkeypatch, tmp_path):
+    # #11: starten liest die Umgebung; die Datenbank liegt im Test unter tmp_path, nie im echten Datenordner.
+    for name in [n for n in os.environ if n.startswith("BUHA_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("BUHA_DATEN", str(tmp_path))
+    aufrufe = []
+    monkeypatch.setattr(dienst.web, "run_app", lambda app, **kw: aufrufe.append(kw))
+    dienst.starten(9100)
+    assert aufrufe[0]["host"] == "127.0.0.1" and aufrufe[0]["port"] == 9100
+
+
+def test_ac1_befehl_ruft_den_dienst_auf(monkeypatch):
+    aufrufe = []
+    monkeypatch.setattr(dienst, "starten", lambda port: aufrufe.append(port))
+    assert cli.main(["dienst", "--port", "9101"]) == 0 and aufrufe == [9101]
+
+
+# ---- AC-3 ------------------------------------------------------------------------------------------------------
+
+class _Sichtbar(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.texte, self.attribute = [], []
+
+    def handle_data(self, daten):
+        if daten.strip():
+            self.texte.append(daten.strip())
+
+    def handle_starttag(self, tag, attrs):
+        self.attribute += [a for a, _ in attrs]
+
+
+async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
+    erwartet = {
+        "app.name": "BuHa", "aufgaben.titel": "Aufgaben", "aufgaben.leer.titel": "Alles erledigt",
+        "aufgaben.leer.satz": "Im Moment wartet nichts auf dich.", "fehler.verbindung": "Keine Verbindung.",
+        "fehler.nochmal": "Erneut versuchen",
+        # #27, AC-13: die vier Wortlaute der Karte „Neue Version verfügbar“
+        "neu.titel": "Neue Version verfügbar", "neu.satz": "BuHa lädt dabei einmal neu.", "neu.spaeter": "Später",
+        "neu.laden": "Aktualisieren",
+        # #11: Mail mit dem Code und die beiden Fehlersätze der Anmeldung
+        "mail.code.betreff": "{code} ist dein BuHa-Code", "mail.code.titel": "Dein Anmeldecode für BuHa",
+        "mail.code.code": "Dein Code: {code}",
+        "mail.code.hinweis": "Gib ihn dort ein, wo du ihn angefordert hast. Er gilt 10 Minuten.",
+        "mail.code.nicht.titel": "Nicht angefordert?",
+        "mail.code.nicht.satz": "Dann kannst du diese Mail löschen. Ohne den Code geschieht nichts. Gib ihn an niemanden weiter.",
+        "anmeldung.fehler.code": "Der Code stimmt nicht oder ist abgelaufen. Bitte einen neuen anfordern.",
+        "anmeldung.fehler.zuviele": "Zu viele Codes in kurzer Zeit. Bitte in einer Viertelstunde noch einmal versuchen.",
+        # #32, AC-13: Anmeldeseite und „Abmelden“
+        "anmeldung.adresse.titel": "Anmelden",
+        "anmeldung.adresse.einleitung": "Mit deiner E-Mail-Adresse. Du bekommst einen Code per Mail, ein Passwort brauchst du nicht.",
+        "anmeldung.adresse.label": "E-Mail-Adresse",
+        "anmeldung.adresse.platzhalter": "name@beispiel.de",
+        "anmeldung.adresse.knopf": "Code per Mail schicken",
+        "anmeldung.code.titel": "Code eingeben",
+        "anmeldung.code.hinweis": "Gehört {adresse} zu BuHa, kommt gleich eine Mail mit einem sechsstelligen Code. Er gilt 10 Minuten.",
+        "anmeldung.code.label": "Code aus der Mail",
+        "anmeldung.code.knopf": "Anmelden",
+        "anmeldung.code.spam": "Keine Mail da? Schau im Spam-Ordner nach.",
+        "anmeldung.code.neu": "Neuen Code schicken",
+        "anmeldung.code.andere": "Andere Adresse",
+        "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
+        **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
+        # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
+        "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
+        "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
+        "fehler.unerwartet": "Das hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.",
+        # #85: Beleg nachreichen (Wortlaut aus der Spec, siehe test_85_texte_wortlaut)
+        "quelle.nachgereicht": "In BuHa nachgereicht", "nachreichen.titel": "Beleg nachreichen",
+        "nachreichen.ziehen": "Datei hierher ziehen", "nachreichen.arten": "PDF, Foto oder E-Rechnung",
+        "nachreichen.waehlen": "Datei auswählen",
+        "nachreichen.hinweis": "Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.",
+        "nachreichen.andere": "Andere Datei", "nachreichen.ablegen": "Beleg ablegen",
+        "nachreichen.warnung": "Abgelegte Belege bleiben für immer im Archiv. Prüfe, ob es die richtige Datei ist.",
+        "nachreichen.erledigt": "Beleg abgelegt: {name}",
+        "nachreichen.fehler.format": "Diese Datei passt nicht. Erlaubt sind PDF, Fotos und E-Rechnungen.",
+        "nachreichen.fehler.gross": "Die Datei ist größer als 20 MB.",
+        "nachreichen.fehler.vergeben": "Diese Datei gehört schon zu einer anderen Zahlung."}
+    assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
+
+
+def test_ac3_index_html_hat_keinen_sichtbaren_text():
+    p = _Sichtbar()
+    p.feed((WEB / "index.html").read_text(encoding="utf-8"))
+    assert p.texte == []
+    assert not {"alt", "title", "aria-label", "placeholder", "value"} & set(p.attribute)
+
+
+def _enthaelt_wortlaut(quelle, wort):
+    """Ein Satz zählt überall, ein einzelnes Wort (#12: „Datei“, „Art“ …) nur als ganze Zeichenkette im Quelltext."""
+    if " " in wort:
+        return wort in quelle
+    return any(q + wort + q in quelle for q in "'\"`")
+
+
+def test_ac3_app_js_enthaelt_keinen_wortlaut_des_katalogs():
+    quelle = (WEB / "app.js").read_text(encoding="utf-8")
+    for schluessel, wort in texte_de.TEXTE.items():
+        assert not _enthaelt_wortlaut(quelle, wort), schluessel
+
+
+# #12, AC-11: neue Wortlaute der Ansicht „Belege“
+NEUE_WORTLAUTE_12 = {
+    "nav.belege": "Belege", "belege.titel": "Belege", "belege.suche": "Suchen: Absender, Betreff, Datei",
+    "belege.anzahl.eins": "1 Beleg", "belege.anzahl.viele": "{n} Belege", "belege.marke.erechnung": "E-Rechnung",
+    "belege.keine.treffer": "Keine Belege gefunden.", "belege.leer.titel": "Noch keine Belege",
+    "belege.leer.satz": "Sobald der tägliche Lauf Belege archiviert, stehen sie hier.",
+    "belege.fehler.archiv": "Das Archiv ist gerade nicht erreichbar.", "beleg.titel": "Beleg",
+    "beleg.oeffnen": "Original öffnen", "beleg.oeffnen.hinweis": "Öffnet die archivierte Datei unverändert in einem neuen Fenster.",
+    "beleg.eingegangen": "Eingegangen", "beleg.archiviert": "Archiviert", "beleg.herkunft": "Herkunft",
+    "beleg.quelle": "Quelle", "beleg.von": "Von", "beleg.betreff": "Betreff", "beleg.datei": "Datei", "beleg.art": "Art",
+    "beleg.zurueck": "Zurück zur Liste", "beleg.uhr": "{zeit} Uhr", "quelle.gmail": "Gmail", "quelle.ordner": "Ordner",
+    "quelle.datei": "Datei", "art.zugferd": "E-Rechnung (PDF)", "art.e-rechnung-xml": "E-Rechnung (XML)", "art.pdf": "PDF",
+    "art.xml": "XML", "art.bild": "Bild", "art.sonstig": "Datei"}
+
+
+# ---- AC-5 ------------------------------------------------------------------------------------------------------
+
+def _helligkeit(farbe):
+    kanaele = [int(farbe[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = [k / 12.92 if k <= 0.03928 else ((k + 0.055) / 1.055) ** 2.4 for k in kanaele]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _kontrast(a, b):
+    hell, dunkel = sorted((_helligkeit(a), _helligkeit(b)), reverse=True)
+    return (hell + 0.05) / (dunkel + 0.05)
+
+
+def _tokens(text):
+    return dict(re.findall(r"--([a-z-]+):\s*(#[0-9A-Fa-f]{6})", text))
+
+
+def _schemata():
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    hell, rest = css.split("@media (prefers-color-scheme: dark)")
+    dunkel_geraet, dunkel_gesetzt = rest.split(':root[data-theme="dark"]')
+    return {"hell": _tokens(hell), "dunkel": _tokens(dunkel_geraet), "dunkel gesetzt": _tokens(dunkel_gesetzt)}
+
+
+FESTGELEGT_HELL = {"bg": "#F2F3F5", "surface": "#FFFFFF", "col": "#E7E9ED", "ink": "#1A2030", "muted": "#4B5362",
+                   "line": "#D3D7DE", "accent": "#27508C", "on-accent": "#FFFFFF", "warn": "#C2412D"}
+FESTGELEGT_DUNKEL = {"bg": "#111318", "surface": "#1C2028", "col": "#161A21", "ink": "#E9ECF2", "muted": "#98A1B0",
+                     "line": "#2A303B", "accent": "#8FB4F5", "on-accent": "#0F131A", "warn": "#F2735F"}
+
+
+def test_ac5_farbwerte_wie_festgelegt():
+    s = _schemata()
+    assert {k: s["hell"][k].upper() for k in FESTGELEGT_HELL} == FESTGELEGT_HELL
+    for name in ("dunkel", "dunkel gesetzt"):
+        assert {k: s[name][k].upper() for k in FESTGELEGT_DUNKEL} == FESTGELEGT_DUNKEL, name
+
+
+@pytest.mark.parametrize("schema", ["hell", "dunkel"])
+@pytest.mark.parametrize("vorn", ["ink", "muted", "accent"])
+@pytest.mark.parametrize("grund", ["bg", "surface"])
+def test_ac5_kontrast_mindestens_4_5(schema, vorn, grund):
+    t = _schemata()[schema]
+    assert _kontrast(t[vorn], t[grund]) >= 4.5, (schema, vorn, grund)
+
+
+def _mischen(a, b, anteil):
+    """color-mix(in srgb, a anteil, b): mischt die Kanäle."""
+    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * anteil + int(b[i:i + 2], 16) * (1 - anteil)):02x}" for i in (1, 3, 5))
+
+
+@pytest.mark.parametrize("schema", ["hell", "dunkel"])
+@pytest.mark.parametrize("vorn", ["ink", "muted", "accent"])
+def test_12_ac11_kontrast_auf_der_hervorhebung(schema, vorn):
+    # #12: gewählter Eintrag der Leiste und gewählte Zeile: Akzent 12 % auf der Fläche, so steht es in app.css.
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    assert "color-mix(in srgb,var(--accent) 12%,var(--surface))" in css
+    t = _schemata()[schema]
+    assert _kontrast(t[vorn], _mischen(t["accent"], t["surface"], 0.12)) >= 4.5, (schema, vorn)
+
+
+# ---- AC-6 ------------------------------------------------------------------------------------------------------
+
+async def test_ac6_seite_traegt_die_festgelegten_koepfe(client):
+    antwort = await client.get("/")
+    assert antwort.status == 200 and "/app/app.js" in await antwort.text()
+    for name, wert in KOEPFE.items():
+        assert antwort.headers[name] == wert, name
+
+
+def test_ac6_html_ohne_style_attribut_und_ohne_inline_skript_und_ohne_fremdes():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert "style=" not in html
+    skripte = re.findall(r"<script\b([^>]*)>(.*?)</script>", html, re.S)
+    assert skripte and all("src=" in attrs and not inhalt.strip() for attrs, inhalt in skripte)
+    for datei in ("index.html", "app.js", "app.css"):
+        assert not re.search(r"https?://(?!www\.w3\.org/)", (WEB / datei).read_text(encoding="utf-8")), datei
+
+
+async def test_ac6_dateien_der_app_tragen_nosniff(client):
+    for pfad in ("/app/app.js", "/app/app.css", "/app/symbol.svg", "/app/schriften/figtree-latin-wght-normal.woff2"):
+        antwort = await client.get(pfad)
+        assert antwort.status == 200 and antwort.headers["X-Content-Type-Options"] == "nosniff", pfad
+
+
+# ---- AC-7 ------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("pfad", [
+    "/app/../cli.py", "/app/..%2Fcli.py", "/app/%2e%2e/cli.py", "/app/%2e%2e%2ftexte_de.py", "/app/..%2F..%2Fpyproject.toml",
+    "/app/index.html", "/app/gibt-es-nicht.js", "/app/app.js%00.css", "/app/%00", "/app/" + "a" * 300 + ".css"])
+async def test_ac7_pfade_ausserhalb_und_fremde_endungen_ergeben_404(client, pfad):
+    assert await roh_status(client, pfad) == 404
+
+
+async def test_ac7_erlaubte_dateien_werden_geliefert(client):
+    assert await roh_status(client, "/app/app.css") == 200
+    assert await roh_status(client, "/app/schriften/LIZENZ-figtree.txt") == 200
+
+
+# ==== #27: installierbar, Start ohne Netz, Hinweis „Neue Version verfügbar“ =========================================
+
+class _Kopf(HTMLParser):
+    """Sammelt <meta> und <link> aus dem Kopf von index.html."""
+    def __init__(self):
+        super().__init__()
+        self.meta, self.links = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "meta":
+            self.meta.append(dict(attrs))
+        elif tag == "link":
+            self.links.append(dict(attrs))
+
+
+def _kopf():
+    k = _Kopf()
+    k.feed((WEB / "index.html").read_text(encoding="utf-8"))
+    return k
+
+
+# ---- #27 AC-1: Beschreibung der installierbaren App ---------------------------------------------------------------
+
+async def test_27_ac1_manifest_mit_festgelegtem_inhalt(client):
+    antwort = await client.get("/manifest.webmanifest")
+    assert antwort.status == 200
+    assert antwort.content_type == "application/manifest+json"
+    assert antwort.headers["Cache-Control"] == "no-cache"
+    inhalt = json.loads(await antwort.text())
+    assert {k: inhalt[k] for k in ("id", "scope", "start_url", "display", "lang")} == {
+        "id": "/", "scope": "/", "start_url": "/", "display": "standalone", "lang": "de"}
+    assert inhalt["name"] == inhalt["short_name"] == texte_de.TEXTE["app.name"] == "BuHa"
+    assert inhalt["background_color"] == inhalt["theme_color"] == "#F2F3F5"
+    assert inhalt["icons"] == [
+        {"src": "/app/symbol-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "/app/symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {"src": "/app/symbol-maske-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]
+
+
+def test_27_ac1_index_html_verweist_auf_das_manifest():
+    assert {"rel": "manifest", "href": "/manifest.webmanifest"} in _kopf().links
+
+
+# ---- #27 AC-2: Symbolbilder ------------------------------------------------------------------------------------
+
+def _png(daten):
+    """Kantenlänge und erster Bildpunkt (RGBA) einer PNG-Datei; der erste Punkt der ersten Zeile ist bei jedem Filter roh."""
+    assert daten[:8] == b"\x89PNG\r\n\x1a\n"
+    pos, idat, kopf = 8, b"", None
+    while pos < len(daten):
+        laenge, art = struct.unpack(">I4s", daten[pos:pos + 8])
+        teil = daten[pos + 8:pos + 8 + laenge]
+        if art == b"IHDR":
+            kopf = struct.unpack(">IIBB", teil[:10])
+        elif art == b"IDAT":
+            idat += teil
+        pos += 12 + laenge
+    breite, hoehe, tiefe, farbart = kopf
+    assert tiefe == 8 and farbart in (2, 6), (tiefe, farbart)
+    roh = zlib.decompress(idat)
+    punkt = tuple(roh[1:5]) if farbart == 6 else tuple(roh[1:4]) + (255,)
+    return breite, hoehe, punkt
+
+
+AKZENT = (0x27, 0x50, 0x8C, 255)
+
+
+@pytest.mark.parametrize("datei,kante,randlos", [
+    ("symbol-192.png", 192, False), ("symbol-512.png", 512, False),
+    ("symbol-maske-512.png", 512, True), ("symbol-apple-180.png", 180, True)])
+async def test_27_ac2_symbole_mit_kante_und_eckpunkt(client, datei, kante, randlos):
+    assert (WEB / datei).is_file()
+    antwort = await client.get("/app/" + datei)
+    assert antwort.status == 200 and antwort.headers["Content-Type"] == "image/png"
+    breite, hoehe, ecke = _png(await antwort.read())
+    assert (breite, hoehe) == (kante, kante)
+    if randlos:
+        assert ecke == AKZENT
+    else:
+        assert ecke[3] == 0, ecke
+
+
+# ---- #27 AC-3: Kopfangaben der installierten App -------------------------------------------------------------------
+
+def test_27_ac3_kopfangaben_wie_festgelegt():
+    k = _kopf()
+    farben = {m["media"]: m["content"] for m in k.meta if m.get("name") == "theme-color"}
+    assert farben == {"(prefers-color-scheme: light)": "#F2F3F5", "(prefers-color-scheme: dark)": "#111318"}
+    namen = {m["name"]: m["content"] for m in k.meta if "name" in m and m["name"] != "theme-color"}
+    assert namen["apple-mobile-web-app-capable"] == namen["mobile-web-app-capable"] == "yes"
+    assert namen["apple-mobile-web-app-status-bar-style"] == "default"
+    assert namen["apple-mobile-web-app-title"] == texte_de.TEXTE["app.name"]
+    assert {"rel": "apple-touch-icon", "href": "/app/symbol-apple-180.png"} in k.links
+
+
+# ---- #27 AC-4: Helfer /sw.js und Stand der App ---------------------------------------------------------------------
+
+async def test_27_ac4_sw_js_mit_koepfen_und_stand(client):
+    antwort = await client.get("/sw.js")
+    assert antwort.status == 200
+    assert antwort.headers["Content-Type"] == "text/javascript; charset=utf-8"
+    assert antwort.headers["Cache-Control"] == "no-cache"
+    assert antwort.headers["X-Content-Type-Options"] == "nosniff"
+    assert antwort.headers["Content-Security-Policy"] == "default-src 'self'"
+    text = await antwort.text()
+    assert "__KENNUNG__" not in text and json.dumps(dienst.STAND_DER_APP) in text
+    assert re.fullmatch(r"[0-9a-f]{16}", dienst.STAND_DER_APP)
+
+
+def test_27_ac4_stand_folgt_web_ordner_und_katalog(tmp_path, monkeypatch):
+    kopie = tmp_path / "web"
+    shutil.copytree(WEB, kopie)
+    monkeypatch.setattr(dienst, "WEB", kopie)
+    assert dienst._stand_der_app() == dienst._stand_der_app() == dienst.STAND_DER_APP  # gleiche App, gleicher Stand
+    with open(kopie / "app.css", "a", encoding="utf-8") as f:
+        f.write("\n/* Probe #27 */\n")
+    geaendert = dienst._stand_der_app()
+    assert geaendert != dienst.STAND_DER_APP
+    (kopie / "app.css").write_bytes((WEB / "app.css").read_bytes())
+    assert dienst._stand_der_app() == dienst.STAND_DER_APP
+    monkeypatch.setitem(texte_de.TEXTE, "neu.laden", "Probe")
+    assert dienst._stand_der_app() not in (dienst.STAND_DER_APP, geaendert)
+
+
+# ---- #27 AC-13: Wortlaute nur im Katalog ---------------------------------------------------------------------------
+
+def test_27_ac13_sw_js_enthaelt_keinen_wortlaut_des_katalogs():
+    quelle = (WEB / "sw.js").read_text(encoding="utf-8")
+    for schluessel, wort in texte_de.TEXTE.items():
+        assert not _enthaelt_wortlaut(quelle, wort), schluessel
+    assert not re.search(r"https?://", quelle)
+
+
+def test_27_ac13_neue_wortlaute_stehen_nur_im_katalog():
+    neu = [texte_de.TEXTE[k] for k in ("neu.titel", "neu.satz", "neu.spaeter", "neu.laden")]
+    paket = WEB.parent
+    for datei in [*paket.glob("*.py"), *WEB.glob("*.*")]:
+        if datei.name == "texte_de.py" or datei.suffix in (".png", ".woff2"):
+            continue
+        quelle = datei.read_text(encoding="utf-8")
+        assert not [w for w in neu if w in quelle], datei.name
+
+
+# ==== #12: Belege ansehen =========================================================================================
+
+@pytest.fixture
+async def belege_client(aiohttp_client, aiohttp_unused_port, buha, bestand):
+    """Dienst mit lokalem Archiv; `c.anmelden()` gibt die Köpfe einer angemeldeten Anfrage."""
+    async def bauen(belege=None, konfig=True):
+        port = aiohttp_unused_port()
+        b = bestand(belege)
+        app = dienst.app_bauen(buha.einstellungen(port), jetzt=buha.uhr, konfig=b.konfig if konfig else None)
+        c = await aiohttp_client(app, server_kwargs={"port": port})
+        c.basis, c.bestand = f"http://127.0.0.1:{port}", b
+        c.kopf = {"Cookie": f"buha={await buha.anmelden(c, c.basis)}"}
+        return c
+    return bauen
+
+
+FELDER = {"sha256", "eingegangen", "archiviert", "quelle", "von", "betreff", "dateiname", "groesse", "format"}
+
+
+# ---- #12 AC-1 ------------------------------------------------------------------------------------------------
+
+async def test_12_ac1_belege_neueste_zuerst_mit_festgelegten_feldern(belege_client):
+    c = await belege_client()
+    antwort = await c.get("/api/belege", headers=c.kopf)
+    assert antwort.status == 200 and antwort.headers["Cache-Control"] == "no-store"
+    belege = (await antwort.json())["belege"]
+    assert [b["dateiname"] for b in belege] == ["mobilfunk-dezember.pdf", "hosting-dezember.pdf", "quittung-baumarkt.jpg"]
+    assert all(set(b) == FELDER for b in belege)
+    hosting = c.bestand.belege["hosting-dezember.pdf"]
+    assert belege[1] == {
+        "sha256": hosting["sha256"], "eingegangen": "2026-12-02T08:41:00+00:00", "archiviert": "2026-12-02T09:02:00+00:00",
+        "quelle": "gmail", "von": "Beispiel Hosting GmbH <rechnung@hosting.beispiel>",
+        "betreff": "Rechnung R-4711 · Server-Hosting", "dateiname": "hosting-dezember.pdf",
+        "groesse": len(hosting["daten"]), "format": "pdf"}
+    assert belege[0]["format"] == "zugferd"
+    assert {k: belege[2][k] for k in ("eingegangen", "quelle", "von", "betreff", "format")} == {
+        "eingegangen": None, "quelle": "ordner", "von": None, "betreff": None, "format": "bild"}
+
+
+async def test_12_ac1_ohne_anmeldung_401(belege_client):
+    c = await belege_client()
+    c.session.cookie_jar.clear()  # der Test-Client hat das Cookie der Anmeldung behalten
+    antwort = await c.get("/api/belege")
+    assert antwort.status == 401 and "belege" not in await antwort.json()
+
+
+async def test_12_ac1_leeres_archiv(belege_client):
+    c = await belege_client([])
+    assert await (await c.get("/api/belege", headers=c.kopf)).json() == {"belege": []}
+
+
+# ---- #12 AC-2 ------------------------------------------------------------------------------------------------
+
+def _xml_beleg(ubl):
+    return {"dateiname": "rechnung-ä 1.xml", "daten": ubl, "format": "e-rechnung-xml", "mime": "application/xml",
+            "quelle": "datei", "empfangen_am": None, "aufgenommen_am": "2026-12-05T10:00:00+00:00", "quell_info": {}}
+
+
+def _heic_beleg():
+    return {"dateiname": "scan.heic", "daten": b"\x00\x00\x00\x18ftypheic" + b"\x02" * 500, "format": "bild",
+            "mime": "image/heic", "quelle": "ordner", "empfangen_am": None,
+            "aufgenommen_am": "2026-12-06T10:00:00+00:00", "quell_info": {}}
+
+
+
+async def _datei(c, name):
+    b = c.bestand.belege[name]
+    antwort = await c.get(f"/api/belege/{b['sha256']}/datei", headers=c.kopf)
+    return b, antwort, await antwort.read()
+
+
+async def test_12_ac2_pdf_inline_mit_identischen_bytes(belege_client):
+    import hashlib
+
+    c = await belege_client()
+    b, antwort, daten = await _datei(c, "hosting-dezember.pdf")
+    assert antwort.status == 200 and hashlib.sha256(daten).hexdigest() == b["sha256"]
+    assert antwort.headers["Content-Type"] == "application/pdf"
+    assert antwort.headers["Content-Disposition"] == "inline; filename*=UTF-8''hosting-dezember.pdf"
+    assert antwort.headers["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'self'"  # #22 AC-5: in BuHa einbettbar
+    assert antwort.headers["Cache-Control"] == "no-store" and antwort.headers["X-Content-Type-Options"] == "nosniff"
+    _, antwort, _ = await _datei(c, "mobilfunk-dezember.pdf")  # E-Rechnung im PDF
+    assert antwort.headers["Content-Type"] == "application/pdf"
+    b, antwort, daten = await _datei(c, "quittung-baumarkt.jpg")
+    assert daten == b["daten"] and antwort.headers["Content-Type"] == "image/jpeg"
+    assert antwort.headers["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'self'"  # #22 AC-5
+
+
+async def test_12_ac2_xml_als_text_mit_sandbox_und_fremdes_bild_zum_herunterladen(belege_client, ubl_xml):
+    c = await belege_client([_xml_beleg(ubl_xml), _heic_beleg()])
+    b, antwort, daten = await _datei(c, "rechnung-ä 1.xml")
+    assert antwort.status == 200 and daten == b["daten"]
+    assert antwort.headers["Content-Type"] == "text/plain; charset=utf-8"
+    assert antwort.headers["Content-Security-Policy"] == "sandbox"
+    assert antwort.headers["Content-Disposition"] == "inline; filename*=UTF-8''rechnung-%C3%A4%201.xml"
+    assert antwort.headers["Cache-Control"] == "no-store" and antwort.headers["X-Content-Type-Options"] == "nosniff"
+    b, antwort, daten = await _datei(c, "scan.heic")
+    assert daten == b["daten"] and antwort.headers["Content-Type"] == "application/octet-stream"
+    assert antwort.headers["Content-Disposition"] == "attachment; filename*=UTF-8''scan.heic"
+
+
+async def test_12_f001_datei_fehlt_im_archiv_503_mit_no_store(belege_client):
+    c = await belege_client()
+    b = c.bestand.belege["hosting-dezember.pdf"]
+    (c.bestand.konfig.archiv_pfad / "dokumente" / b["sha256"]).unlink()  # nur das Test-Archiv unter tmp_path
+    antwort = await c.get(f"/api/belege/{b['sha256']}/datei", headers=c.kopf)
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+    assert antwort.headers["Cache-Control"] == "no-store"
+
+
+async def roh_status_mit(client, pfad, kopf):
+    """Wie roh_status, mit Sitzungs-Cookie."""
+    leser, schreiber = await asyncio.open_connection(client.server.host, client.server.port)
+    schreiber.write(f"GET {pfad} HTTP/1.1\r\nHost: x\r\nCookie: {kopf['Cookie'].split(': ')[-1]}\r\nConnection: close\r\n\r\n".encode())
+    zeile = (await leser.readline()).decode()
+    schreiber.close()
+    return int(zeile.split()[1])
+
+
+async def test_12_ac2_unbekannt_falsch_und_pfadtricks_404_ohne_anmeldung_401(belege_client):
+    c = await belege_client()
+    sha = c.bestand.belege["hosting-dezember.pdf"]["sha256"]
+    for kennung in ["0" * 64, sha[:63], sha + "0", sha.upper(), "g" * 64, "..%2F..%2Fconfig.toml", "%2e%2e",
+                    "..%2Fmanifest.jsonl", sha[:60] + "%2F..", "%00" + sha[:61]]:
+        assert await roh_status_mit(c, f"/api/belege/{kennung}/datei", c.kopf) == 404, kennung
+    assert await roh_status_mit(c, f"/api/belege/{sha}/datei", c.kopf) == 200
+    assert await roh_status(c, f"/api/belege/{sha}/datei") == 401  # roh: ohne Cookie
+
+
+# ---- #12 AC-3 ------------------------------------------------------------------------------------------------
+
+async def test_12_ac3_ohne_konfiguration_503_und_anmeldung_geht(aiohttp_client, aiohttp_unused_port, buha, monkeypatch, tmp_path):
+    port = aiohttp_unused_port()
+    buha.umgebung(port, BUHA_KONFIG=tmp_path / "fehlt.toml")
+    apps = []
+    monkeypatch.setattr(dienst.web, "run_app", lambda app, **kw: apps.append(app))
+    dienst.starten(port)
+    c = await aiohttp_client(apps[0], server_kwargs={"port": port})
+    kopf = {"Cookie": f"buha={await buha.anmelden(c, f'http://127.0.0.1:{port}')}"}
+    assert await (await c.get("/api/aufgaben", headers=kopf)).json() == {"stapel": [], "zahlungen": []}
+    for pfad in ("/api/belege", "/api/belege/" + "a" * 64 + "/datei"):
+        antwort = await c.get(pfad, headers=kopf)
+        assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}, pfad
+        assert antwort.headers["Cache-Control"] == "no-store"
+
+
+def test_12_ac3_konfiguration_aus_buha_konfig(monkeypatch, tmp_path, bestand):
+    b = bestand()
+    monkeypatch.setenv("BUHA_KONFIG", str(b.konfig.archiv_pfad.parent / "config.toml"))
+    monkeypatch.setenv("BUHA_DATEN", str(tmp_path))
+    konfigs = []
+    monkeypatch.setattr(dienst.web, "run_app", lambda app, **kw: konfigs.append(app[dienst.KONFIG]))
+    dienst.starten(9102)
+    assert konfigs[0].index_pfad == b.konfig.index_pfad
+
+
+def test_12_ac3_fehlerhafte_konfiguration_bricht_den_start_ab(monkeypatch, tmp_path, capsys):
+    kaputt = tmp_path / "config.toml"
+    kaputt.write_text('[archiv]\ntyp = "irgendwo"\n', encoding="utf-8")
+    monkeypatch.setenv("BUHA_KONFIG", str(kaputt))
+    monkeypatch.setenv("BUHA_DATEN", str(tmp_path))
+    monkeypatch.setattr(dienst.web, "run_app", lambda app, **kw: pytest.fail("startet trotz Fehler"))
+    assert cli.main(["dienst", "--port", "9103"]) == 2
+    assert "archiv.typ" in capsys.readouterr().err
+
+
+
+# ==== #13: Offene Anhänge entscheiden (Gmail immer als Attrappe, Archiv lokal unter tmp_path) =======================
+
+STAPEL_FELDER = {"sha256", "grund", "dateiname", "datum", "von", "betreff"}
+
+
+@pytest.fixture
+async def anhaenge_client(aiohttp_client, aiohttp_unused_port, buha, merkliste):
+    """`bauen(anhaenge)` im Test: Dienst mit Merkliste und Gmail-Attrappe; `c.kopf` meldet an, `c.post_an` schickt mit
+    richtiger Herkunft und Anmeldung. Gebaut wird im Test, damit eine fehlende Schnittstelle als Fehlschlag zählt."""
+    async def bauen(anhaenge=None):
+        port = aiohttp_unused_port()
+        m = merkliste(anhaenge)
+        app = dienst.app_bauen(buha.einstellungen(port), jetzt=buha.uhr, konfig=m.konfig, postfach=m.postfach)
+        c = await aiohttp_client(app, server_kwargs={"port": port})
+        c.basis, c.m = f"http://127.0.0.1:{port}", m
+        c.kopf = {"Cookie": f"buha={await buha.anmelden(c, c.basis)}"}
+        c.post_an = lambda pfad: c.post(pfad, headers={**c.kopf, "Origin": c.basis})
+        return c
+    return bauen
+
+
+async def _stapel(c):
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    return (await antwort.json())["stapel"]
+
+
+# ---- #13 AC-1 ------------------------------------------------------------------------------------------------
+
+async def test_13_ac1_stapel_nur_offene_neueste_zuerst_mit_festgelegten_feldern(anhaenge_client):
+    from conftest import anhaenge_standard
+
+    standard = {a["dateiname"]: a for a in anhaenge_standard()}
+    c = await anhaenge_client([standard["reiseunterlagen.pdf"], standard["scan-auftrag-118.pdf"],
+                               standard["newsletter-dezember.pdf"]])
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200 and antwort.headers["Cache-Control"] == "no-store"
+    stapel = (await antwort.json())["stapel"]
+    assert [s["dateiname"] for s in stapel] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf"]
+    assert all(set(s) == STAPEL_FELDER for s in stapel)  # keine mail_id, teil_id, Pfade
+    assert stapel[0] == {"sha256": c.m.sha("scan-auftrag-118.pdf"), "grund": "Scan ohne lesbaren Text",
+                         "dateiname": "scan-auftrag-118.pdf", "datum": "2026-12-18",
+                         "von": "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>", "betreff": "Ihr Auftrag 2026-118"}
+    assert c.m.verbindungen == 0  # das Postfach wird erst beim Ansehen oder Archivieren gebraucht
+
+
+async def test_13_ac1_ohne_anmeldung_401(anhaenge_client):
+    c = await anhaenge_client()
+    c.session.cookie_jar.clear()
+    antwort = await c.get("/api/aufgaben")
+    assert antwort.status == 401 and "stapel" not in await antwort.json()
+
+
+async def test_13_ac1_ohne_konfiguration_leerer_stapel(client, buha):
+    token = await buha.anmelden(client, client.basis)
+    antwort = await client.get("/api/aufgaben", headers={"Cookie": f"buha={token}"})
+    assert await antwort.json() == {"stapel": [], "zahlungen": []} and antwort.headers["Cache-Control"] == "no-store"
+
+
+# ---- #13 AC-2 ------------------------------------------------------------------------------------------------
+
+async def test_13_ac2_anhang_ansehen_identische_bytes_und_nichts_geaendert(anhaenge_client):
+    import hashlib
+
+    c = await anhaenge_client()
+    vorher = c.m.zustand_roh()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    antwort = await c.get(f"/api/aufgaben/{sha}/datei", headers=c.kopf)
+    daten = await antwort.read()
+    assert antwort.status == 200 and hashlib.sha256(daten).hexdigest() == sha
+    assert antwort.headers["Content-Type"] == "application/pdf"
+    assert antwort.headers["Content-Disposition"] == "inline; filename*=UTF-8''scan-auftrag-118.pdf"
+    assert antwort.headers["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'none'"
+    assert antwort.headers["X-Content-Type-Options"] == "nosniff" and antwort.headers["Cache-Control"] == "no-store"
+    assert c.m.verbindungen == 1
+    assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == [] and c.m.index() == []
+
+
+async def test_13_ac2_bild_inline_und_xml_als_text(anhaenge_client, ubl_xml):
+    from conftest import anhang
+
+    bild = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 50
+    c = await anhaenge_client([
+        anhang("quittung.jpg", von=None, betreff="Foto", datum="2026-12-01", grund="Bild, Text nicht lesbar", daten=bild),
+        anhang("rechnung.xml", von=None, betreff="XML", datum="2026-12-02", grund="Belegmerkmal ohne Betrag", daten=ubl_xml)])
+    antwort = await c.get(f"/api/aufgaben/{c.m.sha('quittung.jpg')}/datei", headers=c.kopf)
+    assert await antwort.read() == bild and antwort.headers["Content-Type"] == "image/jpeg"
+    antwort = await c.get(f"/api/aufgaben/{c.m.sha('rechnung.xml')}/datei", headers=c.kopf)
+    assert await antwort.read() == ubl_xml
+    assert antwort.headers["Content-Type"] == "text/plain; charset=utf-8"
+    assert antwort.headers["Content-Security-Policy"] == "sandbox"
+
+
+async def test_13_ac2_unbekannt_weggelassen_falsch_geformt_404(anhaenge_client):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    for kennung in ["0" * 64, c.m.sha("newsletter-dezember.pdf"), sha[:63], sha + "0", sha.upper(), "g" * 64,
+                    "..%2Fzustand.json", "%2e%2e", sha[:60] + "%2F.."]:
+        assert await roh_status_mit(c, f"/api/aufgaben/{kennung}/datei", c.kopf) == 404, kennung
+    assert await roh_status_mit(c, f"/api/aufgaben/{sha}/datei", c.kopf) == 200
+    assert await roh_status(c, f"/api/aufgaben/{sha}/datei") == 401  # ohne Cookie
+
+
+async def test_13_ac2_verschwundener_anhang_410(anhaenge_client):
+    c = await anhaenge_client()
+    vorher = c.m.zustand_roh()
+    c.m.verschwinden("scan-auftrag-118.pdf")
+    antwort = await c.get(f"/api/aufgaben/{c.m.sha('scan-auftrag-118.pdf')}/datei", headers=c.kopf)
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+    assert c.m.zustand_roh() == vorher
+
+
+# ---- #13 AC-3 ------------------------------------------------------------------------------------------------
+
+def _vergleichbar(e):
+    """Index-Eintrag ohne Zeitpunkt der Archivierung (der unterscheidet sich zwischen zwei Läufen)."""
+    from dataclasses import asdict
+
+    return {k: v for k, v in asdict(e).items() if k != "aufgenommen_am"}
+
+
+async def test_13_ac3_archivieren_wie_belege_entscheiden_nimm(anhaenge_client, merkliste, monkeypatch, capsys):
+    from belege import archiv
+
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    antwort = await c.post_an(f"/api/aufgaben/{sha}/archivieren")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(sha)) == \
+        c.m.anhaenge["scan-auftrag-118.pdf"]["daten"]
+    [eintrag] = c.m.index()
+    assert eintrag.sha256 == sha and eintrag.quelle == "gmail" and eintrag.quell_id == "m-scan-auftrag-118.pdf/1"
+    assert eintrag.quell_info["von"] == "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"
+    assert eintrag.quell_info["betreff"] == "Ihr Auftrag 2026-118"
+    assert sha not in c.m.zustand()["anhaenge"]
+    assert sha not in [s["sha256"] for s in await _stapel(c)]
+    # Dieselbe Merkliste über die Befehlszeile: gleiches Archiv, gleicher Index, gleiche Merkliste.
+    zwilling = merkliste()
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: zwilling.service)
+    assert cli.main(["--config", zwilling.config_pfad, "entscheiden", "--nimm", sha[:12]]) == 0
+    capsys.readouterr()
+    assert zwilling.archiv_dateien() == c.m.archiv_dateien()
+    assert [_vergleichbar(e) for e in zwilling.index()] == [_vergleichbar(e) for e in c.m.index()]
+    assert zwilling.zustand() == c.m.zustand()
+
+
+async def test_13_ac3_schon_im_archiv_gilt_als_erfolg(anhaenge_client):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    from belege import archiv as archiv_mod
+    from belege.eingang import gmail
+
+    fund = gmail.hole(c.m.service, "m-scan-auftrag-118.pdf", sha)
+    gmail.nimm_fund(archiv_mod.LokalesArchiv(c.m.konfig.archiv_pfad), fund, gmail.Bericht(), c.m.konfig.index_pfad)
+    vorher = c.m.archiv_dateien()
+    antwort = await c.post_an(f"/api/aufgaben/{sha}/archivieren")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    assert c.m.archiv_dateien() == vorher and sha not in c.m.zustand()["anhaenge"]
+
+
+async def test_13_ac3_archiv_nicht_erreichbar_503_bleibt_offen(anhaenge_client):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    with open(c.m.konfig.archiv_pfad, "w") as f:  # an der Stelle des Archiv-Ordners liegt eine Datei: Schreiben scheitert
+        f.write("kein Ordner")
+    antwort = await c.post_an(f"/api/aufgaben/{sha}/archivieren")
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+    assert c.m.zustand()["anhaenge"][sha]["stand"] == "offen" and c.m.index() == []
+
+
+# ---- #13 AC-4 ------------------------------------------------------------------------------------------------
+
+async def test_13_ac4_weglassen_und_der_folgelauf_legt_nicht_wieder_vor(anhaenge_client, monkeypatch, capsys):
+    from belege import erkennung
+    from conftest import anhaenge_standard
+
+    c = await anhaenge_client(anhaenge_standard()[:1])
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    antwort = await c.post_an(f"/api/aufgaben/{sha}/weglassen")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    eintrag = c.m.zustand()["anhaenge"][sha]
+    assert eintrag["stand"] == "weglassen" and eintrag["entschieden_am"]
+    assert await _stapel(c) == [] and c.m.archiv_dateien() == [] and c.m.verbindungen == 0
+    # Folgelauf `belege gmail` mit derselben Mail (Attrappe): der Anhang erscheint nicht wieder.
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: c.m.service)
+    monkeypatch.setattr(erkennung, "pdf_text", lambda daten: "")
+    assert cli.main(["--config", c.m.config_pfad, "gmail"]) == 0
+    aus = capsys.readouterr().out
+    assert "offen" not in aus and sha[:12] not in aus
+    assert c.m.zustand()["anhaenge"][sha]["stand"] == "weglassen" and c.m.archiv_dateien() == []
+
+
+async def test_13_ac4_weglassen_nur_offene(anhaenge_client):
+    c = await anhaenge_client()
+    vorher = c.m.zustand_roh()
+    for kennung in ["0" * 64, c.m.sha("newsletter-dezember.pdf"), "g" * 64]:
+        antwort = await c.post_an(f"/api/aufgaben/{kennung}/weglassen")
+        assert antwort.status == 404, kennung
+    assert c.m.zustand_roh() == vorher
+
+
+# ---- #13 AC-5 ------------------------------------------------------------------------------------------------
+
+async def test_13_ac5_zurueck_macht_weglassen_rueckgaengig(anhaenge_client):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    assert (await c.post_an(f"/api/aufgaben/{sha}/weglassen")).status == 200
+    antwort = await c.post_an(f"/api/aufgaben/{sha}/zurueck")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    eintrag = c.m.zustand()["anhaenge"][sha]
+    assert eintrag["stand"] == "offen" and "entschieden_am" not in eintrag
+    assert [s["dateiname"] for s in await _stapel(c)] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf", "vertrag-2027.pdf"]
+
+
+async def test_13_ac5_zurueck_fuer_offene_und_unbekannte_404(anhaenge_client):
+    c = await anhaenge_client()
+    vorher = c.m.zustand_roh()
+    for kennung in [c.m.sha("scan-auftrag-118.pdf"), "0" * 64, "g" * 64]:
+        assert (await c.post_an(f"/api/aufgaben/{kennung}/zurueck")).status == 404, kennung
+    assert c.m.zustand_roh() == vorher
+    assert (await c.post_an(f"/api/aufgaben/{c.m.sha('newsletter-dezember.pdf')}/zurueck")).status == 200
+
+
+# ---- #13 AC-6 ------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("weg,name", [("archivieren", "scan-auftrag-118.pdf"), ("weglassen", "scan-auftrag-118.pdf"),
+                                      ("zurueck", "newsletter-dezember.pdf")])
+async def test_13_ac6_sperre_des_taeglichen_laufs_409_nichts_geaendert(anhaenge_client, weg, name):
+    import fcntl
+
+    c = await anhaenge_client()
+    vorher = c.m.zustand_roh()
+    with open(c.m.sperre, "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wie scripts/taeglicher-lauf.sh (flock -n)
+        antwort = await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+        assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == [] and c.m.index() == []
+    # Sperre wieder frei: jetzt geht es.
+    assert (await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")).status == 200
+
+
+async def test_13_ac6_aenderung_liest_zustand_frisch(anhaenge_client):
+    # Der tägliche Lauf hat zwischendurch zustand.json geschrieben: der Dienst arbeitet auf dem frischen Stand.
+    c = await anhaenge_client()
+    await _stapel(c)
+    zustand = c.m.zustand()
+    zustand["gmail_letzter_lauf"] = "2026-12-21T05:17:00+00:00"
+    with open(c.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+        json.dump(zustand, f)
+    assert (await c.post_an(f"/api/aufgaben/{c.m.sha('scan-auftrag-118.pdf')}/weglassen")).status == 200
+    assert c.m.zustand()["gmail_letzter_lauf"] == "2026-12-21T05:17:00+00:00"
+
+
+# ---- #13 AC-7 ------------------------------------------------------------------------------------------------
+
+async def test_13_ac7_verschwundener_anhang_410_bleibt_offen(anhaenge_client):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    c.m.verschwinden("scan-auftrag-118.pdf")
+    antwort = await c.post_an(f"/api/aufgaben/{sha}/archivieren")
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+    assert c.m.zustand()["anhaenge"][sha]["stand"] == "offen" and c.m.archiv_dateien() == []
+
+
+async def test_13_ac7_verbindung_scheitert_503_postfach(anhaenge_client):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    vorher = c.m.zustand_roh()
+    c.m.kaputt = True
+    for anfrage in (c.post_an(f"/api/aufgaben/{sha}/archivieren"), c.get(f"/api/aufgaben/{sha}/datei", headers=c.kopf)):
+        antwort = await anfrage
+        assert antwort.status == 503 and await antwort.json() == {"fehler": "postfach"}
+    assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == []
+    c.m.kaputt = False  # die Verbindung entsteht beim nächsten Bedarf neu
+    assert (await c.post_an(f"/api/aufgaben/{sha}/archivieren")).status == 200
+
+
+async def test_13_ac7_gmail_fehler_503_postfach(anhaenge_client):
+    import httplib2
+    from googleapiclient.errors import HttpError
+
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+
+    def scheitert(*a, **k):
+        raise HttpError(httplib2.Response({"status": 500}), b"Fehler der Attrappe")
+
+    c.m.service.get = scheitert
+    antwort = await c.post_an(f"/api/aufgaben/{sha}/archivieren")
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "postfach"}
+    assert c.m.zustand()["anhaenge"][sha]["stand"] == "offen" and c.m.archiv_dateien() == []
+
+
+@pytest.mark.parametrize("weg", ["archivieren", "weglassen", "zurueck"])
+async def test_13_ac7_post_ohne_anmeldung_401_fremde_herkunft_403(anhaenge_client, weg):
+    c = await anhaenge_client()
+    name = "newsletter-dezember.pdf" if weg == "zurueck" else "scan-auftrag-118.pdf"
+    pfad = f"/api/aufgaben/{c.m.sha(name)}/{weg}"
+    vorher = c.m.zustand_roh()
+    assert (await c.post(pfad, headers={**c.kopf, "Origin": "http://fremd.beispiel"})).status == 403
+    c.session.cookie_jar.clear()
+    assert (await c.post(pfad, headers={"Origin": c.basis})).status == 401
+    assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == []
+    assert (await c.post(pfad, headers={**c.kopf, "Origin": c.basis})).status == 200  # angemeldet geht es
+
+
+# ---- #13 AC-15: Wortlaute nur im Katalog ---------------------------------------------------------------------------
+
+NEUE_WORTLAUTE_13 = {
+    "aufgaben.einleitung": "Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.",
+    "anhaenge.titel": "Offene Anhänge", "anhaenge.anzahl.eins": "1 Anhang", "anhaenge.anzahl.viele": "{n} Anhänge",
+    "anhang.titel": "Offener Anhang", "anhang.ansehen": "Anhang ansehen",
+    "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
+    "anhang.grund": "Warum offen", "anhang.archivieren": "Archivieren", "anhang.weglassen": "Weglassen",
+    "anhang.hinweis": "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder.",
+    "anhang.weggelassen": "Weggelassen: {datei}", "anhang.rueckgaengig": "Rückgängig", "anhang.archiviert": "Archiviert: {datei}",
+    "anhang.fehler.lauf": "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.",
+    "anhang.fehler.weg": "Diesen Anhang gibt es im Postfach nicht mehr.",
+    "anhang.fehler.postfach": "Das Postfach ist gerade nicht erreichbar.",
+    # #46 F003
+    "aufgaben.fehler.merkliste": "Die Liste der offenen Anhänge ist beschädigt. Das Archiv ist davon nicht betroffen."}
+
+
+# #57: Tastaturbedienung ({x} zeigt die Seite als Tastenzeichen)
+NEUE_WORTLAUTE_57 = {
+    "taste.enter": "Enter",
+    "taste.esc": "Esc",
+    "taste.a": "A",
+    "taste.w": "W",
+    "liste.hinweis": "Mit {↑} {↓} durch die Liste, {?} zeigt alle Kürzel.",
+    "frage.titel": "Wirklich archivieren?",
+    "frage.satz": "Das lässt sich nicht rückgängig machen.",
+    "frage.ja": "Ja, archivieren",
+    "frage.nein": "Abbrechen",
+    "tasten.knopf": "{?} Tastenkürzel",
+    "hilfe.titel": "Tastenkürzel",
+    "hilfe.zu": "Schließen",
+    "hilfe.liste": "Liste",
+    "hilfe.allgemein": "Allgemein",
+    "hilfe.naechster.tasten": "{↓}{J}",
+    "hilfe.naechster": "Nächster Eintrag",
+    "hilfe.vorheriger.tasten": "{↑}{K}",
+    "hilfe.vorheriger": "Vorheriger Eintrag",
+    "hilfe.rand.tasten": "{Pos1}{Ende}",
+    "hilfe.rand": "Erster / letzter Eintrag",
+    "hilfe.oeffnen.tasten": "{Enter}{O}",
+    "hilfe.oeffnen": "Original bzw. Anhang ansehen",
+    "hilfe.suche.tasten": "{/}",
+    "hilfe.suche": "In die Suche (Belege)",
+    "hilfe.suche.weg.tasten": "{Esc}",
+    "hilfe.suche.weg": "Suche verlassen, zurück zur Liste",
+    "hilfe.archivieren.tasten": "{A}",
+    "hilfe.archivieren": "Archivieren, mit Rückfrage",
+    "hilfe.weglassen.tasten": "{W}",
+    "hilfe.zurueck.tasten": "{Z}",
+    "hilfe.zurueck": "Letztes Weglassen rückgängig",
+    "hilfe.uebersicht.tasten": "{?}",
+    "hilfe.uebersicht": "Diese Übersicht",
+    "hilfe.aus": "Buchstaben-Kürzel ausschalten",
+    "hilfe.aus.hinweis": "(Pfeiltasten, Enter und Esc gehen weiter)",
+}
+
+
+def test_57_neue_wortlaute_stehen_nur_im_katalog():
+    # Sätze und Wörter ohne Tastenzeichen dürfen weder in Seite, Skript noch Gestaltung stehen.
+    for datei in WEB.glob("*.*"):
+        if datei.suffix in (".png", ".woff2"):
+            continue
+        quelle = datei.read_text(encoding="utf-8")
+        for schluessel, wort in NEUE_WORTLAUTE_57.items():
+            if "{" not in wort:
+                assert not _enthaelt_wortlaut(quelle, wort), (datei.name, schluessel)
+
+
+def test_13_ac15_neue_wortlaute_im_katalog():
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_13} == NEUE_WORTLAUTE_13
+
+
+def test_13_ac15_neue_wortlaute_stehen_nur_im_katalog():
+    # Seite, Skript, Gestaltung und Helfer: kein Wortlaut (ohne Platzhalter); Python: kein Wortlaut als Zeichenkette.
+    for datei in WEB.glob("*.*"):
+        if datei.suffix in (".png", ".woff2"):
+            continue
+        quelle = datei.read_text(encoding="utf-8")
+        for schluessel, wort in NEUE_WORTLAUTE_13.items():
+            stamm = wort.split(" {")[0] if wort.endswith("}") else wort.split("} ")[-1] if wort.startswith("{") else wort
+            assert not _enthaelt_wortlaut(quelle, stamm), (datei.name, schluessel)
+    for datei in WEB.parent.rglob("*.py"):
+        if datei.name == "texte_de.py":
+            continue
+        quelle = datei.read_text(encoding="utf-8")
+        for schluessel, wort in NEUE_WORTLAUTE_13.items():
+            assert not any(q + wort + q in quelle for q in "'\""), (datei.name, schluessel)
+
+
+# ---- #14: Betrieb hinter nginx (Adresse des Anfragenden, Dienstdatei, Doku) --------------------------------------
+
+def _anfrage(remote, *koepfe):
+    """Eine Anfrage mit dieser Adresse der Verbindung und genau diesen Köpfen (auch mehrfach)."""
+    from aiohttp.test_utils import make_mocked_request
+    from multidict import CIMultiDict
+
+    return make_mocked_request("POST", "/api/anmeldung/code", headers=CIMultiDict(koepfe)).clone(remote=remote)
+
+
+def test_ac1_x_real_ip_nur_von_localhost():
+    for verbindung in ("127.0.0.1", "::1"):
+        assert dienst.anfragender(_anfrage(verbindung, ("X-Real-IP", "203.0.113.7"))) == "203.0.113.7", verbindung
+    assert dienst.anfragender(_anfrage("127.0.0.1", ("X-Real-IP", "2001:db8::5"))) == "2001:db8::5"
+
+
+def test_ac1_fremde_verbindung_ignoriert_kopf():
+    assert dienst.anfragender(_anfrage("198.51.100.9", ("X-Real-IP", "203.0.113.7"))) == "198.51.100.9"
+    assert dienst.anfragender(_anfrage("10.0.0.2", ("X-Real-IP", "127.0.0.1"))) == "10.0.0.2"
+
+
+def test_ac1_ungueltiger_oder_mehrfacher_kopf():
+    faelle = [(), (("X-Real-IP", "kein-ip"),), (("X-Real-IP", ""),), (("X-Real-IP", "203.0.113.7, 198.51.100.1"),),
+              (("X-Real-IP", "203.0.113.7"), ("X-Real-IP", "198.51.100.1"))]
+    for koepfe in faelle:
+        assert dienst.anfragender(_anfrage("127.0.0.1", *koepfe)) == "127.0.0.1", koepfe
+
+
+async def test_ac2_grenze_je_echter_adresse(client):
+    async def anfordern(nummer, ip):
+        koepfe = {"Origin": client.basis, "X-Real-IP": ip}
+        # Jedes Mal eine andere (erfundene) Adresse: Es greift nur die Grenze je Anfragendem, nie die je Mail-Adresse.
+        return await client.post("/api/anmeldung/code", json={"adresse": f"person{nummer}@beispiel.example"},
+                                 headers=koepfe)
+
+    for nummer in range(10):
+        assert (await anfordern(nummer, "203.0.113.7")).status == 200, nummer
+    assert (await anfordern(10, "203.0.113.7")).status == 429  # die 11. derselben Adresse
+    for nummer in range(11, 16):
+        assert (await anfordern(nummer, "198.51.100.9")).status == 200, nummer  # eine andere Adresse zählt für sich
+
+
+DIENSTDATEI = dienst.WEB.parents[2] / "betrieb" / "buha.service"
+
+
+def _zeilen(text):
+    """Schlüssel=Wert-Zeilen einer systemd-Datei, ohne Kommentare; ein Schlüssel kann mehrfach vorkommen."""
+    paare = []
+    for zeile in text.splitlines():
+        zeile = zeile.strip()
+        if zeile and not zeile.startswith(("#", ";", "[")) and "=" in zeile:
+            schluessel, wert = zeile.split("=", 1)
+            paare.append((schluessel.strip(), wert.strip()))
+    return paare
+
+
+def test_ac6_dienstdatei_gehaertet():
+    text = DIENSTDATEI.read_text(encoding="utf-8")
+    paare = _zeilen(text)
+    werte = {}
+    for schluessel, wert in paare:
+        werte.setdefault(schluessel, []).append(wert)
+    assert werte["User"] == ["buha"]
+    for schluessel, wert in {"ProtectSystem": "strict", "ProtectHome": "tmpfs", "NoNewPrivileges": "yes",
+                             "Restart": "on-failure"}.items():
+        assert werte.get(schluessel) == [wert], schluessel
+    assert werte.get("MemoryMax") and werte.get("EnvironmentFile")
+    nur_lesen = " ".join(werte.get("BindReadOnlyPaths", [])).split()
+    assert "/home/buha/henemm-buchfuhrung" in nur_lesen
+    schreiben = " ".join(werte.get("BindPaths", [])).split()
+    assert sorted(schreiben) == ["/home/buha/henemm-buchfuhrung/daten", "/home/buha/henemm-buchfuhrung/token.json"]
+    assert "belege dienst" in " ".join(werte.get("ExecStart", []))
+    # Lauschen nur auf 127.0.0.1:8437 (fest im Code); die Datei nennt keine andere Adresse und keine Zugangsdaten.
+    assert not [a for a in re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b", text) if a != "127.0.0.1:8437"]
+    assert "0.0.0.0" not in text and "--host" not in text
+    for geheim in ("BUHA_SMTP_PASS=", "re_", "PASSWORD", "KENNWORT"):
+        assert geheim not in text, geheim
+    # Werte nur in der EnvironmentFile; einzige Ausnahme ist der Pfad zum Schlüssel für das GCS-Archiv (kein Geheimnis).
+    assert [w for s, w in paare if s == "Environment"] == [SCHLUESSEL_ARCHIV]
+    assert not [s for s, _ in paare if s.startswith("BUHA_")]
+
+
+SCHLUESSEL_ARCHIV = "GOOGLE_APPLICATION_CREDENTIALS=/home/buha/henemm-buchfuhrung/belege-job.key.json"
+
+
+def test_ac6_dienst_findet_schluessel_fuer_archiv():
+    """#14: Ohne diesen Pfad findet der Dienst hinter ProtectHome=tmpfs keine Google-Anmeldung, jedes Belegbild
+    antwortet {"fehler": "archiv"}. Der Schlüssel muss im lesbaren Klon liegen, derselbe wie im täglichen Lauf."""
+    werte = [w for s, w in _zeilen(DIENSTDATEI.read_text(encoding="utf-8")) if s == "Environment"]
+    assert SCHLUESSEL_ARCHIV in werte
+    pfad = SCHLUESSEL_ARCHIV.split("=", 1)[1]
+    assert pfad.startswith("/home/buha/henemm-buchfuhrung/") and "/daten/" not in pfad
+    einrichtung = (dienst.WEB.parents[2] / "docs" / "einrichtung.md").read_text(encoding="utf-8")
+    assert "GOOGLE_APPLICATION_CREDENTIALS=$HOME/henemm-buchfuhrung/belege-job.key.json" in einrichtung
+
+
+def test_ac11_doku_nennt_betrieb_und_variablen():
+    wurzel = dienst.WEB.parents[2]
+    betrieb = (wurzel / "docs" / "betrieb.md").read_text(encoding="utf-8")
+    for wort in ("buha.example.com", "systemctl", "EnvironmentFile", "nginx", "certbot", "Abnahme", "Rückbau",
+                 "BUHA_BASIS", "BUHA_SMTP_PORT", "BUHA_DATEN", "daten/anmeldung", "X-Real-IP"):
+        assert wort in betrieb, wort
+    readme = (wurzel / "README.md").read_text(encoding="utf-8")
+    zeile = {name: next((z for z in readme.splitlines() if z.startswith(f"| `{name}")), "")
+             for name in ("BUHA_BASIS", "BUHA_DATEN")}
+    smtp = next((z for z in readme.splitlines() if "`BUHA_SMTP_PORT`" in z and z.startswith("|")), "")
+    assert "65535" in smtp, smtp
+    assert "klein" in zeile["BUHA_BASIS"] and "Schrägstrich" in zeile["BUHA_BASIS"], zeile["BUHA_BASIS"]
+    assert "daten/anmeldung" in zeile["BUHA_DATEN"], zeile["BUHA_DATEN"]
+    assert "docs/betrieb.md" in readme
+
+
+def test_ac1_zonenkennung_ignoriert():
+    for wert in ("fe80::1%eth0", "fe80::1%1"):
+        assert dienst.anfragender(_anfrage("127.0.0.1", ("X-Real-IP", wert))) == "127.0.0.1", wert
+
+
+
+# ==== #62: Abnahme-Instanz, nur lesend (BUHA_NUR_LESEN=1) =========================================================
+
+@pytest.fixture
+def nur_lesen_client(aiohttp_client, aiohttp_unused_port, buha, merkliste, bestand, monkeypatch):
+    """Dienst mit Merkliste und lokalem Archiv; `umgebung` geht an die Einstellungen (etwa BUHA_NUR_LESEN="1").
+    Postfach und Archiv zählen jeden Zugriff, damit ein Test beweist, dass ein Weg sie nicht öffnet."""
+    from belege import archiv
+
+    async def bauen(**umgebung):
+        port = aiohttp_unused_port()
+        m, b = merkliste(), bestand()
+        k = dataclasses_replace(m.konfig, index_pfad=b.konfig.index_pfad, archiv_pfad=b.konfig.archiv_pfad)
+        geoeffnet = []
+        echt = archiv.oeffne
+        monkeypatch.setattr(archiv, "oeffne", lambda konfig: geoeffnet.append(konfig) or echt(konfig))
+        app = dienst.app_bauen(buha.einstellungen(port, **umgebung), jetzt=buha.uhr, konfig=k, postfach=m.postfach)
+        c = await aiohttp_client(app, server_kwargs={"port": port})
+        c.basis, c.m, c.bestand, c.archiv_geoeffnet = f"http://127.0.0.1:{port}", m, b, geoeffnet
+        c.kopf = {"Cookie": f"buha={await buha.anmelden(c, c.basis)}"}
+        c.post_an = lambda pfad: c.post(pfad, headers={**c.kopf, "Origin": c.basis})
+        return c
+    return bauen
+
+
+def dataclasses_replace(objekt, **werte):
+    import dataclasses
+
+    return dataclasses.replace(objekt, **werte)
+
+
+@pytest.mark.parametrize("weg", ["archivieren", "weglassen", "zurueck"])
+async def test_62_ac1_nur_lesen_403_ohne_sperre_postfach_archiv(nur_lesen_client, weg):
+    c = await nur_lesen_client(BUHA_NUR_LESEN="1")
+    name = "newsletter-dezember.pdf" if weg == "zurueck" else "scan-auftrag-118.pdf"
+    vorher, archiv_vorher = c.m.zustand_roh(), c.m.archiv_dateien()
+    antwort = await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == archiv_vorher
+    assert not os.path.exists(c.m.sperre)  # die Sperre daten/lauf.lock wurde nicht genommen
+    assert c.m.verbindungen == 0 and c.archiv_geoeffnet == []
+
+
+@pytest.mark.parametrize("wert", [None, ""])
+@pytest.mark.parametrize("weg", ["archivieren", "weglassen", "zurueck"])
+async def test_62_ac2_ohne_nur_lesen_wie_heute(nur_lesen_client, weg, wert):
+    c = await nur_lesen_client(BUHA_NUR_LESEN=wert)
+    name = "newsletter-dezember.pdf" if weg == "zurueck" else "scan-auftrag-118.pdf"
+    antwort = await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    stand = {"archivieren": None, "weglassen": "weglassen", "zurueck": "offen"}[weg]
+    assert c.m.zustand().get("anhaenge", {}).get(c.m.sha(name), {}).get("stand") == stand
+
+
+async def test_62_ac4_lesende_wege_und_anmeldung_mit_nur_lesen(nur_lesen_client):
+    import hashlib
+
+    c = await nur_lesen_client(BUHA_NUR_LESEN="1")  # angemeldet per Code aus BUHA_MAIL_DATEI (buha.anmelden)
+    antwort = await c.get("/api/belege", headers=c.kopf)
+    assert antwort.status == 200 and len((await antwort.json())["belege"]) == len(c.bestand.belege)
+    b = c.bestand.belege["hosting-dezember.pdf"]
+    antwort = await c.get(f"/api/belege/{b['sha256']}/datei", headers=c.kopf)
+    assert antwort.status == 200 and hashlib.sha256(await antwort.read()).hexdigest() == b["sha256"]
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200 and len((await antwort.json())["stapel"]) == 3
+
+
+# ==== #46 F003: beschädigte zustand.json ergibt 503 „merkliste“ statt 500, und nichts wird geschrieben =============
+
+KAPUTT = [b'{"anhaenge": {', b"\xff\xfe kein Text", b"[]", b'{"anhaenge": []}']
+
+
+@pytest.mark.parametrize("inhalt", KAPUTT)
+async def test_46_f003_liste_und_anhang_bei_kaputter_merkliste_503(anhaenge_client, inhalt):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    c.m.konfig.zustand_pfad.write_bytes(inhalt)
+    for pfad in ["/api/aufgaben", f"/api/aufgaben/{sha}/datei"]:
+        antwort = await c.get(pfad, headers=c.kopf)
+        assert antwort.status == 503 and await antwort.json() == {"fehler": "merkliste"}, pfad
+        assert antwort.headers["Cache-Control"] == "no-store"
+    assert c.m.verbindungen == 0 and c.m.zustand_roh() == inhalt
+
+
+@pytest.mark.parametrize("inhalt", KAPUTT)
+@pytest.mark.parametrize("weg", ["archivieren", "weglassen", "zurueck"])
+async def test_46_f003_entscheiden_bei_kaputter_merkliste_503_und_nichts_ueberschrieben(anhaenge_client, weg, inhalt):
+    c = await anhaenge_client()
+    name = "newsletter-dezember.pdf" if weg == "zurueck" else "scan-auftrag-118.pdf"
+    c.m.konfig.zustand_pfad.write_bytes(inhalt)
+    antwort = await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "merkliste"}
+    assert c.m.zustand_roh() == inhalt and c.m.archiv_dateien() == [] and c.m.index() == []
+    assert c.m.verbindungen == 0
+
+
+# ==== #17: Schreibwerkzeuge des Konnektors gehen denselben Weg wie die Knöpfe der Web-App ==========================
+
+async def _mcp_ruf(c, name, kennung):
+    """tools/call über POST /mcp wie die Claude-App (Bearer, ohne Origin und Cookie); gibt (Text, isError)."""
+    from conftest import claude_tokens
+
+    if not hasattr(c, "bearer"):
+        c.bearer = {"Authorization": "Bearer " + (await claude_tokens(c))["access_token"]}
+    antwort = await c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                         "params": {"name": name, "arguments": {"kennung": kennung}}}, headers=c.bearer)
+    assert antwort.status == 200, await antwort.text()
+    ergebnis = (await antwort.json())["result"]
+    return ergebnis["content"][0]["text"], ergebnis["isError"]
+
+
+async def test_17_ac3_archivieren_ueber_mcp(anhaenge_client):
+    from belege import archiv
+
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    text, fehler = await _mcp_ruf(c, "anhang_archivieren", sha[:6])
+    assert fehler is False
+    assert text == ("Archiviert: 18.12.2026 · Beispiel Werkstatt GmbH · „Ihr Auftrag 2026-118“ · scan-auftrag-118.pdf\n"
+                    "Die Datei liegt jetzt unveränderbar im Archiv.")
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(sha)) == \
+        c.m.anhaenge["scan-auftrag-118.pdf"]["daten"]
+    [eintrag] = c.m.index()
+    assert eintrag.sha256 == sha and eintrag.quelle == "gmail" and eintrag.quell_id == "m-scan-auftrag-118.pdf/1"
+    assert sha not in c.m.zustand()["anhaenge"]
+    assert sha not in [s["sha256"] for s in await _stapel(c)]
+
+
+def _sperren(c):
+    import fcntl
+
+    f = open(c.m.sperre, "w")
+    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wie scripts/taeglicher-lauf.sh (flock -n)
+    return f
+
+
+def _postfach_weg(c):
+    c.m.kaputt = True
+
+
+def _archiv_weg(c):
+    with open(c.m.konfig.archiv_pfad, "w") as f:  # an der Stelle des Archiv-Ordners liegt eine Datei
+        f.write("kein Ordner")
+
+
+@pytest.mark.parametrize("name,fall,schluessel", [
+    ("anhang_archivieren", _sperren, "anhang.fehler.lauf"),
+    ("anhang_weglassen", _sperren, "anhang.fehler.lauf"),
+    ("anhang_archivieren", _postfach_weg, "anhang.fehler.postfach"),
+    ("anhang_archivieren", _archiv_weg, "belege.fehler.archiv"),
+    ("anhang_archivieren", lambda c: c.m.verschwinden("scan-auftrag-118.pdf"), "anhang.fehler.weg"),
+])
+async def test_17_ac5_fehler_wie_in_der_web_app_bleibt_offen(anhaenge_client, name, fall, schluessel):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    vorher = c.m.zustand_roh()
+    halten = fall(c)
+    text, fehler = await _mcp_ruf(c, name, sha[:8])
+    assert fehler is True and text == texte_de.TEXTE[schluessel]
+    assert c.m.zustand_roh() == vorher and c.m.zustand()["anhaenge"][sha]["stand"] == "offen" and c.m.index() == []
+    if halten:
+        halten.close()
+
+
+@pytest.mark.parametrize("inhalt", KAPUTT)
+@pytest.mark.parametrize("name", ["anhang_archivieren", "anhang_weglassen", "anhang_zurueckholen"])
+async def test_17_ac5_kaputte_merkliste_wie_in_der_web_app(anhaenge_client, name, inhalt):
+    c = await anhaenge_client()
+    sha = c.m.sha("scan-auftrag-118.pdf")
+    c.m.konfig.zustand_pfad.write_bytes(inhalt)
+    text, fehler = await _mcp_ruf(c, name, sha[:8])
+    assert fehler is True and text == texte_de.TEXTE["aufgaben.fehler.merkliste"]
+    assert c.m.zustand_roh() == inhalt and c.m.archiv_dateien() == [] and c.m.index() == [] and c.m.verbindungen == 0
+
+
+async def test_17_ac9_zurueckholen_ueber_mcp_und_sperre(anhaenge_client):
+    c = await anhaenge_client()
+    sha = c.m.sha("newsletter-dezember.pdf")
+    vorher = c.m.zustand_roh()
+    halten = _sperren(c)
+    text, fehler = await _mcp_ruf(c, "anhang_zurueckholen", sha[:8])
+    assert fehler is True and text == texte_de.TEXTE["anhang.fehler.lauf"] and c.m.zustand_roh() == vorher
+    halten.close()
+    text, fehler = await _mcp_ruf(c, "anhang_zurueckholen", sha[:8])
+    assert fehler is False and text.startswith("Zurückgeholt: ")
+    assert c.m.zustand()["anhaenge"][sha]["stand"] == "offen" and sha in [s["sha256"] for s in await _stapel(c)]
+    assert c.m.verbindungen == 0 and c.m.archiv_dateien() == []
+
+
+# ==== #84: Zahlungen ohne Beleg (Aufgabenliste und Kein Beleg nötig) ================================================
+
+NEUE_WORTLAUTE_84 = {
+    "zahlungen.titel": "Zahlungen ohne Beleg", "zahlungen.anzahl.eins": "1 Zahlung", "zahlungen.anzahl.viele": "{n} Zahlungen",
+    "zahlung.titel": "Zahlung ohne Beleg", "zahlung.ohne.namen": "Ohne Namen", "zahlung.empfaenger": "Empfänger",
+    "zahlung.auftraggeber": "Auftraggeber", "zahlung.zweck": "Verwendungszweck", "zahlung.datum": "Bezahlt am",
+    "zahlung.hinweis": "Fehlt der Beleg, schicke ihn an das Belegpostfach. Sobald das Programm ihn zuordnet, "
+                       "verschwindet die Zahlung von selbst aus der Liste.",
+    "zahlung.frage": "Kein Beleg nötig?", "zahlung.grund.bankgebuehr": "Bankgebühr",
+    "zahlung.grund.umbuchung": "Umbuchung zwischen eigenen Konten", "zahlung.grund.finanzamt": "Zahlung ans Finanzamt",
+    "zahlung.grund.anderer": "Anderer Grund", "zahlung.grund.platzhalter": "Grund in ein paar Worten",
+    "zahlung.kein.beleg": "Kein Beleg nötig",
+    "zahlung.kein.beleg.hinweis": "Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.",
+    "zahlung.erledigt": "Kein Beleg nötig: {name}"}
+
+
+def test_84_ac7_neue_wortlaute_im_katalog_und_nur_dort():
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_84} == NEUE_WORTLAUTE_84
+    for datei in WEB.glob("*.*"):
+        if datei.suffix in (".png", ".woff2"):
+            continue
+        quelle = datei.read_text(encoding="utf-8")
+        for schluessel, wort in NEUE_WORTLAUTE_84.items():
+            stamm = wort.split(" {")[0] if wort.endswith("}") else wort
+            assert not _enthaelt_wortlaut(quelle, stamm), (datei.name, schluessel)
+    for datei in WEB.parent.rglob("*.py"):
+        if datei.name != "texte_de.py":
+            quelle = datei.read_text(encoding="utf-8")
+            for schluessel, wort in NEUE_WORTLAUTE_84.items():
+                assert not any(q + wort + q in quelle for q in "'\""), (datei.name, schluessel)
+
+
+@pytest.fixture
+async def zahlungen_client(aiohttp_client, aiohttp_unused_port, buha, merkliste):
+    """Wie `anhaenge_client`, dazu `zahlungen=[…]` (conftest.zahlung) und `ab`; `c.heute` ist der Tag der Uhr des Dienstes
+    (Europe/Berlin), `c.tage(n)` der Tag n Tage davor (JJJJ-MM-TT); `umgebung` geht an die Einstellungen."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    async def bauen(zahlungen=None, ab="2026-01-01", anhaenge=None, zugeordnet=(), **umgebung):
+        port = aiohttp_unused_port()
+        m = merkliste(anhaenge)
+        if zahlungen is not None:
+            m.zahlungen(zahlungen, ab, zugeordnet)
+        else:
+            m.konfig.zuordnung_ab = ab  # ohne Datenbank
+        app = dienst.app_bauen(buha.einstellungen(port, **umgebung), jetzt=buha.uhr, konfig=m.konfig, postfach=m.postfach)
+        c = await aiohttp_client(app, server_kwargs={"port": port})
+        c.basis, c.m = f"http://127.0.0.1:{port}", m
+        c.kopf = {"Cookie": f"buha={await buha.anmelden(c, c.basis)}"}
+        c.post_an = lambda pfad, **kw: c.post(pfad, headers={**c.kopf, "Origin": c.basis}, **kw)
+        c.heute = datetime.fromtimestamp(buha.uhr(), ZoneInfo("Europe/Berlin")).date()
+        c.tage = lambda n: (c.heute - timedelta(days=n)).isoformat()
+        return c
+    return bauen
+
+
+async def _zahlungen(c):
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    return (await antwort.json())["zahlungen"]
+
+
+def _ohne_beleg(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return db.execute("SELECT finom_id, grund, zeitpunkt, programm FROM ohne_beleg ORDER BY 1").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+async def test_84_ac3_ohne_ab_keine_zahlungen(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -490, "Beispielbank AG", "Kontoführung November")], ab=None)
+    daten = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
+    assert daten["zahlungen"] == [] and len(daten["stapel"]) == 3
+
+
+async def test_84_ac3_mit_ab_die_offenen_mit_festen_feldern_stapel_wie_bisher(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -490, "Beispielbank AG", "Kontoführung November"),
+                                zahlung("Z2", "2025-12-31", -100)], ab="2026-01-01")
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200 and antwort.headers["Cache-Control"] == "no-store"
+    daten = await antwort.json()
+    assert daten["zahlungen"] == [{"finom_id": "Z1", "datum": "2026-11-30", "betrag": -490,
+                                   "gegenpartei": "Beispielbank AG", "zweck": "Kontoführung November"}]
+    assert [s["dateiname"] for s in daten["stapel"]] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf", "vertrag-2027.pdf"]
+    assert "DE00" not in json.dumps(daten)  # keine IBAN, kein roh
+
+
+async def test_84_ac3_grenze_sieben_tage_eingeschlossen_sechs_nicht(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([])
+    c = await zahlungen_client([zahlung("T-8", c.tage(8), -1), zahlung("T-7", c.tage(7), -2), zahlung("T-6", c.tage(6), -3),
+                                zahlung("T-0", c.tage(0), -4)])
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["T-7", "T-8"]
+
+
+async def test_84_ac3_reihenfolge_zugeordnete_und_verborgene_fehlen(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("A", "2026-11-30", -1), zahlung("B", "2026-11-28", 5000), zahlung("C", "2026-11-29", -3),
+                                zahlung("D", "2026-11-27", -4)], zugeordnet=("C",))
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["A", "B", "D"]
+    assert (await c.post_an("/api/zahlungen/D/kein-beleg", json={"grund": "bankgebuehr"})).status == 200
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["A", "B"]
+
+
+async def test_84_ac3_ohne_gegenpartei_kommt_ein_leeres_feld(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("A", "2026-11-30", -1, None, "")])
+    assert (await _zahlungen(c))[0]["gegenpartei"] in (None, "")
+
+
+async def test_84_ac4_kein_beleg_mit_festen_gruenden_speichert_den_wortlaut(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung(f"Z{i}", "2026-11-30", -i) for i in range(1, 6)])
+    for fid, koerper in [("Z1", {"grund": "bankgebuehr"}), ("Z2", {"grund": "umbuchung", "text": "ignoriert"}),
+                         ("Z3", {"grund": "finanzamt"}), ("Z4", {"grund": "anderer", "text": "  Rückzahlung Kaution  "})]:
+        antwort = await c.post_an(f"/api/zahlungen/{fid}/kein-beleg", json=koerper)
+        assert antwort.status == 200 and await antwort.json() == {"ok": True}, fid
+        assert antwort.headers["Cache-Control"] == "no-store"
+    zeilen = _ohne_beleg(c)
+    assert [(z[0], z[1]) for z in zeilen] == [("Z1", "Bankgebühr"), ("Z2", "Umbuchung zwischen eigenen Konten"),
+                                              ("Z3", "Zahlung ans Finanzamt"), ("Z4", "Rückzahlung Kaution")]
+    assert all(re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:.]+\+00:00", z[2]) and z[3].startswith("belege ") for z in zeilen)
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z5"]
+
+
+@pytest.mark.parametrize("koerper", [{"grund": "anderer"}, {"grund": "anderer", "text": "   "},
+                                     {"grund": "anderer", "text": "x" * 201}, {"grund": "anderer", "text": 5},
+                                     {"grund": "gibtsnicht"}, {"grund": 3}, {}, [], "text", {"text": "ohne Grund"}])
+async def test_84_ac4_falscher_koerper_400_grund_und_nichts_geschrieben(zahlungen_client, koerper):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)])
+    antwort = await c.post_an("/api/zahlungen/Z1/kein-beleg", json=koerper)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "grund"}
+    assert _ohne_beleg(c) == []
+
+
+async def test_84_ac4_ohne_koerper_oder_kein_json_400(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)])
+    for kw in ({}, {"data": b"kein json"}):
+        antwort = await c.post_an("/api/zahlungen/Z1/kein-beleg", **kw)
+        assert antwort.status == 400 and await antwort.json() == {"fehler": "grund"}
+    assert _ohne_beleg(c) == []
+
+
+async def test_84_ac4_anderer_mit_200_zeichen_geht(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)])
+    antwort = await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "anderer", "text": "ä" * 200})
+    assert antwort.status == 200 and _ohne_beleg(c)[0][1] == "ä" * 200
+
+
+async def test_84_ac4_nicht_offene_unbekannte_und_falsche_kennung_404(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1), zahlung("Z2", "2026-11-30", -2),
+                                zahlung("VOR", "2025-01-01", -3), zahlung("PEN", "2026-11-30", -4, status="Pending")],
+                               zugeordnet=("Z2",))
+    for kennung in ("Z2", "UNBEKANNT", "VOR", "PEN"):
+        antwort = await c.post_an(f"/api/zahlungen/{kennung}/kein-beleg", json={"grund": "bankgebuehr"})
+        assert antwort.status == 404, kennung
+    for kennung in ("a%20b", "a.b", "x" * 101, "%C3%A4", "a%2Fb"):
+        antwort = await c.post_an(f"/api/zahlungen/{kennung}/kein-beleg", json={"grund": "bankgebuehr"})
+        assert antwort.status == 404, kennung
+        assert (await c.post_an(f"/api/zahlungen/{kennung}/zurueck")).status == 404, kennung
+    assert _ohne_beleg(c) == []
+    assert (await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})).status == 200
+    assert (await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})).status == 404  # nicht mehr offen
+
+
+async def test_84_ac4_ohne_konfiguration_und_ohne_ab_404(zahlungen_client, client, buha):
+    from conftest import zahlung
+
+    token = await buha.anmelden(client, client.basis)
+    antwort = await client.post("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"},
+                                headers={"Cookie": f"buha={token}", "Origin": client.basis})
+    assert antwort.status == 404
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], ab=None)
+    assert (await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})).status == 404
+
+
+async def test_84_ac4_fremde_herkunft_403_und_ohne_anmeldung_401(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)])
+    for pfad, koerper in (("/api/zahlungen/Z1/kein-beleg", {"grund": "bankgebuehr"}), ("/api/zahlungen/Z1/zurueck", None)):
+        antwort = await c.post(pfad, json=koerper, headers={**c.kopf, "Origin": "https://boese.example"})
+        assert antwort.status == 403, pfad
+    c.session.cookie_jar.clear()
+    antwort = await c.post("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"}, headers={"Origin": c.basis})
+    assert antwort.status == 401
+    assert _ohne_beleg(c) == []
+
+
+async def test_84_ac4_zurueck_loescht_die_zeile_zweites_mal_404(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)])
+    assert (await c.post_an("/api/zahlungen/Z1/zurueck")).status == 404  # nichts eingetragen
+    await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})
+    assert await _zahlungen(c) == []
+    antwort = await c.post_an("/api/zahlungen/Z1/zurueck")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True} and _ohne_beleg(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+    assert (await c.post_an("/api/zahlungen/Z1/zurueck")).status == 404
+
+
+@pytest.mark.parametrize("pfad,koerper", [("/api/zahlungen/Z1/kein-beleg", {"grund": "bankgebuehr"}),
+                                          ("/api/zahlungen/Z1/zurueck", None)])
+async def test_84_ac5_nur_lesen_403_und_nichts_geschrieben(zahlungen_client, pfad, koerper):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], BUHA_NUR_LESEN="1")
+    vorher = c.m.bewegungen.read_bytes()
+    antwort = await c.post_an(pfad, json=koerper)
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert _ohne_beleg(c) == [] and c.m.bewegungen.read_bytes() == vorher
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]  # Lesen geht auch hier
+
+
+async def test_84_ac5_nur_lesen_legt_beim_lesen_keine_datenbank_an(zahlungen_client):
+    c = await zahlungen_client(None, BUHA_NUR_LESEN="1")
+    assert not c.m.bewegungen.exists()
+    assert await _zahlungen(c) == []
+    assert sorted(p.name for p in c.m.bewegungen.parent.glob("bewegungen*")) == []  # weder Datenbank noch -wal/-shm
+
+
+async def test_84_ac5_lesen_ohne_tabelle_ohne_beleg_legt_sie_nicht_an(zahlungen_client):
+    import sqlite3
+
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], BUHA_NUR_LESEN="1")
+    db = sqlite3.connect(c.m.bewegungen)
+    db.execute("DROP TABLE IF EXISTS ohne_beleg")
+    db.execute("DROP TABLE IF EXISTS zuordnung")
+    db.commit()
+    db.close()
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+    db = sqlite3.connect(c.m.bewegungen)
+    tabellen = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    db.close()
+    assert tabellen == {"transaktion"}
+
+
+async def test_84_ac6_unlesbare_datenbank_stapel_bleibt_zahlungen_leer(zahlungen_client):
+    c = await zahlungen_client(None)
+    c.m.bewegungen.write_bytes(b"das ist keine Datenbank, sondern Text" * 50)
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200
+    daten = await antwort.json()
+    assert daten["zahlungen"] == [] and len(daten["stapel"]) == 3
+
+
+async def test_84_ac6_kaputte_datenbank_beim_schreiben_nie_500(zahlungen_client):
+    c = await zahlungen_client(None)
+    c.m.bewegungen.write_bytes(b"das ist keine Datenbank" * 50)
+    antwort = await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})
+    assert antwort.status == 404
+
+
+async def test_84_ac6_kaputte_merkliste_wie_bisher_503(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)])
+    c.m.konfig.zustand_pfad.write_bytes(b'{"anhaenge": {')
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "merkliste"}
+
+
+async def test_84_ac13_belegte_datenbank_409_lauf_dann_geht_es(zahlungen_client, monkeypatch):
+    import sqlite3
+
+    from belege import zuordnung
+    from conftest import zahlung
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)])
+    sperre = sqlite3.connect(c.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")  # der tägliche Lauf schreibt gerade
+    try:
+        antwort = await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+        assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]  # Lesen geht trotzdem
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    assert _ohne_beleg(c) == []
+    assert (await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})).status == 200
+    sperre = sqlite3.connect(c.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")
+    try:
+        assert (await c.post_an("/api/zahlungen/Z1/zurueck")).status == 409
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    assert len(_ohne_beleg(c)) == 1
+
+
+async def test_84_ac4_zwischendurch_zugeordnet_404(zahlungen_client):
+    from belege import zuordnung
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)])
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [("Z1", "S1", 1, "name")], "2026-12-01T05:17:00+00:00")
+    assert (await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})).status == 404
+    assert _ohne_beleg(c) == []
+
+
+# ==== #22: Buchungen prüfen (Schnittstelle, AC-1 bis AC-5, AC-10, AC-15) ===========================================
+
+NEUE_WORTLAUTE_109 = {  # #109: Seite „Übergabe“, Wortlaut aus der Spec docs/specs/fast/quartal-uebersicht.md
+    "nav.uebergabe": "Übergabe", "uebergabe.titel": "Übergabe ans Steuerbüro",
+    "uebergabe.einleitung": "Einmal im Quartal entsteht hier das Paket fürs Steuerbüro: Buchungen im DATEV-Format und die "
+                            "Belege dazu. Du lädst es herunter und schickst es wie gewohnt weiter.",
+    "uebergabe.quartal": "{n}. Quartal {jahr}",
+    "uebergabe.kommt.titel": "Kommt ins Paket", "uebergabe.kommt.unter": "Buchungen fertig vorkontiert, die Belege hängen daran.",
+    "uebergabe.kommt.buchungen": "Buchungen mit Beleg", "uebergabe.kommt.geprueft": "davon von dir geprüft",
+    "uebergabe.kommt.zahlungen": "Zahlungen ohne Beleg, mit Grund", "uebergabe.kommt.summen": "Ausgaben · Einnahmen",
+    "uebergabe.offen.titel": "Noch offen",
+    "uebergabe.offen.unter": "Das kommt erst mit einer Nachlieferung, sobald es erledigt ist.",
+    "uebergabe.offen.pruefen": "Buchungen zum Prüfen", "uebergabe.offen.pruefen.link": "{n} prüfen ›",
+    "uebergabe.offen.zahlungen": "Zahlungen ohne Beleg", "uebergabe.offen.zahlungen.link": "{n} ansehen ›",
+    "uebergabe.offen.mehrere": "Beleg mit mehreren Steuersätzen", "uebergabe.offen.andere": "Andere offene Belege"}
+
+
+NEUE_WORTLAUTE_22 = {
+    "buchungen.titel": "Buchungen zum Prüfen", "buchungen.anzahl.viele": "{n} Buchungen", "buchungen.anzahl.eins": "1 Buchung",
+    "buchung.vorschlag": "Vorschlag: {konto}", "pruefen.zurueck": "‹ Aufgaben", "pruefen.stand": "{n} von {m}",
+    "pruefen.vorige": "Vorige Buchung", "pruefen.naechste": "Nächste Buchung",
+    "pruefen.oeffnen": "In neuem Fenster öffnen", "pruefen.titel": "Buchung zum Prüfen", "pruefen.sicher": "Wie sicher",
+    "stufe.sicher": "Sicher", "stufe.wahrscheinlich": "Wahrscheinlich", "stufe.unsicher": "Unsicher",
+    "zoom.aus": "Verkleinern", "zoom.ein": "Vergrößern", "zoom.wert": "{p} %", "zoom.breit": "Ganze Breite",
+    "pruefen.vorschlag": "Vorschlag des Programms", "pruefen.lieferant": "Lieferant", "pruefen.konto": "Konto",
+    "pruefen.steuer": "Steuer", "pruefen.stimmt": "Stimmt so",
+    "pruefen.hinweis": "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von {lieferant}.",
+    "pruefen.gemerkt": "Gemerkt: gilt ab jetzt für alle Belege von {lieferant}.",
+    "pruefen.fertig": "Alle Buchungen geprüft.",
+    "pruefen.mehrere.satz": "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.",
+    "pruefen.mehrere.hinweis": "„Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.",
+    "pruefen.xml.titel": "E-Rechnung ohne Bild – das sind ihre Angaben", "pruefen.xml.aussteller": "Aussteller",
+    "pruefen.xml.rechnungsnummer": "Rechnungsnummer", "pruefen.xml.datum": "Datum", "pruefen.xml.brutto": "Brutto",
+    "pruefen.laden.fehler": "Der Beleg lässt sich gerade nicht laden.",
+    "pruefen.fehler": "Das hat nicht geklappt. Bitte noch einmal versuchen."}
+BUCHUNG_FELDER = {"sha256", "lieferant", "konto", "steuer", "stufe", "stufe_grund", "gruende", "betrag", "datum",
+                  "rechnungsnummer", "format", "dateiname"}
+
+
+def test_22_neue_wortlaute_im_katalog_und_nur_dort():
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_22} == NEUE_WORTLAUTE_22
+    for datei in WEB.glob("*.*"):
+        if datei.suffix in (".png", ".woff2"):
+            continue
+        quelle = datei.read_text(encoding="utf-8")
+        for schluessel, wort in NEUE_WORTLAUTE_22.items():
+            stamm = wort.split(" {")[0] if wort.endswith("}") else wort
+            assert not _enthaelt_wortlaut(quelle, stamm), (datei.name, schluessel)
+    for datei in WEB.parent.rglob("*.py"):
+        if datei.name != "texte_de.py":
+            quelle = datei.read_text(encoding="utf-8")
+            for schluessel, wort in NEUE_WORTLAUTE_22.items():
+                if " " in wort:
+                    assert not any(q + wort + q in quelle for q in "'\""), (datei.name, schluessel)
+
+
+def buchungen_22():
+    """Drei erfundene unsichere Vorschläge (neueste zuerst: Mobilfunk, Hosting, Baumarkt)."""
+    from conftest import buchung
+
+    return [buchung("hosting-4471.pdf", datum="2026-12-12", rechnungsnummer="R-4471"),
+            buchung("mobilfunk-12.pdf", lieferant=70102, datum="2026-12-15", betrag=3990, gruende=("Lieferant unbekannt",),
+                    rechnungsnummer="M-12"),
+            buchung("baumarkt.pdf", lieferant=70103, konto=4930, datum="2026-12-01", betrag=2380, rechnungsnummer="B-1")]
+
+
+@pytest.fixture
+async def buchungen_client(zahlungen_client):
+    """Wie `zahlungen_client` ohne Anhänge und Zahlungen, dazu Vorschläge (`liste=False`: ohne buchungen.sqlite).
+    `c.entscheiden(sha, **werte)` schickt die Entscheidung."""
+    async def bauen(liste=None, entschieden=(), **umgebung):
+        c = await zahlungen_client(None, anhaenge=[], **umgebung)
+        if liste is not False:
+            c.m.buchungen(buchungen_22() if liste is None else liste, entschieden)
+        c.sha = getattr(c.m, "buchung_sha", {})
+        c.entscheiden = lambda sha, **werte: c.post_an(f"/api/buchungen/{sha}/entscheiden", json=werte)
+        return c
+    return bauen
+
+
+def _db_22(c, sql):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.buchungen_db)
+    try:
+        return db.execute(sql).fetchall()
+    finally:
+        db.close()
+
+
+def _entscheidungen(c):
+    return _db_22(c, "SELECT sha256, art, konto, gegenkonto, schluessel FROM entscheidung ORDER BY rowid")
+
+
+def _regeln(c):
+    return _db_22(c, "SELECT konto, gegenkonto, schluessel, sha256 FROM regel ORDER BY rowid")
+
+
+async def _aufgaben(c):
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    return await antwort.json()
+
+
+async def test_22_ac1_offene_neueste_zuerst_nur_feste_felder_und_auswahl(buchungen_client):
+    c = await buchungen_client(entschieden=("baumarkt.pdf",))
+    daten = await _aufgaben(c)
+    assert daten["stapel"] == [] and daten["zahlungen"] == []
+    b = daten["buchungen"]
+    assert [x["dateiname"] for x in b] == ["mobilfunk-12.pdf", "hosting-4471.pdf"]
+    assert all(set(x) == BUCHUNG_FELDER for x in b)
+    assert b[0] == {"sha256": c.sha["mobilfunk-12.pdf"], "lieferant": {"nummer": 70102, "name": "Beispiel Mobilfunk AG"},
+                    "konto": {"nummer": 4920, "name": "Telefon und Internet"},
+                    "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"}, "stufe": "unsicher",
+                    "stufe_grund": "Neuer Lieferant", "gruende": ["Neuer Lieferant"], "betrag": 3990, "datum": "2026-12-15",
+                    "rechnungsnummer": "M-12", "format": "pdf", "dateiname": "mobilfunk-12.pdf"}
+    a = daten["auswahl"]
+    assert {"nummer": 70101, "name": "Beispiel Hosting GmbH"} in a["lieferanten"]
+    assert {"nummer": 4964, "name": "Software und Lizenzen"} in a["konten"]
+    assert {"schluessel": "401", "text": "19 % Vorsteuer"} in a["steuer"]
+    assert {x["nummer"] for x in a["lieferanten"]} == {70101, 70102, 70103, 70104}
+    roh = json.dumps(daten)
+    assert str(c.m.konfig.zustand_pfad.parent) not in roh and "beispiel-" not in roh  # keine Pfade, keine Kennungen
+
+
+async def test_22_ac15_stufe_und_grund_unveraendert_aus_96(buchungen_client):
+    c = await buchungen_client()
+    from belege import buchungen
+
+    erwartet = {e["sha256"]: (e["stufe"], e["stufe_grund"]) for e in buchungen.Speicher(c.m.buchungen_db).offene()}
+    b = (await _aufgaben(c))["buchungen"]
+    assert {x["sha256"]: (x["stufe"], x["stufe_grund"]) for x in b} == erwartet
+    assert erwartet[c.sha["hosting-4471.pdf"]] == ("unsicher", "Zwei Firmennamen im Beleg")
+    assert erwartet[c.sha["mobilfunk-12.pdf"]] == ("unsicher", "Neuer Lieferant")
+
+
+async def test_22_ac1_ohne_datenbank_leer_und_nichts_angelegt(buchungen_client):
+    c = await buchungen_client(False)
+    daten = await _aufgaben(c)
+    assert daten["buchungen"] == [] and daten["auswahl"] == {"lieferanten": [], "konten": [], "steuer": []}
+    assert sorted(p.name for p in c.m.buchungen_db.parent.glob("buchungen*")) == []
+    assert (await c.entscheiden("a" * 64, lieferant=70101, konto=4920, steuer="401")).status == 404
+    assert sorted(p.name for p in c.m.buchungen_db.parent.glob("buchungen*")) == []
+
+
+async def test_22_ac1_unlesbare_datenbank_aufgaben_bleiben(buchungen_client):
+    c = await buchungen_client(False)
+    c.m.buchungen_db.write_bytes(b"das ist keine Datenbank" * 50)
+    daten = await _aufgaben(c)
+    assert daten["buchungen"] == [] and daten["stapel"] == []
+
+
+async def test_22_ac2_bestaetigt_ohne_regel_zweites_mal_409(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4920, steuer="401")
+    assert antwort.status == 200 and await antwort.json() == {"regel": False}
+    assert _entscheidungen(c) == [(sha, "bestaetigt", 70101, 4920, "401")] and _regeln(c) == []
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4964, steuer="401")
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "entschieden"}
+    assert _entscheidungen(c) == [(sha, "bestaetigt", 70101, 4920, "401")] and _regeln(c) == []
+    assert sha not in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+
+
+async def test_22_ac3_geaendert_mit_regel(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4964, steuer="401")
+    assert antwort.status == 200 and await antwort.json() == {"regel": True}
+    assert _entscheidungen(c) == [(sha, "geaendert", 70101, 4964, "401")]
+    assert _regeln(c) == [(70101, 4964, "401", sha)]
+
+
+async def test_22_ac3_regel_gilt_beim_naechsten_lauf_von_96(aiohttp_client, aiohttp_unused_port, buha, tmp_path):
+    """Echter Weg: Belege einlesen, `kontieren` (#96), im Dienst ändern, `kontieren` erneut."""
+    import test_buchungen as tb
+    from belege import config
+
+    (tmp_path / "config.toml").write_text(tb.CONFIG, encoding="utf-8")
+    tb.kontoblatt(tmp_path, tb.KONTOBLATT)
+    eingang = tmp_path / "eingang"
+    eingang.mkdir()
+    (eingang / "b1.pdf").write_bytes(tb._beleg("Bravo Druck GmbH", "05", "42,00", "ERF-201"))
+    (eingang / "b2.pdf").write_bytes(tb._beleg("Bravo Druck GmbH", "09", "84,00", "ERF-202"))
+    cfg = ["--config", str(tmp_path / "config.toml")]
+    assert cli.main(cfg + ["ordner", str(eingang)]) == 0
+    tb.kontieren(cfg)
+    erster, zweiter = tb.sha_von(tmp_path, "ERF-201"), tb.sha_von(tmp_path, "ERF-202")
+    assert tb.vorschlag(tmp_path, zweiter)[1] == 6400
+    port = aiohttp_unused_port()
+    app = dienst.app_bauen(buha.einstellungen(port), jetzt=buha.uhr, konfig=config.lade(tmp_path / "config.toml"))
+    c = await aiohttp_client(app, server_kwargs={"port": port})
+    basis = f"http://127.0.0.1:{port}"
+    kopf = {"Cookie": f"buha={await buha.anmelden(c, basis)}", "Origin": basis}
+    offen = (await (await c.get("/api/aufgaben", headers=kopf)).json())["buchungen"]
+    assert {b["sha256"] for b in offen} == {erster, zweiter}
+    antwort = await c.post(f"/api/buchungen/{erster}/entscheiden", headers=kopf,
+                           json={"lieferant": 70002, "konto": 6300, "steuer": "401"})
+    assert antwort.status == 200 and await antwort.json() == {"regel": True}
+    tb.kontieren(cfg)
+    assert tb.vorschlag(tmp_path, zweiter)[:3] == (70002, 6300, "401")
+
+
+@pytest.mark.parametrize("pfad,koerper,status", [
+    ("0" * 64, {"lieferant": 70101, "konto": 4920, "steuer": "401"}, 404),
+    ("abc", {"lieferant": 70101, "konto": 4920, "steuer": "401"}, 404),
+    (None, {"lieferant": 70101, "konto": 9999, "steuer": "401"}, 400),
+    (None, {"lieferant": 79999, "konto": 4920, "steuer": "401"}, 400),
+    (None, {"lieferant": 70101, "konto": 4920, "steuer": "999"}, 400),
+    (None, {"lieferant": "70101", "konto": 4920, "steuer": "401"}, 400),
+    (None, {"lieferant": True, "konto": 4920, "steuer": "401"}, 400),
+    (None, {"lieferant": 70101, "konto": 4920, "steuer": ["401"]}, 400),
+    (None, {"lieferant": 70101, "konto": 4920}, 400),
+    (None, [70101, 4920, "401"], 400),
+])
+async def test_22_ac4_unbekannt_oder_ausserhalb_der_auswahl_nichts_gespeichert(buchungen_client, pfad, koerper, status):
+    c = await buchungen_client()
+    antwort = await c.post_an(f"/api/buchungen/{pfad or c.sha['hosting-4471.pdf']}/entscheiden", json=koerper)
+    assert antwort.status == status
+    assert _entscheidungen(c) == [] and _regeln(c) == []
+
+
+async def test_22_ac4_kein_json_ohne_anmeldung_fremde_herkunft_nur_lesen(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    assert (await c.post_an(f"/api/buchungen/{sha}/entscheiden", data=b"kein json")).status == 400
+    werte = {"lieferant": 70101, "konto": 4920, "steuer": "401"}
+    antwort = await c.post(f"/api/buchungen/{sha}/entscheiden", json=werte, headers={**c.kopf, "Origin": "http://fremd.beispiel"})
+    assert antwort.status == 403
+    c.session.cookie_jar.clear()
+    antwort = await c.post(f"/api/buchungen/{sha}/entscheiden", json=werte, headers={"Origin": c.basis})
+    assert antwort.status == 401
+    assert _entscheidungen(c) == [] and _regeln(c) == []
+    n = await buchungen_client(BUHA_NUR_LESEN="1")
+    antwort = await n.entscheiden(n.sha["hosting-4471.pdf"], **werte)
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert _entscheidungen(n) == []
+
+
+async def test_22_ac4_belegte_datenbank_409_lauf(buchungen_client, monkeypatch):
+    import sqlite3
+
+    from belege import zuordnung
+
+    c = await buchungen_client()
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    monkeypatch.setattr("belege.buchungen.WARTEN", 0.2)
+    sperre = sqlite3.connect(c.m.buchungen_db, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")
+    try:
+        antwort = await c.entscheiden(c.sha["hosting-4471.pdf"], lieferant=70101, konto=4920, steuer="401")
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    assert _entscheidungen(c) == []
+
+
+async def test_22_ac10_mehrere_steuersaetze_nur_lieferant_und_konto(buchungen_client):
+    from conftest import buchung
+
+    c = await buchungen_client([buchung("feinkost.pdf", lieferant=70104, konto=4650, schluessel="mehrere",
+                                        saetze=("7", "19"), gruende=("Beleg hat mehrere Steuersätze",))])
+    sha = c.sha["feinkost.pdf"]
+    b = (await _aufgaben(c))["buchungen"][0]
+    assert b["steuer"] == {"schluessel": "mehrere", "text": "7 % und 19 % Vorsteuer"}
+    antwort = await c.entscheiden(sha, lieferant=70104, konto=4650, steuer="mehrere")
+    assert antwort.status == 200 and await antwort.json() == {"regel": False}
+    assert _entscheidungen(c) == [(sha, "bestaetigt", 70104, 4650, None)]
+    assert _db_22(c, "SELECT schluessel FROM vorschlag") == [("mehrere",)]  # für das Aufteilen (#98) vorgemerkt
+
+
+async def test_22_ac5_belegdatei_darf_in_buha_eingebettet_werden(buchungen_client, ubl_xml):
+    from conftest import buchung
+
+    c = await buchungen_client([buchung("hosting-4471.pdf"),
+                                buchung("e-rechnung.xml", daten=ubl_xml, format="e-rechnung-xml", mime="application/xml"),
+                                buchung("quittung.png", daten=b"\x89PNG\r\n\x1a\n" + bytes(200), format="bild",
+                                        mime="image/png")])
+    for name, csp, art in [("hosting-4471.pdf", "default-src 'none'; frame-ancestors 'self'", "application/pdf"),
+                           ("quittung.png", "default-src 'none'; frame-ancestors 'self'", "image/png"),
+                           ("e-rechnung.xml", "sandbox", "text/plain; charset=utf-8")]:
+        antwort = await c.get(f"/api/belege/{c.sha[name]}/datei", headers=c.kopf)
+        assert antwort.status == 200 and antwort.headers["Content-Security-Policy"] == csp, name
+        assert antwort.headers["Content-Type"] == art and antwort.headers["X-Content-Type-Options"] == "nosniff"
+        assert antwort.headers["Content-Disposition"].startswith("inline; ")
+
+
+# ==== #85: Beleg nachreichen (Schnittstelle, AC-1 bis AC-7, AC-10) ================================================
+
+def _zuordnung_zeilen(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return db.execute("SELECT finom_id, sha256, betrag, regel FROM zuordnung ORDER BY 1, 2").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+def _nachreichen(c, fid, daten, name="rechnung-erfunden.pdf", **kw):
+    from urllib.parse import quote
+
+    kopf = {**c.kopf, "Origin": c.basis, "X-Dateiname": quote(name), **kw.pop("kopf", {})}
+    return c.post(f"/api/zahlungen/{fid}/beleg", data=daten, headers=kopf, **kw)
+
+
+def _stand(c):
+    return c.m.archiv_dateien(), c.m.index(), _zuordnung_zeilen(c), _ohne_beleg(c)
+
+
+async def test_85_ac1_ac2_pdf_unveraendert_im_archiv_und_zugeordnet(zahlungen_client):
+    import hashlib
+
+    from belege import archiv
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -4990), zahlung("Z2", "2026-11-29", -100)], anhaenge=[])
+    daten = pdf(text="Rechnung Beispiel Software GmbH")
+    sha = hashlib.sha256(daten).hexdigest()
+    antwort = await _nachreichen(c, "Z1", daten, name="Rechnung Dezember.pdf")
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"ok": True, "sha256": sha, "dateiname": "Rechnung Dezember.pdf"}
+    a = archiv.LokalesArchiv(c.m.konfig.archiv_pfad)
+    assert a.lese(archiv.dokument_schluessel(sha)) == daten
+    meta = json.loads(a.lese(archiv.meta_schluessel(sha)))
+    assert meta["quelle"] == "nachgereicht" and meta["quell_info"] == {"finom_id": "Z1"}
+    assert meta["dateiname"] == "Rechnung Dezember.pdf" and meta["format"] == "pdf"
+    assert [e.sha256 for e in c.m.index()] == [sha]
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 4990, "nachgereicht")]
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def test_85_ac1_foto_und_e_rechnung_werden_angenommen(zahlungen_client, ubl_xml):
+    import base64
+
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1), zahlung("Z2", "2026-11-29", -2)], anhaenge=[])
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+    assert (await _nachreichen(c, "Z1", png, name="foto.png")).status == 200
+    assert (await _nachreichen(c, "Z2", ubl_xml, name="rechnung.xml")).status == 200
+    assert sorted(e.format for e in c.m.index()) == ["bild", "e-rechnung-xml"]
+
+
+async def test_85_ac1_dateiname_ohne_pfadanteile(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    antwort = await _nachreichen(c, "Z1", pdf(), name="../../geheim/rechnung.pdf")
+    assert antwort.status == 200
+    assert c.m.index()[0].dateiname == "rechnung.pdf"
+
+
+async def test_85_ac1_schon_im_archiv_gilt_als_erfolg(zahlungen_client):
+    from belege import archiv
+    from belege.eingang import kern
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    daten = pdf(text="schon da")
+    kern.nimm_auf(archiv.LokalesArchiv(c.m.konfig.archiv_pfad), daten, dateiname="alt.pdf", quelle="gmail",
+                  index_pfad=c.m.konfig.index_pfad)
+    vorher = c.m.archiv_dateien()
+    antwort = await _nachreichen(c, "Z1", daten)
+    assert antwort.status == 200
+    assert c.m.archiv_dateien() == vorher and len(c.m.index()) == 1
+    assert [z[3] for z in _zuordnung_zeilen(c)] == ["nachgereicht"]
+
+
+@pytest.mark.parametrize("daten,name", [(b"nur ein Text", "notiz.txt"), (b"PK\x03\x04" + b"\0" * 40, "paket.zip"),
+                                        (b"", "leer.pdf"), (b"nur ein Text", "rechnung.pdf")])
+async def test_85_ac3_falsche_art_400_format_nichts_geschrieben(zahlungen_client, daten, name):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    vorher = _stand(c)
+    antwort = await _nachreichen(c, "Z1", daten, name=name)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "format"}
+    assert _stand(c) == vorher
+
+
+async def test_85_ac3_endung_nicht_erlaubt_400(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    c.m.konfig.endungen = ["xml"]
+    antwort = await _nachreichen(c, "Z1", pdf(), name="rechnung.pdf")
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "format"}
+    assert c.m.archiv_dateien() == []
+
+
+async def test_85_ac4_ueber_20_mb_413_gross_nichts_geschrieben(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    vorher = _stand(c)
+    antwort = await _nachreichen(c, "Z1", b"%PDF-1.4\n" + b"0" * (20 * 1024 * 1024))
+    assert antwort.status == 413 and await antwort.json() == {"fehler": "gross"}
+    assert _stand(c) == vorher
+
+
+async def test_85_ac4_knapp_unter_20_mb_geht(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    daten = pdf()
+    daten += b"\n%" + b"0" * (20 * 1024 * 1024 - len(daten) - 3) + b"\n"
+    assert len(daten) == 20 * 1024 * 1024
+    assert (await _nachreichen(c, "Z1", daten)).status == 200
+
+
+async def test_85_ac5_unbekannte_und_nicht_mehr_offene_zahlung_404(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1), zahlung("Z2", "2026-11-29", -2)], anhaenge=[],
+                               zugeordnet=("Z2",))
+    vorher = _stand(c)
+    for fid in ("GIBTS-NICHT", "Z2", "ä"):
+        assert (await _nachreichen(c, fid, pdf())).status == 404, fid
+    assert (await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})).status == 200
+    assert (await _nachreichen(c, "Z1", pdf())).status == 404
+    assert _stand(c)[:3] == vorher[:3]
+
+
+async def test_85_ac5_nur_lesen_403_nichts_geschrieben(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[], BUHA_NUR_LESEN="1")
+    vorher, roh = _stand(c), c.m.bewegungen.read_bytes()
+    antwort = await _nachreichen(c, "Z1", pdf())
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert _stand(c) == vorher and c.m.bewegungen.read_bytes() == roh
+
+
+async def test_85_ac5_sperre_des_laufs_409_dann_geht_es(zahlungen_client):
+    import fcntl
+
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    vorher = _stand(c)
+    with open(c.m.sperre, "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        antwort = await _nachreichen(c, "Z1", pdf())
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+        assert _stand(c) == vorher
+    assert (await _nachreichen(c, "Z1", pdf())).status == 200
+
+
+async def test_85_ac5_archiv_nicht_erreichbar_503_nicht_zugeordnet(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    with open(c.m.konfig.archiv_pfad, "w") as f:  # an der Stelle des Archiv-Ordners liegt eine Datei
+        f.write("kein Ordner")
+    antwort = await _nachreichen(c, "Z1", pdf())
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+    assert _zuordnung_zeilen(c) == [] and c.m.index() == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+
+
+async def test_85_ac6_datei_gehoert_schon_einer_anderen_zahlung_409_vergeben(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1), zahlung("Z2", "2026-11-29", -2)], anhaenge=[])
+    daten = pdf(text="eine Rechnung")
+    assert (await _nachreichen(c, "Z1", daten)).status == 200
+    vorher = _stand(c)
+    antwort = await _nachreichen(c, "Z2", daten)
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "vergeben"}
+    assert _stand(c) == vorher
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def test_85_ac7_fremde_herkunft_403_ohne_anmeldung_401(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    vorher = _stand(c)
+    antwort = await _nachreichen(c, "Z1", pdf(), kopf={"Origin": "https://boese.example"})
+    assert antwort.status == 403
+    c.session.cookie_jar.clear()
+    antwort = await c.post("/api/zahlungen/Z1/beleg", data=pdf(), headers={"Origin": c.basis, "X-Dateiname": "a.pdf"})
+    assert antwort.status == 401
+    assert _stand(c) == vorher
+
+
+async def test_85_ac10_beleg_steht_in_belege_mit_herkunft_nachgereicht(zahlungen_client):
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    assert (await _nachreichen(c, "Z1", pdf(), name="beleg.pdf")).status == 200
+    belege = (await (await c.get("/api/belege", headers=c.kopf)).json())["belege"]
+    assert [(b["dateiname"], b["quelle"]) for b in belege] == [("beleg.pdf", "nachgereicht")]
+    assert texte_de.TEXTE["quelle.nachgereicht"] == "In BuHa nachgereicht"
+
+
+def test_85_texte_wortlaut():
+    erwartet = {"Beleg nachreichen", "Datei hierher ziehen", "PDF, Foto oder E-Rechnung", "Datei auswählen",
+                "Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.", "Andere Datei", "Beleg ablegen",
+                "Abgelegte Belege bleiben für immer im Archiv. Prüfe, ob es die richtige Datei ist.",
+                "Beleg abgelegt: {name}", "Diese Datei passt nicht. Erlaubt sind PDF, Fotos und E-Rechnungen.",
+                "Die Datei ist größer als 20 MB.", "Diese Datei gehört schon zu einer anderen Zahlung."}
+    assert erwartet <= set(texte_de.TEXTE.values())
+
+
+# ==== #113: Härtungen „Beleg nachreichen“ (Spec docs/specs/fast/haertung-nachreichen.md, AC-1, AC-2, AC-4 bis AC-6) ====
+
+async def test_113_ac1_archiv_scheitert_in_der_schreibsperre_503_keine_zuordnung(zahlungen_client, monkeypatch):
+    # GIVEN eine offene Zahlung; das Archivieren scheitert und läuft (F001) erst, wenn die Datenbank schon gesperrt ist
+    # WHEN der Beleg nachgereicht wird
+    # THEN 503 „archiv“, keine Zeile in `zuordnung`, die Zahlung bleibt offen
+    import sqlite3
+
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    gesperrt = []
+
+    def nimm_auf(*args, **kw):
+        probe = sqlite3.connect(c.m.bewegungen, isolation_level=None, timeout=0)
+        try:
+            probe.execute("BEGIN IMMEDIATE")
+            probe.execute("ROLLBACK")
+            gesperrt.append(False)
+        except sqlite3.OperationalError:
+            gesperrt.append(True)  # die Schreib-Transaktion des Nachreichens ist offen
+        finally:
+            probe.close()
+        raise OSError("Archiv nicht erreichbar")
+
+    monkeypatch.setattr(dienst.kern, "nimm_auf", nimm_auf)
+    antwort = await _nachreichen(c, "Z1", pdf())
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+    assert gesperrt == [True]
+    assert _zuordnung_zeilen(c) == [] and c.m.index() == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+
+
+async def test_113_ac2_belegte_datenbank_409_lauf_und_nichts_neu_im_archiv(zahlungen_client, monkeypatch):
+    # GIVEN eine offene Zahlung; jemand hält die Schreibsperre von bewegungen.sqlite
+    # WHEN der Beleg nachgereicht wird
+    # THEN 409 „lauf“, im Archiv liegt nichts Neues, keine Zuordnung; nach dem Freigeben geht es
+    import sqlite3
+
+    from belege import zuordnung
+    from conftest import pdf, zahlung
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    vorher = _stand(c)
+    sperre = sqlite3.connect(c.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")
+    try:
+        antwort = await _nachreichen(c, "Z1", pdf())
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    assert _stand(c) == vorher
+    assert (await _nachreichen(c, "Z1", pdf())).status == 200
+
+
+async def test_113_ac4_andere_wege_413_ueber_1_mb_nachreichen_nimmt_5_mb(zahlungen_client):
+    # GIVEN der Dienst mit einer offenen Zahlung
+    # WHEN POST /token einen Körper über 1 MB schickt, und ein Beleg von 5 MB nachgereicht wird
+    # THEN /token: 413; das Nachreichen gelingt
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    koerper = b"grant_type=authorization_code&code=" + b"x" * (1024 * 1024 + 16)
+    antwort = await c.post("/token", data=koerper, headers={"Content-Type": "application/x-www-form-urlencoded"})
+    assert antwort.status == 413
+    daten = pdf()
+    daten += b"\n%" + b"0" * (5 * 1024 * 1024 - len(daten) - 3) + b"\n"
+    assert (await _nachreichen(c, "Z1", daten)).status == 200
+
+
+async def test_113_ac5_unbekannte_zahlung_mit_unpassender_datei_404(zahlungen_client):
+    # GIVEN eine Zahlung, die es nicht gibt
+    # WHEN eine unpassende Datei (falsche Art, falscher Name) dazu nachgereicht wird
+    # THEN 404 statt 400, nichts geschrieben
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    vorher = _stand(c)
+    assert (await _nachreichen(c, "GIBTS-NICHT", b"nur ein Text", name="notiz.txt")).status == 404
+    assert (await _nachreichen(c, "GIBTS-NICHT", pdf(), kopf={"X-Dateiname": ""})).status == 404
+    assert _stand(c) == vorher
+
+
+@pytest.mark.parametrize("kopf", ["rechnung%7F.pdf", "rechnung%E2%80%AE.pdf", "rechnung%FF.pdf"],
+                         ids=["del", "bidi-u202e", "ungueltiges-utf8"])
+async def test_113_ac6_dateiname_mit_steuerzeichen_oder_kaputtem_utf8_400_format(zahlungen_client, kopf):
+    # GIVEN eine offene Zahlung und ein gültiges PDF
+    # WHEN `X-Dateiname` DEL, U+202E oder ungültiges UTF-8 (%FF) enthält
+    # THEN 400 „format“, nichts geschrieben
+    from conftest import pdf, zahlung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1)], anhaenge=[])
+    vorher = _stand(c)
+    antwort = await _nachreichen(c, "Z1", pdf(), kopf={"X-Dateiname": kopf})
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "format"}
+    assert _stand(c) == vorher
+
+
+# ==== #109 Übersicht je Quartal: GET /api/uebergabe (Spec docs/specs/fast/quartal-uebersicht.md) ========================
+# Antwort: {"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": {...}, "offen": {...}}], "gewaehlt": "2026-4"}
+
+@pytest.fixture
+async def uebergabe_client(aiohttp_client, aiohttp_unused_port, buha, tmp_path):
+    """`bauen(jetzt, ab)`: Dienst mit den Daten aus conftest.uebersicht_bestand und fester Uhr; angemeldet (`c.kopf`)."""
+    from conftest import uebersicht_bestand
+
+    async def bauen(jetzt, ab="2026-10-01", zusatz=()):
+        k, _ = uebersicht_bestand(tmp_path, ab, zusatz)
+        buha.uhr.t = jetzt
+        port = aiohttp_unused_port()
+        c = await aiohttp_client(dienst.app_bauen(buha.einstellungen(port), jetzt=buha.uhr, konfig=k),
+                                 server_kwargs={"port": port})
+        c.basis, c.daten = f"http://127.0.0.1:{port}", tmp_path
+        c.kopf = {"Cookie": f"buha={await buha.anmelden(c, c.basis)}"}
+        return c
+    return bauen
+
+
+KOMMT_109 = {"buchungen": 3, "geprueft": 1, "zahlungen": 2, "ausgaben": 12050, "einnahmen": 100000}
+OFFEN_109 = {"pruefen": 2, "zahlungen": 1, "mehrere": 1, "andere": 1}
+
+
+async def test_109_ac1_uebergabe_zahlen_je_quartal(uebergabe_client):
+    """AC-1: GIVEN die erfundenen Daten für 2026-4 WHEN angemeldet GET /api/uebergabe kommt (23.12.2026)
+    THEN steht für 2026-4 kommt und offen wie festgelegt, Beträge in Cent, gewählt ist 2026-4."""
+    from conftest import JETZT_23_12_2026
+
+    c = await uebergabe_client(JETZT_23_12_2026)
+    antwort = await c.get("/api/uebergabe", headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": KOMMT_109,
+                                                  "offen": OFFEN_109}], "gewaehlt": "2026-4",
+                                    "gesperrt": True, "uebergaben": []}  # #110: ohne Berater- und Mandantennummer
+
+
+async def test_109_ac3_quartale_am_5_januar_vorquartal_gewaehlt(uebergabe_client):
+    """AC-3: GIVEN Startdatum 2026-10-01 WHEN die Übersicht am 05.01.2027 kommt THEN sind die Quartale 2026-4 und 2027-1
+    (in dieser Reihenfolge), 2026-4 ist vorgewählt; die Zahlen von 2026-4 bleiben (die Zahlung vom 15.12. ist alt genug)."""
+    from conftest import JETZT_05_01_2027
+
+    c = await uebergabe_client(JETZT_05_01_2027, zusatz=[(70001, 6805, "401", 5000, "2027-01-03", "sicher")])
+    daten = await (await c.get("/api/uebergabe", headers=c.kopf)).json()
+    assert [(q["quartal"], q["jahr"], q["nr"]) for q in daten["quartale"]] == [("2026-4", 2026, 4), ("2027-1", 2027, 1)]
+    assert daten["gewaehlt"] == "2026-4"
+    assert daten["quartale"][0]["kommt"] == KOMMT_109 and daten["quartale"][0]["offen"] == OFFEN_109
+    assert daten["quartale"][1]["kommt"] == {"buchungen": 1, "geprueft": 0, "zahlungen": 0, "ausgaben": 5000, "einnahmen": 0}
+    assert daten["quartale"][1]["offen"] == {"pruefen": 0, "zahlungen": 0, "mehrere": 0, "andere": 0}
+
+
+async def test_109_ac3_ohne_startdatum_nur_das_laufende_quartal(uebergabe_client):
+    """AC-3: GIVEN kein Startdatum WHEN die Übersicht am 23.12.2026 kommt THEN nur 2026-4, vorgewählt;
+    offene Zahlungen zählen ohne Startdatum nicht (ADR-0011)."""
+    from conftest import JETZT_23_12_2026
+
+    c = await uebergabe_client(JETZT_23_12_2026, ab=None)
+    daten = await (await c.get("/api/uebergabe", headers=c.kopf)).json()
+    assert [q["quartal"] for q in daten["quartale"]] == ["2026-4"] and daten["gewaehlt"] == "2026-4"
+    assert daten["quartale"][0]["offen"]["zahlungen"] == 0
+
+
+async def test_109_ac6_ohne_anmeldung_401_ohne_zahlen(uebergabe_client):
+    """AC-6: GIVEN keine Anmeldung WHEN GET /api/uebergabe kommt THEN 401 ohne Zahlen."""
+    from conftest import JETZT_23_12_2026
+
+    c = await uebergabe_client(JETZT_23_12_2026)
+    c.session.cookie_jar.clear()  # der Test-Client hat das Cookie der Anmeldung behalten
+    antwort = await c.get("/api/uebergabe")
+    assert antwort.status == 401
+    text = await antwort.text()
+    assert "kommt" not in text and "12050" not in text and "quartale" not in text
+
+
+async def test_109_unlesbare_datenbank_503_mit_fehler(uebergabe_client):
+    """Spec Schnittstelle: GIVEN eine unlesbare buchungen.sqlite WHEN die Übersicht kommt THEN 503 mit `fehler`."""
+    from conftest import JETZT_23_12_2026
+
+    c = await uebergabe_client(JETZT_23_12_2026)
+    (c.daten / "buchungen.sqlite").write_bytes(b"das ist keine Datenbank" * 50)
+    for name in ("buchungen.sqlite-wal", "buchungen.sqlite-shm"):
+        (c.daten / name).unlink(missing_ok=True)
+    antwort = await c.get("/api/uebergabe", headers=c.kopf)
+    assert antwort.status == 503
+    assert (await antwort.json()).get("fehler")
+
+
+# ==== #110 Knopf und Download: POST /api/uebergaben, GET /api/uebergaben/{nr}/paket (Spec docs/specs/fast/quartal-download.md)
+
+NEUE_WORTLAUTE_110 = {  # Wortlaut aus der Freigabe in #23 und den neuen Texten der Spec
+    "uebergabe.knopf": "Paket erzeugen und herunterladen",
+    "uebergabe.hinweis": "Offenes bleibt draußen und kommt später mit einer Nachlieferung. Schon Übergebenes wird nie ein "
+                         "zweites Mal geliefert.",
+    "uebergabe.gesperrt": "Erst möglich, wenn Berater- und Mandantennummer eingetragen sind.",
+    "uebergabe.nichts": "In diesem Quartal ist nichts Neues zu übergeben.",
+    "uebergabe.erzeugt": "Paket wird erzeugt …",
+    "uebergabe.fehler": "Das Paket ist nicht entstanden, es wurde nichts festgehalten. Bitte nochmal versuchen.",
+    "uebergabe.verlauf": "Bisherige Übergaben", "uebergabe.spalte.erzeugt": "Erzeugt am",
+    "uebergabe.spalte.quartal": "Quartal", "uebergabe.spalte.art": "Art", "uebergabe.spalte.buchungen": "Buchungen",
+    "uebergabe.spalte.zahlungen": "Zahlungen ohne Beleg", "uebergabe.art.erst": "Erstes Paket",
+    "uebergabe.art.nachlieferung": "Nachlieferung", "uebergabe.herunterladen": "Herunterladen"}
+
+
+def test_110_neue_wortlaute_im_katalog_und_nur_dort():
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_110} == NEUE_WORTLAUTE_110
+    for datei in [*WEB.glob("*.*"), *WEB.parent.rglob("*.py")]:
+        if datei.suffix in (".png", ".woff2") or datei.name == "texte_de.py":
+            continue
+        quelle = datei.read_text(encoding="utf-8")
+        for schluessel, wort in NEUE_WORTLAUTE_110.items():
+            if datei.suffix != ".py" or wort[-1] in ".…" or schluessel == "uebergabe.knopf":  # in Python nur die neuen Sätze
+                assert not _enthaelt_wortlaut(quelle, wort), (datei.name, schluessel)
+
+
+@pytest.fixture
+async def paket_client(aiohttp_client, aiohttp_unused_port, buha, tmp_path):
+    """`bauen(datev)`: Dienst mit den Daten aus test_uebergaben.paket_bestand, Uhr am 23.12.2026 12:00 (Berlin),
+    angemeldet (`c.kopf`); `c.erzeugen(koerper)` schickt POST /api/uebergaben mit passender Herkunft."""
+    from conftest import JETZT_23_12_2026
+    from test_uebergaben import PAKET_CONFIG, paket_bestand
+
+    async def bauen(datev=PAKET_CONFIG, **umgebung):
+        k, shas = paket_bestand(tmp_path, datev)
+        buha.uhr.t = JETZT_23_12_2026
+        port = aiohttp_unused_port()
+        c = await aiohttp_client(dienst.app_bauen(buha.einstellungen(port, **umgebung), jetzt=buha.uhr, konfig=k),
+                                 server_kwargs={"port": port})
+        c.basis, c.daten, c.shas, c.k = f"http://127.0.0.1:{port}", tmp_path, shas, k
+        c.kopf = {"Cookie": f"buha={await buha.anmelden(c, c.basis)}"}
+        c.erzeugen = lambda koerper={"quartal": "2026-4"}: c.post(  # noqa: B006
+            "/api/uebergaben", json=koerper, headers={**c.kopf, "Origin": c.basis})
+        c.paket = lambda nr=1: c.get(f"/api/uebergaben/{nr}/paket", headers=c.kopf)
+        return c
+    return bauen
+
+
+def _uebergaben_110(daten):
+    from test_uebergaben import _uebergaben
+
+    return [(nr, q, lauf, art) for nr, q, lauf, art, *_ in _uebergaben(daten)]
+
+
+def _ordner_110(daten):
+    pfad = daten / "uebergaben"
+    return sorted(p.name for p in pfad.iterdir()) if pfad.exists() else []
+
+
+async def test_110_ac1_erstes_paket(paket_client):
+    """AC-1: 201 erst mit 3 Buchungen und 1 Zahlung, Ordner 2026-Q4_1, genau eine Übergabe; die Übersicht nennt sie."""
+    c = await paket_client()
+    vorher = await (await c.get("/api/uebergabe", headers=c.kopf)).json()
+    assert vorher["gesperrt"] is False and vorher["uebergaben"] == []
+    assert not (c.daten / "uebergaben.sqlite").exists()
+    antwort = await c.erzeugen()
+    assert antwort.status == 201, await antwort.text()
+    assert await antwort.json() == {"nr": 1, "art": "erst", "buchungen": 3, "zahlungen": 1}
+    assert _ordner_110(c.daten) == ["2026-Q4_1"]
+    assert _uebergaben_110(c.daten) == [(1, "2026-Q4", 1, "erst")]
+    daten = await (await c.get("/api/uebergabe", headers=c.kopf)).json()
+    assert daten["uebergaben"] == [{"nr": 1, "quartal": "2026-4", "jahr": 2026, "quartal_nr": 4, "art": "erst",
+                                    "zeitpunkt": "2026-12-23T12:00:00+01:00", "buchungen": 3, "zahlungen": 1}]
+    assert daten["quartale"][0]["kommt"]["buchungen"] == daten["quartale"][0]["kommt"]["zahlungen"] == 0
+
+
+async def test_110_ac2_nichts_neu_dann_nachlieferung(paket_client):
+    from test_uebergaben import _entscheide
+
+    c = await paket_client()
+    assert (await c.erzeugen()).status == 201
+    antwort = await c.erzeugen()
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "nichts-neu"}
+    assert _ordner_110(c.daten) == ["2026-Q4_1"] and len(_uebergaben_110(c.daten)) == 1
+    _entscheide(c.daten, c.shas[3], 70001, 6815)
+    antwort = await c.erzeugen()
+    assert antwort.status == 201, await antwort.text()
+    assert await antwort.json() == {"nr": 2, "art": "nachlieferung", "buchungen": 1, "zahlungen": 0}
+    assert _ordner_110(c.daten) == ["2026-Q4_1", "2026-Q4_2"]
+    assert _uebergaben_110(c.daten) == [(1, "2026-Q4", 1, "erst"), (2, "2026-Q4", 2, "nachlieferung")]
+
+
+@pytest.mark.parametrize("fehlt", ["mandant", "berater"])
+async def test_110_ac3_ohne_nummern_409_nichts_entsteht(paket_client, fehlt):
+    from test_uebergaben import OHNE_BERATER, OHNE_MANDANT
+
+    c = await paket_client(OHNE_MANDANT if fehlt == "mandant" else OHNE_BERATER)
+    antwort = await c.erzeugen()
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "nummern"}
+    assert not (c.daten / "uebergaben").exists() and not (c.daten / "uebergaben.sqlite").exists()
+    assert (await (await c.get("/api/uebergabe", headers=c.kopf)).json())["gesperrt"] is True
+    assert not (c.daten / "uebergaben.sqlite").exists()
+
+
+async def test_110_ac3_ohne_bankkonto_nicht_gesperrt(paket_client):
+    from test_uebergaben import OHNE_BANKKONTO
+
+    c = await paket_client(OHNE_BANKKONTO)
+    assert (await (await c.get("/api/uebergabe", headers=c.kopf)).json())["gesperrt"] is False
+    assert (await c.erzeugen()).status == 201
+
+
+@pytest.mark.parametrize("koerper", [{"quartal": "2026-3"}, {"quartal": "2027-1"}, {"quartal": "2026-13"},
+                                     {"quartal": "2026-04"}, {"quartal": 20264}, {}, ["2026-4"], "kein json"])
+async def test_110_ac4_falsches_quartal_400(paket_client, koerper):
+    c = await paket_client()
+    if koerper == "kein json":
+        antwort = await c.post("/api/uebergaben", data=b"{kaputt", headers={**c.kopf, "Origin": c.basis,
+                                                                             "Content-Type": "application/json"})
+    else:
+        antwort = await c.erzeugen(koerper)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "quartal"}
+    assert not (c.daten / "uebergaben").exists() and not (c.daten / "uebergaben.sqlite").exists()
+
+
+async def test_110_ac5_ohne_anmeldung_401(paket_client):
+    c = await paket_client()
+    assert (await c.erzeugen()).status == 201
+    vorher = _uebergaben_110(c.daten), _ordner_110(c.daten)
+    c.session.cookie_jar.clear()
+    for antwort in (await c.post("/api/uebergaben", json={"quartal": "2026-4"}, headers={"Origin": c.basis}),
+                    await c.get("/api/uebergaben/1/paket")):
+        assert antwort.status == 401
+        roh = await antwort.read()
+        assert b"PK" not in roh and antwort.content_type == "application/json"
+    assert (_uebergaben_110(c.daten), _ordner_110(c.daten)) == vorher
+
+
+async def test_110_nur_lesen_403_nichts_entsteht(paket_client):
+    """Abnahme-Instanz (#62): Erzeugen ist ein schreibender Weg, also 403; Herunterladen bleibt lesend erlaubt."""
+    c = await paket_client(BUHA_NUR_LESEN="1")
+    antwort = await c.erzeugen()
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert not (c.daten / "uebergaben").exists() and not (c.daten / "uebergaben.sqlite").exists()
+
+
+@pytest.mark.parametrize("art", ["archiv_weg", "archiv_antwortet_nicht"])
+async def test_110_ac6_archiv_nicht_lesbar_503(paket_client, monkeypatch, art):
+    from belege import archiv
+
+    c = await paket_client()
+    if art == "archiv_weg":
+        (c.daten / "archiv").rename(c.daten / "archiv-anderswo")
+    else:
+        def kaputt(_k):
+            raise RuntimeError("Archiv antwortet nicht (erzwungen)")
+        monkeypatch.setattr(archiv, "oeffne", kaputt)
+    antwort = await c.erzeugen()
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+    assert _ordner_110(c.daten) == [] and _uebergaben_110(c.daten) == []
+
+
+async def test_110_datenbank_kaputt_503(paket_client):
+    c = await paket_client()
+    (c.daten / "uebergaben.sqlite").write_bytes(b"das ist keine Datenbank" * 50)
+    antwort = await c.erzeugen()
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "datenbank"}
+    assert _ordner_110(c.daten) == []
+
+
+async def test_110_ac7_paket_zweimal_gleich(paket_client):
+    import hashlib
+    import io
+    import zipfile
+
+    c = await paket_client()
+    assert (await c.erzeugen()).status == 201
+    ordner = c.daten / "uebergaben" / "2026-Q4_1"
+    antworten = [await c.paket(), await c.paket()]
+    inhalte = [await a.read() for a in antworten]
+    for a in antworten:
+        assert a.status == 200 and a.headers["Content-Type"] == "application/zip"
+        assert a.headers["Content-Disposition"] == 'attachment; filename="Uebergabe_2026-Q4_1.zip"'
+        assert a.headers["Cache-Control"] == "no-store"
+    assert inhalte[0] == inhalte[1]
+    summen = [z.split("  ", 1) for z in (ordner / "Pruefsummen.txt").read_text(encoding="utf-8").splitlines()]
+    dateien = sorted(p.relative_to(ordner).as_posix() for p in ordner.rglob("*") if p.is_file())
+    with zipfile.ZipFile(io.BytesIO(inhalte[0])) as zf:
+        assert sorted(zf.namelist()) == sorted(f"2026-Q4_1/{n}" for n in dateien)
+        for sha, name in summen:
+            assert hashlib.sha256(zf.read(f"2026-Q4_1/{name}")).hexdigest() == sha
+            assert zf.read(f"2026-Q4_1/{name}") == (ordner / name).read_bytes()
+    antwort = await c.paket(99)
+    assert antwort.status == 404 and await antwort.json() == {"fehler": "unbekannt"}
+    assert (await c.get("/api/uebergaben/eins/paket", headers=c.kopf)).status == 404
+
+
+@pytest.mark.parametrize("art", ["veraendert", "geloescht", "hinzugefuegt", "pruefsummen", "ordner_weg"])
+async def test_110_ac8_abweichung_503_keine_zip(paket_client, art):
+    from test_uebergaben import _veraendere
+
+    c = await paket_client()
+    assert (await c.erzeugen()).status == 201
+    _veraendere(c.daten / "uebergaben" / "2026-Q4_1", art)
+    antwort = await c.paket()
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "pruefsumme"}
+    assert "Content-Disposition" not in antwort.headers
+
+
+async def test_110_ac15_archiv_datenbanken_und_ordner_unveraendert(paket_client):
+    import hashlib
+
+    from test_cli import _quartal_stand
+
+    c = await paket_client()
+    vorher = _quartal_stand(c.daten)
+    assert (await c.erzeugen()).status == 201
+    ordner = c.daten / "uebergaben" / "2026-Q4_1"
+
+    def stand():
+        pfade = sorted(p for p in ordner.rglob("*"))
+        return [(p.relative_to(ordner).as_posix(), p.stat().st_mtime_ns,
+                 hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None) for p in pfade], \
+            (c.daten / "uebergaben.sqlite").read_bytes()
+
+    nach_erzeugen = stand()
+    for _ in range(2):
+        assert (await c.paket()).status == 200
+    assert stand() == nach_erzeugen
+    assert _quartal_stand(c.daten) == vorher
+
+
+# ==== #97: Buchungen prüfen per Gespräch: /mcp schreibt dasselbe wie die Prüfansicht ===============================
+
+
+async def _claude_ruf_97(c, name, angaben=None, fehler=False):
+    """Ein Werkzeug des Konnektors über POST /mcp, angemeldet wie claude.ai (Bearer, ohne Cookie)."""
+    from conftest import claude_tokens
+
+    if not hasattr(c, "bearer"):
+        c.bearer = {"Authorization": "Bearer " + (await claude_tokens(c))["access_token"]}
+    antwort = await c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                         "params": {"name": name, "arguments": angaben or {}}}, headers=c.bearer)
+    assert antwort.status == 200, await antwort.text()
+    ergebnis = (await antwort.json())["result"]
+    assert ergebnis["isError"] is fehler, ergebnis
+    return ergebnis["content"][0]["text"]
+
+
+def _zeitpunkte_97(c):
+    return _db_22(c, "SELECT zeitpunkt FROM entscheidung ORDER BY rowid") + \
+        _db_22(c, "SELECT zeitpunkt FROM regel ORDER BY rowid")
+
+
+async def test_97_ac4_bestaetigt_ueber_mcp_fehlt_danach_in_aufgaben(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    assert sha in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+    text = await _claude_ruf_97(c, "buchung_entscheiden", {"kennung": sha[:6]})
+    assert text.startswith("Bestätigt:")
+    assert _entscheidungen(c) == [(sha, "bestaetigt", 70101, 4920, "401")] and _regeln(c) == []
+    assert sha not in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+    assert sha not in await _claude_ruf_97(c, "offene_buchungen")
+
+
+async def test_97_ac5_geaendert_ueber_mcp_wie_in_buha(buchungen_client):
+    web_app, claude = await buchungen_client(), await buchungen_client()
+    sha = web_app.sha["hosting-4471.pdf"]
+    assert claude.sha["hosting-4471.pdf"] == sha
+    antwort = await web_app.entscheiden(sha, lieferant=70101, konto=4964, steuer="401")
+    assert antwort.status == 200 and await antwort.json() == {"regel": True}
+    text = await _claude_ruf_97(claude, "buchung_entscheiden", {"kennung": sha[:6], "konto": 4964})
+    assert "Gemerkt: gilt ab jetzt für alle Belege von Beispiel Hosting GmbH." in text
+    assert _entscheidungen(claude) == _entscheidungen(web_app) == [(sha, "geaendert", 70101, 4964, "401")]
+    assert _regeln(claude) == _regeln(web_app) == [(70101, 4964, "401", sha)]
+    assert _zeitpunkte_97(claude) == _zeitpunkte_97(web_app)
+    assert (await _aufgaben(claude))["buchungen"] == (await _aufgaben(web_app))["buchungen"]
+
+
+async def test_97_ac9_abnahme_instanz_entscheidet_ueber_mcp_nicht(buchungen_client):
+    c = await buchungen_client(BUHA_NUR_LESEN="1")
+    sha = c.sha["hosting-4471.pdf"]
+    vorher = c.m.buchungen_db.read_bytes()
+    satz = "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen, Buchungen entscheiden geht hier nicht."
+    assert await _claude_ruf_97(c, "buchung_entscheiden", {"kennung": sha[:6]}, fehler=True) == satz
+    assert c.m.buchungen_db.read_bytes() == vorher and _entscheidungen(c) == []
+    assert sha in await _claude_ruf_97(c, "offene_buchungen")
+    assert "4964 Software und Lizenzen" in await _claude_ruf_97(c, "buchungsauswahl")
+    assert sha in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+
+
+# ==== #101 Ohne Prüfung gebucht: /api/aufgaben liefert dazu `gebucht` ============================================
+
+NEUE_WORTLAUTE_101 = {"gebucht.titel": "Ohne Prüfung gebucht", "gebucht.alle": "Alle {n} ansehen"}  # Wortlaut der Spec
+
+
+def buchungen_101():
+    """Zu den drei unsicheren aus #22 zwei sichere und eine wahrscheinliche (erfunden)."""
+    from conftest import buchung
+
+    return buchungen_22() + [
+        buchung("software-7.pdf", lieferant=70101, konto=4964, datum="2026-12-18", betrag=5950, rechnungsnummer="S-7",
+                stufe="sicher", stufe_grund="Deine Regel für diesen Lieferanten"),
+        buchung("buero-3.pdf", lieferant=70103, konto=4930, datum="2026-12-05", betrag=1190, rechnungsnummer="BB-3",
+                stufe="wahrscheinlich", stufe_grund="Bisher 4 Belege, immer dieses Konto"),
+        buchung("feinkost-2.pdf", lieferant=70104, konto=4650, datum="2026-12-19", betrag=4760, rechnungsnummer="F-2",
+                stufe="sicher", stufe_grund="Bisher 6 Belege, immer dieses Konto")]
+
+
+async def test_101_ac2_aufgaben_mit_gebucht_neueste_zuerst_entschiedene_fehlen(buchungen_client):
+    """AC-2: GIVEN unsichere, sichere und wahrscheinliche Vorschläge, ein sicherer entschieden; WHEN GET /api/aufgaben;
+    THEN `gebucht` hat die übrigen sicheren und wahrscheinlichen (neueste zuerst, gleiche Felder wie `buchungen`),
+    `buchungen` weiter nur die unsicheren."""
+    c = await buchungen_client(buchungen_101(), entschieden=("feinkost-2.pdf",))
+    daten = await _aufgaben(c)
+    assert [x["dateiname"] for x in daten["buchungen"]] == ["mobilfunk-12.pdf", "hosting-4471.pdf", "baumarkt.pdf"]
+    g = daten["gebucht"]
+    assert [x["dateiname"] for x in g] == ["software-7.pdf", "buero-3.pdf"]
+    assert all(set(x) == BUCHUNG_FELDER for x in g)
+    assert g[0] == {"sha256": c.sha["software-7.pdf"], "lieferant": {"nummer": 70101, "name": "Beispiel Hosting GmbH"},
+                    "konto": {"nummer": 4964, "name": "Software und Lizenzen"},
+                    "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"}, "stufe": "sicher",
+                    "stufe_grund": "Deine Regel für diesen Lieferanten", "gruende": ["Zwei Firmennamen im Beleg"],
+                    "betrag": 5950, "datum": "2026-12-18", "rechnungsnummer": "S-7", "format": "pdf",
+                    "dateiname": "software-7.pdf"}
+    assert (g[1]["stufe"], g[1]["stufe_grund"]) == ("wahrscheinlich", "Bisher 4 Belege, immer dieses Konto")
+
+
+async def test_101_ac2_ohne_datenbank_gebucht_leer_rest_wie_bisher(buchungen_client):
+    """AC-2: GIVEN keine buchungen.sqlite; WHEN GET /api/aufgaben; THEN `gebucht == []`, Stapel, Zahlungen, Buchungen
+    und Auswahl wie bisher, keine Datenbank angelegt."""
+    c = await buchungen_client(False)
+    daten = await _aufgaben(c)
+    assert daten["gebucht"] == []
+    assert daten["stapel"] == [] and daten["zahlungen"] == [] and daten["buchungen"] == []
+    assert daten["auswahl"] == {"lieferanten": [], "konten": [], "steuer": []}
+    assert sorted(p.name for p in c.m.buchungen_db.parent.glob("buchungen*")) == []
+
+
+async def test_101_ac2_unlesbare_datenbank_gebucht_leer(buchungen_client):
+    """AC-2: GIVEN unlesbare buchungen.sqlite; WHEN GET /api/aufgaben; THEN `gebucht == []`, die Antwort bleibt 200."""
+    c = await buchungen_client(False)
+    c.m.buchungen_db.write_bytes(b"das ist keine Datenbank" * 50)
+    daten = await _aufgaben(c)
+    assert daten["gebucht"] == [] and daten["buchungen"] == [] and daten["stapel"] == []

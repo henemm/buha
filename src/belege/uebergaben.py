@@ -1,0 +1,301 @@
+"""Übergaben an das Steuerbüro (#108): Speicher `daten/uebergaben.sqlite`, Pakete in `daten/uebergaben/<JJJJ>-Q<n>_<lauf>`.
+
+Jede echte Übergabe wird unveränderbar festgehalten (Trigger gegen UPDATE und DELETE): wann, welche Belege mit welchen
+Konten, welche Zahlungen ohne Beleg. Weitere Übergaben eines Quartals sind Nachlieferungen mit nur dem, was noch nie
+übergeben wurde; ein Beleg geht höchstens einmal ans Steuerbüro. Archiv, buchungen.sqlite und bewegungen.sqlite werden
+nur gelesen.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+import shutil
+import sqlite3
+import zipfile
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+
+from . import archiv as archiv_mod
+from . import buchungen, zuordnung
+from .datev import paket
+from .datev import quartal as quartal_mod
+from .zuordnung import PROGRAMM, WARTEN
+
+SPERRE = "BEGIN SELECT RAISE(ABORT, 'Übergaben sind unveränderbar'); END"
+TABELLEN = (
+    "CREATE TABLE IF NOT EXISTS uebergabe (nr INTEGER PRIMARY KEY, quartal TEXT NOT NULL, lauf INTEGER NOT NULL, "
+    "art TEXT NOT NULL CHECK (art IN ('erst', 'nachlieferung')), zeitpunkt TEXT NOT NULL, ordner TEXT NOT NULL, "
+    "pruefsumme TEXT NOT NULL, programm TEXT NOT NULL, UNIQUE (quartal, lauf))",
+    "CREATE TABLE IF NOT EXISTS uebergabe_beleg (sha256 TEXT PRIMARY KEY, uebergabe INTEGER NOT NULL REFERENCES "
+    "uebergabe(nr), personenkonto INTEGER, gegenkonto INTEGER, schluessel TEXT, betrag INTEGER, datum TEXT, "
+    "rechnungsnummer TEXT, teile TEXT NOT NULL DEFAULT '[]')",
+    "CREATE TABLE IF NOT EXISTS uebergabe_zahlung (finom_id TEXT PRIMARY KEY, uebergabe INTEGER NOT NULL REFERENCES "
+    "uebergabe(nr), datum TEXT, betrag INTEGER, gegenpartei TEXT, zweck TEXT, grund TEXT)",
+) + tuple(f"CREATE TRIGGER IF NOT EXISTS {t}_kein_{w.lower()} BEFORE {w} ON {t} FOR EACH ROW {SPERRE}"
+          for t in ("uebergabe", "uebergabe_beleg", "uebergabe_zahlung") for w in ("UPDATE", "DELETE")) + tuple(
+    f"CREATE TRIGGER IF NOT EXISTS {t}_kein_ersetzen BEFORE INSERT ON {t} FOR EACH ROW WHEN EXISTS (SELECT 1 FROM {t} "
+    f"WHERE {bedingung}) {SPERRE}" for t, bedingung in (  # INSERT OR REPLACE löst den DELETE-Trigger nicht aus
+        ("uebergabe", "nr = NEW.nr OR (quartal = NEW.quartal AND lauf = NEW.lauf)"),
+        ("uebergabe_beleg", "sha256 = NEW.sha256"), ("uebergabe_zahlung", "finom_id = NEW.finom_id")))
+BELEG = ("personenkonto", "gegenkonto", "schluessel", "betrag", "datum", "rechnungsnummer")
+ZAHLUNG = ("datum", "betrag", "gegenpartei", "zweck", "grund")
+
+
+@dataclass
+class Uebergabe:
+    quartal: str  # JJJJ-Qn
+    lauf: int
+    art: str  # erst | nachlieferung
+    ordner: Path
+    anzahl_buchungen: int = 0
+    anzahl_belege: int = 0
+    anzahl_zahlungen: int = 0
+    offen: list[dict] = field(default_factory=list)
+    platzhalter: list[str] = field(default_factory=list)
+
+
+def bestand(k, von, bis) -> tuple[list[dict], list[dict], list[dict]]:
+    """(gebucht, offen, Zahlungen ohne Beleg) des Zeitraums, nur lesend."""
+    daten = k.zustand_pfad.parent
+    angaben = buchungen.lies_angaben(daten / "bewegungen.sqlite")
+    arten = {s: a.art for s, a in angaben.items()}
+    gezahlt = zuordnung.lies_euro(daten / "bewegungen.sqlite")  # #145: Euro-Betrag der Belege in fremder Währung
+    euro = {s: gezahlt.get(s) for s, a in angaben.items() if (a.waehrung or "EUR") != "EUR"}
+    gebucht, offen = buchungen.Speicher.lesend(daten / "buchungen.sqlite").gebuchte(von, bis, arten, euro)
+    return gebucht, offen, zuordnung.lies_ohne_beleg(daten / "bewegungen.sqlite", von, bis)
+
+
+def _verbinde(pfad: Path | None) -> sqlite3.Connection:
+    """Schreibend (Rechte 600, WAL); ohne Pfad ein leerer Speicher im Arbeitsspeicher (Probe ohne frühere Übergabe)."""
+    if pfad is not None:
+        pfad.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        pfad.touch(mode=0o600, exist_ok=True)
+        os.chmod(pfad, 0o600)
+    db = sqlite3.connect(pfad or ":memory:", isolation_level=None, timeout=WARTEN)
+    db.row_factory = sqlite3.Row
+    if pfad is not None:
+        db.execute("PRAGMA journal_mode=WAL")
+    for tabelle in TABELLEN:
+        db.execute(tabelle)
+    _spalte_teile(db)
+    return db
+
+
+def _spalte_teile(db: sqlite3.Connection) -> None:
+    """#123: Spalte `teile` in einem Speicher aus altem Stand nachrüsten (alte Zeilen: '[]'); hat ein gleichzeitiger Start
+    sie schon angelegt, ist nichts zu tun."""
+    if "teile" in {z[1] for z in db.execute("PRAGMA table_info(uebergabe_beleg)")}:
+        return
+    try:
+        db.execute("ALTER TABLE uebergabe_beleg ADD COLUMN teile TEXT NOT NULL DEFAULT '[]'")
+    except sqlite3.OperationalError as fehler:
+        if "duplicate column" not in str(fehler):
+            raise
+
+
+def _paare(b: dict) -> list[tuple[str, int]]:
+    """#123: Steuer-Teile eines Belegs als sortierte (Schlüssel, Bruttoteil in Cent)."""
+    return sorted((t["schluessel"], t["betrag"]) for t in b.get("teile") or [])
+
+
+def _lesend(pfad: Path) -> sqlite3.Connection:
+    if not pfad.is_file():
+        return _verbinde(None)
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    db.row_factory = sqlite3.Row
+    return db
+
+
+def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict]) -> list[tuple[dict, dict | str]]:
+    """Übergebene Belege dieses Quartals, deren heutige Buchung von der Momentaufnahme abweicht oder fehlt."""
+    heute, offen = {g["sha256"]: g for g in gebucht}, {o["sha256"]: o for o in offen}
+    aus = []
+    for z in db.execute("SELECT b.* FROM uebergabe_beleg b JOIN uebergabe u ON u.nr = b.uebergabe WHERE u.quartal = ? "
+                        "ORDER BY b.datum, b.sha256", (quartal,)):
+        f, h = dict(z), heute.get(z["sha256"])
+        f["teile"] = [{"schluessel": s, "betrag": b} for s, b in json.loads(f.get("teile") or "[]")]  # alt: keine
+        if h is None:
+            aus.append((f, f"offen ({offen[f['sha256']]['grund']})" if f["sha256"] in offen
+                        else "nicht mehr in diesem Quartal"))
+        elif any(h[s] != f[s] for s in BELEG[:5]) or (f["teile"] and _paare(f) != _paare(h)):
+            aus.append((f, h))
+    return aus
+
+
+def _neu(db, quartal: str, gebucht: list[dict], zahlungen: list[dict]) -> tuple[list, list, list]:
+    """(neue Belege, neue Zahlungen, frühere Übergaben des Quartals als (Lauf, Zeitpunkt, Buchungen, Zahlungen))."""
+    schon_b = {z[0] for z in db.execute("SELECT sha256 FROM uebergabe_beleg")}
+    schon_z = {z[0] for z in db.execute("SELECT finom_id FROM uebergabe_zahlung")}
+    frueher = [tuple(z) for z in db.execute(
+        "SELECT lauf, zeitpunkt, (SELECT count(*) FROM uebergabe_beleg b WHERE b.uebergabe = u.nr), (SELECT count(*) "
+        "FROM uebergabe_zahlung z WHERE z.uebergabe = u.nr) FROM uebergabe u WHERE quartal = ? ORDER BY lauf", (quartal,))]
+    return ([g for g in gebucht if g["sha256"] not in schon_b], [z for z in zahlungen if z["finom_id"] not in schon_z],
+            frueher)
+
+
+def _halte_fest(db, erg: Uebergabe, daten: Path, jetzt: datetime, belege: list[dict], zahlungen: list[dict]) -> None:
+    summe = hashlib.sha256((erg.ordner / "Pruefsummen.txt").read_bytes()).hexdigest()
+    nr = db.execute("INSERT INTO uebergabe (quartal, lauf, art, zeitpunkt, ordner, pruefsumme, programm) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)", (erg.quartal, erg.lauf, erg.art, jetzt.isoformat(timespec="seconds"),
+                                                     erg.ordner.relative_to(daten).as_posix(), summe, PROGRAMM)).lastrowid
+    db.executemany(f"INSERT INTO uebergabe_beleg (sha256, uebergabe, {', '.join(BELEG)}, teile) "
+                   f"VALUES (?, ?{', ?' * len(BELEG)}, ?)", [(b["sha256"], nr, *(b[s] for s in BELEG), json.dumps(
+                       [[t["schluessel"], t["betrag"]] for t in b.get("teile") or []])) for b in belege])
+    db.executemany(f"INSERT INTO uebergabe_zahlung (finom_id, uebergabe, {', '.join(ZAHLUNG)}) "
+                   f"VALUES (?, ?{', ?' * len(ZAHLUNG)})", [(z["finom_id"], nr, *(z[s] for s in ZAHLUNG)) for z in zahlungen])
+
+
+def uebergib(k, quartal: str, jetzt: datetime, probe: Path | None = None) -> Uebergabe | None:
+    """Übergabe des Quartals (`2026-4`): nur, was noch nie übergeben wurde; None, wenn nichts Neues da ist. Mit `probe`
+    landet das Paket im angegebenen neuen Ordner, und nichts wird festgehalten. Scheitert etwas nach dem Anlegen des Ordners,
+    wird genau dieser Ordner entfernt und nichts eingetragen."""
+    von, bis = quartal_mod.grenzen(quartal)
+    gebucht, offen, zahlungen = bestand(k, von, bis)
+    daten, name = k.zustand_pfad.parent, f"{von.year}-Q{(von.month + 2) // 3}"
+    db = _lesend(daten / "uebergaben.sqlite") if probe else _verbinde(daten / "uebergaben.sqlite")
+    try:
+        if not probe:
+            db.execute("BEGIN IMMEDIATE")
+        neu_b, neu_z, frueher = _neu(db, name, gebucht, zahlungen)
+        if not neu_b and not neu_z:
+            return None
+        lauf = len(frueher) + 1
+        ordner = Path(probe) if probe else daten / "uebergaben" / f"{name}_{lauf}"
+        if ordner.exists():
+            raise FileExistsError(f"Ordner {ordner} gibt es schon; nichts überschrieben, nichts festgehalten")
+        begleit = paket.Begleit(lauf=lauf, frueher=frueher, offen=len(offen), probe=bool(probe),
+                                geaendert=_geaendert(db, name, gebucht, offen))
+        posten = paket.posten_aus_buchungen(neu_b, archiv_mod.oeffne(k))
+        if not probe:
+            ordner.parent.mkdir(mode=0o700, exist_ok=True)
+        ordner.mkdir(mode=0o700, parents=True)  # FileExistsError, wenn ihn inzwischen jemand anders angelegt hat
+        try:  # ab hier ist der Ordner von diesem Lauf und wird bei einem Fehler wieder entfernt
+            erg = paket.erzeuge_aus_posten(posten, von, bis, f"Quartal {(von.month + 2) // 3}/{von.year}", ordner,
+                                           k.datev, jetzt, zahlungen=neu_z, begleit=begleit)
+            ueb = Uebergabe(name, lauf, "erst" if lauf == 1 else "nachlieferung", ordner, erg.anzahl_buchungen,
+                            erg.anzahl_belege, len(neu_z), offen, erg.platzhalter)
+            if not probe:
+                _halte_fest(db, ueb, daten, jetzt, neu_b, neu_z)
+                db.execute("COMMIT")
+        except BaseException:
+            shutil.rmtree(ordner, ignore_errors=True)
+            raise
+        return ueb
+    finally:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        db.close()
+
+
+def quartale(ab: str | None, heute: date) -> tuple[list[str], str]:
+    """#109: Quartale „JJJJ-n“ vom Quartal des Startdatums `ab` (ohne: nur das laufende) bis zum laufenden, älteste zuerst,
+    und das vorgewählte: das Vorquartal, wenn es in der Liste steht, sonst das laufende."""
+    def nr(d: date) -> int:
+        return d.year * 4 + (d.month - 1) // 3
+    bis = nr(heute)
+    von = min(nr(date.fromisoformat(ab)), bis) if ab else bis
+    liste = [f"{i // 4}-{i % 4 + 1}" for i in range(von, bis + 1)]
+    return liste, liste[-2] if len(liste) > 1 else liste[-1]
+
+
+def uebersicht(k, quartal: str, bis_zahlungen: str) -> dict:
+    """#109: was das nächste Paket des Quartals enthielte (`kommt`, wie `uebergib` nur nie Übergebenes) und was noch offen
+    ist; Beträge in Cent. Offene Zahlungen wie die Aufgabenliste: ab `[zuordnung] ab`, bis `bis_zahlungen` (JJJJ-MM-TT).
+    Nur lesend, legt nichts an; fehlt buchungen.sqlite, sind die Buchungszahlen 0."""
+    von, bis = quartal_mod.grenzen(quartal)
+    daten = k.zustand_pfad.parent
+    try:
+        gebucht, offen, zahlungen = bestand(k, von, bis)
+    except FileNotFoundError:
+        gebucht, offen, zahlungen = [], [], zuordnung.lies_ohne_beleg(daten / "bewegungen.sqlite", von, bis)
+    db = _lesend(daten / "uebergaben.sqlite")
+    try:
+        neu_b, neu_z, _ = _neu(db, f"{von.year}-Q{(von.month + 2) // 3}", gebucht, zahlungen)
+    finally:
+        db.close()
+    offene_z = zuordnung.lies_offene_zahlungen(daten / "bewegungen.sqlite", max(von.isoformat(), k.zuordnung_ab),
+                                               min(bis.isoformat(), bis_zahlungen)) if k.zuordnung_ab else []
+    gruende = [o["grund"] for o in offen]
+    return {"kommt": {"buchungen": len(neu_b), "geprueft": sum(b["geprueft"] for b in neu_b), "zahlungen": len(neu_z),
+                      "ausgaben": sum(b["betrag"] for b in neu_b if b["personenkonto"] in buchungen.KREDITOREN),
+                      "einnahmen": sum(b["betrag"] for b in neu_b if b["personenkonto"] in buchungen.DEBITOREN)},
+            "offen": {"pruefen": gruende.count("unsicher"), "zahlungen": len(offene_z),
+                      "mehrere": gruende.count("mehrere Steuersätze"),
+                      "andere": len(gruende) - gruende.count("unsicher") - gruende.count("mehrere Steuersätze")}}
+
+
+class Abweichung(Exception):
+    """#110: Der Ordner einer Übergabe passt nicht mehr zu ihren Prüfsummen (oder fehlt); es wird nichts gesendet."""
+
+
+def liste(k) -> list[dict]:
+    """#110: alle festgehaltenen Übergaben aller Quartale, neueste zuerst; nur lesend, ohne uebergaben.sqlite leer."""
+    db = _lesend(k.zustand_pfad.parent / "uebergaben.sqlite")
+    try:
+        zeilen = db.execute(
+            "SELECT nr, quartal, art, zeitpunkt, (SELECT count(*) FROM uebergabe_beleg b WHERE b.uebergabe = u.nr), "
+            "(SELECT count(*) FROM uebergabe_zahlung z WHERE z.uebergabe = u.nr) FROM uebergabe u ORDER BY nr DESC").fetchall()
+    finally:
+        db.close()
+    return [{"nr": nr, "quartal": f"{q[:4]}-{q[6:]}", "jahr": int(q[:4]), "quartal_nr": int(q[6:]), "art": art,
+             "zeitpunkt": zeit, "buchungen": b, "zahlungen": z} for nr, q, art, zeit, b, z in zeilen]
+
+
+def nummer(k, ueb: Uebergabe) -> int:
+    """#110: Nummer der eben festgehaltenen Übergabe `ueb` (Quartal und Lauf sind eindeutig)."""
+    db = _lesend(k.zustand_pfad.parent / "uebergaben.sqlite")
+    try:
+        return db.execute("SELECT nr FROM uebergabe WHERE quartal = ? AND lauf = ?", (ueb.quartal, ueb.lauf)).fetchone()[0]
+    finally:
+        db.close()
+
+
+def _gepruefte_dateien(ordner: Path, pruefsumme: str) -> list[tuple[str, bytes]]:
+    """(Name, Inhalt) in der Reihenfolge von Pruefsummen.txt, dann Pruefsummen.txt selbst; Abweichung, wenn deren SHA-256
+    nicht der gespeicherte ist, eine genannte Datei fehlt oder abweicht oder eine weitere Datei im Ordner liegt."""
+    try:
+        summen = (ordner / "Pruefsummen.txt").read_bytes()
+        if hashlib.sha256(summen).hexdigest() != pruefsumme:
+            raise Abweichung("Pruefsummen.txt")
+        dateien = []
+        for zeile in summen.decode("utf-8").splitlines():
+            sha, name = zeile.split("  ", 1)
+            inhalt = (ordner / name).read_bytes()
+            if hashlib.sha256(inhalt).hexdigest() != sha:
+                raise Abweichung(name)
+            dateien.append((name, inhalt))
+        dateien.append(("Pruefsummen.txt", summen))
+        vorhanden = {p.relative_to(ordner).as_posix() for p in ordner.rglob("*") if not p.is_dir()}
+    except (OSError, ValueError) as ex:
+        raise Abweichung(str(ex)) from ex
+    if vorhanden != {name for name, _ in dateien}:
+        raise Abweichung("weitere oder fehlende Dateien")
+    return dateien
+
+
+def paket_zip(k, nr: int) -> tuple[str, bytes]:
+    """#110: (Dateiname, ZIP) der Übergabe `nr`: Ordner als oberste Ebene, Dateien unverändert (ZIP_STORED), feste
+    Zeitstempel aus dem Zeitpunkt der Übergabe, also jedes Mal Byte für Byte gleich. Nur lesend; KeyError bei unbekannter
+    Nummer, Abweichung, wenn der Ordner nicht unter daten/uebergaben/ liegt oder nicht zu den Prüfsummen passt."""
+    daten = k.zustand_pfad.parent
+    db = _lesend(daten / "uebergaben.sqlite")
+    try:
+        z = db.execute("SELECT ordner, pruefsumme, zeitpunkt FROM uebergabe WHERE nr = ?", (nr,)).fetchone()
+    finally:
+        db.close()
+    if z is None:
+        raise KeyError(nr)
+    ordner = (daten / z["ordner"]).resolve()
+    if ordner.parent != (daten / "uebergaben").resolve() or not ordner.is_dir():
+        raise Abweichung("Ordner")
+    zeit = datetime.fromisoformat(z["zeitpunkt"]).timetuple()[:6]
+    puffer = io.BytesIO()
+    with zipfile.ZipFile(puffer, "w", zipfile.ZIP_STORED) as zf:
+        for name, inhalt in _gepruefte_dateien(ordner, z["pruefsumme"]):
+            info = zipfile.ZipInfo(f"{ordner.name}/{name}", zeit)
+            info.external_attr = 0o600 << 16
+            zf.writestr(info, inhalt)
+    return f"Uebergabe_{ordner.name}.zip", puffer.getvalue()

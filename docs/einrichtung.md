@@ -1,0 +1,201 @@
+# Einrichtung
+
+Einmalig, ca. 30 Minuten. Benötigt: Google-Konto des Postfachs, `gcloud`
+([Installation](https://cloud.google.com/sdk/docs/install)), Python ≥ 3.11.
+
+## 1. Gmail vorbereiten
+
+1. Label **„Belege“** anlegen.
+2. Filter anlegen, die eingehende Rechnungen automatisch so labeln, z. B.:
+   - an `belege@example.com` (Alias/Weiterleitung, an die Lieferanten Rechnungen schicken)
+   - von bekannten Absendern (`from:(rechnung@… OR invoice@… OR billing@…)`)
+3. Alte Rechnungsmails aus 2026 einmal von Hand mit „Belege“ labeln – der erste Lauf holt dann
+   auch den Bestand nach.
+
+Die Suche ist in `config.toml` unter `[gmail] suche` frei einstellbar (Gmail-Suchsyntax). Ohne
+Label geht es auch: Mit `suche = "has:attachment"` sieht das Programm jeden Anhang an und
+entscheidet nach festen Regeln, was ein Beleg ist. Dafür den Abschnitt `[erkennung]` ausfüllen:
+
+- `empfaenger`: Namen, auf die eigene Rechnungen lauten. Andere Empfänger werden vorgelegt.
+- `private_karten`: letzte vier Ziffern privater Karten. Damit Bezahltes wird nie archiviert,
+  auch wenn die Rechnung auf die Firma lautet.
+- `karten_ausnahmen`: Texte wie `Beispiel Entwicklerprogramm`; steht einer davon im Beleg, gilt er
+  trotz privater Karte als Firmenbeleg.
+- `bestand`: Ordner mit Belegen, die schon bei DATEV liegen. Sie werden nicht erneut archiviert.
+
+Unklare Anhänge (Scans, Bilder, Verträge, fremde Empfänger) archiviert das Programm nicht,
+sondern merkt sie sich, bis über sie entschieden ist. Entschieden wird in der Web-App BuHa unter
+„Aufgaben“: Anhang ansehen, dann „Archivieren“ oder „Weglassen“ (direkt danach mit „Rückgängig“
+umkehrbar). Notweg auf dem Server ist die Befehlszeile mit derselben Wirkung:
+
+```bash
+belege entscheiden                          # offene Anhänge auflisten
+belege entscheiden --nimm 4f1c22ab90de      # aus Gmail laden und archivieren
+belege entscheiden --weglassen 77aa01c3e5f2 # nie archivieren, nie wieder vorlegen
+```
+
+**Zahlungen ohne Beleg.** Dieselbe Liste zeigt in einer zweiten Gruppe Zahlungen, zu denen der Lauf keinen Beleg
+zugeordnet hat (mindestens 7 Tage alt, Ein- und Ausgänge). „Kein Beleg nötig“ mit Grund nimmt eine Zahlung aus der
+Liste; der Grund wird mit Zeitpunkt in `daten/bewegungen.sqlite` (Tabelle `ohne_beleg`) gespeichert, die Kontobewegungen
+bleiben unberührt. Damit alte Zahlungen nicht auftauchen, die schon beim Steuerbüro liegen, zählt BuHa nur Zahlungen
+ab einem Startdatum, das in `config.toml` steht:
+
+```toml
+[zuordnung]
+ab = "2026-10-01"   # Beispielwert: erster Tag des ersten Quartals, das noch nicht beim Steuerbüro liegt
+```
+
+Fehlt der Eintrag, bleibt die Gruppe leer (nie „alle Zahlungen“). Das Datum setzt man bei der Einrichtung auf den
+ersten Tag des Quartals nach dem letzten Datum, das das Kontoblatt des Steuerbüros gebucht hat; es gehört nur in
+`config.toml`, nicht ins Repo. Ohne verbundenes Finom (`belege finom`) gibt es keine Bewegungen und die Gruppe bleibt leer.
+
+**Buchungsvorschläge.** `belege kontieren` lernt aus dem DATEV-Kontoblatt (CSV-Export des Steuerbüros). Die Datei
+liegt nur unter `daten/` (nie im Repo) und wird einmal abgelegt, z. B. `scp kontoblatt.csv server:~/henemm-buchfuhrung/daten/`;
+danach in `config.toml`:
+
+```toml
+[kontierung]
+kontoblatt = "daten/kontoblatt.csv"   # relativ zur config.toml
+```
+
+Ohne Eintrag erzeugt der Lauf keine Vorschläge; steht der Eintrag da und fehlt die Datei, scheitert der Schritt. Ebenso bricht er mit Meldung und Exit-Code 1 ab, wenn das Kontoblatt leer oder kaputt ist (nur Kopfzeile, 0 Byte oder ohne Kopfzeile): Es wird nichts gespeichert und der Erfolgsstempel des Laufs bleibt aus.
+
+Die Zeichenfolge steht in der Liste vor jedem Anhang (Anfang der Prüfsumme). `--weglassen` lässt
+sich mit `--nimm` umkehren, solange die Mail noch im Postfach liegt. Auch ein Probelauf
+(`belege gmail --trocken`) füllt die Liste, mit allem, was er archivieren würde.
+
+## 2. Google-Cloud-Projekt
+
+```bash
+gcloud projects create mein-belege-projekt --name="Belege"
+gcloud config set project mein-belege-projekt
+gcloud billing accounts list
+gcloud billing projects link mein-belege-projekt --billing-account=XXXXXX-XXXXXX-XXXXXX
+gcloud services enable gmail.googleapis.com storage.googleapis.com
+```
+
+Ist die Projekt-ID vergeben, einen Zusatz anhängen (z. B. `mein-belege-projekt-01`).
+
+## 3. Archiv-Bucket in Frankfurt
+
+```bash
+gcloud storage buckets create gs://mein-belege-archiv \
+  --location=europe-west3 \
+  --uniform-bucket-level-access \
+  --public-access-prevention
+```
+
+Aufbewahrungsfrist setzen – **zunächst ohne Sperre**, um alles auszuprobieren:
+
+```bash
+gcloud storage buckets update gs://mein-belege-archiv --retention-period=10y
+```
+
+Warum 10 Jahre: Buchungsbelege müssen 8 Jahre aufbewahrt werden (§ 147 AO), gerechnet ab Ende
+des Kalenderjahres; Bücher und Abschlüsse 10 Jahre. Die Frist im Bucket zählt ab dem Hochladen,
+10 Jahre decken die Belegfrist also sicher ab. Verlängern geht später, verkürzen nicht.
+
+Wenn ein Testlauf funktioniert hat, **sperren**:
+
+```bash
+gcloud storage buckets update gs://mein-belege-archiv --lock-retention-period
+```
+
+> ⚠ Die Sperre ist endgültig. Danach kann niemand – auch Google-Support nicht – ein Objekt vor
+> Ablauf der Frist löschen, und der Bucket lässt sich erst löschen, wenn alle Objekte abgelaufen
+> sind. Versehentlich archivierte private Dateien bleiben also 10 Jahre liegen (Kosten: Cent-Beträge).
+> Deshalb vor dem Sperren mit `--trocken` prüfen, was die Gmail-Suche erfasst.
+
+`belege pruefen` zeigt an, ob die Frist gesetzt und gesperrt ist.
+
+## 4. Zugriff auf den Bucket
+
+**Auf dem eigenen Rechner:**
+
+```bash
+gcloud auth application-default login
+```
+
+**Für einen Server oder Cloud-Run-Job** einen Dienst-Account, der nur anlegen und lesen darf
+(`objectCreator` darf weder löschen noch überschreiben):
+
+```bash
+gcloud iam service-accounts create belege-job --display-name="Belege-Job"
+SA=belege-job@mein-belege-projekt.iam.gserviceaccount.com
+gcloud storage buckets add-iam-policy-binding gs://mein-belege-archiv \
+  --member=serviceAccount:$SA --role=roles/storage.objectCreator
+gcloud storage buckets add-iam-policy-binding gs://mein-belege-archiv \
+  --member=serviceAccount:$SA --role=roles/storage.objectViewer
+# nur lesen: Einstellungen des Buckets, damit `belege pruefen` Frist und Sperre kontrollieren kann
+gcloud storage buckets add-iam-policy-binding gs://mein-belege-archiv \
+  --member=serviceAccount:$SA --role=roles/storage.bucketViewer
+```
+
+## 5. Gmail-Zugang (OAuth)
+
+In der Google Cloud Console → **Google Auth Platform**:
+
+1. **Branding:** Startseite `https://www.example.com`, Datenschutz
+   `https://www.example.com/datenschutz/`, autorisierte Domain `example.com`. Kein Logo
+   hochladen, das löst eine Prüfung durch Google aus.
+   **Zielgruppe:** „Extern“ und **„In production“**. Im Testmodus laufen die Anmeldungen nach
+   7 Tagen ab. Die App bleibt ungeprüft; bei der Anmeldung erscheint deshalb ein Warnhinweis,
+   den der Kontoinhaber einmal bestätigt.
+2. **Datenzugriff:** Scope `https://www.googleapis.com/auth/gmail.readonly` hinzufügen.
+3. **Clients → Client erstellen → Typ „Desktop-App“**, JSON herunterladen und als
+   `credentials.json` neben `config.toml` legen.
+
+Erster Lauf (öffnet die Google-Anmeldung, legt `token.json` an):
+
+```bash
+cp config.example.toml config.toml   # archiv.typ = "gcs", bucket = "mein-belege-archiv"
+.venv/bin/belege gmail --trocken     # zeigt, was archiviert würde
+.venv/bin/belege gmail
+.venv/bin/belege pruefen
+```
+
+Auf einem Server ohne Browser: einmal lokal anmelden und `token.json` sicher auf den Server
+kopieren (Dateirechte 600), oder `belege gmail --ohne-browser` mit SSH-Port-Weiterleitung.
+
+## 6. Täglicher Lauf
+
+Läuft auf dem Server unter `~/henemm-buchfuhrung` (Benutzer `buha`), täglich um 05:17 UTC
+(06:17 MEZ, 07:17 MESZ). Dort liegen, nie im Repository: `config.toml`, die Gmail-Anmeldung, der
+Schlüssel des Dienst-Accounts (`belege-job.key.json`), alle mit Rechten 600, und der
+DATEV-Bestand unter `daten/`.
+
+```
+17 5 * * * bash -o pipefail -c 'GOOGLE_APPLICATION_CREDENTIALS=$HOME/henemm-buchfuhrung/belege-job.key.json $HOME/henemm-buchfuhrung/scripts/taeglicher-lauf.sh 2>&1 >> $HOME/backups/belege-lauf.log'
+```
+
+`scripts/taeglicher-lauf.sh` holt neue Belege ins Archiv, danach mit `belege finom` die Kontobewegungen
+(einmalig verbinden: [docs/betrieb.md](betrieb.md#finom-verbinden)), ordnet dann mit `belege zuordnen` die Zahlungen
+eindeutig passenden Belegen zu (höchstens 15 Minuten; scheitert der Schritt, gibt es keinen Erfolgsstempel), speichert
+mit `belege kontieren` die Buchungsvorschläge in `daten/buchungen.sqlite` (ebenso höchstens 15 Minuten, ohne
+Erfolgsstempel bei Fehler) und prüft am Monatsersten zusätzlich das
+ganze Archiv. Offene Anhänge legt es nicht mehr in einem GitHub-Issue ab; sie stehen in BuHa unter
+„Aufgaben“. BuHa nimmt beim Archivieren, Weglassen und Rückgängigmachen dieselbe Sperre
+`daten/lauf.lock` wie der Lauf; läuft er gerade, meldet BuHa das und ändert nichts. Nur nach einem
+vollständig gelungenen Lauf erneuert es `~/backups/belege-lauf.success`. Ist dieser Stempel älter
+als 26 Stunden, sollte das Server-Monitoring (außerhalb dieses Repos) warnen.
+
+Die Web-App läuft als Systemdienst; Einrichtung, Neustart, nginx, Sicherung und Ausfallwarnung:
+[docs/betrieb.md](betrieb.md).
+
+### Auslieferung
+
+Neuer Programmstand kommt automatisch nach grünen Tests: `scripts/auslieferung.sh` alle 5 Minuten (Ablauf, Pause über
+`daten/auslieferung.aus`, Stand-Dateien `daten/auslieferung/ausgeliefert` und `gescheitert`, Rücknahme:
+[docs/betrieb.md](betrieb.md#auslieferung)). Einmal einrichten:
+
+```
+*/5 * * * * bash -o pipefail -c '$HOME/henemm-buchfuhrung/scripts/auslieferung.sh 2>&1 >> $HOME/backups/buha-auslieferung.log'
+```
+
+Das Skript darf beide Dienste ohne Kennwort neu starten, mehr nicht (`/etc/sudoers.d/buha-auslieferung`, Rechte 440):
+
+```
+buha ALL=(root) NOPASSWD: /usr/bin/systemctl restart buha buha-abnahme
+```
+
+Danach `sudo visudo -c`; erst wenn es „parsed OK“ meldet, ist die Datei in Ordnung.

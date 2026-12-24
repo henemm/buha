@@ -1,0 +1,549 @@
+import hashlib
+import json
+import re
+import sqlite3
+
+from belege import bewegungen, manifest
+from belege.cli import main
+
+
+def test_ablauf(tmp_path, capsys, zugferd_pdf, basicwl_pdf, scan_jpg):
+    (tmp_path / "config.toml").write_text(
+        '[archiv]\ntyp = "lokal"\npfad = "archiv"\n[index]\npfad = "manifest.jsonl"\nzustand = "zustand.json"\n',
+        encoding="utf-8",
+    )
+    eingang = tmp_path / "eingang"
+    eingang.mkdir()
+    (eingang / "re.pdf").write_bytes(zugferd_pdf)
+    (eingang / "scan.jpg").write_bytes(scan_jpg)
+    (eingang / "notiz.txt").write_text("x")
+    cfg = ["--config", str(tmp_path / "config.toml")]
+
+    assert main(cfg + ["ordner", str(eingang)]) == 0
+    out = capsys.readouterr().out
+    assert "2 neu archiviert" in out and "übersprungen" in out
+
+    assert main(cfg + ["ordner", str(eingang)]) == 0
+    assert "0 neu archiviert, 2 schon vorhanden" in capsys.readouterr().out
+
+    assert main(cfg + ["pruefen"]) == 0
+    assert "2 Dokumente geprüft, 0 Fehler" in capsys.readouterr().out
+
+    assert main(cfg + ["liste"]) == 0
+    assert "1× zugferd" in capsys.readouterr().out
+
+    (tmp_path / "wl.pdf").write_bytes(basicwl_pdf)
+    assert main(["format", str(tmp_path / "wl.pdf")]) == 1
+    assert "keine E-Rechnung" in capsys.readouterr().out
+
+
+def test_auslesen_ohne_config(tmp_path, capsys, monkeypatch, ubl_xml):
+    """AC-10: je Datei ein JSON-Objekt mit Dateiname, Angaben und fehlenden Pflichtangaben; ohne config.toml."""
+    from conftest import text_pdf
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.pdf").write_bytes(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", "Datum: 02.03.2026",
+                                               "1 Kaffee 3,50 €", "MwSt 7 % 0,23 €", "Gesamt 3,50 €"]))
+    (tmp_path / "b.xml").write_bytes(ubl_xml)
+    assert main(["auslesen", "a.pdf", "b.xml"]) == 0
+    zeilen = [json.loads(z) for z in capsys.readouterr().out.splitlines() if z.strip()]
+    assert [z["datei"] for z in zeilen] == ["a.pdf", "b.xml"]
+    assert zeilen[0]["angaben"]["quelle"] == "text" and zeilen[0]["angaben"]["brutto"] == "3.50"
+    assert zeilen[0]["kleinbetrag"] and zeilen[0]["fehlt"] == []
+    assert zeilen[1]["angaben"]["quelle"] == "xml" and zeilen[1]["angaben"]["brutto"] == "23.80"
+    assert zeilen[1]["pruefbar"] and "Rechnungsnummer" not in zeilen[1]["fehlt"] and zeilen[1]["fehlt"]
+
+    assert main(["auslesen", "a.pdf", "fehlt.pdf"]) == 1
+    aus = capsys.readouterr()
+    assert "fehlt.pdf" in aus.err and len([z for z in aus.out.splitlines() if z.strip()]) == 1
+
+
+def test_vorschlagen_ohne_config(tmp_path, capsys, monkeypatch, ubl_xml):
+    """#21 AC-8: je Datei ein JSON-Objekt mit Dateiname und Vorschlag; ohne config.toml."""
+    from conftest import text_pdf
+
+    monkeypatch.chdir(tmp_path)
+    kopf = ("Konto;Beschriftung Konto;Datum;BU;Gegenkonto;Beschriftung Gegenkonto;Buchungstext;Belegfeld 1;"
+            "Umsatz Soll;Umsatz Haben")
+    zeilen = [kopf, "70001;Beispiel Laden UG;02.01.2026;402;6640;Bewirtung;Laden;ERF-1;;3,50",
+              "70001;Beispiel Laden UG;02.02.2026;402;6640;Bewirtung;Laden;ERF-2;;3,50",
+              "70002;Hosting Anbieter;03.02.2026;401;6495;Wartung;Hosting;ERF-3;;23,80"]
+    (tmp_path / "kb.csv").write_bytes(("\n".join(zeilen) + "\n").encode("utf-8-sig"))
+    (tmp_path / "a.pdf").write_bytes(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", "Datum: 02.03.2026",
+                                               "1 Kaffee 3,50 €", "MwSt 7 % 0,23 €", "Gesamt 3,50 €"]))
+    (tmp_path / "b.xml").write_bytes(ubl_xml)
+    assert main(["vorschlagen", "--kontoblatt", "kb.csv", "a.pdf", "b.xml"]) == 0
+    zeilen = [json.loads(z) for z in capsys.readouterr().out.splitlines() if z.strip()]
+    assert [z["datei"] for z in zeilen] == ["a.pdf", "b.xml"]
+    assert zeilen[0]["vorschlag"] == {"konto": 70001, "gegenkonto": 6640, "schluessel": "402", "sicher": True}
+    assert zeilen[1]["vorschlag"]["konto"] == 70002
+
+    assert main(["vorschlagen", "--kontoblatt", "kb.csv", "a.pdf", "fehlt.pdf"]) == 1
+    aus = capsys.readouterr()
+    assert "fehlt.pdf" in aus.err and len([z for z in aus.out.splitlines() if z.strip()]) == 1
+    assert main(["vorschlagen", "--kontoblatt", "fehlt.csv", "a.pdf"]) == 1
+    assert "fehlt.csv" in capsys.readouterr().err
+
+
+# ---- #19: belege zuordnen (AC-7 bis AC-9) ------------------------------------------------------------------------
+
+CONFIG = '[archiv]\ntyp = "lokal"\npfad = "archiv"\n[index]\npfad = "manifest.jsonl"\nzustand = "zustand.json"\n'
+AUSGABE = re.compile(r"\d+ Zahlungen geprüft, \d+ neu zugeordnet, \d+ insgesamt zugeordnet, \d+ offen\n")
+
+
+def _bewegung(fid: str, betrag: float, richtung: str, status: str, name: str) -> dict:
+    return {"id": fid, "amount": betrag, "direction": richtung, "status": status, "currency": "EUR",
+            "executed": "2026-04-10T09:00:00Z", "participantName": name, "description": "Erfundene Zahlung"}
+
+
+def _zuordnen_bestand(tmp_path) -> list[str]:
+    from conftest import text_pdf
+
+    (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
+    eingang = tmp_path / "eingang"
+    eingang.mkdir()
+    (eingang / "a.pdf").write_bytes(text_pdf(["Beispiel Software GmbH", "Erfundene Straße 1, 12345 Musterstadt",
+                                              "Rechnungsdatum: 03.04.2026", "1 Lizenz 119,00 €", "MwSt 19 %",
+                                              "Gesamtbetrag 119,00 €"]))
+    (eingang / "b.pdf").write_bytes(text_pdf(["Muster Druck GmbH", "Erfundene Straße 2, 12345 Musterstadt",
+                                              "Rechnungsdatum: 05.04.2026", "1 Druck 42,00 €", "MwSt 19 %",
+                                              "Gesamtbetrag 42,00 €"]))
+    cfg = ["--config", str(tmp_path / "config.toml")]
+    assert main(cfg + ["ordner", str(eingang)]) == 0
+    bewegungen.Speicher(tmp_path / "bewegungen.sqlite").speichere([
+        _bewegung("T1", 119.0, "Outgoing", "Completed", "Beispiel Software GmbH"),
+        _bewegung("T2", 42.0, "Outgoing", "ToPay", "Muster Druck GmbH"),
+        _bewegung("T3", 10.0, "Incoming", "Completed", "Niemand Bekanntes")], "2026-04-11T05:17:00+00:00")
+    return cfg
+
+
+def _stand(tmp_path) -> dict:
+    dateien = [p for p in (tmp_path / "archiv").rglob("*") if p.is_file()] + [tmp_path / "manifest.jsonl"]
+    return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in dateien}
+
+
+def _paare(tmp_path) -> list:
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    try:
+        return db.execute("SELECT finom_id, betrag, regel FROM zuordnung").fetchall()
+    finally:
+        db.close()
+
+
+def test_19_ac7_zuordnen_zweimal(tmp_path, capsys):
+    cfg = _zuordnen_bestand(tmp_path)
+    capsys.readouterr()
+    vorher = _stand(tmp_path)
+    assert main(cfg + ["zuordnen"]) == 0
+    aus = capsys.readouterr().out
+    assert AUSGABE.fullmatch(aus) and "1 neu zugeordnet" in aus and "1 insgesamt zugeordnet" in aus
+    assert _paare(tmp_path) == [("T1", 11900, "name")]
+    assert main(cfg + ["zuordnen"]) == 0
+    aus = capsys.readouterr().out
+    assert AUSGABE.fullmatch(aus) and "0 neu zugeordnet" in aus and "1 insgesamt zugeordnet" in aus
+    assert _paare(tmp_path) == [("T1", 11900, "name")]
+    assert _stand(tmp_path) == vorher
+
+
+def test_19_ac8_ohne_tabelle_transaktion(tmp_path, capsys):
+    (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
+    assert main(["--config", str(tmp_path / "config.toml"), "zuordnen"]) == 0
+    assert capsys.readouterr().out.startswith("0 Zahlungen geprüft, 0 neu zugeordnet")
+
+
+def _fehlender_eintrag(tmp_path) -> str:
+    sha = "f" * 64
+    manifest.anhaengen(tmp_path / "manifest.jsonl", manifest.Eintrag(
+        sha256=sha, groesse=1, mime="application/pdf", format="pdf", dateiname="fehlt.pdf", quelle="datei",
+        quell_id=None, empfangen_am=None, aufgenommen_am="2026-04-11T05:17:00+00:00"))
+    return sha
+
+
+def test_19_ac8_archiv_liefert_nicht_nichts_gespeichert(tmp_path, capsys):
+    cfg = _zuordnen_bestand(tmp_path)
+    _fehlender_eintrag(tmp_path)
+    assert main(cfg + ["zuordnen"]) == 1
+    assert _paare(tmp_path) == []
+    assert "fehlt.pdf" not in capsys.readouterr().out
+
+
+def test_19_ac9_zwischenstand_spart_archiv(tmp_path):
+    from belege import zuordnung
+    from belege.auslesen import Angaben
+
+    cfg = _zuordnen_bestand(tmp_path)
+    sha = _fehlender_eintrag(tmp_path)
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").speichere({sha: Angaben()}, [], "2026-04-11T05:17:00+00:00")
+    assert main(cfg + ["zuordnen"]) == 0  # nicht aus dem Archiv gelesen
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    db.execute("UPDATE beleg_angaben SET programm = 'belege 0.0.0' WHERE sha256 = ?", (sha,))
+    db.commit()
+    db.close()
+    assert main(cfg + ["zuordnen"]) == 1  # andere Version: neu lesen, das Archiv liefert es nicht
+
+
+# ---- #96: belege kontieren (AC-5) --------------------------------------------------------------------------------
+
+KONTIEREN = re.compile(r"\d+ Belege, \d+ sicher, \d+ wahrscheinlich, \d+ unsicher, \d+ entschieden\n")
+KONTOBLATT_96 = [
+    "70001;Beispiel Software GmbH;05.01.2026;401;6300;Software;Beispiel;ERF-1;;119,00",
+    "70001;Beispiel Software GmbH;05.02.2026;401;6300;Software;Beispiel;ERF-2;;119,00",
+    "70001;Beispiel Software GmbH;05.03.2026;401;6300;Software;Beispiel;ERF-3;;119,00",
+]
+
+
+def _kontieren_bestand(tmp_path, ubl_xml, kontierung: str = '[kontierung]\nkontoblatt = "kontoblatt.csv"\n') -> list[str]:
+    from conftest import text_pdf
+
+    (tmp_path / "config.toml").write_text(CONFIG + '[zuordnung]\nab = "2026-04-01"\n' + kontierung, encoding="utf-8")
+    kopf = ("Konto;Beschriftung Konto;Datum;BU;Gegenkonto;Beschriftung Gegenkonto;Buchungstext;Belegfeld 1;"
+            "Umsatz Soll;Umsatz Haben")
+    (tmp_path / "kontoblatt.csv").write_bytes(("\n".join([kopf, *KONTOBLATT_96]) + "\n").encode("utf-8-sig"))
+    eingang = tmp_path / "eingang"
+    eingang.mkdir()
+    for name, tag in (("vorher.pdf", "03.03.2026"), ("nachher.pdf", "03.04.2026")):
+        (eingang / name).write_bytes(text_pdf(["Beispiel Software GmbH", "Erfundene Straße 1, 12345 Musterstadt",
+                                               f"Rechnungsdatum: {tag}", "1 Lizenz 119,00 €", "MwSt 19 %",
+                                               "Gesamtbetrag 119,00 €"]))
+    (eingang / "e-rechnung.xml").write_bytes(ubl_xml)  # Rechnungsdatum 2027-01-07, Aussteller unbekannt
+    cfg = ["--config", str(tmp_path / "config.toml")]
+    assert main(cfg + ["ordner", str(eingang)]) == 0
+    return cfg
+
+
+def _vorschlaege(tmp_path) -> list[tuple]:
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    try:
+        return db.execute("SELECT dateiname, stufe, gruende, betrag, datum, format FROM vorschlag ORDER BY datum").fetchall()
+    finally:
+        db.close()
+
+
+def test_96_ac5_kontieren_zwei_vorschlaege_nur_zahlen(tmp_path, capsys, ubl_xml):
+    import os
+    import stat
+
+    cfg = _kontieren_bestand(tmp_path, ubl_xml)
+    capsys.readouterr()
+    vorher = _stand(tmp_path)
+    assert main(cfg + ["kontieren"]) == 0
+    aus = capsys.readouterr()
+    assert KONTIEREN.fullmatch(aus.out), aus.out
+    assert aus.out == "2 Belege, 0 sicher, 1 wahrscheinlich, 1 unsicher, 0 entschieden\n"
+    for geheim in ("Beispiel", "Hosting", ".pdf", ".xml", "70001", "6300", "119"):
+        assert geheim not in aus.out + aus.err
+    zeilen = _vorschlaege(tmp_path)
+    assert [(z[0], z[1], z[3], z[4]) for z in zeilen] == [("nachher.pdf", "wahrscheinlich", 11900, "2026-04-03"),
+                                                          ("e-rechnung.xml", "unsicher", 2380, "2027-01-07")]
+    formate = {e.dateiname: e.format for e in manifest.lese_index(tmp_path / "manifest.jsonl")}
+    assert [z[5] for z in zeilen] == [formate["nachher.pdf"], formate["e-rechnung.xml"]] == ["pdf", "e-rechnung-xml"]
+    assert json.loads(zeilen[0][2]) == [] and json.loads(zeilen[1][2]) == ["Lieferant unbekannt"]
+    assert stat.S_IMODE(os.stat(tmp_path / "buchungen.sqlite").st_mode) == 0o600
+    assert _stand(tmp_path) == vorher  # Archiv und Index unverändert
+
+
+def test_96_ac5_ohne_kontierung_geschieht_nichts(tmp_path, capsys, ubl_xml):
+    cfg = _kontieren_bestand(tmp_path, ubl_xml, kontierung="")
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 0
+    aus = capsys.readouterr()
+    assert "Kontierung nicht eingerichtet" in aus.out + aus.err
+    assert not (tmp_path / "buchungen.sqlite").exists()
+
+
+def test_96_ac5_kontoblatt_fehlt_ausgang_1(tmp_path, capsys, ubl_xml):
+    cfg = _kontieren_bestand(tmp_path, ubl_xml)
+    (tmp_path / "kontoblatt.csv").unlink()
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 1
+    assert capsys.readouterr().err.strip()
+    assert not (tmp_path / "buchungen.sqlite").exists() or _vorschlaege(tmp_path) == []
+
+
+def test_96_kontieren_archiv_liefert_nicht_nichts_gespeichert(tmp_path, capsys, ubl_xml):
+    cfg = _kontieren_bestand(tmp_path, ubl_xml)
+    manifest.anhaengen(tmp_path / "manifest.jsonl", manifest.Eintrag(
+        sha256="f" * 64, groesse=1, mime="application/pdf", format="pdf", dateiname="fehlt.pdf", quelle="datei",
+        quell_id=None, empfangen_am="2026-04-05T08:00:00+00:00", aufgenommen_am="2026-04-11T05:17:00+00:00"))
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 1
+    aus = capsys.readouterr()
+    assert "fehlt.pdf" not in aus.out + aus.err
+    assert not (tmp_path / "buchungen.sqlite").exists() or _vorschlaege(tmp_path) == []
+
+
+
+# --- #23 belege datev-uebergabe --quartal --ausgabe (Spec docs/specs/datev/quartalspaket.md) ---------------------------
+
+import csv  # noqa: E402
+import io  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+
+from belege.archiv import LokalesArchiv, dokument_schluessel  # noqa: E402
+from belege.eingang.kern import nimm_auf  # noqa: E402
+
+UEBERGABE_CONFIG = ('[archiv]\ntyp = "lokal"\npfad = "archiv"\n[index]\npfad = "manifest.jsonl"\nzustand = "zustand.json"\n'
+                    '[datev]\nbankkonto = 1840\n')
+NAMEN_Q = [(70001, "Beispielfirma GmbH", "lieferant"), (70002, "Musterstrom AG", "lieferant"),
+           (10011, "Musterkunde AG", "lieferant"), (6805, "Telefon", "gegenkonto"), (6815, "Hosting", "gegenkonto"),
+           (4400, "Erlöse 19 %", "gegenkonto")]
+
+
+def _quartal_bestand(tmp_path, faelle=None, config=UEBERGABE_CONFIG):
+    """Erfundene Daten: zwei Eingangs-, eine Ausgangsrechnung im Quartal 4/2026 und ein offener (unsicherer) Beleg."""
+    from conftest import belegarten, buchungsdaten
+
+    (tmp_path / "config.toml").write_text(config, encoding="utf-8")
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    faelle = faelle or [(70001, 6805, "401", 11900, "2026-10-01", "sicher"),
+                        (70002, 6805, "401", 2380, "2026-11-15", "wahrscheinlich"),
+                        (10011, 4400, "", 10700, "2026-12-31", "sicher"),
+                        (70001, 6815, "401", 4200, "2026-12-10", "unsicher")]
+    vorschlaege = []
+    for i, (konto, gegen, schl, betrag, datum, stufe) in enumerate(faelle):
+        daten = f"%PDF-1.4\n% erfunden: Beleg {i} {konto} {betrag}\n%%EOF\n".encode()
+        sha = nimm_auf(archiv, daten, dateiname=f"beleg{i}.pdf", quelle="datei").eintrag.sha256
+        vorschlaege.append(dict(sha256=sha, konto=konto, gegenkonto=gegen, schluessel=schl, betrag=betrag, datum=datum,
+                                stufe=stufe, rechnungsnummer=f"ERF-{i}", dateiname=f"beleg{i}.pdf"))
+    buchungsdaten(tmp_path / "buchungen.sqlite", vorschlaege, (), NAMEN_Q)
+    belegarten(tmp_path / "bewegungen.sqlite", {v["sha256"]: "rechnung" for v in vorschlaege})
+    return ["--config", str(tmp_path / "config.toml")], [v["sha256"] for v in vorschlaege]
+
+
+def _uebergabe(cfg, ausgabe, quartal="2026-4"):
+    return main(cfg + ["datev-uebergabe", "--quartal", quartal, "--ausgabe", str(ausgabe)])
+
+
+def _csv(pfad: Path) -> list[list[str]]:
+    return list(csv.reader(io.StringIO(pfad.read_bytes().decode("cp1252")), delimiter=";"))
+
+
+def _quartal_stand(tmp_path) -> dict[str, str]:
+    """Prüfsummen von Archiv und Datenbanken (ohne WAL-Hilfsdateien)."""
+    pfade = [p for p in (tmp_path / "archiv").rglob("*") if p.is_file()]
+    pfade += [tmp_path / "buchungen.sqlite", tmp_path / "bewegungen.sqlite"]
+    return {p.relative_to(tmp_path).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in pfade}
+
+
+def test_uebergabe_ende_zu_ende(tmp_path, capsys):
+    """Ende zu Ende, AC-5, AC-10, AC-11: drei Buchungen, zwei ZIPs, Anleitung, Prüfsummen; ein offener Beleg gemeldet;
+    keine Zahlungsbuchung; Archiv und Datenbank unverändert."""
+    cfg, shas = _quartal_bestand(tmp_path)
+    vorher = _quartal_stand(tmp_path)
+    aus = tmp_path / "paket-2026-4"
+    assert _uebergabe(cfg, aus) == 0
+    out = capsys.readouterr().out
+
+    namen = sorted(p.relative_to(aus).as_posix() for p in aus.rglob("*") if p.is_file())
+    for name in ("EXTF_Buchungsstapel_20261001_20261231.csv", "Belege_Eingang_20261001_20261231.zip",
+                 "Belege_Ausgang_20261001_20261231.zip", "ANLEITUNG_Steuerberater.txt", "Pruefsummen.txt"):
+        assert name in namen
+    kopf, _, *stapel = _csv(aus / "EXTF_Buchungsstapel_20261001_20261231.csv")
+    assert kopf[14:16] == ["20261001", "20261231"]
+    assert sorted((z[0], z[1], z[6], z[7], z[8]) for z in stapel) == sorted([
+        ("119,00", "S", "6805", "70001", "401"), ("23,80", "S", "6805", "70002", "401"),
+        ("107,00", "S", "10011", "4400", "")])
+    assert all("1840" not in (z[6], z[7]) for z in stapel), "keine Zahlungsbuchung (AC-10)"
+    anleitung = (aus / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+    assert re.search(r"Zahlungen[^.]*Bankabruf", anleitung, re.S)
+
+    offen = [z for z in out.splitlines() if "offen" in z.lower()]
+    assert offen and any(re.search(r"\b1\b", z) for z in offen), out
+    assert "unsicher" in out
+    assert _quartal_stand(tmp_path) == vorher, "Archiv und Datenbank nur lesen (AC-11)"
+
+
+@pytest.mark.parametrize("quartal", ["2026-5", "2026", "abc"])
+def test_uebergabe_ungueltiges_quartal(tmp_path, capsys, quartal):
+    """AC-6: Ausgang 1, Meldung nennt das Format, kein Ordner."""
+    cfg, _ = _quartal_bestand(tmp_path)
+    assert _uebergabe(cfg, tmp_path / "aus", quartal) == 1
+    fehler = capsys.readouterr()
+    assert "2026-4" in fehler.err + fehler.out
+    assert not (tmp_path / "aus").exists()
+
+
+def test_uebergabe_vorhandener_ordner_bleibt_unveraendert(tmp_path, capsys):
+    """AC-7: vorhandener Ausgabeordner → Ausgang 1, keine Datei darin verändert, nichts dazugekommen."""
+    cfg, _ = _quartal_bestand(tmp_path)
+    aus = tmp_path / "aus"
+    aus.mkdir()
+    (aus / "Pruefsummen.txt").write_text("alt", encoding="utf-8")
+    assert _uebergabe(cfg, aus) == 1
+    assert [p.name for p in aus.iterdir()] == ["Pruefsummen.txt"]
+    assert (aus / "Pruefsummen.txt").read_text(encoding="utf-8") == "alt"
+
+
+@pytest.mark.parametrize("schaden", ["beschaedigt", "fehlt"])
+def test_uebergabe_archivfehler_kein_ordner(tmp_path, capsys, schaden):
+    """AC-8: Archivinhalt passt nicht zum SHA-256 oder fehlt → Ausgang 1 mit Meldung, kein Ausgabeordner."""
+    cfg, shas = _quartal_bestand(tmp_path)
+    datei = tmp_path / "archiv" / dokument_schluessel(shas[0])
+    datei.parent.chmod(0o700)
+    datei.chmod(0o600)
+    if schaden == "beschaedigt":
+        datei.write_bytes(b"%PDF-1.4 veraendert")
+    else:
+        datei.unlink()
+    assert _uebergabe(cfg, tmp_path / "aus") == 1
+    fehler = capsys.readouterr()
+    assert re.search(r"beschädigt|nicht im Archiv|fehlt", fehler.err + fehler.out)
+    assert not (tmp_path / "aus").exists()
+
+
+def test_uebergabe_platzhalter_in_anleitung_und_warnung(tmp_path, capsys):
+    """AC-9: ohne Berater- und Mandantennummer: „PLATZHALTER“ bei beiden in der Anleitung, Warnung auf der Konsole."""
+    cfg, _ = _quartal_bestand(tmp_path)
+    aus = tmp_path / "aus"
+    assert _uebergabe(cfg, aus) == 0
+    out = capsys.readouterr().out
+    anleitung = (aus / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8").splitlines()
+    for nummer in ("Beraternummer", "Mandantennummer"):
+        assert any(nummer in z and "PLATZHALTER" in z for z in anleitung), nummer
+        assert nummer in out
+    assert "platzhalter" in out.lower()
+    assert not any("Bankkonto" in z and "PLATZHALTER" in z for z in anleitung), "Bankkonto wird hier nicht gebraucht"
+
+
+@pytest.mark.parametrize("faelle", [
+    [(70001, 6805, "401", 11900, "2026-09-30", "sicher")],
+    [(70001, 6805, "401", 11900, "2026-11-04", "unsicher")],
+], ids=["nur-vorquartal", "nur-offen"])
+def test_uebergabe_leeres_quartal(tmp_path, capsys, faelle):
+    """AC-12: nichts Gebuchtes im Quartal → Ausgang 1, Meldung, kein Ordner."""
+    cfg, _ = _quartal_bestand(tmp_path, faelle)
+    assert _uebergabe(cfg, tmp_path / "aus") == 1
+    fehler = capsys.readouterr()
+    assert "nichts gebucht" in (fehler.err + fehler.out).lower()
+    assert not (tmp_path / "aus").exists()
+
+
+def test_uebergabe_aendert_rechte_und_inhalt_der_datenbank_nicht(tmp_path, capsys):
+    """Adversary F002 (AC-11): buchungen.sqlite mit Modus 0644 bleibt nach dem Lauf in Modus und Bytes gleich."""
+    cfg, _ = _quartal_bestand(tmp_path)
+    db = tmp_path / "buchungen.sqlite"
+    db.chmod(0o644)
+    vorher = (db.stat().st_mode, db.read_bytes())
+    assert _uebergabe(cfg, tmp_path / "aus") == 0
+    assert (db.stat().st_mode, db.read_bytes()) == vorher
+
+
+def test_uebergabe_ohne_datenbank_ausgang_1(tmp_path, capsys):
+    """Fehlt buchungen.sqlite, endet der Befehl mit Ausgang 1 und klarer Meldung, ohne die Datei anzulegen."""
+    cfg, _ = _quartal_bestand(tmp_path)
+    (tmp_path / "buchungen.sqlite").unlink()
+    assert _uebergabe(cfg, tmp_path / "aus") == 1
+    assert "buchungen.sqlite fehlt" in capsys.readouterr().err
+    assert not (tmp_path / "buchungen.sqlite").exists() and not (tmp_path / "aus").exists()
+
+
+# ==== #108: Probe mit --ausgabe neben echten Übergaben =============================================================
+
+def _probe_anleitung(ordner: Path) -> str:
+    return (ordner / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+
+
+def test_108_ac8_probe_nach_erster_uebergabe_nur_neues_nichts_festgehalten(tmp_path, capsys):
+    """AC-8: nach einer echten Übergabe enthält die Probe nur Neues, trägt PROBE oben und hält nichts fest."""
+    from belege import buchungen
+
+    cfg, shas = _quartal_bestand(tmp_path)
+    assert main(cfg + ["datev-uebergabe", "--quartal", "2026-4"]) == 0
+    db = tmp_path / "uebergaben.sqlite"
+    vorher = (db.stat().st_mode, db.read_bytes())
+    buchungen.Speicher(tmp_path / "buchungen.sqlite").entscheide(shas[3], 70001, 6815, "401",
+                                                                 "2027-01-10T08:00:00+00:00")
+    capsys.readouterr()
+
+    aus = tmp_path / "probe"
+    assert _uebergabe(cfg, aus) == 0
+    assert "Probe, nicht festgehalten" in capsys.readouterr().out
+    _, _, *stapel = _csv(aus / "EXTF_Buchungsstapel_20261001_20261231.csv")
+    assert [(z[0], z[6], z[7]) for z in stapel] == [("42,00", "6815", "70001")]
+    assert _probe_anleitung(aus).startswith("PROBE – nicht an das Steuerbüro geben")
+    assert (db.stat().st_mode, db.read_bytes()) == vorher
+    assert [p.name for p in (tmp_path / "uebergaben").iterdir()] == ["2026-Q4_1"]
+
+
+def test_108_ac8_probe_ohne_fruehere_uebergabe_legt_keinen_speicher_an(tmp_path, capsys):
+    """AC-8: ohne frühere Übergabe ist die Probe alles Gebuchte; uebergaben.sqlite und daten/uebergaben/ entstehen nicht."""
+    cfg, _ = _quartal_bestand(tmp_path)
+    aus = tmp_path / "probe"
+    assert _uebergabe(cfg, aus) == 0
+    assert "Probe, nicht festgehalten" in capsys.readouterr().out
+    assert len(_csv(aus / "EXTF_Buchungsstapel_20261001_20261231.csv")[2:]) == 3
+    assert _probe_anleitung(aus).startswith("PROBE – nicht an das Steuerbüro geben")
+    assert not (tmp_path / "uebergaben.sqlite").exists()
+    assert not (tmp_path / "uebergaben").exists()
+
+
+def test_108_f002_leerer_ausgabeordner_ist_fehler_und_keine_echte_uebergabe(tmp_path, capsys):
+    """Adversary F002: `-o ''` ist keine echte Übergabe: Ausgang 1, Meldung, nichts angelegt."""
+    cfg, _ = _quartal_bestand(tmp_path)
+    assert main(cfg + ["datev-uebergabe", "--quartal", "2026-4", "-o", ""]) == 1
+    assert capsys.readouterr().err.strip()
+    assert not (tmp_path / "uebergaben.sqlite").exists()
+    assert not (tmp_path / "uebergaben").exists()
+
+
+# ---- #140: belege zuordnen mit Sammel- und Teilzahlung (AC-10) ----------------------------------------------------
+
+def _rechnung_pdf(firma: str, nummer: str, datum: str, betrag: str) -> bytes:
+    from conftest import text_pdf
+
+    return text_pdf([f"{firma} GmbH", "Erfundene Straße 4, 12345 Musterstadt", f"Rechnungsnummer: {nummer}",
+                     f"Rechnungsdatum: {datum}", f"1 Leistung {betrag} €", "MwSt 19 %", f"Gesamtbetrag {betrag} €"])
+
+
+def _zahlung_140(fid: str, betrag: float, name: str, zweck: str) -> dict:
+    return {**_bewegung(fid, betrag, "Outgoing", "Completed", name), "description": zweck}
+
+
+def _alle_zeilen(tmp_path) -> list:
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    try:
+        return db.execute("SELECT * FROM zuordnung ORDER BY finom_id, sha256").fetchall()
+    finally:
+        db.close()
+
+
+def test_140_ac10_zuordnen_eins_zu_eins_sammel_und_teil(tmp_path, capsys):
+    # GIVEN eine Datenbank mit erfundenen Zahlungen: T1 (1:1), T4 (Sammelzahlung R-1001 + R-1002), T5 und T6 (Raten
+    #       auf R-2001); T2 ist nicht erledigt, T3 hat keinen Beleg
+    # WHEN belege zuordnen läuft, dann ein zweites Mal
+    # THEN stehen alle erwarteten Zeilen in zuordnung, die Zahlungen sind nicht mehr offen, der zweite Lauf fügt nichts
+    #      hinzu, und die Zeilen des ersten Laufs sind unverändert
+    from belege import zuordnung
+
+    cfg = _zuordnen_bestand(tmp_path)
+    eingang = tmp_path / "eingang-140"
+    eingang.mkdir()
+    (eingang / "c.pdf").write_bytes(_rechnung_pdf("Muster Druck", "R-1001", "01.04.2026", "30,00"))
+    (eingang / "d.pdf").write_bytes(_rechnung_pdf("Muster Druck", "R-1002", "02.04.2026", "20,00"))
+    (eingang / "e.pdf").write_bytes(_rechnung_pdf("Nord Werkstatt", "R-2001", "01.04.2026", "300,00"))
+    assert main(cfg + ["ordner", str(eingang)]) == 0
+    bewegungen.Speicher(tmp_path / "bewegungen.sqlite").speichere([
+        _zahlung_140("T4", 50.0, "Muster Druck GmbH", "Rechnungen R-1001 R-1002"),
+        _zahlung_140("T5", 100.0, "Nord Werkstatt GmbH", "Rate 1 R-2001"),
+        _zahlung_140("T6", 50.0, "Nord Werkstatt GmbH", "Rate 2 R-2001")], "2026-04-11T05:17:00+00:00")
+    capsys.readouterr()
+    vorher = _stand(tmp_path)
+
+    assert main(cfg + ["zuordnen"]) == 0
+    aus = capsys.readouterr().out
+    assert AUSGABE.fullmatch(aus), aus
+    assert aus == "5 Zahlungen geprüft, 5 neu zugeordnet, 5 insgesamt zugeordnet, 1 offen\n"
+    assert sorted(_paare(tmp_path)) == [("T1", 11900, "name"), ("T4", 2000, "sammel-nummer"),
+                                        ("T4", 3000, "sammel-nummer"), ("T5", 10000, "teil"), ("T6", 5000, "teil")]
+    offen = zuordnung.lies_offene_zahlungen(tmp_path / "bewegungen.sqlite", "2026-01-01", "2026-12-31")
+    assert [z["finom_id"] for z in offen] == ["T3"]
+    erster_lauf = _alle_zeilen(tmp_path)
+
+    assert main(cfg + ["zuordnen"]) == 0
+    aus = capsys.readouterr().out
+    assert AUSGABE.fullmatch(aus), aus
+    assert aus == "5 Zahlungen geprüft, 0 neu zugeordnet, 5 insgesamt zugeordnet, 1 offen\n"
+    assert _alle_zeilen(tmp_path) == erster_lauf
+    assert _stand(tmp_path) == vorher  # Archiv und Index nur gelesen

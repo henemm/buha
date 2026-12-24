@@ -1,0 +1,22 @@
+# Entscheidungen des Betreibers (ADR)
+
+Hier steht, was der Betreiber entschieden hat. **Vor jeder Frage an den Betreiber diesen Ordner lesen.** Was hier entschieden ist, wird nicht gefragt, sondern befolgt. Neue Betreiber-Entscheidungen bekommen im selben Zug eine ADR (Vorlage: [0000-vorlage.md](0000-vorlage.md), nächste freie Nummer). Nur der Betreiber hebt eine ADR auf.
+
+Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../architektur.md), Abschnitt „Entscheidungen“.
+
+| Nr. | Entscheidung | Datum |
+|---|---|---|
+| [0001](0001-echte-belege-lesen.md) | Echte Belege lesen und daraus lernen | 2026-12-22 |
+| [0002](0002-datev-bestand-nur-lernmaterial.md) | DATEV-Bestand nur als Lernmaterial | 2026-12-21 |
+| [0003](0003-buha-einzelnutzer-mail-ueber-stalwart.md) | BuHa hat genau einen Nutzer, Anmeldecode über den eigenen Mailserver | 2026-12-22 |
+| [0004](0004-buha-desktop-zuerst.md) | BuHa für den Desktop bauen, Handy nur zur Not | 2026-12-22 |
+| [0005](0005-web-app-selbst-pruefen.md) | Anzeige der Web-App selbst prüfen, nie den Betreiber fragen | 2026-12-22 |
+| [0006](0006-browser-schritte-selbst-machen.md) | Schritte in Web-Oberflächen macht Claude selbst im Browser | 2026-12-21 |
+| [0007](0007-ein-personen-app-einfachster-weg.md) | Ein-Personen-App: wenig Aufwand, einfachster Weg | 2026-12-22 |
+| [0008](0008-archiv-unveraenderbar.md) | Archiv ist unveränderbar; Sperre des Buckets setzt nur der Betreiber | 2026-11-08 |
+| [0009](0009-auslieferung-von-selbst.md) | Neue Stände kommen nach grünen Tests von selbst auf den Server | 2026-12-22 |
+| [0010](0010-claude-holt-weggelassenes-zurueck.md) | Claude holt weggelassene Anhänge auf Ja zurück | 2026-12-23 |
+| [0011](0011-zahlungen-ohne-beleg-ab-startdatum.md) | Zahlungen ohne Beleg: eine Aufgabenliste, ab festem Startdatum | 2026-12-23 |
+| [0012](0012-buchungen-pruefen-mit-beleg-daneben.md) | Buchungen in einer eigenen Prüfansicht mit dem Beleg daneben prüfen | 2026-12-23 |
+| [0013](0013-quartalsuebergabe-eigene-seite-paket-bei-offenem.md) | Quartalsübergabe auf eigener Seite, Paket auch bei Offenem | 2026-12-23 |
+| [0014](0014-beleg-nachreichen-mit-bestaetigung.md) | Fehlenden Beleg in BuHa nachreichen, erst nach Bestätigung ablegen | 2026-12-23 |

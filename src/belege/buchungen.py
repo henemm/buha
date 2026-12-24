@@ -1,0 +1,276 @@
+"""Buchungsvorschläge (#96): Speicher `daten/buchungen.sqlite`, neben `bewegungen.sqlite`.
+
+`vorschlag`: offene Vorschläge werden bei jedem Lauf neu berechnet und ersetzt, entschiedene bleiben. `entscheidung` und
+`regel` werden nur ergänzt, nie geändert oder gelöscht; je Personenkonto gilt die jüngste Regel. `konto_name` wird bei jedem
+Lauf aus dem Kontoblatt erneuert, `beleg_text` ist ein jederzeit neu erzeugbarer Zwischenstand. Der Dienst schreibt nur über
+`entscheide`.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from .kontierung import MEHRERE
+from .texte_de import GRUENDE, STEUER, steuer_text
+from .zuordnung import PROGRAMM, WARTEN, _aus_json
+
+TABELLEN = (
+    "CREATE TABLE IF NOT EXISTS vorschlag (sha256 TEXT PRIMARY KEY, konto INTEGER, gegenkonto INTEGER, schluessel TEXT, "
+    "saetze TEXT NOT NULL, stufe TEXT NOT NULL, stufe_grund TEXT NOT NULL, gruende TEXT NOT NULL, betrag INTEGER, datum TEXT, "
+    "rechnungsnummer TEXT, dateiname TEXT NOT NULL, format TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL, "
+    "teile TEXT NOT NULL DEFAULT '[]')",
+    "CREATE TABLE IF NOT EXISTS entscheidung (sha256 TEXT PRIMARY KEY, art TEXT NOT NULL, konto INTEGER NOT NULL, "
+    "gegenkonto INTEGER NOT NULL, schluessel TEXT, zeitpunkt TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS regel (konto INTEGER NOT NULL, gegenkonto INTEGER NOT NULL, schluessel TEXT, "
+    "zeitpunkt TEXT NOT NULL, sha256 TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS konto_name (nummer INTEGER NOT NULL, name TEXT NOT NULL, art TEXT NOT NULL, "
+    "PRIMARY KEY (nummer, art))",
+    "CREATE TABLE IF NOT EXISTS beleg_text (sha256 TEXT PRIMARY KEY, text TEXT NOT NULL, programm TEXT NOT NULL)")
+KREDITOREN, DEBITOREN = range(70000, 100000), range(10000, 20000)  # #23: Personenkonten im Quartalspaket
+FELDER = ("sha256", "konto", "gegenkonto", "schluessel", "saetze", "stufe", "stufe_grund", "gruende", "betrag", "datum",
+          "rechnungsnummer", "dateiname", "format", "zeitpunkt", "programm", "teile")
+
+
+def lies_angaben(pfad: Path) -> dict:
+    """Zwischenstand `beleg_angaben` von `zuordnen`, nur lesend; fehlt die Datei oder Tabelle: leer."""
+    if not pfad.exists():
+        return {}
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    try:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'beleg_angaben'").fetchone():
+            return {}
+        zeilen = db.execute("SELECT sha256, angaben FROM beleg_angaben WHERE programm = ?", (PROGRAMM,)).fetchall()
+    finally:
+        db.close()
+    angaben = {}
+    for sha, text in zeilen:
+        try:
+            angaben[sha] = _aus_json(text)
+        except Exception:  # beschädigter Zwischenstand: wie fehlend
+            pass
+    return angaben
+
+
+FREMD_OHNE_EURO = "Fremdwährung ohne Euro-Betrag"  # #145
+
+
+def _in_euro(w: dict, euro: int) -> None:
+    """#145: Paketbetrag = Euro-Betrag, Teile anteilig in ganzen Cent (gerundet), Rest auf den letzten Teil."""
+    summe, rest = sum(t["betrag"] for t in w.get("teile", [])), euro
+    for t in w.get("teile", [])[:-1]:
+        t["betrag"] = (2 * t["betrag"] * euro + summe) // (2 * max(summe, 1))
+        rest -= t["betrag"]
+    if w.get("teile"):
+        w["teile"][-1]["betrag"] = rest
+    w["betrag"] = euro
+
+
+def _offen_grund(z, w: dict, art: str | None) -> str | None:
+    """#23: Warum ein Vorschlag nicht ins Quartalspaket gehört; None, wenn er als gebucht gilt."""
+    if z["datum"] is None:
+        return "ohne Datum"
+    if z["schluessel"] == MEHRERE and not w.get("teile"):
+        return "mehrere Steuersätze"
+    if z["e_sha"] is None and z["stufe"] not in ("sicher", "wahrscheinlich"):
+        return "unsicher"
+    if w["betrag"] is None and z["betrag"] is not None:
+        return FREMD_OHNE_EURO
+    if w["betrag"] is None or w["betrag"] <= 0:
+        return "ohne Betrag"
+    if w["personenkonto"] is None or w["gegenkonto"] is None:
+        return "ohne Konto"
+    if w["personenkonto"] not in KREDITOREN and w["personenkonto"] not in DEBITOREN:
+        return "weder Kreditor noch Debitor"
+    if art == "gutschrift":
+        return "Gutschrift"
+    return None if art == "rechnung" else "Art unbekannt"
+
+
+def zeile(e, a, v, stufe: str, grund: str, jetzt: str) -> tuple:
+    """Eine Zeile für `vorschlag` aus Index-Eintrag, Angaben, Vorschlag und Stufe."""
+    betrag = int(abs(a.brutto) * 100) if a.brutto is not None else None
+    return (e.sha256, v.konto, v.gegenkonto, v.schluessel, json.dumps([str(s) for s in v.saetze]), stufe, grund,
+            json.dumps(v.gruende, ensure_ascii=False), betrag, a.datum or a.leistungsdatum, a.rechnungsnummer,
+            e.dateiname, e.format, jetzt, PROGRAMM, json.dumps(v.teile))
+
+
+def _spalte_teile(db: sqlite3.Connection) -> None:
+    """#98: Spalte `teile` in einer Datenbank aus altem Stand nachrüsten; hat ein gleichzeitiger Start sie schon angelegt,
+    ist nichts zu tun."""
+    if "teile" in {z[1] for z in db.execute("PRAGMA table_info(vorschlag)")}:
+        return
+    try:
+        db.execute("ALTER TABLE vorschlag ADD COLUMN teile TEXT NOT NULL DEFAULT '[]'")
+    except sqlite3.OperationalError as fehler:
+        if "duplicate column" not in str(fehler):
+            raise
+
+
+class Speicher:
+    def __init__(self, pfad: Path):
+        pfad.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        pfad.touch(mode=0o600, exist_ok=True)
+        os.chmod(pfad, 0o600)
+        self.pfad = pfad
+
+    @classmethod
+    def lesend(cls, pfad: Path) -> Speicher:
+        """#23: nur zum Lesen (`gebuchte`): ändert weder Datei noch Rechte, legt kein Schema an; fehlt sie: FileNotFoundError."""
+        if not pfad.is_file():
+            raise FileNotFoundError(f"{pfad} fehlt; zuerst `belege kontieren` laufen lassen")
+        s = cls.__new__(cls)
+        s.pfad = pfad
+        return s
+
+    def _verbinde(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.pfad, isolation_level=None, timeout=WARTEN)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA journal_mode=WAL")
+        for tabelle in TABELLEN:
+            db.execute(tabelle)
+        _spalte_teile(db)
+        return db
+
+    def lese(self) -> tuple[dict[str, str], dict[int, tuple], set[str]]:
+        """(Belegtexte der laufenden Version, jüngste Regel je Personenkonto, entschiedene Belege)."""
+        db = self._verbinde()
+        try:
+            texte = {z[0]: z[1] for z in db.execute("SELECT sha256, text FROM beleg_text WHERE programm = ?", (PROGRAMM,))}
+            vorgaben = {z[0]: (z[1], z[2]) for z in db.execute(
+                "SELECT konto, gegenkonto, schluessel FROM regel ORDER BY zeitpunkt, rowid")}
+            entschieden = {z[0] for z in db.execute("SELECT sha256 FROM entscheidung")}
+        finally:
+            db.close()
+        return texte, vorgaben, entschieden
+
+    def speichere(self, zeilen: list[tuple], texte: dict[str, str], namen: list[tuple]) -> None:
+        """In einer Transaktion: offene Vorschläge ersetzen, neue Belegtexte, Kontonamen erneuern."""
+        db = self._verbinde()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM vorschlag WHERE sha256 NOT IN (SELECT sha256 FROM entscheidung)")
+            db.executemany(f"INSERT OR IGNORE INTO vorschlag ({', '.join(FELDER)}) VALUES ({', '.join('?' * len(FELDER))})",
+                           zeilen)
+            db.executemany("INSERT OR REPLACE INTO beleg_text (sha256, text, programm) VALUES (?, ?, ?)",
+                           [(s, t, PROGRAMM) for s, t in texte.items()])
+            db.execute("DELETE FROM konto_name")
+            db.executemany("INSERT INTO konto_name (nummer, name, art) VALUES (?, ?, ?)", namen)
+            db.execute("COMMIT")
+        finally:
+            db.close()
+
+    def _namen(self, db) -> dict[tuple, str]:
+        return {(z["nummer"], z["art"]): z["name"] for z in db.execute("SELECT nummer, name, art FROM konto_name")}
+
+    def offene(self, *stufen: str) -> list[dict]:
+        """Offene Vorschläge dieser Stufen (Standard nur „unsicher“, #101 auch mehrere) ohne Entscheidung, neueste
+        Belege zuerst; Namen und Steuer in Worten."""
+        stufen = stufen or ("unsicher",)
+        db = self._verbinde()
+        try:
+            namen = self._namen(db)
+            zeilen = db.execute(f"SELECT * FROM vorschlag v WHERE stufe IN ({', '.join('?' * len(stufen))}) AND NOT EXISTS "
+                                "(SELECT 1 FROM entscheidung e WHERE e.sha256 = v.sha256) ORDER BY datum DESC, sha256",
+                                stufen).fetchall()
+        finally:
+            db.close()
+
+        def konto(nummer, art):
+            return None if nummer is None else {"nummer": nummer, "name": namen.get((nummer, art), "")}
+
+        def steuer(z):
+            saetze = [Decimal(s) for s in json.loads(z["saetze"])]
+            return None if z["schluessel"] is None else {"schluessel": z["schluessel"],
+                                                         "text": steuer_text(z["schluessel"], saetze)}
+
+        return [{"sha256": z["sha256"], "lieferant": konto(z["konto"], "lieferant"),
+                 "konto": konto(z["gegenkonto"], "gegenkonto"), "steuer": steuer(z), "stufe": z["stufe"],
+                 "stufe_grund": z["stufe_grund"], "gruende": [GRUENDE.get(g, g) for g in json.loads(z["gruende"])],
+                 "betrag": z["betrag"], "datum": z["datum"], "rechnungsnummer": z["rechnungsnummer"], "format": z["format"],
+                 "dateiname": z["dateiname"]} for z in zeilen]
+
+    def gebuchte(self, von: date, bis: date, arten: dict[str, str | None],
+                 euro: dict[str, int | None] | None = None) -> tuple[list[dict], list[dict]]:
+        """#23: (gebucht, offen) nach Belegdatum im Zeitraum, nur lesend; offen mit Grund, ohne Datum immer offen.
+        Gebucht: mit Entscheidung (deren Werte) oder sicher/wahrscheinlich; `arten`: Art des Belegs je SHA-256.
+        `euro` (#145): für jeden Beleg in fremder Währung der Euro-Betrag in Cent oder None (dann offen)."""
+        euro = euro or {}
+        db = sqlite3.connect(f"{self.pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+        db.row_factory = sqlite3.Row
+        try:
+            namen = self._namen(db)
+            zeilen = db.execute(
+                "SELECT v.*, e.sha256 AS e_sha, e.konto AS e_konto, e.gegenkonto AS e_gegenkonto, e.schluessel AS "
+                "e_schluessel FROM vorschlag v LEFT JOIN entscheidung e ON e.sha256 = v.sha256 WHERE v.datum IS NULL "
+                "OR v.datum BETWEEN ? AND ? ORDER BY v.datum, v.sha256", (von.isoformat(), bis.isoformat())).fetchall()
+        finally:
+            db.close()
+        gebucht, offen = [], []
+        for z in zeilen:
+            quelle = "e_" if z["e_sha"] is not None else ""
+            w = {"sha256": z["sha256"], "personenkonto": z[quelle + "konto"], "gegenkonto": z[quelle + "gegenkonto"],
+                 "schluessel": z[quelle + "schluessel"], "betrag": z["betrag"], "datum": z["datum"],
+                 "rechnungsnummer": z["rechnungsnummer"], "dateiname": z["dateiname"]}
+            w["name"] = namen.get((w["personenkonto"], "lieferant"), "")
+            teile = json.loads(z["teile"]) if "teile" in z.keys() else []  # #98: alte Datenbank ohne Spalte: keine
+            if teile:
+                w["schluessel"], w["teile"] = z["schluessel"], [{"schluessel": k, "betrag": b} for k, b in teile]
+            if z["sha256"] in euro:
+                if euro[z["sha256"]] is None:
+                    w["betrag"] = None
+                else:
+                    _in_euro(w, euro[z["sha256"]])
+            grund = _offen_grund(z, w, arten.get(z["sha256"]))
+            if grund:
+                offen.append({**w, "grund": grund})
+            else:
+                gebucht.append({**w, "geprueft": z["e_sha"] is not None})  # #109: mit Entscheidung, von dir geprüft
+        return gebucht, offen
+
+    def auswahl(self) -> dict:
+        """Lieferanten und Konten mit Nummer und Name, Steuer-Möglichkeiten mit Text."""
+        db = self._verbinde()
+        try:
+            namen = self._namen(db)
+        finally:
+            db.close()
+        liste = {art: [{"nummer": n, "name": namen[(n, a)]} for n, a in sorted(namen) if a == art]
+                 for art in ("lieferant", "gegenkonto")}
+        return {"lieferanten": liste["lieferant"], "konten": liste["gegenkonto"],
+                "steuer": [{"schluessel": s, "text": t} for s, t in STEUER.items()]}
+
+    def entscheide(self, sha256: str, lieferant: int, konto: int, steuer: str | None, jetzt: str) -> bool:
+        """Speichert die Entscheidung; True, wenn eine Regel entstand (Werte anders als der Vorschlag). KeyError: unbekannte
+        Kennung; ValueError: schon entschieden oder Wert außerhalb von `auswahl()`; dann wird nichts gespeichert. Bei
+        Schlüssel „mehrere“ wird die Steuer nicht entschieden. Belegt der Lauf die Datenbank: `sqlite3.OperationalError`."""
+        db = self._verbinde()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            v = db.execute("SELECT konto, gegenkonto, schluessel FROM vorschlag WHERE sha256 = ?", (sha256,)).fetchone()
+            if v is None:
+                raise KeyError(sha256)
+            if db.execute("SELECT 1 FROM entscheidung WHERE sha256 = ?", (sha256,)).fetchone():
+                raise ValueError("Beleg ist schon entschieden")
+            mehrere = v["schluessel"] == MEHRERE
+            steuer = None if mehrere else steuer
+            namen = self._namen(db)
+            if (lieferant, "lieferant") not in namen or (konto, "gegenkonto") not in namen or \
+                    not (mehrere or steuer in STEUER):
+                raise ValueError("Wert außerhalb der Auswahl")
+            gleich = (lieferant, konto, steuer) == (v["konto"], v["gegenkonto"], None if mehrere else v["schluessel"])
+            db.execute("INSERT INTO entscheidung (sha256, art, konto, gegenkonto, schluessel, zeitpunkt) "
+                       "VALUES (?, ?, ?, ?, ?, ?)", (sha256, "bestaetigt" if gleich else "geaendert", lieferant, konto,
+                                                     steuer, jetzt))
+            if not gleich:
+                db.execute("INSERT INTO regel (konto, gegenkonto, schluessel, zeitpunkt, sha256) VALUES (?, ?, ?, ?, ?)",
+                           (lieferant, konto, steuer, jetzt, sha256))
+            db.execute("COMMIT")
+        finally:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            db.close()
+        return not gleich

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "belege"
+version = "0.1.0"
+description = "Belegerfassung und GoBD-Archiv der HENEMM GmbH"
+license = "AGPL-3.0-only"
+authors = [{ name = "HENEMM GmbH" }]
+requires-python = ">=3.11"
+dependencies = [
+  "pypdf>=4",
+  "defusedxml>=0.7",
+]
+
+[project.optional-dependencies]
+google = [
+  "google-api-python-client>=2",
+  "google-auth-oauthlib>=1",
+  "google-cloud-storage>=2.10",
+]
+web = ["aiohttp>=3.9"]
+dev = ["pytest>=8", "lxml>=5", "playwright", "pytest-asyncio", "pytest-aiohttp"]
+
+[project.scripts]
+belege = "belege.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+belege = ["web/*", "web/schriften/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

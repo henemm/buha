@@ -1,0 +1,369 @@
+"""Liest Betrag, Datum, Aussteller, Rechnungsnummer und Umsatzsteuer aus einem Beleg (#20).
+
+Reihenfolge fest: E-Rechnung (XML-Datei oder im PDF eingebettet) → Text des PDFs → nichts.
+Liest nur, schreibt nichts; die Angaben kommen nicht in die unveränderbaren Metadaten.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import asdict, dataclass, field
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+from defusedxml import ElementTree as ET
+
+from . import erkennung, formate
+from .erkennung import Regeln
+
+HINWEIS_KATEGORIE = {"AE": "13b", "E": "steuerfrei", "Z": "steuerfrei", "K": "steuerfrei", "G": "steuerfrei",
+                     "O": "steuerfrei"}
+
+
+@dataclass
+class Teil:  # #98: ein Steuersatz eines Belegs mit mehreren Sätzen
+    satz: Decimal
+    netto: Decimal
+    steuer: Decimal
+
+
+@dataclass
+class Angaben:
+    quelle: str = "keine"  # xml | text | keine
+    art: str | None = None  # rechnung | gutschrift
+    rechnungsnummer: str | None = None
+    datum: str | None = None
+    leistungsdatum: str | None = None
+    aussteller: str | None = None
+    aussteller_anschrift: bool | None = None
+    aussteller_steuernr: str | None = None
+    empfaenger: str | None = None
+    empfaenger_anschrift: bool | None = None
+    leistung: bool | None = None
+    netto: Decimal | None = None
+    steuer: Decimal | None = None
+    brutto: Decimal | None = None
+    waehrung: str | None = None
+    steuersaetze: list[Decimal] = field(default_factory=list)
+    hinweis: str | None = None  # 13b | steuerfrei
+    teile: list[Teil] = field(default_factory=list)  # je Steuersatz Netto und Steuer, Summe genau das Brutto
+
+    def als_dict(self) -> dict:
+        return {k: v for k, v in asdict(self).items() if v is not None and v != []}
+
+
+def lies(daten: bytes, dateiname: str = "", regeln: Regeln | None = None) -> Angaben:
+    try:
+        xml = _e_rechnung(daten, dateiname)
+        if xml is not None:
+            return _aus_xml(xml)
+        if formate.mime_typ(daten, dateiname) == "application/pdf":
+            text = erkennung.pdf_text(daten)
+            if len(text.strip()) >= erkennung.MIN_TEXT:
+                return _aus_text(text, regeln or Regeln())
+    except Exception:  # kaputte oder unerwartete Dateien: nichts auslesen, nie abbrechen
+        pass
+    return Angaben()
+
+
+def _e_rechnung(daten: bytes, dateiname: str):
+    e = formate.erkenne(daten, dateiname)
+    if e.format == "e-rechnung-xml":
+        return ET.fromstring(daten)
+    if e.format == "zugferd":
+        return ET.fromstring(dict(formate._eingebettete_xml(daten))[e.xml_name])
+    return None
+
+
+# ---- E-Rechnung (CII und UBL); Elemente über den lokalen Namen, damit Invoice und CreditNote gleich gehen ----
+
+def _t(el, pfad: str) -> str | None:
+    if el is None:
+        return None
+    x = el.find("/".join(f"{{*}}{teil}" for teil in pfad.split("/")))
+    return x.text.strip() if x is not None and x.text and x.text.strip() else None
+
+
+def _iso(wert: str | None) -> str | None:
+    if wert and re.fullmatch(r"\d{8}", wert):
+        return f"{wert[:4]}-{wert[4:6]}-{wert[6:]}"
+    return wert[:10] if wert else None
+
+
+def _dez(wert: str | None) -> Decimal | None:
+    return Decimal(wert) if wert else None
+
+
+def _partei(a: Angaben, wer: str, partei, steuer_pfad: str) -> None:
+    name = _t(partei, "Name") or _t(partei, "PartyLegalEntity/RegistrationName") or _t(partei, "PartyName/Name")
+    ort = _t(partei, "PostalTradeAddress/CityName") or _t(partei, "PostalAddress/CityName")
+    setattr(a, wer, name)
+    setattr(a, wer + "_anschrift", bool(ort) if name else None)
+    if wer == "aussteller":
+        a.aussteller_steuernr = _t(partei, steuer_pfad)
+
+
+def _aus_xml(w) -> Angaben:
+    a = Angaben(quelle="xml", art="rechnung")
+    if w.tag == formate.CII_ROOT:
+        _aus_cii(a, w)
+    else:
+        _aus_ubl(a, w)
+    a.waehrung = a.waehrung or "EUR"
+    return a
+
+
+def _aus_cii(a: Angaben, w) -> None:
+    doc, tx = w.find("{*}ExchangedDocument"), w.find("{*}SupplyChainTradeTransaction")
+    a.art = "gutschrift" if _t(doc, "TypeCode") == "381" else "rechnung"
+    a.rechnungsnummer = _t(doc, "ID")
+    a.datum = _iso(_t(doc, "IssueDateTime/DateTimeString"))
+    vereinb, abr = tx.find("{*}ApplicableHeaderTradeAgreement"), tx.find("{*}ApplicableHeaderTradeSettlement")
+    _partei(a, "aussteller", vereinb.find("{*}SellerTradeParty"), "SpecifiedTaxRegistration/ID")
+    _partei(a, "empfaenger", vereinb.find("{*}BuyerTradeParty"), "")
+    a.leistungsdatum = _iso(
+        _t(tx, "ApplicableHeaderTradeDelivery/ActualDeliverySupplyChainEvent/OccurrenceDateTime/DateTimeString")
+        or _t(abr, "BillingSpecifiedPeriod/StartDateTime/DateTimeString"))
+    a.leistung = tx.find("{*}IncludedSupplyChainTradeLineItem") is not None
+    summe = abr.find("{*}SpecifiedTradeSettlementHeaderMonetarySummation")
+    a.netto, a.steuer = _dez(_t(summe, "TaxBasisTotalAmount")), _dez(_t(summe, "TaxTotalAmount"))
+    a.brutto, a.waehrung = _dez(_t(summe, "GrandTotalAmount")), _t(abr, "InvoiceCurrencyCode")
+    _steuergruppen(a, abr.findall("{*}ApplicableTradeTax"), "CategoryCode", "RateApplicablePercent", "BasisAmount",
+                   "CalculatedAmount")
+
+
+def _aus_ubl(a: Angaben, w) -> None:
+    a.art = "gutschrift" if w.tag.endswith("}CreditNote") else "rechnung"
+    a.rechnungsnummer, a.datum = _t(w, "ID"), _iso(_t(w, "IssueDate"))
+    a.leistungsdatum = _iso(_t(w, "Delivery/ActualDeliveryDate") or _t(w, "InvoicePeriod/StartDate"))
+    _partei(a, "aussteller", w.find("{*}AccountingSupplierParty/{*}Party"), "PartyTaxScheme/CompanyID")
+    _partei(a, "empfaenger", w.find("{*}AccountingCustomerParty/{*}Party"), "")
+    a.leistung = w.find("{*}InvoiceLine") is not None or w.find("{*}CreditNoteLine") is not None
+    a.netto = _dez(_t(w, "LegalMonetaryTotal/TaxExclusiveAmount"))
+    a.steuer = _dez(_t(w, "TaxTotal/TaxAmount"))
+    a.brutto = _dez(_t(w, "LegalMonetaryTotal/TaxInclusiveAmount"))
+    a.waehrung = _t(w, "DocumentCurrencyCode")
+    _steuergruppen(a, w.findall("{*}TaxTotal/{*}TaxSubtotal"), "TaxCategory/ID", "TaxCategory/Percent", "TaxableAmount",
+                   "TaxAmount")
+
+
+def _steuergruppen(a: Angaben, gruppen, kategorie: str, satz: str, netto: str, steuer: str) -> None:
+    teile = []
+    for g in gruppen:
+        wert = _dez(_t(g, satz))
+        if wert is not None and wert.normalize() not in a.steuersaetze:
+            a.steuersaetze.append(wert.normalize())
+        a.hinweis = a.hinweis or HINWEIS_KATEGORIE.get(_t(g, kategorie) or "")
+        teile.append((wert, _dez(_t(g, netto)), _dez(_t(g, steuer))))
+    a.teile = _passende_teile(teile, a.brutto)
+
+
+def _passende_teile(teile: list[tuple], brutto: Decimal | None) -> list[Teil]:
+    """#98: Teile nur, wenn jeder vollständig ist und alle zusammen genau das Brutto ergeben; sonst keine."""
+    if not teile or brutto is None or any(None in t for t in teile) or sum(n + s for _, n, s in teile) != brutto:
+        return []
+    return [Teil(satz.normalize(), netto, steuer) for satz, netto, steuer in teile]
+
+
+# ---- Text-PDF: feste Regeln, deutsch und englisch ----
+
+ZAHL = re.compile(r"(?<![\d.,])\d{1,3}(?:[.,\xa0\N{NARROW NO-BREAK SPACE}]?\d{3})*[.,]\d{2}(?![.,]?\d)")
+SUMME = re.compile(r"\b(?:Gesamtbetrag|Rechnungsbetrag|Endbetrag|Summe brutto|Gesamtsumme(?!\s+Steuer)"
+                   r"|Summe(?!\s+Steuer)(?:\s*\(brutto\))?|Gesamt|Total(?!\s+(?:excl|VAT|tax))"
+                   r"|Amount due|Amount paid)(?!\w)", re.I)
+NETTO = re.compile(r"\b(?:Netto|Zwischensumme|Teilsumme|Subtotal)", re.I)
+STEUER = re.compile(r"\b(?:MwSt|USt|Umsatzsteuer|Steuern|VAT|Tax)\b", re.I)
+SATZ = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d{1,2})?)\s?%")
+SATZ_BEKANNT = re.compile(r"(?<![\d.,])(19|7|0)(?:[.,]0+)?\s?%")
+RABATT = re.compile(r"Rabatt|Skonto|discount|\boff\b|Ersparnis", re.I)
+WAEHRUNGEN = ((re.compile(r"\$|USD"), "USD"), (re.compile(r"£|GBP"), "GBP"), (re.compile(r"CHF"), "CHF"))
+MONATE = {"jan": 1, "feb": 2, "mär": 3, "mae": 3, "mar": 3, "apr": 4, "mai": 5, "may": 5, "jun": 6, "jul": 7,
+          "aug": 8, "sep": 9, "okt": 10, "oct": 10, "nov": 11, "dez": 12, "dec": 12}
+DATUM = re.compile(r"(?<!\d)(?:(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)|(\d{4})-(\d{2})-(\d{2})"
+                   r"|(\d{1,2})\.\s*([A-Za-zÄä]{3,9})\.?\s+(\d{4})|([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})"
+                   r"|(\d{4})/(\d{2})/(\d{2}))")
+DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Datum|Date)\b", re.I)
+LEISTUNG_WORT = re.compile(r"Leistungsdatum|Lieferdatum|Leistungszeitraum|Service period|Billing period", re.I)
+NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg-?Nr\.?|Beleg-?nummer"
+                    r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number)[ \t]*:?[ \t]*", re.I)
+NUMMER_WERT = re.compile(r"(?=[A-Z0-9/-]*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)*(?:[ \xa0]\d{3,}(?![.,]?\d))?", re.I)
+NUMMER_VORRANG = re.compile(r"Invoice number|Rechnungsnummer", re.I)
+KENN_WORT = re.compile(r"USt-?IdNr|USt-?ID|VAT|Steuernummer|St\.-Nr\.", re.I)
+KENNUNG = re.compile(r"\b(?:(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|EU|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)"
+                     r"[0-9A-Z]{8,12}|\d{2,3}/\d{3,4}/\d{4,5})\b")
+HINWEIS_13B = re.compile(r"Steuerschuldnerschaft des Leistungsempfängers|Reverse Charge|§\s?13b", re.I)
+HINWEIS_FREI = re.compile(r"steuerfrei|§\s?4 Nr\.|nicht steuerbar|Kleinunternehmer|§\s?19 UStG", re.I)
+RECHTSFORM = re.compile(r"\b(?:GmbH|AG|UG|GbR|e\.K\.|KG|Inc\.|Ltd|LLC|B\.V\.|S\.A\.|SAS|PBC)(?!\w)")
+PLZ_ORT = re.compile(r"\b(?:[A-Z]{1,2}-)?\d{4,5}\s+[A-ZÄÖÜ][\w\-]+|\b[A-Z]{2}\s\d{5}\b")
+
+
+def _betrag(s: str) -> Decimal:
+    s = re.sub(r"\s", "", s)
+    return Decimal(re.sub(r"[.,]", "", s[:-3]) + "." + s[-2:])
+
+
+def _hinter(zeilen: list[str], wort: re.Pattern, letzte: bool = False, letzter_betrag: bool = False):
+    """Betrag hinter dem Schlüsselwort (gleiche oder nächste Zeile); (Betrag, Zeilennummer) oder (None, None)."""
+    folge = range(len(zeilen) - 1, -1, -1) if letzte else range(len(zeilen))
+    for i in folge:
+        for m in wort.finditer(zeilen[i]):
+            rest = ZAHL.findall(zeilen[i][m.end():]) or ZAHL.findall(zeilen[i + 1] if i + 1 < len(zeilen) else "")
+            if rest:
+                return _betrag(rest[-1] if letzter_betrag else rest[0]), i
+    return None, None
+
+
+def _groesste_summe(zeilen: list[str]) -> Decimal | None:
+    """Brutto ist der größte Betrag hinter einem Summenwort (Netto, Steuer, Zwischenstände sind kleiner)."""
+    werte = [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen for m in SUMME.finditer(z)
+             if ZAHL.search(z[m.end():])]
+    return max(werte) if werte else None
+
+
+def _datum(text: str) -> str | None:
+    for m in DATUM.finditer(text):
+        g = m.groups()
+        try:
+            if g[0]:
+                j = int(g[2]) + (2000 if len(g[2]) == 2 else 0)
+                return date(j, int(g[1]), int(g[0])).isoformat()
+            if g[3]:
+                return date(int(g[3]), int(g[4]), int(g[5])).isoformat()
+            if g[12]:
+                return date(int(g[12]), int(g[13]), int(g[14])).isoformat()
+            tag, monat, jahr = (g[6], g[7], g[8]) if g[6] else (g[10], g[9], g[11])
+            nr = MONATE.get(monat[:3].lower())
+            if nr:
+                return date(int(jahr), nr, int(tag)).isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def _datum_hinter(text: str, wort: re.Pattern) -> str | None:
+    for m in wort.finditer(text):
+        d = _datum(text[m.end():].split("\n", 1)[0])
+        if d:
+            return d
+    return None
+
+
+def _anschrift(zeilen: list[str], i: int) -> bool:
+    return any(PLZ_ORT.search(z) for z in zeilen[max(0, i - 2):i + 3])
+
+
+def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
+    eigen = [e.lower() for e in regeln.empfaenger]
+    kandidaten = [i for i, z in enumerate(zeilen) if RECHTSFORM.search(z) and not any(e in z.lower() for e in eigen)]
+    kandidaten = kandidaten or [i for i, z in enumerate(zeilen) if z.strip()][:1]
+    if kandidaten:
+        a.aussteller = zeilen[kandidaten[0]].strip()[:120]
+        a.aussteller_anschrift = _anschrift(zeilen, kandidaten[0])
+    for i, z in enumerate(zeilen):
+        name = next((e for e in regeln.empfaenger if e.lower() in z.lower()), None)
+        if name and not KENNUNG.fullmatch(erkennung.normiert(name)):
+            a.empfaenger, a.empfaenger_anschrift = name, _anschrift(zeilen, i)
+            break
+    eigene = {erkennung.normiert(e) for e in regeln.empfaenger}
+    text = "\n".join(zeilen)
+    for m in KENN_WORT.finditer(text):
+        k = KENNUNG.search(text[m.end():m.end() + 40])
+        if k and erkennung.normiert(k[0]) not in eigene:
+            a.aussteller_steuernr = k[0]
+            break
+
+
+def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
+    a.brutto, i_brutto = _hinter(zeilen, SUMME, letzte=True, letzter_betrag=True)
+    groesster = _groesste_summe(zeilen)
+    if groesster is not None and (a.brutto is None or groesster > a.brutto):
+        a.brutto = groesster
+    a.netto, _ = _hinter(zeilen, NETTO)
+    a.steuer, _ = _hinter(zeilen, STEUER, letzter_betrag=True)
+    if a.brutto is not None and a.netto is not None and a.netto + (a.steuer or 0) != a.brutto:
+        a.netto = a.steuer = None
+    zeile = zeilen[i_brutto] if i_brutto is not None else "\n".join(zeilen)
+    a.waehrung = next((w for muster, w in WAEHRUNGEN if muster.search(zeile)), "EUR")
+    for z in zeilen:
+        if STEUER.search(z):
+            for s in SATZ.findall(z):
+                wert = Decimal(s.replace(",", ".")).normalize()
+                if wert not in a.steuersaetze:
+                    a.steuersaetze.append(wert)
+    if not a.steuersaetze:  # Satz steht in der Tabellenzeile, nicht neben dem Schlüsselwort
+        for z in zeilen:
+            if not RABATT.search(z):
+                for m in SATZ_BEKANNT.finditer(z):
+                    wert = Decimal(m[1].replace(",", ".")).normalize()
+                    if wert not in a.steuersaetze:
+                        a.steuersaetze.append(wert)
+    a.teile = _teile_aus_text(a, zeilen)
+    return i_brutto
+
+
+def _cent(wert: Decimal) -> Decimal:
+    return wert.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _paare(zeilen: list[str], satz: Decimal) -> list[tuple]:
+    """#98: Betragspaare (Netto, Steuer) hinter „<Satz> %“: x · Satz / 100 = s (x netto) oder x · Satz / (100 + Satz) = s
+    (x ist der Bruttoteil), jeweils genau auf den Cent."""
+    paare = []
+    for z in zeilen:
+        for m in SATZ.finditer(z):
+            if Decimal(m[1].replace(",", ".")) != satz:
+                continue
+            betraege = [_betrag(x) for x in ZAHL.findall(z[m.end():])]
+            for x, s in zip(betraege, betraege[1:]):
+                if _cent(x * satz / 100) == s:
+                    paare.append((satz, x, s))
+                elif _cent(x * satz / (100 + satz)) == s:
+                    paare.append((satz, x - s, s))
+    return paare
+
+
+def _teile_aus_text(a: Angaben, zeilen: list[str]) -> list[Teil]:
+    if len(a.steuersaetze) < 2:
+        return []
+    teile = []
+    for satz in a.steuersaetze:
+        paare = _paare(zeilen, satz)
+        if len(paare) != 1:
+            return []
+        teile += paare
+    return _passende_teile(teile, a.brutto)
+
+
+def _nummer(text: str) -> str | None:
+    """Rechnungsnummer hinter dem Schlüsselwort (gleiche oder nächste Zeile), „Invoice number“ und
+    „Rechnungsnummer“ zuerst. Steht das Wort am Ende eines Tabellenkopfs, gilt die Spalte darunter (#111)."""
+    zeilen = [z for z in re.sub(r"(?<=[A-Za-z0-9])\x00(?=[A-Za-z0-9])", "-", text).splitlines() if z.strip()]
+    treffer = []
+    for i, z in enumerate(zeilen):
+        unten = zeilen[i + 1] if i + 1 < len(zeilen) else ""
+        for m in NUMMER.finditer(z):
+            davor, rest = z[:m.start()].split(), z[m.end():].strip()
+            if rest or not davor:
+                wert = NUMMER_WERT.match(rest or unten.strip())
+            else:  # Tabellenkopf: nur bei gleich vielen Teilen, sonst lieber leer als falsch
+                teile = unten.split()
+                wert = NUMMER_WERT.fullmatch(teile[len(davor)]) if len(teile) == len(davor) + 1 else None
+            if wert and re.search(r"\d", wert[0]):
+                treffer.append((not NUMMER_VORRANG.match(z, m.start()), wert[0].strip()))
+    return min(treffer, key=lambda t: t[0])[1] if treffer else None
+
+
+def _aus_text(text: str, regeln: Regeln) -> Angaben:
+    zeilen = text.splitlines()
+    a = Angaben(quelle="text", art="gutschrift" if re.search(r"\bGutschrift\b|\bCredit note\b", text, re.I)
+                else "rechnung")
+    i_brutto = _betraege(a, zeilen)
+    a.datum = _datum_hinter(text, DATUM_WORT) or _datum(text)
+    a.leistungsdatum = _datum_hinter(text, LEISTUNG_WORT)
+    a.rechnungsnummer = _nummer(text)
+    a.hinweis = "13b" if HINWEIS_13B.search(text) else "steuerfrei" if HINWEIS_FREI.search(text) else None
+    _beteiligte(a, zeilen, regeln)
+    vor_summe = zeilen[:i_brutto] if i_brutto is not None else zeilen
+    a.leistung = any(ZAHL.search(z) and re.search(r"[A-Za-zÄÖÜäöü]{3}", z)
+                     and not (SUMME.search(z) or NETTO.search(z) or STEUER.search(z)) for z in vor_summe)
+    return a

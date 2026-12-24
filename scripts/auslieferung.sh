@@ -1,0 +1,181 @@
+#!/bin/bash
+# Auslieferung nach grünen Tests (Cron alle 5 Minuten, siehe docs/betrieb.md „Auslieferung“, Issue #51).
+#
+# Spielt den neuesten Stand von origin/main per fast-forward in diesen Klon ein, sobald der
+# GitHub-Workflow „Tests“ für genau diesen Commit grün ist, und startet buha und buha-abnahme neu.
+# Scheitert ein Schritt, wird der alte Stand wiederhergestellt, der Commit unter
+# daten/auslieferung/gescheitert vermerkt und einmal per Telegram gewarnt. Den Erfolgsstempel
+# überwacht das Server-Monitoring (außerhalb dieses Repos).
+set -euo pipefail
+
+REPO="${AUSLIEFERUNG_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
+STEMPEL="${AUSLIEFERUNG_STEMPEL:-$HOME/backups/buha-auslieferung.success}"
+MELDEN="${AUSLIEFERUNG_MELDEN:-$HOME/henemm-infra/scripts/notify-telegram.sh}"
+WARTEZEIT="${AUSLIEFERUNG_WARTEZEIT:-30}"
+STAND="daten/auslieferung"
+
+stempeln() {
+    touch "$STEMPEL"
+}
+
+melden() {
+    "$MELDEN" --topic actions "$1" || echo "Warnung konnte nicht gesendet werden."
+}
+
+vermerke_gescheitert() {
+    mkdir -p "$STAND"
+    echo "$1" > "$STAND/gescheitert"
+}
+
+# Prüft einen Dienst bis zu WARTEZEIT Sekunden: Antwort 200 mit "ok": true. 0 heißt ein Versuch.
+gesund() {
+    local url="http://127.0.0.1:$1/api/gesundheit" koerper code start=$SECONDS
+    koerper=$(mktemp)
+    while true; do
+        code=$(curl -s -o "$koerper" -w '%{http_code}' --max-time 5 "$url" 2>/dev/null) || code=""
+        if [ "$code" = "200" ] && grep -Eq '"ok": *true' "$koerper"; then
+            rm -f "$koerper"
+            return 0
+        fi
+        if [ $((SECONDS - start)) -ge "$WARTEZEIT" ]; then
+            rm -f "$koerper"
+            return 1
+        fi
+        sleep 1
+    done
+}
+
+# Installiert, prüft und startet den Stand, auf dem der Klon gerade steht.
+# Gibt bei einem Fehler den Grund aus (pip, Rauchtest, Neustart, Gesundheit).
+starte_stand() {
+    .venv/bin/pip install -e '.[google,web]' -q >&2 || { echo "pip"; return 1; }
+    .venv/bin/belege --help > /dev/null || { echo "Rauchtest"; return 1; }
+    sudo systemctl restart buha buha-abnahme >&2 || { echo "Neustart"; return 1; }
+    { gesund 8437 && gesund 8438; } || { echo "Gesundheit"; return 1; }
+}
+
+# Nimmt einen gescheiterten Stand zurück: Klon auf alt, alten Stand installieren und prüfen.
+# Mit "ohne_dienste" (fast-forward gescheitert) bleiben die Dienste unberührt.
+zuruecknehmen() {
+    local alt="$1" neu="$2" grund="$3" dienste="${4:-}" zustand
+    echo "Einspielen gescheitert ($grund), nehme ${neu:0:7} zurück."
+    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$alt" ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        git reset -q --hard "$alt" || echo "git reset auf ${alt:0:7} gescheitert."
+    fi
+    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$alt" ]; then
+        zustand="Klon steht NICHT wieder auf ${alt:0:7}, bitte prüfen."
+    elif [ "$dienste" = "ohne_dienste" ]; then
+        zustand="Alter Stand ${alt:0:7} läuft unverändert weiter."
+    elif starte_stand > /dev/null; then
+        zustand="Alter Stand ${alt:0:7} antwortet wieder."
+    else
+        zustand="Alter Stand ${alt:0:7} antwortet NICHT, bitte prüfen."
+    fi
+    vermerke_gescheitert "$neu" || echo "daten/auslieferung/gescheitert nicht schreibbar."
+    melden "BuHa-Auslieferung gescheitert: ${neu:0:7} ($grund)."$'\n'"$zustand"
+    echo "$zustand"
+    return 1
+}
+
+# Alle Schritte prüfen ihren Fehler selbst: einspielen läuft in einem "||"-Zusammenhang, dort
+# wirkt set -e nicht.
+einspielen() {
+    local alt="$1" neu="$2" grund
+    echo "Spiele ${neu:0:7} ein (bisher ${alt:0:7})."
+    if ! git merge --ff-only -q "$neu" || [ "$(git rev-parse HEAD)" != "$neu" ]; then
+        zuruecknehmen "$alt" "$neu" "fast-forward" ohne_dienste
+        return 1
+    fi
+    grund=$(starte_stand) || { zuruecknehmen "$alt" "$neu" "$grund"; return 1; }
+    if ! { mkdir -p "$STAND" && echo "$neu" > "$STAND/ausgeliefert"; }; then
+        zuruecknehmen "$alt" "$neu" "Stand-Datei ausgeliefert nicht schreibbar"
+        return 1
+    fi
+    echo "Ausgeliefert: ${neu:0:7}."
+}
+
+# Status und Ergebnis des Workflows „Tests“ für einen Commit, leer, wenn es keinen Lauf gibt.
+testergebnis() {
+    gh run list --workflow Tests --commit "$1" --event push -L 1 \
+        --json status,conclusion --jq '.[] | .status + " " + .conclusion'
+}
+
+klon_pruefen() {
+    local zweig
+    mkdir -p "$STAND" 2>/dev/null
+    [ -w "$STAND" ] || { echo "$STAND nicht schreibbar: nichts eingespielt, kein Stempel."; return 1; }
+    zweig=$(git rev-parse --abbrev-ref HEAD)
+    [ "$zweig" = "main" ] || { echo "Klon steht auf Zweig $zweig, nicht main: nichts angefasst."; return 1; }
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "Klon hat lokale Änderungen: nichts angefasst."
+        return 1
+    fi
+}
+
+ausliefern() {
+    local alt neu ergebnis
+    klon_pruefen || return 1
+    git fetch -q origin || { echo "GitHub nicht erreichbar (git fetch)."; return 1; }
+    alt=$(git rev-parse HEAD)
+    neu=$(git rev-parse origin/main)
+    if [ ! -f "$STAND/ausgeliefert" ]; then
+        { mkdir -p "$STAND" && echo "$alt" > "$STAND/ausgeliefert"; } || { echo "$STAND nicht schreibbar."; return 1; }
+    fi
+    if [ "$neu" = "$alt" ]; then
+        # Klon steht auf einem gescheiterten Commit (Rücknahme ist selbst gescheitert): nie stempeln.
+        if [ "$alt" = "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ] \
+            && [ "$alt" != "$(cat "$STAND/ausgeliefert")" ]; then
+            echo "Klon steht auf dem gescheiterten Commit ${alt:0:7}, ausgeliefert ist anders: kein Stempel."
+            return 1
+        fi
+        stempeln; return 0
+    fi
+    if [ "$neu" = "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ]; then
+        echo "${neu:0:7} ist schon gescheitert und wird nicht erneut versucht."
+        return 1
+    fi
+    if ! git merge-base --is-ancestor "$alt" "$neu"; then
+        echo "Kein fast-forward von ${alt:0:7} nach ${neu:0:7} möglich."
+        return 1
+    fi
+    ergebnis=$(testergebnis "$neu") || { echo "GitHub nicht erreichbar (gh)."; return 1; }
+    case "$ergebnis" in
+        "completed success")
+            einspielen "$alt" "$neu" || return 1
+            rm -f "$STAND/rot"
+            stempeln ;;
+        "completed cancelled"|"completed skipped"|"completed neutral"|"completed stale")
+            echo "Tests für ${neu:0:7} ohne Aussage ($ergebnis): nichts eingespielt, kein Stempel."
+            return 1 ;;
+        completed*)
+            # Rot sperrt nicht: wird der Lauf desselben Commits wiederholt und grün, kommt er
+            # beim nächsten Lauf. daten/auslieferung/rot sorgt nur für eine Warnung je Commit.
+            echo "Tests für ${neu:0:7} sind rot ($ergebnis)."
+            if [ "$neu" != "$(cat "$STAND/rot" 2>/dev/null || true)" ]; then
+                echo "$neu" > "$STAND/rot" || { echo "daten/auslieferung/rot nicht schreibbar."; return 1; }
+                melden "BuHa-Auslieferung: Tests für ${neu:0:7} sind rot, alter Stand ${alt:0:7} läuft weiter."
+            fi
+            return 1 ;;
+        *)
+            echo "Tests für ${neu:0:7} laufen noch oder fehlen, warte."
+            stempeln ;;
+    esac
+}
+
+main() {
+    cd "$REPO"
+    if [ -e daten/auslieferung.aus ]; then
+        echo "Auslieferung pausiert (daten/auslieferung.aus)."
+        stempeln
+        return 0
+    fi
+    case "$(date -u +%H)" in
+        05|06) echo "Fenster des täglichen Laufs (05-07 UTC): nichts eingespielt."; stempeln; return 0 ;;
+    esac
+    mkdir -p daten
+    exec 9>daten/lauf.lock
+    flock -n 9 || { echo "Sperre daten/lauf.lock belegt, nächster Versuch in 5 Minuten."; return 0; }
+    ausliefern
+}
+
+main "$@"

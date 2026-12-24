@@ -1,0 +1,124 @@
+"""Konfiguration aus config.toml."""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+from .erkennung import Regeln
+
+
+@dataclass
+class DatevKonfig:
+    """Angaben für den Export. Beraternummer, Mandantennummer, Sachkontenlänge und Bankkonto
+    gibt der Steuerberater vor; fehlen sie, werden Platzhalter eingesetzt."""
+
+    beraternummer: int | None = None
+    mandantennummer: int | None = None
+    sachkontenlaenge: int = 4
+    wj_beginn: str = "01-01"  # MM-TT
+    bankkonto: int | None = None  # Sachkonto des Finom-Kontos in DATEV
+    kontenrahmen: str = ""  # nur zur Information, z. B. "SKR04"
+    mandantenname: str = "HENEMM GmbH"
+    exportiert_von: str = "HENEMM GmbH"
+    diktatkuerzel: str = ""
+
+    @property
+    def platzhalter(self) -> list[str]:
+        fehlt = []
+        if self.beraternummer is None:
+            fehlt.append("Beraternummer")
+        if self.mandantennummer is None:
+            fehlt.append("Mandantennummer")
+        if self.bankkonto is None:
+            fehlt.append("Bankkonto")
+        return fehlt
+
+
+@dataclass
+class Konfiguration:
+    archiv_typ: str = "lokal"
+    archiv_pfad: Path = Path("daten/archiv")
+    bucket: str | None = None
+    index_pfad: Path = Path("daten/manifest.jsonl")
+    zustand_pfad: Path = Path("daten/zustand.json")
+    gmail_suche: str = "label:Belege has:attachment"
+    gmail_credentials: Path = Path("credentials.json")
+    gmail_token: Path = Path("token.json")
+    endungen: list[str] = field(
+        default_factory=lambda: ["pdf", "xml", "jpg", "jpeg", "png", "heic", "tif", "tiff"]
+    )
+    min_bildgroesse_kb: int = 30
+    regeln: Regeln = field(default_factory=Regeln)
+    bestand: Path | None = None  # Ordner mit Belegen, die schon bei DATEV liegen
+    zuordnung_ab: str | None = None  # JJJJ-MM-TT: ab hier zählen Zahlungen ohne Beleg (#84); ohne Eintrag keine
+    kontoblatt: Path | None = None  # DATEV-Kontoblatt für die Buchungsvorschläge (#96); ohne Eintrag keine
+    datev: "DatevKonfig" = None  # type: ignore[assignment]
+
+    def __post_init__(self):
+        if self.datev is None:
+            self.datev = DatevKonfig()
+
+
+def lade(pfad: Path | str = "config.toml") -> Konfiguration:
+    pfad = Path(pfad)
+    if not pfad.exists():
+        raise FileNotFoundError(
+            f"{pfad} fehlt. Kopiere config.example.toml nach config.toml und passe sie an."
+        )
+    roh = tomllib.loads(pfad.read_text(encoding="utf-8"))
+    basis = pfad.resolve().parent
+
+    def p(wert: str) -> Path:
+        q = Path(wert)
+        return q if q.is_absolute() else basis / q
+
+    archiv = roh.get("archiv", {})
+    index = roh.get("index", {})
+    gmail = roh.get("gmail", {})
+    eingang = roh.get("eingang", {})
+    k = Konfiguration()
+    k.archiv_typ = archiv.get("typ", k.archiv_typ)
+    k.archiv_pfad = p(archiv.get("pfad", str(k.archiv_pfad)))
+    k.bucket = archiv.get("bucket")
+    k.index_pfad = p(index.get("pfad", str(k.index_pfad)))
+    k.zustand_pfad = p(index.get("zustand", str(k.zustand_pfad)))
+    k.gmail_suche = gmail.get("suche", k.gmail_suche)
+    k.gmail_credentials = p(gmail.get("credentials", str(k.gmail_credentials)))
+    k.gmail_token = p(gmail.get("token", str(k.gmail_token)))
+    k.endungen = [e.lower().lstrip(".") for e in eingang.get("endungen", k.endungen)]
+    k.min_bildgroesse_kb = int(eingang.get("min_bildgroesse_kb", k.min_bildgroesse_kb))
+    e = roh.get("erkennung", {})
+    k.regeln = Regeln(
+        empfaenger=[str(x) for x in e.get("empfaenger", [])],
+        private_karten=[str(x) for x in e.get("private_karten", [])],
+        karten_ausnahmen=[str(x) for x in e.get("karten_ausnahmen", []) if str(x).strip()],
+    )
+    k.bestand = p(e["bestand"]) if e.get("bestand") else None
+    ab = roh.get("zuordnung", {}).get("ab")
+    if ab is not None:
+        try:
+            k.zuordnung_ab = date.fromisoformat(str(ab)).isoformat()
+        except ValueError:
+            raise ValueError(f"zuordnung.ab muss ein Datum JJJJ-MM-TT sein, nicht {ab!r}") from None
+    kb = roh.get("kontierung", {}).get("kontoblatt")
+    k.kontoblatt = p(str(kb)) if kb else None
+    d = roh.get("datev", {})
+    k.datev = DatevKonfig(
+        beraternummer=d.get("beraternummer"),
+        mandantennummer=d.get("mandantennummer"),
+        sachkontenlaenge=int(d.get("sachkontenlaenge", 4)),
+        wj_beginn=d.get("wj_beginn", "01-01"),
+        bankkonto=d.get("bankkonto"),
+        kontenrahmen=d.get("kontenrahmen", ""),
+        mandantenname=d.get("mandantenname", "HENEMM GmbH"),
+        exportiert_von=d.get("exportiert_von", d.get("mandantenname", "HENEMM GmbH")),
+        diktatkuerzel=d.get("diktatkuerzel", ""),
+    )
+    if k.archiv_typ not in ("lokal", "gcs"):
+        raise ValueError(f"archiv.typ muss 'lokal' oder 'gcs' sein, nicht {k.archiv_typ!r}")
+    if k.archiv_typ == "gcs" and not k.bucket:
+        raise ValueError("archiv.bucket fehlt (nötig bei typ = 'gcs')")
+    return k

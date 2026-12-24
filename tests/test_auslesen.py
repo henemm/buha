@@ -1,0 +1,439 @@
+"""Auslesen der Angaben aus Belegen (#20): E-Rechnung (CII, UBL) und Text-PDF. Alle Belege erfunden."""
+
+from decimal import Decimal
+
+import pytest
+from conftest import pdf, text_pdf
+
+from belege.auslesen import _aus_text, lies
+from belege.erkennung import Regeln
+
+CII_VOLL = """<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice
+  xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+  xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+  xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+  <rsm:ExchangedDocumentContext>
+    <ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter>
+  </rsm:ExchangedDocumentContext>
+  <rsm:ExchangedDocument>
+    <ram:ID>RE-2026-0815</ram:ID>
+    <ram:TypeCode>380</ram:TypeCode>
+    <ram:IssueDateTime><udt:DateTimeString format="102">20260412</udt:DateTimeString></ram:IssueDateTime>
+  </rsm:ExchangedDocument>
+  <rsm:SupplyChainTradeTransaction>
+    <ram:IncludedSupplyChainTradeLineItem>
+      <ram:SpecifiedTradeProduct><ram:Name>Beratung Netzwerk</ram:Name></ram:SpecifiedTradeProduct>
+      <ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="HUR">5</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>
+    </ram:IncludedSupplyChainTradeLineItem>
+    <ram:ApplicableHeaderTradeAgreement>
+      <ram:SellerTradeParty>
+        <ram:Name>Beispiel Lieferant GmbH</ram:Name>
+        <ram:PostalTradeAddress><ram:PostcodeCode>12345</ram:PostcodeCode><ram:LineOne>Musterweg 1</ram:LineOne>
+          <ram:CityName>Musterstadt</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>
+        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">DE123456789</ram:ID></ram:SpecifiedTaxRegistration>
+      </ram:SellerTradeParty>
+      <ram:BuyerTradeParty>
+        <ram:Name>Erfunden Kunde GmbH</ram:Name>
+        <ram:PostalTradeAddress><ram:PostcodeCode>54321</ram:PostcodeCode><ram:LineOne>Testgasse 2</ram:LineOne>
+          <ram:CityName>Beispielort</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>
+      </ram:BuyerTradeParty>
+    </ram:ApplicableHeaderTradeAgreement>
+    <ram:ApplicableHeaderTradeDelivery>
+      <ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime>
+        <udt:DateTimeString format="102">20260410</udt:DateTimeString>
+      </ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent>
+    </ram:ApplicableHeaderTradeDelivery>
+    <ram:ApplicableHeaderTradeSettlement>
+      <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+      <ram:ApplicableTradeTax>
+        <ram:CalculatedAmount>95.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode>
+        <ram:BasisAmount>500.00</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode>
+        <ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
+      </ram:ApplicableTradeTax>
+      <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        <ram:LineTotalAmount>500.00</ram:LineTotalAmount>
+        <ram:TaxBasisTotalAmount>500.00</ram:TaxBasisTotalAmount>
+        <ram:TaxTotalAmount currencyID="EUR">95.00</ram:TaxTotalAmount>
+        <ram:GrandTotalAmount>595.00</ram:GrandTotalAmount>
+        <ram:DuePayableAmount>595.00</ram:DuePayableAmount>
+      </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+    </ram:ApplicableHeaderTradeSettlement>
+  </rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>
+"""
+
+UBL_AE = """<?xml version="1.0" encoding="UTF-8"?>
+<{wurzel} xmlns="urn:oasis:names:specification:ubl:schema:xsd:{wurzel}-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2">
+  <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+  <cbc:ID>XR-77</cbc:ID>
+  <cbc:IssueDate>2026-05-02</cbc:IssueDate>
+  <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+  <cac:InvoicePeriod><cbc:StartDate>2026-04-01</cbc:StartDate><cbc:EndDate>2026-04-30</cbc:EndDate></cac:InvoicePeriod>
+  <cac:AccountingSupplierParty><cac:Party>
+    <cac:PostalAddress><cbc:StreetName>Erfundene Allee 9</cbc:StreetName><cbc:CityName>Exempelburg</cbc:CityName>
+      <cbc:PostalZone>1010</cbc:PostalZone><cac:Country><cbc:IdentificationCode>AT</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+    <cac:PartyTaxScheme><cbc:CompanyID>ATU12345678</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+    <cac:PartyLegalEntity><cbc:RegistrationName>Hosting Beispiel AG</cbc:RegistrationName></cac:PartyLegalEntity>
+  </cac:Party></cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty><cac:Party>
+    <cac:PostalAddress><cbc:CityName>Beispielort</cbc:CityName><cbc:PostalZone>54321</cbc:PostalZone></cac:PostalAddress>
+    <cac:PartyLegalEntity><cbc:RegistrationName>Erfunden Kunde GmbH</cbc:RegistrationName></cac:PartyLegalEntity>
+  </cac:Party></cac:AccountingCustomerParty>
+  <cac:TaxTotal>
+    <cbc:TaxAmount currencyID="EUR">0.00</cbc:TaxAmount>
+    <cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">80.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">0.00</cbc:TaxAmount>
+      <cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>
+    </cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:LegalMonetaryTotal>
+    <cbc:LineExtensionAmount currencyID="EUR">80.00</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="EUR">80.00</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="EUR">80.00</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="EUR">80.00</cbc:PayableAmount>
+  </cac:LegalMonetaryTotal>
+  <cac:{wurzel}Line><cbc:ID>1</cbc:ID><cbc:{menge}Quantity unitCode="C62">1</cbc:{menge}Quantity>
+    <cac:Item><cbc:Name>Server-Miete April</cbc:Name></cac:Item></cac:{wurzel}Line>
+</{wurzel}>
+"""
+
+EIGENE = Regeln(empfaenger=["Erfunden Kunde GmbH", "DE999999999"])
+
+DEUTSCH = [
+    "Muster Werkstatt GmbH",
+    "Hauptstraße 1",
+    "12345 Musterstadt",
+    "USt-IdNr.: DE123456789",
+    "",
+    "Erfunden Kunde GmbH",
+    "Testgasse 2, 54321 Beispielort",
+    "USt-IdNr. des Kunden: DE999999999",
+    "Rechnung Nr. R-2026-042",
+    "Rechnungsdatum: 03.04.2026",
+    "Leistungsdatum: 01.04.2026",
+    "1 Stunde Reparatur Fahrrad 100,00 €",
+    "Netto 100,00 €",
+    "MwSt 19 % 19,00 €",
+    "Gesamtbetrag 119,00 €",
+]
+
+
+def test_ac1_zugferd_cii():
+    a = lies(pdf(("factur-x.xml", CII_VOLL.encode())), "re.pdf")
+    assert a.quelle == "xml" and a.art == "rechnung"
+    assert a.rechnungsnummer == "RE-2026-0815"
+    assert (a.datum, a.leistungsdatum) == ("2026-04-12", "2026-04-10")
+    assert a.aussteller == "Beispiel Lieferant GmbH" and a.aussteller_anschrift
+    assert a.aussteller_steuernr == "DE123456789"
+    assert a.empfaenger == "Erfunden Kunde GmbH" and a.empfaenger_anschrift
+    assert a.leistung
+    assert (a.netto, a.steuer, a.brutto) == (Decimal("500.00"), Decimal("95.00"), Decimal("595.00"))
+    assert a.waehrung == "EUR" and a.steuersaetze == [Decimal("19")]
+    assert a.hinweis is None
+
+
+def test_ac1_cii_als_xml_datei():
+    a = lies(CII_VOLL.encode(), "re.xml")
+    assert a.quelle == "xml" and a.brutto == Decimal("595.00")
+
+
+def test_ac2_ubl_reverse_charge():
+    a = lies(UBL_AE.format(wurzel="Invoice", menge="Invoiced").encode(), "x.xml")
+    assert a.quelle == "xml" and a.art == "rechnung"
+    assert a.hinweis == "13b"
+    assert a.brutto == a.netto == Decimal("80.00")
+    assert a.datum == "2026-05-02" and a.leistungsdatum == "2026-04-01"
+    assert a.aussteller == "Hosting Beispiel AG" and a.aussteller_anschrift
+    assert a.aussteller_steuernr == "ATU12345678"
+    assert a.empfaenger == "Erfunden Kunde GmbH" and a.empfaenger_anschrift
+    assert a.leistung and a.rechnungsnummer == "XR-77"
+
+
+def test_ac2_ubl_gutschrift():
+    a = lies(UBL_AE.format(wurzel="CreditNote", menge="Credited").encode(), "gs.xml")
+    assert a.quelle == "xml" and a.art == "gutschrift" and a.hinweis == "13b"
+    assert a.leistung
+
+
+def test_ac3_deutsches_text_pdf():
+    a = lies(text_pdf(DEUTSCH), "werkstatt.pdf", EIGENE)
+    assert a.quelle == "text" and a.art == "rechnung"
+    assert a.datum == "2026-04-03" and a.leistungsdatum == "2026-04-01"
+    assert (a.netto, a.steuer, a.brutto) == (Decimal("100.00"), Decimal("19.00"), Decimal("119.00"))
+    assert a.steuersaetze == [Decimal("19")] and a.waehrung == "EUR"
+    assert a.aussteller == "Muster Werkstatt GmbH" and a.aussteller_anschrift
+    assert a.aussteller_steuernr == "DE123456789"
+    assert a.empfaenger == "Erfunden Kunde GmbH" and a.empfaenger_anschrift
+    assert a.rechnungsnummer == "R-2026-042"
+    assert a.leistung and a.hinweis is None
+
+
+def test_ac3_eigene_ustid_zaehlt_nicht():
+    zeilen = [z for z in DEUTSCH if not z.startswith("USt-IdNr.: DE123")]
+    a = lies(text_pdf(zeilen), "werkstatt.pdf", EIGENE)
+    assert a.aussteller_steuernr is None
+
+
+def test_ac4_englisches_text_pdf():
+    a = lies(text_pdf([
+        "Example Software Inc.",
+        "100 Market Street, San Francisco, CA 94105",
+        "Receipt number 2026-1234",
+        "Date of issue December 1, 2026",
+        "Pro plan, 1 seat $20.00",
+        "Subtotal $20.00",
+        "Total $20.00",
+        "Amount paid $20.00",
+        "Reverse charge: VAT to be accounted for by the recipient",
+    ]), "receipt.pdf")
+    assert a.quelle == "text"
+    assert a.datum == "2026-12-01"
+    assert a.brutto == Decimal("20.00") and a.waehrung == "USD"
+    assert a.hinweis == "13b"
+    assert a.aussteller == "Example Software Inc." and a.aussteller_anschrift
+    assert a.rechnungsnummer == "2026-1234"
+
+
+@pytest.mark.parametrize("zeile,iso", [
+    ("Datum: 3.4.26", "2026-04-03"),
+    ("Invoice date 2026-07-15", "2026-07-15"),
+    ("Datum 5. März 2026", "2026-03-05"),
+    ("Date: Jan 9, 2026", "2026-01-09"),
+])
+def test_datumsformate(zeile, iso):
+    a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", zeile, "Summe brutto 1.234,56 EUR"]), "b.pdf")
+    assert a.datum == iso and a.brutto == Decimal("1234.56")
+
+
+def test_englische_tausender_und_steuerfrei():
+    a = lies(text_pdf(["Beispiel Verein", "Kleinunternehmer nach § 19 UStG", "Date 2026-02-02",
+                       "Mitgliedsbeitrag 2026 1,234.50 EUR", "Gesamt 1,234.50 EUR"]), "v.pdf")
+    assert a.brutto == Decimal("1234.50") and a.hinweis == "steuerfrei"
+    assert a.aussteller == "Beispiel Verein"
+
+
+def test_ac5_summen_passen_nicht():
+    zeilen = [z.replace("Netto 100,00", "Netto 90,00") for z in DEUTSCH]
+    a = lies(text_pdf(zeilen), "werkstatt.pdf", EIGENE)
+    assert a.brutto == Decimal("119.00")
+    assert a.netto is None and a.steuer is None
+
+
+def test_ac6_ohne_text(scan_jpg):
+    for daten, name in [(pdf(), "scan.pdf"), (scan_jpg, "foto.jpg"), (b"%PDF-1.4 kaputt", "kaputt.pdf"),
+                        (b"<?xml kaputt", "k.xml"), (b"", "leer.bin")]:
+        a = lies(daten, name)
+        assert a.quelle == "keine"
+        assert a.als_dict() == {"quelle": "keine", "waehrung": "EUR"} or a.als_dict() == {"quelle": "keine"}
+
+
+# ---- #69: Regeln für Text-PDFs nachschärfen (alle Belege erfunden) ----
+
+KOPF69 = ["Beispiel Werkstatt GmbH", "99999 Irgendwo", "Rechnung Nr. RE-2026-777", "Rechnungsdatum 12.03.2026"]
+
+
+def _text69(zeilen):
+    return lies(text_pdf(KOPF69 + zeilen), "b.pdf", EIGENE)
+
+
+def test_69_ac1_summe_brutto_mehrere_betraege():
+    a = _text69(["Beratung 10,00 20,00", "Summe (brutto) 100,00 19,00 119,00"])
+    assert a.brutto == Decimal("119.00")
+
+
+def test_69_ac2_teilsumme_steuern_summe():
+    a = _text69(["Teilsumme 100,00", "Gesamtsumme Steuern 19,00 (19 %)", "Summe 119,00"])
+    assert (a.netto, a.steuer, a.brutto) == (Decimal("100.00"), Decimal("19.00"), Decimal("119.00"))
+
+
+def test_69_ac2_steuern_zeile():
+    a = _text69(["Teilsumme 200,00", "Steuern 38,00", "Summe 238,00"])
+    assert (a.netto, a.steuer, a.brutto) == (Decimal("200.00"), Decimal("38.00"), Decimal("238.00"))
+
+
+def test_69_ac3_spaltenkopf_gesamt_vor_steuertabelle():
+    a = _text69(["Gesamt 100,00", "Steuersatz Netto Steuer", "19 % 100,00 19,00", "Summe 119,00"])
+    assert a.brutto == Decimal("119.00")
+
+
+def test_69_ac3_gesamt_zeile_netto_dann_brutto():
+    a = _text69(["Gesamt 500,00", "MwSt 19 % 95,00", "Gesamt 595,00"])
+    assert a.brutto == Decimal("595.00")
+
+
+def test_69_ac4_datum_jjjj_schraeg():
+    a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", "Rechnungsdatum 2026/03/15", "Summe 10,00"]), "b.pdf")
+    assert a.datum == "2026-03-15"
+
+
+def test_69_ac4_ungueltiges_datum():
+    a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", "Datum 2026/13/45", "Summe 10,00"]), "b.pdf")
+    assert a.datum is None
+
+
+@pytest.mark.parametrize("zeile,nr", [("Rechnungs-Nummer: 2026-0042", "2026-0042"), ("Belegnummer 77/2026", "77/2026"),
+                                      ("Invoice no. INV-12345", "INV-12345"), ("Rechnungsnummer: A1234", "A1234")])
+def test_69_ac5_schluesselwoerter(zeile, nr):
+    a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", zeile, "Summe 10,00"]), "b.pdf")
+    assert a.rechnungsnummer == nr
+
+
+def test_69_ac5_kein_treffer_auf_woerter():
+    a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", "Rechnung Nr. Bezahlmethode Karte", "Summe 10,00"]),
+             "b.pdf")
+    assert a.rechnungsnummer is None
+
+
+def test_69_ac8_steuersatz_in_tabellenzeile():
+    a = _text69(["Beschreibung Menge Steuern (%) Gesamt", "Beratung 1 19 % 119,00", "Summe 119,00"])
+    assert a.steuersaetze == [Decimal("19")]
+
+
+def test_69_ac8_rabatt_zeile_zaehlt_nicht():
+    a = _text69(["Beratung 100,00", "Aktion: 19 % Rabatt auf Folgeauftrag", "Summe 100,00"])
+    assert a.steuersaetze == []
+
+
+# ---- #98: Belege mit mehreren Steuersätzen in Teile zerlegen (alle Belege erfunden) ----
+
+CII_STEUER_19 = """<ram:ApplicableTradeTax>
+        <ram:CalculatedAmount>95.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode>
+        <ram:BasisAmount>500.00</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode>
+        <ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
+      </ram:ApplicableTradeTax>"""
+
+
+def _cii_zwei_saetze(brutto="345.00", basis_7="<ram:BasisAmount>100.00</ram:BasisAmount>"):
+    gruppen = ("<ram:ApplicableTradeTax><ram:CalculatedAmount>7.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode>"
+               f"{basis_7}<ram:CategoryCode>S</ram:CategoryCode>"
+               "<ram:RateApplicablePercent>7.00</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+               "<ram:ApplicableTradeTax><ram:CalculatedAmount>38.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode>"
+               "<ram:BasisAmount>200.00</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode>"
+               "<ram:RateApplicablePercent>19.00</ram:RateApplicablePercent></ram:ApplicableTradeTax>")
+    xml = CII_VOLL.replace(CII_STEUER_19, gruppen).replace("<ram:GrandTotalAmount>595.00", f"<ram:GrandTotalAmount>{brutto}")
+    assert gruppen in xml
+    return xml.encode()
+
+
+def _ubl_zwei_saetze(brutto="345.00"):
+    alt = UBL_AE[UBL_AE.index("  <cac:TaxTotal>"):UBL_AE.index("  <cac:{wurzel}Line>")]
+    neu = f"""  <cac:TaxTotal>
+    <cbc:TaxAmount currencyID="EUR">45.00</cbc:TaxAmount>
+    <cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">7.00</cbc:TaxAmount>
+      <cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>7</cbc:Percent></cac:TaxCategory></cac:TaxSubtotal>
+    <cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">200.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">38.00</cbc:TaxAmount>
+      <cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent></cac:TaxCategory></cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:LegalMonetaryTotal>
+    <cbc:TaxExclusiveAmount currencyID="EUR">300.00</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="EUR">{brutto}</cbc:TaxInclusiveAmount>
+  </cac:LegalMonetaryTotal>
+"""
+    return UBL_AE.replace(alt, neu).format(wurzel="Invoice", menge="Invoiced").encode()
+
+
+def _teile(a):
+    return [(t.satz, t.netto, t.steuer) for t in a.teile]
+
+
+ZWEI_TEILE = [(Decimal(7), Decimal("100.00"), Decimal("7.00")), (Decimal(19), Decimal("200.00"), Decimal("38.00"))]
+
+
+def test_98_ac1_cii_zwei_steuersaetze():
+    a = lies(_cii_zwei_saetze(), "re.xml")
+    assert a.steuersaetze == [Decimal(7), Decimal(19)] and a.brutto == Decimal("345.00")
+    assert _teile(a) == ZWEI_TEILE
+
+
+def test_98_ac1_ubl_zwei_steuersaetze():
+    a = lies(_ubl_zwei_saetze(), "x.xml")
+    assert a.steuersaetze == [Decimal(7), Decimal(19)] and a.hinweis is None
+    assert _teile(a) == ZWEI_TEILE
+
+
+def test_98_ac1_summe_passt_nicht_oder_netto_fehlt_keine_teile():
+    assert lies(_cii_zwei_saetze(brutto="346.00"), "re.xml").teile == []
+    assert lies(_ubl_zwei_saetze(brutto="344.99"), "x.xml").teile == []
+    assert lies(_cii_zwei_saetze(basis_7=""), "re.xml").teile == []
+
+
+def test_98_ac1_teile_ueberstehen_den_zwischenstand():
+    from belege.zuordnung import _als_json, _aus_json
+
+    a = lies(_cii_zwei_saetze(), "re.xml")
+    assert _teile(_aus_json(_als_json(a))) == ZWEI_TEILE
+
+
+def test_98_ac2_text_netto_und_steuer():
+    a = _text69(["Beratung 100,00", "Bücher 200,00", "Netto 300,00",
+                 "MwSt 7 % 100,00 7,00", "MwSt 19 % 200,00 38,00", "Gesamtbetrag 345,00"])
+    assert a.brutto == Decimal("345.00") and a.steuersaetze == [Decimal(7), Decimal(19)]
+    assert _teile(a) == ZWEI_TEILE
+
+
+def test_98_ac2_text_bruttoteil_und_steuer():
+    a = _text69(["Beratung 107,00", "Bücher 238,00", "enthaltene MwSt 7 % 107,00 7,00",
+                 "enthaltene MwSt 19 % 238,00 38,00", "Gesamtbetrag 345,00"])
+    assert _teile(a) == ZWEI_TEILE
+
+
+def test_98_ac2_text_paar_fehlt_oder_summe_falsch_keine_teile():
+    assert _text69(["Beratung 300,00", "MwSt 7 % 100,00 7,00", "MwSt 19 % 38,00", "Gesamtbetrag 345,00"]).teile == []
+    a = _text69(["Beratung 300,00", "MwSt 7 % 100,00 7,00", "MwSt 19 % 200,00 38,00", "Gesamtbetrag 350,00"])
+    assert a.steuersaetze == [Decimal(7), Decimal(19)] and a.teile == []
+    assert _text69(["Beratung 300,00", "MwSt 7 % 100,00 7,00", "MwSt 7 % 100,00 7,00", "MwSt 19 % 200,00 38,00",
+                    "Gesamtbetrag 345,00"]).teile == []  # zwei Paare für 7 %: nicht eindeutig
+
+
+def test_98_ac2_ein_steuersatz_keine_teile_aus_text():
+    assert _text69(["Beratung 100,00", "MwSt 19 % 100,00 19,00", "Gesamtbetrag 119,00"]).teile == []
+
+
+# ---- #111: Rechnungsnummer in Text-PDFs (alle Belege erfunden) ----
+
+KOPF111 = ["Beispiel Dienst Ltd", "99999 Irgendwo"]
+
+
+def _text111(zeilen):
+    return lies(text_pdf(KOPF111 + zeilen + ["Summe 10,00"]), "b.pdf")
+
+
+@pytest.mark.parametrize("zeile,nr", [("Invoice number ABCD1234\x000021", "ABCD1234-0021"),
+                                      ("Rechnungsnummer 2026S\x000004", "2026S-0004")])
+def test_111_ac1_steuerzeichen_als_bindestrich(zeile, nr):
+    assert _aus_text("\n".join(KOPF111 + [zeile, "Summe 10,00"]), EIGENE).rechnungsnummer == nr
+
+
+def test_111_ac2_steuerzeichen_ohne_ziffer_davor():
+    text = "\n".join(KOPF111 + ["Invoice number WXYZABCD\x000002", "Summe 10,00"])
+    assert _aus_text(text, EIGENE).rechnungsnummer == "WXYZABCD-0002"
+
+
+@pytest.mark.parametrize("zeile,nr", [("Rechnungsnummer: 00123456789/26/08", "00123456789/26/08"),
+                                      ("Invoice number: 123456-2026/IE", "123456-2026/IE"),
+                                      ("Rechnungsnummer: 2026-0042.", "2026-0042")])
+def test_111_ac3_gruppen_mit_schraegstrich(zeile, nr):
+    assert _text111([zeile]).rechnungsnummer == nr
+
+
+def test_111_ac4_tabellenkopf_gleiche_spalte():
+    a = _text111(["Abrechnungszeitraum Rechnungsnummer", "02-2026 ABC-26002"])
+    assert a.rechnungsnummer == "ABC-26002"
+
+
+def test_111_ac5_tabellenkopf_ungleiche_teile_bleibt_leer():
+    a = _text111(["Zeitraum Rechnungsnummer", "02-2026 Monat ABC-26002"])
+    assert a.rechnungsnummer is None
+
+
+@pytest.mark.parametrize("zeile", ["Invoice N° 2026-00012345", "Invoice Nº 2026-00012345"])
+def test_111_ac6_invoice_n_grad(zeile):
+    assert _text111([zeile]).rechnungsnummer == "2026-00012345"
+
+
+@pytest.mark.parametrize("zeilen,nr", [(["Rechnung Nr. Bezahlmethode 2026"], None), (["Rechnung Nr.", "Kunde 4711"], None),
+                                       (["Rechnung Nr. 4711 100,00"], "4711"), (["Invoice number AB12 0001"], "AB12 0001")])
+def test_111_leerzeichen_gruppe(zeilen, nr):
+    assert _text111(zeilen).rechnungsnummer == nr

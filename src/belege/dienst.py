@@ -1,0 +1,1067 @@
+"""Dienst der Web-App BuHa (aiohttp): liefert die Seite und ihre Dateien aus und beantwortet die Schnittstelle."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import fcntl
+import hashlib
+import ipaddress
+import json
+import logging
+import os
+import re
+import sqlite3
+import time
+import unicodedata
+from datetime import datetime, timedelta
+from html import escape
+from pathlib import Path
+from urllib.parse import quote, unquote_to_bytes, urlencode
+from zoneinfo import ZoneInfo
+
+from aiohttp import web
+from aiohttp.web_log import AccessLogger
+from aiohttp.http_exceptions import PayloadEncodingError
+from aiohttp.web_protocol import RequestPayloadError
+
+from . import anmeldung, archiv, buchungen, config, konnektor, manifest, oauth, texte_de, uebergaben, vorlage, zuordnung
+from .eingang import gmail, kern
+from .eingang import finom
+from .formate import erkenne
+
+HOST, PORT = "127.0.0.1", 8437  # nur auf diesem Rechner; eine Adresse im Netz gibt es erst später
+WEB = Path(__file__).parent / "web"
+# Die Arten der Dateien stehen fest (nicht jedes System kennt alle Endungen); anderes liefert der Dienst nicht aus.
+_DATEI_ARTEN = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2",
+                ".txt": "text/plain", ".png": "image/png"}
+_SEITE_KOEPFE = {
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "Referrer-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-cache",
+}
+_KEIN_CACHE = {"Cache-Control": "no-cache"}
+_ZUSTIMMUNG_KOEPFE = {
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; "
+                               "form-action 'self' https://claude.ai",
+    "Referrer-Policy": "same-origin", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+}
+_NO_STORE = {"Cache-Control": "no-store"}
+log = logging.getLogger(__name__)
+_WORT = re.compile(r"[A-Za-z0-9_.-]{1,40}")  # Fehlerwort und Feldnamen ins Protokoll nur so, sonst „?“ (#103)
+ANMELDUNG = web.AppKey("anmeldung", anmeldung.Anmeldung)
+VERSAND = web.AppKey("versand", set)
+KONFIG = web.AppKey("konfig", object)  # config.Konfiguration oder None (ohne config.toml: Belege antworten 503)
+OAUTH = web.AppKey("oauth", oauth.Oauth)
+POSTFACH = web.AppKey("postfach", dict)  # {"bauen": Funktion ohne Argument, "dienst": Gmail-Dienst erst beim ersten Bedarf}
+_KENNUNG = re.compile(r"[0-9a-f]{64}")
+_CSP_DATEI = "default-src 'none'; frame-ancestors 'none'"
+_CSP_EINBETTEN = "default-src 'none'; frame-ancestors 'self'"  # #22: Belegdatei in der Prüfansicht von BuHa selbst
+# Symbole der installierten App (erzeugt aus symbol.svg mit werkzeuge/symbole.py).
+_SYMBOLE = (("symbol-192.png", "192x192", "any"), ("symbol-512.png", "512x512", "any"), ("symbol-maske-512.png", "512x512", "maskable"))
+
+
+def _stand_der_app() -> str:
+    """Prüfsumme über die App-Dateien und den Textkatalog: Nur eine Änderung an der App ergibt einen neuen Helfer (sw.js)."""
+    summe = hashlib.sha256()
+    for datei in sorted(WEB.rglob("*")):
+        if datei.is_file():
+            summe.update(datei.relative_to(WEB).as_posix().encode() + b"\0" + datei.read_bytes())
+    summe.update(json.dumps(texte_de.TEXTE, sort_keys=True).encode())
+    return summe.hexdigest()[:16]
+
+
+STAND_DER_APP = _stand_der_app()
+
+
+def frei(handler):
+    """Markiert einen Handler als frei (ohne Anmeldung erreichbar); alles andere ist gesperrt."""
+    handler.frei = True
+    return handler
+
+
+def _json(daten, status: int = 200) -> web.Response:
+    return web.json_response(daten, status=status, headers=_NO_STORE)
+
+
+def _cookie(antwort: web.StreamResponse, e: anmeldung.Einstellungen, token: str, max_age=anmeldung.SITZUNG_GILT) -> None:
+    """Form des Cookies allein aus BUHA_BASIS, nie aus der Anfrage (nginx verdeckt das Schema)."""
+    sicher = e.cookie.startswith("__Host-")
+    antwort.set_cookie(e.cookie, token, max_age=max_age, path="/", httponly=True, secure=sicher, samesite="Lax")
+
+
+@web.middleware
+async def ohne_packung(anfrage: web.Request, handler):
+    """Körper kommen ungepackt (auto_decompress aus): sonst scheitert aiohttp schon im Parser mit Klartext und Traceback (#76).
+    Jede andere Content-Encoding als leer oder identity: 400, an /token und /register als RFC-Code."""
+    if anfrage.headers.get("Content-Encoding", "identity").strip().lower() not in ("", "identity"):
+        if anfrage.path in ("/token", "/register"):
+            return _oauth_fehler(oauth.OauthFehler("invalid_request"))
+        return _json({"fehler": "kodierung"}, 400)
+    return await handler(anfrage)
+
+
+@web.middleware
+async def schutz(anfrage: web.Request, handler):
+    """Erst Herkunft (jede Methode außer GET, HEAD, OPTIONS), dann Sperre (offen nur mit @frei markierte Handler)."""
+    a, origin = anfrage.app[ANMELDUNG], anfrage.headers.get("Origin")
+    ausnahme = anfrage.path in ("/token", "/register") or (anfrage.path == "/mcp" and origin is None)  # Server, kein Cookie
+    if anfrage.method not in ("GET", "HEAD", "OPTIONS") and origin != a.e.basis and not ausnahme:
+        return _json({"fehler": "herkunft"}, 403)
+    if anfrage.path == "/mcp":
+        return await _mit_bearer(anfrage, handler)
+    if getattr(anfrage.match_info.handler, "frei", False):
+        return await handler(anfrage)
+    gueltig, verlaengert = a.sitzung(token := anfrage.cookies.get(a.e.cookie))
+    if not gueltig:
+        return _json({"fehler": "anmeldung"}, 401)
+    try:
+        antwort = await handler(anfrage)
+    except web.HTTPException as ex:  # auch 404 mit Sitzung: no-store
+        ex.headers.update(_NO_STORE)
+        raise
+    antwort.headers.update(_NO_STORE)
+    if verlaengert:
+        _cookie(antwort, a.e, token)
+    return antwort
+
+
+async def _mit_bearer(anfrage: web.Request, handler):
+    """/mcp nur mit gültigem Access-Token (das Cookie der Web-App öffnet /mcp nicht); sonst 401 mit Zeiger auf die Metadaten."""
+    art, _, token = anfrage.headers.get("Authorization", "").partition(" ")
+    if art.lower() != "bearer" or not anfrage.app[OAUTH].access_gueltig(token):  # Schema ohne Groß/Klein (RFC 7235)
+        zeiger = f'Bearer resource_metadata="{anfrage.app[ANMELDUNG].e.basis}/.well-known/oauth-protected-resource/mcp"'
+        return web.json_response({"fehler": "anmeldung"}, status=401, headers={**_NO_STORE, "WWW-Authenticate": zeiger})
+    return await handler(anfrage)
+
+
+def _oauth_fehler(ex: oauth.OauthFehler) -> web.Response:
+    return _json({"error": ex.code}, ex.status)
+
+
+# Körper nicht lesbar: kaputtes JSON oder UTF-8, unbekannter Zeichensatz, kaputt gepackt (gzip, deflate, …); 413 bleibt 413.
+_KAPUTT = web.RequestKey("koerper_kaputt", bool)
+_KOERPER_FEHLER = (ValueError, LookupError, RequestPayloadError, PayloadEncodingError)
+
+
+async def _lesen(anfrage: web.Request, art: str):
+    """Körper als JSON (art "json") oder Formular ("form"); None, wenn er sich nicht lesen oder dekodieren lässt."""
+    try:
+        if art == "json":
+            return await anfrage.json()
+        return {k: v for k, v in (await anfrage.post()).items() if isinstance(v, str)}
+    except _KOERPER_FEHLER as ex:
+        if isinstance(ex, (RequestPayloadError, PayloadEncodingError)):  # aiohttp läse sonst den Rest nach (Traceback)
+            anfrage.content.feed_eof()
+            anfrage[_KAPUTT] = True  # die Antwort schließt die Verbindung (Connection: close)
+        return None
+
+
+def _abweisen(anfrage: web.Request, antwort: web.Response) -> web.Response:
+    if anfrage.get(_KAPUTT):
+        antwort.force_close()
+    return antwort
+
+
+@frei
+async def register(anfrage: web.Request) -> web.Response:
+    """DCR (RFC 7591) für claude.ai."""
+    daten = await _lesen(anfrage, "json")
+    try:
+        return _json(anfrage.app[OAUTH].registrieren(daten), 201)
+    except oauth.OauthFehler as ex:
+        return _abweisen(anfrage, _oauth_fehler(ex))
+
+
+@frei
+async def token(anfrage: web.Request) -> web.Response:
+    """POST /token nur als Formular; Fehler nur als RFC-Code, nie im Protokoll."""
+    if anfrage.content_type != "application/x-www-form-urlencoded":
+        return _oauth_fehler(oauth.OauthFehler("invalid_request"))
+    if (felder := await _lesen(anfrage, "form")) is None:
+        return _abweisen(anfrage, _oauth_fehler(oauth.OauthFehler("invalid_request")))
+    if not all(k.isascii() and v.isascii() for k, v in felder.items()):  # gültige Werte sind ASCII; %ff wird sonst zu U+FFFD
+        return _oauth_fehler(oauth.OauthFehler("invalid_request"))
+    try:
+        return _json(anfrage.app[OAUTH].token(felder))
+    except oauth.OauthFehler as ex:
+        return _oauth_fehler(ex)
+
+
+# ---- Zustimmungsseite für Claude (#66): GET zeigt sie, POST erlaubt oder bricht ab; nie eine Umleitung an fremde Adressen ----
+_AUFTRAG = ("response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state")
+
+
+async def _auftrag(anfrage: web.Request, felder) -> dict | None:
+    """Geprüfte Parameter von /authorize oder None: jeder höchstens einmal, scope wird ignoriert, Client über client_pruefen."""
+    if any(len(felder.getall(n, [])) > 1 for n in (*_AUFTRAG, "resource", "scope")):
+        return None
+    p, resource = {n: felder.get(n) for n in _AUFTRAG}, felder.get("resource")
+    if not all(isinstance(w, str) and w for w in p.values()) or p["response_type"] != "code" \
+            or p["code_challenge_method"] != "S256" or len(p["state"]) > 512 \
+            or resource not in (None, anfrage.app[ANMELDUNG].e.basis + "/mcp"):
+        return None
+    try:
+        await anfrage.app[OAUTH].client_pruefen(p["client_id"], p["redirect_uri"], p["code_challenge"])
+    except oauth.OauthFehler:
+        return None
+    return p if resource is None else {**p, "resource": resource}
+
+
+def _zustimmung_html(inhalt: str, status: int = 200) -> web.Response:
+    """Seite vom Server ohne Skript, nur mit app.css; inhalt ist schon escaped."""
+    name = escape(texte_de.TEXTE["app.name"])
+    text = (f'<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" '
+            f'content="width=device-width, initial-scale=1"><title>{name}</title><link rel="stylesheet" '
+            f'href="/app/app.css"></head><body><div class="page"><header class="top"><h1>{name}</h1></header>'
+            f'<main>{inhalt}</main></div></body></html>')
+    return web.Response(text=text, status=status, content_type="text/html", headers=_ZUSTIMMUNG_KOEPFE)
+
+
+def _zustimmung_fehler() -> web.Response:
+    return _zustimmung_html(f'<p class="z-karte">{escape(texte_de.ZUSTIMMUNG["zustimmung.fehler"])}</p>', 400)
+
+
+def _zustimmung_seite(p: dict) -> web.Response:
+    t = {k.removeprefix("zustimmung."): escape(v) for k, v in texte_de.ZUSTIMMUNG.items()}
+    verborgen = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(v)}">' for k, v in p.items())
+    return _zustimmung_html(
+        f'<form class="z-karte" method="post" action="/authorize">{verborgen}<h2>{t["titel"]}</h2>'
+        f'<p class="z-wer">{t["wer"]}</p><p>{t["darf"]}</p><ul class="z-liste"><li class="ja">{t["lesen"]}</li>'
+        f'<li class="ja">{t["aendern"]}</li><li class="nein">{t["nicht"]}</li></ul><p class="z-wer">{t["hinweis"]}</p><div class="z-knoepfe">'
+        f'<button class="btn" name="wahl" value="erlauben">{t["erlauben"]}</button>'
+        f'<button class="btn quiet" name="wahl" value="abbrechen">{t["abbrechen"]}</button></div></form>'
+        f'<p class="z-fuss">{t["fuss"]}</p>')
+
+
+def _angemeldet(anfrage: web.Request) -> bool:
+    a = anfrage.app[ANMELDUNG]
+    return a.sitzung(anfrage.cookies.get(a.e.cookie))[0]
+
+
+@frei
+async def authorize(anfrage: web.Request) -> web.Response:
+    """GET /authorize: ungültig 400 (nie eine Umleitung), ohne Sitzung zur Anmeldung der Web-App, sonst die Zustimmungsseite."""
+    if (p := await _auftrag(anfrage, anfrage.query)) is None:
+        return _zustimmung_fehler()
+    if not _angemeldet(anfrage):
+        raise web.HTTPFound("/?rueckweg=" + quote(anfrage.path_qs, safe=""), headers=_NO_STORE)
+    return _zustimmung_seite(p)
+
+
+@frei
+async def authorize_wahl(anfrage: web.Request) -> web.Response:
+    """POST /authorize (Herkunft prüft schutz): Sitzung Pflicht, Parameter erneut geprüft, dann Code oder access_denied."""
+    if not _angemeldet(anfrage):
+        return _json({"fehler": "anmeldung"}, 401)
+    try:
+        felder = await anfrage.post()
+    except _KOERPER_FEHLER:
+        return _zustimmung_fehler()
+    wahl = felder.getall("wahl", [])
+    if (p := await _auftrag(anfrage, felder)) is None or wahl not in (["erlauben"], ["abbrechen"]):
+        return _zustimmung_fehler()
+    antwort = {"error": "access_denied"}
+    if wahl == ["erlauben"]:
+        try:
+            antwort = {"code": await anfrage.app[OAUTH].code_ausstellen(p["client_id"], p["redirect_uri"],
+                                                                        p["code_challenge"])}
+        except oauth.OauthFehler:
+            return _zustimmung_fehler()
+    ziel = {**antwort, "state": p["state"], "iss": anfrage.app[ANMELDUNG].e.basis}
+    raise web.HTTPFound(oauth.RUECKSPRUNG + "?" + urlencode(ziel), headers=_NO_STORE)
+
+
+@frei
+async def metadaten_ressource(anfrage: web.Request) -> web.Response:
+    basis = anfrage.app[ANMELDUNG].e.basis  # nie aus Host oder X-Forwarded-*
+    return _json({"resource": basis + "/mcp", "authorization_servers": [basis], "bearer_methods_supported": ["header"],
+                  "scopes_supported": ["buha", "offline_access"]})
+
+
+@frei
+async def metadaten_server(anfrage: web.Request) -> web.Response:
+    basis = anfrage.app[ANMELDUNG].e.basis
+    return _json({
+        "issuer": basis, "authorization_endpoint": basis + "/authorize", "token_endpoint": basis + "/token",
+        "registration_endpoint": basis + "/register", "response_types_supported": ["code"],
+        "grant_types_supported": ["authorization_code", "refresh_token"], "code_challenge_methods_supported": ["S256"],
+        "token_endpoint_auth_methods_supported": ["none"], "scopes_supported": ["buha", "offline_access"],
+        "client_id_metadata_document_supported": True, "authorization_response_iss_parameter_supported": True})
+
+
+async def _koerper(anfrage: web.Request, *felder: str) -> dict | None:
+    """JSON-Objekt mit Text in allen Feldern und einer Adresse bis 254 Zeichen, sonst None."""
+    try:
+        daten = await anfrage.json()
+    except ValueError:
+        return None
+    gut = isinstance(daten, dict) and all(isinstance(daten.get(f), str) for f in felder) and len(daten["adresse"]) <= 254
+    return daten if gut else None
+
+
+def anfragender(anfrage: web.Request) -> str:
+    """Adresse des Anfragenden: hinter nginx (Verbindung von 127.0.0.1/::1) genau ein gültiger X-Real-IP, sonst remote."""
+    remote = anfrage.remote or ""
+    koepfe = anfrage.headers.getall("X-Real-IP", [])
+    if remote not in ("127.0.0.1", "::1") or len(koepfe) != 1 or "%" in koepfe[0]:  # keine Zonenkennung
+        return remote
+    try:
+        return str(ipaddress.ip_address(koepfe[0].strip()))
+    except ValueError:
+        return remote
+
+
+@frei
+async def code_anfordern(anfrage: web.Request) -> web.Response:
+    a, daten = anfrage.app[ANMELDUNG], await _koerper(anfrage, "adresse")
+    if daten is None:
+        return _json({"fehler": "anfrage"}, 400)
+    erlaubt, code = a.anfordern(daten["adresse"], anfragender(anfrage))
+    if code:  # nur für die hinterlegte Adresse; die Antwort wartet nicht auf den Versand
+        anfrage.app[VERSAND].add(aufgabe := asyncio.create_task(asyncio.to_thread(anmeldung.versenden, a.e, code)))
+        aufgabe.add_done_callback(anfrage.app[VERSAND].discard)
+    return _json({"ok": True}) if erlaubt else _json({"fehler": texte_de.TEXTE["anmeldung.fehler.zuviele"]}, 429)
+
+
+@frei
+async def code_pruefen(anfrage: web.Request) -> web.Response:
+    a, daten = anfrage.app[ANMELDUNG], await _koerper(anfrage, "adresse", "code")
+    if daten is None:
+        return _json({"fehler": "anfrage"}, 400)
+    if not (token := a.pruefen(daten["adresse"], daten["code"])):
+        return _json({"fehler": texte_de.TEXTE["anmeldung.fehler.code"]}, 401)
+    _cookie(antwort := _json({"ok": True}), a.e, token)
+    return antwort
+
+
+@frei
+async def abmelden(anfrage: web.Request) -> web.Response:
+    a = anfrage.app[ANMELDUNG]
+    a.abmelden(anfrage.cookies.get(a.e.cookie))
+    _cookie(antwort := _json({"ok": True}), a.e, "", max_age=0)  # nur dieses Gerät; andere bleiben angemeldet
+    return antwort
+
+
+@frei
+async def seite(anfrage: web.Request) -> web.StreamResponse:
+    return web.FileResponse(WEB / "index.html", headers=_SEITE_KOEPFE)
+
+
+@frei
+async def gesundheit(anfrage: web.Request) -> web.Response:
+    return web.json_response({"ok": True}, headers=_KEIN_CACHE)
+
+
+@frei
+async def app_texte(anfrage: web.Request) -> web.Response:
+    return web.json_response(texte_de.TEXTE, headers=_KEIN_CACHE)
+
+
+_STAPEL_FELDER = ("grund", "dateiname", "datum", "von", "betreff")
+_BERLIN = ZoneInfo("Europe/Berlin")
+_ZAHLUNG_KENNUNG = re.compile(r"[A-Za-z0-9_-]{1,100}")
+_GRUENDE = {"bankgebuehr": "zahlung.grund.bankgebuehr", "umbuchung": "zahlung.grund.umbuchung",
+            "finanzamt": "zahlung.grund.finanzamt"}  # Schlüssel -> Wortlaut im Katalog; „anderer“ nimmt den freien Text
+
+
+def _bewegungen(k):
+    return k.zustand_pfad.parent / "bewegungen.sqlite"
+
+
+def _offene_zahlungen(anfrage: web.Request) -> list[dict]:
+    """Zahlungen ohne Beleg (#84): erst ab `[zuordnung] ab`, nur Zahlungen, die mindestens 7 Tage alt sind (Europe/Berlin).
+    Nur lesend; eine unlesbare Datenbank ergibt eine leere Liste (die Anhänge bleiben davon unberührt)."""
+    k = anfrage.app[KONFIG]
+    if k is None or not k.zuordnung_ab:
+        return []
+    bis = (datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date() - timedelta(days=7)).isoformat()
+    try:
+        return zuordnung.lies_offene_zahlungen(_bewegungen(k), k.zuordnung_ab, bis)
+    except (sqlite3.Error, OSError):
+        return []
+
+
+async def aufgaben(anfrage: web.Request) -> web.Response:
+    """Die offenen Anhänge der Merkliste, neueste zuerst; nur die festgelegten Felder (keine Mail-Kennungen, keine Pfade).
+    Dazu `zahlungen` (#84): Zahlungen ohne Beleg, unabhängig von der Merkliste."""
+    if (k := anfrage.app[KONFIG]) is None:
+        return _json({"stapel": [], "zahlungen": []})
+    try:
+        zustand = await asyncio.to_thread(_merkliste, k)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    stapel = [{"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}}
+              for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()]
+    stapel.sort(key=lambda s: (s["datum"] or "", s["sha256"]), reverse=True)
+    offen, auswahl, gebucht = await asyncio.to_thread(_offene_buchungen, k)
+    return _json({"stapel": stapel, "zahlungen": await asyncio.to_thread(_offene_zahlungen, anfrage), "buchungen": offen,
+                  "auswahl": auswahl, "gebucht": gebucht})
+
+
+def _uebergabe_daten(anfrage: web.Request) -> dict:
+    k = anfrage.app[KONFIG]
+    heute = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date()
+    liste, gewaehlt = uebergaben.quartale(k.zuordnung_ab, heute)
+    bis = (heute - timedelta(days=7)).isoformat()
+    return {"quartale": [{"quartal": q, "jahr": int(q[:4]), "nr": int(q[5:]), **uebergaben.uebersicht(k, q, bis)}
+                         for q in liste], "gewaehlt": gewaehlt, "gesperrt": _gesperrt(k), "uebergaben": uebergaben.liste(k)}
+
+
+def _gesperrt(k) -> bool:
+    """#110: ohne Berater- oder Mandantennummer entsteht kein Paket; ein fehlendes Bankkonto sperrt nicht."""
+    return bool({"Beraternummer", "Mandantennummer"} & set(k.datev.platzhalter))
+
+
+async def uebergabe(anfrage: web.Request) -> web.Response:
+    """#109: je Quartal, was ins nächste Paket käme und was noch offen ist; nur lesend. Ohne Konfiguration 503 „archiv“,
+    unlesbare Datenbank 503 „datenbank“."""
+    if anfrage.app[KONFIG] is None:
+        return _json({"fehler": "archiv"}, 503)
+    try:
+        return _json(await asyncio.to_thread(_uebergabe_daten, anfrage))
+    except (sqlite3.Error, OSError):
+        return _json({"fehler": "datenbank"}, 503)
+
+
+def _erzeuge(k, quartal: str, jetzt: datetime) -> dict | None:
+    erg = uebergaben.uebergib(k, quartal, jetzt)
+    return None if erg is None else {"nr": uebergaben.nummer(k, erg), "art": erg.art, "buchungen": erg.anzahl_buchungen,
+                                     "zahlungen": erg.anzahl_zahlungen}
+
+
+async def uebergabe_erzeugen(anfrage: web.Request) -> web.Response:
+    """#110: POST /api/uebergaben mit {"quartal": "2026-4"} hält über `uebergaben.uebergib` eine Übergabe fest; 201
+    {nr, art, buchungen, zahlungen}. Quartal nicht in der Reiter-Liste 400, Nummern fehlen 409 „nummern“, nichts Neues
+    409 „nichts-neu“, Archiv 503 „archiv“, Datenbank oder Dateien 503 „datenbank“ (dann kein Ordner, kein Eintrag)."""
+    if (k := anfrage.app[KONFIG]) is None:
+        return _json({"fehler": "archiv"}, 503)
+    if anfrage.app[ANMELDUNG].e.nur_lesen:
+        return _json({"fehler": "nur-lesen"}, 403)
+    daten = await _lesen(anfrage, "json")
+    quartal = daten.get("quartal") if isinstance(daten, dict) else None
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN)
+    if not isinstance(quartal, str) or quartal not in uebergaben.quartale(k.zuordnung_ab, jetzt.date())[0]:
+        return _abweisen(anfrage, _json({"fehler": "quartal"}, 400))
+    if _gesperrt(k):
+        return _json({"fehler": "nummern"}, 409)
+    try:
+        erg = await asyncio.to_thread(_erzeuge, k, quartal, jetzt)
+    except (sqlite3.Error, OSError) as ex:
+        log.warning("Übergabe gescheitert: %s", type(ex).__name__)
+        return _json({"fehler": "datenbank"}, 503)
+    except Exception as ex:  # Beleg fehlt oder beschädigt (ListenFehler), oder das Archiv (GCS) antwortet nicht
+        log.warning("Übergabe gescheitert: %s", type(ex).__name__)
+        return _json({"fehler": "archiv"}, 503)
+    return _json({"fehler": "nichts-neu"}, 409) if erg is None else _json(erg, 201)
+
+
+async def uebergabe_paket(anfrage: web.Request) -> web.Response:
+    """#110: GET /api/uebergaben/{nr}/paket: das Paket der Übergabe als ZIP, jedes Mal Byte für Byte gleich; nur lesend.
+    Unbekannt 404 „unbekannt“, Ordner passt nicht zu den Prüfsummen 503 „pruefsumme“ (dann keine ZIP)."""
+    if (k := anfrage.app[KONFIG]) is None:
+        return _json({"fehler": "archiv"}, 503)
+    try:
+        name, daten = await asyncio.to_thread(uebergaben.paket_zip, k, int(anfrage.match_info["nr"]))
+    except KeyError:
+        return _json({"fehler": "unbekannt"}, 404)
+    except uebergaben.Abweichung:
+        return _json({"fehler": "pruefsumme"}, 503)
+    except sqlite3.Error:
+        return _json({"fehler": "datenbank"}, 503)
+    return web.Response(body=daten, headers={"Content-Type": "application/zip", "X-Content-Type-Options": "nosniff",
+                                             "Content-Disposition": f'attachment; filename="{name}"', **_NO_STORE})
+
+
+def _buchungen_db(k) -> Path:
+    return k.zustand_pfad.parent / "buchungen.sqlite"
+
+
+def _lies_buchungen(k) -> tuple[list[dict], dict]:
+    """#22: offene unsichere Vorschläge und die Auswahl, nur über buchungen.py (#96). Fehlt die Datenbank, wird sie nicht
+    angelegt; Fehler der Datenbank gehen an den Aufrufer."""
+    if not _buchungen_db(k).exists():
+        return [], {"lieferanten": [], "konten": [], "steuer": []}
+    s = buchungen.Speicher(_buchungen_db(k))
+    return s.offene(), s.auswahl()
+
+
+def _offene_buchungen(k) -> tuple[list[dict], dict, list[dict]]:
+    """#22: offene unsichere Vorschläge und die Auswahl, nur über buchungen.py (#96); #101 dazu die ohne Prüfung
+    gebuchten (sicher/wahrscheinlich). Fehlt die Datenbank, wird sie nicht angelegt; ist sie unlesbar, bleiben die
+    Listen leer (Anhänge und Zahlungen bleiben davon unberührt)."""
+    leer = {"lieferanten": [], "konten": [], "steuer": []}
+    if not _buchungen_db(k).exists():
+        return [], leer, []
+    try:
+        s = buchungen.Speicher(_buchungen_db(k))
+        return s.offene(), s.auswahl(), s.offene("sicher", "wahrscheinlich")
+    except (sqlite3.Error, OSError):
+        return [], leer, []
+
+
+@contextlib.contextmanager
+def _buchungsfehler():
+    """#97: Fehler der Datenbank -> konnektor.Fehler: Lauf belegt „lauf“, sonst „buchungen“ (nicht lesbar)."""
+    try:
+        yield
+    except sqlite3.OperationalError as ex:
+        belegt = "locked" in str(ex) or "busy" in str(ex)
+        raise konnektor.Fehler("lauf" if belegt else "buchungen") from None
+    except (sqlite3.Error, OSError, ValueError):
+        raise konnektor.Fehler("buchungen") from None
+
+
+def _buchungen_fuer_claude(app: web.Application, k):
+    """#97: Lesen wie /api/aufgaben und Entscheiden wie POST /api/buchungen/{sha256}/entscheiden, für den Konnektor."""
+    def lesen() -> tuple[list[dict], dict]:
+        with _buchungsfehler():
+            offen, wahl = _lies_buchungen(k)
+        # ohne buchungen.sqlite trotzdem alle Steuer-Möglichkeiten (dieselbe feste Liste wie auswahl()), nichts angelegt
+        steuer = wahl["steuer"] or [{"schluessel": s, "text": t} for s, t in buchungen.STEUER.items()]
+        return offen, {**wahl, "steuer": steuer}
+
+    def entscheiden(sha: str, lieferant: int, konto: int, steuer: str | None) -> bool:
+        jetzt = datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+        with _buchungsfehler():
+            try:
+                return buchungen.Speicher(_buchungen_db(k)).entscheide(sha, lieferant, konto, steuer, jetzt)
+            except KeyError:  # der Lauf hat den Vorschlag gerade ersetzt
+                raise konnektor.Fehler("buchung.stand") from None
+            except ValueError as ex:  # zwischen Finden und Speichern anderswo entschieden, oder Wert außerhalb der Auswahl
+                raise konnektor.Fehler("buchung.stand" if "entschieden" in str(ex) else "buchung.auswahl") from None
+    return lesen, entscheiden
+
+
+def _ganz(wert) -> bool:
+    return isinstance(wert, int) and not isinstance(wert, bool)
+
+
+async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
+    """POST /api/buchungen/{sha256}/entscheiden mit {lieferant, konto, steuer}: speichert über `buchungen.entscheide`
+    (#96); 200 {"regel": …}. Unbekannt 404, schon entschieden 409, Werte außerhalb der Auswahl 400; dann nichts gespeichert."""
+    k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
+    if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
+        raise web.HTTPNotFound()
+    if anfrage.app[ANMELDUNG].e.nur_lesen:
+        return _json({"fehler": "nur-lesen"}, 403)
+    try:
+        d = await anfrage.json()
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or not _ganz(d.get("lieferant")) or not _ganz(d.get("konto")) or \
+            not isinstance(d.get("steuer"), str):
+        return _json({"fehler": "werte"}, 400)
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    speichern = lambda: buchungen.Speicher(_buchungen_db(k)).entscheide(  # noqa: E731
+        sha, d["lieferant"], d["konto"], d["steuer"], jetzt)
+    try:
+        return _json({"regel": await asyncio.to_thread(speichern)})
+    except KeyError:
+        raise web.HTTPNotFound()
+    except ValueError as ex:
+        return _json({"fehler": "entschieden"}, 409) if "entschieden" in str(ex) else _json({"fehler": "werte"}, 400)
+    except sqlite3.OperationalError as ex:
+        belegt = "locked" in str(ex) or "busy" in str(ex)
+        return _json({"fehler": "lauf" if belegt else "datenbank"}, 409 if belegt else 503)
+    except (sqlite3.Error, OSError):
+        return _json({"fehler": "datenbank"}, 503)
+
+
+async def _zahlung_kennung(anfrage: web.Request) -> str:
+    """Kennung aus dem Pfad (Buchstaben, Ziffern, - und _, 1 bis 100 Zeichen); Abnahme-Instanz: 403, nichts geschrieben."""
+    f = anfrage.match_info["finom_id"]
+    if anfrage.app[KONFIG] is None or not _ZAHLUNG_KENNUNG.fullmatch(f):
+        raise web.HTTPNotFound()
+    if anfrage.app[ANMELDUNG].e.nur_lesen:
+        raise web.HTTPForbidden(text=json.dumps({"fehler": "nur-lesen"}), content_type="application/json")
+    return f
+
+
+def _grund(daten) -> str | None:
+    """Der sichtbare Wortlaut des Grundes aus dem Körper, sonst None (400)."""
+    if not isinstance(daten, dict):
+        return None
+    if daten.get("grund") == "anderer":
+        text = daten.get("text")
+        text = text.strip() if isinstance(text, str) else ""
+        return text if 1 <= len(text) <= 200 else None
+    schluessel = _GRUENDE.get(daten.get("grund")) if isinstance(daten.get("grund"), str) else None
+    return texte_de.TEXTE[schluessel] if schluessel else None
+
+
+def _zahlung_schreiben(anfrage: web.Request, aktion) -> bool:
+    """Schreibt in bewegungen.sqlite; belegt der Lauf die Datenbank: 409 „lauf“, anderer Datenbankfehler: 503.
+    Fehlt die Datenbank, wird sie nicht angelegt: False."""
+    pfad = _bewegungen(anfrage.app[KONFIG])
+    try:
+        return pfad.exists() and aktion(zuordnung.Speicher(pfad))
+    except sqlite3.OperationalError as ex:
+        belegt = "locked" in str(ex) or "busy" in str(ex)
+        raise _Abbruch(409 if belegt else 503, "lauf" if belegt else "datenbank") from ex
+    except (sqlite3.Error, OSError) as ex:
+        raise _Abbruch(503, "datenbank") from ex
+
+
+async def zahlung_kein_beleg(anfrage: web.Request) -> web.Response:
+    """POST …/kein-beleg: Grund wählen, nur für Zahlungen, die gerade offen sind."""
+    f = await _zahlung_kennung(anfrage)
+    try:
+        grund = _grund(await anfrage.json())
+    except ValueError:
+        grund = None
+    if grund is None:
+        return _json({"fehler": "grund"}, 400)
+    if f not in {z["finom_id"] for z in await asyncio.to_thread(_offene_zahlungen, anfrage)}:
+        raise web.HTTPNotFound()
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    try:
+        neu = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.kein_beleg(f, grund, jetzt))
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    if not neu:
+        raise web.HTTPNotFound()
+    return _json({"ok": True})
+
+
+async def zahlung_zurueck(anfrage: web.Request) -> web.Response:
+    """POST …/zurueck: „Kein Beleg nötig“ zurücknehmen; gibt es keinen Eintrag: 404."""
+    f = await _zahlung_kennung(anfrage)
+    try:
+        weg = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.zurueck(f))
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    if not weg:
+        raise web.HTTPNotFound()
+    return _json({"ok": True})
+
+
+NACHREICHEN_MAX = 20 * 1024 * 1024  # #85: höchstens 20 MB je nachgereichter Datei
+_NACHREICHEN_ARTEN = ("pdf", "zugferd", "e-rechnung-xml", "bild")
+
+
+def _nachreichen_dateiname(anfrage: web.Request) -> str | None:
+    """Dateiname aus `X-Dateiname` (URL-kodiert, streng UTF-8), ohne Pfadanteile, höchstens 200 Zeichen, ohne Steuerzeichen
+    (Unicode Cc und Cf, #113); sonst None."""
+    try:
+        name = unquote_to_bytes(anfrage.headers.get("X-Dateiname", "")).decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    name = name.replace("\\", "/").rsplit("/", 1)[-1].strip()
+    return name if 1 <= len(name) <= 200 and not any(unicodedata.category(z) in ("Cc", "Cf") for z in name) else None
+
+
+def _nachreichen_passt(k, daten: bytes, name: str) -> bool:
+    """Nur PDF, ZUGFeRD, E-Rechnung (XML) und Bilder, deren Endung in `[eingang] endungen` steht; kein Mindestmaß."""
+    if not daten or erkenne(daten).format not in _NACHREICHEN_ARTEN:  # Art nur aus dem Inhalt, nicht aus dem Namen
+        return False
+    endung = Path(name).suffix.lower().lstrip(".")
+    return endung in k.endungen
+
+
+def _nachreichen_ablegen(anfrage: web.Request, f: str, betrag: int, daten: bytes, name: str, jetzt: str) -> None:
+    """In der Sperre des Laufs: zuordnen und in derselben Schreib-Transaktion ins Archiv (#113 F001; nur ergänzen, schon
+    da gilt als Erfolg). Scheitert das Archiv, bleibt die Zahlung offen; ist die Zuordnung abgewiesen, wird nichts abgelegt."""
+    k, h = anfrage.app[KONFIG], hashlib.sha256(daten).hexdigest()
+
+    def ablegen():
+        try:
+            kern.nimm_auf(archiv.oeffne(k), daten, dateiname=name, quelle="nachgereicht", quell_info={"finom_id": f},
+                          index_pfad=k.index_pfad)
+        except Exception as ex:
+            raise _Abbruch(503, "archiv") from ex
+
+    with _sperre(k):
+        if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen)):
+            raise _Abbruch(409, "vergeben")
+
+
+async def zahlung_beleg(anfrage: web.Request) -> web.Response:
+    """POST …/beleg (#85): Körper = die Datei roh, Name in `X-Dateiname`; nur für Zahlungen, die gerade offen sind."""
+    f = await _zahlung_kennung(anfrage)
+    zahlung = next((z for z in await asyncio.to_thread(_offene_zahlungen, anfrage) if z["finom_id"] == f), None)
+    if zahlung is None:  # #113 F006: zuerst die Zahlung, dann Größe, Name und Art
+        raise web.HTTPNotFound()
+    try:
+        daten = await anfrage.clone(client_max_size=NACHREICHEN_MAX + 64 * 1024).read()  # #113 F003: nur dieser Weg
+    except web.HTTPRequestEntityTooLarge:
+        return _json({"fehler": "gross"}, 413)
+    if len(daten) > NACHREICHEN_MAX:
+        return _json({"fehler": "gross"}, 413)
+    name = _nachreichen_dateiname(anfrage)
+    if name is None or not await asyncio.to_thread(_nachreichen_passt, anfrage.app[KONFIG], daten, name):
+        return _json({"fehler": "format"}, 400)
+    h = hashlib.sha256(daten).hexdigest()
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    try:
+        if await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.vergeben(h)):
+            return _json({"fehler": "vergeben"}, 409)
+        await asyncio.to_thread(_nachreichen_ablegen, anfrage, f, abs(zahlung["betrag"]), daten, name, jetzt)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    return _json({"ok": True, "sha256": h, "dateiname": name})
+
+
+class _Abbruch(Exception):
+    """Ein Weg der Aufgaben endet mit Status und Fehlerwort ({"fehler": …})."""
+
+    def __init__(self, status: int, fehler: str):
+        super().__init__(fehler)
+        self.status, self.fehler = status, fehler
+
+
+def _merkliste(k) -> dict:
+    """zustand.json lesen; unlesbar oder falsch geformt: 503 „merkliste“ (#46 F003), die Datei bleibt, wie sie ist."""
+    try:
+        zustand = kern.lade_zustand(k.zustand_pfad)
+    except (OSError, ValueError) as ex:
+        raise _Abbruch(503, "merkliste") from ex
+    if not isinstance(zustand, dict) or not isinstance(zustand.get("anhaenge", {}), dict):
+        raise _Abbruch(503, "merkliste")
+    return zustand
+
+
+def _kennung(anfrage: web.Request):
+    """Konfiguration und Prüfsumme aus dem Pfad; ohne Konfiguration oder bei falscher Form 404."""
+    k, h = anfrage.app[KONFIG], anfrage.match_info["sha256"]
+    if k is None or not _KENNUNG.fullmatch(h):
+        raise web.HTTPNotFound()
+    return k, h
+
+
+def _postfach(app: web.Application):
+    """Der Gmail-Dienst, aufgebaut beim ersten Bedarf; scheitert der Aufbau, beim nächsten Mal erneut."""
+    p = app[POSTFACH]
+    if p.get("dienst") is None:
+        try:
+            p["dienst"] = p["bauen"]()
+        except Exception as ex:
+            raise _Abbruch(503, "postfach") from ex
+    return p["dienst"]
+
+
+def _hole(app: web.Application, eintrag: dict, h: str) -> gmail.Fund:
+    service = _postfach(app)
+    try:
+        fund = gmail.hole(service, eintrag["mail_id"], h)
+    except Exception as ex:  # Gmail antwortet mit einem Fehler (außer „nicht gefunden“) oder ist nicht erreichbar
+        raise _Abbruch(503, "postfach") from ex
+    if fund is None:
+        raise _Abbruch(410, "weg")
+    return fund
+
+
+async def aufgabe_datei(anfrage: web.Request) -> web.Response:
+    """Der offene Anhang unverändert aus dem Postfach; archiviert nichts, ändert die Merkliste nicht."""
+    k, h = _kennung(anfrage)
+    try:
+        eintrag = vorlage.mit_stand(await asyncio.to_thread(_merkliste, k), vorlage.OFFEN).get(h)
+        if eintrag is None:
+            raise web.HTTPNotFound()
+        fund = await asyncio.to_thread(_hole, anfrage.app, eintrag, h)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    art = erkenne(fund.daten, eintrag["dateiname"])
+    return web.Response(body=fund.daten, headers=_datei_koepfe(art.format, art.mime, eintrag["dateiname"]))
+
+
+@contextlib.contextmanager
+def _sperre(k):
+    """Dieselbe Sperre wie scripts/taeglicher-lauf.sh (flock auf daten/lauf.lock); belegt: 409."""
+    pfad = k.zustand_pfad.parent / "lauf.lock"
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    with open(pfad, "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise _Abbruch(409, "lauf") from None
+        yield  # die Sperre endet mit dem Schließen der Datei
+
+
+def _archivieren(app: web.Application, k, zustand: dict, h: str) -> None:
+    """Wie `belege entscheiden --nimm`: aus Gmail holen, ins Archiv (nur ergänzen), aus der Merkliste streichen."""
+    service = _postfach(app)
+    try:
+        ziel = archiv.oeffne(k)
+    except Exception as ex:
+        raise _Abbruch(503, "archiv") from ex
+    try:
+        bericht = vorlage.archiviere(zustand, h, service, ziel, k.index_pfad)
+    except vorlage.ArchivFehler as ex:
+        raise _Abbruch(503, "archiv") from ex
+    except Exception as ex:
+        raise _Abbruch(503, "postfach") from ex
+    if bericht is None:
+        raise _Abbruch(410, "weg")
+
+
+# Weg -> (nötiger Stand, Änderung an der Merkliste)
+_WEGE = {
+    "archivieren": (vorlage.OFFEN, _archivieren),
+    "weglassen": (vorlage.OFFEN, lambda app, k, zustand, h: vorlage.lasse_weg(zustand, h)),
+    "zurueck": (vorlage.WEGLASSEN, lambda app, k, zustand, h: vorlage.zurueck(zustand, h)),
+}
+
+
+def _aendern(app: web.Application, k, h: str, weg: str) -> None:
+    """In der Sperre: zustand.json frisch lesen, prüfen, ändern, speichern."""
+    stand, aenderung = _WEGE[weg]
+    with _sperre(k):
+        zustand = _merkliste(k)
+        if vorlage.liste(zustand).get(h, {}).get("stand") != stand:
+            raise web.HTTPNotFound()
+        aenderung(app, k, zustand, h)
+        kern.speichere_zustand(k.zustand_pfad, zustand)
+
+
+def _entscheiden_fuer_claude(app: web.Application, k):
+    """Der Weg der Knöpfe für die Schreibwerkzeuge des Konnektors (#17); Fehlerwort wie in der Web-App -> konnektor.Fehler."""
+    def entscheiden(h: str, weg: str) -> None:
+        try:
+            _aendern(app, k, h, weg)
+        except _Abbruch as ab:
+            raise konnektor.Fehler(ab.fehler) from ab
+        except web.HTTPNotFound:  # zwischen Finden und Sperre entschieden (Web-App oder anderes Gespräch)
+            raise konnektor.Fehler("stand") from None
+    return entscheiden
+
+
+async def aufgabe_entscheiden(anfrage: web.Request) -> web.Response:
+    """POST …/archivieren, …/weglassen, …/zurueck."""
+    k, h = _kennung(anfrage)
+    if anfrage.app[ANMELDUNG].e.nur_lesen:  # Abnahme-Instanz (#62): keine Sperre, kein Postfach, kein Archiv
+        return _json({"fehler": "nur-lesen"}, 403)
+    try:
+        await asyncio.to_thread(_aendern, anfrage.app, k, h, anfrage.match_info["weg"])
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    return _json({"ok": True})
+
+
+async def _finom(anfrage: web.Request, schritt, art: str, gescheitert):
+    """Verbinden und Rücksprung: in der Sperre; ohne Konfiguration 503, Finom gescheitert: Warnzeile und `gescheitert()`."""
+    if (k := anfrage.app[KONFIG]) is None:
+        return None, _json({"fehler": "archiv"}, 503)
+    zurueck = anfrage.app[ANMELDUNG].e.basis + RUECKRUF_PFAD
+    try:
+        with _sperre(k):
+            return await schritt(k.zustand_pfad.parent / "finom.json", zurueck, anfrage.app[ANMELDUNG].jetzt()), None
+    except _Abbruch as ab:
+        return None, _json({"fehler": ab.fehler}, ab.status)
+    except Exception as ex:  # Netz oder unerwartete Antwort; Text ohne Schlüssel (finom.py), keine Einzelheiten nach außen
+        log.warning("%s abgelehnt: art=%s %s: %s", anfrage.path.replace("/api/finom/", "finom-"), art, type(ex).__name__, ex)
+        return None, gescheitert()
+
+
+async def finom_verbinden(anfrage: web.Request) -> web.Response:
+    """Einmalig: BuHa bei Finom registrieren und zur Anmeldung bei Finom weiterleiten."""
+    ort, fehler = await _finom(anfrage, finom.verbinden_url, "verbinden", lambda: _json({"fehler": "finom"}, 503))
+    return fehler or web.Response(status=302, headers={"Location": ort, **_NO_STORE})
+
+
+def _finom_seite(schluessel: str, status: int) -> web.Response:
+    return _zustimmung_html(f'<p class="z-karte">{escape(texte_de.FINOM[schluessel])}</p>', status)
+
+
+async def finom_rueckruf(anfrage: web.Request) -> web.Response:
+    """Rücksprung von Finom: Code gegen Schlüssel tauschen (state geprüft); Ablehnung mit Grund ohne Werte ins Protokoll."""
+    q = anfrage.query
+
+    async def schritt(pfad, zurueck, jetzt):
+        return "finom-fehler" if "error" in q else await finom.rueckruf(pfad, zurueck, q.get("code", ""), q.get("state", ""), jetzt)
+
+    grund, fehler = await _finom(anfrage, schritt, "tausch", lambda: _finom_seite("finom.fehler", 503))
+    if fehler or grund is None:
+        return fehler or _finom_seite("finom.verbunden", 200)
+    wort = q.get("error")
+    felder = ",".join(sorted({n if _WORT.fullmatch(n) else "?" for n in q}))
+    log.warning("finom-rueckruf abgelehnt: art=%s%s felder=%s", grund,
+                "" if wort is None else " fehler=" + (wort if _WORT.fullmatch(wort) else "?"), felder)
+    return _finom_seite("finom.abgelehnt" if wort == "access_denied" else "finom.fehler", 400)
+
+
+def _index(anfrage: web.Request) -> list[manifest.Eintrag] | None:
+    k = anfrage.app[KONFIG]
+    return None if k is None else manifest.lese_index(k.index_pfad)
+
+
+def _beleg(e: manifest.Eintrag) -> dict:
+    return {"sha256": e.sha256, "eingegangen": e.empfangen_am, "archiviert": e.aufgenommen_am, "quelle": e.quelle,
+            "von": e.quell_info.get("von"), "betreff": e.quell_info.get("betreff"), "dateiname": e.dateiname,
+            "groesse": e.groesse, "format": e.format}
+
+
+async def belege(anfrage: web.Request) -> web.Response:
+    """Alle archivierten Belege aus dem lokalen Index, neueste zuerst; nur die festgelegten Felder."""
+    if (eintraege := _index(anfrage)) is None:
+        return _json({"fehler": "archiv"}, 503)
+    eintraege.sort(key=lambda e: (e.empfangen_am or e.aufgenommen_am, e.sha256), reverse=True)
+    return _json({"belege": [_beleg(e) for e in eintraege]})
+
+
+def _datei_koepfe(format: str, mime: str, dateiname: str, einbetten: bool = False) -> dict:
+    """Art und Köpfe je Format: PDF und JPEG/PNG zeigt der Browser (mit `einbetten` auch eingebettet in BuHa selbst),
+    XML nur als Text, alles andere lädt er herunter."""
+    weise, csp = "inline", _CSP_EINBETTEN if einbetten else _CSP_DATEI
+    if format in ("pdf", "zugferd"):
+        art = "application/pdf"
+    elif format == "bild" and mime in ("image/jpeg", "image/png"):
+        art = mime
+    elif format in ("e-rechnung-xml", "xml"):
+        art, csp = "text/plain; charset=utf-8", "sandbox"
+    else:
+        art, weise, csp = "application/octet-stream", "attachment", None
+    kopf = {"Content-Type": art, "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f"{weise}; filename*=UTF-8''{quote(dateiname, safe='')}"}
+    if csp:
+        kopf["Content-Security-Policy"] = csp
+    return kopf
+
+
+async def beleg_datei(anfrage: web.Request) -> web.Response:
+    """Die archivierte Datei unverändert; nur Kennungen aus dem Index. Das Archiv wird erst hier geöffnet, nur gelesen."""
+    if (eintraege := _index(anfrage)) is None:
+        return _json({"fehler": "archiv"}, 503)
+    sha = anfrage.match_info["sha256"]
+    eintrag = next((e for e in eintraege if e.sha256 == sha), None) if _KENNUNG.fullmatch(sha) else None
+    if eintrag is None:
+        raise web.HTTPNotFound()
+    lesen = lambda: archiv.oeffne(anfrage.app[KONFIG]).lese(archiv.dokument_schluessel(sha))  # noqa: E731
+    try:
+        daten = await asyncio.to_thread(lesen)
+    except Exception:  # Datei fehlt oder das Archiv (GCS) antwortet nicht
+        return _json({"fehler": "archiv"}, 503)
+    return web.Response(body=daten, headers=_datei_koepfe(eintrag.format, eintrag.mime, eintrag.dateiname, einbetten=True))
+
+
+async def mcp(anfrage: web.Request) -> web.Response:
+    """Der Konnektor für die Claude-App (konnektor.py): eine JSON-RPC-Nachricht hinein, eine Antwort heraus.
+
+    Nur mit Bearer (`_mit_bearer`, #16); gelesen wird im Hintergrund (Index und Merkliste von der Platte).
+    """
+    try:
+        nachricht = await anfrage.json()
+    except ValueError:  # auch UnicodeDecodeError
+        return _json({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": konnektor.t("fehler.protokoll")}}, 400)
+    k, e = anfrage.app[KONFIG], anfrage.app[ANMELDUNG].e
+    lesen, entscheiden = _buchungen_fuer_claude(anfrage.app, k)
+    zugang = konnektor.Zugang(k, e.basis, entscheiden=_entscheiden_fuer_claude(anfrage.app, k), nur_lesen=e.nur_lesen,
+                              buchungen=lesen, buchung=entscheiden)
+    antwort = await asyncio.to_thread(konnektor.antwort, zugang, nachricht)
+    if antwort is None:
+        return web.Response(status=202)  # Mitteilung ohne id: angenommen, nichts zu sagen
+    return _json(antwort)
+
+
+@frei
+async def manifest_datei(anfrage: web.Request) -> web.Response:
+    """Beschreibung der installierbaren App."""
+    name = texte_de.TEXTE["app.name"]
+    inhalt = {
+        "id": "/", "scope": "/", "start_url": "/", "display": "standalone", "lang": "de", "name": name, "short_name": name,
+        "background_color": "#F2F3F5", "theme_color": "#F2F3F5",
+        "icons": [{"src": "/app/" + datei, "sizes": groesse, "type": "image/png", "purpose": zweck} for datei, groesse, zweck in _SYMBOLE],
+    }
+    return web.json_response(inhalt, content_type="application/manifest+json", headers=_KEIN_CACHE)
+
+
+@frei
+async def app_helfer(anfrage: web.Request) -> web.Response:
+    """Der Service Worker der App; er liegt ganz oben, damit er für die ganze Seite gilt."""
+    kopf = {"Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'self'"}
+    return web.Response(text=helfer_quelltext(), headers=kopf)
+
+
+def helfer_quelltext() -> str:
+    """sw.js mit dem Stand der App; liest Datei und Stand bei jedem Abruf, damit Tests eine neue Fassung vorspielen können."""
+    return (WEB / "sw.js").read_text(encoding="utf-8").replace("'__KENNUNG__'", json.dumps(STAND_DER_APP))
+
+
+@frei
+async def app_datei(anfrage: web.Request) -> web.StreamResponse:
+    """Skript, Gestaltung, Symbol und Schriften der App; nur unterhalb von WEB und nur erlaubte Endungen."""
+    wurzel = WEB.resolve()
+    try:
+        pfad = (wurzel / anfrage.match_info["pfad"]).resolve()
+        gefunden = wurzel in pfad.parents and pfad.suffix in _DATEI_ARTEN and pfad.is_file()
+    except (ValueError, OSError):  # NUL-Byte oder zu langer Name im Pfad: keine Datei
+        gefunden = False
+    if not gefunden:
+        raise web.HTTPNotFound()
+    art = _DATEI_ARTEN[pfad.suffix]
+    kopf = {"Content-Type": art + "; charset=utf-8" if art.startswith("text/") else art,
+            "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"}
+    return web.FileResponse(pfad, headers=kopf)
+
+
+def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=None, postfach=None) -> web.Application:
+    """`einstellungen` ist Pflicht (Tests fassen nie die echte Datenbank an); `jetzt` ist die Uhr; `konfig` das Archiv;
+    `postfach` liefert den Gmail-Dienst (Vorgabe gmail.verbinde ohne Browser, Tests geben eine Attrappe)."""
+    app = web.Application(middlewares=[ohne_packung, schutz], handler_args={"auto_decompress": False})  # 1 MB je Anfrage
+    app[ANMELDUNG], app[VERSAND], app[KONFIG] = anmeldung.Anmeldung(einstellungen, jetzt), set(), konfig
+    app[OAUTH] = oauth.Oauth(app[ANMELDUNG].db, jetzt)
+    app[POSTFACH] = {"bauen": postfach or (lambda: gmail.verbinde(konfig.gmail_credentials, konfig.gmail_token, browser=False))}
+
+    async def aufraeumen(app: web.Application) -> None:
+        await asyncio.gather(*app[VERSAND])  # laufenden Mailversand abwarten
+        app[ANMELDUNG].db.close()
+
+    app.on_cleanup.append(aufraeumen)
+    app.router.add_get("/", seite)
+    app.router.add_get("/app/{pfad:.+}", app_datei)
+    app.router.add_get("/api/gesundheit", gesundheit)
+    app.router.add_get("/api/texte/de", app_texte)
+    app.router.add_get("/api/aufgaben", aufgaben)
+    app.router.add_get("/api/uebergabe", uebergabe)
+    app.router.add_post("/api/uebergaben", uebergabe_erzeugen)
+    app.router.add_get("/api/uebergaben/{nr:[0-9]{1,9}}/paket", uebergabe_paket)
+    app.router.add_get("/api/aufgaben/{sha256}/datei", aufgabe_datei)
+    app.router.add_post("/api/aufgaben/{sha256}/{weg:archivieren|weglassen|zurueck}", aufgabe_entscheiden)
+    app.router.add_post("/api/zahlungen/{finom_id}/kein-beleg", zahlung_kein_beleg)
+    app.router.add_post("/api/zahlungen/{finom_id}/zurueck", zahlung_zurueck)
+    app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
+    app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
+    app.router.add_get("/sw.js", app_helfer)
+    app.router.add_get("/api/belege", belege)
+    app.router.add_get("/api/belege/{sha256}/datei", beleg_datei)
+    app.router.add_get("/manifest.webmanifest", manifest_datei)
+    app.router.add_post("/mcp", mcp)
+    app.router.add_get("/api/finom/verbinden", finom_verbinden)
+    app.router.add_get(RUECKRUF_PFAD, finom_rueckruf)
+    app.router.add_post("/token", token)
+    app.router.add_post("/register", register)
+    app.router.add_get("/authorize", authorize)
+    app.router.add_post("/authorize", authorize_wahl)
+    app.router.add_get("/.well-known/oauth-protected-resource/mcp", metadaten_ressource)
+    app.router.add_get("/.well-known/oauth-authorization-server", metadaten_server)
+    app.router.add_post("/api/anmeldung/code", code_anfordern)
+    app.router.add_post("/api/anmeldung/pruefen", code_pruefen)
+    app.router.add_post("/api/anmeldung/abmelden", abmelden)
+    return app
+
+
+RUECKRUF_PFAD = "/api/finom/rueckruf"
+
+
+class Zugriffsprotokoll(AccessLogger):
+    """Zugriffsprotokoll ohne Abfrage beim Rücksprung von Finom: `code` und `state` gehören in kein Protokoll (#72)."""
+
+    def _format_line(self, request, response, time):
+        zeilen = super()._format_line(request, response, time)
+        if request is None or request.path != RUECKRUF_PFAD:
+            return zeilen
+        return [(k, f"{request.method} {request.path} HTTP/{request.version.major}.{request.version.minor}"
+                 if k == "first_request_line" else v) for k, v in zeilen]
+
+
+def starten(port: int = PORT) -> None:
+    """Liest die Umgebung (BUHA_*; Fehler: anmeldung.EinstellungsFehler) und lauscht nur auf 127.0.0.1.
+    Ohne die Datei BUHA_KONFIG (Vorgabe config.toml) läuft der Dienst ohne Archiv; eine fehlerhafte bricht ab."""
+    pfad = Path(os.environ.get("BUHA_KONFIG") or "config.toml")
+    try:
+        konfig = config.lade(pfad) if pfad.exists() else None
+    except ValueError as ex:
+        raise anmeldung.EinstellungsFehler(f"BUHA_KONFIG {pfad}: {ex}") from ex
+    web.run_app(app_bauen(anmeldung.einstellungen_aus_umgebung(port), konfig=konfig), host=HOST, port=port,
+                access_log_class=Zugriffsprotokoll)

@@ -1,0 +1,512 @@
+"""Buchungsvorschläge speichern, lesen und entscheiden (#96, AC-6 bis AC-10). Alle Daten erfunden."""
+
+import json
+import sqlite3
+from datetime import date
+
+import pytest
+
+from belege.cli import main
+from conftest import text_pdf
+
+KOPF = ("Konto;Beschriftung Konto;Datum;BU;Gegenkonto;Beschriftung Gegenkonto;Buchungstext;Belegfeld 1;"
+        "Umsatz Soll;Umsatz Haben")
+CONFIG = ('[archiv]\ntyp = "lokal"\npfad = "archiv"\n[index]\npfad = "manifest.jsonl"\nzustand = "zustand.json"\n'
+          '[zuordnung]\nab = "2026-04-01"\n[kontierung]\nkontoblatt = "kontoblatt.csv"\n')
+JETZT = "2026-04-20T08:00:00+00:00"
+
+# Alpha: 3 gleiche Buchungen (wahrscheinlich); Bravo: 1 Buchung (unsicher); Charlie: bisher nur 511, Beleg 19 % (unsicher);
+# Delta: 2 gleiche Buchungen (wahrscheinlich).
+KONTOBLATT = [
+    "70001;Alpha Software GmbH;05.01.2026;401;6300;Software;Alpha;ERF-A1;;119,00",
+    "70001;Alpha Software GmbH;05.02.2026;401;6300;Software;Alpha;ERF-A2;;119,00",
+    "70001;Alpha Software GmbH;05.03.2026;401;6300;Software;Alpha;ERF-A3;;119,00",
+    "70002;Bravo Druck GmbH;06.03.2026;401;6400;Druckkosten;Bravo;ERF-B1;;42,00",
+    "70003;Charlie Reinigung KG;07.02.2026;511;6500;Reinigung;Charlie;ERF-C1;;59,50",
+    "70003;Charlie Reinigung KG;07.03.2026;511;6500;Reinigung;Charlie;ERF-C2;;59,50",
+    "70004;Delta Bürobedarf GmbH;08.02.2026;401;6600;Büromaterial;Delta;ERF-D1;;11,90",
+    "70004;Delta Bürobedarf GmbH;08.03.2026;401;6600;Büromaterial;Delta;ERF-D2;;11,90",
+]
+
+
+def _beleg(name: str, tag: str, betrag: str, nummer: str) -> bytes:
+    return text_pdf([name, "Erfundene Straße 1, 12345 Musterstadt", f"Rechnungsnummer: {nummer}",
+                     f"Rechnungsdatum: {tag}.04.2026", f"1 Leistung {betrag} €", "MwSt 19 %", f"Gesamtbetrag {betrag} €"])
+
+
+BELEGE = {  # Datei → (Aussteller, Tag im April, Betrag, Rechnungsnummer)
+    "a1.pdf": ("Alpha Software GmbH", "03", "119,00", "ERF-101"),
+    "a2.pdf": ("Alpha Software GmbH", "10", "238,00", "ERF-102"),
+    "b.pdf": ("Bravo Druck GmbH", "05", "42,00", "ERF-201"),
+    "c.pdf": ("Charlie Reinigung KG", "12", "59,50", "ERF-301"),
+    "d.pdf": ("Delta Bürobedarf GmbH", "15", "11,90", "ERF-401"),
+}
+
+
+def kontoblatt(tmp_path, zeilen):
+    (tmp_path / "kontoblatt.csv").write_bytes(("\n".join(["Kontoblatt erfunden;;;;;;;;;", KOPF, *zeilen]) + "\n")
+                                              .encode("utf-8-sig"))
+
+
+def bestand(tmp_path, dateien=tuple(BELEGE)) -> list[str]:
+    (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
+    kontoblatt(tmp_path, KONTOBLATT)
+    eingang = tmp_path / "eingang"
+    eingang.mkdir()
+    for d in dateien:
+        (eingang / d).write_bytes(_beleg(*BELEGE[d]))
+    cfg = ["--config", str(tmp_path / "config.toml")]
+    assert main(cfg + ["ordner", str(eingang)]) == 0
+    return cfg
+
+
+def kontieren(cfg) -> None:
+    assert main(cfg + ["kontieren"]) == 0
+
+
+def speicher(tmp_path):
+    from belege import buchungen
+
+    return buchungen.Speicher(tmp_path / "buchungen.sqlite")
+
+
+def zeilen(tmp_path, sql: str, *werte) -> list[tuple]:
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    try:
+        return db.execute(sql, werte).fetchall()
+    finally:
+        db.close()
+
+
+def sha_von(tmp_path, nummer: str) -> str:
+    return zeilen(tmp_path, "SELECT sha256 FROM vorschlag WHERE rechnungsnummer = ?", nummer)[0][0]
+
+
+def vorschlag(tmp_path, sha: str) -> tuple:
+    return zeilen(tmp_path, "SELECT konto, gegenkonto, schluessel, stufe, gruende, zeitpunkt FROM vorschlag "
+                            "WHERE sha256 = ?", sha)[0]
+
+
+def entscheide_wie_vorgeschlagen(s, tmp_path, sha: str) -> bool:
+    konto, gegenkonto, schluessel = vorschlag(tmp_path, sha)[:3]
+    return s.entscheide(sha, konto, gegenkonto, schluessel, JETZT)
+
+
+def anzahl(tmp_path, tabelle: str) -> int:
+    return zeilen(tmp_path, f"SELECT count(*) FROM {tabelle}")[0][0]
+
+
+def test_ac6_offen_neu_berechnet_entschieden_unveraendert_archiv_nicht_gelesen(tmp_path, monkeypatch, capsys):
+    cfg = bestand(tmp_path, ("a1.pdf", "a2.pdf"))
+    assert main(cfg + ["zuordnen"]) == 0  # Angaben als Zwischenstand in bewegungen.sqlite
+    kontieren(cfg)
+    s = speicher(tmp_path)
+    erster, zweiter = sha_von(tmp_path, "ERF-101"), sha_von(tmp_path, "ERF-102")
+    assert vorschlag(tmp_path, zweiter)[1] == 6300
+    assert entscheide_wie_vorgeschlagen(s, tmp_path, erster) is False
+    entschieden_vorher = vorschlag(tmp_path, erster)
+
+    # Das Kontoblatt ändert sich: Alpha geht jetzt öfter auf 6310.
+    kontoblatt(tmp_path, KONTOBLATT + [f"70001;Alpha Software GmbH;0{m}.03.2026;401;6310;Cloud;Alpha;ERF-A{m}0;;119,00"
+                                       for m in (6, 7, 8, 9)])
+
+    def kein_archiv(*_a, **_k):
+        raise AssertionError("Archiv für schon bekannte Belege gelesen")
+
+    import belege.archiv
+
+    monkeypatch.setattr(belege.archiv, "oeffne", kein_archiv)
+    capsys.readouterr()
+    kontieren(cfg)
+    assert vorschlag(tmp_path, zweiter)[1] == 6310
+    assert vorschlag(tmp_path, erster) == entschieden_vorher
+    assert anzahl(tmp_path, "vorschlag") == 2
+
+
+def test_ac7_bestaetigt_ohne_regel_zweiter_aufruf_valueerror(tmp_path):
+    cfg = bestand(tmp_path, ("a1.pdf",))
+    kontieren(cfg)
+    s = speicher(tmp_path)
+    sha = sha_von(tmp_path, "ERF-101")
+    assert entscheide_wie_vorgeschlagen(s, tmp_path, sha) is False
+    assert zeilen(tmp_path, "SELECT sha256, art, konto, gegenkonto, schluessel, zeitpunkt FROM entscheidung") == [
+        (sha, "bestaetigt", 70001, 6300, "401", JETZT)]
+    assert anzahl(tmp_path, "regel") == 0
+    with pytest.raises(ValueError):
+        s.entscheide(sha, 70001, 6400, "401", "2026-04-21T08:00:00+00:00")
+    assert anzahl(tmp_path, "entscheidung") == 1 and anzahl(tmp_path, "regel") == 0
+
+
+def test_ac8_geaendert_mit_regel_gilt_fuer_naechsten_beleg(tmp_path):
+    cfg = bestand(tmp_path, ("a1.pdf", "a2.pdf"))
+    kontieren(cfg)
+    s = speicher(tmp_path)
+    erster, zweiter = sha_von(tmp_path, "ERF-101"), sha_von(tmp_path, "ERF-102")
+    assert vorschlag(tmp_path, zweiter)[3] in ("unsicher", "wahrscheinlich")
+    assert s.entscheide(erster, 70001, 6400, "401", JETZT) is True
+    assert zeilen(tmp_path, "SELECT sha256, art, konto, gegenkonto, schluessel FROM entscheidung") == [
+        (erster, "geaendert", 70001, 6400, "401")]
+    assert zeilen(tmp_path, "SELECT konto, gegenkonto, schluessel, zeitpunkt, sha256 FROM regel") == [
+        (70001, 6400, "401", JETZT, erster)]
+    kontieren(cfg)
+    konto, gegenkonto, schluessel, stufe = vorschlag(tmp_path, zweiter)[:4]
+    assert (konto, gegenkonto, schluessel, stufe) == (70001, 6400, "401", "sicher")
+    assert zweiter not in [e["sha256"] for e in s.offene()]
+    sicher = s.offene("sicher")
+    assert [e["sha256"] for e in sicher] == [zweiter]
+    assert sicher[0]["stufe"] == "sicher" and sicher[0]["stufe_grund"] == "Deine Regel für diesen Lieferanten"
+    assert sicher[0]["konto"] == {"nummer": 6400, "name": "Druckkosten"}
+
+
+def test_ac9_unbekannte_kennung_und_wert_ausserhalb_auswahl(tmp_path):
+    cfg = bestand(tmp_path, ("a1.pdf",))
+    kontieren(cfg)
+    s = speicher(tmp_path)
+    sha = sha_von(tmp_path, "ERF-101")
+    with pytest.raises(KeyError):
+        s.entscheide("0" * 64, 70001, 6300, "401", JETZT)
+    with pytest.raises(ValueError):
+        s.entscheide(sha, 70001, 9999, "401", JETZT)  # Konto gibt es nicht
+    with pytest.raises(ValueError):
+        s.entscheide(sha, 79999, 6300, "401", JETZT)  # Lieferant gibt es nicht
+    with pytest.raises(ValueError):
+        s.entscheide(sha, 70001, 6300, "999", JETZT)  # Steuer gibt es nicht
+    assert anzahl(tmp_path, "entscheidung") == 0 and anzahl(tmp_path, "regel") == 0
+    assert entscheide_wie_vorgeschlagen(s, tmp_path, sha) is False  # der Vorschlag ist weiter offen
+
+
+def test_ac10_offene_nur_unsichere_neueste_zuerst_mit_namen(tmp_path):
+    cfg = bestand(tmp_path)
+    kontieren(cfg)
+    s = speicher(tmp_path)
+    assert s.entscheide(sha_von(tmp_path, "ERF-101"), 70001, 6400, "401", JETZT) is True
+    kontieren(cfg)  # a2 wird sicher, d bleibt wahrscheinlich, b und c unsicher
+
+    offen = s.offene()
+    assert [e["rechnungsnummer"] for e in offen] == ["ERF-301", "ERF-201"]  # 12.04. vor 05.04.
+    assert all(e["stufe"] == "unsicher" for e in offen)
+    c, b = offen
+    assert c["lieferant"] == {"nummer": 70003, "name": "Charlie Reinigung KG"}
+    assert c["konto"] == {"nummer": 6500, "name": "Reinigung"}
+    assert c["steuer"] == {"schluessel": "401", "text": "19 % Vorsteuer"}
+    assert c["stufe_grund"] == "Steuer laut Beleg, bei diesem Lieferanten neu"
+    assert c["gruende"] == ["Steuer laut Beleg, bei diesem Lieferanten neu"]
+    assert (c["betrag"], c["datum"], c["dateiname"], c["format"]) == (5950, "2026-04-12", "c.pdf", "pdf")
+    assert b["stufe_grund"] == "Bisher nur 1 Beleg von diesem Lieferanten"
+    assert b["konto"] == {"nummer": 6400, "name": "Druckkosten"}
+    assert str(tmp_path) not in json.dumps(offen) and "/" not in json.dumps([e["dateiname"] for e in offen])
+
+    wahrscheinlich = s.offene("wahrscheinlich")
+    assert [e["rechnungsnummer"] for e in wahrscheinlich] == ["ERF-401"]
+    assert wahrscheinlich[0]["stufe_grund"] == "Bisher 2 Belege, immer dieses Konto"
+    assert [e["rechnungsnummer"] for e in s.offene("sicher")] == ["ERF-102"]
+
+    a = s.auswahl()
+    assert {"nummer": 70003, "name": "Charlie Reinigung KG"} in a["lieferanten"]
+    assert {"nummer": 6600, "name": "Büromaterial"} in a["konten"]
+    assert {(x["nummer"]) for x in a["lieferanten"]} == {70001, 70002, 70003, 70004}
+    assert {(x["nummer"]) for x in a["konten"]} == {6300, 6400, 6500, 6600}
+    steuer = {x["schluessel"]: x["text"] for x in a["steuer"]}
+    assert steuer["401"] == "19 % Vorsteuer" and steuer["402"] == "7 % Vorsteuer"
+    assert steuer["511"] == "Ausland (Steuer schuldet der Empfänger)" and steuer[""] == "ohne Steuer"
+
+
+def test_ac10_steuer_in_worten():
+    from decimal import Decimal
+
+    from belege.texte_de import steuer_text
+
+    assert steuer_text("401") == "19 % Vorsteuer" and steuer_text("402") == "7 % Vorsteuer"
+    assert steuer_text("511") == "Ausland (Steuer schuldet der Empfänger)" and steuer_text("") == "ohne Steuer"
+    assert steuer_text("mehrere", [Decimal(7), Decimal(19)]) == "7 % und 19 % Vorsteuer"
+    assert steuer_text("94") == "Schlüssel 94"
+
+
+def test_96_f001_kontoblatt_nur_kopfzeile_ausgang_1_nichts_gespeichert(tmp_path, capsys):
+    cfg = bestand(tmp_path)
+    kontieren(cfg)
+    vorher = (zeilen(tmp_path, "SELECT * FROM vorschlag ORDER BY sha256"),
+              zeilen(tmp_path, "SELECT * FROM konto_name ORDER BY nummer, art"))
+    assert vorher[1]
+    kontoblatt(tmp_path, [])  # nur Kopfzeile, keine Buchungen
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 1
+    assert "keine Buchungen" in capsys.readouterr().err
+    assert (zeilen(tmp_path, "SELECT * FROM vorschlag ORDER BY sha256"),
+            zeilen(tmp_path, "SELECT * FROM konto_name ORDER BY nummer, art")) == vorher
+
+
+@pytest.mark.parametrize("inhalt", [b"", "Kontoblatt erfunden;;;\n70001;Alpha;05.01.2026;401;6300\n".encode("utf-8-sig")])
+def test_96_f002_kontoblatt_leer_oder_ohne_kopfzeile_ausgang_1(tmp_path, capsys, inhalt):
+    cfg = bestand(tmp_path)
+    kontieren(cfg)
+    vorher = zeilen(tmp_path, "SELECT * FROM konto_name ORDER BY nummer, art")
+    (tmp_path / "kontoblatt.csv").write_bytes(inhalt)
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 1
+    assert "Kopfzeile" in capsys.readouterr().err
+    assert zeilen(tmp_path, "SELECT * FROM konto_name ORDER BY nummer, art") == vorher
+
+
+
+# --- #23 gebuchte(von, bis, arten): was ins Quartalspaket gehört und was offen bleibt -------------------------------
+
+def _sha(n: int) -> str:
+    return f"{n:064x}"
+
+
+def _v(n: int, **kw) -> dict:
+    """Ein erfundener Vorschlag im Quartal 4/2026; Personenkonto 70001, Gegenkonto 6805, Schlüssel 401, 119,00 €."""
+    werte = dict(sha256=_sha(n), konto=70001, gegenkonto=6805, schluessel="401", stufe="sicher", betrag=11900,
+                 datum="2026-11-04", rechnungsnummer=f"ERF-{n}", dateiname=f"beleg{n}.pdf")
+    werte.update(kw)
+    return werte
+
+
+NAMEN = [(70001, "Beispielfirma GmbH", "lieferant"), (70002, "Musterstrom AG", "lieferant"),
+         (10011, "Musterkunde AG", "lieferant"), (6805, "Telefon", "gegenkonto"), (6815, "Hosting", "gegenkonto"),
+         (4400, "Erlöse 19 %", "gegenkonto")]
+
+
+def _gebuchte(tmp_path, vorschlaege, entscheidungen=(), arten=None, von=date(2026, 10, 1), bis=date(2026, 12, 31)):
+    from conftest import buchungsdaten
+
+    s = buchungsdaten(tmp_path / "buchungen.sqlite", vorschlaege, entscheidungen, NAMEN)
+    arten = {v["sha256"]: "rechnung" for v in vorschlaege} if arten is None else arten
+    gebucht, offen = s.gebuchte(von, bis, arten)
+    return {z["sha256"]: z for z in gebucht}, {z["sha256"]: z for z in offen}
+
+
+def test_gebuchte_mit_entscheidung_gilt_die_entscheidung(tmp_path):
+    """AC-4: Ein unsicherer Vorschlag mit Entscheidung „geändert“ ist gebucht, mit den Werten der Entscheidung."""
+    gebucht, offen = _gebuchte(tmp_path, [_v(1, stufe="unsicher")],
+                               [(_sha(1), "geaendert", 70002, 6815, "402")])
+    z = gebucht[_sha(1)]
+    assert (z["personenkonto"], z["gegenkonto"], z["schluessel"]) == (70002, 6815, "402")
+    assert z["name"] == "Musterstrom AG" and z["betrag"] == 11900 and z["datum"] == "2026-11-04"
+    assert z["rechnungsnummer"] == "ERF-1" and z["dateiname"] == "beleg1.pdf"
+    assert not offen
+
+
+def test_gebuchte_ohne_pruefung_sicher_und_wahrscheinlich(tmp_path):
+    """AC-4: Sichere und wahrscheinliche Vorschläge ohne Entscheidung gelten als gebucht, mit den Werten des Vorschlags."""
+    gebucht, offen = _gebuchte(tmp_path, [_v(1), _v(2, stufe="wahrscheinlich", konto=10011, gegenkonto=4400,
+                                                    schluessel="")])
+    assert set(gebucht) == {_sha(1), _sha(2)} and not offen
+    assert (gebucht[_sha(1)]["personenkonto"], gebucht[_sha(1)]["name"]) == (70001, "Beispielfirma GmbH")
+    assert (gebucht[_sha(2)]["personenkonto"], gebucht[_sha(2)]["gegenkonto"], gebucht[_sha(2)]["schluessel"]) == \
+        (10011, 4400, "")
+
+
+def test_gebuchte_offen_mit_grund(tmp_path):
+    """AC-4: unsicher ohne Entscheidung, Schlüssel „mehrere“ (auch entschieden), ohne Datum, ohne Betrag, ohne Konto."""
+    vorschlaege = [_v(1, stufe="unsicher"), _v(2, schluessel="mehrere", saetze=["19", "7"]),
+                   _v(3, schluessel="mehrere", saetze=["19", "7"]), _v(4, datum=None), _v(5, betrag=None),
+                   _v(6, gegenkonto=None), _v(7, konto=None)]
+    gebucht, offen = _gebuchte(tmp_path, vorschlaege, [(_sha(3), "bestaetigt", 70001, 6805, None)])
+    assert not gebucht
+    assert {s: z["grund"] for s, z in offen.items()} == {
+        _sha(1): "unsicher", _sha(2): "mehrere Steuersätze", _sha(3): "mehrere Steuersätze", _sha(4): "ohne Datum",
+        _sha(5): "ohne Betrag", _sha(6): "ohne Konto", _sha(7): "ohne Konto"}
+
+
+def test_gebuchte_gutschrift_und_art_unbekannt_bleiben_offen(tmp_path):
+    """AC-4: Eine Gutschrift und ein Beleg ohne Eintrag in beleg_angaben gehen nie als Rechnung ins Paket."""
+    gebucht, offen = _gebuchte(tmp_path, [_v(1), _v(2), _v(3)], arten={_sha(1): "rechnung", _sha(2): "gutschrift"})
+    assert set(gebucht) == {_sha(1)}
+    assert {s: z["grund"] for s, z in offen.items()} == {_sha(2): "Gutschrift", _sha(3): "Art unbekannt"}
+
+
+def test_gebuchte_personenkonto_ausserhalb_der_bereiche_offen(tmp_path):
+    """Personenkonto 50000 ist weder Kreditor (7xxxx) noch Debitor (1xxxx) und gehört nicht ins Paket."""
+    gebucht, offen = _gebuchte(tmp_path, [_v(1, konto=50000), _v(2)])
+    assert set(gebucht) == {_sha(2)} and _sha(1) in offen and offen[_sha(1)]["grund"]
+
+
+def test_gebuchte_zeitraum_nach_belegdatum(tmp_path):
+    """AC-5: Maßgeblich ist das Belegdatum; die Grenztage gehören dazu, Tage davor und danach nicht (auch nicht offen)."""
+    vorschlaege = [_v(1, datum="2026-09-30"), _v(2, datum="2026-10-01"), _v(3, datum="2026-12-31"),
+                   _v(4, datum="2027-01-01"), _v(5, datum="2026-09-30", stufe="unsicher")]
+    gebucht, offen = _gebuchte(tmp_path, vorschlaege)
+    assert set(gebucht) == {_sha(2), _sha(3)}
+    assert not offen
+
+
+def test_gebuchte_aendert_die_datenbank_nicht(tmp_path):
+    """Lesen für das Paket schreibt nichts in buchungen.sqlite."""
+    from conftest import buchungsdaten
+
+    pfad = tmp_path / "buchungen.sqlite"
+    s = buchungsdaten(pfad, [_v(1), _v(2, stufe="unsicher")], (), NAMEN)
+    vorher = pfad.read_bytes()
+    s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung", _sha(2): "rechnung"})
+    assert pfad.read_bytes() == vorher
+
+
+def test_gebuchte_betrag_null_bleibt_offen(tmp_path):
+    """Adversary F001: Betrag 0 gehört nicht ins Paket (der Stapel verlangt einen positiven Umsatz)."""
+    gebucht, offen = _gebuchte(tmp_path, [_v(1, betrag=0), _v(2)])
+    assert set(gebucht) == {_sha(2)} and offen[_sha(1)]["grund"] == "ohne Betrag"
+
+
+# --- #101 offene(*stufen): sichere und wahrscheinliche Vorschläge für die Gruppe „Ohne Prüfung gebucht“ ---------------
+
+def test_101_ac1_offene_mehrere_stufen_neueste_zuerst_entschiedene_fehlen(tmp_path):
+    """AC-1: GIVEN sichere, wahrscheinliche und unsichere Vorschläge, zwei davon entschieden;
+    WHEN offene("sicher", "wahrscheinlich"); THEN genau die nicht entschiedenen sicheren und wahrscheinlichen,
+    Datum absteigend, bei gleichem Datum nach sha256; offene() liefert weiter nur die unsicheren."""
+    from conftest import buchungsdaten
+
+    vorschlaege = [_v(1, datum="2026-11-04"), _v(2, stufe="wahrscheinlich", datum="2026-12-01"),
+                   _v(3, datum="2026-12-01"), _v(4, stufe="unsicher", datum="2026-12-10"),
+                   _v(5, stufe="wahrscheinlich", datum="2026-10-15"), _v(6, datum="2026-12-20"),
+                   _v(7, stufe="wahrscheinlich", datum="2026-12-21"), _v(8, stufe="unsicher", datum="2026-11-11")]
+    s = buchungsdaten(tmp_path / "buchungen.sqlite", vorschlaege,
+                      [(_sha(6), "bestaetigt", 70001, 6805, "401"), (_sha(7), "geaendert", 70002, 6815, "401")], NAMEN)
+
+    gebucht = s.offene("sicher", "wahrscheinlich")
+
+    assert [e["sha256"] for e in gebucht] == [_sha(2), _sha(3), _sha(1), _sha(5)]
+    assert [e["stufe"] for e in gebucht] == ["wahrscheinlich", "sicher", "sicher", "wahrscheinlich"]
+    assert gebucht[0]["lieferant"] == {"nummer": 70001, "name": "Beispielfirma GmbH"}
+    assert gebucht[0]["konto"] == {"nummer": 6805, "name": "Telefon"}
+    assert set(gebucht[0]) == set(s.offene()[0])
+    assert [e["sha256"] for e in s.offene()] == [_sha(4), _sha(8)]
+
+
+# --- #98: Belege mit Teilen je Steuersatz (AC-4, AC-6) ----------------------------------------------------------------
+
+TEILE = [["402", 10700], ["401", 23800]]
+
+
+def test_98_ac4_gebuchte_mit_teilen(tmp_path):
+    """Mit Teilen ist ein „mehrere“-Beleg gebucht: eine Zeile je Beleg, Teile mit Schlüssel und Bruttoteil in Cent."""
+    gebucht, offen = _gebuchte(tmp_path, [_v(1, schluessel="mehrere", saetze=["7", "19"], teile=TEILE, betrag=34500),
+                                          _v(2, schluessel="mehrere", saetze=["7", "19"], teile=TEILE, betrag=34500,
+                                             stufe="unsicher"),
+                                          _v(3, schluessel="mehrere", saetze=["7", "19"])],
+                               [(_sha(2), "bestaetigt", 70001, 6805, None)])
+    assert set(gebucht) == {_sha(1), _sha(2)} and set(offen) == {_sha(3)}
+    for n in (1, 2):
+        z = gebucht[_sha(n)]
+        assert z["teile"] == [{"schluessel": "402", "betrag": 10700}, {"schluessel": "401", "betrag": 23800}]
+        assert (z["personenkonto"], z["gegenkonto"], z["betrag"]) == (70001, 6805, 34500)
+    assert gebucht[_sha(2)]["geprueft"] and not gebucht[_sha(1)]["geprueft"]
+    assert offen[_sha(3)]["grund"] == "mehrere Steuersätze" and "teile" not in offen[_sha(3)]
+
+
+def test_98_ac4_teile_aus_dem_lauf_gespeichert(tmp_path):
+    """`zeile` schreibt die Teile des Vorschlags; nach einer Entscheidung in BuHa bleiben sie erhalten."""
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from belege import buchungen
+    from belege.auslesen import Angaben
+    from belege.kontierung import Vorschlag
+
+    e = SimpleNamespace(sha256=_sha(7), dateiname="beleg7.pdf", format="pdf")
+    a = Angaben(brutto=Decimal("345.00"), datum="2026-11-04", rechnungsnummer="ERF-7")
+    v = Vorschlag(konto=70001, gegenkonto=6805, schluessel="mehrere", saetze=[Decimal(7), Decimal(19)],
+                  teile=[("402", 10700), ("401", 23800)])
+    s = buchungen.Speicher(tmp_path / "buchungen.sqlite")
+    s.speichere([buchungen.zeile(e, a, v, "unsicher", "Neuer Lieferant", "2026-12-20T05:17:00+00:00")], {}, NAMEN)
+    assert s.entscheide(_sha(7), 70001, 6805, None, "2026-12-21T08:00:00+00:00") is False
+    gebucht, offen = buchungen.Speicher.lesend(tmp_path / "buchungen.sqlite").gebuchte(
+        date(2026, 10, 1), date(2026, 12, 31), {_sha(7): "rechnung"})
+    assert not offen and [g["teile"] for g in gebucht] == [[{"schluessel": "402", "betrag": 10700},
+                                                            {"schluessel": "401", "betrag": 23800}]]
+
+
+ALTES_SCHEMA = (
+    "CREATE TABLE vorschlag (sha256 TEXT PRIMARY KEY, konto INTEGER, gegenkonto INTEGER, schluessel TEXT, "
+    "saetze TEXT NOT NULL, stufe TEXT NOT NULL, stufe_grund TEXT NOT NULL, gruende TEXT NOT NULL, betrag INTEGER, datum TEXT, "
+    "rechnungsnummer TEXT, dateiname TEXT NOT NULL, format TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
+
+
+def test_98_ac6_alte_datenbank_ohne_spalte_teile(tmp_path):
+    """Eine Datenbank ohne Spalte `teile` wird weiterbenutzt; ihre Vorschläge gelten als ohne Teile."""
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    db = sqlite3.connect(pfad)
+    for tabelle in (ALTES_SCHEMA, *buchungen.TABELLEN[1:]):  # übrige Tabellen wie im alten Stand
+        db.execute(tabelle)
+    db.executemany("INSERT INTO vorschlag VALUES (?, 70001, 6805, ?, '[\"7\", \"19\"]', 'sicher', '', '[]', 34500, "
+                   "'2026-11-04', ?, 'beleg.pdf', 'pdf', '2026-12-20T05:17:00+00:00', 'alt')",
+                   [(_sha(1), "mehrere", "ERF-1"), (_sha(2), "401", "ERF-2")])
+    db.commit()
+    db.close()
+    arten = {_sha(1): "rechnung", _sha(2): "rechnung"}
+    gebucht, offen = buchungen.Speicher.lesend(pfad).gebuchte(date(2026, 10, 1), date(2026, 12, 31), arten)
+    assert [g["sha256"] for g in gebucht] == [_sha(2)] and "teile" not in gebucht[0]
+    assert [(o["sha256"], o["grund"]) for o in offen] == [(_sha(1), "mehrere Steuersätze")]
+    s = buchungen.Speicher(pfad)
+    assert s.offene("sicher") and s.lese()[2] == set()  # nachgerüstet, ohne Fehler
+    gebucht, offen = buchungen.Speicher.lesend(pfad).gebuchte(date(2026, 10, 1), date(2026, 12, 31), arten)
+    assert [g["sha256"] for g in gebucht] == [_sha(2)] and [o["grund"] for o in offen] == ["mehrere Steuersätze"]
+
+
+def test_98_f003_nachruesten_bei_gleichzeitigem_start_ohne_fehler(tmp_path):
+    """Hat ein anderer Prozess die Spalte schon nachgerüstet, endet das Nachrüsten ohne Fehler."""
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    buchungen.Speicher(pfad).lese()  # Spalte vorhanden
+    db = sqlite3.connect(pfad)
+
+    class VorDemAnderen:  # sieht die Spalte noch nicht, wie kurz bevor der andere Prozess sie anlegt
+        def execute(self, sql, *werte):
+            return [] if sql.startswith("PRAGMA") else db.execute(sql, *werte)
+
+    try:
+        buchungen._spalte_teile(VorDemAnderen())  # ALTER TABLE trifft auf „duplicate column“
+        assert [z[1] for z in db.execute("PRAGMA table_info(vorschlag)")].count("teile") == 1
+    finally:
+        db.close()
+
+
+# ==== #145: Sonderfall Fremdwährung (Spec docs/specs/fast/sonderfall-fremdwaehrung.md), alle Daten erfunden ==========
+
+def _gebuchte_euro(tmp_path, vorschlaege, euro):
+    from conftest import buchungsdaten
+
+    s = buchungsdaten(tmp_path / "buchungen.sqlite", vorschlaege, (), NAMEN)
+    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {v["sha256"]: "rechnung" for v in vorschlaege},
+                                euro)
+    return {z["sha256"]: z for z in gebucht}, {z["sha256"]: z for z in offen}
+
+
+def test_145_ac3_gebuchte_mit_euro_betrag_und_schluessel_511(tmp_path):
+    """AC-3: USD 20.00, wahrscheinlich, Euro-Betrag 1855: gebucht mit 1855 und Schlüssel 511, nie mit 2000."""
+    gebucht, offen = _gebuchte_euro(tmp_path, [_v(1, schluessel="511", betrag=2000, stufe="wahrscheinlich"), _v(2)],
+                                    {_sha(1): 1855})
+    assert not offen
+    assert (gebucht[_sha(1)]["betrag"], gebucht[_sha(1)]["schluessel"]) == (1855, "511")
+    assert gebucht[_sha(2)]["betrag"] == 11900  # EUR-Beleg: Betrag vom Beleg
+
+
+def test_145_ac4_ohne_euro_betrag_offen_mit_eigenem_grund(tmp_path):
+    """AC-4: USD-Beleg ohne zugeordnete Zahlung: offen mit Grund „Fremdwährung ohne Euro-Betrag“."""
+    gebucht, offen = _gebuchte_euro(tmp_path, [_v(1, schluessel="511", betrag=2000)], {_sha(1): None})
+    assert not gebucht
+    assert offen[_sha(1)]["grund"] == "Fremdwährung ohne Euro-Betrag"
+
+
+def test_145_ac5_teile_anteilig_in_ganzen_cent_summe_gleich_euro_betrag(tmp_path):
+    """AC-5: Teile 15.00 und 5.00 USD, Euro-Betrag 18,55 €: anteilig in ganzen Cent, Rest auf den letzten Teil."""
+    gebucht, _ = _gebuchte_euro(tmp_path, [
+        _v(1, schluessel="mehrere", saetze=["0", "19"], teile=[["511", 1500], ["401", 500]], betrag=2000),
+        _v(2, schluessel="mehrere", saetze=["0", "7", "19"], teile=[["511", 1000], ["402", 1000], ["401", 1000]],
+           betrag=3000)], {_sha(1): 1855, _sha(2): 1000})
+    assert gebucht[_sha(1)]["teile"] == [{"schluessel": "511", "betrag": 1391}, {"schluessel": "401", "betrag": 464}]
+    assert gebucht[_sha(1)]["betrag"] == 1855
+    assert [t["betrag"] for t in gebucht[_sha(2)]["teile"]] == [333, 333, 334]
+
+
+def test_145_ac6_ohne_euro_angabe_wie_vorher(tmp_path):
+    """AC-6: ohne `euro` oder für Belege, die darin fehlen (EUR, ohne Währung): Betrag und Teile vom Beleg."""
+    vorschlaege = [_v(1), _v(2, schluessel="mehrere", saetze=["7", "19"], teile=TEILE, betrag=34500)]
+    for i, euro in enumerate((None, {}, {_sha(9): None})):
+        gebucht, offen = _gebuchte_euro(tmp_path / f"fall{i}", vorschlaege, euro)
+        assert not offen and gebucht[_sha(1)]["betrag"] == 11900
+        assert gebucht[_sha(2)]["teile"] == [{"schluessel": "402", "betrag": 10700}, {"schluessel": "401", "betrag": 23800}]

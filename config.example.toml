@@ -1,0 +1,54 @@
+# Kopieren nach config.toml und anpassen. config.toml wird nicht committet.
+
+[archiv]
+# "lokal" zum Ausprobieren, "gcs" für den Betrieb (Bucket mit Aufbewahrungssperre)
+typ = "lokal"
+pfad = "daten/archiv"            # nur bei typ = "lokal"
+# bucket = "mein-belege-archiv" # nur bei typ = "gcs"
+
+[index]
+# Lokale Kopie des Manifests; jederzeit mit `belege index` aus dem Archiv neu aufbaubar
+pfad = "daten/manifest.jsonl"
+zustand = "daten/zustand.json"
+
+[gmail]
+# Gmail-Suchsyntax: welche Mails Belege enthalten
+suche = "label:Belege has:attachment"
+credentials = "credentials.json"   # OAuth-Client (Desktop-App) aus der Google Cloud Console
+token = "token.json"               # entsteht beim ersten Anmelden
+
+[eingang]
+endungen = ["pdf", "xml", "jpg", "jpeg", "png", "heic", "tif", "tiff"]
+# Kleinere Bilder sind fast immer Logos aus Mail-Signaturen
+min_bildgroesse_kb = 30
+
+[erkennung]
+# Namen, auf die eigene Rechnungen lauten. Nennt eine Rechnung jemand anderen, wird sie vorgelegt.
+empfaenger = ["Muster"]
+# Letzte vier Ziffern privater Karten: damit Bezahltes wird nicht archiviert.
+private_karten = []
+# Steht einer dieser Texte im Beleg, gilt er trotz privater Karte als Firmenbeleg.
+# karten_ausnahmen = ["Beispiel Entwicklerprogramm"]
+# Ordner mit Belegen, die schon bei DATEV liegen; sie werden nicht noch einmal archiviert.
+# bestand = "daten/datev-2026/belege"
+
+[zuordnung]
+# Zahlungen ohne Beleg erscheinen in BuHa unter „Aufgaben“ erst ab diesem Tag (JJJJ-MM-TT), mindestens 7 Tage alt.
+# Üblich: erster Tag des ersten Quartals, das noch nicht beim Steuerbüro liegt. Ohne Eintrag: keine Zahlungen.
+ab = "2026-10-01"  # Beispielwert, vor dem Einsatz anpassen
+
+[kontierung]
+# DATEV-Kontoblatt (CSV), aus dem jeder Lauf die Buchungsvorschläge lernt; liegt nur unter daten/, nie im Repo.
+# Ohne Eintrag erzeugt `belege kontieren` keine Vorschläge.
+# kontoblatt = "daten/kontoblatt.csv"
+
+[datev]
+# Diese Werte gibt der Steuerberater vor. Fehlen sie, setzt der Export Platzhalter ein
+# (Beraternummer 1001, Mandant 1, Bankkonto 1800) und weist darauf hin.
+# beraternummer = 1234567
+# mandantennummer = 12345
+sachkontenlaenge = 4
+wj_beginn = "01-01"          # Beginn des Wirtschaftsjahres, MM-TT
+# bankkonto = 1800           # Sachkonto des Finom-Kontos (SKR04: 1800, SKR03: 1200 – beim StB erfragen)
+# kontenrahmen = "SKR04"
+mandantenname = "Muster GmbH"

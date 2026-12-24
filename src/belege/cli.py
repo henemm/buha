@@ -1,0 +1,535 @@
+"""Befehlszeile: belege <befehl> …"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sqlite3
+import sys
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+from . import archiv as archiv_mod
+from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, vorlage
+from . import bewegungen, buchungen, zuordnung
+from .eingang import gmail, kern, ordner
+from .eingang import finom
+from .formate import erkenne
+from .pruefung import pruefe
+
+
+def _kurz(e: manifest.Eintrag) -> str:
+    fmt = e.format
+    if e.erkennung.get("profil"):
+        fmt += f" ({e.erkennung['profil']})"
+    return f"{e.sha256[:12]}  {fmt:<26} {e.dateiname}"
+
+
+def cmd_gmail(args, k: config.Konfiguration) -> int:
+    archiv = archiv_mod.oeffne(k)
+    service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
+    zustand = kern.lade_zustand(k.zustand_pfad)
+    seit = date.fromisoformat(args.seit) if args.seit else gmail.startdatum(zustand)
+    bestand = erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
+    lauf_beginn = kern.jetzt_utc()
+    print(f"Suche: {gmail.suche_mit_zeitraum(k.gmail_suche, seit)}")
+    b = gmail.importiere(
+        service,
+        archiv,
+        suche=k.gmail_suche,
+        seit=seit,
+        endungen=k.endungen,
+        min_bildgroesse_kb=k.min_bildgroesse_kb,
+        index_pfad=k.index_pfad,
+        trocken=args.trocken,
+        regeln=k.regeln,
+        bestand=bestand,
+        weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
+    )
+    vorlage.aktualisiere(zustand, b, archiv)
+    print(f"{b.mails} Mails, {len(b.neu)} neu archiviert, {len(b.doppelt)} schon vorhanden")
+    for e in b.neu:
+        print("  neu   " + _kurz(e))
+    if args.trocken:
+        print(f"Probelauf: {len(b.vorgesehen)} Anhänge würden archiviert:")
+        for f in b.vorgesehen:
+            print(f"  - {kern.sha256(f.daten)[:vorlage.KURZ]}  {f.empfangen[:10]}  {f.dateiname}"
+                  f"  von: {f.info['von']}  aus: {f.info['betreff']}")
+    _zeige_offene(zustand, ausser={kern.sha256(f.daten) for f in b.vorgesehen})
+    if b.uebersprungen:
+        print(f"{len(b.uebersprungen)} Anhänge übersprungen:")
+        for betreff, name, grund in b.uebersprungen:
+            print(f"  - {name}  [{grund}]  aus: {betreff}")
+    if b.ohne_anhang:
+        print(f"{len(b.ohne_anhang)} Mails ohne passenden Anhang – Beleg ggf. im Portal holen:")
+        for tag, von, betreff in b.ohne_anhang:
+            print(f"  - {tag}  {von}  {betreff}")
+    if not args.trocken and gmail.schliesst_an(zustand, seit):
+        zustand["gmail_letzter_lauf"] = lauf_beginn
+    kern.speichere_zustand(k.zustand_pfad, zustand)
+    return 0
+
+
+def cmd_finom(args, k: config.Konfiguration) -> int:
+    """Kontobewegungen von Finom holen und speichern; 4: Zugang fehlt oder abgelaufen, 1: anderer Fehler."""
+    daten, zustand, lauf_beginn = k.zustand_pfad.parent, kern.lade_zustand(k.zustand_pfad), kern.jetzt_utc()
+    try:
+        liste = asyncio.run(finom.hole_bewegungen(daten / "finom.json", finom.startzeit(zustand)))
+        neu, aktualisiert = bewegungen.Speicher(daten / "bewegungen.sqlite").speichere(liste, lauf_beginn)
+    except finom.ZugangFehler:
+        print("Finom-Zugang fehlt oder ist abgelaufen. Neu verbinden: "
+              f"{os.environ.get('BUHA_BASIS', '')}/api/finom/verbinden", file=sys.stderr)
+        return 4
+    except Exception as ex:  # nur der eigene Fehlertext, sonst die Art (nie Kopfzeilen oder Schlüssel)
+        print(f"Finom-Abruf gescheitert: {ex if isinstance(ex, finom.AntwortFehler) else type(ex).__name__}", file=sys.stderr)
+        return 1
+    zustand["finom_letzter_lauf"] = lauf_beginn
+    kern.speichere_zustand(k.zustand_pfad, zustand)
+    print(f"{len(liste)} Bewegungen geholt, {neu} neu, {aktualisiert} aktualisiert")
+    return 0
+
+
+def cmd_zuordnen(args, k: config.Konfiguration) -> int:
+    """Zahlungen und Belege nach festen Regeln zuordnen (#19); Archiv, Index und transaktion nur lesen; 1: Archiv liefert nicht."""
+    speicher = zuordnung.Speicher(k.zustand_pfad.parent / "bewegungen.sqlite")
+    transaktionen, alte, zwischen = speicher.lese()
+    eintraege, neu, arch = manifest.lese_index(k.index_pfad), {}, None
+    try:
+        for e in eintraege:
+            if e.sha256 not in zwischen and e.sha256 not in neu:
+                arch = arch or archiv_mod.oeffne(k)
+                daten = arch.lese(archiv_mod.dokument_schluessel(e.sha256))
+                neu[e.sha256] = auslesen.lies(daten, e.dateiname, k.regeln)
+    except Exception as ex:  # nur die Art, nie Dateinamen
+        print(f"Archiv liefert ein Dokument nicht ({type(ex).__name__}); nichts gespeichert", file=sys.stderr)
+        return 1
+    angaben = {**zwischen, **neu}
+    belege = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in eintraege)]
+    vergeben = {x for p in alte for x in p}
+    paare = zuordnung.ordne_zu(transaktionen, belege, vergeben)
+    vergeben |= {x for p in paare for x in p[:2]}
+    sammel = zuordnung.ordne_sammel_zu(transaktionen, belege, vergeben)  # #140
+    vergeben |= {x for p in sammel for x in p[:2]}
+    paare += sammel + zuordnung.ordne_teil_zu(transaktionen, belege, vergeben, speicher.teilbetraege())
+    speicher.speichere(neu, paare, kern.jetzt_utc())
+    geprueft = zuordnung.zahlungen(transaktionen)
+    zugeordnet = {f for f, _ in alte} | {p[0] for p in paare}
+    offen = sum(t["finom_id"] not in zugeordnet for t in geprueft)
+    print(f"{len(geprueft)} Zahlungen geprüft, {len(paare)} neu zugeordnet, {len(alte) + len(paare)} insgesamt zugeordnet, "
+          f"{offen} offen")
+    return 0
+
+
+def _zeige_offene(zustand: dict, ausser: set[str] = frozenset()) -> None:
+    offen = {h: a for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items() if h not in ausser}
+    if not offen:
+        return
+    print(f"{len(offen)} Anhänge offen, nicht archiviert – mit `belege entscheiden` festlegen:")
+    for h, a in sorted(offen.items(), key=lambda x: x[1]["datum"]):
+        print("  - " + vorlage.zeile(h, a))
+
+
+def cmd_entscheiden(args, k) -> int:
+    zustand = kern.lade_zustand(k.zustand_pfad)
+    try:
+        weglassen = [vorlage.finde(zustand, p) for p in args.weglassen]
+        nehmen = [vorlage.finde(zustand, p) for p in args.nimm]
+        if set(weglassen) & set(nehmen):
+            raise ValueError("Derselbe Anhang steht bei --nimm und --weglassen")
+    except ValueError as ex:
+        print(f"Fehler: {ex}. Nichts geändert.", file=sys.stderr)
+        return 2
+    for h in weglassen:
+        vorlage.lasse_weg(zustand, h)
+        print("  weggelassen  " + vorlage.zeile(h, vorlage.liste(zustand)[h]))
+    kern.speichere_zustand(k.zustand_pfad, zustand)
+    rc = _nimm_vorgemerkte(args, k, zustand, nehmen) if nehmen else 0
+    _zeige_offene(zustand)
+    return rc
+
+
+def _nimm_vorgemerkte(args, k, zustand: dict, nehmen: list[str]) -> int:
+    archiv = archiv_mod.oeffne(k)
+    service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
+    rc = 0
+    for h in dict.fromkeys(nehmen):
+        eintrag = vorlage.liste(zustand)[h]
+        b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad)
+        if b is None:
+            print("  im Postfach nicht mehr gefunden: " + vorlage.zeile(h, eintrag), file=sys.stderr)
+            rc = 1
+            continue
+        print(("  neu   " if b.neu else "  alt   ") + _kurz((b.neu or b.doppelt)[0]))
+        kern.speichere_zustand(k.zustand_pfad, zustand)
+    return rc
+
+
+def _dateien(args, k, quelle: str, dateien: list[Path]) -> int:
+    archiv = archiv_mod.oeffne(k)
+    ergebnisse, uebersprungen = ordner.importiere_dateien(
+        archiv,
+        dateien,
+        endungen=k.endungen,
+        min_bildgroesse_kb=k.min_bildgroesse_kb,
+        index_pfad=k.index_pfad,
+        quelle=quelle,
+        trocken=args.trocken,
+    )
+    neu = [e for e in ergebnisse if e.neu]
+    print(f"{len(dateien)} Dateien, {len(neu)} neu archiviert, {len(ergebnisse) - len(neu)} schon vorhanden")
+    for erg in ergebnisse:
+        print(("  neu   " if erg.neu else "  alt   ") + _kurz(erg.eintrag))
+    for pfad, grund in uebersprungen:
+        print(f"  übersprungen: {pfad}  [{grund}]")
+    return 0
+
+
+def cmd_ordner(args, k) -> int:
+    pfad = Path(args.pfad)
+    if not pfad.is_dir():
+        print(f"{pfad} ist kein Ordner", file=sys.stderr)
+        return 2
+    return _dateien(args, k, "ordner", ordner.dateien_im_ordner(pfad))
+
+
+def cmd_datei(args, k) -> int:
+    return _dateien(args, k, "datei", [Path(p) for p in args.pfade])
+
+
+def cmd_format(args, k) -> int:
+    rc = 0
+    for p in args.pfade:
+        e = erkenne(Path(p).read_bytes(), Path(p).name)
+        print(f"{p}:")
+        print(json.dumps(e.als_dict(), ensure_ascii=False, indent=2))
+        if e.format in ("zugferd", "e-rechnung-xml") and not e.gilt_als_e_rechnung:
+            print("  ⚠ Profil erfüllt nicht die EN 16931 – keine E-Rechnung im Sinne des UStG")
+            rc = 1
+    return rc
+
+
+def cmd_auslesen(args, k) -> int:
+    regeln = config.lade(args.config).regeln if Path(args.config).is_file() else erkennung.Regeln()
+    rc = 0
+    for p in args.pfade:
+        pfad = Path(p)
+        if not pfad.is_file():
+            print(f"Fehler: {p} fehlt", file=sys.stderr)
+            rc = 1
+            continue
+        a = auslesen.lies(pfad.read_bytes(), pfad.name, regeln)
+        pr = pflichtangaben.pruefe(a)
+        print(json.dumps({"datei": pfad.name, "angaben": a.als_dict(), "pruefbar": pr.pruefbar,
+                          "kleinbetrag": pr.kleinbetrag, "fehlt": pr.fehlt}, ensure_ascii=False, default=str))
+    return rc
+
+
+def _belegtext(daten: bytes, name: str) -> str:
+    if formate.mime_typ(daten, name) == "application/pdf":
+        return erkennung.pdf_text(daten)
+    return daten.decode("utf-8", "ignore")
+
+
+def cmd_vorschlagen(args, k) -> int:
+    if not Path(args.kontoblatt).is_file():
+        print(f"Fehler: {args.kontoblatt} fehlt", file=sys.stderr)
+        return 1
+    regelwerk = kontierung.lerne(kontierung.lies_kontoblatt(Path(args.kontoblatt)))
+    regeln = config.lade(args.config).regeln if Path(args.config).is_file() else erkennung.Regeln()
+    rc = 0
+    for p in args.pfade:
+        pfad = Path(p)
+        if not pfad.is_file():
+            print(f"Fehler: {p} fehlt", file=sys.stderr)
+            rc = 1
+            continue
+        daten = pfad.read_bytes()
+        v = kontierung.schlage_vor(auslesen.lies(daten, pfad.name, regeln), regelwerk, _belegtext(daten, pfad.name))
+        print(json.dumps({"datei": pfad.name, "vorschlag": v.als_dict()}, ensure_ascii=False, default=str))
+    return rc
+
+
+def _im_zeitraum(a: auslesen.Angaben, ab: str | None) -> bool:
+    return bool(ab) and a.art in ("rechnung", "gutschrift") and (a.datum or a.leistungsdatum or "")[:10] >= ab
+
+
+def _kontier_belege(k, angaben: dict, texte: dict) -> tuple[list, dict]:
+    """(Index-Einträge im Zeitraum, neue Belegtexte); liest das Archiv nur, wo Angaben oder Text fehlen."""
+    if not k.zuordnung_ab:  # ohne Startdatum keine Belege
+        return [], {}
+    eintraege = list({e.sha256: e for e in manifest.lese_index(k.index_pfad)}.values())
+    neu, arch = {}, None
+    for e in eintraege:
+        bekannt = e.sha256 in angaben
+        if bekannt and (e.sha256 in texte or not _im_zeitraum(angaben[e.sha256], k.zuordnung_ab)):
+            continue
+        arch = arch or archiv_mod.oeffne(k)
+        daten = arch.lese(archiv_mod.dokument_schluessel(e.sha256))
+        if not bekannt:
+            angaben[e.sha256] = auslesen.lies(daten, e.dateiname, k.regeln)
+        if _im_zeitraum(angaben[e.sha256], k.zuordnung_ab):
+            neu[e.sha256] = _belegtext(daten, e.dateiname)
+    return [e for e in eintraege if _im_zeitraum(angaben[e.sha256], k.zuordnung_ab)], neu
+
+
+def cmd_kontieren(args, k) -> int:
+    """Buchungsvorschläge für Belege ab [zuordnung] ab speichern (#96); Archiv, Index und bewegungen.sqlite nur lesen."""
+    if k.kontoblatt is None:
+        print("Kontierung nicht eingerichtet")
+        return 0
+    if not k.kontoblatt.is_file():
+        print(f"Fehler: Kontoblatt {k.kontoblatt} fehlt", file=sys.stderr)
+        return 1
+    try:
+        gebucht = kontierung.lies_kontoblatt(k.kontoblatt)
+    except ValueError as ex:
+        print(f"Fehler: Kontoblatt {k.kontoblatt} unlesbar ({ex}); nichts gespeichert", file=sys.stderr)
+        return 1
+    if not gebucht:
+        print(f"Fehler: Kontoblatt {k.kontoblatt} enthält keine Buchungen; nichts gespeichert", file=sys.stderr)
+        return 1
+    regelwerk = kontierung.lerne(gebucht)
+    daten = k.zustand_pfad.parent
+    speicher = buchungen.Speicher(daten / "buchungen.sqlite")
+    texte, vorgaben, entschieden = speicher.lese()
+    angaben = buchungen.lies_angaben(daten / "bewegungen.sqlite")
+    try:
+        belege, neu = _kontier_belege(k, angaben, texte)
+    except Exception as ex:  # nur die Art, nie Dateinamen
+        print(f"Archiv liefert ein Dokument nicht ({type(ex).__name__}); nichts gespeichert", file=sys.stderr)
+        return 1
+    texte.update(neu)
+    haeufig = kontierung.haeufige_woerter(regelwerk, [texte.get(e.sha256, "") for e in belege])
+    jetzt, zeilen = kern.jetzt_utc(), []
+    for e in belege:
+        if e.sha256 not in entschieden:
+            a = angaben[e.sha256]
+            v = kontierung.schlage_vor(a, regelwerk, texte.get(e.sha256, ""), k.regeln.empfaenger, vorgaben, haeufig)
+            zeilen.append(buchungen.zeile(e, a, v, *kontierung.stufe(v, regelwerk), jetzt))
+    namen = [(n, l.name, "lieferant") for n, l in regelwerk.items()]
+    speicher.speichere(zeilen, neu, namen + [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()])
+    stufen = Counter(z[5] for z in zeilen)
+    print(f"{len(belege)} Belege, {stufen['sicher']} sicher, {stufen['wahrscheinlich']} wahrscheinlich, "
+          f"{stufen['unsicher']} unsicher, {len(belege) - len(zeilen)} entschieden")
+    return 0
+
+
+def cmd_pruefen(args, k) -> int:
+    archiv = archiv_mod.oeffne(k)
+    schutz = archiv.schutz()
+    print("Archiv:", json.dumps(schutz, ensure_ascii=False))
+    b = pruefe(archiv)
+    print(f"{b.geprueft} Dokumente geprüft, {len(b.fehler)} Fehler, {len(b.warnungen)} Warnungen")
+    for f in b.fehler:
+        print("  FEHLER  " + f)
+    for w in b.warnungen:
+        print("  Warnung " + w)
+    if schutz.get("hinweis"):
+        print("  Hinweis " + schutz["hinweis"])
+    return 0 if b.ok else 1
+
+
+def cmd_index(args, k) -> int:
+    n = manifest.baue_index(archiv_mod.oeffne(k), k.index_pfad)
+    print(f"Index neu aufgebaut: {n} Einträge in {k.index_pfad}")
+    return 0
+
+
+def cmd_liste(args, k) -> int:
+    eintraege = manifest.lese_index(k.index_pfad)
+    if args.monat:
+        eintraege = [e for e in eintraege if (e.empfangen_am or e.aufgenommen_am).startswith(args.monat)]
+    for e in eintraege:
+        tag = (e.empfangen_am or e.aufgenommen_am)[:10]
+        print(f"{tag}  {_kurz(e)}")
+    zaehler = Counter(e.format for e in eintraege)
+    print(f"{len(eintraege)} Dokumente: " + ", ".join(f"{n}× {f}" for f, n in zaehler.most_common()))
+    return 0
+
+
+def cmd_datev_export(args, k) -> int:
+    from .datev import paket
+
+    liste = Path(args.liste)
+    archiv = archiv_mod.oeffne(k) if "beleg_sha256" in liste.read_text(encoding="utf-8") else None
+    try:
+        erg = paket.erzeuge(liste, Path(args.ausgabe), k.datev, archiv)
+    except (paket.ListenFehler, ValueError) as ex:
+        print(f"Fehler: {ex}", file=sys.stderr)
+        return 1
+    print(f"{erg.anzahl_buchungen} Buchungen, {erg.anzahl_belege} Belege → {erg.ordner}")
+    for p in erg.dateien:
+        print("  " + p.relative_to(erg.ordner).as_posix())
+    if erg.platzhalter:
+        print("⚠ Platzhalter für: " + ", ".join(erg.platzhalter)
+              + " – Werte vom Steuerberater in config.toml [datev] eintragen und neu erzeugen.")
+    return 0
+
+
+def cmd_datev_uebergabe(args, k) -> int:
+    """#23/#108: ohne --ausgabe echte Übergabe (festgehalten in daten/uebergaben.sqlite, Paket in daten/uebergaben/), mit
+    --ausgabe Probe in einen neuen Ordner; jeweils nur, was noch nie übergeben wurde. Archiv und Datenbanken nur lesen."""
+    from datetime import datetime
+
+    from . import uebergaben
+    from .datev import quartal
+
+    probe = Path(args.ausgabe) if args.ausgabe is not None else None
+    try:
+        if probe is not None and not args.ausgabe.strip():
+            raise ValueError("--ausgabe braucht einen Ordner; ohne --ausgabe ist es eine echte Übergabe")
+        if probe is not None and probe.exists():
+            raise FileExistsError(f"Ausgabeordner {probe} gibt es schon; bitte einen neuen Ordner angeben")
+        erg = uebergaben.uebergib(k, args.quartal, datetime.now(), probe=probe)
+        if erg is None:
+            offen = uebergaben.bestand(k, *quartal.grenzen(args.quartal))[1]
+            raise ValueError(f"Nichts Neues für {args.quartal}: im Quartal ist nichts gebucht, was noch nicht übergeben "
+                             f"wurde, und keine neue Zahlung ohne Beleg ({len(offen)} Belege offen)")
+    except (ValueError, OSError, sqlite3.Error) as ex:
+        print(f"Fehler: {ex}", file=sys.stderr)
+        return 1
+    zahl = f"{erg.anzahl_buchungen} Buchungen, {erg.anzahl_belege} Belege, {erg.anzahl_zahlungen} Zahlungen ohne Beleg"
+    if probe:
+        print(f"Probe, nicht festgehalten: {zahl} → {erg.ordner}")
+    else:
+        art = "erstes Paket" if erg.lauf == 1 else "Nachlieferung"
+        print(f"Übergabe {erg.quartal} Nr. {erg.lauf} ({art}) festgehalten: {zahl} → {erg.ordner}")
+    if erg.offen:
+        gruende = Counter(z["grund"] for z in erg.offen)
+        print(f"Offen, nicht im Paket: {len(erg.offen)} (" + ", ".join(f"{g}: {n}" for g, n in gruende.most_common()) + ")")
+    if erg.platzhalter:
+        print("⚠ Platzhalter für: " + ", ".join(erg.platzhalter)
+              + " – Werte vom Steuerberater in config.toml [datev] eintragen und neu erzeugen.")
+    return 0
+
+
+def cmd_dienst(args, k) -> int:
+    from . import dienst  # erst hier: aiohttp gehört zur Gruppe `web`, die übrigen Befehle brauchen sie nicht
+
+    try:
+        dienst.starten(args.port)
+    except dienst.anmeldung.EinstellungsFehler as ex:
+        print(f"Fehler: {ex} Der Dienst startet nicht.", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_claude_widerrufen(args, k) -> int:
+    """Notweg (#16): beendet alle Claude-Zugänge in BUHA_DATEN/anmeldung.sqlite; die Web-App bleibt angemeldet."""
+    import time
+
+    from . import anmeldung, oauth
+
+    try:
+        a = anmeldung.Anmeldung(anmeldung.einstellungen_aus_umgebung(8437), time.time)
+    except anmeldung.EinstellungsFehler as ex:
+        print(f"Fehler: {ex}", file=sys.stderr)
+        return 2
+    try:
+        anzahl = oauth.Oauth(a.db, time.time).alle_widerrufen()
+    finally:
+        a.db.close()
+    print(f"Claude-Zugänge beendet: {anzahl} Tokens widerrufen, offene Codes gelöscht.")
+    return 0
+
+
+def baue_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="belege", description="Belegerfassung und GoBD-Archiv")
+    p.add_argument("--config", default="config.toml", help="Pfad zur config.toml")
+    sub = p.add_subparsers(dest="befehl", required=True)
+
+    s = sub.add_parser("gmail", help="Belege aus Gmail holen")
+    s.add_argument("--seit", help="ab Datum JJJJ-MM-TT suchen (Standard: seit letztem Lauf)")
+    s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren")
+    s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
+    s.set_defaults(func=cmd_gmail, schreibend=True)
+
+    s = sub.add_parser("finom", help="Kontobewegungen von Finom holen (nur lesend)")
+    s.set_defaults(func=cmd_finom, schreibend=True)
+
+    s = sub.add_parser("zuordnen", help="Zahlungen eindeutig passenden Belegen zuordnen (Archiv nur lesend)")
+    s.set_defaults(func=cmd_zuordnen, schreibend=True)
+
+    s = sub.add_parser("kontieren", help="Buchungsvorschläge (Lieferant, Konto, Steuer) für Belege ab [zuordnung] ab "
+                                          "speichern (Archiv nur lesend)")
+    s.set_defaults(func=cmd_kontieren, schreibend=True)
+
+    s = sub.add_parser("entscheiden", help="offene Anhänge archivieren oder weglassen; ohne Angabe: auflisten")
+    s.add_argument("--nimm", nargs="+", default=[], metavar="PRÜFSUMME", help="aus Gmail laden und archivieren")
+    s.add_argument("--weglassen", nargs="+", default=[], metavar="PRÜFSUMME",
+                   help="nie archivieren, nie wieder vorlegen (mit --nimm umkehrbar)")
+    s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
+    s.set_defaults(func=cmd_entscheiden, schreibend=True)
+
+    s = sub.add_parser("ordner", help="alle Dateien eines Ordners archivieren")
+    s.add_argument("pfad")
+    s.add_argument("--trocken", action="store_true")
+    s.set_defaults(func=cmd_ordner, schreibend=True)
+
+    s = sub.add_parser("datei", help="einzelne Dateien archivieren")
+    s.add_argument("pfade", nargs="+")
+    s.add_argument("--trocken", action="store_true")
+    s.set_defaults(func=cmd_datei, schreibend=True)
+
+    s = sub.add_parser("format", help="E-Rechnungsformat einer Datei prüfen (archiviert nichts)")
+    s.add_argument("pfade", nargs="+")
+    s.set_defaults(func=cmd_format, ohne_config=True)
+
+    s = sub.add_parser("auslesen", help="Betrag, Datum, Aussteller, Umsatzsteuer und Pflichtangaben auslesen (archiviert nichts)")
+    s.add_argument("pfade", nargs="+")
+    s.set_defaults(func=cmd_auslesen, ohne_config=True)
+
+    s = sub.add_parser("vorschlagen", help="Personenkonto, Gegenkonto und Steuerschlüssel nach den Buchungen im Kontoblatt vorschlagen (archiviert nichts)")
+    s.add_argument("--kontoblatt", required=True, help="DATEV-Kontoblatt (CSV), aus dem die Regeln gelernt werden")
+    s.add_argument("pfade", nargs="+")
+    s.set_defaults(func=cmd_vorschlagen, ohne_config=True)
+
+    s = sub.add_parser("pruefen", help="Archiv auf Vollständigkeit und Unverändertheit prüfen")
+    s.set_defaults(func=cmd_pruefen)
+
+    s = sub.add_parser("index", help="lokalen Index aus dem Archiv neu aufbauen")
+    s.set_defaults(func=cmd_index, schreibend=True)
+
+    s = sub.add_parser("datev-export", help="Buchungsstapel + Beleg-ZIP für den Steuerberater erzeugen")
+    s.add_argument("liste", help="Buchungsliste (TOML), siehe beispiele/testexport.toml")
+    s.add_argument("-o", "--ausgabe", required=True, help="Ausgabeordner")
+    s.set_defaults(func=cmd_datev_export)
+
+    s = sub.add_parser("datev-uebergabe", help="Quartalspaket für das Steuerbüro übergeben und festhalten; weitere Pakete "
+                                               "eines Quartals sind Nachlieferungen (Archiv und Datenbanken nur lesend)")
+    s.add_argument("--quartal", required=True, help="z. B. 2026-4")
+    s.add_argument("-o", "--ausgabe", help="Probe in diesen neuen Ordner; nichts wird festgehalten")
+    s.set_defaults(func=cmd_datev_uebergabe)
+
+    s = sub.add_parser("liste", help="archivierte Dokumente anzeigen")
+    s.add_argument("--monat", help="z. B. 2027-01")
+    s.set_defaults(func=cmd_liste)
+
+    s = sub.add_parser("dienst", help="Web-App BuHa auf 127.0.0.1 ausliefern (Anmeldung per Code; Einstellungen über BUHA_*, siehe README)")
+    s.add_argument("--port", type=int, default=8437, help="Port (Vorgabe 8437)")
+    s.set_defaults(func=cmd_dienst, ohne_config=True)
+
+    s = sub.add_parser("claude-widerrufen", help="alle Zugänge von Claude beenden (Notweg; Einstellungen über BUHA_*)")
+    s.set_defaults(func=cmd_claude_widerrufen, ohne_config=True)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = baue_parser().parse_args(argv)
+    k = None if getattr(args, "ohne_config", False) else config.lade(args.config)
+    if not getattr(args, "schreibend", False):
+        return args.func(args, k)
+    try:
+        with kern.sperre(k.zustand_pfad):
+            return args.func(args, k)
+    except kern.SperreBelegt:
+        print("Es läuft schon ein Lauf oder ein anderer schreibender Befehl (daten/lauf.lock ist belegt). "
+              "Nichts geändert; bitte später erneut versuchen.", file=sys.stderr)
+        return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

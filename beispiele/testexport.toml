@@ -1,0 +1,48 @@
+# Buchungsliste für den Testexport an den Steuerberater.
+# Erzeugen:  belege datev-export beispiele/testexport.toml -o daten/export/test-2026-12
+#
+# Jede Buchung beschreibt eine Bewegung auf dem Finom-Konto:
+#   art = "ausgabe"  → Bank im Haben an Gegenkonto   (Belegkreis Rechnungseingang)
+#   art = "einnahme" → Bank im Soll an Gegenkonto    (Belegkreis Rechnungsausgang)
+# Der Beleg kommt entweder als Datei (beleg = Pfad relativ zu dieser Datei) oder
+# aus dem Archiv (beleg_sha256 = "…", siehe `belege liste`).
+#
+# Gegenkonten und Steuerschlüssel unten sind ANNAHMEN für SKR04 und gängige DATEV-Schlüssel
+# (9 = 19 % Vorsteuer, 3 = 19 % Umsatzsteuer). Der Steuerberater prüft sie im Test.
+# Echte Belege aus Dezember 2026 eintragen, Beträge und Nummern anpassen.
+
+[paket]
+bezeichnung = "Testexport Dezember 2026"
+von = 2026-12-01
+bis = 2026-12-31
+
+[[buchung]]
+datum = 2026-12-02
+betrag = "23.80"
+art = "ausgabe"
+konto = 6495              # Wartungskosten Hard-/Software: Annahme für Hosting
+bu = "401"                # 19 % Vorsteuer
+belegnummer = "R-4711"
+text = "Server-Hosting Dezember"
+beleg = "belege/hosting-dezember.pdf"
+
+[[buchung]]
+datum = 2026-12-10
+betrag = "59.50"
+art = "ausgabe"
+konto = 6805              # Telefon
+bu = "401"
+belegnummer = "TK-2026-12"
+text = "Mobilfunk Dezember"
+beleg = "belege/mobilfunk-dezember.pdf"
+
+[[buchung]]
+datum = 2026-12-15
+betrag = "5950.00"
+art = "einnahme"
+konto = 4400              # Erlöse 19 % USt
+bu = ""                   # 4400 ist in SKR04 ein Automatikkonto: kein Steuerschlüssel
+belegnummer = "2026-014"
+text = "Ausgangsrechnung 2026-014"
+beleg = "belege/ausgangsrechnung-2026-014.pdf"
+leistungsdatum = 2026-11-30

@@ -1,0 +1,52 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Nur Läufe von Pull Requests lösen sich gegenseitig ab. Läufe auf main nie abbrechen:
+# scripts/auslieferung.sh braucht ein Ergebnis je Commit.
+concurrency:
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[dev,google,web]'
+      - id: pw
+        run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      # Installation darf den Lauf nicht kippen: je Schritt ein Wiederholversuch (#129).
+      - name: Systempakete der Browser
+        run: |
+          # Hängende Downloads früh abbrechen und neu versuchen
+          printf 'Acquire::http::Timeout "20";\nAcquire::Retries "5";\n' | sudo tee /etc/apt/apt.conf.d/99ci-retry
+          for i in 1 2 3; do
+            timeout 240 python -m playwright install-deps chromium webkit && exit 0
+            echo "Versuch $i gescheitert"
+            sudo pkill -x apt-get || true; sudo dpkg --configure -a || true
+          done
+          exit 1
+        timeout-minutes: 15
+      - name: Browser (bei Treffer im Zwischenspeicher schnell)
+        run: |
+          for i in 1 2; do
+            timeout 300 python -m playwright install chromium webkit && exit 0
+            echo "Versuch $i gescheitert"
+          done
+          exit 1
+        timeout-minutes: 12
+      - run: pytest -q

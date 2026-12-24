@@ -1,0 +1,281 @@
+@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-display:swap;font-weight:200 800;
+  src:url(schriften/bricolage-grotesque-latin-wght-normal.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-display:swap;font-weight:200 800;
+  src:url(schriften/bricolage-grotesque-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-style:normal;font-display:swap;font-weight:300 900;
+  src:url(schriften/figtree-latin-wght-normal.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Figtree";font-style:normal;font-display:swap;font-weight:300 900;
+  src:url(schriften/figtree-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+:root{
+  --bg:#F2F3F5; --surface:#FFFFFF; --col:#E7E9ED; --ink:#1A2030; --muted:#4B5362; --line:#D3D7DE;
+  --accent:#27508C; --on-accent:#FFFFFF; --warn:#C2412D;
+  --f-display:"Bricolage Grotesque","Figtree",system-ui,sans-serif; --f-text:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --shadow:0 1px 2px rgba(20,25,40,.06),0 6px 16px -8px rgba(20,25,40,.18);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#111318; --surface:#1C2028; --col:#161A21; --ink:#E9ECF2; --muted:#98A1B0; --line:#2A303B;
+  --accent:#8FB4F5; --on-accent:#0F131A; --warn:#F2735F; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#111318; --surface:#1C2028; --col:#161A21; --ink:#E9ECF2; --muted:#98A1B0; --line:#2A303B;
+  --accent:#8FB4F5; --on-accent:#0F131A; --warn:#F2735F; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; }
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 0.9375rem/1.4 var(--f-text)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px 90px;max-width:720px;margin:0 auto}
+
+/* Kopfzeile */
+.top{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);display:flex;align-items:center;gap:10px;padding-block:6px}
+.top .mark{width:32px;height:32px;flex:none}
+.top h1{font:700 1.3125rem/1.1 var(--f-display);margin:0;letter-spacing:-.01em}
+
+/* Leerer Zustand und Fehlerzeile */
+.leer{margin-top:120px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:0 28px}
+.leer .ring{width:84px;height:84px;border-radius:50%;background:color-mix(in srgb,var(--accent) 12%,var(--surface));display:grid;place-items:center;color:var(--accent);box-shadow:var(--shadow)}
+.leer .ring svg{width:40px;height:40px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.leer strong{font:700 1.5rem/1.15 var(--f-display);letter-spacing:-.01em;margin-top:8px}
+.leer span{color:var(--muted)}
+.abmelden{margin-left:auto;border:0;background:none;color:var(--accent);font-weight:600;min-height:44px;padding:0 4px}
+#fehler button{min-height:44px;padding:0 20px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:600}
+
+/* Anmeldung: Feld und Knopf oben unter der Kopfzeile (bleiben bei offener Tastatur sichtbar) */
+.anmeldung{margin-top:12px;display:flex;flex-direction:column;gap:12px}
+.anmeldung form{display:flex;flex-direction:column;gap:10px}
+.anmeldung p{margin:0;color:var(--muted)}
+.anmeldung label{font-weight:600;margin-top:2px}
+.anmeldung input{font:inherit;font-size:1rem;width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
+.anmeldung input:focus{border-color:var(--accent)}
+.verweise{display:flex;flex-wrap:wrap;gap:0 22px}
+.verweis{border:0;background:none;padding:10px 0;color:var(--accent);font-weight:600}
+.verweis:disabled{opacity:.45;cursor:default}
+.anmeldung .meldung{color:var(--warn);font-weight:600}
+
+/* Neue Version: Karte unten, mittig über dem Inhalt */
+.btn{border:0;background:var(--accent);color:var(--on-accent);border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.quiet{background:var(--col);color:var(--ink)}
+.neu{position:fixed;inset:auto 0 calc(20px + env(safe-area-inset-bottom,0px)) 0;margin:0 auto;width:fit-content;max-width:min(calc(100% - 32px),26rem);z-index:7;display:flex;flex-direction:column;gap:6px;background:var(--surface);color:var(--ink);border-radius:16px;padding:12px 12px 12px 16px;box-shadow:0 8px 24px -6px rgba(0,0,0,.4)}
+.neu p{margin:0;color:var(--muted)}
+.neu-zeile{display:flex;justify-content:flex-end;gap:10px}
+
+
+/* Belege (#12, Entwurf A): Seitenleiste ab 900 px, darunter die drei Einträge oben; Liste und Beleg nebeneinander */
+.top{flex-wrap:wrap}
+.top .name{display:none}
+.top nav{order:9;flex-basis:100%;display:flex;gap:4px}
+.top nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;font-weight:600;color:var(--muted);text-decoration:none}
+.top nav a[aria-current="page"],.zeile.gewaehlt{background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.top nav a[aria-current="page"]{color:var(--accent)}
+.suche{display:flex;align-items:center;gap:8px;min-height:44px;margin:6px 0 4px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--muted)}
+.suche input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:1rem;color:var(--ink);min-height:42px;outline:0}
+.suche input::placeholder{color:var(--muted);opacity:1}
+.suche svg,.sym svg,.primaer svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.monat{display:flex;align-items:baseline;justify-content:space-between;margin:18px 4px 6px}
+.monat b{font:700 1.0625rem/1.2 var(--f-display)}
+.monat span,.keine{color:var(--muted);font-size:.875rem}
+.gruppe{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.zeile{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;min-height:60px;border:0;background:none;text-align:left}
+.zeile + .zeile{border-top:1px solid var(--line)}
+.alle{display:block;margin:8px auto 0;border:0;background:none;color:var(--accent);font-weight:600;min-height:44px;padding:0 12px}
+.alle[hidden]{display:none}
+.zeile.gewaehlt{box-shadow:inset 3px 0 0 var(--accent)}
+.sym{width:36px;height:36px;border-radius:10px;flex:none;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.txt b,.txt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txt b{font-weight:600}
+.txt span,.rechts time{color:var(--muted);font-size:.875rem}
+.rechts{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.marke{font-size:.75rem;font-weight:600;font-style:normal;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:99px;padding:0 7px;line-height:1.5}
+.detail{min-width:0;padding-top:8px}
+.dkopf,.ueber{margin:0;color:var(--muted);font-weight:700;font-size:.8125rem;text-transform:uppercase;letter-spacing:.04em}
+.ueber{margin:20px 4px 6px}
+.detail h2{font:700 1.75rem/1.15 var(--f-display);margin:4px 0 2px;overflow-wrap:anywhere}
+.dsub{margin:0 0 18px;color:var(--muted)}
+.btn.primaer{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;font-size:1rem;text-decoration:none}
+.hinweis{color:var(--muted);font-size:.8125rem;margin:8px 2px 18px}
+.angaben{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);margin:8px 0 0}
+.angaben div{display:flex;justify-content:space-between;gap:16px;padding:11px 14px}
+.angaben div + div{border-top:1px solid var(--line)}
+.angaben dt{color:var(--muted)}
+.angaben dd{margin:0;text-align:right;font-weight:500;min-width:0;overflow-wrap:anywhere}
+.zurueck{border:0;background:none;color:var(--accent);font-weight:600;min-height:44px;padding:0}
+@media (max-width:899px){
+  .belege .detail{display:none}
+  .beleg-offen .belege .detail{display:block}
+  .beleg-offen #belegListe,.beleg-offen #anhangListe{display:none}
+}
+@media (min-width:900px) and (max-width:1179px){ .mit-leiste .page{margin-left:236px} }
+@media (min-width:900px){
+  .mit-leiste .top::before{content:"";position:fixed;inset:0 auto 0 0;width:220px;background:var(--surface);border-right:1px solid var(--line)}
+  .mit-leiste .top .mark{position:fixed;left:14px;top:22px;width:36px;height:36px}
+  .mit-leiste .top .name{display:block;position:fixed;left:60px;top:30px;font:700 1.25rem/1 var(--f-display)}
+  .mit-leiste .top nav{position:fixed;left:14px;top:80px;width:192px;flex-direction:column;gap:2px}
+  .mit-leiste .abmelden{position:fixed;left:14px;bottom:22px;margin:0;padding:0 12px}
+  .zeige-belege .page,.zeige-anhaenge .page{max-width:none;margin:0 0 0 220px;padding:14px 20px 40px}
+  .belege{display:grid;grid-template-columns:minmax(0,440px) minmax(0,640px);gap:0 40px;align-items:start}
+  .zurueck{display:none}
+}
+
+/* Anhänge der Merkliste (#13, Entwurf A): Zahl an der Leiste, Grund-Marke, Knöpfe, Leiste „Weggelassen“ */
+.zahl{margin-left:auto;font-style:normal;font-size:.75rem;font-weight:700;min-width:22px;padding:0 7px;border-radius:99px;background:var(--accent);color:var(--on-accent);text-align:center;line-height:1.6}
+.einl{margin:6px 4px 0;color:var(--muted)}
+/* #48: Absender, Betreff und Grund-Marke brechen um, statt abgeschnitten zu werden; die Marke steht in eigener Zeile unter dem Betreff */
+#anhangZeilen .txt b,#anhangZeilen .txt span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.grund{align-self:flex-start;margin-top:4px;max-width:100%;font-size:.75rem;font-weight:600;font-style:normal;color:var(--muted);background:var(--col);border-radius:12px;padding:1px 8px;line-height:1.4;overflow-wrap:anywhere}
+.knoepfe{display:flex;gap:10px;margin-top:18px}
+.knoepfe .btn{flex:1}
+.detail .meldung{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:14px 2px 0;color:var(--warn);font-weight:600}
+.leiste{position:fixed;inset:auto 0 calc(20px + env(safe-area-inset-bottom,0px)) 0;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);z-index:6;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--surface);border-radius:12px;padding:4px 6px 4px 16px;box-shadow:0 8px 24px -6px rgba(0,0,0,.4);overflow-wrap:anywhere}
+.leiste button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;min-height:44px;padding:0 10px}
+
+/* Tastaturbedienung (#57, Entwurf A): Tastenzeichen an den Knöpfen, Rückfrage beim Archivieren, Übersicht als Dialog */
+kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:10px;border-radius:6px;font:600 .75rem/1 var(--f-text);background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 30%,transparent);color:inherit;vertical-align:middle}
+.listhinweis kbd,.tk kbd,.kuerzel kbd{margin:0}
+.kuerzel kbd{margin-right:4px;color:var(--ink);background:var(--col);border-color:var(--line)}
+.ohne-buchstaben kbd.buchstabe{display:none}
+.listhinweis{margin:12px 4px;color:var(--muted);font-size:.8125rem}
+.tk{border:0;background:none;color:var(--muted);font-weight:600;min-height:44px;padding:0 12px;display:flex;align-items:center;gap:8px}
+.frage{margin-top:18px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px;border-left:3px solid var(--warn)}
+.frage b{display:block;font:700 1.0625rem/1.2 var(--f-display)}
+.frage > span{color:var(--muted)}
+.dialog{width:min(760px,calc(100% - 32px));border:0;background:var(--surface);color:var(--ink);border-radius:18px;box-shadow:0 20px 50px -10px rgba(0,0,0,.45);padding:22px 26px}
+.dialog::backdrop{background:rgba(20,25,40,.35)}
+.dkopfz{display:flex;justify-content:space-between;align-items:center}
+.dkopfz h2{font:700 1.5rem/1.1 var(--f-display);margin:0}
+.zu{border:0;background:none;color:var(--accent);font-weight:600;min-height:44px}
+.spalten{display:grid;grid-template-columns:1fr 1fr;gap:0 30px}
+.kuerzel{list-style:none;margin:4px 0 0;padding:0}
+.kuerzel li{display:flex;gap:12px;padding:7px 4px;border-bottom:1px solid var(--line)}
+.kuerzel li > span:first-child{width:110px;flex:none}
+.schalter{display:flex;align-items:center;gap:10px;margin-top:18px;font-weight:600}
+.schalter small{color:var(--muted);font-weight:400}
+.knipser{appearance:none;-webkit-appearance:none;margin:0;flex:none;width:40px;height:24px;border-radius:99px;background:var(--line);position:relative;cursor:pointer}
+.knipser::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.knipser:checked{background:var(--accent)}
+.knipser:checked::after{left:19px}
+@media (max-width:899px){ .page kbd,.tk,.listhinweis{display:none} }
+@media (min-width:900px){ .mit-leiste .tk{position:fixed;left:14px;bottom:72px} }
+
+/* Offene Zahlungen (#84, Entwurf A): zweite Gruppe in der Liste, Auswahlknöpfe im Detail */
+.detail[hidden]{display:none!important}
+.zkopf{display:flex;align-items:baseline;justify-content:space-between;margin:18px 4px 6px}
+.zkopf b{font:700 1.0625rem/1.2 var(--f-display)}
+.zkopf span{color:var(--muted);font-size:.875rem}
+#zahlungZeilen .txt b,#zahlungZeilen .txt span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.sym.geld{background:color-mix(in srgb,var(--warn) 12%,var(--surface));color:var(--warn)}
+.betrag{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dsub{overflow-wrap:anywhere}
+.detail h2.gross{font-size:2.25rem}
+.kasten{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:16px 18px;margin-top:18px}
+.kasten h3{margin:0 0 4px;font-size:1.0625rem}
+.wahl{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 10px}
+.wahl label{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:8px 14px;font-weight:600;min-height:44px;box-sizing:border-box}
+.wahl label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent)}
+.wahl input{accent-color:var(--accent);margin:0}
+.feld{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:0 0 6px;font:inherit;background:var(--surface);color:var(--ink);min-height:44px}
+.feld[hidden]{display:none}
+.kasten .knoepfe{margin-top:10px}
+.kasten .hinweis{margin:10px 2px 0}
+/* Nachreichen (#85, Entwurf A): Ablagefeld, gewählte Datei */
+.ablage{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed var(--line);border-radius:14px;padding:20px 16px 18px;margin:10px 0;text-align:center;background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+.ablage.ueber{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.ablage svg{width:28px;height:28px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ablage span{color:var(--muted);font-size:.875rem;margin-bottom:8px}
+.gewaehlt-datei{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.gewaehlt-datei .txt{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.gewaehlt-datei .txt span{color:var(--muted);font-size:.875rem}
+
+/* Zustimmungsseite für Claude (#66, Entwurf A): Karte, Liste der Rechte, zwei Knöpfe; die Seite kommt vom Server */
+.z-karte{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:22px 22px 18px;margin:18px 0 0;display:flex;flex-direction:column;gap:14px;max-width:34rem}
+.z-karte h2{font:700 1.5rem/1.15 var(--f-display);margin:0;letter-spacing:-.01em}
+.z-karte p{margin:0}
+.z-wer{color:var(--muted)}
+.z-liste{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px}
+.z-liste li{padding:11px 14px}
+.z-liste li + li{border-top:1px solid var(--line)}
+.z-liste li::before{display:inline-block;width:1.4em;font-weight:700}
+.z-liste .ja::before{content:"✓";color:var(--accent)}
+.z-liste .nein{color:var(--muted)}
+.z-liste .nein::before{content:"✕"}
+.z-knoepfe{display:flex;gap:10px;margin-top:4px}
+.z-knoepfe .btn{min-width:130px}
+.z-fuss{color:var(--muted);font-size:.8125rem;margin:14px 4px 0}
+
+/* Buchungen prüfen (#22, ADR-0012): Gruppe, Stufe mit drei Punkten (ohne Farbe lesbar), Prüfansicht mit Beleg links */
+.zeile .vorschlag{color:var(--muted);font-size:.875rem}
+.zeile .sicher{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
+.stufegrund{font-size:.75rem;font-style:normal;color:var(--muted)}
+.stufe{display:inline-flex;align-items:center;gap:6px;font-style:normal;font-weight:700;font-size:.75rem;padding:2px 8px 2px 6px;border-radius:99px;background:var(--col);color:var(--ink);white-space:nowrap}
+.punkte{display:inline-flex;gap:3px;font-style:normal}
+.pt{text-decoration:none;display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;box-sizing:border-box;background:transparent}
+.pt.an{background:currentColor}
+.stufe.s1 .punkte{color:var(--warn)}.stufe.s2 .punkte{color:var(--muted)}.stufe.s3 .punkte{color:var(--accent)}
+.pkopf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:4px 0 12px}
+.pkopf h2{font:700 1.3125rem/1.1 var(--f-display);margin:0}
+.pruefen .zurueck{display:block}
+.schritt{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:600}
+.schritt button,.zoom button:not(.verweis){border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;min-width:44px;min-height:44px;display:grid;place-items:center;padding:0}
+.schritt button:disabled,.zoom button:disabled{opacity:.45;cursor:default}
+.schritt svg,.zoom svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pbody{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
+.betrachter{min-width:0}
+.b-leiste{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:8px;color:var(--muted)}
+#pruefDatei{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.b-leiste a{color:var(--accent);font-weight:600}
+.zoom{display:flex;align-items:center;gap:6px}
+#zoomWert{min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
+.b-flaeche{height:calc(100vh - 210px);min-height:320px;overflow:auto;background:var(--col);border-radius:14px}
+.vorschau{display:block;border:0;width:100%;height:100%;background:#fff}
+img.vorschau{height:auto}
+.b-flaeche .angaben{margin:0 14px 14px}
+.xmltitel{margin:0;padding:14px;font-size:1.0625rem}
+.nichtladen{margin:0;padding:24px;color:var(--warn);font-weight:600}
+.sicher-box{background:var(--surface);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;margin:14px 0 0}
+.sicher-box .zeile1{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sicher-box p{margin:6px 0 0;font-weight:600}
+.sicher-box ul{margin:4px 0 0;padding-left:18px;color:var(--muted)}
+.feldzeile{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:12px;margin:10px 0}
+.feldzeile label{font-weight:600;color:var(--muted)}
+select.feld{appearance:auto;margin:0}
+.mehrere{border:1.5px dashed var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;display:flex;flex-direction:column;gap:2px}
+.mehrere span{color:var(--muted)}
+.seite-rechts h2.gross{font:700 2.25rem/1.15 var(--f-display);margin:4px 0 2px;overflow-wrap:anywhere}
+.btn.voll{display:flex;width:100%;justify-content:center;margin-top:12px}
+@media (max-width:899px){ .pbody{grid-template-columns:minmax(0,1fr)} .b-flaeche{height:60vh} }
+@media (min-width:900px){ .zeige-pruefen .page{max-width:none;margin:0 0 0 220px;padding:14px 20px 40px} }
+
+/* Übergabe ans Steuerbüro (#109, Entwurf A): Reiter je Quartal, zwei Kästen nebeneinander, unter 720 px untereinander */
+#uebergabe .einl{margin:6px 4px 16px;max-width:70ch}
+.qreiter{display:inline-flex;gap:6px;background:var(--col);border-radius:12px;padding:4px}
+.qreiter button{border:0;background:none;font:inherit;padding:8px 14px;border-radius:9px;font-weight:600;color:var(--muted)}
+.qreiter button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.kasten .kz{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.kasten .kz:last-child{border:0}
+.kasten .kz span{color:var(--muted);min-width:0}
+.kasten .kz b{font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.kasten .kz a{color:var(--accent);font-weight:600}
+.kasten.offen{box-shadow:inset 3px 0 0 var(--warn),var(--shadow)}
+.kasten.offen h3{color:var(--warn)}
+.kasten .unter{margin:2px 0 8px;color:var(--muted);font-size:.875rem}
+@media (max-width:719px){ .zwei{grid-template-columns:minmax(0,1fr)} }
+/* #110: Knopfzeile und bisherige Übergaben */
+.tun{display:flex;align-items:center;gap:16px;margin:20px 0 6px}
+.tun .btn{white-space:nowrap;flex:none}
+.tun p{margin:0;color:var(--muted);max-width:52ch}
+.verlauf{margin-top:26px}
+.verlauf h2{font:700 1.125rem/1.2 var(--f-display);margin:0 0 8px}
+.tabelle{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.tabelle th{text-align:left;font-size:.8125rem;color:var(--muted);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--line)}
+.tabelle td{padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tabelle tr:last-child td{border-bottom:0}
+.tabelle .r{text-align:right;font-variant-numeric:tabular-nums}
+.tabelle td a{color:var(--accent);font-weight:600;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.tabelle td a svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}

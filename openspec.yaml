@@ -1,0 +1,6 @@
+# Einstellungen des Workflow-Werkzeugs (agent-os-openspec) für dieses Repo.
+qa_gate:
+  # Der Testlauf braucht die lokale Umgebung .venv mit den Gruppen web und dev
+  # (siehe README) und die Browser von Playwright.
+  test_command: ".venv/bin/python -m pytest tests/ -q --no-header -rfE --tb=short"
+  run_timeout: 540

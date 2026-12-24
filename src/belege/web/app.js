@@ -1,0 +1,1027 @@
+// Die Web-App: Sie zeigt nur Texte aus dem Textkatalog (/api/texte/de); hier steht kein sichtbarer Wortlaut.
+
+const $ = s => document.querySelector(s);
+
+class NichtAngemeldet extends Error {}
+
+/** GET: 401 wirft NichtAngemeldet, jeder andere Status außer 2xx und ein Netzfehler einen gewöhnlichen Fehler. */
+async function holen(pfad) {
+  const antwort = await fetch(pfad);
+  if (antwort.status === 401) throw new NichtAngemeldet(pfad);
+  if (!antwort.ok) {
+    const { fehler } = await antwort.json().catch(() => ({}));
+    throw Object.assign(new Error(pfad + ' ' + antwort.status), { status: antwort.status, fehler });
+  }
+  return antwort.json();
+}
+
+/** POST mit JSON an die Anmeldung; gibt den Status zurück, wirft nur bei einem Netzfehler. */
+async function senden(pfad, koerper) {
+  const antwort = await fetch(pfad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(koerper) });
+  return antwort.status;
+}
+
+let T = {};
+function texteSetzen(texte) {
+  T = texte;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = texte[el.dataset.t];
+  for (const el of document.querySelectorAll('[data-tp]')) el.placeholder = texte[el.dataset.tp];
+  for (const el of document.querySelectorAll('[data-tk]')) tastenSetzen(el, texte[el.dataset.tk]);
+  for (const el of document.querySelectorAll('[data-ta]')) el.setAttribute('aria-label', texte[el.dataset.ta]);
+  document.title = texte['app.name'];
+}
+
+// ---- Zwischenspeicher: nur {adresse, bis} unter einem Schlüssel, höchstens 10 Minuten -----------------------------
+const SPEICHER = 'buha-anmeldung';
+const eintragLoeschen = () => { try { localStorage.removeItem(SPEICHER); } catch {} };
+/** Schreibt den Eintrag neu; gibt eine Funktion zurück, die den vorigen Stand wiederherstellt. */
+function eintragSchreiben(adresse) {
+  let vorher = null;
+  try {
+    vorher = localStorage.getItem(SPEICHER);
+    localStorage.setItem(SPEICHER, JSON.stringify({ adresse, bis: Date.now() + 10 * 60e3 }));
+  } catch {}
+  return () => { try { if (vorher === null) eintragLoeschen(); else localStorage.setItem(SPEICHER, vorher); } catch {} };
+}
+function eintragLesen() {
+  let e = null;
+  try { e = JSON.parse(localStorage.getItem(SPEICHER)); } catch {}
+  const jetzt = Date.now();
+  if (e && typeof e === 'object' && typeof e.adresse === 'string' && e.adresse.trim() && typeof e.bis === 'number'
+      && e.bis > jetzt && e.bis <= jetzt + 10 * 60e3) return e;
+  eintragLoeschen();
+  return null;
+}
+
+// ---- Ansichten: Liste oder Anmeldung (Schritt 1 Adresse, Schritt 2 Code) ---------------------------------
+let adresse = '', beschaeftigt = false;
+function meldung(schluessel) {
+  $('#meldung').hidden = !schluessel;
+  $('#meldung').textContent = schluessel ? T[schluessel] : '';
+}
+function knoepfe() {
+  $('#adresseLos').disabled = beschaeftigt || !$('#adresse').value.trim();
+  $('#codeLos').disabled = beschaeftigt || !$('#code').value.trim();
+  $('#neuerCode').disabled = $('#andere').disabled = $('#abmelden').disabled = beschaeftigt;
+}
+function ansicht(liste, titel, schritt) {
+  $('#titel').textContent = T[titel];
+  $('#anmeldung').hidden = liste;
+  $('#abmelden').hidden = $('#tasten').hidden = !liste;
+  $('#leer').hidden = $('#fehler').hidden = $('#belege').hidden = $('#belegeLeer').hidden = true;
+  $('#anhaenge').hidden = $('#leiste').hidden = $('#pruefen').hidden = $('#uebergabe').hidden = true;
+  document.body.classList.remove('zeige-anhaenge', 'zeige-pruefen');
+  $('#nav').hidden = !liste;
+  $('#fehlerText').textContent = T['fehler.verbindung'];
+  document.body.classList.toggle('mit-leiste', liste);
+  document.body.classList.toggle('zeige-belege', liste && aufBelegen());
+  document.body.classList.remove('beleg-offen');
+  for (const [id, an] of [['#navAufgaben', !aufBelegen() && !aufUebergabe()], ['#navBelege', aufBelegen()],
+    ['#navUebergabe', aufUebergabe()]]) {
+    if (an) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
+  }
+  $('#schritt1').hidden = schritt !== 1;
+  $('#schritt2').hidden = schritt !== 2;
+  meldung();
+  knoepfe();
+}
+const schritt1 = () => ansicht(false, 'anmeldung.adresse.titel', 1);
+function schritt2(a) {
+  adresse = a;
+  $('#hinweis').textContent = T['anmeldung.code.hinweis'].split('{adresse}').join(a); // als Text, nie als HTML
+  ansicht(false, 'anmeldung.code.titel', 2);
+}
+function anmeldungZeigen() {
+  const e = eintragLesen();
+  if (e) schritt2(e.adresse); else schritt1();
+}
+
+/** Liste laden: leere Liste zeigt den leeren Zustand, 401 die Anmeldung, scheiternder Abruf die Fehlerzeile. */
+let ladung = 0; // nur die Antwort des letzten Ladens zählt; ein früherer Wechsel der Ansicht wird verworfen
+async function aufgabenLaden(waehle = null) {
+  const nr = ++ladung;
+  $('#leer').hidden = $('#fehler').hidden = true;
+  try {
+    const antwort = await holen('/api/aufgaben');
+    if (nr !== ladung) return;
+    eintragLoeschen();
+    if (weiter()) return;
+    ansicht(true, 'aufgaben.titel');
+    [stapel, zahlungen, offen, stapelDa] = [antwort.stapel, antwort.zahlungen ?? [], waehle, true];
+    [buchungen, auswahl, gebucht, gebuchtAlle] = [antwort.buchungen ?? [], antwort.auswahl ?? auswahl, antwort.gebucht ?? [], false];
+    anhaengeZeigen();
+  } catch (fehler) {
+    if (nr !== ladung) return;
+    if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
+    ansicht(true, 'aufgaben.titel');
+    $('#fehlerText').textContent = T[fehler.fehler === 'merkliste' ? 'aufgaben.fehler.merkliste' : 'fehler.verbindung'];
+    $('#fehler').hidden = false;
+  }
+}
+
+/** Ein Anmelde-Aufruf; Knöpfe gesperrt, solange er läuft. -> Status, 0 bei Netzfehler. */
+async function aufruf(pfad, koerper) {
+  beschaeftigt = true;
+  meldung();
+  knoepfe();
+  try { return await senden(pfad, koerper); } catch { return 0; } finally { beschaeftigt = false; knoepfe(); }
+}
+const fehlerMelden = status => meldung(status === 401 ? 'anmeldung.fehler.code'
+  : status === 429 ? 'anmeldung.fehler.zuviele' : 'fehler.verbindung');
+
+async function codeAnfordern(a) {
+  // Der Eintrag steht schon, bevor die Mail ankommt; ohne 200 gilt wieder der vorige Stand (nichts verlängert).
+  const zurueck = eintragSchreiben(a);
+  const status = await aufruf('/api/anmeldung/code', { adresse: a });
+  if (status !== 200) { zurueck(); return fehlerMelden(status); }
+  $('#code').value = '';
+  schritt2(a);
+}
+async function codePruefen() {
+  const status = await aufruf('/api/anmeldung/pruefen', { adresse, code: $('#code').value });
+  if (status === 200) { eintragLoeschen(); return seiteLaden(); }
+  if (status === 401) { $('#code').value = ''; knoepfe(); }
+  fehlerMelden(status);
+}
+async function abmelden() {
+  const status = await aufruf('/api/anmeldung/abmelden', {});
+  if (status !== 200) return seiteLaden();
+  eintragLoeschen();
+  $('#adresse').value = '';
+  schritt1();
+}
+
+for (const feld of ['#adresse', '#code']) $(feld).addEventListener('input', () => { meldung(); knoepfe(); });
+$('#schritt1').addEventListener('submit', e => { e.preventDefault(); if (!$('#adresseLos').disabled) codeAnfordern($('#adresse').value.trim()); });
+$('#schritt2').addEventListener('submit', e => { e.preventDefault(); if (!$('#codeLos').disabled) codePruefen(); });
+$('#neuerCode').addEventListener('click', () => codeAnfordern(adresse));
+$('#andere').addEventListener('click', () => { eintragLoeschen(); $('#adresse').value = ''; schritt1(); });
+$('#abmelden').addEventListener('click', abmelden);
+
+// ---- Belege (#12): Liste nach Monat, Suche auf dem Gerät, Beleg; nichts davon wird auf dem Gerät gespeichert --------
+const BERLIN = { timeZone: 'Europe/Berlin' };
+const fMonat = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric', ...BERLIN });
+const fTag = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', ...BERLIN });
+const fZeit = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', ...BERLIN });
+let belege = [], gewaehlt = null;
+const datum = b => new Date(b.eingegangen || b.archiviert);
+const absender = b => (b.von ? b.von.replace(/\s*<[^<>]*>\s*$/, '').replaceAll('"', '').trim() || b.von : b.dateiname);
+const art = b => T['art.' + b.format] ?? T['art.sonstig'];
+const zeit = s => (s ? T['beleg.uhr'].replace('{zeit}', fZeit.format(new Date(s))) : '–');
+const anzahl = n => (n === 1 ? T['belege.anzahl.eins'] : T['belege.anzahl.viele'].replace('{n}', n));
+function groesse(n) {
+  const kb = Math.ceil(n / 1024);
+  return kb < 1024 ? kb + ' KB' : (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB';
+}
+function el(tag, klasse, text) {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  if (text != null) e.textContent = text; // immer als Text, nie als HTML
+  return e;
+}
+/** Jedes Wort der Suche muss in Absender, Betreff oder Dateiname vorkommen. */
+function treffer() {
+  const worte = $('#suche').value.toLowerCase().split(/\s+/).filter(Boolean);
+  return belege.filter(b => { const t = [b.von, b.betreff, b.dateiname].join(' ').toLowerCase(); return worte.every(w => t.includes(w)); });
+}
+function zeileBauen(b) {
+  const z = el('button', 'zeile' + (b.sha256 === gewaehlt ? ' gewaehlt' : ''));
+  z.type = 'button';
+  const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
+  sym.append($(b.quelle === 'gmail' ? '#symMail' : '#symOrdner').content.cloneNode(true));
+  txt.append(el('b', null, absender(b)), el('span', null, b.betreff || art(b)));
+  rechts.append(el('time', null, fTag.format(datum(b))));
+  if (b.format === 'zugferd' || b.format === 'e-rechnung-xml') rechts.append(el('i', 'marke', T['belege.marke.erechnung']));
+  z.append(sym, txt, rechts);
+  z.addEventListener('click', () => {
+    gewaehlt = b.sha256;
+    for (const x of document.querySelectorAll('#belegZeilen .zeile')) x.classList.toggle('gewaehlt', x === z);
+    document.body.classList.add('beleg-offen');
+    belegZeigen(b);
+  });
+  return z;
+}
+function listeZeigen() {
+  const liste = treffer(), ziel = $('#belegZeilen');
+  if (!liste.some(b => b.sha256 === gewaehlt)) gewaehlt = liste[0]?.sha256 ?? null;
+  ziel.replaceChildren();
+  let monat = null, kopf, gruppe, n = 0;
+  for (const b of liste) {
+    const m = fMonat.format(datum(b));
+    if (m !== monat) {
+      [monat, n, kopf, gruppe] = [m, 0, el('div', 'monat'), el('div', 'gruppe')];
+      kopf.append(el('b', null, m), el('span'));
+      ziel.append(kopf, gruppe);
+    }
+    kopf.lastChild.textContent = anzahl(++n);
+    gruppe.append(zeileBauen(b));
+  }
+  $('#keineTreffer').hidden = liste.length > 0;
+  belegZeigen(liste.find(b => b.sha256 === gewaehlt));
+}
+function angabenSetzen(ziel, zeilen) {
+  $(ziel).replaceChildren(...zeilen.filter(([, wert]) => wert).map(([schluessel, wert]) => {
+    const d = el('div');
+    d.append(el('dt', null, T[schluessel]), el('dd', null, wert));
+    return d;
+  }));
+}
+function belegZeigen(b) {
+  $('#beleg').hidden = !b;
+  if (!b) return;
+  $('#belegTitel').textContent = absender(b);
+  $('#belegBetreff').textContent = b.betreff || '';
+  $('#oeffnen').href = '/api/belege/' + b.sha256 + '/datei';
+  angabenSetzen('#belegZeiten', [['beleg.eingegangen', zeit(b.eingegangen)], ['beleg.archiviert', zeit(b.archiviert)]]);
+  angabenSetzen('#belegHerkunft', [['beleg.quelle', T['quelle.' + b.quelle] ?? b.quelle], ['beleg.von', b.von],
+    ['beleg.betreff', b.betreff], ['beleg.datei', b.dateiname + ' · ' + groesse(b.groesse)], ['beleg.art', art(b)]]);
+}
+/** Wie die Aufgaben; 503 heißt: das Archiv ist nicht erreichbar. Beim Öffnen ist der neueste Beleg gewählt. */
+async function belegeLaden() {
+  const nr = ++ladung;
+  $('#fehler').hidden = true;
+  try {
+    const antwort = await holen('/api/belege');
+    if (nr !== ladung) return;
+    ({ belege } = antwort);
+    if (!stapelDa) holen('/api/aufgaben').then(a => { stapelDa = true; zahlSetzen(a.stapel.length + (a.zahlungen?.length ?? 0) + (a.buchungen?.length ?? 0)); }).catch(() => {});
+    eintragLoeschen();
+    ansicht(true, 'belege.titel');
+    gewaehlt = null;
+    $('#belegeLeer').hidden = belege.length > 0;
+    $('#belege').hidden = !belege.length;
+    listeZeigen();
+  } catch (fehler) {
+    if (nr !== ladung) return;
+    if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
+    ansicht(true, 'belege.titel');
+    $('#fehlerText').textContent = T[fehler.status === 503 ? 'belege.fehler.archiv' : 'fehler.verbindung'];
+    $('#fehler').hidden = false;
+  }
+}
+
+// ---- Anhänge der Merkliste (#13): Liste, Anhang, archivieren oder weglassen; nichts davon wird auf dem Gerät gespeichert ----
+let stapel = [], zahlungen = [], stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
+const tag = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
+const anhAnzahl = n => (n === 1 ? T['anhaenge.anzahl.eins'] : T['anhaenge.anzahl.viele'].replace('{n}', n));
+const zahlAnzahl = n => (n === 1 ? T['zahlungen.anzahl.eins'] : T['zahlungen.anzahl.viele'].replace('{n}', n));
+const fGeld = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const geld = cent => (cent < 0 ? '−' : '+') + fGeld.format(Math.abs(cent) / 100) + ' €';
+const zahlungName = z => z.gegenpartei || T['zahlung.ohne.namen'];
+function zahlSetzen(n) {
+  let z = $('#navAufgaben .zahl');
+  if (!z) $('#navAufgaben').append(z = el('i', 'zahl'));
+  z.textContent = n || '';
+  z.hidden = !n;
+}
+function anhaengeZeigen() {
+  const n = offenGesamt();
+  zahlSetzen(n);
+  buchungenListe();
+  $('#leer').hidden = n > 0 || gebucht.length > 0;
+  $('#anhaenge').hidden = !n && !gebucht.length;
+  document.body.classList.toggle('zeige-anhaenge', n > 0 || gebucht.length > 0);
+  if (![...stapel.map(a => a.sha256), ...zahlungen.map(z => z.finom_id)].includes(offen)) offen = stapel[0]?.sha256 ?? zahlungen[0]?.finom_id ?? null;
+  $('#anhangGruppe').hidden = !stapel.length;
+  $('#zahlungGruppe').hidden = !zahlungen.length;
+  $('#anhangAnzahl').textContent = anhAnzahl(stapel.length);
+  $('#zahlungAnzahl').textContent = zahlAnzahl(zahlungen.length);
+  $('#anhangZeilen').replaceChildren(...stapel.map(anhangZeile));
+  $('#zahlungZeilen').replaceChildren(...zahlungen.map(zahlungZeile));
+  auswahlZeigen();
+}
+/** Rechts steht der gewählte Anhang oder die gewählte Zahlung. */
+function auswahlZeigen() {
+  anhangZeigen(stapel.find(a => a.sha256 === offen));
+  zahlungZeigen(zahlungen.find(z => z.finom_id === offen));
+}
+/** Solange kein-beleg oder Archivieren/Weglassen gesendet wird, bleibt die Auswahl stehen (#99). */
+const anfrageLaeuft = () => zahlungLaeuft || ablegenLaeuft || $('#archivieren').disabled;
+function zeileWaehlen(z, kennung) {
+  if (anfrageLaeuft()) return;
+  offen = kennung;
+  for (const x of document.querySelectorAll('#anhangZeilen .zeile, #zahlungZeilen .zeile')) x.classList.toggle('gewaehlt', x === z);
+  document.body.classList.add('beleg-offen');
+  auswahlZeigen();
+}
+function anhangZeile(a) {
+  const z = el('button', 'zeile' + (a.sha256 === offen ? ' gewaehlt' : ''));
+  z.type = 'button';
+  const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
+  sym.append($('#symMail').content.cloneNode(true));
+  txt.append(el('b', null, absender(a)), el('span', null, a.betreff || ''), el('i', 'grund', (a.grund || '').split(',')[0]));
+  rechts.append(el('time', null, a.datum ? tag(a.datum) : ''));
+  z.append(sym, txt, rechts);
+  z.addEventListener('click', () => zeileWaehlen(z, a.sha256));
+  return z;
+}
+function zahlungZeile(p) {
+  const z = el('button', 'zeile' + (p.finom_id === offen ? ' gewaehlt' : ''));
+  z.type = 'button';
+  const sym = el('span', 'sym geld'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
+  sym.append($('#symGeld').content.cloneNode(true));
+  txt.append(el('b', null, zahlungName(p)), el('span', null, p.zweck || ''));
+  rechts.append(el('time', null, tag(p.datum)), el('span', 'betrag', geld(p.betrag)));
+  z.append(sym, txt, rechts);
+  z.addEventListener('click', () => zeileWaehlen(z, p.finom_id));
+  return z;
+}
+function zahlungMeldung(schluessel, mitNochmal = false) {
+  $('#zahlungMeldung').hidden = !schluessel;
+  $('#zahlungMeldungText').textContent = schluessel ? T[schluessel] : '';
+  $('#zahlungNochmal').hidden = !mitNochmal;
+}
+let zahlungLaeuft = false;
+/** Status → Satz bei kein-beleg und zurueck einer Zahlung (#99); 0 heißt Netzfehler. */
+const zahlungFehler = (status, fehler) => status === 0 ? 'fehler.verbindung' : status === 409 ? 'anhang.fehler.lauf'
+  : status === 503 && fehler === 'datenbank' ? 'zahlung.fehler.datenbank'
+  : status === 403 && fehler === 'nur-lesen' ? 'fehler.nur_lesen' : 'fehler.unerwartet';
+const gewaehlterGrund = () => document.querySelector('#zahlungWahl input:checked')?.dataset.grund;
+/** Der Knopf ist frei, sobald ein Grund gewählt ist (beim freien Grund auch Text); das Textfeld gibt es nur dort. */
+function grundPruefen() {
+  const g = gewaehlterGrund();
+  $('#zahlungText').hidden = g !== 'anderer';
+  $('#keinBeleg').disabled = zahlungLaeuft || !g || (g === 'anderer' && !$('#zahlungText').value.trim());
+}
+function zahlungZeigen(p) {
+  $('#zahlung').hidden = !p;
+  zahlungMeldung();
+  for (const r of document.querySelectorAll('#zahlungWahl input')) r.checked = false; // kein Grund ist vorgewählt
+  $('#zahlungText').value = '';
+  grundPruefen();
+  if (p?.finom_id !== dateiFuer) dateiSetzen(null, p?.finom_id); // Wechsel der Zahlung leert die Wahl (#85)
+  if (!p) return;
+  const name = zahlungName(p), voll = tag(p.datum) + p.datum.slice(0, 4);
+  $('#zahlungTitel').textContent = geld(p.betrag);
+  $('#zahlungSub').textContent = name + ' · ' + voll;
+  angabenSetzen('#zahlungAngaben', [[p.betrag > 0 ? 'zahlung.auftraggeber' : 'zahlung.empfaenger', name],
+    ['zahlung.zweck', p.zweck], ['zahlung.datum', voll]]);
+}
+function anhangMeldung(schluessel, mitNochmal = false) {
+  $('#anhangMeldung').hidden = !schluessel;
+  $('#anhangMeldungText').textContent = schluessel ? T[schluessel] : '';
+  $('#anhangNochmal').hidden = !mitNochmal;
+}
+function anhangZeigen(a) {
+  $('#anhang').hidden = !a;
+  anhangMeldung();
+  frageZeigen(false);
+  if (!a) return;
+  $('#anhangTitel').textContent = absender(a);
+  $('#anhangBetreff').textContent = a.betreff || '';
+  $('#ansehen').href = '/api/aufgaben/' + a.sha256 + '/datei';
+  angabenSetzen('#anhangAngaben', [['anhang.grund', a.grund], ['beleg.eingegangen', a.datum && tag(a.datum) + a.datum.slice(0, 4)],
+    ['beleg.von', a.von], ['beleg.betreff', a.betreff], ['beleg.datei', a.dateiname]]);
+}
+function leisteZeigen(schluessel, a) {
+  clearTimeout(leisteUhr);
+  zuletzt = a;
+  $('#leisteText').textContent = T[schluessel].replace('{datei}', () => a.dateiname);
+  $('#leisteMeldung').hidden = true;
+  $('#rueckgaengig').hidden = schluessel !== 'anhang.weggelassen';
+  $('#leiste').hidden = false;
+  if (schluessel === 'anhang.archiviert') leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
+}
+/** POST an den Dienst (mit JSON-Körper, wenn angegeben) -> [Status, Fehlerwort]; [0, null] bei Netzfehler. */
+async function postSenden(pfad, koerper) {
+  try {
+    const antwort = await fetch(pfad, koerper ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(koerper) }
+      : { method: 'POST' });
+    const daten = await antwort.json().catch(() => ({}));
+    return [antwort.status, daten.fehler, daten];
+  } catch { return [0, null, {}]; }
+}
+const anhangSenden = (sha, weg) => postSenden('/api/aufgaben/' + sha + '/' + weg);
+const zahlungPfad = (z, weg) => '/api/zahlungen/' + encodeURIComponent(z.finom_id) + '/' + weg;
+const FEHLER = { 409: 'anhang.fehler.lauf', 410: 'anhang.fehler.weg' };
+const FEHLER_503 = { archiv: 'belege.fehler.archiv', merkliste: 'aufgaben.fehler.merkliste' };
+async function entscheiden(weg) {
+  const a = stapel.find(x => x.sha256 === offen);
+  if (!a || $('#archivieren').disabled) return; // eine Anfrage läuft schon (#80: schnelles Mehrfach-Enter)
+  nochmal = () => entscheiden(weg);
+  $('#archivieren').disabled = $('#weglassen').disabled = true;
+  anhangMeldung();
+  const nr = ladung; // wechselt die Ansicht während der Anfrage, ändert sich nur der Stand, nicht das Bild
+  const [status, fehler] = await anhangSenden(a.sha256, weg);
+  $('#archivieren').disabled = $('#weglassen').disabled = false;
+  if (status === 401) return anmeldungZeigen();
+  const i = stapel.findIndex(x => x.sha256 === a.sha256);
+  if (nr !== ladung) {
+    if (status === 200 && i >= 0) stapel.splice(i, 1);
+    if (!aufBelegen() && !$('#anhaenge').hidden) return anhaengeZeigen(); // Liste steht schon wieder da: Stand nachziehen
+    return zahlSetzen(offenGesamt());
+  }
+  if (status === 404) return aufgabenLaden();
+  if (status !== 200) {
+    return anhangMeldung(FEHLER[status] ?? (status === 503 ? (FEHLER_503[fehler] ?? 'anhang.fehler.postfach')
+      : 'fehler.verbindung'), status === 0);
+  }
+  stapel.splice(i, 1);
+  offen = (stapel[i] ?? stapel[i - 1])?.sha256 ?? null;
+  anhaengeZeigen();
+  leisteZeigen(weg === 'weglassen' ? 'anhang.weggelassen' : 'anhang.archiviert', a);
+}
+function leisteZahlung(p) {
+  clearTimeout(leisteUhr);
+  zuletzt = { zahlung: p };
+  $('#leisteText').textContent = T['zahlung.erledigt'].replace('{name}', () => zahlungName(p));
+  $('#leisteMeldung').hidden = true;
+  $('#rueckgaengig').hidden = false;
+  $('#leiste').hidden = false;
+}
+/** Grund senden: bei Erfolg verschwindet die Zahlung, die nächste ist gewählt; sonst bleibt sie mit der Meldung gewählt. */
+async function keinBeleg() {
+  const p = zahlungen.find(x => x.finom_id === offen), grund = gewaehlterGrund();
+  if (!p || !grund) return;
+  nochmal = keinBeleg;
+  zahlungLaeuft = true;
+  grundPruefen();
+  zahlungMeldung();
+  const nr = ladung;
+  const [status, fehler] = await postSenden(zahlungPfad(p, 'kein-beleg'), { grund, text: $('#zahlungText').value });
+  zahlungLaeuft = false;
+  grundPruefen();
+  if (status === 401) return anmeldungZeigen();
+  const i = zahlungen.findIndex(x => x.finom_id === p.finom_id);
+  if (nr !== ladung) {
+    if (status === 200 && i >= 0) zahlungen.splice(i, 1);
+    if (!aufBelegen() && !$('#anhaenge').hidden) return anhaengeZeigen();
+    return zahlSetzen(offenGesamt());
+  }
+  if (status === 404) return aufgabenLaden();
+  if (status !== 200) return zahlungMeldung(zahlungFehler(status, fehler), status === 0);
+  zahlungen.splice(i, 1);
+  offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
+  anhaengeZeigen();
+  leisteZahlung(p);
+}
+// ---- Nachreichen (#85, Entwurf A): Datei wählen, prüfen, ablegen ------ -------------------------------------------
+const NACHREICHEN_MAX = 20 * 1024 * 1024;
+let datei = null, dateiFuer = null, ablegenLaeuft = false;
+const NACHREICHEN_FEHLER = { format: 'nachreichen.fehler.format', gross: 'nachreichen.fehler.gross',
+  vergeben: 'nachreichen.fehler.vergeben', archiv: 'belege.fehler.archiv' };
+function nachreichenMeldung(schluessel) {
+  $('#nachreichenMeldung').hidden = !schluessel;
+  $('#nachreichenMeldung').textContent = schluessel ? T[schluessel] : '';
+}
+/** Ohne Wahl: Ablagefeld; mit Wahl: Name, Art und Größe, Wechselknopf, Ablegeknopf und Warnhinweis. */
+function dateiSetzen(d, fuer = dateiFuer) {
+  [datei, dateiFuer] = [d, fuer];
+  nachreichenMeldung(d && d.size > NACHREICHEN_MAX ? 'nachreichen.fehler.gross' : null);
+  $('#ablage').hidden = $('#nachreichenHinweis').hidden = !!d;
+  $('#gewaehlteDatei').hidden = $('#ablegenKnoepfe').hidden = $('#nachreichenWarnung').hidden = !d;
+  $('#nachreichenDatei').value = '';
+  if (!d) return;
+  $('#dateiName').textContent = d.name;
+  $('#dateiArt').textContent = ((d.name.match(/\.([^.]+)$/)?.[1] ?? '').toUpperCase() || '?') + ' · ' + groesse(d.size);
+}
+function leisteNachgereicht(name) {
+  clearTimeout(leisteUhr);
+  zuletzt = null;
+  $('#leisteText').textContent = T['nachreichen.erledigt'].replace('{name}', () => name);
+  $('#leisteMeldung').hidden = $('#rueckgaengig').hidden = true;
+  $('#leiste').hidden = false;
+  leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
+}
+/** Datei senden: bei Erfolg verschwindet die Zahlung, die nächste ist gewählt; sonst bleiben Zahlung und Datei gewählt. */
+async function belegAblegen() {
+  const p = zahlungen.find(x => x.finom_id === offen), d = datei;
+  if (!p || !d || ablegenLaeuft) return;
+  if (d.size > NACHREICHEN_MAX) return nachreichenMeldung('nachreichen.fehler.gross');
+  ablegenLaeuft = $('#belegAblegen').disabled = true;
+  nachreichenMeldung();
+  const nr = ladung;
+  let status = 0, fehler = null;
+  try {
+    const antwort = await fetch(zahlungPfad(p, 'beleg'), { method: 'POST', headers: { 'X-Dateiname': encodeURIComponent(d.name) }, body: d });
+    [status, fehler] = [antwort.status, (await antwort.json().catch(() => ({}))).fehler];
+  } catch {}
+  ablegenLaeuft = $('#belegAblegen').disabled = false;
+  if (status === 401) return anmeldungZeigen();
+  const i = zahlungen.findIndex(x => x.finom_id === p.finom_id);
+  if (nr !== ladung) {
+    if (status === 200 && i >= 0) zahlungen.splice(i, 1);
+    if (!aufBelegen() && !$('#anhaenge').hidden) return anhaengeZeigen();
+    return zahlSetzen(offenGesamt());
+  }
+  if (status === 404) return aufgabenLaden();
+  if (status !== 200) return nachreichenMeldung(NACHREICHEN_FEHLER[fehler] ?? zahlungFehler(status, fehler));
+  zahlungen.splice(i, 1);
+  offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
+  anhaengeZeigen();
+  leisteNachgereicht(d.name);
+}
+for (const knopf of ['#dateiWaehlen', '#andereDatei']) $(knopf).addEventListener('click', () => $('#nachreichenDatei').click());
+$('#nachreichenDatei').addEventListener('change', e => { if (e.target.files[0]) dateiSetzen(e.target.files[0]); });
+$('#ablage').addEventListener('dragover', e => { e.preventDefault(); $('#ablage').classList.add('ueber'); });
+$('#ablage').addEventListener('dragleave', () => $('#ablage').classList.remove('ueber'));
+$('#ablage').addEventListener('drop', e => {
+  e.preventDefault();
+  $('#ablage').classList.remove('ueber');
+  if (e.dataTransfer.files[0]) dateiSetzen(e.dataTransfer.files[0]);
+});
+$('#belegAblegen').addEventListener('click', belegAblegen);
+/** Ohne offenen Anhang oder offene Zahlung ist der Detailbereich ausgeblendet: dann steht die Meldung in der Leiste. */
+function rueckgaengigMeldung(schluessel, mitNochmal) {
+  if (!$('#anhang').hidden) return anhangMeldung(schluessel, mitNochmal);
+  if (!$('#zahlung').hidden) return zahlungMeldung(schluessel, mitNochmal);
+  $('#leisteMeldung').textContent = T[schluessel];
+  $('#leisteMeldung').hidden = false;
+}
+async function rueckgaengig() {
+  const a = zuletzt, nr = ladung;
+  nochmal = rueckgaengig;
+  anhangMeldung();
+  zahlungMeldung();
+  $('#leisteMeldung').hidden = true;
+  const [status, fehler] = a.zahlung ? await postSenden(zahlungPfad(a.zahlung, 'zurueck')) : await anhangSenden(a.sha256, 'zurueck');
+  if (status === 401) return anmeldungZeigen();
+  if (nr !== ladung) return; // beim nächsten Öffnen der Aufgaben kommt der Stand frisch vom Dienst
+  if (status !== 200 && status !== 404) {
+    return rueckgaengigMeldung(a.zahlung ? zahlungFehler(status, fehler) : status === 409 ? 'anhang.fehler.lauf' : 'fehler.verbindung',
+      status === 0);
+  }
+  $('#leiste').hidden = true;
+  aufgabenLaden(a.zahlung?.finom_id ?? a.sha256);
+}
+$('#archivieren').addEventListener('click', () => entscheiden('archivieren'));
+$('#weglassen').addEventListener('click', () => entscheiden('weglassen'));
+$('#rueckgaengig').addEventListener('click', rueckgaengig);
+$('#anhangNochmal').addEventListener('click', () => nochmal?.());
+$('#zahlungNochmal').addEventListener('click', () => nochmal?.());
+$('#zahlungZurueck').addEventListener('click', () => document.body.classList.remove('beleg-offen'));
+for (const feld of ['#zahlungWahl', '#zahlungText']) $(feld).addEventListener('input', grundPruefen);
+$('#keinBeleg').addEventListener('click', keinBeleg);
+$('#anhangZurueck').addEventListener('click', () => document.body.classList.remove('beleg-offen'));
+
+// ---- Buchungen prüfen (#22, ADR-0012): Gruppe in der Liste, Prüfansicht mit Beleg links, Vorschlag rechts -----------
+let buchungen = [], gebucht = [], gebuchtAlle = false, pruefListe = buchungen, auswahl = { lieferanten: [], konten: [], steuer: [] }, pruefI = 0, pruefNr = 0, pruefLaeuft = false, zoomI = 2;
+const ZOOM = [50, 75, 100, 125, 150, 200, 300], XML = ['e-rechnung-xml', 'xml'];
+const offenGesamt = () => stapel.length + zahlungen.length + buchungen.length;
+const buchAnzahl = n => (n === 1 ? T['buchungen.anzahl.eins'] : T['buchungen.anzahl.viele'].replace('{n}', n));
+const euro = cent => (cent == null ? '' : fGeld.format(cent / 100) + ' €');
+const vollDatum = d => (d ? tag(d) + d.slice(0, 4) : '');
+const lieferantName = b => b.lieferant?.name || b.dateiname;
+const mehrere = b => b.steuer?.schluessel === 'mehrere';
+/** Stufe aus #96: drei Punkte (gefüllt je Stufe, für Vorleseprogramme als Text) und das Wort daneben. */
+function stufeBauen(b) {
+  const n = { sicher: 3, wahrscheinlich: 2 }[b.stufe] ?? 1, s = el('em', 'stufe s' + n), punkte = el('i', 'punkte');
+  punkte.setAttribute('role', 'img');
+  punkte.setAttribute('aria-label', T['stufe.' + b.stufe] ?? b.stufe);
+  for (let i = 0; i < 3; i++) punkte.append(el('u', 'pt' + (i < n ? ' an' : '')));
+  s.append(punkte, T['stufe.' + b.stufe] ?? b.stufe);
+  return s;
+}
+function buchungZeile(b, i, liste) {
+  const z = el('button', 'zeile');
+  z.type = 'button';
+  const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts'), sicher = el('i', 'sicher');
+  sym.append($('#symBuch').content.cloneNode(true));
+  sicher.append(stufeBauen(b), el('small', 'stufegrund', b.stufe_grund));
+  txt.append(el('b', null, lieferantName(b)), el('span', 'vorschlag', T['buchung.vorschlag'].replace('{konto}', () => b.konto?.name ?? '')), sicher);
+  rechts.append(el('time', null, b.datum ? tag(b.datum) : ''), el('span', 'betrag', euro(b.betrag)));
+  z.append(sym, txt, rechts);
+  z.addEventListener('click', () => pruefenOeffnen(i, liste));
+  return z;
+}
+function buchungenListe() {
+  $('#buchungGruppe').hidden = !buchungen.length;
+  $('#buchungAnzahl').textContent = buchAnzahl(buchungen.length);
+  $('#buchungZeilen').replaceChildren(...buchungen.map(buchungZeile));
+  gebuchtListe();
+}
+/** #101: sichere und wahrscheinliche Buchungen, zuerst die neuesten 5, der Knopf darunter zeigt die ganze Gruppe. */
+function gebuchtListe() {
+  const zeigen = gebuchtAlle ? gebucht : gebucht.slice(0, 5);
+  $('#gebuchtGruppe').hidden = !gebucht.length;
+  $('#gebuchtAnzahl').textContent = buchAnzahl(gebucht.length);
+  $('#gebuchtZeilen').replaceChildren(...zeigen.map((b, i) => buchungZeile(b, i, gebucht)));
+  $('#gebuchtAlle').textContent = T['gebucht.alle'].replace('{n}', gebucht.length);
+  $('#gebuchtAlle').hidden = zeigen.length === gebucht.length;
+}
+$('#gebuchtAlle').addEventListener('click', () => { gebuchtAlle = true; gebuchtListe(); });
+function pruefenOeffnen(i, liste) {
+  ++ladung; // eine noch laufende Ladung der Liste überschreibt die Prüfansicht nicht
+  ansicht(true, 'aufgaben.titel');
+  $('#pruefen').hidden = false;
+  document.body.classList.add('zeige-pruefen');
+  [pruefI, pruefListe] = [i, liste];
+  buchungZeigen();
+  $('#stimmt').focus();
+}
+function wahlFuellen(id, liste, wert, text, gewaehlt) {
+  const leer = el('option', null, '');
+  leer.value = '';
+  $(id).replaceChildren(leer, ...liste.map(x => { const o = el('option', null, text(x)); o.value = wert(x); return o; }));
+  $(id).value = gewaehlt ?? '';
+  if ($(id).selectedIndex < 0) $(id).value = '';
+}
+function buchungZeigen() {
+  const b = pruefListe[pruefI];
+  $('#pruefMeldung').hidden = true;
+  $('#pruefStand').textContent = T['pruefen.stand'].replace('{n}', pruefI + 1).replace('{m}', pruefListe.length);
+  $('#pruefVor').disabled = pruefI === 0;
+  $('#pruefNach').disabled = pruefI >= pruefListe.length - 1;
+  $('#pruefBetrag').textContent = euro(b.betrag);
+  $('#pruefSub').textContent = [lieferantName(b), vollDatum(b.datum)].filter(Boolean).join(' · ');
+  $('#pruefStufe').replaceChildren(stufeBauen(b));
+  $('#pruefGrund').textContent = b.stufe_grund;
+  $('#pruefGruende').replaceChildren(...b.gruende.filter(g => g !== b.stufe_grund).map(g => el('li', null, g)));
+  const name = x => x.name || String(x.nummer);
+  wahlFuellen('#wahlLieferant', auswahl.lieferanten, x => String(x.nummer), name, b.lieferant && String(b.lieferant.nummer));
+  wahlFuellen('#wahlKonto', auswahl.konten, x => String(x.nummer), name, b.konto && String(b.konto.nummer));
+  wahlFuellen('#wahlSteuer', auswahl.steuer, x => 'k' + x.schluessel, x => x.text, b.steuer && 'k' + b.steuer.schluessel);
+  $('#steuerZeile').hidden = mehrere(b);
+  $('#mehrere').hidden = !mehrere(b);
+  $('#mehrereSaetze').textContent = mehrere(b) ? b.steuer.text : '';
+  hinweisSetzen();
+  vorschauZeigen(b, ++pruefNr);
+}
+/** Hinweis mit dem gewählten Lieferanten; Der Knopf erst, wenn alles gewählt ist und keine Anfrage läuft. */
+function hinweisSetzen() {
+  const b = pruefListe[pruefI], name = $('#wahlLieferant').selectedOptions[0]?.textContent || lieferantName(b);
+  $('#pruefHinweis').textContent = mehrere(b) ? T['pruefen.mehrere.hinweis'] : T['pruefen.hinweis'].replace('{lieferant}', () => name);
+  $('#stimmt').disabled = pruefLaeuft || !$('#wahlLieferant').value || !$('#wahlKonto').value || (!mehrere(b) && !$('#wahlSteuer').value);
+}
+/** Links der Beleg: PDF eingebettet, Bild als Bild, XML als Tabelle; liefert das Archiv nicht, ein Satz statt der Vorschau. */
+async function vorschauZeigen(b, nr) {
+  const flaeche = $('#pruefFlaeche'), pfad = '/api/belege/' + b.sha256 + '/datei';
+  $('#pruefDatei').textContent = b.dateiname;
+  $('#pruefOeffnen').href = pfad;
+  $('#zoom').hidden = true;
+  flaeche.replaceChildren();
+  if (XML.includes(b.format)) return xmlZeigen(b);
+  const ok = await fetch(pfad, { method: 'HEAD' }).then(a => a.ok, () => false);
+  if (nr !== pruefNr) return;
+  if (!ok) return flaeche.replaceChildren(el('p', 'nichtladen', T['pruefen.laden.fehler']));
+  const v = el(b.format === 'bild' ? 'img' : 'iframe', 'vorschau');
+  if (b.format === 'bild') v.alt = b.dateiname; else v.title = b.dateiname;
+  v.src = b.format === 'bild' ? pfad : pfad + '#view=FitH';
+  flaeche.append(v);
+  $('#zoom').hidden = false;
+  zoomSetzen(2);
+}
+function xmlZeigen(b) {
+  const dl = el('dl', 'angaben');
+  for (const [k, w] of [['pruefen.xml.aussteller', b.lieferant?.name], ['pruefen.xml.rechnungsnummer', b.rechnungsnummer],
+    ['pruefen.xml.datum', vollDatum(b.datum)], ['pruefen.steuer', b.steuer?.text], ['pruefen.xml.brutto', euro(b.betrag)]]) {
+    if (!w) continue;
+    const d = el('div');
+    d.append(el('dt', null, T[k]), el('dd', null, w));
+    dl.append(d);
+  }
+  $('#pruefFlaeche').replaceChildren(el('h3', 'xmltitel', T['pruefen.xml.titel']), dl);
+}
+/** Zoom: die Vorschau bekommt p % der Spaltenbreite (PDF auch der Höhe); die Spalte rollt, der Rest bleibt stehen.
+ *  Ein PDF wird dafür neu geladen (neues Element, #view=FitH), sonst behält der Betrachter seine alte Darstellung. */
+function zoomSetzen(i) {
+  zoomI = Math.max(0, Math.min(ZOOM.length - 1, i));
+  const p = ZOOM[zoomI];
+  let v = $('#pruefFlaeche .vorschau');
+  if (v?.tagName === 'IFRAME' && v.style.width && v.style.width !== p + '%') {
+    const neu = v.cloneNode(false);
+    v.replaceWith(neu);
+    v = neu;
+  }
+  if (v) { v.style.width = p + '%'; if (v.tagName === 'IFRAME') v.style.height = p + '%'; }
+  $('#zoomWert').textContent = T['zoom.wert'].replace('{p}', p);
+  $('#zoomAus').disabled = zoomI === 0;
+  $('#zoomEin').disabled = zoomI === ZOOM.length - 1;
+}
+function kurzMelden(a, b = null) {
+  clearTimeout(leisteUhr);
+  $('#leisteText').textContent = a ?? b;
+  $('#leisteMeldung').textContent = a && b ? b : '';
+  $('#leisteMeldung').hidden = !(a && b);
+  $('#rueckgaengig').hidden = true;
+  $('#leiste').hidden = false;
+  leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
+}
+/** Der Knopf schickt die Werte der Auswahllisten; danach die nächste Buchung, nach der letzten die Liste (#80: nur eine Anfrage). */
+async function stimmtSo() {
+  const b = pruefListe[pruefI];
+  if (!b || pruefLaeuft || $('#stimmt').disabled) return;
+  pruefLaeuft = true;
+  hinweisSetzen();
+  $('#pruefMeldung').hidden = true;
+  const name = $('#wahlLieferant').selectedOptions[0].textContent;
+  const [status, , antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', { lieferant: Number($('#wahlLieferant').value),
+    konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1) });
+  pruefLaeuft = false;
+  if (status === 401) return anmeldungZeigen();
+  if (status !== 200) { hinweisSetzen(); $('#pruefMeldung').textContent = T['pruefen.fehler']; $('#pruefMeldung').hidden = false; return; }
+  pruefListe.splice(pruefListe.indexOf(b), 1);
+  const gemerkt = antwort.regel ? T['pruefen.gemerkt'].replace('{lieferant}', () => name) : null;
+  if ($('#pruefen').hidden) return zahlSetzen(offenGesamt());
+  if (!pruefListe.length) { await aufgabenLaden(); return kurzMelden(gemerkt, T['pruefen.fertig']); }
+  pruefI = Math.min(pruefI, pruefListe.length - 1);
+  buchungZeigen();
+  if (gemerkt) kurzMelden(gemerkt);
+}
+$('#stimmt').addEventListener('click', stimmtSo);
+for (const id of ['#wahlLieferant', '#wahlKonto', '#wahlSteuer']) $(id).addEventListener('change', hinweisSetzen);
+$('#pruefVor').addEventListener('click', () => { if (pruefI > 0) { pruefI--; buchungZeigen(); } });
+$('#pruefNach').addEventListener('click', () => { if (pruefI < pruefListe.length - 1) { pruefI++; buchungZeigen(); } });
+$('#pruefZurueck').addEventListener('click', () => aufgabenLaden());
+$('#zoomAus').addEventListener('click', () => zoomSetzen(zoomI - 1));
+$('#zoomEin').addEventListener('click', () => zoomSetzen(zoomI + 1));
+$('#zoomBreit').addEventListener('click', () => zoomSetzen(2));
+
+// ---- Seite Übergabe (#109): je Quartal, was ins Paket käme und was noch offen ist; die Seite liest nur ----------
+let uebergabe = null;
+/** Eine Zeile eines Kastens: Beschriftung und Wert; mit `link` und Wert über 0 ein Verweis auf die Aufgabenliste. */
+function kastenZeile(ziel, schluessel, wert, link = null) {
+  const z = el('div', 'kz'), b = el('b', null, link && wert > 0 ? null : String(wert));
+  if (link && wert > 0) {
+    const a = el('a', null, T[link].replace('{n}', wert));
+    a.href = '/';
+    a.addEventListener('click', e => { e.preventDefault(); gehe('/'); });
+    b.append(a);
+  }
+  z.append(el('span', null, T[schluessel]), b);
+  $(ziel).append(z);
+}
+/** Zeigt die Zahlen des Quartals q aus der schon geladenen Antwort (Reiterwechsel ohne neue Anfrage). */
+function quartalZeigen(q) {
+  gezeigt = q;
+  knopfSetzen();
+  for (const r of $('#reiter').children) r.setAttribute('aria-selected', String(r.dataset.q === q.quartal));
+  $('#kommtZeilen').replaceChildren();
+  $('#offenZeilen').replaceChildren();
+  const { kommt: k, offen: o } = q;
+  kastenZeile('#kommtZeilen', 'uebergabe.kommt.buchungen', k.buchungen);
+  kastenZeile('#kommtZeilen', 'uebergabe.kommt.geprueft', k.geprueft);
+  kastenZeile('#kommtZeilen', 'uebergabe.kommt.zahlungen', k.zahlungen);
+  kastenZeile('#kommtZeilen', 'uebergabe.kommt.summen', euro(k.ausgaben) + ' · ' + euro(k.einnahmen));
+  kastenZeile('#offenZeilen', 'uebergabe.offen.pruefen', o.pruefen, 'uebergabe.offen.pruefen.link');
+  kastenZeile('#offenZeilen', 'uebergabe.offen.zahlungen', o.zahlungen, 'uebergabe.offen.zahlungen.link');
+  kastenZeile('#offenZeilen', 'uebergabe.offen.mehrere', o.mehrere);
+  if (o.andere > 0) kastenZeile('#offenZeilen', 'uebergabe.offen.andere', o.andere);
+}
+function reiter(q) {
+  const r = el('button', null, T['uebergabe.quartal'].replace('{n}', q.nr).replace('{jahr}', q.jahr));
+  Object.assign(r, { type: 'button' });
+  r.setAttribute('role', 'tab');
+  r.dataset.q = q.quartal;
+  r.addEventListener('click', () => quartalZeigen(q));
+  return r;
+}
+async function uebergabeLaden(bleib = null) {
+  const nr = ++ladung;
+  $('#fehler').hidden = true;
+  try {
+    const antwort = await holen('/api/uebergabe');
+    if (nr !== ladung) return;
+    uebergabe = antwort;
+    if (!stapelDa) holen('/api/aufgaben').then(a => { stapelDa = true; zahlSetzen(a.stapel.length + (a.zahlungen?.length ?? 0) + (a.buchungen?.length ?? 0)); }).catch(() => {});
+    eintragLoeschen();
+    ansicht(true, 'uebergabe.titel');
+    $('#reiter').replaceChildren(...uebergabe.quartale.map(reiter));
+    const finde = name => uebergabe.quartale.find(q => q.quartal === name);
+    quartalZeigen(finde(bleib) ?? finde(uebergabe.gewaehlt) ?? uebergabe.quartale.at(-1));
+    verlaufZeigen();
+    $('#uebergabe').hidden = false;
+  } catch (fehler) {
+    if (nr !== ladung) return;
+    if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
+    ansicht(true, 'uebergabe.titel');
+    $('#fehler').hidden = false;
+  }
+}
+
+// ---- #110: Knopf fürs Paket und Download, bisherige Übergaben (der Download geht nie über den Vorrat) ---------
+let gezeigt = null, erzeugen = false;
+/** Knopf und Satz daneben für den gezeigten Reiter; `fehler` ersetzt den Satz. */
+function knopfSetzen(fehler = null) {
+  const leer = gezeigt.kommt.buchungen === 0 && gezeigt.kommt.zahlungen === 0;
+  const grund = uebergabe.gesperrt ? 'uebergabe.gesperrt' : leer ? 'uebergabe.nichts' : null;
+  $('#paketLos').disabled = erzeugen || !!grund;
+  $('#paketText').textContent = T[erzeugen ? 'uebergabe.erzeugt' : 'uebergabe.knopf'];
+  $('#paketHinweis').textContent = T[fehler ?? grund ?? 'uebergabe.hinweis'];
+}
+function downloadLink(nr) {
+  const a = el('a');
+  Object.assign(a, { href: `/api/uebergaben/${nr}/paket`, download: '' });
+  return a;
+}
+async function paketErzeugen() {
+  if (erzeugen || $('#paketLos').disabled) return;
+  const q = gezeigt;
+  erzeugen = true;
+  knopfSetzen();
+  let status = 0, antwort = {};
+  try {
+    const r = await fetch('/api/uebergaben', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quartal: q.quartal }) });
+    status = r.status;
+    antwort = await r.json().catch(() => ({}));
+  } catch {}
+  erzeugen = false;
+  if (status === 401) return anmeldungZeigen();
+  if (status === 201) {
+    const a = downloadLink(antwort.nr);
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+  if (status === 201 || (status === 409 && ['nichts-neu', 'nummern'].includes(antwort.fehler))) return uebergabeLaden(q.quartal);
+  knopfSetzen('uebergabe.fehler');
+}
+$('#paketLos').addEventListener('click', paketErzeugen);
+/** Alle Übergaben, neueste zuerst, unabhängig vom Reiter; der Abschnitt nur, wenn es mindestens eine gibt. */
+function verlaufZeigen() {
+  const zeit = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  $('#verlauf').hidden = !uebergabe.uebergaben.length;
+  const kopf = el('tr'); // nur mit Übergaben: der Kopf der letzten Zahlenspalte gleicht sonst einer Zeile im Kasten
+  for (const [s, k] of [['erzeugt'], ['quartal'], ['art'], ['buchungen', 'r'], ['zahlungen', 'r'], []]) kopf.append(el('th', k, s ? T['uebergabe.spalte.' + s] : null));
+  $('#verlaufKopf').replaceChildren(...(uebergabe.uebergaben.length ? [kopf] : []));
+  $('#verlaufZeilen').replaceChildren(...uebergabe.uebergaben.map(u => {
+    const z = el('tr'), a = downloadLink(u.nr), link = el('td');
+    a.append($('#paketLos svg').cloneNode(true), T['uebergabe.herunterladen']);
+    link.append(a);
+    const quartal = T['uebergabe.quartal'].replace('{n}', u.quartal_nr).replace('{jahr}', u.jahr);
+    z.append(el('td', null, zeit.format(new Date(u.zeitpunkt))), el('td', null, quartal),
+      el('td', null, T['uebergabe.art.' + u.art]), el('td', 'r', String(u.buchungen)), el('td', 'r', String(u.zahlungen)), link);
+    return z;
+  }));
+}
+
+// ---- Wahl der Ansicht: steht in der Adresse (#belege, #uebergabe, ohne Zusatz die Aufgaben) -------------------------
+const aufBelegen = () => location.hash === '#belege';
+const aufUebergabe = () => location.hash === '#uebergabe';
+const seiteLaden = () => (aufBelegen() ? belegeLaden() : aufUebergabe() ? uebergabeLaden() : aufgabenLaden());
+function gehe(ziel) {
+  if (location.pathname + location.hash !== ziel) history.pushState(null, '', ziel);
+  seiteLaden();
+}
+for (const [id, ziel] of [['#navAufgaben', '/'], ['#navBelege', '/#belege'], ['#navUebergabe', '/#uebergabe']]) {
+  $(id).addEventListener('click', e => { e.preventDefault(); gehe(ziel); });
+}
+addEventListener('popstate', seiteLaden);
+$('#suche').addEventListener('input', listeZeigen);
+$('#zurueck').addEventListener('click', () => document.body.classList.remove('beleg-offen'));
+
+// ---- Neue Version ------------------------------------------------------------------------------
+// Eine neue Fassung wartet im Helfer (sw.js), bis man auf #neuLaden tippt; ohne Tipp lädt die Seite nie neu.
+let helfer = null, gewollt = false;
+// WebKit nennt nach der ersten Installation kurz den schon aktiven Helfer als wartenden (#61); der zählt nicht.
+const wartet = () => {
+  const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
+  return w && betreut && w !== betreut && w.state === 'installed' ? w : null;
+};
+const neueVersionZeigen = () => { $('#neu').hidden = !wartet(); };
+function uebernehmen() {
+  gewollt = true;
+  const w = wartet();
+  if (!w) return location.reload();
+  w.postMessage({ typ: 'uebernehmen' });
+  setTimeout(() => location.reload(), 4000); // falls der Wechsel ausbleibt, lädt die Seite trotzdem neu
+}
+function helferStarten() {
+  if (!navigator.serviceWorker) return;
+  let neuGeladen = false;
+  // Neu laden nur nach dem Tipp, nicht beim ersten Besuch (da übernimmt der Helfer nur die Seite).
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (gewollt && !neuGeladen) { neuGeladen = true; location.reload(); } });
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    helfer = reg;
+    neueVersionZeigen();
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', neueVersionZeigen);
+    });
+    // Als App vom Startbildschirm sieht iOS selten von selbst nach: beim Zurückkehren und jede halbe Stunde,
+    // höchstens einmal je Minute.
+    let zuletzt = Date.now();
+    const nachsehen = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine || reg.waiting || Date.now() - zuletzt < 60e3) return;
+      zuletzt = Date.now();
+      reg.update().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', nachsehen);
+    addEventListener('pageshow', nachsehen);
+    setInterval(nachsehen, 30 * 60e3);
+  }).catch(() => {});
+}
+$('#neuLaden').onclick = uebernehmen;
+$('#neuSpaeter').onclick = () => { $('#neu').hidden = true; }; // die alte Fassung läuft weiter
+// #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') neueVersionZeigen(); });
+
+// ---- Tastatur (#57): Liste, Öffnen, Suche, Entscheiden, Übersicht; Buchstaben-Kürzel abschaltbar ---------------------
+/** {x} im Wortlaut wird zum Tastenzeichen x, der Rest bleibt Text. */
+function tastenSetzen(ziel, text) {
+  ziel.replaceChildren(...text.split(/\{([^}]*)\}/).map((t, i) => (i % 2 ? el('kbd', null, t) : t)));
+}
+const KUERZEL = 'buha-kuerzel', BUCHSTABEN = 'jkowaz/';
+let buchstabenAus = false;
+try { buchstabenAus = localStorage.getItem(KUERZEL) === 'aus'; } catch {}
+function buchstabenSetzen(aus) {
+  buchstabenAus = aus;
+  document.body.classList.toggle('ohne-buchstaben', aus);
+  $('#ohneBuchstaben').checked = aus;
+}
+$('#ohneBuchstaben').addEventListener('change', e => {
+  buchstabenSetzen(e.target.checked);
+  try { if (buchstabenAus) localStorage.setItem(KUERZEL, 'aus'); else localStorage.removeItem(KUERZEL); } catch {}
+});
+let vorFokus = null;
+function hilfeZeigen(von) {
+  vorFokus = von instanceof Element ? von : document.activeElement; // WebKit fokussiert beim Klick keinen Knopf
+  $('#hilfe').showModal();
+  return true;
+}
+$('#hilfe').addEventListener('close', () => {
+  vorFokus?.focus();
+  if ($('#hilfe').contains(document.activeElement)) document.activeElement.blur(); // WebKit lässt den Fokus im geschlossenen Dialog; dann ginge Enter verloren (#88)
+});
+$('#tasten').addEventListener('click', e => hilfeZeigen(e.currentTarget));
+$('#hilfeZu').addEventListener('click', () => $('#hilfe').close());
+
+/** Rückfrage an Stelle der beiden Knöpfe: Archivieren per Taste nie ohne zweiten Schritt (ADR-0008). */
+const frageOffen = () => !$('#frage').hidden;
+function frageZeigen(an) {
+  $('#frage').hidden = !an;
+  $('#entscheiden').hidden = an;
+  if (an) $('#frageJa').focus();
+  return true;
+}
+function zeileFokus() {
+  const z = document.querySelector('#belege:not([hidden]) .gewaehlt, #anhaenge:not([hidden]) .gewaehlt');
+  z?.focus();
+  return z;
+}
+$('#frageJa').addEventListener('click', () => { frageZeigen(false); entscheiden('archivieren'); });
+$('#frageNein').addEventListener('click', () => { frageZeigen(false); zeileFokus(); });
+
+function aktiveListe() {
+  const anhang = !$('#anhaenge').hidden;
+  if (!anhang && $('#belege').hidden) return null;
+  return { anhang, zeilen: [...document.querySelectorAll(anhang ? '#anhangZeilen .zeile, #zahlungZeilen .zeile' : '#belegZeilen .zeile')],
+    detail: $(anhang ? '#anhang' : '#beleg'), oeffnen: $(anhang ? '#ansehen' : '#oeffnen') };
+}
+/** Wählt die Zeile schritt weiter (am Rand bleibt sie stehen), zeigt sie wie ein Klick und gibt ihr den Fokus. */
+function waehlen(l, schritt) {
+  if (!l?.zeilen.length) return false;
+  if (anfrageLaeuft()) return true;
+  const i = l.zeilen.findIndex(z => z.classList.contains('gewaehlt'));
+  const z = l.zeilen[Math.max(0, Math.min(l.zeilen.length - 1, i + schritt))];
+  if (!z.classList.contains('gewaehlt')) z.click();
+  z.focus();
+  z.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+const oeffnen = l => !!l && !l.detail.hidden && (l.oeffnen.click(), true);
+const anhangDa = l => !!l?.anhang && !$('#anhang').hidden;
+const AKTIONEN = {
+  ArrowDown: l => waehlen(l, 1), j: l => waehlen(l, 1), ArrowUp: l => waehlen(l, -1), k: l => waehlen(l, -1),
+  Home: l => waehlen(l, -1e6), End: l => waehlen(l, 1e6), Enter: oeffnen, o: oeffnen,
+  '/': l => !!l && !l.anhang && ($('#suche').focus(), true),
+  w: l => anhangDa(l) && ($('#weglassen').click(), true),
+  a: l => anhangDa(l) && !$('#archivieren').disabled && frageZeigen(true),
+  z: () => !$('#leiste').hidden && !$('#rueckgaengig').hidden && ($('#rueckgaengig').click(), true),
+  '?': () => hilfeZeigen(),
+};
+const FRAGE = { Enter: () => $('#frageJa').click() || true, Escape: () => $('#frageNein').click() || true };
+const NATIV = { Enter: true }; // Enter auf einem Knopf oder Verweis (außer der gewählten Zeile) bleibt dessen Klick
+
+/** Kürzel nur nach der Anmeldung, nie im Eingabefeld, mit Strg/Cmd/Alt oder bei offener Übersicht. */
+function tasteDrueckt(e) {
+  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#nav').hidden) return;
+  const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (buchstabenAus && BUCHSTABEN.includes(taste)) return;
+  if (e.target.closest('input, textarea, select, [contenteditable]')) {
+    if (e.target === $('#suche') && taste === 'Escape') { e.preventDefault(); if (!zeileFokus()) $('#suche').blur(); }
+    return;
+  }
+  const tabelle = frageOffen() ? FRAGE : AKTIONEN;
+  if (!Object.hasOwn(tabelle, taste)) return;
+  if (NATIV[taste] && e.target.closest('button, a') && !e.target.classList.contains('gewaehlt')) return;
+  if (tabelle[taste](aktiveListe())) e.preventDefault();
+}
+document.addEventListener('keydown', tasteDrueckt);
+
+// ---- Rücksprung zur Zustimmungsseite für Claude (#66): nur /authorize?…, gemerkt in sessionStorage bis zur Anmeldung ----
+const RUECKWEG = 'buha.rueckweg';
+const sauber = w => w.startsWith('/authorize?') && !w.includes('//') && !w.includes('\\') && !/[\x00-\x1f\x7f]/.test(w)
+  && w.length <= 2048;
+/** Nach der Anmeldung (oder schon angemeldet): Eintrag löschen und weiter; true, wenn es weitergeht. */
+function weiter() {
+  let w = null;
+  try { w = sessionStorage.getItem(RUECKWEG); sessionStorage.removeItem(RUECKWEG); } catch {}
+  if (!w || !sauber(w)) return false;
+  location.assign(w);
+  return true;
+}
+{
+  const adresse = new URL(location.href), w = adresse.searchParams.get('rueckweg');
+  if (w !== null) {
+    adresse.searchParams.delete('rueckweg');
+    history.replaceState(history.state, '', adresse.pathname + adresse.search + adresse.hash);
+    try { if (sauber(w)) sessionStorage.setItem(RUECKWEG, w); else sessionStorage.removeItem(RUECKWEG); } catch {}
+  }
+}
+
+$('#nochmal').addEventListener('click', seiteLaden);
+texteSetzen(await holen('/api/texte/de'));
+buchstabenSetzen(buchstabenAus);
+await seiteLaden();
+helferStarten(); // ohne ihn läuft die App wie bisher, nur nicht ohne Netz

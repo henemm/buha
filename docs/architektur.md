@@ -1,0 +1,431 @@
+# Architektur
+
+```
+ EINGANG                 ARCHIV (unveränderbar)          VERARBEITUNG                     AUSGANG
+┌──────────────┐        ┌─────────────────────┐        ┌───────────────────────┐        ┌────────────────────┐
+│ Gmail        │──┐     │ GCS-Bucket mit      │        │ 1. Auslesen           │        │ EXTF_Buchungs-     │
+│ (Label/Alias)│  │     │ Aufbewahrungssperre │        │    XML → direkt       │        │ stapel_2027Q1.csv  │
+├──────────────┤  │     │ dokumente/<sha256>  │        │    PDF → KI           │        ├────────────────────┤
+│ Finom        │  ├────▶│ meta/<sha256>.json  │───────▶│ 2. Prüfen (§14 UStG)  │───────▶│ Belege_2027Q1.zip  │
+│ Rechnungen,  │  │     │ Frankfurt, 10 Jahre │        │ 3. Abgleich mit Bank  │        │ (XML-Schnittstelle)│
+│ Kontoauszüge │  │     └─────────────────────┘        │ 4. Kontierung (Regeln)│        ├────────────────────┤
+├──────────────┤  │                                    │ 5. Quartalsabschluss  │        │ USt-Übersicht      │
+│ Upload/Scan  │──┘                                    └──────────┬────────────┘        └─────────┬──────────┘
+└──────────────┘                                                  │                               ▼
+ Finom-MCP (Transaktionen) ──────────────────────────────────────▶│                          Steuerberater
+                                                       ┌──────────▼────────────┐            (Kanzlei-Rewe)
+                                                       │ SQLite: Arbeitsstand  │
+                                                       │ regeln.yaml (Git)     │
+                                                       │ Beleg-MCP für Claude  │
+                                                       └───────────────────────┘
+```
+
+## Web-App „BuHa“
+
+`belege dienst [--port N]` startet einen kleinen aiohttp-Dienst (`src/belege/dienst.py`), der nur auf `127.0.0.1`
+lauscht (Vorgabe-Port 8437). Er liefert die Web-App aus `src/belege/web/` (Seite, Skript, Gestaltung, Schriften,
+ohne Bauschritt) und eine kleine Schnittstelle (`/api/gesundheit`, `/api/texte/de`, `/api/aufgaben`). Alle sichtbaren
+Wortlaute stehen in `src/belege/texte_de.py`. Die Abhängigkeit `aiohttp` gehört zur Gruppe `web`.
+
+BuHa ist installierbar: `/manifest.webmanifest` beschreibt die App (Name, Farben, Symbole),
+`/sw.js` ist der Helfer im Hintergrund (Service Worker). Der Dienst setzt darin den Stand der App ein, eine Prüfsumme
+über `src/belege/web/` und den Textkatalog (`dienst.STAND_DER_APP`). Jeder Stand hat einen eigenen Vorrat `buha-<Stand>`
+mit Gerüst, Skript, Gestaltung, Symbol, Schriften und Texten; so startet das Gerüst ohne Netz. `/api/aufgaben` geht nie
+über den Vorrat. Eine neue Fassung wartet, bis man in der Karte „Neue Version verfügbar“ auf „Aktualisieren“ tippt; ein
+unvollständig geladenes Update wird verworfen. Die Symbole `symbol-*.png` erzeugt `werkzeuge/symbole.py` aus `symbol.svg`.
+
+**Tastaturbedienung (#57):** Am Desktop lassen sich Belege und offene Anhänge ohne Maus bedienen (Steuerung in `app.js`,
+Dialog und Tastenzeichen in `index.html` und `app.css`, Wortlaute im Textkatalog). Pfeil runter/hoch oder J/K wählen den
+nächsten/vorherigen Eintrag, Pos1/Ende den ersten/letzten, Enter oder O öffnen Original bzw. Anhang, `/` springt ins
+Suchfeld (Esc zurück zur Liste), W lässt einen Anhang weg, Z macht das rückgängig, A fragt erst „Wirklich archivieren?“ und
+archiviert erst nach Enter oder Klick (Archiv bleibt unveränderbar, ADR-0008). `?` oder „Tastenkürzel“ in der Seitenleiste
+öffnet die Übersicht mit dem Schalter „Buchstaben-Kürzel ausschalten“ (im Browser gespeichert; Pfeile, Pos1/Ende, Enter,
+Esc und `?` wirken weiter). In Eingabefeldern, mit Strg/Cmd/Alt und bei offenem Dialog lösen Kürzel nichts aus. Tastenzeichen
+an den Knöpfen und der Listenhinweis erscheinen nur ab 900 px Breite. Spec: [docs/specs/fast/tastaturbedienung.md](specs/fast/tastaturbedienung.md).
+
+### Anmeldung per Code (#11)
+
+Ohne Anmeldung gibt der Dienst keine Daten heraus (`src/belege/anmeldung.py`). Eine
+Middleware in `dienst.py` prüft jede Anfrage: zuerst die Herkunft (jede Methode außer `GET`, `HEAD`, `OPTIONS` braucht
+`Origin` genau gleich `BUHA_BASIS`, sonst 403 `{"fehler": "herkunft"}`), dann die Sperre. Frei sind nur Handler mit
+der Markierung `@frei`: `/`, `/app/…`, `/sw.js`, `/manifest.webmanifest`, `/api/gesundheit`, `/api/texte/de` und
+`/api/anmeldung/code|pruefen|abmelden`. Alles andere (auch jede neue Route ohne Markierung und jeder unbekannte Pfad)
+antwortet ohne gültige Sitzung mit 401 `{"fehler": "anmeldung"}`; diese Antworten und die der Anmelde-Routen tragen
+`Cache-Control: no-store`.
+
+- `POST /api/anmeldung/code` `{"adresse"}`: Nur die hinterlegte Adresse (`BUHA_ADRESSE`, Vergleich ohne Groß- und
+  Kleinschreibung) bekommt einen sechsstelligen Code per Mail (im Hintergrund, 10 Minuten gültig). Die
+  Antwort ist für jede Adresse gleich 200 `{"ok": true}`. Grenzen: je Adresse 3 in 15 Minuten und 10 in 24 Stunden, je
+  Anfragendem 10 in einer Stunde, sonst 429. „Anfragender“ ist die Adresse der Verbindung; kommt sie von 127.0.0.1 oder
+  ::1 (nginx) und trägt genau einen gültigen `X-Real-IP` ohne Zonenkennung, gilt dieser (`dienst.anfragender`, Betrieb:
+  [docs/betrieb.md](betrieb.md)).
+- `POST /api/anmeldung/pruefen` `{"adresse", "code"}`: höchstens 5 Fehlversuche; Erfolg legt eine Sitzung an und setzt
+  das Cookie, danach 60 Sekunden Nachfrist für doppeltes Absenden. Jeder Fehlschlag antwortet gleich mit 401.
+- `POST /api/anmeldung/abmelden`: löscht die Sitzung dieses Geräts und das Cookie.
+
+Sitzungen gelten 365 Tage und verlängern sich bei Nutzung (höchstens einmal in 24 Stunden). Das Cookie heißt bei
+`https://` `__Host-buha` (mit `Secure`), bei `http://127.0.0.1` oder `http://localhost` `buha`; immer `HttpOnly`,
+`SameSite=Lax`, `Path=/`. Die Form folgt allein aus `BUHA_BASIS`.
+
+Datenbank: `<BUHA_DATEN>/anmeldung.sqlite` (SQLite mit WAL, Ordner 700, Datei 600) mit den Tabellen `code` (je Adresse
+höchstens ein Code), `versand` (Zähler für die Grenzen; Adressen nur als SHA-256) und `sitzung`. Code und Token stehen
+nur als SHA-256 darin und nie im Protokoll. Die Einstellungen kommen aus der Umgebung (`BUHA_*`, siehe README);
+`dienst.app_bauen(einstellungen, jetzt)` liest die Umgebung nie selbst, `dienst.starten(port)` schon.
+
+**Mail mit dem Code (#32):** `multipart/alternative` mit zwei Fassungen, zuerst `text/plain` (Wortlaut wie in #11),
+dann `text/html` aus `anmeldung.mail_html(code)` (Code groß im Kasten, nur `style`-Attribute, kein Link, kein Bild,
+kein Skript; Texte aus dem Katalog mit `html.escape`). Mit `BUHA_MAIL_DATEI` trägt die JSON-Zeile zusätzlich `html`.
+
+**Anmeldeseite in der Web-App (#32):** `index.html` enthält neben der Liste die Ansicht „Anmeldung“ mit zwei Formularen
+(Schritt 1 Adresse, Schritt 2 Code) und einer Meldungszeile; `app.js` schaltet mit `hidden` um. `holen()` wirft bei 401
+`NichtAngemeldet` (dann zeigt die App die Anmeldung), bei jedem anderen Fehler und ohne Netz einen gewöhnlichen Fehler
+(Fehlerzeile „Keine Verbindung.“, auch beim Start aus dem Vorrat). `senden(pfad, körper)` schickt die drei Anmelde-Aufrufe
+als `POST` mit JSON und gibt den Status zurück (200 weiter, 401 Fehler „Code“, 429 „zu viele“, sonst und bei Netzfehler
+„Keine Verbindung.“). Der Knopf „Abmelden“ steht in der Kopfzeile der Liste.
+
+Zwischenspeicher: `localStorage`-Schlüssel `buha-anmeldung` mit genau `{adresse, bis}` (`bis` = Anfordern + 10 Minuten,
+Gerätuhr), nie Code oder Token. Steht beim Start oder beim Wechsel in die Anmeldung ein gültiger Eintrag da, zeigt die App
+Schritt 2 (übersteht Neuladen und das Beenden der App im Hintergrund am iPhone); abgelaufen oder unlesbar wird er
+gelöscht. Beim Anfordern schreibt die App den Eintrag vor dem Aufruf und stellt bei einer anderen Antwort als 200 den
+vorigen Stand wieder her (so steht er, bevor die Mail ankommt, und wird bei 429 oder Netzfehler nicht verlängert).
+Gelöscht wird er nach der Anmeldung, beim Laden der Liste, bei „Andere Adresse“ und beim Abmelden. Ohne nutzbares
+`localStorage` läuft die App ohne Zwischenspeicher.
+
+### Offene Anhänge entscheiden (#13)
+
+Die Ansicht „Aufgaben“ zeigt die offenen und die weggelassenen Anhänge aus der Merkliste (`vorlage.py`, `daten/zustand.json`)
+und entscheidet sie mit denselben Funktionen wie der Notweg `belege entscheiden`:
+
+- `GET /api/aufgaben/<sha256>/datei`: der offene Anhang unverändert aus dem Postfach (Gmail, nur lesend), ohne etwas zu
+  archivieren oder zu ändern. Antworten: 404 unbekannt, 410 Mail nicht mehr im Postfach, 503 Postfach nicht erreichbar.
+- `POST /api/aufgaben/<sha256>/archivieren`: Anhang aus Gmail holen und ins Archiv legen (nur ergänzen), danach aus der
+  Merkliste streichen. `…/weglassen`: nie archivieren, nie wieder vorlegen. `…/zurueck`: macht ein Weglassen rückgängig
+  (nur bei Stand „weggelassen“, solange die Mail noch im Postfach liegt). Nach einem Archivieren gibt es kein Rückgängig.
+- Jede Änderung läuft in der Sperre `daten/lauf.lock` (`flock`, dieselbe Datei wie `scripts/taeglicher-lauf.sh`);
+  `zustand.json` wird darin frisch gelesen, geprüft und gespeichert. Läuft der tägliche Lauf, antwortet der Dienst mit
+  409 `{"fehler": "lauf"}` und ändert nichts; die App meldet das und lässt die Ansicht stehen. Archiv-Fehler: 503 `archiv`.
+  Dieselbe Sperre nehmen die schreibenden Befehle `gmail`, `entscheiden`, `ordner`, `datei`, `index` (Abbruch mit Rückgabewert 3, nichts geändert);
+  das Skript des täglichen Laufs hält sie selbst und gibt das mit `BELEGE_SPERRE_GEHALTEN=1` an `belege` weiter (#52).
+- Mit `BUHA_NUR_LESEN=1` (Abnahme-Instanz, #62) antworten diese drei POSTs sofort mit 403 `{"fehler": "nur-lesen"}`, noch
+  vor Sperre, Postfach und Archiv; alles Lesende bleibt. Siehe [betrieb.md](betrieb.md#abnahme-instanz).
+- Alle Routen setzen die Anmeldung voraus (kein `@frei`); POSTs prüfen zusätzlich die Herkunft (siehe oben). Die Wortlaute
+  stehen in `texte_de.py`, die Ansicht in `index.html`, `app.js` und `app.css`.
+
+### Buchungen prüfen (#22)
+
+Unter „Aufgaben“ steht die Gruppe der unsicheren Buchungsvorschläge aus `daten/buchungen.sqlite` (#96, nur über
+`buchungen.py` gelesen). Ein Klick öffnet die Prüfansicht: links der Beleg (PDF eingebettet, Bild als Bild, E-Rechnung
+ohne PDF als Tabelle; Zoom mit Minus, Plus und „Ganze Breite“; „In neuem Fenster öffnen“), vom Archiv über
+`GET /api/belege/<sha256>/datei`, liefert es nicht, steht ein Satz statt der Vorschau. Rechts stehen Betrag, Lieferant,
+Datum, Sicherheitsstufe mit Grund, der Vorschlag (Lieferant, Konto, Steuer) und der Knopf „Stimmt so“; Vor- und
+Zurück-Pfeile wechseln den Beleg. Bei Steuer `mehrere` bestätigt „Stimmt so“ nur Lieferant und Konto; der Beleg wird
+automatisch aufgeteilt (#98), wenn die Teile sicher erkannt sind, sonst bleibt er offen.
+
+- `GET /api/aufgaben` liefert zusätzlich `buchungen` (offene unsichere Vorschläge) und `auswahl`
+  (`lieferanten`, `konten`, `steuer`) nur bei geladener Konfiguration; fehlt `buchungen.sqlite`, wird sie nicht
+  angelegt, ist sie unlesbar, bleibt die Liste leer (Anhänge und Zahlungen bleiben davon unberührt).
+- `GET /api/aufgaben` liefert außerdem `gebucht` (#101): sichere und wahrscheinliche Vorschläge, die der tägliche Lauf
+  ohne Prüfung bucht (`Speicher.offene(*stufen)` nimmt mehrere Stufen). Die Aufgabenliste zeigt sie als Gruppe „Ohne
+  Prüfung gebucht“ unter „Buchungen zum Prüfen“, je Zeile mit Stufe in Worten, drei Punkten und Grund, dazu „Alle {n}
+  ansehen“; ein Klick öffnet dieselbe Prüfansicht, eine Änderung wird zur Regel. Die Gruppe zählt nicht an „Aufgaben“.
+  Ohne `buchungen.sqlite` ist `gebucht` leer. Spec: [docs/specs/fast/ohne-pruefung-gebucht.md](specs/fast/ohne-pruefung-gebucht.md).
+- `POST /api/buchungen/<sha256>/entscheiden` `{"lieferant", "konto", "steuer"}`: speichert über
+  `buchungen.entscheide` (Lieferant und Konto als ganze Zahlen, Steuer als Text) und antwortet 200 `{"regel": …}`. Weicht
+  die Entscheidung vom Vorschlag ab, entsteht eine Regel für den Lieferanten, die für alle seine Belege gilt (nach dem
+  nächsten `belege kontieren`). Antworten: 400 `werte` (fehlerhaft oder außerhalb der Auswahl), 404 unbekannt, 409
+  `entschieden` (schon entschieden) oder `lauf` (Datenbank belegt), 503 `datenbank`; bei jedem Fehler wird nichts
+  gespeichert. Mit `BUHA_NUR_LESEN=1` sofort 403 `nur-lesen`. Anmeldung und Herkunftsprüfung wie bei den anderen Routen.
+- Wortlaute unter `pruefen.…` und `zoom.…` in `texte_de.py`, Ansicht in `index.html`, `app.js` und `app.css`.
+  Spec: [docs/specs/fast/buchungen-pruefen.md](specs/fast/buchungen-pruefen.md).
+
+### Konnektor für die Claude-App (#15)
+
+`POST /mcp` ist der Konnektor für die Claude-App (MCP über HTTP, `src/belege/konnektor.py`):
+je Anfrage eine JSON-RPC-Nachricht, das Protokoll von Hand ohne Bibliothek. `initialize` (Protokollversionen 2025-11-25,
+2025-06-18, 2025-03-26, 2024-11-05; sonst die erste) liefert den Anweisungstext für Claude, dazu `ping`, `tools/list` und
+`tools/call`. Mitteilungen ohne `id` bekommen 202 ohne Inhalt; kein JSON ergibt 400 mit `-32700`, eine Nachricht, die
+kein Objekt ist (auch ein Stapel), `-32600`, eine unbekannte Methode `-32601`, ein unbekanntes Werkzeug `-32602`.
+
+Drei Werkzeuge, alle nur lesend (`readOnlyHint`), Wortlaute unter `konnektor.…` in `texte_de.KONNEKTOR` (nicht Teil von
+`/api/texte/de`): `offene_anhaenge` (Merkliste wie `/api/aufgaben`), `belege_monat` (`monat` als JJJJ-MM; Monat des
+Eingangs, sonst der Archivierung, wie in der Web-App) und `beleg_lesen` (`kennung`, mindestens 6 Zeichen der Prüfsumme,
+mit Verweis `<BUHA_BASIS>/api/belege/<sha256>/datei`). Sie lesen nur den lokalen Index und `zustand.json` (in
+`asyncio.to_thread`), öffnen das Archiv nicht und schreiben nichts; Zeiten in Europe/Berlin, keine Inhalte der Dateien.
+Fachliche Fehler (falsche Angaben, ohne `config.toml`) kommen als Text mit `isError: true`.
+
+Dazu das Lesewerkzeug `weggelassene_anhaenge` (wie `offene_anhaenge`, nur Stand „weglassen“, ohne Grund) und drei
+Schreibwerkzeuge (#17, ADR-0010; `readOnlyHint`/`idempotentHint` false, `destructiveHint` false): `anhang_archivieren`,
+`anhang_weglassen` (`kennung`, mindestens 6 Zeichen der Prüfsumme eines offenen Anhangs der Merkliste, eindeutig) und
+`anhang_zurueckholen` (Kennung eines weggelassenen Anhangs, eindeutig). Sie gehen
+denselben Weg wie `POST /api/aufgaben/{sha}/archivieren|weglassen|zurueck` (`dienst._aendern`: Sperre, Merkliste frisch lesen,
+Stand prüfen, ändern, speichern) und melden dessen Fehler mit denselben Sätzen wie die Web-App. In der Abnahme-Instanz
+(`BUHA_NUR_LESEN=1`) lehnen sie ab, bevor sie Merkliste, Sperre, Postfach oder Archiv berühren. Ein Löschwerkzeug gibt es
+nicht.
+
+Buchungen prüfen im Gespräch (#97): `offene_buchungen` (lesend, Stand wie die Prüfansicht, `Zugang.buchungen`),
+`buchungsauswahl` (lesend, Lieferanten, Konten und Steuerschlüssel zur Auswahl, optional `suche`) und
+`buchung_entscheiden` (schreibend, `kennung` einer offenen Buchung, eindeutig, dazu die Werte wie bei „Ändern“; ohne
+Änderung wie „Stimmt so“). Es geht über `Zugang.buchung` (`entscheide()`), also denselben Weg wie die Prüfansicht; Werte
+außerhalb der Auswahl lehnt es ab, und entsteht dabei eine Regel, sagt die Antwort das. In der Abnahme-Instanz
+(`BUHA_NUR_LESEN=1`) lehnt es ab, bevor es etwas berührt. Ein Löschwerkzeug gibt es nicht.
+
+### Zugangsschlüssel für Claude (#16, Schritt 1)
+
+`/mcp` verlangt `Authorization: Bearer <access>`; das Cookie der Web-App öffnet es nicht mehr. Ohne gültigen Schlüssel (fehlt,
+unbekannt, abgelaufen, widerrufen, Refresh-Token) antwortet der Dienst mit 401, `{"fehler": "anmeldung"}` und
+`WWW-Authenticate: Bearer resource_metadata="<BUHA_BASIS>/.well-known/oauth-protected-resource/mcp"`. Ein `Origin` ist für
+`/mcp` nicht nötig, ein fremder ergibt 403. Technik in `src/belege/oauth.py` (OAuth 2.1 mit PKCE S256):
+
+- `POST /register` (DCR, RFC 7591): nur der feste Rücksprung `https://claude.ai/api/mcp/auth_callback`, höchstens 50 Clients.
+  Alternativ gilt die Client-Metadaten-Adresse von claude.ai (CIMD; Abruf ohne Weiterleitung, höchstens 64 KB, 5 s).
+- `POST /token` nur als Formular: `authorization_code` mit `code_verifier`, und `refresh_token` mit Rotation. Code 5 Minuten
+  und einmalig; Access-Token 1 Stunde, Refresh-Token 90 Tage; ein wiederverwendeter Code oder Refresh-Token widerruft die ganze
+  Familie. Kaputte Anfragekörper von `/token` und `/register` ergeben 400. Beide Pfade sind ohne Cookie und ohne `Origin` erreichbar.
+- `GET /.well-known/oauth-protected-resource/mcp` und `/.well-known/oauth-authorization-server` (ohne Anmeldung; Adressen
+  allein aus `BUHA_BASIS`).
+- Tabellen `oauth_client`, `oauth_code`, `oauth_token` in `<BUHA_DATEN>/anmeldung.sqlite`; Code und Token nur als SHA-256.
+- Zustimmungsseite `/authorize` (#66): `GET` prüft die Parameter (nur `response_type=code`, `S256`, fester Rücksprung,
+  bekannter Client über `client_pruefen`, `state` Pflicht bis 512 Zeichen, `resource` fehlt oder `<BUHA_BASIS>/mcp`, jeder
+  Parameter höchstens einmal); ungültig: 400 mit Fehlerseite, nie eine Umleitung. Ohne Sitzung leitet sie auf
+  `/?rueckweg=<…>`: Die Web-App merkt sich nur einen sauberen Rückweg (`/authorize?…`, ohne `//`, Backslash und
+  Steuerzeichen, höchstens 2048 Zeichen) im `sessionStorage` und springt nach der Anmeldung dorthin. Mit Sitzung zeigt sie die
+  Seite „Claude mit BuHa verbinden“ (HTML vom Server, ohne Skript, CSP mit `form-action 'self' https://claude.ai`).
+  `POST /authorize` (Herkunft `BUHA_BASIS`, Sitzung Pflicht) prüft erneut und leitet nur auf den festen Rücksprung: mit
+  `code`, `state` und `iss` (Erlauben) oder `error=access_denied` (Abbrechen). Wortlaute in `texte_de.ZUSTIMMUNG`.
+  Das Verbinden in claude.ai selbst (mit echten Daten) ist nach #89 verschoben.
+  Den Zugang beendet man in claude.ai; der Notweg `belege claude-widerrufen` beendet alle Zugänge.
+
+Schreibwerkzeuge folgen in #17.
+
+### Eingang Finom: Kontobewegungen (#18)
+
+`belege finom` (`src/belege/eingang/finom.py`) holt im täglichen Lauf nach `gmail` alle Kontobewegungen über den
+Finom-MCP (`https://app.finom.co/mcp`, nur das lesende Werkzeug `transactions.listTransactions`, JSON-RPC über aiohttp,
+Antwort als JSON oder SSE). Zeitraum: letzter erfolgreicher Abruf (`finom_letzter_lauf` in `zustand.json`) minus 7 Tage,
+beim ersten Lauf der gesamte Verlauf; geblättert wird mit `dateBefore` (ältester Zeitpunkt plus 1 Sekunde, entdoppelt über
+`id`). Jede unbekannte Antwort bricht ab, ohne etwas zu speichern. Die Bewegungen liegen in `daten/bewegungen.sqlite`
+(Tabelle `transaktion`, `src/belege/bewegungen.py`, Upsert per `finom_id`, kein Löschen); sie sind keine Belege und kommen
+nicht ins Archiv.
+
+Zugang: einmalig verbinden im Browser über `<BUHA_BASIS>/api/finom/verbinden` (angemeldet). BuHa registriert sich bei
+Finom als öffentliches Programm (RFC 7591), meldet sich mit PKCE (S256) an, und der Rücksprung
+`/api/finom/rueckruf` (state geprüft, höchstens 10 Minuten) speichert Zugangs- und Erneuerungsschlüssel in
+`daten/finom.json` (Rechte 600, atomar, in der Sperre `daten/lauf.lock`). Nur der Lauf erneuert den Zugang; ein rotierter
+Erneuerungsschlüssel wird sofort gespeichert. Fehlt der Zugang oder lehnt Finom ihn ab, endet `belege finom` mit 4.
+Die Autorisierung sendet keinen Parameter `resource` (die Verbindung gelingt ohne). Lehnt Finom den Rücksprung ab
+(#103), protokolliert der Dienst nur den Ablehnungsgrund, ohne Werte (keine Codes, `state` oder Schlüssel), und zeigt
+eine lesbare deutsche Seite statt eines rohen Fehlers.
+
+### Zuordnung Zahlung ↔ Beleg (#19)
+
+`belege zuordnen` (`src/belege/zuordnung.py`) läuft im täglichen Lauf nach `finom` und ordnet jeder erledigten Zahlung
+den passenden Beleg aus dem Archiv zu, aber nur, wenn das Paar eindeutig ist; alles andere bleibt offen. Regeln
+(`ordne_zu`, ohne Ein- und Ausgabe):
+
+1. Es zählen Transaktionen mit Status `Completed` und Währung `EUR` ohne Beleg und Belege mit Brutto, Währung `EUR`
+   oder einer Währung mit Kursband (`KURS`, heute nur `USD`, #145) und Datum (`datum`, sonst `leistungsdatum`), die noch keiner Zahlung zugeordnet sind.
+2. Kandidat, wenn alles zutrifft: Brutto auf den Cent gleich dem Betrag ohne Vorzeichen (Fremdwährung: Euro-Betrag im
+   Kursband 0,80–1,05 je USD, Zahltag höchstens 10 statt 60 Tage nach dem Beleg); ausgehend nur zu `rechnung`,
+   eingehend zu `rechnung` oder `gutschrift`; Zahltag frühestens 7 Tage vor, spätestens 60 Tage nach dem Belegdatum;
+   ein Namenswort (`kontierung.namenswoerter`) aus Gegenpartei oder Verwendungszweck steht im Aussteller (Regel `name`)
+   oder die normierte Rechnungsnummer (mindestens 4 Zeichen) steht im normierten Verwendungszweck (Regel `nummer`).
+3. Ein Paar entsteht nur, wenn die Zahlung genau einen Kandidaten hat und dieser Beleg genau eine Zahlung; die
+   Reihenfolge der Eingaben ändert nichts.
+4. Sammelzahlung (#140, `ordne_sammel_zu`, nach `ordne_zu`): Voraussetzungen wie oben ohne Betragsvergleich (`_grund`,
+   nur `rechnung`, Brutto > 0); Belege, die für eine offene Zahlung 1:1-Kandidat sind, scheiden aus. Lösung: 2 bis 6
+   Belege eines Ausstellers (höchstens 12 Kandidaten je Aussteller, sonst offen), Brutto-Summe gleich dem Betrag. Genau
+   eine Lösung, deren Belege alle über die Nummer passen → Regel `sammel-nummer`; sonst genau eine Lösung überhaupt →
+   `sammel-name`; ein Beleg in Lösungen zweier Zahlungen lässt beide offen. Je Beleg eine Zeile mit seinem Brutto.
+5. Teilzahlung (#140, `ordne_teil_zu`, danach): Zahlung ohne 1:1-Kandidaten, deren Zweck die Nummer genau eines Belegs
+   nennt (`_grund` = `nummer`, Betrag kleiner als Brutto, Beleg frei oder nur mit Regel `teil` vergeben). Bisherige
+   Teile (`Speicher.teilbetraege`) plus alle neuen dieses Laufs höchstens Brutto → alle neuen mit Regel `teil` und dem
+   Zahlbetrag, sonst keiner.
+
+Jeder Schritt bekommt die schon vergebenen Zahlungen und Belege (alte Zeilen und die der vorigen Schritte); alle neuen
+Zeilen kommen in einer Transaktion.
+
+Belege sind die Einträge des lokalen Index; ihre Angaben (`auslesen.lies`) liegen als Zwischenstand in `beleg_angaben`
+und werden nur neu gelesen, wenn die Programmversion wechselt. Archiv, Manifest und `transaktion` werden nur gelesen;
+liefert das Archiv ein Dokument nicht, endet der Befehl mit 1 und speichert nichts. Die Ausgabe enthält nur Zahlen.
+Messung gegen den DATEV-Bestand: `werkzeuge/zuordnung_messen.py KONTOBLATT.csv FINOM.csv [FINOM.csv …] BELEGE.zip`
+(Genauigkeit und Abdeckung, gesamt und je Quelle; Ziel Genauigkeit mindestens 98 %; seit #140 dazu eine Zeile
+`Sammelzahlung` mit Wahrheit, richtig, falsch, offen).
+
+### Beleg nachreichen (#85)
+
+Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-0014). Spec:
+[docs/specs/fast/beleg-nachreichen.md](specs/fast/beleg-nachreichen.md).
+
+- `POST /api/zahlungen/<finom_id>/beleg` (`dienst.py`): Körper ist die Datei roh, der Name steht URL-kodiert im Kopf
+  `X-Dateiname`. Anmeldung und Herkunftsprüfung wie bei den anderen POST-Wegen. Angenommen wird, was `formate.erkenne`
+  als PDF, ZUGFeRD, E-Rechnung-XML oder Bild erkennt und dessen Endung in `[eingang] endungen` steht; höchstens 20 MB
+  (nur dieser Weg liest so viel, alle anderen behalten die aiohttp-Grenze von 1 MB; #113). Der Dateiname muss gültiges
+  UTF-8 ohne Steuerzeichen (`Cc`, `Cf`, u. a. Bidi) sein.
+- Antworten: zuerst 404 (Zahlung unbekannt oder nicht mehr offen), dann 413 `gross`, 400 `format` (andere Art, leer
+  oder ungültiger Name), 409 `vergeben` (Datei gehört schon einer anderen Zahlung oder die Zahlung ist erledigt), 409
+  `lauf` (Sperre belegt), 503 `archiv`; mit `BUHA_NUR_LESEN=1` sofort 403 `nur-lesen`. Bei jedem Fehler wird nichts
+  geschrieben.
+- Ablauf in der Sperre `daten/lauf.lock`: `zuordnung.Speicher.nachreichen` fügt in einer Schreib-Transaktion eine neue
+  Zeile in `zuordnung` mit Regel `nachgereicht` ein, nur wenn die Zahlung weder zugeordnet noch „Kein Beleg nötig“ ist;
+  erst danach läuft als Schritt `ablegen` `eingang.kern.nimm_auf` mit `quelle = "nachgereicht"` und der Zahlungskennung
+  als `quell_info` (Archiv nur ergänzen, Index ergänzen; dieselbe Datei zweimal ist kein Fehler). Scheitert das
+  Archivieren, wird die Zeile zurückgerollt (#113). Bestehende Zeilen bleiben unverändert; der Beleg erscheint in
+  „Belege“ mit der Herkunft „In BuHa nachgereicht“.
+- Oberfläche: Kasten „Beleg nachreichen“ in der Zahlungsansicht (`index.html`, `app.js`, `app.css`), Wortlaute unter
+  `nachreichen.…` in `texte_de.py`. Nicht dabei: Hochladen ohne Zahlung, Lösen einer Zuordnung, Claude-Werkzeug dazu.
+
+### Buchungsvorschläge (#96)
+
+`belege kontieren` (`src/belege/kontierung.py`, Speicher `src/belege/buchungen.py`) läuft im täglichen Lauf nach
+`zuordnen` und schlägt für jede Rechnung und Gutschrift ab `[zuordnung] ab` Lieferant (Personenkonto), Konto
+(Gegenkonto) und Steuerschlüssel vor, ohne Modell. Das Regelwerk lernt jeder Lauf frisch aus dem DATEV-Kontoblatt
+(`[kontierung] kontoblatt`). Regeln:
+
+1. Der Lieferant ist das Personenkonto mit den meisten Namenswörtern im Aussteller, sonst im Belegtext. Die eigenen
+   Namen (`[erkennung] empfaenger`) und Namenswörter, die in mehr als 20 % der Belegtexte des Laufs stehen
+   (`haeufige_woerter`, etwa der eigene Ort; erst ab 20 Texten), zählen nie als Treffer.
+2. Gibt es für den Lieferanten eine Regel (die jüngste gilt), kommt das Konto aus ihr; sonst das meistgebuchte aus der
+   Historie. Die Steuer kommt aus dem Beleg, sonst aus Regel bzw. Historie; mehr als ein Satz außer 0 % ergibt
+   `mehrere`. Liest `auslesen` dazu je Steuersatz Netto und Steuer (`Angaben.teile`; E-Rechnung je Steuergruppe, Text-PDF
+   nach festen Regeln: je Satz genau ein Paar Netto/Steuer, Summe gleich Brutto, sonst leer), trägt der Vorschlag die
+   Teile (`Vorschlag.teile`: Gegenkonto 401 für 19 %, 402 für 7 %, Bruttoteil in Cent; nur bei 7 % und 19 %, nicht bei
+   13b) und kein Grund „mehrere Steuersätze“ entsteht. Der Speicher hält sie in der Spalte `teile` (ältere
+   Datenbanken werden beim Schreiben nachgerüstet, ohne Spalte gelten Vorschläge als ohne Teile). Spec:
+   [docs/specs/fast/steuersaetze-aufteilen.md](specs/fast/steuersaetze-aufteilen.md).
+3. Stufe nach festen Gründen: **sicher** nur mit Regel (mit Teilen auch bei `mehrere`), **wahrscheinlich** gelernt ohne Gründe
+   („Bisher n Belege, immer dieses Konto“), sonst **unsicher** mit dem ersten Grund in fester Reihenfolge
+   (Sätze in `texte_de.py`).
+
+Offene Vorschläge werden bei jedem Lauf neu berechnet, entschiedene bleiben. Eine Entscheidung (`Speicher.entscheide`)
+mit anderen Werten als der Vorschlag legt eine Regel für den Lieferanten an. Belegtexte liegen als Zwischenstand in
+`beleg_text`, die Angaben kommen aus `beleg_angaben` von `zuordnen`; das Archiv wird nur gelesen, wo beides fehlt.
+Messung: `werkzeuge/kontierung_messen.py KONTOBLATT.csv BELEGE.zip` (je Stufe die Quote richtiger Vorschläge).
+
+### Quartalspaket aus den Buchungen (#23)
+
+`belege datev-uebergabe --quartal 2026-4` (seit #108 ohne `--ausgabe`: echte Übergabe, siehe unten; mit `-o/--ausgabe ORDNER`: Probe) (`src/belege/cli.py`, `src/belege/datev/quartal.py`,
+`src/belege/datev/paket.py`) baut das Paket fürs Steuerbüro aus `daten/buchungen.sqlite` statt aus einer Hand-Liste.
+Spezifikation: [docs/specs/datev/quartalspaket.md](specs/datev/quartalspaket.md); Entscheidung: ADR-0013.
+
+1. Die Auswahl liefert `Speicher.gebuchte(von, bis, arten)` (`buchungen.py`): Rechnungen mit Belegdatum im Quartal,
+   die geprüft oder als sicher vorgeschlagen sind. Das Quartal muss die Form `JJJJ-Q` haben (ASCII-Ziffern, Q 1 bis 4).
+2. Eingangsrechnung: Aufwandskonto an Kreditor; Ausgangsrechnung: Debitor an Erlöskonto.
+3. Ein Beleg mit Teilen (#98) ergibt je Steuersatz eine Buchungszeile im Stapel (gleicher Beleg, gleiches Personenkonto,
+   eigenes Gegenkonto, eigener Betrag und BU-Schlüssel); die Beträge der Zeilen ergeben das Brutto. Nicht ins Paket
+   kommen unsichere Vorschläge, mehrere Steuersätze ohne sicher erkannte Teile, fehlendes Datum oder fehlender Betrag, Betrag 0,
+   Gutschriften und unbekannte Art. Sie bleiben offen und werden gezählt ausgegeben. Zahlungen sind nicht Teil des Stapels; Zahlungen ohne Beleg stehen seit #108 in `Zahlungen_ohne_Beleg.csv`.
+4. Inhalt des Ordners: EXTF-Buchungsstapel, Beleg-ZIPs für Eingang und Ausgang, Anleitung, Prüfsummen und der Ordner
+   `ohne_Beleglink` (derselbe Stapel ohne Beleglink, die Belege als einzelne Dateien, falls der Belegtransfer nicht passt).
+5. Der Ordner (bei einer Probe der angegebene) muss neu sein und wird bei einem Fehler (ungültiges Quartal, nichts Neues) nicht angelegt.
+   Archiv und Datenbanken werden nur gelesen. `belege datev-export` (TOML) bleibt unverändert.
+
+### Übergabe festhalten und Nachlieferung (#108)
+
+`src/belege/uebergaben.py` (`uebergib(k, quartal, jetzt, probe=None)`, aufgerufen von `belege datev-uebergabe` und
+vom Dienst über `POST /api/uebergaben`, #110). Spezifikation: [docs/specs/fast/quartal-nachlieferung.md](specs/fast/quartal-nachlieferung.md).
+
+- **Speicher `daten/uebergaben.sqlite`** (Rechte 600, WAL), nur ergänzend; Trigger brechen jedes UPDATE und DELETE mit
+  „Übergaben sind unveränderbar“ ab. `uebergabe`: Quartal (`JJJJ-Qn`), Lauf je Quartal ab 1, Art `erst` oder
+  `nachlieferung`, Zeitpunkt, Ordner, SHA-256 von `Pruefsummen.txt`, Programmversion. `uebergabe_beleg`: Momentaufnahme
+  jeder übergebenen Buchung (Personenkonto, Gegenkonto, Schlüssel, Betrag, Datum, Rechnungsnummer, seit #123 auch die Steuer-Teile in der
+  Spalte `teile`, JSON, Vorgabe `'[]'`; ältere Datenbanken werden beim schreibenden Öffnen per `ALTER TABLE` nachgerüstet);
+  `sha256` ist über alle Quartale eindeutig, ein Beleg geht höchstens einmal ans Steuerbüro. `uebergabe_zahlung`: Zahlungen ohne Beleg mit Grund.
+- **Ordner `daten/uebergaben/<JJJJ>-Q<n>_<lauf>/`** (Rechte 700), nie überschrieben: gibt es ihn schon, bricht die
+  Übergabe ab. Scheitert das Festhalten nach dem Paket, wird genau dieser Ordner wieder entfernt.
+- **Delta:** neu sind gebuchte Belege, deren `sha256`, und Zahlungen ohne Beleg (`zuordnung.lies_ohne_beleg`, nach
+  Zahlungsdatum), deren `finom_id` noch nicht festgehalten ist; geprüft in `BEGIN IMMEDIATE`. Ohne Neues keine Übergabe.
+- **Anleitung:** „Erstes Paket“ bzw. „Nachlieferung Nr. n“ mit der Liste früherer Pakete; Abschnitte zu offenen Belegen,
+  Zahlungen ohne Beleg und zu Belegen, deren Buchung nach der Übergabe geändert wurde (nur Hinweis, nicht noch einmal im
+  Stapel). Seit #123 gilt auch eine Änderung nur der Steuer-Teile als Änderung, sofern für den Beleg Teile festgehalten
+  sind (ohne festgehaltene Teile wird nicht verglichen); die Anleitung nennt dann früher und heute je
+  „(Teile: BU 401 119,00 €, BU 402 107,00 €)“. Spec: [docs/specs/fast/uebergaben-steuer-teile.md](specs/fast/uebergaben-steuer-teile.md). Gibt es nur neue Zahlungen ohne Beleg, enthält das Paket nur Anleitung, `Zahlungen_ohne_Beleg.csv` und Prüfsummen.
+- **Probe** (`-o ORDNER`): dieselbe Auswahl in den angegebenen neuen Ordner; `uebergaben.sqlite` wird nur gelesen und
+  ohne frühere Übergabe gar nicht angelegt.
+
+### Übersicht je Quartal in BuHa (#109)
+
+Seite „Übergabe“ (`/#uebergabe`, ADR-0013, Entwurf A): Reiter je Quartal, Kästen „Kommt ins Paket“ und „Noch offen“.
+Spezifikation: [docs/specs/fast/quartal-uebersicht.md](specs/fast/quartal-uebersicht.md). Knopf und Liste der
+Übergaben: siehe #110 unten.
+
+- `uebergaben.quartale(ab, heute)`: vom Quartal von `[zuordnung] ab` (ohne: nur das laufende) bis zum laufenden
+  (Europe/Berlin), älteste zuerst; vorgewählt das Vorquartal, wenn es in der Liste steht, sonst das laufende.
+- `uebergaben.uebersicht(k, quartal, bis_zahlungen)`: `kommt` ist die Auswahl, die `uebergib` jetzt träfe (nur noch nie
+  Übergebenes): Buchungen, davon geprüft (mit Entscheidung, `gebuchte` liefert dazu `geprueft`), Zahlungen ohne Beleg mit
+  Grund, Summen der Beträge mit Kreditor (`ausgaben`) bzw. Debitor (`einnahmen`). `offen`: Grund „unsicher“
+  (`pruefen`), offene Zahlungen wie in der Aufgabenliste (ab `[zuordnung] ab`, mindestens 7 Tage alt), „mehrere
+  Steuersätze“ (`mehrere`, nur ohne sicher erkannte Teile, #98) und alle übrigen Gründe (`andere`, auf der Seite nur bei mehr als 0).
+- `GET /api/uebergabe` (angemeldet) antwortet, Beträge in Cent, erfundenes Beispiel:
+  `{"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": {"buchungen": 3, "geprueft": 1, "zahlungen": 2,
+  "ausgaben": 12050, "einnahmen": 100000}, "offen": {"pruefen": 2, "zahlungen": 1, "mehrere": 1, "andere": 0}}],
+  "gewaehlt": "2026-4"}`. Fehlt `buchungen.sqlite`, sind die Buchungszahlen 0; ohne Konfiguration 503 `archiv`,
+  unlesbare Datenbank 503 `datenbank` (die Seite zeigt die Fehlerzeile mit „Erneut versuchen“). Nichts wird angelegt:
+  `uebergaben.sqlite`, `buchungen.sqlite` und `bewegungen.sqlite` werden nur lesend geöffnet, eine fehlende
+  `uebergaben.sqlite` gilt als leer.
+
+### Knopf und Download in BuHa (#110)
+
+Unter den Kästen der Seite „Übergabe“ der Knopf „Paket erzeugen und herunterladen“ für den gewählten Reiter, darunter
+„Bisherige Übergaben“ (alle Quartale, neueste zuerst, je Zeile „Herunterladen“). Spezifikation:
+[docs/specs/fast/quartal-download.md](specs/fast/quartal-download.md); ADR-0013, ADR-0007 (Download statt Versand).
+
+- `GET /api/uebergabe` liefert zusätzlich `gesperrt` (`true`, solange in `[datev]` Berater- oder Mandantennummer
+  fehlen; das Bankkonto sperrt nicht) und `uebergaben` (`uebergaben.liste`: je `nr`, `quartal`, `jahr`, `quartal_nr`,
+  `art`, `zeitpunkt`, `buchungen`, `zahlungen`; ohne `uebergaben.sqlite` leer, nichts angelegt).
+- `POST /api/uebergaben` `{"quartal": "2026-4"}` (angemeldet): `uebergaben.uebergib` im Hintergrund-Thread mit der Zeit
+  des Dienstes (Europe/Berlin); 201 `{"nr", "art", "buchungen", "zahlungen"}`. Quartal nicht in der Reiter-Liste 400
+  `quartal`, Nummern fehlen 409 `nummern`, nichts Neues 409 `nichts-neu`, Archiv 503 `archiv`, Datenbank oder Dateien
+  503 `datenbank` (dann kein Ordner, kein Eintrag), Abnahme-Instanz 403 `nur-lesen`.
+- `GET /api/uebergaben/<nr>/paket` (angemeldet, nur lesend): `uebergaben.paket_zip` prüft zuerst `Pruefsummen.txt` gegen
+  die gespeicherte Prüfsumme, jede genannte Datei und dass keine weitere im Ordner liegt (sonst 503 `pruefsumme`); der
+  Ordner kommt nur aus `uebergabe.ordner` und muss unter `daten/uebergaben/` liegen. ZIP `Uebergabe_2026-Q4_1.zip` mit dem
+  Ordner als oberster Ebene, Dateien ungepackt (`ZIP_STORED`), Zeitstempel aus dem Zeitpunkt der Übergabe: jeder Download
+  ist Byte für Byte gleich. Unbekannte Nummer 404 `unbekannt`. Der Service Worker leitet `/api/…` unverändert ins Netz.
+
+## Entscheidungen
+
+Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technischen zum Aufbau.
+
+- **Herkunftsnachweis im Bucket statt in Git.** Ursprünglich war ein Manifest in Git geplant.
+  Die Metadaten liegen jetzt je Dokument als eigenes Objekt im gesperrten Bucket – damit sind sie
+  genauso unveränderbar wie die Originale, und der tägliche Lauf braucht keine Schreibrechte auf
+  das Repository. `daten/manifest.jsonl` ist nur ein lokaler, neu aufbaubarer Index.
+- **Nur lesender Gmail-Zugriff.** Kein Labeln, kein Verschieben; doppelte Läufe sind wegen der
+  Hash-Prüfung unschädlich. Jeder Lauf sucht ab dem letzten Lauf minus drei Tage.
+- **Format wird bei der Aufnahme erkannt** (ZUGFeRD/Factur-X, XRechnung CII/UBL, Profil). Die
+  Kopfdaten der Rechnung werden erst in Phase 2 ausgelesen und *nicht* in die unveränderbaren
+  Metadaten geschrieben, damit ein späterer Fehler im Auslesen nicht festgeschrieben ist.
+- **Auslesen nach festen Regeln (#20).** `auslesen.py` liefert je Beleg Betrag, Datum, Aussteller,
+  Rechnungsnummer und Umsatzsteuer mit Herkunft (`xml` aus der E-Rechnung, `text` aus dem PDF-Text,
+  `keine` bei Scans); `pflichtangaben.py` nennt fehlende Angaben nach § 14 Abs. 4 UStG bzw. § 33 UStDV.
+  Beides liest nur und schreibt nichts; `werkzeuge/auslesen_messen.py` misst die Regeln gegen ein DATEV-Kontoblatt.
+  Die Rechnungsnummer aus Text-PDFs liest auch Nummern mit `/`- oder `-`-Gruppen, ein als Steuerzeichen
+  gespeicherter Bindestrich zählt als `-`, und unter einem Tabellenkopf gilt die Spalte darunter (#111).
+  Messungen der Trefferquoten in #69 und #111.
+- **Buchungsvorschläge nach festen Regeln (#21).** `kontierung.py` lernt zur Laufzeit aus einem DATEV-Kontoblatt
+  je Personenkonto Gegenkonten und Steuerschlüssel (nur im Speicher, keine Lieferantennamen im Code) und schlägt
+  je Beleg Personenkonto, Gegenkonto und Schlüssel vor, mit „sicher“ oder den Gründen dagegen. Den Schlüssel liest
+  es zuerst aus dem Beleg (13b, 19 %, 7 %), sonst aus der Historie. `werkzeuge/kontierung_messen.py` misst die
+  Trefferquote ohne Selbsttreffer.
+- **Finom über den MCP statt PSD2 (#18, ADR-0007).** Der Server meldet sich selbst beim Finom-MCP an; JSON-RPC von
+  Hand über aiohttp statt MCP-SDK, Zugang unter `daten/`, Erneuerung nur im Lauf.
+- **Auslieferung von selbst (#51, ADR-0009).** `scripts/auslieferung.sh` läuft alle 5 Minuten auf dem Server, holt `main`,
+  liefert nur nach grünen Tests aus (nur fast-forward) und nimmt einen gescheiterten Stand zurück; Ablauf, Pause und
+  Stand-Dateien in [betrieb.md](betrieb.md#auslieferung).
+- **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
+
+## Datenmodell (ab Phase 2)
+
+| Tabelle | Wichtige Felder |
+|---|---|
+| `dokument` | sha256, quelle, quell_id, empfangen_am, mime (= Archiv-Metadaten) |
+| `beleg` | id, dokument_sha, art, partner, rechnungsnr, datum, leistungszeitraum, Beträge je Steuersatz, währung, extraktion (xml/ki/manuell), geprüft |
+| `transaktion` | finom_id, datum (UTC), betrag (Cent, ausgehend negativ), waehrung, richtung, status, gegenpartei, iban, zweck, kategorie, roh (JSON), erstmals, zuletzt; seit #18 in `daten/bewegungen.sqlite` |
+| `zuordnung` | finom_id, sha256, betrag (Cent), regel (`name`/`nummer`, seit #85 auch `nachgereicht`, seit #140 `sammel-nummer`/`sammel-name`/`teil`, dann mehrere Zeilen je Zahlung bzw. Beleg; Euro je Beleg = `SUM(betrag)`), zeitpunkt, programm; Schlüssel finom_id + sha256, nur Einfügen; seit #19 in `daten/bewegungen.sqlite` |
+| `beleg_angaben` | sha256, angaben (JSON aus `auslesen.lies`), programm; Zwischenstand, jederzeit neu erzeugbar, kein Beleg; seit #19 in `daten/bewegungen.sqlite` |
+| `vorschlag` | sha256, konto, gegenkonto, schluessel, saetze, stufe, stufe_grund, gruende (JSON, technisch), betrag (Cent), datum, rechnungsnummer, dateiname, format, zeitpunkt, programm; offene werden je Lauf ersetzt; seit #96 in `daten/buchungen.sqlite` |
+| `entscheidung` | sha256, art (`bestaetigt`/`geaendert`), konto, gegenkonto, schluessel, zeitpunkt; nur Einfügen; seit #96 in `daten/buchungen.sqlite` |
+| `regel` | konto, gegenkonto, schluessel, zeitpunkt, sha256 des auslösenden Belegs; nur Einfügen, die jüngste je Konto gilt; seit #96 in `daten/buchungen.sqlite` |
+| `konto_name`, `beleg_text` | Kontonamen aus dem Kontoblatt (je Lauf erneuert) bzw. Belegtext je sha256; Zwischenstände; seit #96 in `daten/buchungen.sqlite` |
+| `buchung` | quartal, umsatz, soll/haben, konto, gegenkonto, bu, belegdatum, belegfeld1, text, beleg_guid, status, export_id |
+| `export` | quartal, sha256_csv, sha256_zip, erstellt_am |

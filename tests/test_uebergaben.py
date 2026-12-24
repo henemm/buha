@@ -1,0 +1,904 @@
+"""Übergabe festhalten und Nachlieferung (#108): Speicher uebergaben.sqlite, Delta je Quartal, Befehl datev-uebergabe
+ohne --ausgabe. AC-1 bis AC-7 und AC-11 bis AC-14 der Spec docs/specs/fast/quartal-nachlieferung.md. Alle Daten erfunden."""
+
+import csv
+import hashlib
+import io
+import json
+import re
+import sqlite3
+import stat
+from datetime import date, datetime
+
+import pytest
+
+from belege import buchungen, config, zuordnung
+from belege.cli import main
+from test_cli import _csv, _quartal_bestand
+
+JETZT = datetime(2027, 1, 5, 10, 30)
+SPAETER = datetime(2027, 1, 20, 9, 0)
+STAPEL_Q4 = "EXTF_Buchungsstapel_20261001_20261231.csv"
+STAPEL_Q3 = "EXTF_Buchungsstapel_20260701_20260930.csv"
+NUR_ZAHLUNGEN = ["ANLEITUNG_Steuerberater.txt", "Pruefsummen.txt", "Zahlungen_ohne_Beleg.csv"]
+
+
+def _bestand(tmp_path, faelle=None):
+    """_quartal_bestand aus test_cli (drei gebuchte, ein unsicherer Beleg in 4/2026) und erfundene Zahlungen:
+    zwei mit „Kein Beleg nötig“ im Quartal, eine davor, eine im Quartal noch offen (Z-OFFEN)."""
+    from conftest import zahlung, zahlungen_anlegen
+
+    cfg, shas = _quartal_bestand(tmp_path, faelle)
+    pfad = tmp_path / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [
+        zahlung("Z-VORQUARTAL", "2026-09-30", -1000, "Beispielbank AG", "Kontoführung September"),
+        zahlung("Z-OKTOBER", "2026-10-15", -490, "Beispielbank AG", "Kontoführung Oktober"),
+        zahlung("Z-DEZEMBER", "2026-12-30", -1500, "Beispiel Versicherung AG", "Beitrag 4/2026"),
+        zahlung("Z-OFFEN", "2026-11-20", -2000, "Beispielverein e. V.", "Mitgliedsbeitrag"),
+    ])
+    s = zuordnung.Speicher(pfad)
+    for fid, grund in (("Z-VORQUARTAL", "Bankgebühr"), ("Z-OKTOBER", "Bankgebühr"),
+                       ("Z-DEZEMBER", "Versicherung ohne Rechnung")):
+        assert s.kein_beleg(fid, grund, "2026-12-22T08:00:00+00:00")
+    return cfg, shas, config.lade(tmp_path / "config.toml")
+
+
+def _uebergib(k, quartal, jetzt, probe=None):
+    from belege import uebergaben
+
+    return uebergaben.uebergib(k, quartal, jetzt, probe=probe)
+
+
+def _echt(cfg, quartal="2026-4"):
+    """Echte Übergabe: der Befehl ohne --ausgabe."""
+    return main(cfg + ["datev-uebergabe", "--quartal", quartal])
+
+
+def _entscheide(tmp_path, sha, konto, gegenkonto, steuer="401"):
+    buchungen.Speicher(tmp_path / "buchungen.sqlite").entscheide(sha, konto, gegenkonto, steuer,
+                                                                 "2027-01-10T08:00:00+00:00")
+
+
+def _abfrage(tmp_path, sql, *werte):
+    """Nur lesend; ohne uebergaben.sqlite: leere Liste (es wird nichts angelegt)."""
+    pfad = tmp_path / "uebergaben.sqlite"
+    if not pfad.exists():
+        return []
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        return db.execute(sql, werte).fetchall()
+    finally:
+        db.close()
+
+
+def _uebergaben(tmp_path):
+    return _abfrage(tmp_path, "SELECT nr, quartal, lauf, art, ordner, pruefsumme, programm FROM uebergabe ORDER BY nr")
+
+
+def _stapel(ordner, name=STAPEL_Q4):
+    return _csv(ordner / name)[2:]
+
+
+def _zahlungsliste(ordner):
+    roh = (ordner / "Zahlungen_ohne_Beleg.csv").read_bytes().decode("utf-8-sig")
+    return list(csv.reader(io.StringIO(roh, newline=""), delimiter=";"))[1:]
+
+
+def _dateien(ordner):
+    return sorted(p.relative_to(ordner).as_posix() for p in ordner.rglob("*") if p.is_file())
+
+
+def _anleitung(ordner):
+    """Anleitung mit zusammengefassten Leerzeichen und Zeilenumbrüchen (für Sätze über Zeilen hinweg)."""
+    return " ".join((ordner / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8").split())
+
+
+# ==== AC-1: erste echte Übergabe ====================================================================================
+
+def test_108_ac1_erste_uebergabe_haelt_paket_und_inhalt_fest(tmp_path, capsys):
+    cfg, shas, _ = _bestand(tmp_path)
+    assert _echt(cfg) == 0
+    out = capsys.readouterr().out
+    ordner = tmp_path / "uebergaben" / "2026-Q4_1"
+    assert ordner.is_dir()
+    assert "Übergabe 2026-Q4 Nr. 1 (erstes Paket) festgehalten: 3 Buchungen, 3 Belege, 2 Zahlungen ohne Beleg" in out
+    assert str(ordner) in out
+
+    namen = _dateien(ordner)
+    for name in (STAPEL_Q4, "Belege_Eingang_20261001_20261231.zip", "Belege_Ausgang_20261001_20261231.zip",
+                 "Zahlungen_ohne_Beleg.csv", "ANLEITUNG_Steuerberater.txt", "Pruefsummen.txt"):
+        assert name in namen
+    assert sorted((z[0], z[1], z[6], z[7], z[8]) for z in _stapel(ordner)) == sorted([
+        ("119,00", "S", "6805", "70001", "401"), ("23,80", "S", "6805", "70002", "401"),
+        ("107,00", "S", "10011", "4400", "")])
+    assert [(z[0], z[1], z[2], z[4]) for z in _zahlungsliste(ordner)] == [
+        ("15.10.2026", "-4,90", "Beispielbank AG", "Bankgebühr"),
+        ("30.12.2026", "-15,00", "Beispiel Versicherung AG", "Versicherung ohne Rechnung")]
+    assert "Erstes Paket zum 4. Quartal 2026" in _anleitung(ordner)
+
+    [(nr, quartal, lauf, art, gespeichert, pruefsumme, programm)] = _uebergaben(tmp_path)
+    assert (quartal, lauf, art) == ("2026-Q4", 1, "erst")
+    assert gespeichert.endswith("2026-Q4_1")
+    assert pruefsumme == hashlib.sha256((ordner / "Pruefsummen.txt").read_bytes()).hexdigest()
+    assert programm == zuordnung.PROGRAMM
+    belege = _abfrage(tmp_path, "SELECT sha256, uebergabe, personenkonto, gegenkonto, schluessel, betrag, datum, "
+                                "rechnungsnummer FROM uebergabe_beleg ORDER BY datum")
+    assert belege == [(shas[0], nr, 70001, 6805, "401", 11900, "2026-10-01", "ERF-0"),
+                      (shas[1], nr, 70002, 6805, "401", 2380, "2026-11-15", "ERF-1"),
+                      (shas[2], nr, 10011, 4400, "", 10700, "2026-12-31", "ERF-2")]
+    zahlungen = _abfrage(tmp_path, "SELECT finom_id, uebergabe, datum, betrag, gegenpartei, zweck, grund "
+                                   "FROM uebergabe_zahlung ORDER BY datum")
+    assert zahlungen == [
+        ("Z-OKTOBER", nr, "2026-10-15", -490, "Beispielbank AG", "Kontoführung Oktober", "Bankgebühr"),
+        ("Z-DEZEMBER", nr, "2026-12-30", -1500, "Beispiel Versicherung AG", "Beitrag 4/2026",
+         "Versicherung ohne Rechnung")]
+
+
+# ==== AC-2: nichts Neues ============================================================================================
+
+def test_108_ac2_ohne_neues_keine_zweite_uebergabe(tmp_path, capsys):
+    cfg, _, k = _bestand(tmp_path)
+    assert _echt(cfg) == 0
+    capsys.readouterr()
+    vorher = (_uebergaben(tmp_path), _abfrage(tmp_path, "SELECT * FROM uebergabe_beleg ORDER BY sha256"),
+              _abfrage(tmp_path, "SELECT * FROM uebergabe_zahlung ORDER BY finom_id"))
+
+    assert _echt(cfg) == 1
+    fehler = capsys.readouterr()
+    meldung = (fehler.err + fehler.out).lower()
+    assert "nichts gebucht" in meldung and "noch nicht übergeben" in meldung
+    assert [p.name for p in (tmp_path / "uebergaben").iterdir()] == ["2026-Q4_1"]
+    assert _uebergib(k, "2026-4", SPAETER) is None
+    assert [p.name for p in (tmp_path / "uebergaben").iterdir()] == ["2026-Q4_1"]
+    assert (_uebergaben(tmp_path), _abfrage(tmp_path, "SELECT * FROM uebergabe_beleg ORDER BY sha256"),
+            _abfrage(tmp_path, "SELECT * FROM uebergabe_zahlung ORDER BY finom_id")) == vorher
+
+
+# ==== AC-3: Nachlieferung mit neuem gebuchten Beleg =================================================================
+
+def test_108_ac3_nachlieferung_nur_der_neue_beleg(tmp_path, capsys):
+    cfg, shas, k = _bestand(tmp_path)
+    erste = _uebergib(k, "2026-4", JETZT)
+    assert (erste.lauf, erste.art) == (1, "erst")
+    _entscheide(tmp_path, shas[3], 70001, 6815)  # der frühere unsichere Beleg ist jetzt geprüft
+    capsys.readouterr()
+
+    assert _echt(cfg) == 0
+    assert "Übergabe 2026-Q4 Nr. 2 (Nachlieferung) festgehalten" in capsys.readouterr().out
+    ordner = tmp_path / "uebergaben" / "2026-Q4_2"
+    assert [(z[0], z[6], z[7], z[8]) for z in _stapel(ordner)] == [("42,00", "6815", "70001", "401")]
+    assert len([n for n in _dateien(ordner) if n.startswith("ohne_Beleglink/Belege/")]) == 1
+    assert "Zahlungen_ohne_Beleg.csv" not in _dateien(ordner), "keine neue Zahlung ohne Beleg"
+
+    [_, (nr2, _, lauf, art, _, _, _)] = _uebergaben(tmp_path)
+    assert (lauf, art) == (2, "nachlieferung")
+    assert _abfrage(tmp_path, "SELECT sha256 FROM uebergabe_beleg WHERE uebergabe = ?", nr2) == [(shas[3],)]
+
+    anleitung = _anleitung(ordner)
+    assert "Nachlieferung Nr. 1 zum 4. Quartal 2026" in anleitung
+    assert "zusätzlich importieren und nichts ersetzen" in anleitung
+    frueher = [z for z in (ordner / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8").splitlines()
+               if "05.01.2027" in z]
+    assert frueher, "die erste Übergabe steht in der Liste früherer Übergaben"
+    assert any(re.search(r"\b3\b[^\n]*Buchung", z) and re.search(r"\b2\b[^\n]*Zahlung", z) for z in frueher), frueher
+    assert "Nach früherer Übergabe geändert" not in anleitung
+
+
+# ==== AC-4: Nachlieferung nur mit einer Zahlung ohne Beleg ==========================================================
+
+def test_108_ac4_nachlieferung_nur_zahlung_ohne_beleg(tmp_path):
+    _, _, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").kein_beleg("Z-OFFEN", "Mitgliedsbeitrag ohne Rechnung",
+                                                                  "2027-01-12T08:00:00+00:00")
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert (erg.lauf, erg.art) == (2, "nachlieferung")
+    ordner = tmp_path / "uebergaben" / "2026-Q4_2"
+    assert erg.ordner == ordner
+    assert _dateien(ordner) == NUR_ZAHLUNGEN
+    assert [z[:5] for z in _zahlungsliste(ordner)] == [
+        ["20.11.2026", "-20,00", "Beispielverein e. V.", "Mitgliedsbeitrag", "Mitgliedsbeitrag ohne Rechnung"]]
+    anleitung = _anleitung(ordner)
+    assert "Zahlungen_ohne_Beleg.csv" in anleitung and "Beispielverein e. V." in anleitung
+    nr2 = _uebergaben(tmp_path)[1][0]
+    assert _abfrage(tmp_path, "SELECT finom_id FROM uebergabe_zahlung WHERE uebergabe = ?", nr2) == [("Z-OFFEN",)]
+    assert _abfrage(tmp_path, "SELECT count(*) FROM uebergabe_beleg") == [(3,)]
+
+
+# ==== AC-5: Übergaben sind unveränderbar ============================================================================
+
+@pytest.mark.parametrize("sql", [
+    "UPDATE uebergabe SET ordner = 'anders'", "DELETE FROM uebergabe",
+    "UPDATE uebergabe_beleg SET gegenkonto = 9999", "DELETE FROM uebergabe_beleg",
+    "UPDATE uebergabe_zahlung SET grund = 'anders'", "DELETE FROM uebergabe_zahlung",
+])
+def test_108_ac5_aendern_und_loeschen_bricht_ab(tmp_path, sql):
+    _, _, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    abfragen = ["SELECT * FROM uebergabe", "SELECT * FROM uebergabe_beleg ORDER BY sha256",
+                "SELECT * FROM uebergabe_zahlung ORDER BY finom_id"]
+    vorher = [_abfrage(tmp_path, q) for q in abfragen]
+    assert all(vorher)
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")
+    try:
+        with pytest.raises(sqlite3.DatabaseError, match="Übergaben sind unveränderbar"):
+            db.execute(sql)
+        db.commit()
+    finally:
+        db.close()
+    assert [_abfrage(tmp_path, q) for q in abfragen] == vorher
+
+
+# ==== AC-6: vorhandener Ordner ohne Eintrag =========================================================================
+
+def test_108_ac6_vorhandener_ordner_wird_nicht_ueberschrieben(tmp_path, capsys):
+    cfg, _, _ = _bestand(tmp_path)
+    ordner = tmp_path / "uebergaben" / "2026-Q4_1"
+    ordner.mkdir(parents=True)
+    (ordner / "Pruefsummen.txt").write_text("alt", encoding="utf-8")
+    assert _echt(cfg) == 1
+    assert [p.name for p in ordner.iterdir()] == ["Pruefsummen.txt"]
+    assert (ordner / "Pruefsummen.txt").read_text(encoding="utf-8") == "alt"
+    assert _uebergaben(tmp_path) == []
+
+
+# ==== AC-7: Schreiben scheitert nach dem Paket ======================================================================
+
+def test_108_ac7_fehler_beim_festhalten_entfernt_den_neuen_ordner(tmp_path, capsys):
+    cfg, shas, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    erster = tmp_path / "uebergaben" / "2026-Q4_1"
+    summen = (erster / "Pruefsummen.txt").read_bytes()
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")  # erzwungen: das Eintragen der Belege scheitert
+    db.execute("CREATE TRIGGER test_erzwungen BEFORE INSERT ON uebergabe_beleg "
+               "BEGIN SELECT RAISE(ABORT, 'Schreiben erzwungen gescheitert'); END")
+    db.commit()
+    db.close()
+    _entscheide(tmp_path, shas[3], 70001, 6815)
+    capsys.readouterr()
+
+    assert _echt(cfg) == 1
+    assert "erzwungen gescheitert" in capsys.readouterr().err
+    assert not (tmp_path / "uebergaben" / "2026-Q4_2").exists()
+    assert [p.name for p in (tmp_path / "uebergaben").iterdir()] == ["2026-Q4_1"]
+    assert (erster / "Pruefsummen.txt").read_bytes() == summen
+    assert [u[2] for u in _uebergaben(tmp_path)] == [1]
+    assert _abfrage(tmp_path, "SELECT count(*) FROM uebergabe_beleg") == [(3,)]
+    assert _abfrage(tmp_path, "SELECT count(*) FROM uebergabe_zahlung") == [(2,)]
+
+
+def test_108_ac7_uebergib_meldet_den_fehler(tmp_path):
+    _, shas, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")
+    db.execute("CREATE TRIGGER test_erzwungen BEFORE INSERT ON uebergabe_beleg "
+               "BEGIN SELECT RAISE(ABORT, 'Schreiben erzwungen gescheitert'); END")
+    db.commit()
+    db.close()
+    _entscheide(tmp_path, shas[3], 70001, 6815)
+    with pytest.raises(sqlite3.Error, match="erzwungen gescheitert"):
+        _uebergib(k, "2026-4", SPAETER)
+    assert not (tmp_path / "uebergaben" / "2026-Q4_2").exists()
+    assert len(_uebergaben(tmp_path)) == 1
+
+
+# ==== AC-11: nach der Übergabe geänderte Buchung ====================================================================
+
+def test_108_ac11_geaenderter_beleg_nur_in_der_anleitung(tmp_path):
+    _, shas, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    _entscheide(tmp_path, shas[0], 70001, 6815)  # übergeben mit 6805, jetzt 6815
+    _entscheide(tmp_path, shas[3], 70001, 6815)  # neu gebucht
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert erg.lauf == 2
+    ordner = erg.ordner
+    assert [(z[0], z[6], z[7]) for z in _stapel(ordner)] == [("42,00", "6815", "70001")], "geänderter nicht im Stapel"
+
+    anleitung = _anleitung(ordner)
+    assert "Nach früherer Übergabe geändert" in anleitung
+    abschnitt = anleitung.split("Nach früherer Übergabe geändert", 1)[1]
+    assert "ERF-0" in abschnitt and "01.10.2026" in abschnitt
+    assert re.search(r"früher.*6805.*heute.*6815", abschnitt), abschnitt
+    assert "Bitte prüfen und bei Bedarf von Hand korrigieren." in abschnitt
+    assert _abfrage(tmp_path, "SELECT uebergabe, gegenkonto FROM uebergabe_beleg WHERE sha256 = ?", shas[0]) == [
+        (_uebergaben(tmp_path)[0][0], 6805)], "Momentaufnahme bleibt"
+
+
+# ==== AC-12: offene Belege, Bankabruf, Platzhalter ==================================================================
+
+def test_108_ac12_anleitung_nennt_offene_bankabruf_und_platzhalter(tmp_path):
+    faelle = [(70001, 6805, "401", 11900, "2026-10-01", "sicher"),
+              (70002, 6805, "401", 2380, "2026-11-15", "wahrscheinlich"),
+              (10011, 4400, "", 10700, "2026-12-31", "sicher"),
+              (70001, 6815, "401", 4200, "2026-12-10", "unsicher"),
+              (70002, 6815, "401", 5900, "2026-11-02", "unsicher")]
+    _, _, k = _bestand(tmp_path, faelle)
+    erg = _uebergib(k, "2026-4", JETZT)
+    anleitung = _anleitung(erg.ordner)
+    assert "Noch offen und nicht im Paket: 2 Belege" in anleitung
+    assert re.search(r"Zahlungen[^.]*Bankabruf", anleitung)
+    zeilen = (erg.ordner / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8").splitlines()
+    for nummer in ("Beraternummer", "Mandantennummer"):
+        assert any(nummer in z and "PLATZHALTER" in z for z in zeilen), nummer
+
+
+# ==== AC-13: nur lesen, neu nur Speicher und Ordner =================================================================
+
+def _stand(tmp_path):
+    return {p.relative_to(tmp_path).as_posix(): (hashlib.sha256(p.read_bytes()).hexdigest(), stat.S_IMODE(p.stat().st_mode))
+            for p in tmp_path.rglob("*") if p.is_file() and not p.name.endswith(("-wal", "-shm"))}
+
+
+def test_108_ac13_archiv_und_datenbanken_bleiben_unveraendert(tmp_path):
+    _, _, k = _bestand(tmp_path)
+    vorher = _stand(tmp_path)
+    erg = _uebergib(k, "2026-4", JETZT)
+    nachher = _stand(tmp_path)
+    assert {p: nachher.get(p) for p in vorher} == vorher, "Archiv, buchungen.sqlite, bewegungen.sqlite nur gelesen"
+    neu = set(nachher) - set(vorher)
+    assert neu - {"uebergaben.sqlite"} == {"uebergaben/2026-Q4_1/" + n for n in _dateien(erg.ordner)}
+    assert "uebergaben.sqlite" in neu
+    assert stat.S_IMODE((tmp_path / "uebergaben.sqlite").stat().st_mode) == 0o600
+    assert stat.S_IMODE(erg.ordner.stat().st_mode) == 0o700
+    assert _abfrage(tmp_path, "PRAGMA journal_mode") == [("wal",)]
+
+
+# ==== AC-14: ein Beleg geht nur einmal ans Steuerbüro ===============================================================
+
+def test_108_ac14_beleg_mit_neuem_datum_nicht_noch_einmal(tmp_path):
+    faelle = [(70001, 6805, "401", 11900, "2026-11-04", "sicher"),
+              (70002, 6805, "401", 2380, "2026-09-10", "sicher")]
+    _, shas, k = _bestand(tmp_path, faelle)
+    erste = _uebergib(k, "2026-4", JETZT)
+    assert [z[0] for z in _stapel(erste.ordner)] == ["119,00"]
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")  # der Beleg bekommt später ein Datum im 3. Quartal
+    db.execute("UPDATE vorschlag SET datum = '2026-09-20' WHERE sha256 = ?", (shas[0],))
+    db.commit()
+    db.close()
+
+    erg = _uebergib(k, "2026-3", SPAETER)
+    assert erg.ordner == tmp_path / "uebergaben" / "2026-Q3_1"
+    assert [(z[0], z[7]) for z in _stapel(erg.ordner, STAPEL_Q3)] == [("23,80", "70002")]
+    nr_q4, nr_q3 = (u[0] for u in _uebergaben(tmp_path))
+    assert _abfrage(tmp_path, "SELECT sha256 FROM uebergabe_beleg WHERE uebergabe = ?", nr_q3) == [(shas[1],)]
+    assert _abfrage(tmp_path, "SELECT uebergabe FROM uebergabe_beleg WHERE sha256 = ?", shas[0]) == [(nr_q4,)]
+
+
+# ==== Adversary F003: INSERT OR REPLACE ersetzt keine Übergabe ======================================================
+
+@pytest.mark.parametrize("sql", [
+    "INSERT OR REPLACE INTO uebergabe SELECT nr, quartal, lauf, art, zeitpunkt, 'anders', pruefsumme, programm "
+    "FROM uebergabe",
+    "INSERT OR REPLACE INTO uebergabe (quartal, lauf, art, zeitpunkt, ordner, pruefsumme, programm) "
+    "SELECT quartal, lauf, art, zeitpunkt, 'anders', pruefsumme, programm FROM uebergabe",
+    "INSERT OR REPLACE INTO uebergabe_beleg SELECT sha256, uebergabe, personenkonto, 9999, schluessel, betrag, datum, "
+    "rechnungsnummer, teile FROM uebergabe_beleg",
+    "INSERT OR REPLACE INTO uebergabe_zahlung SELECT finom_id, uebergabe, datum, betrag, gegenpartei, zweck, 'anders' "
+    "FROM uebergabe_zahlung",
+], ids=["uebergabe-nr", "uebergabe-quartal-lauf", "uebergabe_beleg", "uebergabe_zahlung"])
+def test_108_f003_ersetzen_bricht_ab(tmp_path, sql):
+    _, _, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    abfragen = ["SELECT * FROM uebergabe", "SELECT * FROM uebergabe_beleg ORDER BY sha256",
+                "SELECT * FROM uebergabe_zahlung ORDER BY finom_id"]
+    vorher = [_abfrage(tmp_path, q) for q in abfragen]
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")
+    try:
+        with pytest.raises(sqlite3.DatabaseError, match="Übergaben sind unveränderbar"):
+            db.execute(sql)
+        db.commit()
+    finally:
+        db.close()
+    assert [_abfrage(tmp_path, q) for q in abfragen] == vorher
+
+
+# ==== Adversary F001: ein fremder Ordner am Ziel wird nie gelöscht ==================================================
+
+@pytest.mark.parametrize("art", ["echt", "probe"])
+def test_108_f001_fremder_ordner_nach_der_pruefung_bleibt_erhalten(tmp_path, monkeypatch, art):
+    from belege import archiv as archiv_mod
+
+    _, _, k = _bestand(tmp_path)
+    ziel = tmp_path / "uebergaben" / "2026-Q4_1" if art == "echt" else tmp_path / "probe"
+    echt = archiv_mod.oeffne
+
+    def oeffne(konfig):  # jemand anders legt den Ordner nach der Existenzprüfung an
+        ziel.mkdir(parents=True)
+        (ziel / "fremd.txt").write_text("fremd", encoding="utf-8")
+        return echt(konfig)
+
+    monkeypatch.setattr(archiv_mod, "oeffne", oeffne)
+    with pytest.raises(FileExistsError):
+        _uebergib(k, "2026-4", JETZT, probe=ziel if art == "probe" else None)
+    assert _dateien(ziel) == ["fremd.txt"]
+    assert (ziel / "fremd.txt").read_text(encoding="utf-8") == "fremd"
+    assert _uebergaben(tmp_path) == []
+
+
+# ==== #109 Übersicht je Quartal (Spec docs/specs/fast/quartal-uebersicht.md), AC-1 bis AC-5 =============================
+# Vereinbarte Signaturen (die Implementierung übernimmt sie):
+#   uebergaben.quartale(ab: str | None, heute: date) -> tuple[list[str], str]
+#       (Quartale "JJJJ-n" älteste zuerst, vorgewähltes Quartal); `ab` ist `[zuordnung] ab` (JJJJ-MM-TT) oder None.
+#   uebergaben.uebersicht(k, quartal: str, bis_zahlungen: str) -> dict
+#       {"kommt": {"buchungen", "geprueft", "zahlungen", "ausgaben", "einnahmen"},
+#        "offen": {"pruefen", "zahlungen", "mehrere", "andere"}}, Beträge in Cent; `bis_zahlungen` (JJJJ-MM-TT) ist der
+#       jüngste Tag offener Zahlungen (heute minus 7 Tage); offene Zahlungen zählen ab max(Quartalsanfang, k.zuordnung_ab).
+BIS_23_12 = "2026-12-16"  # am 23.12.2026: heute minus 7 Tage
+KOMMT_AC1 = {"buchungen": 3, "geprueft": 1, "zahlungen": 2, "ausgaben": 12050, "einnahmen": 100000}
+OFFEN_AC1 = {"pruefen": 2, "zahlungen": 1, "mehrere": 1, "andere": 1}
+
+
+def _uebersicht(k, quartal="2026-4", bis=BIS_23_12):
+    from belege import uebergaben
+
+    return uebergaben.uebersicht(k, quartal, bis)
+
+
+def test_109_ac1_zahlen_kommt_und_offen(tmp_path):
+    """AC-1: GIVEN drei gebuchte Belege (einer geprüft), zwei unsichere, ein Beleg mit mehreren Steuersätzen, eine
+    Gutschrift, zwei Zahlungen mit Grund, eine 8 Tage alte offene Zahlung WHEN die Übersicht für 2026-4 kommt
+    THEN kommt = 3/1/2/12050/100000 und offen = 2 prüfen, 1 Zahlung, 1 mehrere, 1 andere."""
+    from conftest import uebersicht_bestand
+
+    k, _ = uebersicht_bestand(tmp_path)
+    assert _uebersicht(k) == {"kommt": KOMMT_AC1, "offen": OFFEN_AC1}
+
+
+def test_109_ac2_nur_noch_nie_uebergebenes(tmp_path):
+    """AC-2: GIVEN eine erste Übergabe mit zwei der drei Belege und einer der zwei Zahlungen WHEN die Übersicht kommt
+    THEN zählt kommt nur noch 1 Buchung und 1 Zahlung, die Summen enthalten nur diese Buchung (den Debitor)."""
+    from conftest import uebersicht_bestand
+    from belege import uebergaben
+
+    k, shas = uebersicht_bestand(tmp_path)
+    db = uebergaben._verbinde(tmp_path / "uebergaben.sqlite")
+    try:
+        db.execute("INSERT INTO uebergabe (nr, quartal, lauf, art, zeitpunkt, ordner, pruefsumme, programm) VALUES "
+                   "(1, '2026-Q4', 1, 'erst', '2026-12-22T09:00:00', 'uebergaben/2026-Q4_1', 'x', 'test')")
+        for sha in shas[:2]:
+            db.execute("INSERT INTO uebergabe_beleg (sha256, uebergabe) VALUES (?, 1)", (sha,))
+        db.execute("INSERT INTO uebergabe_zahlung (finom_id, uebergabe) VALUES ('Z-OKTOBER', 1)")
+    finally:
+        db.close()
+    assert _uebersicht(k)["kommt"] == {"buchungen": 1, "geprueft": 0, "zahlungen": 1, "ausgaben": 0, "einnahmen": 100000}
+    assert _uebersicht(k)["offen"] == OFFEN_AC1
+
+
+@pytest.mark.parametrize("ab,heute,erwartet", [
+    ("2026-10-01", date(2027, 1, 5), (["2026-4", "2027-1"], "2026-4")),
+    ("2026-10-01", date(2026, 12, 23), (["2026-4"], "2026-4")),
+    (None, date(2026, 12, 23), (["2026-4"], "2026-4")),
+    ("2026-10-01", date(2027, 4, 10), (["2026-4", "2027-1", "2027-2"], "2027-1")),  # Vorquartal vorgewählt
+    (None, date(2027, 1, 5), (["2027-1"], "2027-1")),  # Vorquartal nicht in der Liste: das laufende
+])
+def test_109_ac3_quartale_und_vorauswahl(ab, heute, erwartet):
+    """AC-3: GIVEN Startdatum 2026-10-01 oder keines WHEN die Quartale für heute gebildet werden THEN stehen sie vom
+    Quartal des Startdatums bis zum laufenden, älteste zuerst; vorgewählt ist das Vorquartal, wenn es in der Liste steht."""
+    from belege import uebergaben
+
+    assert uebergaben.quartale(ab, heute) == erwartet
+
+
+def test_109_ac4_junge_zahlung_zaehlt_nicht(tmp_path):
+    """AC-4: GIVEN eine offene Zahlung im Quartal, die erst 3 Tage alt ist (20.12.) WHEN die Übersicht kommt
+    THEN zählt sie nicht unter offen.zahlungen (nur die 8 Tage alte)."""
+    from conftest import uebersicht_bestand, zahlung, zahlungen_anlegen
+
+    k, _ = uebersicht_bestand(tmp_path)
+    zahlungen_anlegen(tmp_path / "bewegungen.sqlite", [zahlung("Z-JUNG", "2026-12-20", -700, "Beispielbank AG", "Gebühr")])
+    assert _uebersicht(k)["offen"]["zahlungen"] == 1
+    assert _uebersicht(k, bis="2026-12-31")["offen"]["zahlungen"] == 2  # Gegenprobe: ohne die 7-Tage-Regel zählt sie
+
+
+def test_109_ac4_zahlung_vor_dem_startdatum_zaehlt_nicht(tmp_path):
+    """AC-4 (ADR-0011): eine offene Zahlung vor dem Startdatum zählt nicht, auch wenn sie im Quartal liegt."""
+    from conftest import uebersicht_bestand, zahlung, zahlungen_anlegen
+
+    k, _ = uebersicht_bestand(tmp_path, ab="2026-11-01")
+    zahlungen_anlegen(tmp_path / "bewegungen.sqlite", [zahlung("Z-ALT", "2026-10-20", -700, "Beispielbank AG", "Gebühr")])
+    assert _uebersicht(k)["offen"]["zahlungen"] == 1
+
+
+def test_109_ac5_nur_lesen_und_keine_uebergaben_datei(tmp_path):
+    """AC-5: GIVEN buchungen.sqlite, bewegungen.sqlite und Archiv vorhanden, uebergaben.sqlite fehlt WHEN die Übersicht
+    kommt THEN sind alle vorhandenen Dateien Byte für Byte unverändert und uebergaben.sqlite gibt es danach nicht."""
+    from conftest import uebersicht_bestand
+
+    k, _ = uebersicht_bestand(tmp_path)
+    vorher = _stand(tmp_path)
+    assert not (tmp_path / "uebergaben.sqlite").exists()
+    assert _uebersicht(k)["kommt"] == KOMMT_AC1
+    assert {p: _stand(tmp_path).get(p) for p in vorher} == vorher
+    assert set(_stand(tmp_path)) == set(vorher), "nichts angelegt"
+    assert not (tmp_path / "uebergaben.sqlite").exists()
+
+
+def test_109_ac5_ohne_buchungen_datenbank_null_und_nichts_angelegt(tmp_path):
+    """AC-5: GIVEN buchungen.sqlite fehlt WHEN die Übersicht kommt THEN sind die Buchungszahlen 0 und die Datei entsteht nicht."""
+    from conftest import uebersicht_bestand
+
+    k, _ = uebersicht_bestand(tmp_path)
+    for name in ("buchungen.sqlite", "buchungen.sqlite-wal", "buchungen.sqlite-shm"):
+        (tmp_path / name).unlink(missing_ok=True)
+    erg = _uebersicht(k)
+    assert erg["kommt"]["buchungen"] == erg["kommt"]["geprueft"] == erg["kommt"]["ausgaben"] == erg["kommt"]["einnahmen"] == 0
+    assert erg["offen"]["pruefen"] == erg["offen"]["mehrere"] == erg["offen"]["andere"] == 0
+    assert not (tmp_path / "buchungen.sqlite").exists()
+    assert not (tmp_path / "uebergaben.sqlite").exists()
+
+
+# ==== #110 Knopf und Download: liste und paket_zip (Spec docs/specs/fast/quartal-download.md, AC-7, AC-8) ==============
+# Erfundene Daten: drei gebuchte Belege und ein unsicherer in 2026-4 (_quartal_bestand), eine Zahlung ohne Beleg mit
+# Grund; Berater- und Mandantennummer gesetzt, Startdatum 2026-10-01. Auch von test_dienst und test_oberflaeche genutzt.
+
+from test_cli import UEBERGABE_CONFIG  # noqa: E402
+
+PAKET_CONFIG = UEBERGABE_CONFIG + "beraternummer = 1234567\nmandantennummer = 12345\n"  # [datev] steht zuletzt
+OHNE_MANDANT = UEBERGABE_CONFIG + "beraternummer = 1234567\n"
+OHNE_BERATER = UEBERGABE_CONFIG + "mandantennummer = 12345\n"
+OHNE_BANKKONTO = PAKET_CONFIG.replace("bankkonto = 1840\n", "")
+
+
+def paket_bestand(ordner, datev=PAKET_CONFIG):
+    """#110 AC-1: Datenordner mit Archiv, buchungen.sqlite und bewegungen.sqlite; `datev` ist der Anfang von config.toml
+    bis einschließlich [datev]. -> (Konfiguration, [sha256 der vier Belege])"""
+    from conftest import zahlung, zahlungen_anlegen
+
+    _, shas = _quartal_bestand(ordner, config=datev + '[zuordnung]\nab = "2026-10-01"\n')
+    zahlungen_anlegen(ordner / "bewegungen.sqlite", [
+        zahlung("Z-OKTOBER", "2026-10-15", -490, "Beispielbank AG", "Kontoführung Oktober")])
+    assert zuordnung.Speicher(ordner / "bewegungen.sqlite").kein_beleg("Z-OKTOBER", "Bankgebühr",
+                                                                        "2026-12-22T08:00:00+00:00")
+    return config.lade(ordner / "config.toml"), shas
+
+
+def _summen(ordner):
+    """[(Name, SHA-256)] aus Pruefsummen.txt in ihrer Reihenfolge."""
+    zeilen = (ordner / "Pruefsummen.txt").read_text(encoding="utf-8").splitlines()
+    return [(z.split("  ", 1)[1], z.split("  ", 1)[0]) for z in zeilen]
+
+
+def test_110_liste_ohne_datei_leer_und_nichts_angelegt(tmp_path):
+    from belege import uebergaben
+
+    k, _ = paket_bestand(tmp_path)
+    assert uebergaben.liste(k) == []
+    assert not (tmp_path / "uebergaben.sqlite").exists()
+
+
+def test_110_liste_alle_uebergaben_neueste_zuerst(tmp_path):
+    from zoneinfo import ZoneInfo
+
+    from belege import uebergaben
+
+    k, shas = paket_bestand(tmp_path)
+    berlin = ZoneInfo("Europe/Berlin")
+    assert uebergaben.uebergib(k, "2026-4", datetime(2026, 12, 20, 10, 0, tzinfo=berlin))
+    _entscheide(tmp_path, shas[3], 70001, 6815)
+    assert uebergaben.uebergib(k, "2026-4", datetime(2027, 1, 3, 9, 15, tzinfo=berlin))
+    assert uebergaben.liste(k) == [
+        {"nr": 2, "quartal": "2026-4", "jahr": 2026, "quartal_nr": 4, "art": "nachlieferung",
+         "zeitpunkt": "2027-01-03T09:15:00+01:00", "buchungen": 1, "zahlungen": 0},
+        {"nr": 1, "quartal": "2026-4", "jahr": 2026, "quartal_nr": 4, "art": "erst",
+         "zeitpunkt": "2026-12-20T10:00:00+01:00", "buchungen": 3, "zahlungen": 1}]
+
+
+def test_110_ac7_paket_zip_gleich_und_unveraendert(tmp_path):
+    """AC-7: ZIP mit dem Ordner als oberster Ebene, Dateien unverändert und ungepackt in der Reihenfolge der
+    Prüfsummen, dann Pruefsummen.txt; zweimal Byte für Byte gleich."""
+    import zipfile
+
+    from belege import uebergaben
+
+    k, _ = paket_bestand(tmp_path)
+    assert uebergaben.uebergib(k, "2026-4", JETZT)
+    ordner = tmp_path / "uebergaben" / "2026-Q4_1"
+    name, daten = uebergaben.paket_zip(k, 1)
+    assert name == "Uebergabe_2026-Q4_1.zip"
+    assert uebergaben.paket_zip(k, 1) == (name, daten)
+    summen = _summen(ordner)
+    with zipfile.ZipFile(io.BytesIO(daten)) as zf:
+        assert zf.namelist() == [f"2026-Q4_1/{n}" for n, _ in summen] + ["2026-Q4_1/Pruefsummen.txt"]
+        assert {i.compress_type for i in zf.infolist()} == {zipfile.ZIP_STORED}
+        assert {i.date_time for i in zf.infolist()} == {(2027, 1, 5, 10, 30, 0)}
+        for n, sha in summen:
+            assert hashlib.sha256(zf.read(f"2026-Q4_1/{n}")).hexdigest() == sha
+        assert zf.read("2026-Q4_1/Pruefsummen.txt") == (ordner / "Pruefsummen.txt").read_bytes()
+    assert sorted(f"2026-Q4_1/{n}" for n in _dateien(ordner)) == sorted(zipfile.ZipFile(io.BytesIO(daten)).namelist())
+
+
+def test_110_ac7_paket_zip_unbekannte_nummer(tmp_path):
+    from belege import uebergaben
+
+    k, _ = paket_bestand(tmp_path)
+    with pytest.raises(KeyError):
+        uebergaben.paket_zip(k, 1)
+    assert not (tmp_path / "uebergaben.sqlite").exists()
+    assert uebergaben.uebergib(k, "2026-4", JETZT)
+    with pytest.raises(KeyError):
+        uebergaben.paket_zip(k, 99)
+
+
+def _veraendere(ordner, art):
+    """AC-8: eine Datei verändert, gelöscht oder hinzugefügt, Pruefsummen.txt geändert oder der Ordner fehlt."""
+    name = next(n for n, _ in _summen(ordner) if n.startswith("Belege_Eingang"))
+    if art == "veraendert":
+        (ordner / name).write_bytes((ordner / name).read_bytes() + b"x")
+    elif art == "geloescht":
+        (ordner / name).unlink()
+    elif art == "hinzugefuegt":
+        (ordner / "ohne_Beleglink" / "extra.txt").write_text("erfunden", encoding="utf-8")
+    elif art == "pruefsummen":
+        (ordner / "Pruefsummen.txt").write_bytes((ordner / "Pruefsummen.txt").read_bytes() + b"\n")
+    elif art == "pruefsummen_passend":  # Datei und Prüfsummen zusammen geändert: die gespeicherte Prüfsumme passt nicht
+        (ordner / name).write_bytes(b"anders")
+        text = (ordner / "Pruefsummen.txt").read_text(encoding="utf-8")
+        alt = next(s for n, s in _summen(ordner) if n == name)
+        (ordner / "Pruefsummen.txt").write_text(text.replace(alt, hashlib.sha256(b"anders").hexdigest()), encoding="utf-8")
+    elif art == "ordner_weg":
+        ordner.rename(ordner.with_name("anderswo"))
+
+
+ABWEICHUNGEN = ["veraendert", "geloescht", "hinzugefuegt", "pruefsummen", "pruefsummen_passend", "ordner_weg"]
+
+
+@pytest.mark.parametrize("art", ABWEICHUNGEN)
+def test_110_ac8_abweichung_keine_zip(tmp_path, art):
+    from belege import uebergaben
+
+    k, _ = paket_bestand(tmp_path)
+    assert uebergaben.uebergib(k, "2026-4", JETZT)
+    _veraendere(tmp_path / "uebergaben" / "2026-Q4_1", art)
+    with pytest.raises(uebergaben.Abweichung):
+        uebergaben.paket_zip(k, 1)
+
+
+def test_110_ac8_ordner_ausserhalb_von_uebergaben(tmp_path):
+    """Der Ordner kommt allein aus uebergabe.ordner und muss unter daten/uebergaben/ liegen."""
+    import shutil
+
+    from belege import uebergaben
+
+    k, _ = paket_bestand(tmp_path)
+    assert uebergaben.uebergib(k, "2026-4", JETZT)
+    shutil.copytree(tmp_path / "uebergaben" / "2026-Q4_1", tmp_path / "2026-Q4_1")
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")  # erzwungen: Sperre aufheben und den Ordner umlenken
+    db.execute("DROP TRIGGER uebergabe_kein_update")
+    db.execute("UPDATE uebergabe SET ordner = '2026-Q4_1'")
+    db.commit()
+    db.close()
+    with pytest.raises(uebergaben.Abweichung):
+        uebergaben.paket_zip(k, 1)
+
+
+# ==== #123: Steuer-Teile eines übergebenen Belegs (Spec docs/specs/fast/uebergaben-steuer-teile.md) =================
+
+TEILE_VORHER = [["401", 11900], ["402", 10700]]
+TEILE_HEUTE = [["401", 12900], ["402", 9700]]
+FAELLE_TEILE = [(70001, 6805, "mehrere", 22600, "2026-10-01", "sicher"),
+                (70002, 6805, "401", 2380, "2026-11-15", "wahrscheinlich"),
+                (10011, 4400, "", 10700, "2026-12-31", "sicher"),
+                (70001, 6815, "401", 4200, "2026-12-10", "unsicher")]
+# Schema von uebergabe_beleg vor #123 (ohne Spalte teile), Trigger wie heute
+ALTE_TABELLEN = (
+    "CREATE TABLE uebergabe (nr INTEGER PRIMARY KEY, quartal TEXT NOT NULL, lauf INTEGER NOT NULL, "
+    "art TEXT NOT NULL CHECK (art IN ('erst', 'nachlieferung')), zeitpunkt TEXT NOT NULL, ordner TEXT NOT NULL, "
+    "pruefsumme TEXT NOT NULL, programm TEXT NOT NULL, UNIQUE (quartal, lauf))",
+    "CREATE TABLE uebergabe_beleg (sha256 TEXT PRIMARY KEY, uebergabe INTEGER NOT NULL REFERENCES "
+    "uebergabe(nr), personenkonto INTEGER, gegenkonto INTEGER, schluessel TEXT, betrag INTEGER, datum TEXT, "
+    "rechnungsnummer TEXT)",
+    "CREATE TABLE uebergabe_zahlung (finom_id TEXT PRIMARY KEY, uebergabe INTEGER NOT NULL REFERENCES "
+    "uebergabe(nr), datum TEXT, betrag INTEGER, gegenpartei TEXT, zweck TEXT, grund TEXT)",
+) + tuple(f"CREATE TRIGGER {t}_kein_{w.lower()} BEFORE {w} ON {t} FOR EACH ROW "
+          "BEGIN SELECT RAISE(ABORT, 'Übergaben sind unveränderbar'); END"
+          for t in ("uebergabe", "uebergabe_beleg", "uebergabe_zahlung") for w in ("UPDATE", "DELETE")) + tuple(
+    f"CREATE TRIGGER {t}_kein_ersetzen BEFORE INSERT ON {t} FOR EACH ROW WHEN EXISTS (SELECT 1 FROM {t} "
+    f"WHERE {bedingung}) BEGIN SELECT RAISE(ABORT, 'Übergaben sind unveränderbar'); END" for t, bedingung in (
+        ("uebergabe", "nr = NEW.nr OR (quartal = NEW.quartal AND lauf = NEW.lauf)"),
+        ("uebergabe_beleg", "sha256 = NEW.sha256"), ("uebergabe_zahlung", "finom_id = NEW.finom_id")))
+
+
+def _setze_teile(tmp_path, sha, teile):
+    """Erfundene Steuer-Teile (Schlüssel, Bruttoteil in Cent) eines Vorschlags in buchungen.sqlite setzen."""
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("UPDATE vorschlag SET teile = ?, saetze = ? WHERE sha256 = ?", (json.dumps(teile), '["7", "19"]', sha))
+    db.commit()
+    db.close()
+
+
+def _bestand_teile(tmp_path):
+    """_bestand mit erstem Beleg „mehrere“ (226,00 €: BU 401 119,00 €, BU 402 107,00 €), Rest wie _bestand."""
+    cfg, shas, k = _bestand(tmp_path, FAELLE_TEILE)
+    _setze_teile(tmp_path, shas[0], TEILE_VORHER)
+    return cfg, shas, k
+
+
+def _alter_speicher(tmp_path, shas):
+    """uebergaben.sqlite im Schema vor #123 mit einer festgehaltenen Übergabe: Beleg 0 wie heute gebucht, Beleg 1 damals
+    mit Gegenkonto 6800 (heute 6805)."""
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")
+    for tabelle in ALTE_TABELLEN:
+        db.execute(tabelle)
+    db.execute("INSERT INTO uebergabe (nr, quartal, lauf, art, zeitpunkt, ordner, pruefsumme, programm) VALUES "
+               "(1, '2026-Q4', 1, 'erst', '2027-01-02T09:00:00', 'uebergaben/2026-Q4_1', ?, 'belege 0.0')", ("0" * 64,))
+    db.executemany("INSERT INTO uebergabe_beleg VALUES (?, 1, ?, ?, ?, ?, ?, ?)", [
+        (shas[0], 70001, 6805, "mehrere", 22600, "2026-10-01", "ERF-0"),
+        (shas[1], 70002, 6800, "401", 2380, "2026-11-15", "ERF-1")])
+    db.commit()
+    db.close()
+
+
+def _spalten(tmp_path):
+    return [z[1] for z in _abfrage(tmp_path, "PRAGMA table_info(uebergabe_beleg)")]
+
+
+def test_123_ac1_uebergabe_haelt_teile_fest(tmp_path):
+    """GIVEN ein Beleg mit den Teilen 401 (119,00 €) und 402 (107,00 €) und Belege mit einem Satz
+    WHEN er übergeben wird
+    THEN steht in uebergabe_beleg.teile genau diese Liste als JSON; ein Beleg mit einem Satz hat '[]'."""
+    _, shas, k = _bestand_teile(tmp_path)
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert erg.lauf == 1
+    teile = dict(_abfrage(tmp_path, "SELECT sha256, teile FROM uebergabe_beleg"))
+    assert json.loads(teile[shas[0]]) == TEILE_VORHER
+    assert teile[shas[1]] == "[]" and teile[shas[2]] == "[]"
+
+
+def test_123_ac2_geaenderte_teile_in_der_anleitung(tmp_path):
+    """GIVEN der Beleg mit Teilen ist übergeben, danach ändern sich nur seine Teile (401 129,00 €, 402 97,00 €; Schlüssel
+    und Gesamtbetrag gleich) und ein anderer Beleg ist neu gebucht
+    WHEN die Nachlieferung erzeugt wird
+    THEN steht er unter „Nach früherer Übergabe geändert“ mit früheren und heutigen Teilen und nicht noch einmal im
+    Stapel."""
+    _, shas, k = _bestand_teile(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    _setze_teile(tmp_path, shas[0], TEILE_HEUTE)
+    _entscheide(tmp_path, shas[3], 70001, 6815)  # neu gebucht
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert erg.lauf == 2
+    assert [(z[0], z[6], z[7]) for z in _stapel(erg.ordner)] == [("42,00", "6815", "70001")], "geänderter nicht im Stapel"
+
+    anleitung = _anleitung(erg.ordner)
+    assert "Nach früherer Übergabe geändert" in anleitung
+    abschnitt = anleitung.split("Nach früherer Übergabe geändert", 1)[1]
+    assert "ERF-0" in abschnitt and "01.10.2026" in abschnitt
+    assert re.search("früher.*" + re.escape("(Teile: BU 401 119,00 €, BU 402 107,00 €)") + ".*heute.*"
+                     + re.escape("(Teile: BU 401 129,00 €, BU 402 97,00 €)"), abschnitt), abschnitt
+    assert [json.loads(t) for (t,) in _abfrage(tmp_path, "SELECT teile FROM uebergabe_beleg WHERE sha256 = ?",
+                                                 shas[0])] == [TEILE_VORHER], "Momentaufnahme bleibt"
+
+
+def test_123_ac3_andere_reihenfolge_gleicher_teile_nicht_geaendert(tmp_path):
+    """GIVEN ein übergebener Beleg mit Teilen, deren Reihenfolge sich heute unterscheidet, die Werte aber gleich sind
+    WHEN die Nachlieferung erzeugt wird
+    THEN steht er nicht unter „geändert“."""
+    _, shas, k = _bestand_teile(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    _setze_teile(tmp_path, shas[0], list(reversed(TEILE_VORHER)))
+    _entscheide(tmp_path, shas[3], 70001, 6815)  # neu gebucht, damit eine Nachlieferung entsteht
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert erg.lauf == 2
+    assert "Nach früherer Übergabe geändert" not in _anleitung(erg.ordner)
+
+
+def test_123_ac4_alter_speicher_nachlieferung_ruestet_spalte_nach(tmp_path):
+    """GIVEN ein Übergaben-Speicher aus altem Stand ohne Spalte teile mit einer festgehaltenen Übergabe (Beleg 0 mit
+    heutigen Teilen, damals ohne festgehaltene Teile; Beleg 1 damals mit anderem Gegenkonto)
+    WHEN eine Nachlieferung erzeugt wird
+    THEN läuft sie ohne Fehler, die Spalte ist danach da, die alten Zeilen haben '[]', und nur Beleg 1 (Abweichung im
+    Konto) gilt als geändert."""
+    _, shas, k = _bestand_teile(tmp_path)
+    _alter_speicher(tmp_path, shas)
+    assert "teile" not in _spalten(tmp_path)
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert (erg.lauf, erg.art) == (2, "nachlieferung")
+    assert "teile" in _spalten(tmp_path), "Spalte teile nachgerüstet"
+    teile = dict(_abfrage(tmp_path, "SELECT sha256, teile FROM uebergabe_beleg"))
+    assert (teile[shas[0]], teile[shas[1]]) == ("[]", "[]"), "alte Zeilen behalten '[]'"
+    assert teile[shas[2]] == "[]", "neu übergebener Beleg mit einem Satz"
+    abschnitt = _anleitung(erg.ordner).split("Nach früherer Übergabe geändert", 1)[1]
+    assert "ERF-1" in abschnitt and "ERF-0" not in abschnitt, abschnitt
+
+
+def test_123_ac5_alter_speicher_probe_aendert_nichts(tmp_path):
+    """GIVEN derselbe alte Speicher ohne Spalte teile
+    WHEN eine Probe (nur lesend) läuft
+    THEN läuft sie ohne Fehler und ändert den Speicher nicht (keine neue Spalte)."""
+    _, shas, k = _bestand_teile(tmp_path)
+    _alter_speicher(tmp_path, shas)
+    pfad = tmp_path / "uebergaben.sqlite"
+    vorher = hashlib.sha256(pfad.read_bytes()).hexdigest()
+    erg = _uebergib(k, "2026-4", SPAETER, probe=tmp_path / "probe")
+    assert erg.ordner == tmp_path / "probe" and erg.lauf == 2
+    assert "teile" not in _spalten(tmp_path), "Probe rüstet nichts nach"
+    assert hashlib.sha256(pfad.read_bytes()).hexdigest() == vorher
+    assert _abfrage(tmp_path, "SELECT count(*) FROM uebergabe") == [(1,)]
+
+
+def test_123_ac6_teile_aendern_bricht_ab(tmp_path):
+    """GIVEN eine festgehaltene Übergabe mit Teilen
+    WHEN jemand teile einer Zeile per UPDATE ändern will
+    THEN bricht SQLite mit „Übergaben sind unveränderbar“ ab, und die Zeile bleibt."""
+    _, shas, k = _bestand_teile(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    vorher = _abfrage(tmp_path, "SELECT * FROM uebergabe_beleg ORDER BY sha256")
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")
+    try:
+        with pytest.raises(sqlite3.DatabaseError, match="Übergaben sind unveränderbar"):
+            db.execute("UPDATE uebergabe_beleg SET teile = '[[\"401\", 1]]' WHERE sha256 = ?", (shas[0],))
+        db.commit()
+    finally:
+        db.close()
+    assert _abfrage(tmp_path, "SELECT * FROM uebergabe_beleg ORDER BY sha256") == vorher
+
+
+# ==== #145: Sonderfall Fremdwährung (Spec docs/specs/fast/sonderfall-fremdwaehrung.md), alle Daten erfunden ==========
+
+FAELLE_USD = [(70001, 6805, "401", 11900, "2026-10-01", "sicher"),
+              (70002, 6805, "511", 2000, "2026-11-15", "wahrscheinlich"),  # USD 20.00, Reverse Charge
+              (10011, 4400, "", 10700, "2026-12-31", "sicher"),
+              (70001, 6815, "401", 4200, "2026-12-10", "unsicher")]
+
+
+def _bestand_usd(tmp_path, euro=None, faelle=FAELLE_USD, teile=None):
+    """_bestand mit Beleg 1 in USD (20.00, Schlüssel 511); `euro`: Cent der zugeordneten Zahlung oder None (keine)."""
+    from belege.auslesen import Angaben
+
+    cfg, shas, k = _bestand(tmp_path, faelle)
+    if teile:
+        _setze_teile(tmp_path, shas[1], teile)
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    paare = [("Z-USD", shas[1], euro, "name")] if euro is not None else []
+    s.speichere({shas[1]: Angaben(art="rechnung", waehrung="USD")}, paare, "2026-12-22T08:00:00+00:00")
+    return cfg, shas, k
+
+
+def test_145_ac3_paket_mit_euro_betrag_und_schluessel_511(tmp_path):
+    """AC-3: GIVEN der USD-Beleg ist der Zahlung −18,55 € zugeordnet und wahrscheinlich WHEN das Paket gebaut wird
+    THEN steht er mit 18,55 € und Schlüssel 511 im Stapel und in uebergabe_beleg, nie mit 20,00."""
+    _, shas, k = _bestand_usd(tmp_path, euro=1855)
+    erg = _uebergib(k, "2026-4", JETZT)
+    stapel = _stapel(erg.ordner)
+    assert ("18,55", "S", "6805", "70002", "511") in [(z[0], z[1], z[6], z[7], z[8]) for z in stapel]
+    assert "20,00" not in [z[0] for z in stapel]
+    assert _abfrage(tmp_path, "SELECT betrag, schluessel FROM uebergabe_beleg WHERE sha256 = ?", shas[1]) == \
+        [(1855, "511")]
+
+
+def test_145_ac4_ohne_zahlung_nicht_im_paket_und_offen_mit_grund(tmp_path):
+    """AC-4: GIVEN ein USD-Beleg ohne zugeordnete Zahlung WHEN das Paket gebaut wird THEN fehlt er im Paket und steht
+    unter „Noch offen“ mit dem Grund „Fremdwährung ohne Euro-Betrag“; die Übersicht zählt ihn unter den übrigen."""
+    from belege import uebergaben
+
+    _, shas, k = _bestand_usd(tmp_path)
+    offen = {o["sha256"]: o["grund"] for o in uebergaben.bestand(k, date(2026, 10, 1), date(2026, 12, 31))[1]}
+    assert offen[shas[1]] == "Fremdwährung ohne Euro-Betrag"
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert sorted(z[0] for z in _stapel(erg.ordner)) == ["107,00", "119,00"]
+    assert "Noch offen und nicht im Paket: 2 Belege" in _anleitung(erg.ordner)
+    assert _uebersicht(k)["offen"] == {"pruefen": 1, "zahlungen": 0, "mehrere": 0, "andere": 1}
+
+
+def test_145_ac5_teile_im_paket_anteilig_summe_euro_betrag(tmp_path):
+    """AC-5: GIVEN ein USD-Beleg mit Teilen 15.00 (511) und 5.00 USD (401) und Euro-Betrag 18,55 € WHEN das Paket gebaut
+    wird THEN stehen 13,91 € und 4,64 € im Stapel, zusammen genau 18,55 €."""
+    faelle = [*FAELLE_USD[:1], (70002, 6805, "mehrere", 2000, "2026-11-15", "wahrscheinlich"), *FAELLE_USD[2:]]
+    _, shas, k = _bestand_usd(tmp_path, euro=1855, faelle=faelle, teile=[["511", 1500], ["401", 500]])
+    erg = _uebergib(k, "2026-4", JETZT)
+    usd = sorted((z[0], z[8]) for z in _stapel(erg.ordner) if z[7] == "70002")
+    assert usd == [("13,91", "511"), ("4,64", "401")]
+    teile = json.loads(_abfrage(tmp_path, "SELECT teile FROM uebergabe_beleg WHERE sha256 = ?", shas[1])[0][0])
+    assert teile == [["511", 1391], ["401", 464]] and sum(b for _, b in teile) == 1855
+
+
+def test_145_ac6_eur_beleg_betrag_vom_beleg_trotz_zuordnung(tmp_path):
+    """AC-6: GIVEN ein EUR-Beleg und ein Beleg ohne Währungsangabe, beide einer Zahlung zugeordnet WHEN das Paket gebaut
+    wird THEN steht der Betrag vom Beleg im Paket (nicht der Betrag der Zahlung)."""
+    from belege.auslesen import Angaben
+
+    _, shas, k = _bestand(tmp_path)
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").speichere(
+        {shas[0]: Angaben(art="rechnung", waehrung="EUR")},
+        [("Z-EUR", shas[0], 11000, "name"), ("Z-OHNE", shas[1], 2000, "name")], "2026-12-22T08:00:00+00:00")
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert sorted(z[0] for z in _stapel(erg.ordner)) == ["107,00", "119,00", "23,80"]

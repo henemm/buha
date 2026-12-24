@@ -1,0 +1,31 @@
+#!/bin/bash
+# Täglicher Lauf auf dem Server (Cron, siehe docs/einrichtung.md Abschnitt 6).
+#
+# Holt neue Belege aus dem Postfach ins Archiv. Über offene Anhänge entscheidet der Mensch
+# in der Web-App BuHa unter „Aufgaben“. Am Monatsersten zusätzlich `belege pruefen`.
+# Den Erfolgsstempel setzt nur ein vollständig gelungener Lauf; ihn überwacht
+# das Server-Monitoring (außerhalb dieses Repos).
+set -euo pipefail
+
+ORDNER="${BELEGE_ORDNER:-$(cd "$(dirname "$0")/.." && pwd)}"
+BELEGE="${BELEGE_BEFEHL:-$ORDNER/.venv/bin/belege}"
+STEMPEL="${BELEGE_STEMPEL:-$HOME/backups/belege-lauf.success}"
+
+main() {
+    cd "$ORDNER"
+    exec 9>daten/lauf.lock
+    flock -n 9 || { echo "Es läuft schon ein Lauf."; exit 1; }
+    export BELEGE_SPERRE_GEHALTEN=1  # die Befehle unten nehmen die Sperre nicht noch einmal
+    # Zeitgrenze: ohne gültige Anmeldung würde das Programm sonst endlos auf den Browser warten.
+    timeout 45m "$BELEGE" gmail --ohne-browser
+    timeout 10m "$BELEGE" finom  # Kontobewegungen; Exit-Code 4: Finom neu verbinden
+    timeout 15m "$BELEGE" zuordnen  # Zahlung ↔ Beleg, nur eindeutige Paare
+    timeout 15m "$BELEGE" kontieren  # Buchungsvorschläge (Lieferant, Konto, Steuer) für BuHa
+    if [ "$(date +%d)" = "01" ]; then
+        timeout 45m "$BELEGE" pruefen
+    fi
+    touch "$STEMPEL"
+    echo "Lauf erfolgreich."
+}
+
+main "$@"

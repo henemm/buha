@@ -1,0 +1,50 @@
+# Abnahme-Instanz von BuHa (Issue #62): zweiter Dienst aus demselben Klon, nur lesend, für Claudes Sichtprüfung.
+# Vorlage: betrieb/buha.service. Einrichten und Rückbau: docs/betrieb.md, Abschnitt „Abnahme-Instanz“.
+# Vorlage: Benutzer und Pfade (/home/buha/…) an den eigenen Server anpassen.
+# Keine EnvironmentFile und kein SMTP-Kennwort: der Anmeldecode landet in der Mail-Datei, es geht keine Mail hinaus.
+[Unit]
+Description=BuHa Abnahme - nur lesende Instanz für die Sichtprüfung (lauscht nur lokal auf 127.0.0.1:8438, Zugang per SSH-Tunnel)
+After=network-online.target
+Wants=network-online.target
+# Höchstens 5 Starts in 10 Minuten; fehlt etwa /home/buha/.local/share/buha-abnahme (BindPaths ohne "-"), bleibt er danach aus.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=buha
+Group=buha
+WorkingDirectory=/home/buha/henemm-buchfuhrung
+# Jeder ändernde Weg (archivieren, weglassen, zurückholen) antwortet 403 {"fehler": "nur-lesen"}.
+Environment=BUHA_NUR_LESEN=1
+Environment=BUHA_MAIL_DATEI=/home/buha/.local/share/buha-abnahme/mail.jsonl
+Environment=BUHA_DATEN=/home/buha/.local/share/buha-abnahme
+Environment=BUHA_BASIS=http://127.0.0.1:8438
+# Erfundene Adresse: der Code geht nur in die Mail-Datei, nie an ein echtes Postfach.
+Environment=BUHA_ADRESSE=abnahme@example.com
+Environment=BUHA_KONFIG=/home/buha/henemm-buchfuhrung/config.toml
+# Schlüssel des Dienst-Accounts für das GCS-Archiv (nur lesend genutzt), wie in buha.service.
+Environment=GOOGLE_APPLICATION_CREDENTIALS=/home/buha/henemm-buchfuhrung/belege-job.key.json
+ExecStart=/home/buha/henemm-buchfuhrung/.venv/bin/belege dienst --port 8438
+Restart=on-failure
+RestartSec=5
+
+# Härtung: das Home ist leer (tmpfs); der ganze Klon (auch daten/ und token.json) ist nur lesbar,
+# schreibbar ist allein /home/buha/.local/share/buha-abnahme (Anmeldungen und Mail-Datei).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/buha/henemm-buchfuhrung
+BindPaths=/home/buha/.local/share/buha-abnahme
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target
