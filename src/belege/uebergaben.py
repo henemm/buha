@@ -31,7 +31,7 @@ TABELLEN = (
     "pruefsumme TEXT NOT NULL, programm TEXT NOT NULL, UNIQUE (quartal, lauf))",
     "CREATE TABLE IF NOT EXISTS uebergabe_beleg (sha256 TEXT PRIMARY KEY, uebergabe INTEGER NOT NULL REFERENCES "
     "uebergabe(nr), personenkonto INTEGER, gegenkonto INTEGER, schluessel TEXT, betrag INTEGER, datum TEXT, "
-    "rechnungsnummer TEXT, teile TEXT NOT NULL DEFAULT '[]')",
+    "rechnungsnummer TEXT, teile TEXT NOT NULL DEFAULT '[]', privat INTEGER NOT NULL DEFAULT 0)",
     "CREATE TABLE IF NOT EXISTS uebergabe_zahlung (finom_id TEXT PRIMARY KEY, uebergabe INTEGER NOT NULL REFERENCES "
     "uebergabe(nr), datum TEXT, betrag INTEGER, gegenpartei TEXT, zweck TEXT, grund TEXT)",
 ) + tuple(f"CREATE TRIGGER IF NOT EXISTS {t}_kein_{w.lower()} BEFORE {w} ON {t} FOR EACH ROW {SPERRE}"
@@ -40,7 +40,7 @@ TABELLEN = (
     f"WHERE {bedingung}) {SPERRE}" for t, bedingung in (  # INSERT OR REPLACE löst den DELETE-Trigger nicht aus
         ("uebergabe", "nr = NEW.nr OR (quartal = NEW.quartal AND lauf = NEW.lauf)"),
         ("uebergabe_beleg", "sha256 = NEW.sha256"), ("uebergabe_zahlung", "finom_id = NEW.finom_id")))
-BELEG = ("personenkonto", "gegenkonto", "schluessel", "betrag", "datum", "rechnungsnummer")
+BELEG = ("personenkonto", "gegenkonto", "schluessel", "betrag", "datum", "rechnungsnummer", "privat")
 ZAHLUNG = ("datum", "betrag", "gegenpartei", "zweck", "grund")
 
 
@@ -80,17 +80,18 @@ def _verbinde(pfad: Path | None) -> sqlite3.Connection:
         db.execute("PRAGMA journal_mode=WAL")
     for tabelle in TABELLEN:
         db.execute(tabelle)
-    _spalte_teile(db)
+    _spalte_nachruesten(db, "teile", "TEXT NOT NULL DEFAULT '[]'")
+    _spalte_nachruesten(db, "privat", "INTEGER NOT NULL DEFAULT 0")  # #7
     return db
 
 
-def _spalte_teile(db: sqlite3.Connection) -> None:
-    """#123: Spalte `teile` in einem Speicher aus altem Stand nachrüsten (alte Zeilen: '[]'); hat ein gleichzeitiger Start
-    sie schon angelegt, ist nichts zu tun."""
-    if "teile" in {z[1] for z in db.execute("PRAGMA table_info(uebergabe_beleg)")}:
+def _spalte_nachruesten(db: sqlite3.Connection, name: str, art: str) -> None:
+    """#123, #7: Spalte `teile` bzw. `privat` in einem Speicher aus altem Stand nachrüsten (alte Zeilen: Vorgabewert); hat
+    ein gleichzeitiger Start sie schon angelegt, ist nichts zu tun."""
+    if name in {z[1] for z in db.execute("PRAGMA table_info(uebergabe_beleg)")}:
         return
     try:
-        db.execute("ALTER TABLE uebergabe_beleg ADD COLUMN teile TEXT NOT NULL DEFAULT '[]'")
+        db.execute(f"ALTER TABLE uebergabe_beleg ADD COLUMN {name} {art}")
     except sqlite3.OperationalError as fehler:
         if "duplicate column" not in str(fehler):
             raise
@@ -120,7 +121,8 @@ def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict]) -> list
         if h is None:
             aus.append((f, f"offen ({offen[f['sha256']]['grund']})" if f["sha256"] in offen
                         else "nicht mehr in diesem Quartal"))
-        elif any(h[s] != f[s] for s in BELEG[:5]) or (f["teile"] and _paare(f) != _paare(h)):
+        elif any(h[s] != f[s] for s in BELEG[:5]) or bool(h["privat"]) != bool(f.get("privat")) or \
+                (f["teile"] and _paare(f) != _paare(h)):  # #7: alter Speicher ohne Spalte privat: gilt als 0
             aus.append((f, h))
     return aus
 
@@ -142,8 +144,8 @@ def _halte_fest(db, erg: Uebergabe, daten: Path, jetzt: datetime, belege: list[d
                     "VALUES (?, ?, ?, ?, ?, ?, ?)", (erg.quartal, erg.lauf, erg.art, jetzt.isoformat(timespec="seconds"),
                                                      erg.ordner.relative_to(daten).as_posix(), summe, PROGRAMM)).lastrowid
     db.executemany(f"INSERT INTO uebergabe_beleg (sha256, uebergabe, {', '.join(BELEG)}, teile) "
-                   f"VALUES (?, ?{', ?' * len(BELEG)}, ?)", [(b["sha256"], nr, *(b[s] for s in BELEG), json.dumps(
-                       [[t["schluessel"], t["betrag"]] for t in b.get("teile") or []])) for b in belege])
+                   f"VALUES (?, ?{', ?' * len(BELEG)}, ?)", [(b["sha256"], nr, *(b.get(s, 0) if s == "privat" else b[s] for s in BELEG),
+                     json.dumps([[t["schluessel"], t["betrag"]] for t in b.get("teile") or []])) for b in belege])
     db.executemany(f"INSERT INTO uebergabe_zahlung (finom_id, uebergabe, {', '.join(ZAHLUNG)}) "
                    f"VALUES (?, ?{', ?' * len(ZAHLUNG)})", [(z["finom_id"], nr, *(z[s] for s in ZAHLUNG)) for z in zahlungen])
 
@@ -168,7 +170,8 @@ def uebergib(k, quartal: str, jetzt: datetime, probe: Path | None = None) -> Ueb
             raise FileExistsError(f"Ordner {ordner} gibt es schon; nichts überschrieben, nichts festgehalten")
         begleit = paket.Begleit(lauf=lauf, frueher=frueher, offen=len(offen), probe=bool(probe),
                                 geaendert=_geaendert(db, name, gebucht, offen))
-        posten = paket.posten_aus_buchungen(neu_b, archiv_mod.oeffne(k))
+        posten = paket.posten_aus_buchungen(neu_b, archiv_mod.oeffne(k),
+                                           k.datev.verrechnungskonto or paket.PLATZHALTER_VERRECHNUNG)
         if not probe:
             ordner.parent.mkdir(mode=0o700, exist_ok=True)
         ordner.mkdir(mode=0o700, parents=True)  # FileExistsError, wenn ihn inzwischen jemand anders angelegt hat

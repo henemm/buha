@@ -576,6 +576,36 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
         return _json({"fehler": "datenbank"}, 503)
 
 
+async def buchung_privat(anfrage: web.Request) -> web.Response:
+    """#7: POST /api/buchungen/{sha256}/privat mit {"privat": true|false}: Beleg als „privat bezahlt“ markieren oder
+    zurücknehmen (`buchungen.setze_privat`); 200 {"privat": …, "geaendert": …}. Unbekannt 404, kein Wahrheitswert 400,
+    Beleg nicht von einem Lieferanten 409."""
+    k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
+    if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
+        raise web.HTTPNotFound()
+    if anfrage.app[ANMELDUNG].e.nur_lesen:
+        return _json({"fehler": "nur-lesen"}, 403)
+    try:
+        d = await anfrage.json()
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or not isinstance(d.get("privat"), bool):
+        return _json({"fehler": "werte"}, 400)
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    try:
+        geaendert = await asyncio.to_thread(buchungen.Speicher(_buchungen_db(k)).setze_privat, sha, d["privat"], jetzt)
+    except KeyError:
+        raise web.HTTPNotFound()
+    except ValueError:
+        return _json({"fehler": "kein-lieferant"}, 409)
+    except sqlite3.OperationalError as ex:
+        belegt = "locked" in str(ex) or "busy" in str(ex)
+        return _json({"fehler": "lauf" if belegt else "datenbank"}, 409 if belegt else 503)
+    except (sqlite3.Error, OSError):
+        return _json({"fehler": "datenbank"}, 503)
+    return _json({"privat": d["privat"], "geaendert": geaendert})
+
+
 async def _zahlung_kennung(anfrage: web.Request) -> str:
     """Kennung aus dem Pfad (Buchstaben, Ziffern, - und _, 1 bis 100 Zeichen); Abnahme-Instanz: 403, nichts geschrieben."""
     f = anfrage.match_info["finom_id"]
@@ -1038,6 +1068,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/zahlungen/{finom_id}/zurueck", zahlung_zurueck)
     app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
+    app.router.add_post("/api/buchungen/{sha256}/privat", buchung_privat)
     app.router.add_get("/sw.js", app_helfer)
     app.router.add_get("/api/belege", belege)
     app.router.add_get("/api/belege/{sha256}/datei", beleg_datei)

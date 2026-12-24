@@ -29,7 +29,9 @@ TABELLEN = (
     "zeitpunkt TEXT NOT NULL, sha256 TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS konto_name (nummer INTEGER NOT NULL, name TEXT NOT NULL, art TEXT NOT NULL, "
     "PRIMARY KEY (nummer, art))",
-    "CREATE TABLE IF NOT EXISTS beleg_text (sha256 TEXT PRIMARY KEY, text TEXT NOT NULL, programm TEXT NOT NULL)")
+    "CREATE TABLE IF NOT EXISTS beleg_text (sha256 TEXT PRIMARY KEY, text TEXT NOT NULL, programm TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS bezahlung (sha256 TEXT NOT NULL, privat INTEGER NOT NULL CHECK (privat IN (0, 1)), "
+    "zeitpunkt TEXT NOT NULL)")  # #7: „privat bezahlt“ am Beleg, nur ergänzend, die jüngste Zeile gilt
 SATZ_JE_SCHLUESSEL = {k: s for s, k in SCHLUESSEL_SATZ.items()}  # #3: "402" -> 7 %
 KREDITOREN, DEBITOREN = range(70000, 100000), range(10000, 20000)  # #23: Personenkonten im Quartalspaket
 FELDER = ("sha256", "konto", "gegenkonto", "schluessel", "saetze", "stufe", "stufe_grund", "gruende", "betrag", "datum",
@@ -111,6 +113,13 @@ def _spalte_teile(db: sqlite3.Connection, tabelle: str = "vorschlag") -> None:
     except sqlite3.OperationalError as fehler:
         if "duplicate column" not in str(fehler):
             raise
+
+
+def _privat_stand(db: sqlite3.Connection) -> dict[str, int]:
+    """#7: je Beleg die jüngste Markierung „privat bezahlt“; ohne Tabelle (alter Stand) leer."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'bezahlung'").fetchone():
+        return {}
+    return {z[0]: z[1] for z in db.execute("SELECT sha256, privat FROM bezahlung ORDER BY rowid")}
 
 
 ABWEICHUNG_CENT = 10  # #3: so weit darf die Steuer laut Beleg von der berechneten abweichen
@@ -251,6 +260,7 @@ class Speicher:
                 f"SELECT v.*, e.sha256 AS e_sha, e.konto AS e_konto, e.gegenkonto AS e_gegenkonto, e.schluessel AS "
                 f"e_schluessel, {e_teile} AS e_teile FROM vorschlag v LEFT JOIN entscheidung e ON e.sha256 = v.sha256 WHERE v.datum IS NULL "
                 "OR v.datum BETWEEN ? AND ? ORDER BY v.datum, v.sha256", (von.isoformat(), bis.isoformat())).fetchall()
+            privat = _privat_stand(db)
         finally:
             db.close()
         gebucht, offen = [], []
@@ -273,6 +283,7 @@ class Speicher:
                 else:
                     _in_euro(w, euro[z["sha256"]])
             w["gutschrift"] = arten.get(z["sha256"]) == "gutschrift"
+            w["privat"] = int(privat.get(z["sha256"], 0) and w["personenkonto"] in KREDITOREN)  # #7: nur Eingangsbelege
             grund = _offen_grund(z, w, arten.get(z["sha256"]))
             if grund:
                 offen.append({**w, "grund": grund})
@@ -291,6 +302,29 @@ class Speicher:
                  for art in ("lieferant", "gegenkonto")}
         return {"lieferanten": liste["lieferant"], "konten": liste["gegenkonto"],
                 "steuer": [{"schluessel": s, "text": t} for s, t in STEUER.items()]}
+
+    def setze_privat(self, sha256: str, privat: bool, jetzt: str) -> bool:
+        """#7: Beleg als „privat bezahlt“ markieren oder die Markierung zurücknehmen; ergänzt nur (die jüngste Zeile gilt).
+        True, wenn sich der Stand ändert, False bei gleichem Stand (nichts geschrieben). KeyError: unbekannter Beleg;
+        ValueError: Beleg nicht von einem Lieferanten (nur Eingangsbelege)."""
+        db = self._verbinde()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            v = db.execute("SELECT v.konto AS konto, e.konto AS e_konto FROM vorschlag v LEFT JOIN entscheidung e "
+                           "ON e.sha256 = v.sha256 WHERE v.sha256 = ?", (sha256,)).fetchone()
+            if v is None:
+                raise KeyError(sha256)
+            if (v["e_konto"] if v["e_konto"] is not None else v["konto"]) not in KREDITOREN:
+                raise ValueError("Nur Belege von Lieferanten können privat bezahlt sein")
+            if _privat_stand(db).get(sha256, 0) == int(privat):
+                return False
+            db.execute("INSERT INTO bezahlung (sha256, privat, zeitpunkt) VALUES (?, ?, ?)", (sha256, int(privat), jetzt))
+            db.execute("COMMIT")
+            return True
+        finally:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            db.close()
 
     def entscheide(self, sha256: str, lieferant: int, konto: int, steuer: str | None, jetzt: str,
                    teile: list[dict] | None = None) -> bool:
