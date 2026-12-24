@@ -1,0 +1,413 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 404 items / 374 deselected / 30 selected
+
+tests/test_oberflaeche.py FFFFFFFFFFFFFFFFFFFFFFFFFF....                 [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#pruefen").locator("#kontoZeile") with timeout 5000ms
+      - waiting for locator("#pruefen").locator("#kontoZeile")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 1":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - button "‹ Aufgaben"
+      - heading "Buchungen zum Prüfen" [level=2]
+      - button "Vorige Buchung" [disabled]
+      - text: 1 von 1
+      - button "Nächste Buchung" [disabled]
+      - text: baumarkt-119.pdf
+      - button "Verkleinern"
+      - text: 100 %
+      - button "Vergrößern"
+      - button "Ganze Breite"
+      - link "In neuem Fenster öffnen":
+        - /url: /api/belege/3233b647879a453f0684f25d186196c4e0de44f88b7f9ac541e41dbb475c4f26/datei
+      - iframe
+      - paragraph: Buchung zum Prüfen
+      - heading "119,00 €" [level=2]
+      - paragraph: Beispiel Baumarkt KG · 10.12.2026
+      - text: Wie sicher
+      - emphasis:
+        - img "Unsicher"
+        - text: Unsicher
+      - paragraph: Zwei Firmennamen im Beleg
+      - list
+      - heading "Vorschlag des Programms" [level=3]
+      - text: Lieferant
+      - combobox "Lieferant":
+        - option
+        - option "Beispiel Hosting GmbH"
+        - option "Beispiel Mobilfunk AG"
+        - option "Beispiel Baumarkt KG" [selected]
+        - option "Beispiel Feinkost GmbH"
+      - text: Konto
+      - combobox "Konto":
+        - option
+        - option "Bewirtung"
+        - option "Telefon und Internet"
+        - option "Bürobedarf" [selected]
+        - option "Software und Lizenzen"
+      - text: Steuer
+      - combobox "Steuer":
+        - option
+        - option "19 % Vorsteuer" [selected]
+        - option "7 % Vorsteuer"
+        - option "Ausland (Steuer schuldet der Empfänger)"
+        - option "ohne Steuer"
+      - button "Stimmt so"
+      - paragraph: "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von Beispiel Baumarkt KG."
+/Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8/tests/test_oberflaeche.py:3977: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#pruefen").locator("#kontoZeile") with timeout 5000ms
+      - waiting for locator("#pruefen").locator("#kontoZeile")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 1":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - button "‹ Aufgaben"
+      - heading "Buchungen zum Prüfen" [level=2]
+      - button "Vorige Buchung" [disabled]
+      - text: 1 von 1
+      - button "Nächste Buchung" [disabled]
+      - text: baumarkt-119.pdf
+      - button "Verkleinern"
+      - text: 100 %
+      - button "Vergrößern"
+      - button "Ganze Breite"
+      - link "In neuem Fenster öffnen":
+        - /url: /api/belege/3233b647879a453f0684f25d186196c4e0de44f88b7f9ac541e41dbb475c4f26/datei
+      - iframe
+      - paragraph: Buchung zum Prüfen
+      - heading "119,00 €" [level=2]
+      - paragraph: Beispiel Baumarkt KG · 10.12.2026
+      - text: Wie sicher
+      - emphasis:
+        - img "Unsicher"
+        - text: Unsicher
+      - paragraph: Zwei Firmennamen im Beleg
+      - list
+      - heading "Vorschlag des Programms" [level=3]
+      - text: Lieferant
+      - combobox "Lieferant":
+        - option
+        - option "Beispiel Hosting GmbH"
+        - option "Beispiel Mobilfunk AG"
+        - option "Beispiel Baumarkt KG" [selected]
+        - option "Beispiel Feinkost GmbH"
+      - text: Konto
+      - combobox "Konto":
+        - option
+        - option "Bewirtung"
+        - option "Telefon und Internet"
+        - option "Bürobedarf" [selected]
+        - option "Software und Lizenzen"
+      - text: Steuer
+      - combobox "Steuer":
+        - option
+        - option "19 % Vorsteuer" [selected]
+        - option "7 % Vorsteuer"
+        - option "Ausland (Steuer schuldet der Empfänger)"
+        - option "ohne Steuer"
+      - button "Stimmt so"
+      - paragraph: "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von Beispiel Baumarkt KG."
+/Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8/tests/test_oberflaeche.py:3977: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#kontoZeile") with timeout 5000ms
+      - waiting for locator("#kontoZeile")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 2":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - button "‹ Aufgaben"
+      - heading "Buchungen zum Prüfen" [level=2]
+      - button "Vorige Buchung"
+      - text: 2 von 2
+      - button "Nächste Buchung" [disabled]
+      - text: ohne-betrag.pdf
+      - button "Verkleinern"
+      - text: 100 %
+      - button "Vergrößern"
+      - button "Ganze Breite"
+      - link "In neuem Fenster öffnen":
+        - /url: /api/belege/473d222cbb7483d878bd112c223e7f98178e51f63c5b5d301fe434641f0519a2/datei
+      - iframe
+      - paragraph: Buchung zum Prüfen
+      - heading [level=2]
+      - paragraph: Beispiel Baumarkt KG · 05.12.2026
+      - text: Wie sicher
+      - emphasis:
+        - img "Unsicher"
+        - text: Unsicher
+      - paragraph: Zwei Firmennamen im Beleg
+      - list
+      - heading "Vorschlag des Programms" [level=3]
+      - text: Lieferant
+      - combobox "Lieferant":
+        - option
+        - option "Beispiel Hosting GmbH"
+        - option "Beispiel Mobilfunk AG"
+        - option "Beispiel Baumarkt KG" [selected]
+        - option "Beispiel Feinkost GmbH"
+      - text: Konto
+      - combobox "Konto":
+        - option
+        - option "Bewirtung"
+        - option "Telefon und Internet"
+        - option "Bürobedarf" [selected]
+        - option "Software und Lizenzen"
+      - text: Steuer
+      - combobox "Steuer":
+        - option
+        - option "19 % Vorsteuer" [selected]
+        - option "7 % Vorsteuer"
+        - option "Ausland (Steuer schuldet der Empfänger)"
+        - option "ohne Steuer"
+      - button "Stimmt so"
+      - paragraph: "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von Beispiel Baumarkt KG."
+/Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8/tests/test_oberflaeche.py:4004: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#kontoZeile") with timeout 5000ms
+      - waiting for locator("#kontoZeile")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 2":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - button "‹ Aufgaben"
+      - heading "Buchungen zum Prüfen" [level=2]
+      - button "Vorige Buchung"
+      - text: 2 von 2
+      - button "Nächste Buchung" [disabled]
+      - text: ohne-betrag.pdf
+      - button "Verkleinern"
+      - text: 100 %
+      - button "Vergrößern"
+      - button "Ganze Breite"
+      - link "In neuem Fenster öffnen":
+        - /url: /api/belege/473d222cbb7483d878bd112c223e7f98178e51f63c5b5d301fe434641f0519a2/datei
+      - iframe
+      - paragraph: Buchung zum Prüfen
+      - heading [level=2]
+      - paragraph: Beispiel Baumarkt KG · 05.12.2026
+      - text: Wie sicher
+      - emphasis:
+        - img "Unsicher"
+        - text: Unsicher
+      - paragraph: Zwei Firmennamen im Beleg
+      - list
+      - heading "Vorschlag des Programms" [level=3]
+      - text: Lieferant
+      - combobox "Lieferant":
+        - option
+        - option "Beispiel Hosting GmbH"
+        - option "Beispiel Mobilfunk AG"
+        - option "Beispiel Baumarkt KG" [selected]
+        - option "Beispiel Feinkost GmbH"
+      - text: Konto
+      - combobox "Konto":
+        - option
+        - option "Bewirtung"
+        - option "Telefon und Internet"
+        - option "Bürobedarf" [selected]
+        - option "Software und Lizenzen"
+      - text: Steuer
+      - combobox "Steuer":
+        - option
+        - option "19 % Vorsteuer" [selected]
+        - option "7 % Vorsteuer"
+        - option "Ausland (Steuer schuldet der Empfänger)"
+        - option "ohne Steuer"
+      - button "Stimmt so"
+      - paragraph: "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von Beispiel Baumarkt KG."
+/Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8/tests/test_oberflaeche.py:4004: AssertionError: Locator expected to be visible
+E   AssertionError: assert {'pruefen.kon...n': None, ...} == {'pruefen.kon...ählen –', ...}
+      
+      Differing items:
+      {'pruefen.konten.titel': None} != {'pruefen.konten.titel': 'Konto aufteilen'}
+      {'pruefen.konten.aufheben': None} != {'pruefen.konten.aufheben': 'Aufteilung aufheben'}
+      {'pruefen.konten.steuer': None} != {'pruefen.konten.steuer': 'Steuer: {steuer}, wie beim Beleg'}
+      {'pruefen.konten.meldung.konto': None} != {'pruefen.konten.meldung.konto': 'Bitte für jede Zeile ein Konto wählen.'}
+      {'pruefen.konten.hinweis': None} != {'pruefen.konten.hinweis': '„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Konto entsteht eine eigene Buchungszeile.'}...
+      
+      ...Full output truncated, use '-vv' to show
+/Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8/tests/test_oberflaeche.py:4016: AssertionError: assert {'pruefen.kon...n': None, ...} == {'pruefen.kon...ählen –', ...}
+E   AssertionError: assert {'pruefen.kon...n': None, ...} == {'pruefen.kon...ählen –', ...}
+      
+      Differing items:
+      {'pruefen.konten.titel': None} != {'pruefen.konten.titel': 'Konto aufteilen'}
+      {'pruefen.konten.aufheben': None} != {'pruefen.konten.aufheben': 'Aufteilung aufheben'}
+      {'pruefen.konten.steuer': None} != {'pruefen.konten.steuer': 'Steuer: {steuer}, wie beim Beleg'}
+      {'pruefen.konten.meldung.konto': None} != {'pruefen.konten.meldung.konto': 'Bitte für jede Zeile ein Konto wählen.'}
+      {'pruefen.konten.hinweis': None} != {'pruefen.konten.hinweis': '„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Konto entsteht eine eigene Buchungszeile.'}...
+      
+      ...Full output truncated, use '-vv' to show
+/Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8/tests/test_oberflaeche.py:4016: AssertionError: assert {'pruefen.kon...n': None, ...} == {'pruefen.kon...ählen –', ...}
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#kontenLink")
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_8_ac1_link_unter_dem_konto_bei_einem_satz_mit_betrag[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac1_link_unter_dem_konto_bei_einem_satz_mit_betrag[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac1_kein_link_bei_mehreren_saetzen_oder_ohne_betrag[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac1_kein_link_bei_mehreren_saetzen_oder_ohne_betrag[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac1_texte_aus_texte_de[chromium] - A...
+FAILED tests/test_oberflaeche.py::test_8_ac1_texte_aus_texte_de[webkit] - Ass...
+FAILED tests/test_oberflaeche.py::test_8_ac2_kasten_mit_gesamtbetrag_zwei_zeilen_und_steuer_des_belegs[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac2_kasten_mit_gesamtbetrag_zwei_zeilen_und_steuer_des_belegs[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac2_steuer_hinweis_nennt_den_satz_des_belegs_und_weiteres_konto[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac2_steuer_hinweis_nennt_den_satz_des_belegs_und_weiteres_konto[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac2_schmal_und_breit_ohne_seitliches_rollen[chromium-390]
+FAILED tests/test_oberflaeche.py::test_8_ac2_schmal_und_breit_ohne_seitliches_rollen[chromium-breit]
+FAILED tests/test_oberflaeche.py::test_8_ac2_schmal_und_breit_ohne_seitliches_rollen[webkit-390]
+FAILED tests/test_oberflaeche.py::test_8_ac2_schmal_und_breit_ohne_seitliches_rollen[webkit-breit]
+FAILED tests/test_oberflaeche.py::test_8_ac3_zusammen_und_restbetrag_live_stimmt_so_erst_bei_null[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac3_zusammen_und_restbetrag_live_stimmt_so_erst_bei_null[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac3_gruende_stehen_als_meldung_im_kasten[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac3_gruende_stehen_als_meldung_im_kasten[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac4_stimmt_so_schickt_teile_in_cent_keine_regel_und_zeigt_den_naechsten[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac4_stimmt_so_schickt_teile_in_cent_keine_regel_und_zeigt_den_naechsten[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac4_konto_und_steuer_kommen_vom_vorschlag_des_belegs[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac4_konto_und_steuer_kommen_vom_vorschlag_des_belegs[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac5_aufteilung_aufheben_zeigt_die_ansicht_wie_vorher[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac5_aufteilung_aufheben_zeigt_die_ansicht_wie_vorher[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac5_wechsel_zu_einem_anderen_beleg_nimmt_keine_halbe_aufteilung_mit[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac5_wechsel_zu_einem_anderen_beleg_nimmt_keine_halbe_aufteilung_mit[webkit]
+=========== 26 failed, 4 passed, 374 deselected in 642.72s (0:10:42) ===========
