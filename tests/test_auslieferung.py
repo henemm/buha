@@ -70,12 +70,16 @@ GH = r'''
 echo "gh $*" >> "$PROTOKOLL/gh.log"
 [ "$GH_ZUSTAND" = fehler ] && { echo "error connecting to api.github.com" >&2; exit 1; }
 [ "$1 $2" = "run list" ] || exit 1
-case "$GH_ZUSTAND" in
+zustand="$GH_ZUSTAND"; commit=""
+args=("$@")
+for i in "${!args[@]}"; do [ "${args[$i]}" = "--commit" ] && commit="${args[$((i+1))]}"; done
+for p in ${GH_ZUSTAENDE//,/ }; do [ "${p%%=*}" = "$commit" ] && zustand="${p#*=}"; done
+case "$zustand" in
   success) json='[{"status":"completed","conclusion":"success"}]' ;;
   failure) json='[{"status":"completed","conclusion":"failure"}]' ;;
   in_progress) json='[{"status":"in_progress","conclusion":""}]' ;;
   leer) json='[]' ;;
-  *) json="[{\"status\":\"completed\",\"conclusion\":\"$GH_ZUSTAND\"}]" ;;
+  *) json="[{\"status\":\"completed\",\"conclusion\":\"$zustand\"}]" ;;
 esac
 jqausdruck=""
 while [ $# -gt 0 ]; do
@@ -197,7 +201,7 @@ class Umgebung:
             "AUSLIEFERUNG_MELDEN": str(self.melden),
             "AUSLIEFERUNG_WARTEZEIT": "0",
             "PROTOKOLL": str(self.protokoll),
-            "GH_ZUSTAND": "success", "STUNDE": "12", "SPERRE_BELEGT": "0",
+            "GH_ZUSTAND": "success", "GH_ZUSTAENDE": "", "STUNDE": "12", "SPERRE_BELEGT": "0",
             "PIP_SCHEITERT_BEI": "", "PIP_LOCK": "", "BELEGE_SCHEITERT_BEI": "", "SUDO_SCHEITERT_BEI": "",
             "CURL_KRANK_BEI": "",
             **steuerung,
@@ -618,3 +622,82 @@ def test_f005_stand_ordner_nicht_schreibbar_spielt_nichts_ein(u):
             assert not u.stempel.exists()
     finally:
         stand.chmod(0o755)
+
+
+# --- Dichte Änderungen: auf den neuesten grünen Vorgänger zurückfallen (#10) ---------------------
+
+
+def _zustaende(**je_commit: str) -> str:
+    return ",".join(f"{sha}={z}" for sha, z in je_commit.items())
+
+
+def test_f10_laufende_tests_spielen_gruenen_vorgaenger_ein(u):
+    """GIVEN zwei neue Commits, die Tests des neuesten laufen noch, die des Vorgängers sind grün
+    WHEN das Skript läuft
+    THEN steht der Klon auf dem Vorgänger, beide Dienste wurden damit neu gestartet, ausgeliefert
+    nennt ihn, Stempel ja, keine Warnung; ein weiterer Lauf mit grünem neuesten Stand spielt diesen ein."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    z = _zustaende(**{neu: "in_progress"})
+    erg = u.starte(GH_ZUSTAENDE=z)
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == mitte and _inhalt(u.ausgeliefert) == mitte
+    assert u.neustarts() and u.neustarts()[-1].endswith("@" + mitte)
+    assert u.stempel.exists() and u.meldungen() == []
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == neu and _inhalt(u.ausgeliefert) == neu
+    assert len(u.neustarts()) == 2
+
+
+def test_f10_neuester_gruener_unter_mehreren_vorgaengern(u):
+    """GIVEN drei neue Commits: der neueste läuft noch, der mittlere ist rot, der erste grün
+    WHEN das Skript läuft
+    THEN wird der erste (neueste grüne) eingespielt."""
+    erster = u.neuer_stand("Erfundener Stand 2")
+    mitte = u.neuer_stand("Erfundener Stand 3")
+    neu = u.neuer_stand("Erfundener Stand 4")
+    z = _zustaende(**{neu: "in_progress", mitte: "failure"})
+    erg = u.starte(GH_ZUSTAENDE=z)
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == erster and _inhalt(u.ausgeliefert) == erster
+    assert u.stempel.exists()
+
+
+def test_f10_kein_gruener_vorgaenger_wartet(u):
+    """GIVEN zwei neue Commits, beide Tests laufen noch
+    WHEN das Skript läuft
+    THEN bleibt der Klon alt, kein Neustart, keine Warnung, Stempel ja (Warten)."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress", mitte: "in_progress"}))
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == u.alt and u.neustarts() == [] and u.meldungen() == []
+    assert u.stempel.exists()
+
+
+def test_f10_nur_ein_neuer_commit_kein_vorgaenger(u):
+    """GIVEN ein einziger neuer Commit, dessen Tests laufen noch
+    WHEN das Skript läuft
+    THEN wird nichts eingespielt (der ausgelieferte Stand ist kein neuer Vorgänger)."""
+    neu = u.neuer_stand()
+    u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert u.kopf() == u.alt and u.neustarts() == [] and u.stempel.exists()
+
+
+def test_f10_vorgaenger_scheitert_wird_zurueckgenommen(u):
+    """GIVEN der grüne Vorgänger scheitert beim Neustart
+    WHEN das Skript läuft
+    THEN steht der Klon wieder auf dem alten Stand, der Vorgänger ist als gescheitert vermerkt,
+    genau eine Warnung, Exit 1, kein Stempel."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}), SUDO_SCHEITERT_BEI=mitte)
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == u.alt and _inhalt(u.ausgeliefert) == u.alt
+    assert _inhalt(u.gescheitert) == mitte
+    assert len(u.meldungen()) == 1 and mitte[:7] in u.meldungen()[0][-1]
+    assert not u.stempel.exists()
+    # gescheiterter Vorgänger wird nicht erneut versucht
+    u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert u.kopf() == u.alt and len(u.meldungen()) == 1
