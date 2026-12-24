@@ -11,10 +11,10 @@ import json
 import os
 import sqlite3
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-from .kontierung import MEHRERE
+from .kontierung import MEHRERE, SCHLUESSEL_SATZ
 from .texte_de import GRUENDE, STEUER, steuer_text
 from .zuordnung import PROGRAMM, WARTEN, _aus_json
 
@@ -24,12 +24,13 @@ TABELLEN = (
     "rechnungsnummer TEXT, dateiname TEXT NOT NULL, format TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL, "
     "teile TEXT NOT NULL DEFAULT '[]')",
     "CREATE TABLE IF NOT EXISTS entscheidung (sha256 TEXT PRIMARY KEY, art TEXT NOT NULL, konto INTEGER NOT NULL, "
-    "gegenkonto INTEGER NOT NULL, schluessel TEXT, zeitpunkt TEXT NOT NULL)",
+    "gegenkonto INTEGER NOT NULL, schluessel TEXT, zeitpunkt TEXT NOT NULL, teile TEXT NOT NULL DEFAULT '[]')",
     "CREATE TABLE IF NOT EXISTS regel (konto INTEGER NOT NULL, gegenkonto INTEGER NOT NULL, schluessel TEXT, "
     "zeitpunkt TEXT NOT NULL, sha256 TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS konto_name (nummer INTEGER NOT NULL, name TEXT NOT NULL, art TEXT NOT NULL, "
     "PRIMARY KEY (nummer, art))",
     "CREATE TABLE IF NOT EXISTS beleg_text (sha256 TEXT PRIMARY KEY, text TEXT NOT NULL, programm TEXT NOT NULL)")
+SATZ_JE_SCHLUESSEL = {k: s for s, k in SCHLUESSEL_SATZ.items()}  # #3: "402" -> 7 %
 KREDITOREN, DEBITOREN = range(70000, 100000), range(10000, 20000)  # #23: Personenkonten im Quartalspaket
 FELDER = ("sha256", "konto", "gegenkonto", "schluessel", "saetze", "stufe", "stufe_grund", "gruende", "betrag", "datum",
           "rechnungsnummer", "dateiname", "format", "zeitpunkt", "programm", "teile")
@@ -66,6 +67,8 @@ def _in_euro(w: dict, euro: int) -> None:
         rest -= t["betrag"]
     if w.get("teile"):
         w["teile"][-1]["betrag"] = rest
+    for t in w.get("teile", []):
+        t.pop("steuer", None)  # #3: Steuer laut Beleg gilt für den Originalbetrag; DATEV rechnet selbst
     w["betrag"] = euro
 
 
@@ -98,16 +101,46 @@ def zeile(e, a, v, stufe: str, grund: str, jetzt: str) -> tuple:
             e.dateiname, e.format, jetzt, PROGRAMM, json.dumps(v.teile))
 
 
-def _spalte_teile(db: sqlite3.Connection) -> None:
-    """#98: Spalte `teile` in einer Datenbank aus altem Stand nachrüsten; hat ein gleichzeitiger Start sie schon angelegt,
-    ist nichts zu tun."""
-    if "teile" in {z[1] for z in db.execute("PRAGMA table_info(vorschlag)")}:
+def _spalte_teile(db: sqlite3.Connection, tabelle: str = "vorschlag") -> None:
+    """#98, #3: Spalte `teile` in einer Datenbank aus altem Stand nachrüsten (`vorschlag`, `entscheidung`); hat ein
+    gleichzeitiger Start sie schon angelegt, ist nichts zu tun."""
+    if "teile" in {z[1] for z in db.execute(f"PRAGMA table_info({tabelle})")}:
         return
     try:
-        db.execute("ALTER TABLE vorschlag ADD COLUMN teile TEXT NOT NULL DEFAULT '[]'")
+        db.execute(f"ALTER TABLE {tabelle} ADD COLUMN teile TEXT NOT NULL DEFAULT '[]'")
     except sqlite3.OperationalError as fehler:
         if "duplicate column" not in str(fehler):
             raise
+
+
+ABWEICHUNG_CENT = 10  # #3: so weit darf die Steuer laut Beleg von der berechneten abweichen
+
+
+def berechnete_steuer(betrag: int, satz: Decimal) -> int:
+    """#3: Steuer im Brutto `betrag` (Cent) bei `satz` Prozent, kaufmännisch auf den Cent gerundet."""
+    return int((Decimal(betrag) * satz / (100 + satz)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def _ganz_cent(wert) -> bool:
+    return isinstance(wert, int) and not isinstance(wert, bool)
+
+
+def _pruefe_teile(teile: list[dict], mehrere: bool, betrag: int | None) -> None:
+    """#3: ValueError, wenn die Teile nicht zum Beleg passen (Regeln: docs/specs/fast/steuer-aufteilen-speicher.md)."""
+    if not mehrere or betrag is None or not isinstance(teile, list) or not teile:
+        raise ValueError("Teile nur bei mehreren Steuersätzen mit bekanntem Betrag")
+    schluessel = [t.get("schluessel") if isinstance(t, dict) else None for t in teile]
+    if not all(isinstance(s, str) for s in schluessel) or len(set(schluessel)) != len(schluessel) or \
+            any(s not in SATZ_JE_SCHLUESSEL for s in schluessel):
+        raise ValueError("Schlüssel der Teile ungültig oder doppelt")
+    if not all(_ganz_cent(t.get("betrag")) and t["betrag"] > 0 and _ganz_cent(t.get("steuer")) for t in teile) or \
+            sum(t["betrag"] for t in teile) != betrag:
+        raise ValueError("Beträge der Teile ungültig oder Summe falsch")
+    for t in teile:
+        satz = SATZ_JE_SCHLUESSEL[t["schluessel"]]
+        soll = berechnete_steuer(t["betrag"], satz)
+        if t["steuer"] < 0 or (satz == 0 and t["steuer"] != 0) or abs(t["steuer"] - soll) > ABWEICHUNG_CENT:
+            raise ValueError("Steuer des Teils ungültig")
 
 
 class Speicher:
@@ -133,6 +166,7 @@ class Speicher:
         for tabelle in TABELLEN:
             db.execute(tabelle)
         _spalte_teile(db)
+        _spalte_teile(db, "entscheidung")
         return db
 
     def lese(self) -> tuple[dict[str, str], dict[int, tuple], dict[str, tuple], dict[int, str]]:
@@ -190,11 +224,17 @@ class Speicher:
             return None if z["schluessel"] is None else {"schluessel": z["schluessel"],
                                                          "text": steuer_text(z["schluessel"], saetze)}
 
+        def mehrere(z):  # #3: für das Aufteilen von Hand: Sätze und der Vorschlag der Teile
+            if z["schluessel"] != MEHRERE:
+                return {}
+            return {"saetze": json.loads(z["saetze"]),
+                    "teile": [{"schluessel": k, "betrag": b} for k, b in json.loads(z["teile"])]}
+
         return [{"sha256": z["sha256"], "lieferant": konto(z["konto"], "lieferant"),
                  "konto": konto(z["gegenkonto"], "gegenkonto"), "steuer": steuer(z), "stufe": z["stufe"],
                  "stufe_grund": z["stufe_grund"], "gruende": [GRUENDE.get(g, g) for g in json.loads(z["gruende"])],
                  "betrag": z["betrag"], "datum": z["datum"], "rechnungsnummer": z["rechnungsnummer"], "format": z["format"],
-                 "dateiname": z["dateiname"]} for z in zeilen]
+                 "dateiname": z["dateiname"], **mehrere(z)} for z in zeilen]
 
     def gebuchte(self, von: date, bis: date, arten: dict[str, str | None],
                  euro: dict[str, int | None] | None = None) -> tuple[list[dict], list[dict]]:
@@ -206,9 +246,10 @@ class Speicher:
         db.row_factory = sqlite3.Row
         try:
             namen = self._namen(db)
+            e_teile = "COALESCE(e.teile, '[]')" if "teile" in {s[1] for s in db.execute("PRAGMA table_info(entscheidung)")} else "'[]'"
             zeilen = db.execute(
-                "SELECT v.*, e.sha256 AS e_sha, e.konto AS e_konto, e.gegenkonto AS e_gegenkonto, e.schluessel AS "
-                "e_schluessel FROM vorschlag v LEFT JOIN entscheidung e ON e.sha256 = v.sha256 WHERE v.datum IS NULL "
+                f"SELECT v.*, e.sha256 AS e_sha, e.konto AS e_konto, e.gegenkonto AS e_gegenkonto, e.schluessel AS "
+                f"e_schluessel, {e_teile} AS e_teile FROM vorschlag v LEFT JOIN entscheidung e ON e.sha256 = v.sha256 WHERE v.datum IS NULL "
                 "OR v.datum BETWEEN ? AND ? ORDER BY v.datum, v.sha256", (von.isoformat(), bis.isoformat())).fetchall()
         finally:
             db.close()
@@ -220,7 +261,11 @@ class Speicher:
                  "rechnungsnummer": z["rechnungsnummer"], "dateiname": z["dateiname"]}
             w["name"] = namen.get((w["personenkonto"], "lieferant"), "")
             teile = json.loads(z["teile"]) if "teile" in z.keys() else []  # #98: alte Datenbank ohne Spalte: keine
-            if teile:
+            von_hand = json.loads(z["e_teile"])  # #3: Teile der Entscheidung gehen vor
+            if von_hand:
+                w["schluessel"] = z["schluessel"]
+                w["teile"] = [{"schluessel": k, "betrag": b, "steuer": s} for k, b, s in von_hand]
+            elif teile:
                 w["schluessel"], w["teile"] = z["schluessel"], [{"schluessel": k, "betrag": b} for k, b in teile]
             if z["sha256"] in euro:
                 if euro[z["sha256"]] is None:
@@ -247,14 +292,17 @@ class Speicher:
         return {"lieferanten": liste["lieferant"], "konten": liste["gegenkonto"],
                 "steuer": [{"schluessel": s, "text": t} for s, t in STEUER.items()]}
 
-    def entscheide(self, sha256: str, lieferant: int, konto: int, steuer: str | None, jetzt: str) -> bool:
+    def entscheide(self, sha256: str, lieferant: int, konto: int, steuer: str | None, jetzt: str,
+                   teile: list[dict] | None = None) -> bool:
         """Speichert die Entscheidung; True, wenn eine Regel entstand (Werte anders als der Vorschlag). KeyError: unbekannte
         Kennung; ValueError: schon entschieden oder Wert außerhalb von `auswahl()`; dann wird nichts gespeichert. Bei
-        Schlüssel „mehrere“ wird die Steuer nicht entschieden. Belegt der Lauf die Datenbank: `sqlite3.OperationalError`."""
+        Schlüssel „mehrere“ wird die Steuer nicht entschieden. #3: `teile` ([{schluessel, betrag, steuer}] in Cent) nur bei
+        „mehrere“ mit bekanntem Betrag, geprüft von `_pruefe_teile` (ValueError). Belegt der Lauf die Datenbank: `sqlite3.OperationalError`."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
-            v = db.execute("SELECT konto, gegenkonto, schluessel FROM vorschlag WHERE sha256 = ?", (sha256,)).fetchone()
+            v = db.execute("SELECT konto, gegenkonto, schluessel, betrag FROM vorschlag WHERE sha256 = ?",
+                           (sha256,)).fetchone()
             if v is None:
                 raise KeyError(sha256)
             if db.execute("SELECT 1 FROM entscheidung WHERE sha256 = ?", (sha256,)).fetchone():
@@ -265,10 +313,14 @@ class Speicher:
             if (lieferant, "lieferant") not in namen or (konto, "gegenkonto") not in namen or \
                     not (mehrere or steuer in STEUER):
                 raise ValueError("Wert außerhalb der Auswahl")
+            if teile is not None:
+                _pruefe_teile(teile, mehrere, v["betrag"])
             gleich = (lieferant, konto, steuer) == (v["konto"], v["gegenkonto"], None if mehrere else v["schluessel"])
-            db.execute("INSERT INTO entscheidung (sha256, art, konto, gegenkonto, schluessel, zeitpunkt) "
-                       "VALUES (?, ?, ?, ?, ?, ?)", (sha256, "bestaetigt" if gleich else "geaendert", lieferant, konto,
-                                                     steuer, jetzt))
+            db.execute("INSERT INTO entscheidung (sha256, art, konto, gegenkonto, schluessel, zeitpunkt, teile) "
+                       "VALUES (?, ?, ?, ?, ?, ?, ?)", (sha256, "bestaetigt" if gleich else "geaendert", lieferant,
+                                                        konto, steuer, jetzt,
+                                                        json.dumps([[x["schluessel"], x["betrag"], x["steuer"]]
+                                                                    for x in teile or []])))
             if not gleich:
                 db.execute("INSERT INTO regel (konto, gegenkonto, schluessel, zeitpunkt, sha256) VALUES (?, ?, ?, ?, ?)",
                            (lieferant, konto, steuer, jetzt, sha256))

@@ -547,3 +547,280 @@ def test_2_f2_lese_entscheidungen_nach_zeitpunkt_und_einfuegung(tmp_path):
         konto, gegenkonto, schluessel = vorschlag(tmp_path, sha)[:3]
         s.entscheide(sha, konto, gegenkonto, schluessel, zeit)
     assert list(s.lese()[2]) == [bravo, a2, a1]  # nach Zeitpunkt, bei Gleichstand in Reihenfolge des Einfügens
+
+
+# --- #3 Auslieferung 1: Steuer von Hand aufteilen, Speicher (AC-1 bis AC-4, AC-7, AC-8) ----------------------------------
+
+ZEIT_3 = "2026-12-21T08:00:00+00:00"
+GUTE_TEILE = [{"schluessel": "402", "betrag": 2140, "steuer": 140}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+
+
+def _mehrere_3(tmp_path, **kw):
+    """Ein offener Beleg „mehrere“ (7 % und 19 %, 39,25 €); der Speicher dazu."""
+    from conftest import buchungsdaten
+
+    werte = dict(schluessel="mehrere", saetze=["7", "19"], betrag=3925, teile=[], stufe="unsicher")
+    werte.update(kw)
+    return buchungsdaten(tmp_path / "buchungen.sqlite", [_v(1, **werte)], (), NAMEN)
+
+
+def _entscheidung_3(tmp_path):
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    try:
+        return db.execute("SELECT sha256, art, konto, gegenkonto, schluessel FROM entscheidung").fetchall(), \
+            db.execute("SELECT COUNT(*) FROM regel").fetchone()[0]
+    finally:
+        db.close()
+
+
+def _gebucht_3(s):
+    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung"})
+    return {z["sha256"]: z for z in gebucht}, {z["sha256"]: z for z in offen}
+
+
+def test_3_ac1_entscheide_mit_teilen_speichert_und_gebuchte_liefert_sie(tmp_path):
+    s = _mehrere_3(tmp_path)
+    assert s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE) is False
+    gebucht, offen = _gebucht_3(s)
+    assert not offen and set(gebucht) == {_sha(1)}
+    assert gebucht[_sha(1)]["teile"] == GUTE_TEILE
+    assert gebucht[_sha(1)]["betrag"] == 3925
+    assert _entscheidung_3(tmp_path) == ([(_sha(1), "bestaetigt", 70001, 6805, None)], 0)
+
+
+def test_3_ac1_teile_stehen_in_der_spalte_als_json_listen(tmp_path):
+    s = _mehrere_3(tmp_path)
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE)
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    try:
+        assert json.loads(db.execute("SELECT teile FROM entscheidung").fetchone()[0]) == \
+            [["402", 2140, 140], ["401", 1785, 285]]
+    finally:
+        db.close()
+
+
+def test_3_ac1_geaenderte_werte_mit_teilen_legen_regel_an(tmp_path):
+    s = _mehrere_3(tmp_path)
+    assert s.entscheide(_sha(1), 70001, 6815, None, ZEIT_3, teile=GUTE_TEILE) is True
+    assert _entscheidung_3(tmp_path) == ([(_sha(1), "geaendert", 70001, 6815, None)], 1)
+    assert _gebucht_3(s)[0][_sha(1)]["gegenkonto"] == 6815
+
+
+def test_3_ac1_teil_ohne_steuer_leerer_schluessel_nur_mit_steuer_null(tmp_path):
+    """Ein Teil ohne Steuer (leerer Schlüssel, 0 %) ist erlaubt, wenn seine Steuer 0 ist."""
+    s = _mehrere_3(tmp_path, saetze=["0", "19"])
+    teile = [{"schluessel": "", "betrag": 2140, "steuer": 0}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+    assert _gebucht_3(s)[0][_sha(1)]["teile"] == teile
+
+
+def _ungueltig(**ersatz):
+    """GUTE_TEILE, beim ersten Teil Felder ersetzt."""
+    return [{**GUTE_TEILE[0], **ersatz}, GUTE_TEILE[1]]
+
+
+UNGUELTIGE_TEILE = {
+    "summe_zu_klein": [GUTE_TEILE[0], {**GUTE_TEILE[1], "betrag": 1784}],
+    "summe_zu_gross": [GUTE_TEILE[0], {**GUTE_TEILE[1], "betrag": 1786}],
+    "nur_ein_teil_zu_wenig": [GUTE_TEILE[0]],
+    "doppelter_schluessel": [GUTE_TEILE[0], {**GUTE_TEILE[0], "betrag": 1785}],
+    "unbekannter_schluessel": _ungueltig(schluessel="999"),
+    "betrag_null": [{**GUTE_TEILE[0], "betrag": 0}, {**GUTE_TEILE[1], "betrag": 3925}],
+    "betrag_negativ": [{**GUTE_TEILE[0], "betrag": -100}, {**GUTE_TEILE[1], "betrag": 4025}],
+    "betrag_nicht_ganzzahlig": [{**GUTE_TEILE[0], "betrag": 2140.5}, {**GUTE_TEILE[1], "betrag": 1784.5}],
+    "leere_liste": [],
+    "steuer_11_cent_zu_hoch": _ungueltig(steuer=151),
+    "steuer_11_cent_zu_niedrig": [GUTE_TEILE[0], {**GUTE_TEILE[1], "steuer": 274}],
+    "steuer_negativ": _ungueltig(steuer=-1),
+    "steuer_nicht_ganzzahlig": _ungueltig(steuer=140.0),
+    "steuer_bei_leerem_schluessel": [{"schluessel": "", "betrag": 2140, "steuer": 1}, GUTE_TEILE[1]],
+}
+
+
+@pytest.mark.parametrize("teile", UNGUELTIGE_TEILE.values(), ids=UNGUELTIGE_TEILE.keys())
+def test_3_ac2_ungueltige_teile_werfen_valueerror_und_speichern_nichts(tmp_path, teile):
+    s = _mehrere_3(tmp_path)
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+    assert _entscheidung_3(tmp_path) == ([], 0)
+    assert _sha(1) in _gebucht_3(s)[1]  # bleibt offen „mehrere Steuersätze“
+
+
+def test_3_ac2_ungueltige_teile_auch_wenn_lieferant_unbekannt_nichts_gespeichert(tmp_path):
+    s = _mehrere_3(tmp_path)
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 99999, 6805, None, ZEIT_3, teile=GUTE_TEILE)
+    assert _entscheidung_3(tmp_path) == ([], 0)
+
+
+def test_3_ac3_ein_cent_abstand_wird_angenommen_und_unveraendert_gespeichert(tmp_path):
+    s = _mehrere_3(tmp_path)
+    teile = _ungueltig(steuer=141)  # berechnet 1,40 €
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+    assert _gebucht_3(s)[0][_sha(1)]["teile"][0]["steuer"] == 141
+
+
+@pytest.mark.parametrize("steuer", [130, 150])
+def test_3_ac3_zehn_cent_abstand_ist_noch_erlaubt(tmp_path, steuer):
+    s = _mehrere_3(tmp_path)
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(steuer=steuer))
+    assert _gebucht_3(s)[0][_sha(1)]["teile"][0]["steuer"] == steuer
+
+
+@pytest.mark.parametrize("steuer", [129, 151])
+def test_3_ac3_elf_cent_abstand_wird_abgelehnt(tmp_path, steuer):
+    s = _mehrere_3(tmp_path)
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(steuer=steuer))
+    assert _entscheidung_3(tmp_path) == ([], 0)
+
+
+def test_3_ac4_beleg_mit_einem_steuersatz_lehnt_teile_ab(tmp_path):
+    s = _mehrere_3(tmp_path, schluessel="401", saetze=["19"])
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_3, teile=GUTE_TEILE)
+    assert _entscheidung_3(tmp_path) == ([], 0)
+
+
+def test_3_ac4_beleg_ohne_bekannten_betrag_lehnt_teile_ab(tmp_path):
+    s = _mehrere_3(tmp_path, betrag=None)
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE)
+    assert _entscheidung_3(tmp_path) == ([], 0)
+
+
+def test_3_ac4_mehrere_ohne_teile_wie_bisher(tmp_path):
+    s = _mehrere_3(tmp_path)
+    assert s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3) is False
+    gebucht, offen = _gebucht_3(s)
+    assert not gebucht and offen[_sha(1)]["grund"] == "mehrere Steuersätze"
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    try:
+        assert db.execute("SELECT teile FROM entscheidung").fetchone() == ("[]",)
+    finally:
+        db.close()
+
+
+def test_3_ac4_einzelsatz_ohne_teile_unveraendert(tmp_path):
+    from conftest import buchungsdaten
+
+    s = buchungsdaten(tmp_path / "buchungen.sqlite", [_v(1, stufe="unsicher")], (), NAMEN)
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_3)
+    gebucht, _ = _gebucht_3(s)
+    assert "teile" not in gebucht[_sha(1)] and gebucht[_sha(1)]["schluessel"] == "401"
+
+
+ENTSCHEIDUNG_ALT = ("CREATE TABLE entscheidung (sha256 TEXT PRIMARY KEY, art TEXT NOT NULL, konto INTEGER NOT NULL, "
+                    "gegenkonto INTEGER NOT NULL, schluessel TEXT, zeitpunkt TEXT NOT NULL)")
+
+
+def _alte_datenbank_3(pfad):
+    """Stand ohne `entscheidung.teile`: ein „mehrere“-Beleg (39,25 €) mit alter Entscheidung, einer ohne."""
+    from belege import buchungen
+
+    db = sqlite3.connect(pfad)
+    for tabelle in (buchungen.TABELLEN[0], ENTSCHEIDUNG_ALT, *buchungen.TABELLEN[2:]):
+        db.execute(tabelle)
+    db.executemany("INSERT INTO vorschlag VALUES (?, 70001, 6805, 'mehrere', '[\"7\", \"19\"]', 'unsicher', '', '[]', "
+                   "3925, '2026-11-04', ?, 'beleg.pdf', 'pdf', '2026-12-20T05:17:00+00:00', 'alt', '[]')",
+                   [(_sha(1), "ERF-1"), (_sha(2), "ERF-2")])
+    db.execute("INSERT INTO entscheidung VALUES (?, 'bestaetigt', 70001, 6805, NULL, '2026-12-21T08:00:00+00:00')",
+               (_sha(2),))
+    db.executemany("INSERT INTO konto_name VALUES (?, ?, ?)", NAMEN)
+    db.commit()
+    db.close()
+
+
+def _spalten_3(pfad):
+    db = sqlite3.connect(pfad)
+    try:
+        return [z[1] for z in db.execute("PRAGMA table_info(entscheidung)")]
+    finally:
+        db.close()
+
+
+def test_3_ac7_alte_datenbank_lesend_ohne_fehler_und_unveraendert(tmp_path):
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    _alte_datenbank_3(pfad)
+    vorher = pfad.read_bytes()
+    arten = {_sha(1): "rechnung", _sha(2): "rechnung"}
+    gebucht, offen = buchungen.Speicher.lesend(pfad).gebuchte(date(2026, 10, 1), date(2026, 12, 31), arten)
+    assert [g["sha256"] for g in gebucht] == [] and sorted(o["sha256"] for o in offen) == [_sha(1), _sha(2)]
+    assert pfad.read_bytes() == vorher and "teile" not in _spalten_3(pfad)  # nur lesend: nichts nachgerüstet
+
+
+def test_3_ac7_alte_datenbank_wird_beim_schreibenden_oeffnen_nachgeruestet(tmp_path):
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    _alte_datenbank_3(pfad)
+    s = buchungen.Speicher(pfad)
+    s.lese()
+    assert "teile" in _spalten_3(pfad)
+    # alte Entscheidung gilt als ohne Teile
+    gebucht, offen = buchungen.Speicher.lesend(pfad).gebuchte(date(2026, 10, 1), date(2026, 12, 31),
+                                                              {_sha(1): "rechnung", _sha(2): "rechnung"})
+    assert [o["sha256"] for o in offen] == [_sha(1), _sha(2)] and gebucht == []
+
+
+def test_3_ac7_entscheide_mit_und_ohne_teile_auf_alter_datenbank(tmp_path):
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    _alte_datenbank_3(pfad)
+    s = buchungen.Speicher(pfad)
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE)
+    assert "teile" in _spalten_3(pfad)
+    gebucht, _ = buchungen.Speicher.lesend(pfad).gebuchte(date(2026, 10, 1), date(2026, 12, 31),
+                                                          {_sha(1): "rechnung", _sha(2): "rechnung"})
+    assert {g["sha256"]: g["teile"] for g in gebucht} == {_sha(1): GUTE_TEILE}
+
+
+def test_3_ac7_zweites_nachruesten_bei_gleichzeitigem_start_ohne_fehler(tmp_path):
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    _alte_datenbank_3(pfad)
+    buchungen.Speicher(pfad).lese()
+    buchungen.Speicher(pfad).lese()  # Spalte schon da: kein „duplicate column“
+    assert _spalten_3(pfad).count("teile") == 1
+
+
+def test_3_ac8_offene_mehrere_hat_saetze_und_teile_des_vorschlags(tmp_path):
+    from conftest import buchungsdaten
+
+    vorschlaege = [_v(1, schluessel="mehrere", saetze=["7", "19"], betrag=3925, stufe="unsicher",
+                      teile=[["402", 2140], ["401", 1785]]),
+                   _v(2, stufe="unsicher", datum="2026-11-03")]
+    s = buchungsdaten(tmp_path / "buchungen.sqlite", vorschlaege, (), NAMEN)
+    offen = {e["sha256"]: e for e in s.offene()}
+    assert offen[_sha(1)]["saetze"] == ["7", "19"]
+    assert offen[_sha(1)]["teile"] == [{"schluessel": "402", "betrag": 2140}, {"schluessel": "401", "betrag": 1785}]
+    assert "saetze" not in offen[_sha(2)] and "teile" not in offen[_sha(2)]
+
+
+def test_3_ac8_offene_mehrere_ohne_vorschlag_teile_hat_leere_liste(tmp_path):
+    s = _mehrere_3(tmp_path)
+    [e] = s.offene()
+    assert e["saetze"] == ["7", "19"] and e["teile"] == []
+
+
+def test_3_f001_euro_umrechnung_entfernt_steuer_der_teile(tmp_path):
+    """Bei Umrechnung in Euro passt die Steuer laut Beleg nicht mehr zu den Beträgen: sie entfällt."""
+    s = _mehrere_3(tmp_path)
+    teile = _ungueltig(steuer=141)
+    s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
+    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung"}, {_sha(1): 3500})
+    z = {g["sha256"]: g for g in gebucht}[_sha(1)]
+    assert not offen and sum(t["betrag"] for t in z["teile"]) == 3500 and z["betrag"] == 3500
+    assert all("steuer" not in t for t in z["teile"])
+
+
+def test_3_f002_schluessel_kein_text_wirft_valueerror(tmp_path):
+    s = _mehrere_3(tmp_path)
+    for falsch in (["402"], {"a": 1}, 402, None):
+        with pytest.raises(ValueError):
+            s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(schluessel=falsch))
+    assert _entscheidung_3(tmp_path) == ([], 0)
