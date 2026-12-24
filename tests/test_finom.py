@@ -939,18 +939,19 @@ async def test_103_ac3_verbinden_gescheitert(dienst_client, umgebung, caplog, mo
     assert zeile.startswith("finom-verbinden abgelehnt: art=verbinden ClientConnectorError: ")
 
 
-async def test_103_ac4_kein_resource_in_authorize_und_tausch(dienst_client, finom, umgebung):
-    """Der echte Zugang ist ohne resource ausgestellt; ein neuer Parameter könnte die Erneuerung gefährden."""
+async def test_103_ac4_resource_in_authorize_und_tausch(dienst_client, finom, umgebung):
+    """#1: Finoms MCP bindet den Schlüssel an die Ressource (RFC 8707); ohne resource gilt er dort nicht (401)."""
     c = dienst_client
     ort = (await _verbinden(c)).headers["Location"]
-    assert "resource" not in _abfrage(ort)
+    ressource = finom.basis + "/mcp"
+    assert _abfrage(ort)["resource"] == ressource
     assert (await _rueckruf(c, await _bei_finom_bestaetigen(ort))).status == 200
-    assert "resource" not in finom.authorize_abfragen[-1]
-    assert finom.token_anfragen[-1]["grant_type"] == "authorization_code" and "resource" not in finom.token_anfragen[-1]
+    assert finom.authorize_abfragen[-1]["resource"] == ressource
+    assert finom.token_anfragen[-1]["grant_type"] == "authorization_code" and finom.token_anfragen[-1]["resource"] == ressource
     finom.bewegungen = verlauf(1)
     umgebung.schreibe_zugang({**umgebung.zugang(), "ablauf": time.time() - 10})
     assert (await umgebung.belege())[0] == 0
-    assert finom.token_anfragen[-1]["grant_type"] == "refresh_token" and "resource" not in finom.token_anfragen[-1]
+    assert finom.token_anfragen[-1]["grant_type"] == "refresh_token" and finom.token_anfragen[-1]["resource"] == ressource
 
 
 async def test_103_ac5_seite_bei_erfolg(dienst_client, finom):
