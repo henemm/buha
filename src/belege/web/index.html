@@ -170,6 +170,16 @@
             <div class="feldzeile"><label for="wahlKonto" data-t="pruefen.konto"></label><select id="wahlKonto" class="feld"></select></div>
             <div id="steuerZeile" class="feldzeile"><label for="wahlSteuer" data-t="pruefen.steuer"></label><select id="wahlSteuer" class="feld"></select></div>
             <div id="mehrere" class="mehrere" hidden><b id="mehrereSaetze"></b><span data-t="pruefen.mehrere.satz"></span></div>
+            <div id="aufteilen" class="auf" hidden>
+              <div class="k"><h3 data-t="pruefen.aufteilen.titel"></h3><span id="gesamtbetrag"></span></div>
+              <div id="teilZeilen"></div>
+              <button type="button" id="teilNeu" class="mehr" data-t="pruefen.aufteilen.neu"></button>
+              <div id="summen" aria-live="polite">
+                <div class="summe"><span data-t="pruefen.aufteilen.zusammen"></span><span id="zusammen"></span></div>
+                <div class="rest"><span data-t="pruefen.aufteilen.rest"></span><span id="restbetrag"></span></div>
+              </div>
+              <p id="aufteilenMeldung" class="meldung" aria-live="polite"></p>
+            </div>
             <p id="pruefMeldung" class="meldung" role="alert" hidden></p>
             <button type="button" id="stimmt" class="btn primaer voll" data-t="pruefen.stimmt"></button>
             <p id="pruefHinweis" class="hinweis"></p>
