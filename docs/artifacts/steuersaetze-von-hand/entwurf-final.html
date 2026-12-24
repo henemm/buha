@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light"><head><meta charset="utf-8"><title>#122 Entwurf (PO-Entscheidung 24.12.2026)</title>
+<link rel="stylesheet" href="../../../src/belege/web/app.css">
+<style>
+body{background:var(--bg);padding:24px;font-family:Figtree,system-ui,sans-serif}
+.reihe{display:flex;gap:28px;align-items:flex-start}
+.spalte{width:420px}
+.spalte>h4{margin:0 0 8px;color:var(--muted);font-size:.875rem}
+.auf{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.auf .k{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.auf .k span{color:var(--muted);font-size:.8125rem}
+.auf .kopf,.auf .r{display:grid;grid-template-columns:minmax(0,1fr) 110px 92px 28px;gap:8px;align-items:center}
+.auf .kopf{font-size:.75rem;color:var(--muted);font-weight:600;margin-top:4px}
+.auf .kopf span:nth-child(2),.auf .kopf span:nth-child(3){text-align:right}
+.auf .r{margin:6px 0}
+.auf .r .feld{margin:0}
+.auf .betrag{text-align:right;font-variant-numeric:tabular-nums}
+.auf .geaendert{border-color:var(--accent)}
+.auf .weg{border:0;background:none;color:var(--muted);font-size:1.1rem;min-height:44px}
+.auf .unter{margin:-2px 0 4px;color:var(--muted);font-size:.75rem;text-align:right}
+.auf .mehr{color:var(--accent);font-weight:600;font-size:.875rem;margin:4px 0 8px;display:inline-block;border:0;background:none;padding:10px 0}
+.auf .summe{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px;font-variant-numeric:tabular-nums}
+.auf .rest{display:flex;justify-content:space-between;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.auf .rest.offen{color:var(--warn)}
+.auf .rest.null{color:#1f6b45}
+</style></head><body>
+<p class="hinweis" style="margin-top:0">Entwurf nach PO-Entscheidung 24.12.2026 (Variante A nach Branchenstandard). Erfundener Beleg: Beispiel Baumarkt KG, 39,25 €. Links halb ausgefüllt, rechts fertig mit überschriebener Steuer.</p>
+<div class="reihe">
+<div class="spalte"><h4>Während der Eingabe</h4>
+<div class="kasten"><h3>Vorschlag</h3>
+<div class="feldzeile"><label>Lieferant</label><select class="feld"><option>70010 Beispiel Baumarkt KG</option></select></div>
+<div class="feldzeile"><label>Konto</label><select class="feld"><option>4930 Bürobedarf</option></select></div>
+<div class="auf"><div class="k"><b>Steuer aufteilen</b><span>Gesamtbetrag 39,25 €</span></div>
+<div class="kopf"><span>Steuersatz</span><span>Betrag mit Steuer</span><span>Steuer</span><span></span></div>
+<div class="r"><select class="feld"><option>19 %</option></select><input class="feld betrag" value="17,85 €"><input class="feld betrag" value="2,85 €"><button class="weg" aria-label="Entfernen">×</button></div>
+<div class="r"><select class="feld"><option>7 %</option></select><input class="feld betrag" value="" placeholder="0,00 €"><input class="feld betrag" value="" placeholder="0,00 €"><button class="weg">×</button></div>
+<button class="mehr">+ Weiterer Steuersatz</button>
+<div class="summe"><span>Zusammen</span><span>17,85 €</span></div>
+<div class="rest offen"><span>Restbetrag</span><span>21,40 €</span></div></div>
+<button class="btn primaer voll" disabled>Stimmt so</button>
+<p class="hinweis">„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Steuersatz entsteht eine eigene Buchungszeile.</p></div></div>
+<div class="spalte"><h4>Fertig, Steuer bei 7 % laut Beleg 1 Cent anders</h4>
+<div class="kasten"><h3>Vorschlag</h3>
+<div class="feldzeile"><label>Lieferant</label><select class="feld"><option>70010 Beispiel Baumarkt KG</option></select></div>
+<div class="feldzeile"><label>Konto</label><select class="feld"><option>4930 Bürobedarf</option></select></div>
+<div class="auf"><div class="k"><b>Steuer aufteilen</b><span>Gesamtbetrag 39,25 €</span></div>
+<div class="kopf"><span>Steuersatz</span><span>Betrag mit Steuer</span><span>Steuer</span><span></span></div>
+<div class="r"><select class="feld"><option>19 %</option></select><input class="feld betrag" value="17,85 €"><input class="feld betrag" value="2,85 €"><button class="weg">×</button></div>
+<div class="r"><select class="feld"><option>7 %</option></select><input class="feld betrag" value="21,40 €"><input class="feld betrag geaendert" value="1,41 €"><button class="weg">×</button></div>
+<p class="unter">berechnet 1,40 €, von dir geändert</p>
+<button class="mehr">+ Weiterer Steuersatz</button>
+<div class="summe"><span>Zusammen</span><span>39,25 €</span></div>
+<div class="rest null"><span>Restbetrag</span><span>0,00 €</span></div></div>
+<button class="btn primaer voll">Stimmt so</button>
+<p class="hinweis">„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Steuersatz entsteht eine eigene Buchungszeile.</p></div></div>
+</div></body></html>
