@@ -824,3 +824,152 @@ def test_3_f002_schluessel_kein_text_wirft_valueerror(tmp_path):
         with pytest.raises(ValueError):
             s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=_ungueltig(schluessel=falsch))
     assert _entscheidung_3(tmp_path) == ([], 0)
+
+
+# --- #15 Auslieferung 1: Hinweistext beim Prüfen, Speicher (AC-5, AC-6) ---------------------------------------------
+# Spec: docs/specs/fast/hinweistext-beim-pruefen.md. `entscheide(..., hinweis=None)` speichert den Hinweis in der neuen
+# Spalte `entscheidung.hinweis`; `Speicher.deute(sha256, text)` liefert die Deutung von `belege.hinweis.deute`
+# (Attribute konto, schluessel, quelle, mehrdeutig; siehe tests/test_hinweis.py).
+
+ZEIT_15 = "2026-12-24T08:00:00+00:00"
+ENTSCHEIDUNG_OHNE_HINWEIS = (
+    "CREATE TABLE entscheidung (sha256 TEXT PRIMARY KEY, art TEXT NOT NULL, konto INTEGER NOT NULL, "
+    "gegenkonto INTEGER NOT NULL, schluessel TEXT, zeitpunkt TEXT NOT NULL, teile TEXT NOT NULL DEFAULT '[]')")
+
+
+def _offen_15(tmp_path, n: int = 1):
+    """n offene, unsichere Vorschläge (70001, Gegenkonto 6805 „Telefon“, 401); der Speicher dazu."""
+    from conftest import buchungsdaten
+
+    return buchungsdaten(tmp_path / "buchungen.sqlite", [_v(i, stufe="unsicher") for i in range(1, n + 1)], (), NAMEN)
+
+
+def _hinweise_15(tmp_path) -> list[tuple]:
+    return zeilen(tmp_path, "SELECT sha256, hinweis FROM entscheidung ORDER BY rowid")
+
+
+def test_15_ac5_hinweis_wird_getrimmt_gespeichert(tmp_path):
+    s = _offen_15(tmp_path)
+    assert s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_15, hinweis=" Software ") is False
+    assert _hinweise_15(tmp_path) == [(_sha(1), "Software")]
+    assert zeilen(tmp_path, "SELECT sha256, art, konto, gegenkonto, schluessel FROM entscheidung") == [
+        (_sha(1), "bestaetigt", 70001, 6805, "401")]
+
+
+def test_15_ac5_genau_80_zeichen_nach_dem_trimmen_gehen(tmp_path):
+    s = _offen_15(tmp_path)
+    s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_15, hinweis="  " + "a" * 80 + "  ")
+    assert _hinweise_15(tmp_path) == [(_sha(1), "a" * 80)]
+
+
+@pytest.mark.parametrize("hinweis", ["a" * 81, " " + "b" * 81 + " ", 42, 3.5, ["Software"]],
+                         ids=["81_zeichen", "81_zeichen_getrimmt", "zahl", "kommazahl", "liste"])
+@pytest.mark.parametrize("konto", [6805, 6815], ids=["wie_vorgeschlagen", "geaendert"])
+def test_15_ac5_ungueltiger_hinweis_valueerror_nichts_gespeichert(tmp_path, hinweis, konto):
+    s = _offen_15(tmp_path)
+    with pytest.raises(ValueError):
+        s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15, hinweis=hinweis)
+    assert anzahl(tmp_path, "entscheidung") == 0 and anzahl(tmp_path, "regel") == 0
+    assert s.entscheide(_sha(1), 70001, konto, "401", ZEIT_15) is (konto != 6805)  # weiter offen
+
+
+def test_15_ac5_ohne_oder_mit_leerem_hinweis_wie_bisher(tmp_path):
+    s = _offen_15(tmp_path, 3)
+    assert s.entscheide(_sha(1), 70001, 6805, "401", ZEIT_15) is False
+    assert s.entscheide(_sha(2), 70001, 6805, "401", ZEIT_15, hinweis="") is False
+    assert s.entscheide(_sha(3), 70001, 6815, "401", ZEIT_15, hinweis="   ") is True
+    assert _hinweise_15(tmp_path) == [(_sha(1), None), (_sha(2), None), (_sha(3), None)]  # leer gilt als keiner
+    assert zeilen(tmp_path, "SELECT sha256, art, konto, gegenkonto, schluessel, zeitpunkt FROM entscheidung "
+                            "ORDER BY rowid") == [(_sha(1), "bestaetigt", 70001, 6805, "401", ZEIT_15),
+                                                  (_sha(2), "bestaetigt", 70001, 6805, "401", ZEIT_15),
+                                                  (_sha(3), "geaendert", 70001, 6815, "401", ZEIT_15)]
+    assert zeilen(tmp_path, "SELECT konto, gegenkonto, schluessel, sha256 FROM regel") == [(70001, 6815, "401", _sha(3))]
+
+
+def _datenbank_ohne_hinweis_15(pfad):
+    """Stand vor #15: `entscheidung` mit `teile`, ohne `hinweis`; Beleg 1 offen, Beleg 2 entschieden."""
+    from belege import buchungen
+
+    db = sqlite3.connect(pfad)
+    for tabelle in (buchungen.TABELLEN[0], ENTSCHEIDUNG_OHNE_HINWEIS, *buchungen.TABELLEN[2:]):
+        db.execute(tabelle)
+    db.executemany("INSERT INTO vorschlag VALUES (?, 70001, 6805, '401', '[\"19\"]', 'unsicher', '', '[]', "
+                   "11900, '2026-11-04', ?, 'beleg.pdf', 'pdf', '2026-12-20T05:17:00+00:00', 'alt', '[]')",
+                   [(_sha(1), "ERF-1"), (_sha(2), "ERF-2")])
+    db.execute("INSERT INTO entscheidung VALUES (?, 'bestaetigt', 70001, 6805, '401', '2026-12-21T08:00:00+00:00', '[]')",
+               (_sha(2),))
+    db.executemany("INSERT INTO konto_name VALUES (?, ?, ?)", NAMEN)
+    db.commit()
+    db.close()
+
+
+def test_15_ac5_alte_datenbank_lesend_unveraendert_schreibend_nachgeruestet(tmp_path):
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    _datenbank_ohne_hinweis_15(pfad)
+    vorher = pfad.read_bytes()
+    gebucht, _ = buchungen.Speicher.lesend(pfad).gebuchte(date(2026, 10, 1), date(2026, 12, 31),
+                                                          {_sha(1): "rechnung", _sha(2): "rechnung"})
+    assert [g["sha256"] for g in gebucht] == [_sha(2)]
+    assert pfad.read_bytes() == vorher and "hinweis" not in _spalten_3(pfad)  # nur lesend: nichts nachgerüstet
+    # danach schreibend geöffnet: nachgerüstet, Entscheiden mit Hinweis geht
+    s = buchungen.Speicher(pfad)
+    assert s.lese()[2] == {_sha(2): (70001, 6805, "401", "2026-12-21T08:00:00+00:00")}
+    assert "hinweis" in _spalten_3(pfad)
+    s.entscheide(_sha(1), 70001, 6815, "401", ZEIT_15, hinweis="Software")
+    assert _hinweise_15(tmp_path) == [(_sha(2), None), (_sha(1), "Software")]  # alte Entscheidung ohne Hinweis
+    assert _spalten_3(pfad).count("hinweis") == 1
+    buchungen.Speicher(pfad).lese()  # zweites Öffnen: Spalte schon da, kein „duplicate column“
+    assert _spalten_3(pfad).count("hinweis") == 1
+
+
+def test_15_ac5_datenbank_ohne_teile_und_ohne_hinweis_wird_ganz_nachgeruestet(tmp_path):
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    _alte_datenbank_3(pfad)
+    buchungen.Speicher(pfad).entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=GUTE_TEILE, hinweis="Feinkost")
+    assert {"teile", "hinweis"} <= set(_spalten_3(pfad))
+    assert _hinweise_15(tmp_path) == [(_sha(2), None), (_sha(1), "Feinkost")]
+
+
+def test_15_speicher_deute_liest_konten_fruehere_hinweise_und_schluessel(tmp_path):
+    """Festlegung `Speicher.deute(sha256, text)`: Gegenkonten, frühere Hinweise und Schlüssel aus dem Speicher."""
+    s = _offen_15(tmp_path, 3)
+    s.entscheide(_sha(1), 70001, 6815, "402", ZEIT_15, hinweis="Webspace")
+    vorher = [zeilen(tmp_path, f"SELECT * FROM {t} ORDER BY rowid") for t in ("vorschlag", "entscheidung", "regel")]
+    d = s.deute(_sha(2), "webspace!")
+    assert (d.konto, d.schluessel, d.quelle, d.mehrdeutig) == (6815, "402", "frueher", False)
+    d = s.deute(_sha(2), "Telefon")
+    assert (d.konto, d.schluessel, d.quelle, d.mehrdeutig) == (6805, None, "kontoname", False)  # 6805 nie entschieden
+    d = s.deute(_sha(2), "Zahnpasta")
+    assert (d.konto, d.schluessel, d.quelle, d.mehrdeutig) == (None, None, None, False)
+    d = s.deute(_sha(2), "Beispielfirma")  # Lieferantennamen sind keine Gegenkonten
+    assert d.konto is None
+    assert [zeilen(tmp_path, f"SELECT * FROM {t} ORDER BY rowid") for t in ("vorschlag", "entscheidung", "regel")] == vorher
+
+
+def test_15_speicher_deute_unbekannter_beleg_keyerror(tmp_path):
+    s = _offen_15(tmp_path)
+    with pytest.raises(KeyError):
+        s.deute("0" * 64, "Telefon")
+
+
+def test_15_ac6_hinweis_wirkt_ueber_die_entscheidung_fuer_denselben_aussteller(tmp_path):
+    """Hinweis „Software“ auf dem ersten Alpha-Beleg: der zweite kommt beim nächsten Lauf mit dem gewählten Konto,
+    ohne eigenen Hinweis, als sicher (früher Nr. 2, `bekannte_aussteller`)."""
+    cfg = bestand(tmp_path, ("a1.pdf", "a2.pdf"))
+    assert main(cfg + ["zuordnen"]) == 0  # Angaben (Aussteller) als Zwischenstand in bewegungen.sqlite
+    kontieren(cfg)
+    s = speicher(tmp_path)
+    erster, zweiter = sha_von(tmp_path, "ERF-101"), sha_von(tmp_path, "ERF-102")
+    assert vorschlag(tmp_path, zweiter)[3] != "sicher"
+    d = s.deute(erster, "Software")
+    assert (d.konto, d.quelle) == (6300, "kontoname")
+    s.entscheide(erster, 70001, d.konto, "401", JETZT, hinweis="Software")
+    kontieren(cfg)
+    assert vorschlag(tmp_path, zweiter)[:4] == (70001, 6300, "401", "sicher")
+    sicher = {e["sha256"]: e for e in s.offene("sicher")}
+    assert sicher[zweiter]["konto"] == {"nummer": 6300, "name": "Software"}
+    assert _hinweise_15(tmp_path) == [(erster, "Software")]  # kein neuer Hinweis für den zweiten Beleg
