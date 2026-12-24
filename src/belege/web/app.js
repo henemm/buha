@@ -653,6 +653,7 @@ function buchungZeigen() {
   $('#mehrere').hidden = !mehrere(b) || b.betrag > 0;
   $('#mehrereSaetze').textContent = mehrere(b) ? b.steuer.text : '';
   teileAufbauen(b);
+  kontenAufbauen(b, false);
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
 }
@@ -784,12 +785,85 @@ $('#teilNeu').addEventListener('click', () => {
   $('#teilZeilen').append(z.row);
   teileRechnen();
 });
+// ---- Auf mehrere Gegenkonten aufteilen (#8, Entwurf A): nur bei einem Steuersatz mit Betrag; der Zustand gehört zum
+// angezeigten Beleg, buchungZeigen schließt den Kasten. Steuer aller Teile ist die des Belegs, es entsteht keine Regel. ----
+let konten = null; // null: Kasten zu; sonst Zeilen { wahl, betrag, weg, row, cent }
+const kontenMoeglich = b => !!b.steuer && !!b.konto && !mehrere(b) && b.betrag > 0; // F001: ohne Vorschlagskonto kein Link
+function kontoZeile() {
+  const row = el('div', 'konto-zeile r'), fs = el('div', 'fl'), fb = el('div', 'fl'), wahl = el('select', 'feld konto-wahl');
+  wahl.setAttribute('aria-label', T['pruefen.konten.konto']);
+  const leer = el('option', null, T['pruefen.konten.waehlen']);
+  leer.value = '';
+  wahl.append(leer, ...auswahl.konten.map(x => { const o = el('option', null, x.name || String(x.nummer)); o.value = String(x.nummer); return o; }));
+  wahl.value = '';
+  const betrag = el('input', 'feld konto-betrag');
+  betrag.type = 'text';
+  betrag.inputMode = 'decimal';
+  betrag.autocomplete = 'off';
+  betrag.setAttribute('aria-label', T['pruefen.aufteilen.betrag']);
+  const weg = el('button', 'weg konto-weg', '×');
+  weg.type = 'button';
+  weg.setAttribute('aria-label', T['pruefen.aufteilen.weg']);
+  fs.append(wahl);
+  fb.append(betrag);
+  row.append(fs, fb, weg);
+  const z = { wahl, betrag, weg, row, cent: null };
+  wahl.addEventListener('change', kontenRechnen);
+  betrag.addEventListener('input', kontenRechnen);
+  weg.addEventListener('click', () => { row.remove(); konten.splice(konten.indexOf(z), 1); kontenRechnen(); });
+  return z;
+}
+/** Öffnet (an) oder schließt den Kasten; geschlossen ist die Ansicht wie ohne Aufteilen, offen neu mit zwei leeren Zeilen. */
+function kontenAufbauen(b, an) {
+  an = an && kontenMoeglich(b);
+  konten = an ? [kontoZeile(), kontoZeile()] : null;
+  $('#konten').hidden = $('#kontenAufheben').hidden = !an;
+  $('#kontoZeile').hidden = an;
+  $('#steuerZeile').hidden = an || mehrere(b);
+  $('#kontenLink').hidden = an || !kontenMoeglich(b);
+  $('#kontoZeilen').replaceChildren(...(konten ?? []).map(z => z.row));
+  if (!an) return;
+  $('#kontenGesamt').textContent = T['pruefen.aufteilen.gesamt'].replace('{betrag}', euro(b.betrag));
+  $('#kontenSteuer').textContent = T['pruefen.konten.steuer'].replace('{steuer}', () => b.steuer.text);
+  kontenRechnen();
+}
+/** Zusammen und Restbetrag live; der Knopf nur mit Konto und Betrag > 0 je Zeile, ohne doppeltes Konto, Rest genau 0. */
+function kontenRechnen() {
+  let summe = 0, ohneKonto = false, keineZahl = false, ohneBetrag = false;
+  for (const z of konten) {
+    const text = z.betrag.value.trim();
+    z.cent = text ? centLesen(text) : null;
+    if (!z.wahl.value) ohneKonto = true;
+    if (text && z.cent == null) keineZahl = true;
+    else if (!(z.cent > 0)) ohneBetrag = true;
+    else summe += z.cent;
+    z.weg.disabled = konten.length <= 2; // der Dienst braucht mindestens zwei Teile
+  }
+  const gewaehlt = konten.map(z => z.wahl.value).filter(Boolean), rest = pruefListe[pruefI].betrag - summe;
+  const meldung = ohneKonto ? T['pruefen.konten.meldung.konto'] : new Set(gewaehlt).size !== gewaehlt.length ? T['pruefen.konten.meldung.doppelt']
+    : keineZahl ? T['pruefen.aufteilen.zahl'] : ohneBetrag ? T['pruefen.konten.meldung.betrag'] : rest !== 0 ? T['pruefen.konten.meldung.rest'] : '';
+  $('#kontenZusammen').textContent = cent(summe) + ' €';
+  $('#kontenRest').textContent = cent(rest) + ' €';
+  $('#kontenRest').classList.toggle('ok', rest === 0);
+  $('#kontenMeldung').textContent = meldung;
+  konten.gueltig = !meldung;
+  hinweisSetzen();
+}
+$('#kontenLink').addEventListener('click', () => { kontenAufbauen(pruefListe[pruefI], true); hinweisSetzen(); konten?.[0].wahl.focus(); });
+$('#kontenAufheben').addEventListener('click', () => { kontenAufbauen(pruefListe[pruefI], false); hinweisSetzen(); $('#kontenLink').focus(); });
+$('#kontoNeu').addEventListener('click', () => {
+  const z = kontoZeile();
+  konten.push(z);
+  $('#kontoZeilen').append(z.row);
+  kontenRechnen();
+  z.wahl.focus();
+});
 /** Hinweis mit dem gewählten Lieferanten; Der Knopf erst, wenn alles gewählt ist und keine Anfrage läuft. */
 function hinweisSetzen() {
   const b = pruefListe[pruefI], name = $('#wahlLieferant').selectedOptions[0]?.textContent || lieferantName(b);
-  $('#pruefHinweis').textContent = teile ? T['pruefen.aufteilen.hinweis'] : mehrere(b) ? T['pruefen.mehrere.hinweis'] : T['pruefen.hinweis'].replace('{lieferant}', () => name);
+  $('#pruefHinweis').textContent = konten ? T['pruefen.konten.hinweis'] : teile ? T['pruefen.aufteilen.hinweis'] : mehrere(b) ? T['pruefen.mehrere.hinweis'] : T['pruefen.hinweis'].replace('{lieferant}', () => name);
   $('#stimmt').disabled = pruefLaeuft || !$('#wahlLieferant').value || !$('#wahlKonto').value ||
-    (teile ? !teileGueltig() : !mehrere(b) && !$('#wahlSteuer').value);
+    (konten ? !konten.gueltig : teile ? !teileGueltig() : !mehrere(b) && !$('#wahlSteuer').value);
 }
 /** Links der Beleg: PDF eingebettet, Bild als Bild, XML als Tabelle; liefert das Archiv nicht, ein Satz statt der Vorschau. */
 async function vorschauZeigen(b, nr) {
@@ -853,9 +927,12 @@ async function stimmtSo() {
   hinweisSetzen();
   $('#pruefMeldung').hidden = true;
   const name = $('#wahlLieferant').selectedOptions[0].textContent;
-  const [status, , antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', { lieferant: Number($('#wahlLieferant').value),
-    konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1),
-    ...(teile ? { teile: teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, steuer: z.steuerCent })) } : {}) });
+  const lieferant = Number($('#wahlLieferant').value);
+  const [status, , antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', konten
+    ? { lieferant, konto: Number(b.konto.nummer), steuer: b.steuer.schluessel, // #8: Vorschlag des Belegs
+      teile: konten.map(z => ({ gegenkonto: Number(z.wahl.value), betrag: z.cent })) }
+    : { lieferant, konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1),
+      ...(teile ? { teile: teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, steuer: z.steuerCent })) } : {}) });
   pruefLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   if (status !== 200) { hinweisSetzen(); $('#pruefMeldung').textContent = T['pruefen.fehler']; $('#pruefMeldung').hidden = false; return; }

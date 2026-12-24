@@ -4025,3 +4025,332 @@ async def test_3b_f003_gleiche_steuer_ist_keine_aenderung(pruef_seite):
     await steuer.fill("1,40")
     await expect(steuer).not_to_have_class(re.compile(r"\bueberschrieben\b"))
     await expect(zeile.locator(".teil-hinweis")).not_to_be_visible()
+
+
+# ==== #8 Auslieferung 2: Aufteilen auf mehrere Gegenkonten in der Prüfansicht (Spec gegenkonto-aufteilen-oberflaeche) ====
+#
+# Vereinbarte Bausteine (Entwurf A; Tests lesen nur darüber):
+#   #kontoZeile             Zeile „Konto“ (Auswahl #wahlKonto)
+#   #kontenLink             Knopf „Auf mehrere Konten aufteilen“ direkt unter #kontoZeile; nur bei einem Steuersatz und
+#                           Betrag > 0, sonst hidden; bei offenem Kasten ebenfalls hidden
+#   #konten                 Kasten „Konto aufteilen“ (h3), #kontenGesamt „Gesamtbetrag 119,00 €“
+#   #konten .konto-zeile    eine Zeile je Konto; darin select.konto-wahl (aria-label „Konto“, erste Option
+#                           „– bitte wählen –“ mit Wert ""), input.konto-betrag (aria-label „Betrag mit Steuer“),
+#                           button.konto-weg „×“ (aria-label „Entfernen“)
+#   #kontoNeu               „+ Weiteres Konto“
+#   #kontenSteuer           „Steuer: 19 % Vorsteuer, wie beim Beleg“
+#   #kontenZusammen, #kontenRest   Werte zu „Zusammen“ und „Restbetrag“; #kontenRest Klasse „ok“ nur bei 0,00 €
+#   #kontenMeldung          Grund, warum „Stimmt so“ noch nicht geht, sonst leer
+#   #kontenAufheben         „Aufteilung aufheben“
+#   Anfrage                 POST …/entscheiden mit {lieferant, konto: Vorschlagskonto, steuer: Schlüssel des Belegs,
+#                           teile: [{gegenkonto, betrag in Cent}]}
+
+BITTE_WAEHLEN = "– bitte wählen –"
+KONTEN_HINWEIS = "„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Konto entsteht eine eigene Buchungszeile."
+REGEL_HINWEIS = "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von Beispiel Baumarkt KG."
+KONTEN_MELDUNG = {"konto": "Bitte für jede Zeile ein Konto wählen.", "doppelt": "Jedes Konto darf nur einmal vorkommen.",
+                  "betrag": "Bitte für jede Zeile einen Betrag über 0,00 € eintragen.",
+                  "rest": "Der Restbetrag muss 0,00 € sein."}
+
+
+def baumarkt_119(name="baumarkt-119.pdf", datum="2026-12-10", **kw):
+    """Erfundener Beleg „Beispiel Baumarkt KG“, 119,00 €, 19 %, Vorschlag Bürobedarf (4930)."""
+    from conftest import buchung
+
+    return buchung(name, **{"lieferant": 70103, "konto": 4930, "datum": datum, "betrag": 11900, "rechnungsnummer": "B-119",
+                            **kw})
+
+
+def konto_zeilen(seite):
+    return seite.locator("#konten .konto-zeile")
+
+
+async def konto_setzen(seite, nr, konto=None, betrag=None):
+    zeile = konto_zeilen(seite).nth(nr)
+    if konto is not None:
+        await zeile.locator("select.konto-wahl").select_option(label=konto)
+    if betrag is not None:
+        await zeile.locator(".konto-betrag").fill(betrag)
+
+
+async def konten_oeffnen(seite):
+    await seite.locator("#kontenLink").click()
+    await expect(seite.locator("#konten")).to_be_visible()
+
+
+def regeln(seite):
+    import sqlite3
+
+    db = sqlite3.connect(seite.m.buchungen_db)
+    try:
+        return db.execute("SELECT konto, gegenkonto, schluessel FROM regel").fetchall()
+    finally:
+        db.close()
+
+
+async def wie_ohne_aufteilen(seite):
+    """AC-1: Konto- und Steuer-Zeile, Link, Regel-Hinweis, kein Kasten."""
+    p = seite.locator("#pruefen")
+    await expect(p.locator("#konten")).to_be_hidden()
+    await expect(p.locator("#kontoZeile")).to_be_visible()
+    await expect(p.locator("#steuerZeile")).to_be_visible()
+    await expect(p.locator("#kontenLink")).to_be_visible()
+    await expect(p.locator("#kontenLink")).to_have_text("Auf mehrere Konten aufteilen")
+    await expect(p.locator("#pruefHinweis")).to_have_text(REGEL_HINWEIS)
+
+
+# ---- #8 AC-1: Link unter dem Konto ------------------------------------------------------------------------------
+
+async def test_8_ac1_link_unter_dem_konto_bei_einem_satz_mit_betrag(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await wie_ohne_aufteilen(seite)
+    await expect(stimmt(seite)).to_be_enabled()
+    konto = await seite.locator("#kontoZeile").bounding_box()
+    link = await seite.locator("#kontenLink").bounding_box()
+    steuer = await seite.locator("#steuerZeile").bounding_box()
+    assert konto["y"] + konto["height"] <= link["y"] + 1 and link["y"] + link["height"] <= steuer["y"] + 1
+    assert link["height"] >= 43.99
+
+
+async def test_8_ac1_kein_link_bei_mehreren_saetzen_oder_ohne_betrag(pruef_seite):
+    ohne = {**baumarkt_119("ohne-betrag.pdf", datum="2026-12-05"), "betrag": None}
+    seite = await pruefen_mit(pruef_seite, [mehrere_beleg(datum="2026-12-10"), ohne])
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    await expect(seite.locator("#kontenLink")).to_be_hidden()
+    await seite.locator("#pruefNach").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("2 von 2")
+    await expect(seite.locator("#kontoZeile")).to_be_visible()
+    await expect(seite.locator("#kontenLink")).to_be_hidden()
+
+
+async def test_8_ac1_kein_link_ohne_vorschlagskonto(pruef_seite):
+    """Befund F001: ohne Vorschlagskonto kein Link (sonst bliebe „Stimmt so“ im Kasten gesperrt)."""
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119(konto=None)])
+    await expect(seite.locator("#kontoZeile")).to_be_visible()
+    await expect(seite.locator("#wahlKonto")).to_have_value("")
+    await expect(seite.locator("#kontenLink")).to_be_hidden()
+    await expect(seite.locator("#konten")).to_be_hidden()
+
+
+async def test_8_ac1_texte_aus_texte_de(pruef_seite):
+    from belege import texte_de
+
+    erwartet = {"pruefen.konten.link": "Auf mehrere Konten aufteilen", "pruefen.konten.titel": "Konto aufteilen",
+                "pruefen.konten.konto": "Konto", "pruefen.konten.waehlen": BITTE_WAEHLEN,
+                "pruefen.konten.neu": "+ Weiteres Konto", "pruefen.konten.steuer": "Steuer: {steuer}, wie beim Beleg",
+                "pruefen.konten.aufheben": "Aufteilung aufheben", "pruefen.konten.hinweis": KONTEN_HINWEIS,
+                **{"pruefen.konten.meldung." + k: v for k, v in KONTEN_MELDUNG.items()}}
+    assert {k: texte_de.TEXTE.get(k) for k in erwartet} == erwartet
+
+
+# ---- #8 AC-2: der Kasten „Konto aufteilen“ ----------------------------------------------------------------------
+
+async def test_8_ac2_kasten_mit_gesamtbetrag_zwei_zeilen_und_steuer_des_belegs(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await konten_oeffnen(seite)
+    p, kasten = seite.locator("#pruefen"), seite.locator("#konten")
+    await expect(kasten.get_by_role("heading", name="Konto aufteilen", exact=True)).to_be_visible()
+    await expect(kasten.locator("#kontenGesamt")).to_have_text("Gesamtbetrag 119,00 €")
+    await expect(konto_zeilen(seite)).to_have_count(2)
+    wahl = konto_zeilen(seite).locator("select.konto-wahl")
+    assert await wahl.evaluate_all("l => l.map(s => [s.value, s.selectedOptions[0].text])") == [["", BITTE_WAEHLEN]] * 2
+    optionen = await wahl.nth(0).evaluate("s => [...s.options].map(o => o.text)")
+    assert optionen[0] == BITTE_WAEHLEN and {"Bürobedarf", "Software und Lizenzen", "Bewirtung"} <= set(optionen)
+    assert await konto_zeilen(seite).locator(".konto-betrag").evaluate_all("l => l.map(i => i.value)") == ["", ""]
+    zeile1 = konto_zeilen(seite).nth(0)
+    await expect(zeile1.locator("select.konto-wahl")).to_have_attribute("aria-label", "Konto")
+    await expect(zeile1.locator(".konto-betrag")).to_have_attribute("aria-label", "Betrag mit Steuer")
+    await expect(zeile1.locator("button.konto-weg")).to_have_attribute("aria-label", "Entfernen")
+    await expect(kasten.locator("#kontoNeu")).to_have_text("+ Weiteres Konto")
+    await expect(kasten.get_by_text("Zusammen", exact=True)).to_be_visible()
+    await expect(kasten.locator("#kontenZusammen")).to_have_text("0,00 €")
+    await expect(kasten.get_by_text("Restbetrag", exact=True)).to_be_visible()
+    await expect(kasten.locator("#kontenRest")).to_have_text("119,00 €")
+    await expect(kasten.locator("#kontenSteuer")).to_have_text("Steuer: 19 % Vorsteuer, wie beim Beleg")
+    await expect(p.locator("#kontenAufheben")).to_have_text("Aufteilung aufheben")
+    await expect(p.locator("#kontenAufheben")).to_be_visible()
+    await expect(p.locator("#kontoZeile")).to_be_hidden()
+    await expect(p.locator("#steuerZeile")).to_be_hidden()
+    await expect(p.locator("#kontenLink")).to_be_hidden()
+    await expect(p.get_by_text(REGEL_HINWEIS, exact=True)).to_have_count(0)
+    await expect(p.locator("#pruefHinweis")).to_have_text(KONTEN_HINWEIS)
+    await expect(p.locator("#aufteilen")).to_be_hidden()
+    await expect(stimmt(seite)).to_be_disabled()
+
+
+async def test_8_ac2_steuer_hinweis_nennt_den_satz_des_belegs_und_weiteres_konto(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119(schluessel="402", saetze=("7",))])
+    await konten_oeffnen(seite)
+    await expect(seite.locator("#kontenSteuer")).to_have_text("Steuer: 7 % Vorsteuer, wie beim Beleg")
+    await seite.locator("#kontoNeu").click()
+    await expect(konto_zeilen(seite)).to_have_count(3)
+    assert await konto_zeilen(seite).nth(2).locator("select.konto-wahl").input_value() == ""
+
+
+@pytest.mark.parametrize("groesse", [HANDY, BREIT], ids=["390", "breit"])
+async def test_8_ac2_schmal_und_breit_ohne_seitliches_rollen(pruef_seite, groesse):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()], groesse=groesse)
+    await konten_oeffnen(seite)
+    await konto_setzen(seite, 0, "Software und Lizenzen", "80,00")
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    for ort in (konto_zeilen(seite).locator("select.konto-wahl"), konto_zeilen(seite).locator(".konto-betrag"),
+                konto_zeilen(seite).locator("button.konto-weg"), seite.locator("#kontoNeu"), seite.locator("#kontenAufheben")):
+        for i in range(await ort.count()):
+            await ort.nth(i).scroll_into_view_if_needed()
+            assert (await ort.nth(i).bounding_box())["height"] >= 43.99, str(ort)
+
+
+# ---- #8 AC-3: live rechnen, „Stimmt so“ erst wenn alles gilt ----------------------------------------------------
+
+async def test_8_ac3_zusammen_und_restbetrag_live_stimmt_so_erst_bei_null(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await konten_oeffnen(seite)
+    await konto_setzen(seite, 0, "Bürobedarf", "80,00")
+    await konto_setzen(seite, 1, "Software und Lizenzen")
+    await expect(seite.locator("#kontenZusammen")).to_have_text("80,00 €")
+    await expect(seite.locator("#kontenRest")).to_have_text("39,00 €")
+    await expect(seite.locator("#kontenRest")).not_to_have_class(re.compile(r"\bok\b"))
+    await expect(stimmt(seite)).to_be_disabled()
+    await konto_setzen(seite, 1, betrag="39,00 €")
+    await expect(seite.locator("#kontenZusammen")).to_have_text("119,00 €")
+    await expect(seite.locator("#kontenRest")).to_have_text("0,00 €")
+    await expect(seite.locator("#kontenRest")).to_have_class(re.compile(r"\bok\b"))
+    await expect(seite.locator("#kontenMeldung")).to_have_text("")
+    await expect(stimmt(seite)).to_be_enabled()
+    await konto_setzen(seite, 1, betrag="40,00")
+    await expect(seite.locator("#kontenRest")).to_have_text("-1,00 €")
+    await expect(seite.locator("#kontenMeldung")).to_have_text(KONTEN_MELDUNG["rest"])
+    await expect(stimmt(seite)).to_be_disabled()
+
+
+async def test_8_ac3_gruende_stehen_als_meldung_im_kasten(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await konten_oeffnen(seite)
+    meldung = seite.locator("#kontenMeldung")
+    await expect(meldung).to_have_text(KONTEN_MELDUNG["konto"])
+    await konto_setzen(seite, 0, "Bürobedarf", "80,00")
+    await konto_setzen(seite, 1, betrag="39,00")
+    await expect(seite.locator("#kontenRest")).to_have_text("0,00 €")
+    await expect(meldung).to_have_text(KONTEN_MELDUNG["konto"])  # Restbetrag stimmt, aber eine Zeile ohne Konto
+    await expect(stimmt(seite)).to_be_disabled()
+    await konto_setzen(seite, 1, "Bürobedarf")
+    await expect(meldung).to_have_text(KONTEN_MELDUNG["doppelt"])
+    await expect(stimmt(seite)).to_be_disabled()
+    await konto_setzen(seite, 1, "Bewirtung")
+    await expect(stimmt(seite)).to_be_enabled()
+    await konto_setzen(seite, 1, betrag="abc")
+    await expect(meldung).to_have_text("Bitte einen Betrag wie 17,85 eintragen.")
+    await expect(stimmt(seite)).to_be_disabled()
+    await konto_setzen(seite, 0, betrag="119,00")
+    await konto_setzen(seite, 1, betrag="0")
+    await expect(seite.locator("#kontenRest")).to_have_text("0,00 €")
+    await expect(meldung).to_have_text(KONTEN_MELDUNG["betrag"])
+    await expect(stimmt(seite)).to_be_disabled()
+
+
+# ---- #8 AC-4: Absenden (Ende zu Ende) ---------------------------------------------------------------------------
+
+async def test_8_ac4_stimmt_so_schickt_teile_in_cent_keine_regel_und_zeigt_den_naechsten(pruef_seite):
+    from datetime import date
+
+    from belege import buchungen
+
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119(), baumarkt_119("baumarkt-zwei.pdf", datum="2026-12-05",
+                                                                         rechnungsnummer="B-120")])
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    await konten_oeffnen(seite)
+    await konto_setzen(seite, 0, "Bürobedarf", "80,00")
+    await konto_setzen(seite, 1, "Software und Lizenzen", "39,00")
+    await stimmt(seite).click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 1")
+    assert seite.bodies == [{"lieferant": 70103, "konto": 4930, "steuer": "401",
+                             "teile": [{"gegenkonto": 4930, "betrag": 8000}, {"gegenkonto": 4964, "betrag": 3900}]}]
+    assert all(type(t["betrag"]) is int and type(t["gegenkonto"]) is int for t in seite.bodies[0]["teile"])
+    sha = seite.sha["baumarkt-119.pdf"]
+    assert entscheidungen(seite) == [(sha, "bestaetigt", 70103, 4930, "401")]
+    assert regeln(seite) == []
+    await expect(seite.locator("#leiste")).to_be_hidden()  # kein „Gemerkt: …“
+    await wie_ohne_aufteilen(seite)  # der nächste Beleg ohne Kasten
+    gebucht, _ = buchungen.Speicher(seite.m.buchungen_db).gebuchte(date(2026, 10, 1), date(2026, 12, 31), {sha: "rechnung"})
+    [b] = [g for g in gebucht if g["sha256"] == sha]
+    assert b["teile"] == [{"schluessel": "401", "betrag": 8000, "steuer": None, "gegenkonto": 4930},
+                          {"schluessel": "401", "betrag": 3900, "steuer": None, "gegenkonto": 4964}]
+
+
+async def test_8_ac4_konto_und_steuer_kommen_vom_vorschlag_des_belegs(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await seite.locator("#wahlKonto").select_option(label="Bewirtung")
+    await seite.locator("#wahlSteuer").select_option(label="7 % Vorsteuer")
+    await konten_oeffnen(seite)
+    await konto_setzen(seite, 0, "Bewirtung", "100,00")
+    await konto_setzen(seite, 1, "Telefon und Internet", "19,00")
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    assert seite.bodies == [{"lieferant": 70103, "konto": 4930, "steuer": "401",
+                             "teile": [{"gegenkonto": 4650, "betrag": 10000}, {"gegenkonto": 4920, "betrag": 1900}]}]
+    assert regeln(seite) == []
+
+
+# ---- #8 AC-5: aufheben und wechseln -----------------------------------------------------------------------------
+
+async def test_8_ac5_aufteilung_aufheben_zeigt_die_ansicht_wie_vorher(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await konten_oeffnen(seite)
+    await konto_setzen(seite, 0, "Bürobedarf", "80,00")
+    await seite.locator("#kontenAufheben").click()
+    await wie_ohne_aufteilen(seite)
+    await expect(seite.locator("#kontenAufheben")).to_be_hidden()
+    await expect(stimmt(seite)).to_be_enabled()
+    await konten_oeffnen(seite)  # neu geöffnet: nichts von vorher
+    assert await konto_zeilen(seite).locator(".konto-betrag").evaluate_all("l => l.map(i => i.value)") == ["", ""]
+    await expect(seite.locator("#kontenRest")).to_have_text("119,00 €")
+    await seite.locator("#kontenAufheben").click()
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    assert seite.bodies == [{"lieferant": 70103, "konto": 4930, "steuer": "401"}]
+
+
+async def test_8_ac5_wechsel_zu_einem_anderen_beleg_nimmt_keine_halbe_aufteilung_mit(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119(), baumarkt_119("baumarkt-zwei.pdf", datum="2026-12-05",
+                                                                         rechnungsnummer="B-120", betrag=5000)])
+    await konten_oeffnen(seite)
+    await konto_setzen(seite, 0, "Bürobedarf", "80,00")
+    await seite.locator("#pruefNach").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("2 von 2")
+    await wie_ohne_aufteilen(seite)
+    await konten_oeffnen(seite)
+    await expect(seite.locator("#kontenGesamt")).to_have_text("Gesamtbetrag 50,00 €")
+    assert await konto_zeilen(seite).locator(".konto-betrag").evaluate_all("l => l.map(i => i.value)") == ["", ""]
+    await seite.locator("#pruefVor").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    await wie_ohne_aufteilen(seite)
+    await expect(stimmt(seite)).to_be_enabled()
+
+
+# ---- #8 AC-6: Steuer-Kasten aus #3 und Prüfen ohne Aufteilen unverändert ----------------------------------------
+
+async def test_8_ac6_steuer_kasten_bei_mehreren_saetzen_unveraendert(pruef_seite):
+    seite = await pruefen_mit(pruef_seite)
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    await expect(seite.locator("#konten")).to_be_hidden()
+    await expect(seite.locator("#kontenLink")).to_be_hidden()
+    await expect(seite.locator("#pruefHinweis")).to_have_text(AUFTEILEN_HINWEIS)
+    await voll_aufteilen(seite)
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    assert seite.bodies == [{"lieferant": 70103, "konto": 4930, "steuer": "mehrere",
+                             "teile": [{"schluessel": "402", "betrag": 2140, "steuer": 140},
+                                       {"schluessel": "401", "betrag": 1785, "steuer": 285}]}]
+
+
+async def test_8_ac6_auswahl_und_stimmt_so_ohne_aufteilen_wie_bisher(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119(), baumarkt_119("baumarkt-zwei.pdf", datum="2026-12-05",
+                                                                         rechnungsnummer="B-120")])
+    await stimmt(seite).click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 1")
+    await seite.locator("#wahlKonto").select_option(label="Bewirtung")
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Gemerkt: gilt ab jetzt für alle Belege von Beispiel Baumarkt KG.")).to_be_visible()
+    assert seite.bodies == [{"lieferant": 70103, "konto": 4930, "steuer": "401"},
+                            {"lieferant": 70103, "konto": 4650, "steuer": "401"}]
+    assert regeln(seite) == [(70103, 4650, "401")]
