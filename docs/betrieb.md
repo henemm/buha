@@ -146,12 +146,13 @@ Nur lesend, nie „Archivieren“ gegen das echte Archiv (GoBD), keine echten Be
 Die Sicherung richtet der Betreiber außerhalb dieses Repos ein (z. B. täglich per Cron, verschlüsselt auf einen zweiten
 Rechner). Die folgende Beschreibung geht von Archiven `~/backups/buha-data_<datum>.tar.gz` (Rechte 600) aus.
 
-- **Enthalten:** `daten/anmeldung/anmeldung.sqlite`, `daten/zustand.json`, `config.toml`, `token.json`,
+- **Enthalten:** `daten/anmeldung/anmeldung.sqlite`, `daten/buchungen.sqlite`, `daten/bewegungen.sqlite`, sobald es eine
+  Übergabe gab `daten/uebergaben.sqlite` und der Ordner `daten/uebergaben/` mit den Paketen, dazu `daten/zustand.json`, `config.toml`, `token.json`,
   `credentials.json`, `belege-job.key.json` und `buha.env` (liegt im Archiv ganz oben). Das Archiv enthält also Zugangsdaten.
-- **Nicht enthalten:** das Belegarchiv (liegt im Bucket) und `manifest.jsonl` (neu aufbaubar).
-- **Zusätzlich zu sichern:** `daten/buchungen.sqlite`, `daten/bewegungen.sqlite`, `daten/uebergaben.sqlite` und der Ordner
-  `daten/uebergaben/` (#108).
-- **Datenbank:** Kopie über `sqlite3 .backup`, danach `integrity_check` und Prüfung auf die drei Tabellen; die laufende Datei wird nie direkt kopiert.
+- **Nicht enthalten:** das Belegarchiv (liegt im Bucket), `manifest.jsonl` (neu aufbaubar) und `daten/finom.json` (nach
+  einer Wiederherstellung neu verbinden, siehe „Finom verbinden“).
+- **Datenbanken:** Kopie über `sqlite3 .backup`, danach `integrity_check` und Prüfung auf die erwarteten Tabellen; die
+  laufenden Dateien werden nie direkt kopiert. Die Pakete werden nach dem Übergabeprotokoll kopiert.
 - **Fehler:** Fehlt eine Datei oder scheitert Kopie, Prüfung oder Packen, soll kein Archiv entstehen und eine Warnung
   kommen; ältere Archive bleiben liegen.
 - Nur wenn Umgebungsdatei und Datenbank beide fehlen, gilt BuHa als nicht eingerichtet und wird übergangen.
@@ -164,8 +165,8 @@ Rechner). Die folgende Beschreibung geht von Archiven `~/backups/buha-data_<datu
 ZIEL=$(mktemp -d /var/tmp/buha-zurueck.XXXXXX)         # Rechte 700
 ARCHIV=$(ls -t ~/backups/buha-data_*.tar.gz | head -1)
 tar xzpf "$ARCHIV" -C "$ZIEL"
-find "$ZIEL" -type f | wc -l                           # 7
-sqlite3 "$ZIEL/daten/anmeldung/anmeldung.sqlite" 'PRAGMA integrity_check;' .tables   # ok; code, sitzung, versand
+find "$ZIEL" -type f | wc -l                           # 9, mit Übergaben entsprechend mehr
+find "$ZIEL/daten" -name '*.sqlite' -print -exec sqlite3 {} 'PRAGMA integrity_check;' .tables \;   # je Datei ok und Tabellen
 ```
 
 Fehlt das lokale Archiv, zuerst aus der Zweitsicherung holen und `ARCHIV` auf die geholte Datei setzen.
@@ -176,9 +177,11 @@ Klon und die Ordner wie unter „Einrichten“ anlegen. Alte `-wal`- und `-shm`-
 ```
 sudo systemctl stop buha
 cd ~/henemm-buchfuhrung
-rm -f daten/anmeldung/anmeldung.sqlite-wal daten/anmeldung/anmeldung.sqlite-shm
+rm -f daten/anmeldung/anmeldung.sqlite-{wal,shm} daten/{buchungen,bewegungen,uebergaben}.sqlite-{wal,shm}
 install -m 600 "$ZIEL/daten/anmeldung/anmeldung.sqlite" daten/anmeldung/
-install -m 600 "$ZIEL/daten/zustand.json" daten/
+install -m 600 "$ZIEL"/daten/{buchungen,bewegungen}.sqlite "$ZIEL/daten/zustand.json" daten/
+[ -f "$ZIEL/daten/uebergaben.sqlite" ] && install -m 600 "$ZIEL/daten/uebergaben.sqlite" daten/
+[ -d "$ZIEL/daten/uebergaben" ] && cp -rp "$ZIEL/daten/uebergaben" daten/
 install -m 600 "$ZIEL"/{config.toml,token.json,credentials.json,belege-job.key.json} .
 install -m 600 "$ZIEL/buha.env" ~/.config/buha/
 sudo systemctl start buha
