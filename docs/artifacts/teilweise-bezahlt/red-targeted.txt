@@ -1,0 +1,289 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 652 items / 639 deselected / 13 selected
+
+tests/test_zuordnung.py FFFFF                                            [ 38%]
+tests/test_dienst.py FF..                                                [ 69%]
+tests/test_oberflaeche.py FFFF                                           [100%]
+
+=================================== FAILURES ===================================
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_zuordnung.py:698: AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_zuordnung.py:709: AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_zuordnung.py:726: AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_zuordnung.py:735: AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_zuordnung.py:742: AttributeError: module 'belege.zuordnung' has no attribute 'lies_teilzahlungen'. Did you mean: 'lies_offene_zahlungen'?
+E   AssertionError: assert {'app.name': ...f dich.', ...} == {'app.name': ...f dich.', ...}
+      
+      Omitting 221 identical items, use -vv to show
+      Right contains 5 more items:
+      {'beleg.offen': 'Noch offen',
+       'beleg.rechnungsbetrag': 'Rechnungsbetrag',
+       'beleg.zahlung': 'Zahlung',
+       'beleg.zahlung.vom': 'Zahlung vom {datum}',
+       'belege.marke.teilweise': 'teilweise bezahlt'}
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_dienst.py:139: AssertionError: assert {'app.name': ...f dich.', ...} == {'app.name': ...f dich.', ...}
+E   AssertionError: assert {'archiviert'...groesse', ...} == {'archiviert'...groesse', ...}
+      
+      Extra items in the right set:
+      'teilzahlung'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_dienst.py:2680: AssertionError: assert {'archiviert'...groesse', ...} == {'archiviert'...groesse', ...}
+E   AssertionError: Locator expected to have text 'teilweise bezahlt'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_text" locator("#belegListe .zeile").filter(has_text="Rechnung R-1001").locator(".rechts .marke.m-warn") with timeout 5000ms
+      - waiting for locator("#belegListe .zeile").filter(has_text="Rechnung R-1001").locator(".rechts .marke.m-warn")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Belege" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - searchbox
+      - text: Dezember 2026 3 Belege
+      - button "Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026 10.12. E-Rechnung":
+        - text: Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026
+        - time: 10.12.
+        - text: E-Rechnung
+      - button "Muster Büroservice GmbH Rechnung R-1001 03.12.":
+        - text: Muster Büroservice GmbH Rechnung R-1001
+        - time: 03.12.
+      - button "Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting 02.12.":
+        - text: Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting
+        - time: 02.12.
+      - text: November 2026 1 Beleg
+      - button "quittung-baumarkt.jpg Bild 28.11.":
+        - text: quittung-baumarkt.jpg Bild
+        - time: 28.11.
+      - paragraph: Beleg
+      - heading "Beispiel Mobilfunk AG" [level=2]
+      - paragraph: Ihre Rechnung Dezember 2026
+      - link "Original öffnen":
+        - /url: /api/belege/a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037/datei
+      - paragraph: Öffnet die archivierte Datei unverändert in einem neuen Fenster.
+      - term: Eingegangen
+      - definition: 10.12.2026, 08:15 Uhr
+      - term: Archiviert
+      - definition: 10.12.2026, 08:30 Uhr
+      - paragraph: Herkunft
+      - term: Quelle
+      - definition: Gmail
+      - term: Von
+      - definition: Beispiel Mobilfunk AG <rechnung@mobilfunk.beispiel>
+      - term: Betreff
+      - definition: Ihre Rechnung Dezember 2026
+      - term: Datei
+      - definition: mobilfunk-dezember.pdf · 1 KB
+      - term: Art
+      - definition: E-Rechnung (PDF)
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_oberflaeche.py:3491: AssertionError: Locator expected to have text 'teilweise bezahlt'
+E   AssertionError: Locator expected to have text 'teilweise bezahlt'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_text" locator("#belegListe .zeile").filter(has_text="Rechnung R-1001").locator(".rechts .marke.m-warn") with timeout 5000ms
+      - waiting for locator("#belegListe .zeile").filter(has_text="Rechnung R-1001").locator(".rechts .marke.m-warn")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Belege" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - searchbox
+      - text: Dezember 2026 3 Belege
+      - button "Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026 10.12. E-Rechnung":
+        - text: Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026
+        - time: 10.12.
+        - text: E-Rechnung
+      - button "Muster Büroservice GmbH Rechnung R-1001 03.12.":
+        - text: Muster Büroservice GmbH Rechnung R-1001
+        - time: 03.12.
+      - button "Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting 02.12.":
+        - text: Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting
+        - time: 02.12.
+      - text: November 2026 1 Beleg
+      - button "quittung-baumarkt.jpg Bild 28.11.":
+        - text: quittung-baumarkt.jpg Bild
+        - time: 28.11.
+      - paragraph: Beleg
+      - heading "Beispiel Mobilfunk AG" [level=2]
+      - paragraph: Ihre Rechnung Dezember 2026
+      - link "Original öffnen":
+        - /url: /api/belege/a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037/datei
+      - paragraph: Öffnet die archivierte Datei unverändert in einem neuen Fenster.
+      - term: Eingegangen
+      - definition: 10.12.2026, 08:15 Uhr
+      - term: Archiviert
+      - definition: 10.12.2026, 08:30 Uhr
+      - paragraph: Herkunft
+      - term: Quelle
+      - definition: Gmail
+      - term: Von
+      - definition: Beispiel Mobilfunk AG <rechnung@mobilfunk.beispiel>
+      - term: Betreff
+      - definition: Ihre Rechnung Dezember 2026
+      - term: Datei
+      - definition: mobilfunk-dezember.pdf · 1 KB
+      - term: Art
+      - definition: E-Rechnung (PDF)
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_oberflaeche.py:3491: AssertionError: Locator expected to have text 'teilweise bezahlt'
+E   AssertionError: Locator expected to have text 'teilweise bezahlt'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_text" locator("#belegListe .zeile").filter(has_text="Rechnung R-1001").locator(".marke") with timeout 5000ms
+      - waiting for locator("#belegListe .zeile").filter(has_text="Rechnung R-1001").locator(".marke")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Belege" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - searchbox
+      - text: Dezember 2026 3 Belege
+      - button "Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026 10.12. E-Rechnung":
+        - text: Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026
+        - time: 10.12.
+        - text: E-Rechnung
+      - button "Muster Büroservice GmbH Rechnung R-1001 03.12.":
+        - text: Muster Büroservice GmbH Rechnung R-1001
+        - time: 03.12.
+      - button "Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting 02.12.":
+        - text: Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting
+        - time: 02.12.
+      - text: November 2026 1 Beleg
+      - button "quittung-baumarkt.jpg Bild 28.11.":
+        - text: quittung-baumarkt.jpg Bild
+        - time: 28.11.
+      - paragraph: Beleg
+      - heading "Beispiel Mobilfunk AG" [level=2]
+      - paragraph: Ihre Rechnung Dezember 2026
+      - link "Original öffnen":
+        - /url: /api/belege/a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037/datei
+      - paragraph: Öffnet die archivierte Datei unverändert in einem neuen Fenster.
+      - term: Eingegangen
+      - definition: 10.12.2026, 08:15 Uhr
+      - term: Archiviert
+      - definition: 10.12.2026, 08:30 Uhr
+      - paragraph: Herkunft
+      - term: Quelle
+      - definition: Gmail
+      - term: Von
+      - definition: Beispiel Mobilfunk AG <rechnung@mobilfunk.beispiel>
+      - term: Betreff
+      - definition: Ihre Rechnung Dezember 2026
+      - term: Datei
+      - definition: mobilfunk-dezember.pdf · 1 KB
+      - term: Art
+      - definition: E-Rechnung (PDF)
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_oberflaeche.py:3530: AssertionError: Locator expected to have text 'teilweise bezahlt'
+E   AssertionError: Locator expected to have text 'teilweise bezahlt'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_text" locator("#belegListe .zeile").filter(has_text="Rechnung R-1001").locator(".marke") with timeout 5000ms
+      - waiting for locator("#belegListe .zeile").filter(has_text="Rechnung R-1001").locator(".marke")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Belege" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - searchbox
+      - text: Dezember 2026 3 Belege
+      - button "Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026 10.12. E-Rechnung":
+        - text: Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026
+        - time: 10.12.
+        - text: E-Rechnung
+      - button "Muster Büroservice GmbH Rechnung R-1001 03.12.":
+        - text: Muster Büroservice GmbH Rechnung R-1001
+        - time: 03.12.
+      - button "Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting 02.12.":
+        - text: Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting
+        - time: 02.12.
+      - text: November 2026 1 Beleg
+      - button "quittung-baumarkt.jpg Bild 28.11.":
+        - text: quittung-baumarkt.jpg Bild
+        - time: 28.11.
+      - paragraph: Beleg
+      - heading "Beispiel Mobilfunk AG" [level=2]
+      - paragraph: Ihre Rechnung Dezember 2026
+      - link "Original öffnen":
+        - /url: /api/belege/a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037/datei
+      - paragraph: Öffnet die archivierte Datei unverändert in einem neuen Fenster.
+      - term: Eingegangen
+      - definition: 10.12.2026, 08:15 Uhr
+      - term: Archiviert
+      - definition: 10.12.2026, 08:30 Uhr
+      - paragraph: Herkunft
+      - term: Quelle
+      - definition: Gmail
+      - term: Von
+      - definition: Beispiel Mobilfunk AG <rechnung@mobilfunk.beispiel>
+      - term: Betreff
+      - definition: Ihre Rechnung Dezember 2026
+      - term: Datei
+      - definition: mobilfunk-dezember.pdf · 1 KB
+      - term: Art
+      - definition: E-Rechnung (PDF)
+/Users/hem/Developer/buha/.claude/worktrees/distributed-sleeping-quasar/tests/test_oberflaeche.py:3530: AssertionError: Locator expected to have text 'teilweise bezahlt'
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_5_ac1_rechnungsbetrag_und_zahlungen_nach_datum
+FAILED tests/test_zuordnung.py::test_5_ac1_gleicher_tag_nach_finom_id - Attri...
+FAILED tests/test_zuordnung.py::test_5_ac2_bezahlt_eins_zu_eins_ohne_zuordnung_und_gemischt_fehlen
+FAILED tests/test_zuordnung.py::test_5_ac2_ohne_bekanntes_positives_brutto_kein_eintrag
+FAILED tests/test_zuordnung.py::test_5_ac2_ohne_datei_oder_tabelle_leer_und_legt_nichts_an
+FAILED tests/test_dienst.py::test_ac3_katalog_enthaelt_die_festgelegten_wortlaute
+FAILED tests/test_dienst.py::test_5_ac3_nur_r1001_traegt_teilzahlung_und_jeder_abruf_liest_neu
+FAILED tests/test_oberflaeche.py::test_5_ac5_marke_in_der_zeile_und_zahlungsblock_im_beleg[chromium]
+FAILED tests/test_oberflaeche.py::test_5_ac5_marke_in_der_zeile_und_zahlungsblock_im_beleg[webkit]
+FAILED tests/test_oberflaeche.py::test_5_ac6_voll_bezahlt_nach_neuladen_ohne_marke_und_block[chromium]
+FAILED tests/test_oberflaeche.py::test_5_ac6_voll_bezahlt_nach_neuladen_ohne_marke_und_block[webkit]
+================ 11 failed, 2 passed, 639 deselected in 24.15s =================

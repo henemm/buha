@@ -94,8 +94,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rechts{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
 .marke{font-size:.75rem;font-weight:600;font-style:normal;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:99px;padding:0 7px;line-height:1.5}
 .detail{min-width:0;padding-top:8px}
-.dkopf,.ueber{margin:0;color:var(--muted);font-weight:700;font-size:.8125rem;text-transform:uppercase;letter-spacing:.04em}
+.dkopf,.ueber,.zkopf{margin:0;color:var(--muted);font-weight:700;font-size:.8125rem;text-transform:uppercase;letter-spacing:.04em}
 .ueber{margin:20px 4px 6px}
+.zkopf{display:flex;align-items:center;gap:6px}.zkopf .marke{text-transform:none;letter-spacing:0}
+.m-warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
+.angaben .rest dt,.angaben .rest dd{font-weight:700;color:var(--warn)}
+#belegZahlung{margin:0 0 18px}
 .detail h2{font:700 1.75rem/1.15 var(--f-display);margin:4px 0 2px;overflow-wrap:anywhere}
 .dsub{margin:0 0 18px;color:var(--muted)}
 .btn.primaer{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;font-size:1rem;text-decoration:none}

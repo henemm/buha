@@ -3460,3 +3460,82 @@ async def test_101_ac6_nur_gebuchte_liste_statt_alles_erledigt_zahl_0(pruef_seit
     await expect(seite.get_by_text("Alles erledigt", exact=True)).to_be_hidden()
     await expect(seite.locator("#buchungGruppe")).to_be_hidden()
     await expect(seite.locator(ZAHL)).to_be_hidden()
+
+
+# ==== #5: teilweise bezahlt mit Restbetrag (Entwurf A: rote Marke, Zahlungsblock im Beleg) ==========================
+
+async def _r1001_teilweise(seite):
+    from conftest import teilzahlungen_anlegen
+
+    seite.r1001 = seite.bestand.belege["R-1001.pdf"]["sha256"]
+    seite.bewegungen = seite.bestand.konfig.zustand_pfad.parent / "bewegungen.sqlite"
+    teilzahlungen_anlegen(seite.bewegungen, seite.r1001, [("T1", "2026-11-12", 20000), ("T2", "2026-12-03", 10000)])
+
+
+def _mit_r1001():
+    from conftest import belege_standard, r1001
+
+    return belege_standard() + [r1001()]
+
+
+async def zahlung_block(seite):
+    return await seite.evaluate("[...document.querySelectorAll('#belegZahlung dl div')].map(d => "
+                                "[d.querySelector('dt').textContent, d.querySelector('dd').textContent])")
+
+
+async def test_5_ac5_marke_in_der_zeile_und_zahlungsblock_im_beleg(belege_seite):
+    # GIVEN R-1001 (480,00 €) mit Raten über 200,00 € und 100,00 €; Desktop, hell
+    seite = await belege_seite(_mit_r1001(), vorher=_r1001_teilweise)
+    r = zeile(seite, "Rechnung R-1001")
+    # THEN die Zeile trägt die rote Marke „teilweise bezahlt“ hinter dem Datum, sonst keine Zeile
+    await expect(r.locator(".rechts .marke.m-warn")).to_have_text("teilweise bezahlt")
+    await expect(seite.locator("#belegListe .m-warn")).to_have_count(1)
+    await expect(zeile(seite, "Beispiel Mobilfunk AG").locator(".marke")).to_have_text("E-Rechnung")
+    assert await r.locator(".rechts").evaluate("e => [...e.children].map(k => k.tagName)") == ["TIME", "I"]
+    warn = await r.locator(".marke").evaluate("e => getComputedStyle(e).color")
+    assert warn == "rgb(194, 65, 45)"
+    # Der neueste Beleg (Mobilfunk) zeigt keinen Zahlungsblock
+    block = seite.locator("#belegZahlung")
+    await expect(seite.locator("#beleg h2")).to_have_text("Beispiel Mobilfunk AG")
+    await expect(block).to_be_hidden()
+    # WHEN R-1001 gewählt wird: Block unter „Original öffnen“ mit Überschrift und Marke, Beträge, rot und fett „Noch offen“
+    await r.click()
+    await expect(seite.locator("#beleg h2")).to_have_text("Muster Büroservice GmbH")
+    await expect(block).to_be_visible()
+    await expect(block.locator("p span")).to_have_text("Zahlung")
+    await expect(block.locator("p .marke.m-warn")).to_have_text("teilweise bezahlt")
+    assert await zahlung_block(seite) == [["Rechnungsbetrag", "480,00 €"], ["Zahlung vom 12.11.2026", "200,00 €"],
+                                          ["Zahlung vom 03.12.2026", "100,00 €"], ["Noch offen", "180,00 €"]]
+    rest = block.locator("dl div").last
+    for teil in ("dt", "dd"):
+        stil = await rest.locator(teil).evaluate("e => [getComputedStyle(e).color, getComputedStyle(e).fontWeight]")
+        assert stil == ["rgb(194, 65, 45)", "700"], teil
+    oeffnen, kasten, zeiten = [await seite.locator(s).bounding_box() for s in ("#oeffnen", "#belegZahlung", "#belegZeiten")]
+    assert oeffnen["y"] + oeffnen["height"] <= kasten["y"] and kasten["y"] + kasten["height"] <= zeiten["y"]
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    # Andere Belege: weder Marke noch Block
+    await zeile(seite, "Beispiel Hosting GmbH").click()
+    await expect(seite.locator("#beleg h2")).to_have_text("Beispiel Hosting GmbH")
+    await expect(block).to_be_hidden()
+    assert await zahlung_block(seite) == []
+    assert (await angaben(seite))[0] == ["Eingegangen", "02.12.2026, 09:41 Uhr"]
+
+
+async def test_5_ac6_voll_bezahlt_nach_neuladen_ohne_marke_und_block(belege_seite):
+    # GIVEN R-1001 teilweise bezahlt, dann eine weitere Zahlung über 180,00 € (Summe = Rechnungsbetrag)
+    from conftest import teilzahlungen_anlegen
+
+    seite = await belege_seite(_mit_r1001(), vorher=_r1001_teilweise)
+    r = zeile(seite, "Rechnung R-1001")
+    await expect(r.locator(".marke")).to_have_text("teilweise bezahlt")
+    teilzahlungen_anlegen(seite.bewegungen, seite.r1001, [("T3", "2026-12-20", 18000)])
+    # WHEN die Ansicht neu geladen wird
+    await seite.reload()
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(4)
+    # THEN sind Marke und Block weg
+    await expect(r.locator(".marke")).to_have_count(0)
+    await expect(seite.locator("#belegListe .m-warn")).to_have_count(0)
+    await r.click()
+    await expect(seite.locator("#beleg h2")).to_have_text("Muster Büroservice GmbH")
+    await expect(seite.locator("#belegZahlung")).to_be_hidden()
+    assert await zahlung_block(seite) == []

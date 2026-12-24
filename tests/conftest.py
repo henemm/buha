@@ -634,3 +634,27 @@ def uebersicht_bestand(ordner, ab: str | None = "2026-10-01", zusatz=()):
     for fid, grund in (("Z-OKTOBER", "Bankgebühr"), ("Z-DEZEMBER", "Versicherung ohne Rechnung")):
         assert s.kein_beleg(fid, grund, "2026-12-22T08:00:00+00:00")
     return config.lade(ordner / "config.toml"), shas
+
+
+# ==== #5: teilweise bezahlt mit Restbetrag: erfundene Rechnung R-1001 (480,00 €) und Raten mit Regel teil ==========
+
+def r1001() -> dict:
+    """Die erfundene Rechnung R-1001 als Beleg im lokalen Archiv (für `bestand([...])`)."""
+    return {"dateiname": "R-1001.pdf", "daten": b"%PDF-1.4 erfunden: Rechnung R-1001", "format": "pdf",
+            "mime": "application/pdf", "quelle": "gmail", "empfangen_am": "2026-12-03T08:14:00+00:00",
+            "aufgenommen_am": "2026-12-03T08:15:00+00:00",
+            "quell_info": {"von": "Muster Büroservice GmbH <rechnung@buero.beispiel>", "betreff": "Rechnung R-1001"}}
+
+
+def teilzahlungen_anlegen(pfad, sha: str, raten: list[tuple[str, str, int]], brutto: str = "480.00") -> None:
+    """Raten (finom_id, JJJJ-MM-TT, Cent) als Zahlungen in `transaktion`, je eine Zeile mit Regel teil in `zuordnung`,
+    dazu das Brutto des Belegs in `beleg_angaben`; mehrfach aufrufbar (weitere Raten)."""
+    from decimal import Decimal
+
+    from belege import zuordnung
+    from belege.auslesen import Angaben
+
+    zahlungen_anlegen(pfad, [zahlung(f, d, -c, "Muster Büroservice GmbH", "Rate R-1001") for f, d, c in raten])
+    angaben = Angaben(quelle="text", art="rechnung", rechnungsnummer="R-1001", datum="2026-11-10",
+                      aussteller="Muster Büroservice GmbH", brutto=Decimal(brutto), waehrung="EUR")
+    zuordnung.Speicher(pfad).speichere({sha: angaben}, [(f, sha, c, "teil") for f, _, c in raten], "2026-12-04T05:17:00+00:00")
