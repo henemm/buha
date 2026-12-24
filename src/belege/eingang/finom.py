@@ -54,8 +54,8 @@ async def _oauth(pfad: str, **senden) -> dict:
 
 
 async def _tausche(pfad: Path, zugang: dict, **daten) -> None:
-    """Code oder Erneuerungsschlüssel gegen Schlüssel tauschen und sofort atomar speichern (Rotation)."""
-    antwort = await _oauth("/pa/v1/oauth/token", data={"client_id": zugang["client_id"], **daten})
+    """Code oder Erneuerungsschlüssel gegen Schlüssel tauschen (mit resource, RFC 8707) und sofort atomar speichern (Rotation)."""
+    antwort = await _oauth("/pa/v1/oauth/token", data={"client_id": zugang["client_id"], "resource": basis() + "/mcp", **daten})
     zugang.update(zugang=str(antwort["access_token"]), erneuerung=antwort.get("refresh_token") or zugang.get("erneuerung"),
                   ablauf=time.time() + float(antwort.get("expires_in") or 3600))
     zugang.pop("offen", None)
@@ -75,7 +75,7 @@ async def verbinden_url(pfad: Path, ruecksprung: str, jetzt: float) -> str:
     pruef = base64.urlsafe_b64encode(hashlib.sha256(pruefwert.encode()).digest()).rstrip(b"=").decode()
     return basis() + "/pa/v1/oauth/authorize?" + urlencode({
         "response_type": "code", "client_id": zugang["client_id"], "redirect_uri": ruecksprung, "state": state,
-        "code_challenge": pruef, "code_challenge_method": "S256"})
+        "code_challenge": pruef, "code_challenge_method": "S256", "resource": basis() + "/mcp"})
 
 
 async def rueckruf(pfad: Path, ruecksprung: str, code: str, state: str, jetzt: float) -> str | None:
