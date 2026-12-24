@@ -32,7 +32,7 @@ from ..texte_de import GRUND_PRIVAT, TEXTE
 from . import belegzip, extf
 
 PLATZHALTER_BERATER, PLATZHALTER_MANDANT, PLATZHALTER_BANK = 1001, 1, 1800
-PLATZHALTER_VERRECHNUNG = 1370  # #7: Verrechnung Gesellschafter, bis das Steuerbüro das Konto nennt
+PLATZHALTER_VERRECHNUNG = 1370  # #49: nur Vorbelegung, nie im Paket (in SKR04 ist 1370 ein echtes Konto: Durchlaufende Posten)
 BELEGKREISE = {"eingang": belegzip.EINGANG, "ausgang": belegzip.AUSGANG, "": belegzip.SONSTIGE}
 
 
@@ -320,7 +320,11 @@ def erzeuge_aus_posten(posten: list[Posten], von: date, bis: date, bezeichnung: 
     jetzt, zahlungen = jetzt or datetime.now(), zahlungen or []
     quartal = bool(posten or zahlungen) and all(p.personenkonto is not None for p in posten)
     privat = _privat_posten(zahlungen, dk.verrechnungskonto or PLATZHALTER_VERRECHNUNG) if quartal else []
-    mit_verrechnung = bool(privat) or any(p.privat for p in posten)
+    if (privat or any(p.privat for p in posten)) and not dk.verrechnungskonto:
+        # #49: lieber kein Paket als ein Paket mit erfundenem Konto
+        raise ListenFehler("[datev] verrechnungskonto fehlt: Das Paket enthält private Zahlungen oder privat bezahlte "
+                           "Belege und braucht dafür das Verrechnungskonto Gesellschafter (SKR04 z. B. 3640). "
+                           "Bitte in der config.toml unter [datev] eintragen; es wurde kein Paket erzeugt.")
     posten = posten + privat  # #7: private Zahlungen buchen über die Bank, das Paket bleibt ein Quartalspaket
     bankkonto = dk.bankkonto or PLATZHALTER_BANK
     kopf = _kopf(dk, von, bis, bezeichnung, jetzt)
@@ -355,8 +359,7 @@ def erzeuge_aus_posten(posten: list[Posten], von: date, bis: date, bezeichnung: 
         pfad.parent.mkdir(parents=True, exist_ok=True)
         pfad.write_bytes(daten)
     return Ergebnis(ordner=ausgabe, dateien=[pfad for pfad, _ in inhalt],
-                    platzhalter=[x for x in dk.platzhalter if not (quartal and x == "Bankkonto" and not privat)]
-                    + (["Verrechnungskonto"] if mit_verrechnung and not dk.verrechnungskonto else []),
+                    platzhalter=[x for x in dk.platzhalter if not (quartal and x == "Bankkonto" and not privat)],
                     anzahl_buchungen=len(posten), anzahl_belege=len(belege))
 
 
@@ -457,12 +460,12 @@ Zahlungen sind nicht enthalten, bitte buchen Sie die Zahlungen wie bisher aus de
 """ if not privat else f"""Vorkontierte Rechnungen des Quartals nach Belegdatum: Eingangsrechnungen Aufwand an Kreditor,
 Ausgangsrechnungen Debitor an Erlös. Der Stapel ist NICHT festgeschrieben (Festschreibung = 0).
 Private Zahlungen (Grund „{GRUND_PRIVAT}“) stehen als Buchung über die Bank gegen das Verrechnungskonto
-{_nummer(dk.verrechnungskonto, PLATZHALTER_VERRECHNUNG, 'das Verrechnungskonto Gesellschafter')} im Stapel. Alle übrigen
+{dk.verrechnungskonto} im Stapel. Alle übrigen
 Zahlungen sind nicht enthalten, bitte buchen Sie sie wie bisher aus dem Bankabruf.
 """)
     if any(p.privat for p in posten):  # #7
         teile.append("Privat bezahlte Belege (vom Gesellschafter privat bezahlt) stehen als Aufwand an das Verrechnungskonto "
-                     f"{_nummer(dk.verrechnungskonto, PLATZHALTER_VERRECHNUNG, 'das Verrechnungskonto Gesellschafter')}, "
+                     f"{dk.verrechnungskonto}, "
                      "nicht an den Kreditor.\n")
     if posten:
         teile.append(_abschnitt_stapel(kopf, dk, posten, zip_namen))

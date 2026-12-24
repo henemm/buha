@@ -983,10 +983,10 @@ def test_7_ac4_platzhalter_ohne_verrechnungskonto_nur_wenn_privat(tmp_path):
     _, shas, k = _bestand(tmp_path)
     assert "Verrechnungskonto" not in _uebergib(k, "2026-4", JETZT, probe=tmp_path / "probe1").platzhalter
     _privat(tmp_path, shas[0])
-    erg = _uebergib(k, "2026-4", JETZT, probe=tmp_path / "probe2")
-    assert "Verrechnungskonto" in erg.platzhalter
-    assert "1370" in [z[7] for z in _stapel(erg.ordner)]
-    assert "1370" in _anleitung(erg.ordner) and "PLATZHALTER" in _anleitung(erg.ordner)
+    from belege.datev import paket
+    with pytest.raises(paket.ListenFehler, match=r"\[datev\] verrechnungskonto fehlt"):  # #49
+        _uebergib(k, "2026-4", JETZT, probe=tmp_path / "probe2")
+    assert not (tmp_path / "probe2").exists(), "kein Paket, kein Rest"
 
 
 @pytest.mark.parametrize("hin", [True, False])
