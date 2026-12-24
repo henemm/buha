@@ -120,6 +120,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "anmeldung.code.andere": "Andere Adresse",
         "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
         **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
+        **NEUE_WORTLAUTE_5,
         # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
         "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
         "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
@@ -2750,3 +2751,60 @@ async def test_7_ac1_grund_privat_gesellschafter_wird_gespeichert(zahlungen_clie
     assert antwort.status == 200 and await antwort.json() == {"ok": True}
     assert [(z[0], z[1]) for z in _ohne_beleg(c)] == [("Z1", "Privat (Gesellschafter)")]
     assert await _zahlungen(c) == []
+
+# ==== #5: teilweise bezahlt mit Restbetrag (AC-3, AC-4) ===========================================================
+
+NEUE_WORTLAUTE_5 = {"belege.marke.teilweise": "teilweise bezahlt", "beleg.zahlung": "Zahlung",
+                    "beleg.rechnungsbetrag": "Rechnungsbetrag", "beleg.zahlung.vom": "Zahlung vom {datum}",
+                    "beleg.offen": "Noch offen"}  # Wortlaut der Spec
+
+
+def _bewegungen_von(c):
+    return c.bestand.konfig.zustand_pfad.parent / "bewegungen.sqlite"
+
+
+async def test_5_ac3_nur_r1001_traegt_teilzahlung_und_jeder_abruf_liest_neu(belege_client):
+    """AC-3: GIVEN R-1001 (480,00 €) mit zwei Raten (200,00 € und 100,00 €); WHEN GET /api/belege (angemeldet);
+    THEN `teilzahlung` mit rechnungsbetrag 48000, zwei Zahlungen, offen 18000; alle anderen ohne das Feld."""
+    from conftest import belege_standard, r1001, teilzahlungen_anlegen
+
+    c = await belege_client(belege_standard() + [r1001()])
+    sha = c.bestand.belege["R-1001.pdf"]["sha256"]
+    teilzahlungen_anlegen(_bewegungen_von(c), sha, [("T2", "2026-12-03", 10000), ("T1", "2026-11-12", 20000)])
+    antwort = await c.get("/api/belege", headers=c.kopf)
+    assert antwort.status == 200
+    belege = (await antwort.json())["belege"]
+    assert len(belege) == 4
+    r = next(b for b in belege if b["sha256"] == sha)
+    assert set(r) == FELDER | {"teilzahlung"}
+    assert r["teilzahlung"] == {"rechnungsbetrag": 48000, "zahlungen": [{"datum": "2026-11-12", "betrag": 20000},
+                                                                         {"datum": "2026-12-03", "betrag": 10000}],
+                                "offen": 18000}
+    assert all(set(b) == FELDER for b in belege if b["sha256"] != sha)
+    # Eine dritte Rate über den Rest: der nächste Abruf liest neu, das Feld ist weg (AC-6).
+    teilzahlungen_anlegen(_bewegungen_von(c), sha, [("T3", "2026-12-20", 18000)])
+    belege = (await (await c.get("/api/belege", headers=c.kopf)).json())["belege"]
+    assert all(set(b) == FELDER for b in belege)
+
+
+async def test_5_ac3_abgemeldet_401_ohne_belege(belege_client):
+    from conftest import r1001, teilzahlungen_anlegen
+
+    c = await belege_client([r1001()])
+    teilzahlungen_anlegen(_bewegungen_von(c), c.bestand.belege["R-1001.pdf"]["sha256"], [("T1", "2026-11-12", 20000)])
+    c.session.cookie_jar.clear()
+    antwort = await c.get("/api/belege")
+    assert antwort.status == 401 and "belege" not in await antwort.json()
+
+
+async def test_5_ac4_unlesbare_datenbank_liste_ohne_teilzahlung(belege_client):
+    """AC-4: GIVEN eine unlesbare bewegungen.sqlite; WHEN GET /api/belege; THEN 200 mit der Liste ohne `teilzahlung`."""
+    from conftest import belege_standard, r1001
+
+    c = await belege_client(belege_standard() + [r1001()])
+    _bewegungen_von(c).parent.mkdir(parents=True, exist_ok=True)
+    _bewegungen_von(c).write_bytes(b"das ist keine Datenbank" * 50)
+    antwort = await c.get("/api/belege", headers=c.kopf)
+    assert antwort.status == 200
+    belege = (await antwort.json())["belege"]
+    assert len(belege) == 4 and all(set(b) == FELDER for b in belege)

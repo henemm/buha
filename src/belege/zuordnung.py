@@ -108,6 +108,39 @@ def lies_euro(pfad: Path) -> dict[str, int]:
         db.close()
 
 
+def lies_teilzahlungen(pfad: Path) -> dict[str, dict]:
+    """#5: Belege, die erst teilweise bezahlt sind: alle Zeilen Regel 'teil', Brutto (Zwischenstand der laufenden Version)
+    bekannt und positiv, Summe kleiner als der Rechnungsbetrag. Je sha256 {"rechnungsbetrag": Cent, "zahlungen":
+    [{"datum", "betrag"}]} nach Datum, dann finom_id. Nur lesend: fehlt die Datei oder `zuordnung`, `beleg_angaben` oder
+    `transaktion`, ist das Ergebnis leer, und nichts wird angelegt."""
+    if not pfad.exists():
+        return {}
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    try:
+        if {"zuordnung", "beleg_angaben", "transaktion"} - {z[0] for z in db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return {}
+        zeilen = db.execute(
+            "SELECT z.sha256, substr(t.datum, 1, 10) AS tag, z.betrag FROM zuordnung z "
+            "JOIN transaktion t ON t.finom_id = z.finom_id WHERE z.sha256 IN (SELECT sha256 FROM zuordnung "
+            "GROUP BY sha256 HAVING SUM(regel != 'teil') = 0) ORDER BY z.sha256, tag, z.finom_id").fetchall()
+        angaben = dict(db.execute("SELECT sha256, angaben FROM beleg_angaben WHERE programm = ?", (PROGRAMM,)).fetchall())
+    finally:
+        db.close()
+    je_beleg = {}
+    for sha, tag, betrag in zeilen:
+        je_beleg.setdefault(sha, []).append({"datum": tag, "betrag": betrag})
+    teile = {}
+    for sha, liste in je_beleg.items():
+        try:
+            a = _aus_json(angaben[sha])
+        except Exception:  # kein oder beschädigter Zwischenstand: Brutto unbekannt
+            continue
+        if a.brutto is not None and a.brutto > 0 and sum(z["betrag"] for z in liste) < _cent(a):
+            teile[sha] = {"rechnungsbetrag": _cent(a), "zahlungen": liste}
+    return teile
+
+
 def _grund(t: dict, a: Angaben) -> str | None:
     """#140: wie _regel, nur ohne Betragsvergleich und nur für Rechnungen in EUR mit Brutto > 0: 'nummer', 'name' oder None."""
     if a.art != "rechnung" or a.waehrung != "EUR" or not a.brutto or a.brutto <= 0 or not (a.datum or a.leistungsdatum):
