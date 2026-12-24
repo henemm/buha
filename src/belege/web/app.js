@@ -28,7 +28,17 @@ function texteSetzen(texte) {
   for (const el of document.querySelectorAll('[data-tp]')) el.placeholder = texte[el.dataset.tp];
   for (const el of document.querySelectorAll('[data-tk]')) tastenSetzen(el, texte[el.dataset.tk]);
   for (const el of document.querySelectorAll('[data-ta]')) el.setAttribute('aria-label', texte[el.dataset.ta]);
+  tooltipsSetzen();
   document.title = texte['app.name'];
+}
+/** ADR-0017: Jeder Knopf mit Kürzel zeigt es im Tooltip, mit dem Kürzel in Klammern. */
+function tooltipsSetzen() {
+  for (const k of document.querySelectorAll('button, a')) {
+    const kz = k.dataset.kz ?? [...k.querySelectorAll('kbd')].map(x => x.textContent).join('');
+    if (!kz) continue;
+    const text = k.getAttribute('aria-label') ?? [...k.childNodes].filter(n => n.nodeName !== 'kbd' && n.nodeName !== 'KBD' && n.nodeName !== 'svg').map(n => n.textContent).join('').trim();
+    k.title = `${text} (${kz})`;
+  }
 }
 
 // ---- Zwischenspeicher: nur {adresse, bis} unter einem Schlüssel, höchstens 10 Minuten -----------------------------
@@ -1118,10 +1128,17 @@ function waehlen(l, schritt) {
   z.scrollIntoView({ block: 'nearest' });
   return true;
 }
+/** Prüfansicht: eine Buchung weiter oder zurück (die Knöpfe sind am Rand gesperrt, ein Klick tut dann nichts). */
+function blaettern(schritt) {
+  if ($('#pruefen').hidden) return false;
+  $(schritt > 0 ? '#pruefNach' : '#pruefVor').click();
+  return true;
+}
 const oeffnen = l => !!l && !l.detail.hidden && (l.oeffnen.click(), true);
 const anhangDa = l => !!l?.anhang && !$('#anhang').hidden;
 const AKTIONEN = {
-  ArrowDown: l => waehlen(l, 1), j: l => waehlen(l, 1), ArrowUp: l => waehlen(l, -1), k: l => waehlen(l, -1),
+  ArrowDown: l => waehlen(l, 1), j: l => waehlen(l, 1) || blaettern(1), ArrowUp: l => waehlen(l, -1), k: l => waehlen(l, -1) || blaettern(-1),
+  ArrowRight: () => blaettern(1), ArrowLeft: () => blaettern(-1),
   Home: l => waehlen(l, -1e6), End: l => waehlen(l, 1e6), Enter: oeffnen, o: oeffnen,
   '/': l => !!l && !l.anhang && ($('#suche').focus(), true),
   w: l => anhangDa(l) && ($('#weglassen').click(), true),

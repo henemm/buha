@@ -120,7 +120,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "anmeldung.code.andere": "Andere Adresse",
         "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
         **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
-        **NEUE_WORTLAUTE_5,
+        **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16,
         # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
         "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
         "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
@@ -2790,6 +2790,8 @@ async def test_7_ac9_debitor_beleg_409(buchungen_client):
 
 # ==== #5: teilweise bezahlt mit Restbetrag (AC-3, AC-4) ===========================================================
 
+NEUE_WORTLAUTE_16 = {"hilfe.pruefen": "Prüfansicht", "hilfe.blaettern.tasten": "{←}{K} {→}{J}",
+                     "hilfe.blaettern": "Vorige / nächste Buchung"}
 NEUE_WORTLAUTE_5 = {"belege.marke.teilweise": "teilweise bezahlt", "beleg.zahlung": "Zahlung",
                     "beleg.rechnungsbetrag": "Rechnungsbetrag", "beleg.zahlung.vom": "Zahlung vom {datum}",
                     "beleg.offen": "Noch offen"}  # Wortlaut der Spec
