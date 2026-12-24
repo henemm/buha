@@ -1,0 +1,15 @@
+E           - option
+E           - option "19 % Vorsteuer" [selected]
+E           - option "7 % Vorsteuer"
+E           - option "Ausland (Steuer schuldet der Empfänger)"
+E           - option "ohne Steuer"
+E         - text: Privat bezahlt Gegen das Verrechnungskonto buchen
+E         - switch "Privat bezahlt"
+E         - button "Stimmt so"
+E         - paragraph: "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von Beispiel Hosting GmbH."
+
+tests/test_oberflaeche.py:4435: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_15b_ac1_treffer_traegt_konto_ein_und_zeigt_haken[chromium]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 436 deselected in 7.60s

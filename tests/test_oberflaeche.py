@@ -4410,3 +4410,147 @@ async def test_8_ac6_auswahl_und_stimmt_so_ohne_aufteilen_wie_bisher(pruef_seite
     assert seite.bodies == [{"lieferant": 70103, "konto": 4930, "steuer": "401"},
                             {"lieferant": 70103, "konto": 4650, "steuer": "401"}]
     assert regeln(seite) == [(70103, 4650, "401")]
+
+
+# ==== #15 Auslieferung 2: Hinweisfeld in der Prüfansicht (Entwurf A, PO-Wahl 24.12.2026) =================================
+#   #hinweisZeile   Zeile „Hinweis“ unter Steuer (Label + Feld), nur bei einem Konto (nicht beim Aufteilen, nicht bei „mehrere“)
+#   #hinweisText    Eingabefeld, höchstens 80 Zeichen; Eintippen deutet nach kurzer Pause per POST …/hinweis
+#   #hinweisErgebnis  Satz unter dem Feld: Treffer mit Haken, sonst „bitte oben wählen“; leer, wenn das Feld leer ist
+#   Treffer         trägt Konto (und Steuer, falls bekannt) sofort in die Auswahllisten ein; sonst ändert sich nichts
+#   Anfrage         POST …/entscheiden mit {…, hinweis: Text}, nur wenn das Feld sichtbar und nicht leer ist
+
+HW_KONTO_STEUER = "✓ Konto und Steuer oben eingetragen: Software und Lizenzen, 7 % Vorsteuer."
+HW_NUR_KONTO = "✓ Konto oben eingetragen: Software und Lizenzen. Die Steuer bleibt, wie sie war."
+HW_KEINS = "Dazu finde ich kein Konto – bitte oben wählen."
+HW_MEHRERE = "Das passt zu mehreren Konten – bitte oben wählen."
+
+
+async def hinweis_tippen(seite, text):
+    await seite.locator("#hinweisText").fill(text)
+
+
+async def test_15b_ac1_treffer_traegt_konto_ein_und_zeigt_haken(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf")])
+    p = seite.locator("#pruefen")
+    await expect(p.get_by_label("Hinweis", exact=True)).to_be_visible()
+    await expect(p.locator("#hinweisErgebnis")).to_be_hidden()
+    await hinweis_tippen(seite, "Software")
+    await expect(p.locator("#hinweisErgebnis")).to_have_text(HW_NUR_KONTO)
+    await expect(p.get_by_label("Konto", exact=True)).to_have_value("4964")
+    await expect(p.get_by_label("Steuer", exact=True)).to_have_value("k401")
+    await expect(stimmt(seite)).to_be_enabled()
+
+
+async def test_15b_ac2_bekannter_schluessel_wird_mit_eingetragen(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("erster.pdf", datum="2026-12-18"),
+                                            buchung_hw("zweiter.pdf", datum="2026-12-17")])
+    p = seite.locator("#pruefen")
+    await p.get_by_label("Konto", exact=True).select_option(value="4964")
+    await p.get_by_label("Steuer", exact=True).select_option(value="k402")
+    await stimmt(seite).click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 1")
+    await hinweis_tippen(seite, "Lizenz")
+    await expect(p.locator("#hinweisErgebnis")).to_have_text(HW_KONTO_STEUER)
+    await expect(p.get_by_label("Konto", exact=True)).to_have_value("4964")
+    await expect(p.get_by_label("Steuer", exact=True)).to_have_value("k402")
+
+
+async def test_15b_ac3_kein_treffer_aendert_nichts_und_sagt_es(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf")])
+    p = seite.locator("#pruefen")
+    await hinweis_tippen(seite, "Xyzzy")
+    await expect(p.locator("#hinweisErgebnis")).to_have_text(HW_KEINS)
+    await expect(p.get_by_label("Konto", exact=True)).to_have_value("4920")
+    await expect(p.get_by_label("Steuer", exact=True)).to_have_value("k401")
+    await expect(p.locator("#pruefMeldung")).to_be_hidden()
+
+
+async def test_15b_ac4_mehrere_treffer_aendern_nichts(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf")])
+    p = seite.locator("#pruefen")
+
+    async def antwort(route):
+        await route.fulfill(status=200, content_type="application/json", body='{"konto":null,"steuer":null,"quelle":null,"mehrdeutig":true}')
+
+    await seite.route("**/api/buchungen/*/hinweis", antwort)
+    await hinweis_tippen(seite, "Software")
+    await expect(p.locator("#hinweisErgebnis")).to_have_text(HW_MEHRERE)
+    await expect(p.get_by_label("Konto", exact=True)).to_have_value("4920")
+
+
+async def test_15b_ac5_leeren_nimmt_die_zeile_zurueck_und_aendert_die_listen_nicht(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf")])
+    p = seite.locator("#pruefen")
+    await hinweis_tippen(seite, "Software")
+    await expect(p.locator("#hinweisErgebnis")).to_be_visible()
+    await hinweis_tippen(seite, "  ")
+    await expect(p.locator("#hinweisErgebnis")).to_be_hidden()
+    await expect(p.get_by_label("Konto", exact=True)).to_have_value("4964")  # von Hand änderbar, nichts springt zurück
+
+
+async def test_15b_ac6_hinweis_wird_mit_der_entscheidung_gespeichert(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf"), buchung_hw("zweiter.pdf", datum="2026-12-17")])
+    await hinweis_tippen(seite, " Software ")
+    await expect(seite.locator("#hinweisErgebnis")).to_have_text(HW_NUR_KONTO)
+    await stimmt(seite).click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 1")
+    assert seite.bodies[0]["hinweis"] == "Software" and seite.bodies[0]["konto"] == 4964
+    import sqlite3
+
+    db = sqlite3.connect(seite.m.buchungen_db)
+    assert db.execute("SELECT hinweis FROM entscheidung").fetchall() == [("Software",)]
+    db.close()
+    await expect(seite.locator("#hinweisText")).to_have_value("")  # nächster Beleg: Feld leer
+    await expect(seite.locator("#hinweisErgebnis")).to_be_hidden()
+
+
+async def test_15b_ac7_ohne_hinweis_geht_keiner_mit(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf")])
+    await stimmt(seite).click()
+    await expect(seite.locator("#pruefen")).to_be_hidden()
+    assert "hinweis" not in seite.bodies[0]
+
+
+async def test_15b_ac8_link_zum_aufteilen_bleibt_und_beim_aufteilen_verschwindet_das_feld(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf")])
+    p = seite.locator("#pruefen")
+    await expect(p.locator("#kontenLink")).to_be_visible()
+    await expect(p.locator("#hinweisZeile")).to_be_visible()
+    steuer, hinweis = await p.locator("#steuerZeile").bounding_box(), await p.locator("#hinweisZeile").bounding_box()
+    assert steuer["y"] + steuer["height"] <= hinweis["y"] + 1
+    await hinweis_tippen(seite, "Software")
+    await expect(p.locator("#hinweisErgebnis")).to_be_visible()
+    await konten_oeffnen(seite)
+    await expect(p.locator("#hinweisZeile")).to_be_hidden()
+    await p.locator("#kontenAufheben").click()
+    await expect(p.locator("#hinweisZeile")).to_be_visible()
+    await expect(p.locator("#kontenLink")).to_be_visible()
+
+
+async def test_15b_ac9_blaettern_leert_das_feld(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf"), buchung_hw("zweiter.pdf", datum="2026-12-17")])
+    await hinweis_tippen(seite, "Software")
+    await expect(seite.locator("#hinweisErgebnis")).to_be_visible()
+    await seite.locator("#pruefNach").click()
+    await expect(seite.locator("#hinweisText")).to_have_value("")
+    await expect(seite.locator("#hinweisErgebnis")).to_be_hidden()
+
+
+async def test_15b_ac10_bei_mehreren_steuersaetzen_kein_feld(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [mehrere_beleg(datum="2026-12-10")])
+    await expect(seite.locator("#hinweisZeile")).to_be_hidden()
+
+
+async def test_15b_ac11_tasten_im_feld_blaettern_nicht(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [buchung_hw("hosting-4471.pdf"), buchung_hw("zweiter.pdf", datum="2026-12-17")])
+    await seite.locator("#hinweisText").click()
+    await seite.keyboard.type("jk")
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    await expect(seite.locator("#hinweisText")).to_have_value("jk")
+
+
+def buchung_hw(name, **kw):
+    """Erfundener Beleg Beispiel Hosting GmbH mit Vorschlag Telefon und Internet (4920), 19 %."""
+    from conftest import buchung
+
+    return buchung(name, **kw)

@@ -664,6 +664,7 @@ function buchungZeigen() {
   $('#mehrereSaetze').textContent = mehrere(b) ? b.steuer.text : '';
   teileAufbauen(b);
   kontenAufbauen(b, false);
+  hwLeeren();
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
 }
@@ -830,6 +831,7 @@ function kontenAufbauen(b, an) {
   $('#konten').hidden = $('#kontenAufheben').hidden = !an;
   $('#kontoZeile').hidden = an;
   $('#steuerZeile').hidden = an || mehrere(b);
+  $('#hinweisZeile').hidden = an || mehrere(b); // #15: Hinweis nur bei einem Konto und einem Steuersatz
   $('#kontenLink').hidden = an || !kontenMoeglich(b);
   $('#kontoZeilen').replaceChildren(...(konten ?? []).map(z => z.row));
   if (!an) return;
@@ -868,6 +870,49 @@ $('#kontoNeu').addEventListener('click', () => {
   kontenRechnen();
   z.wahl.focus();
 });
+// ---- Hinweisfeld (#15, Entwurf A): Eintippen deutet nach kurzer Pause; ein Treffer trägt Konto (und Steuer) oben ein,
+// sonst ändert sich nichts. Veraltete Antworten (anderer Beleg, anderer Text) werden verworfen. ----
+let hwUhr = null, hwNr = 0;
+const hwText = () => $('#hinweisText').value.trim();
+/** Feld und Ergebnis leeren, laufende Deutung verwerfen (beim Blättern und nach der Entscheidung). */
+function hwLeeren() {
+  $('#hinweisText').value = '';
+  hwErgebnis(null);
+}
+/** Ergebnis zeigen (Text, mit Haken bei Treffer) oder mit null ausblenden; verwirft jede noch laufende Deutung. */
+function hwErgebnis(text, treffer = false) {
+  clearTimeout(hwUhr);
+  ++hwNr;
+  const e = $('#hinweisErgebnis');
+  e.classList.toggle('offen', !treffer);
+  e.replaceChildren(...(text == null ? [] : treffer ? [el('b', 'haken', '✓'), ' ' + text] : [text]));
+  e.hidden = text == null;
+}
+async function hwDeuten(b, text, nr) {
+  const [status, , d] = await postSenden('/api/buchungen/' + b.sha256 + '/hinweis', { text });
+  if (nr !== hwNr || pruefListe[pruefI] !== b || hwText() !== text || $('#pruefen').hidden) return;
+  if (status === 401) return anmeldungZeigen();
+  if (status !== 200) return hwErgebnis(null);
+  const nummer = d.konto && String(d.konto.nummer), schluessel = d.steuer && 'k' + d.steuer.schluessel;
+  const hat = (id, wert) => [...$(id).options].some(o => o.value === wert);
+  if (d.mehrdeutig) return hwErgebnis(T['pruefen.hw.mehrere']);
+  if (!nummer || !hat('#wahlKonto', nummer)) return hwErgebnis(T['pruefen.hw.keins']);
+  $('#wahlKonto').value = nummer;
+  const mitSteuer = !!schluessel && hat('#wahlSteuer', schluessel);
+  if (mitSteuer) $('#wahlSteuer').value = schluessel;
+  hinweisSetzen();
+  hwErgebnis((mitSteuer ? T['pruefen.hw.konto.steuer'] : T['pruefen.hw.konto'])
+    .replace('{konto}', () => d.konto.name || nummer).replace('{steuer}', () => d.steuer.text), true);
+}
+$('#hinweisText').addEventListener('input', () => {
+  const text = hwText();
+  if (!text) return hwErgebnis(null); // leeres Feld: Zeile weg, die Auswahllisten bleiben, wie sie sind
+  clearTimeout(hwUhr);
+  const b = pruefListe[pruefI], nr = ++hwNr;
+  hwUhr = setTimeout(() => hwDeuten(b, text, nr), 400);
+});
+/** Hinweis für die Entscheidung: nur bei sichtbarem Feld und nicht leer, ohne Randleerzeichen. */
+const hwMitschicken = () => (!$('#hinweisZeile').hidden && hwText() ? { hinweis: hwText() } : {});
 /** Hinweis mit dem gewählten Lieferanten; Der Knopf erst, wenn alles gewählt ist und keine Anfrage läuft. */
 function hinweisSetzen() {
   const b = pruefListe[pruefI], name = $('#wahlLieferant').selectedOptions[0]?.textContent || lieferantName(b);
@@ -937,12 +982,12 @@ async function stimmtSo() {
   hinweisSetzen();
   $('#pruefMeldung').hidden = true;
   const name = $('#wahlLieferant').selectedOptions[0].textContent;
-  const lieferant = Number($('#wahlLieferant').value);
+  const lieferant = Number($('#wahlLieferant').value), hw = hwMitschicken();
   const [status, , antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', konten
     ? { lieferant, konto: Number(b.konto.nummer), steuer: b.steuer.schluessel, // #8: Vorschlag des Belegs
-      teile: konten.map(z => ({ gegenkonto: Number(z.wahl.value), betrag: z.cent })) }
+      teile: konten.map(z => ({ gegenkonto: Number(z.wahl.value), betrag: z.cent })), ...hw }
     : { lieferant, konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1),
-      ...(teile ? { teile: teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, steuer: z.steuerCent })) } : {}) });
+      ...(teile ? { teile: teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, steuer: z.steuerCent })) } : {}), ...hw });
   pruefLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   if (status !== 200) { hinweisSetzen(); $('#pruefMeldung').textContent = T['pruefen.fehler']; $('#pruefMeldung').hidden = false; return; }
