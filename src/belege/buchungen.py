@@ -14,6 +14,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from . import hinweis as hinweis_regel
 from .kontierung import MEHRERE, SCHLUESSEL_SATZ
 from .texte_de import GRUENDE, STEUER, steuer_text
 from .zuordnung import PROGRAMM, WARTEN, _aus_json
@@ -24,7 +25,7 @@ TABELLEN = (
     "rechnungsnummer TEXT, dateiname TEXT NOT NULL, format TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL, "
     "teile TEXT NOT NULL DEFAULT '[]')",
     "CREATE TABLE IF NOT EXISTS entscheidung (sha256 TEXT PRIMARY KEY, art TEXT NOT NULL, konto INTEGER NOT NULL, "
-    "gegenkonto INTEGER NOT NULL, schluessel TEXT, zeitpunkt TEXT NOT NULL, teile TEXT NOT NULL DEFAULT '[]')",
+    "gegenkonto INTEGER NOT NULL, schluessel TEXT, zeitpunkt TEXT NOT NULL, teile TEXT NOT NULL DEFAULT '[]', hinweis TEXT)",
     "CREATE TABLE IF NOT EXISTS regel (konto INTEGER NOT NULL, gegenkonto INTEGER NOT NULL, schluessel TEXT, "
     "zeitpunkt TEXT NOT NULL, sha256 TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS konto_name (nummer INTEGER NOT NULL, name TEXT NOT NULL, art TEXT NOT NULL, "
@@ -122,6 +123,26 @@ def _privat_stand(db: sqlite3.Connection) -> dict[str, int]:
     return {z[0]: z[1] for z in db.execute("SELECT sha256, privat FROM bezahlung ORDER BY rowid")}
 
 
+def _spalte_hinweis(db: sqlite3.Connection) -> None:
+    """#15: Spalte `entscheidung.hinweis` nachrüsten wie `teile`; schon da (auch durch einen gleichzeitigen Start): nichts."""
+    if "hinweis" in {z[1] for z in db.execute("PRAGMA table_info(entscheidung)")}:
+        return
+    try:
+        db.execute("ALTER TABLE entscheidung ADD COLUMN hinweis TEXT")
+    except sqlite3.OperationalError as fehler:
+        if "duplicate column" not in str(fehler):
+            raise
+
+
+def _gepruefter_hinweis(hinweis) -> str | None:
+    """#15: getrimmt, höchstens 80 Zeichen; leer oder None: keiner; kein Text oder zu lang: ValueError."""
+    if hinweis is None:
+        return None
+    if not isinstance(hinweis, str) or len(hinweis.strip()) > hinweis_regel.MAX_LAENGE:
+        raise ValueError("Hinweis ungültig")
+    return hinweis.strip() or None
+
+
 ABWEICHUNG_CENT = 10  # #3: so weit darf die Steuer laut Beleg von der berechneten abweichen
 
 
@@ -176,6 +197,7 @@ class Speicher:
             db.execute(tabelle)
         _spalte_teile(db)
         _spalte_teile(db, "entscheidung")
+        _spalte_hinweis(db)
         return db
 
     def lese(self) -> tuple[dict[str, str], dict[int, tuple], dict[str, tuple], dict[int, str]]:
@@ -327,11 +349,13 @@ class Speicher:
             db.close()
 
     def entscheide(self, sha256: str, lieferant: int, konto: int, steuer: str | None, jetzt: str,
-                   teile: list[dict] | None = None) -> bool:
+                   teile: list[dict] | None = None, hinweis: str | None = None) -> bool:
         """Speichert die Entscheidung; True, wenn eine Regel entstand (Werte anders als der Vorschlag). KeyError: unbekannte
         Kennung; ValueError: schon entschieden oder Wert außerhalb von `auswahl()`; dann wird nichts gespeichert. Bei
         Schlüssel „mehrere“ wird die Steuer nicht entschieden. #3: `teile` ([{schluessel, betrag, steuer}] in Cent) nur bei
-        „mehrere“ mit bekanntem Betrag, geprüft von `_pruefe_teile` (ValueError). Belegt der Lauf die Datenbank: `sqlite3.OperationalError`."""
+        „mehrere“ mit bekanntem Betrag, geprüft von `_pruefe_teile` (ValueError). #15: `hinweis` getrimmt, höchstens
+        80 Zeichen, sonst ValueError. Belegt der Lauf die Datenbank: `sqlite3.OperationalError`."""
+        hinweis = _gepruefter_hinweis(hinweis)
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
@@ -350,11 +374,11 @@ class Speicher:
             if teile is not None:
                 _pruefe_teile(teile, mehrere, v["betrag"])
             gleich = (lieferant, konto, steuer) == (v["konto"], v["gegenkonto"], None if mehrere else v["schluessel"])
-            db.execute("INSERT INTO entscheidung (sha256, art, konto, gegenkonto, schluessel, zeitpunkt, teile) "
-                       "VALUES (?, ?, ?, ?, ?, ?, ?)", (sha256, "bestaetigt" if gleich else "geaendert", lieferant,
-                                                        konto, steuer, jetzt,
-                                                        json.dumps([[x["schluessel"], x["betrag"], x["steuer"]]
-                                                                    for x in teile or []])))
+            db.execute("INSERT INTO entscheidung (sha256, art, konto, gegenkonto, schluessel, zeitpunkt, teile, hinweis) "
+                       "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (sha256, "bestaetigt" if gleich else "geaendert", lieferant,
+                                                           konto, steuer, jetzt,
+                                                           json.dumps([[x["schluessel"], x["betrag"], x["steuer"]]
+                                                                       for x in teile or []]), hinweis))
             if not gleich:
                 db.execute("INSERT INTO regel (konto, gegenkonto, schluessel, zeitpunkt, sha256) VALUES (?, ?, ?, ?, ?)",
                            (lieferant, konto, steuer, jetzt, sha256))
@@ -364,3 +388,21 @@ class Speicher:
                 db.execute("ROLLBACK")
             db.close()
         return not gleich
+
+    def deute(self, sha256: str, text: str) -> hinweis_regel.Deutung:
+        """#15: deutet den Hinweis zu diesem Beleg gegen die Gegenkonten, die früheren Hinweise und Schlüssel der
+        Entscheidungen; liest nur. KeyError: unbekannte Kennung."""
+        db = self._verbinde()
+        try:
+            if db.execute("SELECT 1 FROM vorschlag WHERE sha256 = ?", (sha256,)).fetchone() is None:
+                raise KeyError(sha256)
+            konten = {z[0]: z[1] for z in db.execute("SELECT nummer, name FROM konto_name WHERE art = 'gegenkonto'")}
+            entscheidungen = db.execute("SELECT gegenkonto, schluessel, hinweis FROM entscheidung "
+                                        "ORDER BY zeitpunkt, rowid").fetchall()
+        finally:
+            db.close()
+        fruehere = [(z["hinweis"], z["gegenkonto"]) for z in entscheidungen if z["hinweis"]]
+        schluessel = {}
+        for z in entscheidungen:
+            schluessel.setdefault(z["gegenkonto"], []).append(z["schluessel"])
+        return hinweis_regel.deute(text, konten, fruehere, schluessel)
