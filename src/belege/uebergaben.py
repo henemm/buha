@@ -97,9 +97,13 @@ def _spalte_nachruesten(db: sqlite3.Connection, name: str, art: str) -> None:
             raise
 
 
-def _paare(b: dict) -> list[tuple[str, int]]:
-    """#123: Steuer-Teile eines Belegs als sortierte (Schlüssel, Bruttoteil in Cent)."""
-    return sorted((t["schluessel"], t["betrag"]) for t in b.get("teile") or [])
+def _paare(b: dict) -> list[tuple]:
+    """#123: Teile eines Belegs als sortierte (Schlüssel, Bruttoteil in Cent, #8: Gegenkonto oder 0)."""
+    return sorted((t["schluessel"], t["betrag"], t.get("gegenkonto") or 0) for t in b.get("teile") or [])
+
+
+def _konto_teile(b: dict) -> bool:
+    return any("gegenkonto" in t for t in b.get("teile") or [])
 
 
 def _lesend(pfad: Path) -> sqlite3.Connection:
@@ -117,12 +121,13 @@ def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict]) -> list
     for z in db.execute("SELECT b.* FROM uebergabe_beleg b JOIN uebergabe u ON u.nr = b.uebergabe WHERE u.quartal = ? "
                         "ORDER BY b.datum, b.sha256", (quartal,)):
         f, h = dict(z), heute.get(z["sha256"])
-        f["teile"] = [{"schluessel": s, "betrag": b} for s, b in json.loads(f.get("teile") or "[]")]  # alt: keine
+        f["teile"] = [{"schluessel": t[0], "betrag": t[1], **({"gegenkonto": t[2]} if len(t) > 2 else {})}
+                      for t in json.loads(f.get("teile") or "[]")]  # alt: keine; #8: mit Gegenkonto
         if h is None:
             aus.append((f, f"offen ({offen[f['sha256']]['grund']})" if f["sha256"] in offen
                         else "nicht mehr in diesem Quartal"))
         elif any(h[s] != f[s] for s in BELEG[:5]) or bool(h["privat"]) != bool(f.get("privat")) or \
-                (f["teile"] and _paare(f) != _paare(h)):  # #7: alter Speicher ohne Spalte privat: gilt als 0
+                ((f["teile"] or _konto_teile(h)) and _paare(f) != _paare(h)):  # #7: alter Speicher ohne Spalte privat: gilt als 0
             aus.append((f, h))
     return aus
 
@@ -145,7 +150,8 @@ def _halte_fest(db, erg: Uebergabe, daten: Path, jetzt: datetime, belege: list[d
                                                      erg.ordner.relative_to(daten).as_posix(), summe, PROGRAMM)).lastrowid
     db.executemany(f"INSERT INTO uebergabe_beleg (sha256, uebergabe, {', '.join(BELEG)}, teile) "
                    f"VALUES (?, ?{', ?' * len(BELEG)}, ?)", [(b["sha256"], nr, *(b.get(s, 0) if s == "privat" else b[s] for s in BELEG),
-                     json.dumps([[t["schluessel"], t["betrag"]] for t in b.get("teile") or []])) for b in belege])
+                     json.dumps([[t["schluessel"], t["betrag"], *([t["gegenkonto"]] if "gegenkonto" in t else [])]
+                                 for t in b.get("teile") or []])) for b in belege])
     db.executemany(f"INSERT INTO uebergabe_zahlung (finom_id, uebergabe, {', '.join(ZAHLUNG)}) "
                    f"VALUES (?, ?{', ?' * len(ZAHLUNG)})", [(z["finom_id"], nr, *(z[s] for s in ZAHLUNG)) for z in zahlungen])
 

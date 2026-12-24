@@ -134,6 +134,24 @@ def _ganz_cent(wert) -> bool:
     return isinstance(wert, int) and not isinstance(wert, bool)
 
 
+def _konto_teile(teile) -> bool:
+    """#8: Teile mit je eigenem Gegenkonto erkennt man daran, dass ein Eintrag `gegenkonto` enthält."""
+    return isinstance(teile, list) and any(isinstance(t, dict) and "gegenkonto" in t for t in teile)
+
+
+def _pruefe_konto_teile(teile: list[dict], mehrere: bool, betrag: int | None, namen: dict) -> None:
+    """#8: ValueError, wenn die Gegenkonto-Teile nicht zum Beleg passen (docs/specs/fast/beleg-gegenkonten-aufteilen.md)."""
+    if mehrere or betrag is None or len(teile) < 2:
+        raise ValueError("Gegenkonto-Teile nur bei einem Steuersatz mit bekanntem Betrag und mindestens zwei Teilen")
+    if not all(isinstance(t, dict) and set(t) == {"gegenkonto", "betrag"} for t in teile):
+        raise ValueError("Gegenkonto-Teile haben nur Gegenkonto und Betrag")
+    konten = [t["gegenkonto"] for t in teile]
+    if not all(_ganz_cent(k) and (k, "gegenkonto") in namen for k in konten) or len(set(konten)) != len(konten):
+        raise ValueError("Gegenkonto der Teile ungültig oder doppelt")
+    if not all(_ganz_cent(t["betrag"]) and t["betrag"] > 0 for t in teile) or sum(t["betrag"] for t in teile) != betrag:
+        raise ValueError("Beträge der Teile ungültig oder Summe falsch")
+
+
 def _pruefe_teile(teile: list[dict], mehrere: bool, betrag: int | None) -> None:
     """#3: ValueError, wenn die Teile nicht zum Beleg passen (Regeln: docs/specs/fast/steuer-aufteilen-speicher.md)."""
     if not mehrere or betrag is None or not isinstance(teile, list) or not teile:
@@ -273,8 +291,11 @@ class Speicher:
             teile = json.loads(z["teile"]) if "teile" in z.keys() else []  # #98: alte Datenbank ohne Spalte: keine
             von_hand = json.loads(z["e_teile"])  # #3: Teile der Entscheidung gehen vor
             if von_hand:
-                w["schluessel"] = z["schluessel"]
-                w["teile"] = [{"schluessel": k, "betrag": b, "steuer": s} for k, b, s in von_hand]
+                if len(von_hand[0]) == 4:  # #8: Gegenkonto-Teile, Schlüssel der Entscheidung
+                    w["teile"] = [{"schluessel": k, "betrag": b, "steuer": s, "gegenkonto": g} for k, b, s, g in von_hand]
+                else:
+                    w["schluessel"] = z["schluessel"]
+                    w["teile"] = [{"schluessel": k, "betrag": b, "steuer": s} for k, b, s in von_hand]
             elif teile:
                 w["schluessel"], w["teile"] = z["schluessel"], [{"schluessel": k, "betrag": b} for k, b in teile]
             if z["sha256"] in euro:
@@ -331,7 +352,8 @@ class Speicher:
         """Speichert die Entscheidung; True, wenn eine Regel entstand (Werte anders als der Vorschlag). KeyError: unbekannte
         Kennung; ValueError: schon entschieden oder Wert außerhalb von `auswahl()`; dann wird nichts gespeichert. Bei
         Schlüssel „mehrere“ wird die Steuer nicht entschieden. #3: `teile` ([{schluessel, betrag, steuer}] in Cent) nur bei
-        „mehrere“ mit bekanntem Betrag, geprüft von `_pruefe_teile` (ValueError). Belegt der Lauf die Datenbank: `sqlite3.OperationalError`."""
+        „mehrere“ mit bekanntem Betrag, geprüft von `_pruefe_teile` (ValueError). #8: oder [{gegenkonto, betrag}] bei einem
+        Steuersatz, geprüft von `_pruefe_konto_teile`. Belegt der Lauf die Datenbank: `sqlite3.OperationalError`."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
@@ -347,14 +369,17 @@ class Speicher:
             if (lieferant, "lieferant") not in namen or (konto, "gegenkonto") not in namen or \
                     not (mehrere or steuer in STEUER):
                 raise ValueError("Wert außerhalb der Auswahl")
-            if teile is not None:
-                _pruefe_teile(teile, mehrere, v["betrag"])
+            if _konto_teile(teile):
+                _pruefe_konto_teile(teile, mehrere, v["betrag"], namen)
+                gespeichert = [[steuer, x["betrag"], None, x["gegenkonto"]] for x in teile]
+            else:
+                if teile is not None:
+                    _pruefe_teile(teile, mehrere, v["betrag"])
+                gespeichert = [[x["schluessel"], x["betrag"], x["steuer"]] for x in teile or []]
             gleich = (lieferant, konto, steuer) == (v["konto"], v["gegenkonto"], None if mehrere else v["schluessel"])
             db.execute("INSERT INTO entscheidung (sha256, art, konto, gegenkonto, schluessel, zeitpunkt, teile) "
                        "VALUES (?, ?, ?, ?, ?, ?, ?)", (sha256, "bestaetigt" if gleich else "geaendert", lieferant,
-                                                        konto, steuer, jetzt,
-                                                        json.dumps([[x["schluessel"], x["betrag"], x["steuer"]]
-                                                                    for x in teile or []])))
+                                                        konto, steuer, jetzt, json.dumps(gespeichert)))
             if not gleich:
                 db.execute("INSERT INTO regel (konto, gegenkonto, schluessel, zeitpunkt, sha256) VALUES (?, ?, ?, ?, ?)",
                            (lieferant, konto, steuer, jetzt, sha256))
