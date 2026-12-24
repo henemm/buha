@@ -1,0 +1,69 @@
+...........................F.F.FFF..........................F........... [ 79%]
+................FFF                                                      [100%]
+=================================== FAILURES ===================================
+______________ test_2_ac1_kurzname_zaehlt_eigene_anschrift_nicht _______________
+tests/test_kontierung.py:320: in test_2_ac1_kurzname_zaehlt_eigene_anschrift_nicht
+    assert v.konto == 70030 and v.gegenkonto == 6600 and LIEFERANT_MEHRDEUTIG not in v.gruende
+E   AssertionError: assert (None == 70030)
+E    +  where None = Vorschlag(konto=None, gegenkonto=None, schluessel='401', sicher=False, gruende=['Lieferant mehrdeutig'], saetze=[], teile=[], regel=None).konto
+________ test_2_ac3_dreibuchstaben_nur_als_ganzes_wort_fuellwoerter_nie ________
+tests/test_kontierung.py:343: in test_2_ac3_dreibuchstaben_nur_als_ganzes_wort_fuellwoerter_nie
+    assert v.konto == 70030 and v.gruende == [LIEFERANT_NUR_TEXT]
+E   AssertionError: assert (None == 70030)
+E    +  where None = Vorschlag(konto=None, gegenkonto=None, schluessel='401', sicher=False, gruende=['Lieferant unbekannt'], saetze=[], teile=[], regel=None).konto
+___________________ test_2_ac4_bekannte_schreibweise_sicher ____________________
+tests/test_kontierung.py:371: in test_2_ac4_bekannte_schreibweise_sicher
+    v = schlage_vor(angaben(aussteller), regeln, bekannt=bekannt)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: schlage_vor() got an unexpected keyword argument 'bekannt'
+_____________ test_2_ac5_juengste_entscheidung_und_juengere_regel ______________
+tests/test_kontierung.py:387: in test_2_ac5_juengste_entscheidung_und_juengere_regel
+    from belege.kontierung import bekannte_aussteller
+E   ImportError: cannot import name 'bekannte_aussteller' from 'belege.kontierung' (/Users/hem/Developer/buha/.claude/worktrees/issue-2-lieferanten/src/belege/kontierung.py)
+______ test_2_ac6_ohne_aussteller_oder_unbekannte_schreibweise_wie_bisher ______
+tests/test_kontierung.py:415: in test_2_ac6_ohne_aussteller_oder_unbekannte_schreibweise_wie_bisher
+    from belege.kontierung import bekannte_aussteller
+E   ImportError: cannot import name 'bekannte_aussteller' from 'belege.kontierung' (/Users/hem/Developer/buha/.claude/worktrees/issue-2-lieferanten/src/belege/kontierung.py)
+_____ test_2_lese_entscheidungen_mit_werten_und_zeitpunkt_und_regelzeiten ______
+tests/test_buchungen.py:526: in test_2_lese_entscheidungen_mit_werten_und_zeitpunkt_und_regelzeiten
+    texte, vorgaben, entscheidungen, regelzeiten = s.lese()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ValueError: not enough values to unpack (expected 4, got 3)
+----------------------------- Captured stdout call -----------------------------
+2 Dateien, 2 neu archiviert, 0 schon vorhanden
+  neu   570270cc2b17  pdf                        a1.pdf
+  neu   0b508746a231  pdf                        b.pdf
+2 Belege, 0 sicher, 1 wahrscheinlich, 1 unsicher, 0 entschieden
+_________ test_2_ac2_kontieren_eigene_anschrift_aus_config_zaehlt_nie __________
+tests/test_cli.py:612: in test_2_ac2_kontieren_eigene_anschrift_aus_config_zaehlt_nie
+    assert konto is None and json.loads(gruende) == ["Lieferant unbekannt"]
+E   assert (70031 is None)
+----------------------------- Captured stdout call -----------------------------
+1 Dateien, 1 neu archiviert, 0 schon vorhanden
+  neu   f52d34fce15d  pdf                        g.pdf
+1 Belege, 0 sicher, 0 wahrscheinlich, 1 unsicher, 0 entschieden
+____ test_2_ac4_stimmt_so_gilt_fuer_naechsten_beleg_derselben_schreibweise _____
+tests/test_cli.py:638: in test_2_ac4_stimmt_so_gilt_fuer_naechsten_beleg_derselben_schreibweise
+    assert capsys.readouterr().out == "3 Belege, 1 sicher, 0 wahrscheinlich, 1 unsicher, 1 entschieden\n"
+E   AssertionError: assert '3 Belege, 0 ...entschieden\n' == '3 Belege, 1 ...entschieden\n'
+E     
+E     - 3 Belege, 1 sicher, 0 wahrscheinlich, 1 unsicher, 1 entschieden
+E     ?           ^                           ^
+E     + 3 Belege, 0 sicher, 0 wahrscheinlich, 2 unsicher, 1 entschieden
+E     ?           ^                           ^
+___________ test_2_ac7_config_anschrift_belegerkennung_unveraendert ____________
+tests/test_cli.py:649: in test_2_ac7_config_anschrift_belegerkennung_unveraendert
+    assert config.lade(tmp_path / "ohne.toml").regeln.anschrift == []
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'Regeln' object has no attribute 'anschrift'
+=========================== short test summary info ============================
+FAILED tests/test_kontierung.py::test_2_ac1_kurzname_zaehlt_eigene_anschrift_nicht
+FAILED tests/test_kontierung.py::test_2_ac3_dreibuchstaben_nur_als_ganzes_wort_fuellwoerter_nie
+FAILED tests/test_kontierung.py::test_2_ac4_bekannte_schreibweise_sicher - Ty...
+FAILED tests/test_kontierung.py::test_2_ac5_juengste_entscheidung_und_juengere_regel
+FAILED tests/test_kontierung.py::test_2_ac6_ohne_aussteller_oder_unbekannte_schreibweise_wie_bisher
+FAILED tests/test_buchungen.py::test_2_lese_entscheidungen_mit_werten_und_zeitpunkt_und_regelzeiten
+FAILED tests/test_cli.py::test_2_ac2_kontieren_eigene_anschrift_aus_config_zaehlt_nie
+FAILED tests/test_cli.py::test_2_ac4_stimmt_so_gilt_fuer_naechsten_beleg_derselben_schreibweise
+FAILED tests/test_cli.py::test_2_ac7_config_anschrift_belegerkennung_unveraendert
+9 failed, 82 passed in 1.00s
