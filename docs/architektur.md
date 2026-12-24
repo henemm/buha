@@ -137,6 +137,11 @@ automatisch aufgeteilt (#98), wenn die Teile sicher erkannt sind, sonst bleibt e
   gespeichert. Mit `BUHA_NUR_LESEN=1` sofort 403 `nur-lesen`. Anmeldung und Herkunftsprüfung wie bei den anderen Routen.
 - Wortlaute unter `pruefen.…` und `zoom.…` in `texte_de.py`, Ansicht in `index.html`, `app.js` und `app.css`.
   Spec: [docs/specs/fast/buchungen-pruefen.md](specs/fast/buchungen-pruefen.md).
+- Aufteilen auf mehrere Gegenkonten (#8): Bei einem Beleg mit genau einem Steuersatz, bekanntem Betrag und Vorschlagskonto steht unter dem
+  Konto der Link „Auf mehrere Konten aufteilen“. Er öffnet den Kasten „Konto aufteilen“ (mindestens zwei Zeilen mit Konto und Betrag, live
+  Zusammen und Restbetrag); „Stimmt so“ wird erst bei Restbetrag 0,00 €, je Zeile Konto und Betrag und ohne doppeltes Konto aktiv und
+  sendet `teile` (`{gegenkonto, betrag}` in Cent) an `…/entscheiden`; es entsteht keine Regel. Nur Oberfläche, der Dienst blieb unverändert.
+  Spec: [docs/specs/fast/gegenkonto-aufteilen-oberflaeche.md](specs/fast/gegenkonto-aufteilen-oberflaeche.md).
 
 ### Hinweistext beim Prüfen (#15, Auslieferung 1)
 
