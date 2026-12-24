@@ -510,3 +510,68 @@ def test_98_ac5_je_teil_eine_buchungszeile_beleg_einmal(tmp_path):
     assert sum(Decimal(x[0].replace(",", ".")) for x in stapel) == Decimal("345.00")
     with zipfile.ZipFile(ordner / "Belege_Eingang_20261001_20261231.zip") as zf:
         assert [zf.read(n) for n in zf.namelist()].count(PDF_EINGANG) == 1
+
+
+# ---- #3 Auslieferung 1, AC-6: Teile mit Steuer laut Beleg im Paket --------------------------------------------------
+
+def _mit_teilen_3(s1, teile):
+    return {**_gebucht(s1, 70001, 6805, "mehrere", 3925, "2026-11-04", "ERF 3", "Beispielfirma GmbH"), "teile": teile}
+
+
+def _anleitung_3(tmp_path):
+    return (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+
+
+def test_3_ac6_je_teil_ein_posten_summe_ist_belegbrutto(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 2140, "steuer": 140}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [(p.bu, p.betrag) for p in posten] == [("402", Decimal("21.40")), ("401", Decimal("17.85"))]
+    assert sum(p.betrag for p in posten) == Decimal("39.25")
+    assert {(p.personenkonto, p.konto, p.belegnummer, p.beleg.sha256) for p in posten} == {(70001, 6805, "ERF3", s1)}
+    _quartalspaket(tmp_path, posten)
+    stapel = _stapel(tmp_path / "paket")
+    assert sorted((x[0], x[8]) for x in stapel) == [("17,85", "401"), ("21,40", "402")]
+
+
+def test_3_ac6_abweichende_steuer_steht_als_zusatz_hinter_dem_posten(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 2140, "steuer": 141}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [p.notiz for p in posten] == ["Steuer laut Beleg 1,41 € (berechnet 1,40 €)", ""]
+    _quartalspaket(tmp_path, posten)
+    zeilen_ = _anleitung_3(tmp_path).splitlines()
+    i = next(n for n, z in enumerate(zeilen_) if "BU 402" in z)
+    assert "Steuer laut Beleg 1,41 € (berechnet 1,40 €)" in zeilen_[i + 1]
+    assert "BU 401" in zeilen_[i + 2] and "Steuer laut Beleg" not in zeilen_[i + 2]
+    assert _anleitung_3(tmp_path).count("Steuer laut Beleg") == 1
+
+
+def test_3_ac6_berechnete_steuer_kein_zusatz(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 2140, "steuer": 140}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [p.notiz for p in posten] == ["", ""]
+    _quartalspaket(tmp_path, posten)
+    assert "Steuer laut Beleg" not in _anleitung_3(tmp_path)
+
+
+def test_3_ac6_teile_ohne_steuer_wie_in_98_kein_zusatz(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 10700}, {"schluessel": "401", "betrag": 23800}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [p.notiz for p in posten] == ["", ""]
+
+
+def test_3_ac6_leerer_schluessel_teil_kein_zusatz_bei_steuer_null(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "", "betrag": 2140, "steuer": 0}, {"schluessel": "401", "betrag": 1785, "steuer": 286}]
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [(p.bu, p.notiz) for p in posten] == [("", ""), ("401", "Steuer laut Beleg 2,86 € (berechnet 2,85 €)")]
+
+
+def test_3_f001_teile_ohne_steuer_nach_euro_umrechnung_kein_zusatz(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "402", "betrag": 1900}, {"schluessel": "401", "betrag": 1600}]  # Steuer entfallen
+    posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
+    assert [p.notiz for p in posten] == ["", ""]

@@ -2650,3 +2650,92 @@ async def test_101_ac2_unlesbare_datenbank_gebucht_leer(buchungen_client):
     c.m.buchungen_db.write_bytes(b"das ist keine Datenbank" * 50)
     daten = await _aufgaben(c)
     assert daten["gebucht"] == [] and daten["buchungen"] == [] and daten["stapel"] == []
+
+
+# ---- #3 Auslieferung 1, AC-5: Entscheiden mit Teilen je Steuersatz -------------------------------------------------
+
+TEILE_3 = [{"schluessel": "402", "betrag": 2140, "steuer": 140}, {"schluessel": "401", "betrag": 1785, "steuer": 285}]
+
+
+async def _mehrere_3(buchungen_client):
+    from conftest import buchung
+
+    c = await buchungen_client([buchung("feinkost.pdf", lieferant=70104, konto=4650, schluessel="mehrere",
+                                        saetze=("7", "19"), gruende=("Beleg hat mehrere Steuersätze",), betrag=3925)])
+    return c, c.sha["feinkost.pdf"]
+
+
+def _teile_3(c):
+    return _db_22(c, "SELECT sha256, teile FROM entscheidung")
+
+
+async def test_3_ac5_gueltige_teile_antwort_200_und_gespeichert(buchungen_client):
+    import json
+
+    c, sha = await _mehrere_3(buchungen_client)
+    antwort = await c.entscheiden(sha, lieferant=70104, konto=4650, teile=TEILE_3)
+    assert antwort.status == 200 and await antwort.json() == {"regel": False}
+    [(s, teile)] = _teile_3(c)
+    assert s == sha and json.loads(teile) == [["402", 2140, 140], ["401", 1785, 285]]
+    assert sha not in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+
+
+async def test_3_ac5_teile_mit_steuer_im_koerper_ist_egal(buchungen_client):
+    c, sha = await _mehrere_3(buchungen_client)
+    antwort = await c.entscheiden(sha, lieferant=70104, konto=4650, steuer="mehrere", teile=TEILE_3)
+    assert antwort.status == 200 and len(_teile_3(c)) == 1
+
+
+UNGUELTIG_3 = {
+    "summe_falsch": [TEILE_3[0], {**TEILE_3[1], "betrag": 1000}],
+    "steuer_zu_weit_weg": [{**TEILE_3[0], "steuer": 300}, TEILE_3[1]],
+    "teile_keine_liste": "402",
+    "teile_ein_objekt": TEILE_3[0],
+    "eintrag_ohne_betrag": [{"schluessel": "402", "steuer": 140}, TEILE_3[1]],
+    "eintrag_ohne_schluessel": [{"betrag": 2140, "steuer": 140}, TEILE_3[1]],
+    "eintrag_ohne_steuer": [{"schluessel": "402", "betrag": 2140}, TEILE_3[1]],
+    "betrag_als_text": [{**TEILE_3[0], "betrag": "2140"}, TEILE_3[1]],
+    "steuer_als_text": [{**TEILE_3[0], "steuer": "140"}, TEILE_3[1]],
+    "schluessel_als_zahl": [{**TEILE_3[0], "schluessel": 402}, TEILE_3[1]],
+    "eintrag_keine_dict": ["402", TEILE_3[1]],
+    "leere_liste": [],
+    "null": None,
+}
+
+
+@pytest.mark.parametrize("teile", UNGUELTIG_3.values(), ids=UNGUELTIG_3.keys())
+async def test_3_ac5_ungueltige_teile_400_werte_und_nichts_gespeichert(buchungen_client, teile):
+    c, sha = await _mehrere_3(buchungen_client)
+    # mit `steuer`, damit nur die Teile den Fehler auslösen können (sonst genügte schon das fehlende Feld)
+    antwort = await c.entscheiden(sha, lieferant=70104, konto=4650, steuer="mehrere", teile=teile)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+    assert _entscheidungen(c) == [] and _regeln(c) == []
+
+
+async def test_3_ac5_teile_bei_beleg_mit_einem_steuersatz_400(buchungen_client):
+    c = await buchungen_client()
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4920, steuer="401", teile=TEILE_3)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
+    assert _entscheidungen(c) == []
+
+
+async def test_3_ac5_ohne_teile_wie_bisher(buchungen_client):
+    c, sha = await _mehrere_3(buchungen_client)
+    antwort = await c.entscheiden(sha, lieferant=70104, konto=4650, steuer="mehrere")
+    assert antwort.status == 200 and await antwort.json() == {"regel": False}
+    assert _teile_3(c) == [(sha, "[]")]
+    assert _db_22(c, "SELECT schluessel FROM vorschlag") == [("mehrere",)]
+
+
+async def test_3_ac5_teile_zweites_mal_409(buchungen_client):
+    c, sha = await _mehrere_3(buchungen_client)
+    assert (await c.entscheiden(sha, lieferant=70104, konto=4650, teile=TEILE_3)).status == 200
+    antwort = await c.entscheiden(sha, lieferant=70104, konto=4650, teile=TEILE_3)
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "entschieden"}
+
+
+async def test_3_ac8_aufgaben_zeigen_saetze_und_teile_bei_mehrere(buchungen_client):
+    c, sha = await _mehrere_3(buchungen_client)
+    [b] = (await _aufgaben(c))["buchungen"]
+    assert b["saetze"] == ["7", "19"] and b["teile"] == []

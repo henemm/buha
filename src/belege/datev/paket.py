@@ -25,7 +25,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from ..archiv import Archiv, dokument_schluessel, meta_schluessel
-from ..buchungen import DEBITOREN, KREDITOREN
+from ..buchungen import DEBITOREN, KREDITOREN, SATZ_JE_SCHLUESSEL, berechnete_steuer
 from ..config import DatevKonfig
 from ..formate import mime_typ
 from ..texte_de import TEXTE
@@ -188,8 +188,19 @@ def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv) -> list[Posten]:
                 datum=date.fromisoformat(z["datum"]), betrag=Decimal(teil["betrag"]).scaleb(-2), art=art,
                 konto=z["gegenkonto"], bu="" if kreis == belegzip.AUSGANG else (teil["schluessel"] or ""),
                 belegnummer=extf.bereinige_belegfeld(nummer), text=(z["name"] or nummer)[:60], belegkreis=kreis,
-                beleg=beleg, personenkonto=pk, gutschrift=bool(z.get("gutschrift"))))
+                beleg=beleg, personenkonto=pk, gutschrift=bool(z.get("gutschrift")), notiz=_steuer_notiz(teil)))
     return posten
+
+
+def _steuer_notiz(teil: dict) -> str:
+    """#3: Zusatz für die Textliste, wenn die Steuer laut Beleg von der berechneten abweicht; sonst leer."""
+    if teil.get("steuer") is None or teil["schluessel"] not in SATZ_JE_SCHLUESSEL:
+        return ""
+    soll = berechnete_steuer(teil["betrag"], SATZ_JE_SCHLUESSEL[teil["schluessel"]])
+    if teil["steuer"] == soll:
+        return ""
+    return (f"Steuer laut Beleg {_euro(Decimal(teil['steuer']).scaleb(-2))} € "
+            f"(berechnet {_euro(Decimal(soll).scaleb(-2))} €)")
 
 
 def _archivbeleg(archiv: Archiv, h: str) -> ZipBelegQuelle:
@@ -363,6 +374,8 @@ def _abschnitt_stapel(kopf, dk, posten, zip_namen) -> str:
         _, soll, haben = _richtung(p, 0)
         zeilen.append(f"  {p.datum:%d.%m.%Y}  {_euro(p.betrag):>10} €  {soll} an {haben}  BU {p.bu or '-':<4}"
                       f"  {p.belegnummer or '-':<14}  {p.text}")
+        if p.notiz:
+            zeilen.append(f"{'':14}{p.notiz}")
     zips = "\n".join(
         f"       {name}  → Verzeichnis „{ {1: 'Rechnungseingang', 2: 'Rechnungsausgang'}.get(k, 'Sonstige') }“"
         for k, name in zip_namen.items()
