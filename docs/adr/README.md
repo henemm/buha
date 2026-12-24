@@ -20,3 +20,6 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0012](0012-buchungen-pruefen-mit-beleg-daneben.md) | Buchungen in einer eigenen Prüfansicht mit dem Beleg daneben prüfen | 2026-12-23 |
 | [0013](0013-quartalsuebergabe-eigene-seite-paket-bei-offenem.md) | Quartalsübergabe auf eigener Seite, Paket auch bei Offenem | 2026-12-23 |
 | [0014](0014-beleg-nachreichen-mit-bestaetigung.md) | Fehlenden Beleg in BuHa nachreichen, erst nach Bestätigung ablegen | 2026-12-23 |
+| [0015](0015-wiederkehrende-rechnungen-ohne-rueckfrage-vorkontieren.md) | Wiederkehrende Rechnungen ohne Rückfrage vorkontieren | 2026-12-24 |
+| [0016](0016-hinweistext-beim-pruefen.md) | Hinweistext beim Prüfen | 2026-12-24 |
+| [0017](0017-jedes-tastenkuerzel-steht-am-knopf.md) | Jedes Tastenkürzel steht am Knopf | 2026-12-24 |
