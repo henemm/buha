@@ -1,0 +1,1360 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFF..FFFFFFFFFFFF                                 [100%]
+=================================== FAILURES ===================================
+_____ test_3b_ac1_kasten_mit_gesamtbetrag_zeilen_und_restbetrag[chromium] ______
+tests/test_oberflaeche.py:3537: in test_3b_ac1_kasten_mit_gesamtbetrag_zeilen_und_restbetrag
+    await expect(kasten).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#pruefen").locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#pruefen").locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+______ test_3b_ac1_kasten_mit_gesamtbetrag_zeilen_und_restbetrag[webkit] _______
+tests/test_oberflaeche.py:3537: in test_3b_ac1_kasten_mit_gesamtbetrag_zeilen_und_restbetrag
+    await expect(kasten).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#pruefen").locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#pruefen").locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+______________ test_3b_ac1_beschriftungen_und_tastatur[chromium] _______________
+tests/test_oberflaeche.py:3556: in test_3b_ac1_beschriftungen_und_tastatur
+    await expect(zeile1.locator("select.teil-satz")).to_have_attribute("aria-label", "Steuersatz")
+E   AssertionError: Locator expected to have attribute 'Steuersatz'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("#aufteilen .teil-zeile").first.locator("select.teil-satz") with timeout 5000ms
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator("select.teil-satz")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+_______________ test_3b_ac1_beschriftungen_und_tastatur[webkit] ________________
+tests/test_oberflaeche.py:3556: in test_3b_ac1_beschriftungen_und_tastatur
+    await expect(zeile1.locator("select.teil-satz")).to_have_attribute("aria-label", "Steuersatz")
+E   AssertionError: Locator expected to have attribute 'Steuersatz'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("#aufteilen .teil-zeile").first.locator("select.teil-satz") with timeout 5000ms
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator("select.teil-satz")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+___________________ test_3b_ac1_texte_aus_texte_de[chromium] ___________________
+tests/test_oberflaeche.py:3582: in test_3b_ac1_texte_aus_texte_de
+    assert {k: texte.get(k) for k in erwartet} == erwartet
+E   AssertionError: assert {'pruefen.auf...g': None, ...} == {'pruefen.auf... Steuer', ...}
+E     
+E     Differing items:
+E     {'pruefen.aufteilen.titel': None} != {'pruefen.aufteilen.titel': 'Steuer aufteilen'}
+E     {'pruefen.aufteilen.steuer': None} != {'pruefen.aufteilen.steuer': 'Steuer'}
+E     {'pruefen.aufteilen.berechnet': None} != {'pruefen.aufteilen.berechnet': 'berechnet {betrag}, von dir geändert'}
+E     {'pruefen.aufteilen.zahl': None} != {'pruefen.aufteilen.zahl': 'Bitte einen Betrag wie 17,85 eintragen.'}
+E     {'pruefen.aufteilen.betrag': None} != {'pruefen.aufteilen.betrag': 'Betrag mit Steuer'}...
+E     
+E     ...Full output truncated, use '-vv' to show
+____________________ test_3b_ac1_texte_aus_texte_de[webkit] ____________________
+tests/test_oberflaeche.py:3582: in test_3b_ac1_texte_aus_texte_de
+    assert {k: texte.get(k) for k in erwartet} == erwartet
+E   AssertionError: assert {'pruefen.auf...g': None, ...} == {'pruefen.auf... Steuer', ...}
+E     
+E     Differing items:
+E     {'pruefen.aufteilen.titel': None} != {'pruefen.aufteilen.titel': 'Steuer aufteilen'}
+E     {'pruefen.aufteilen.steuer': None} != {'pruefen.aufteilen.steuer': 'Steuer'}
+E     {'pruefen.aufteilen.berechnet': None} != {'pruefen.aufteilen.berechnet': 'berechnet {betrag}, von dir geändert'}
+E     {'pruefen.aufteilen.zahl': None} != {'pruefen.aufteilen.zahl': 'Bitte einen Betrag wie 17,85 eintragen.'}
+E     {'pruefen.aufteilen.betrag': None} != {'pruefen.aufteilen.betrag': 'Betrag mit Steuer'}...
+E     
+E     ...Full output truncated, use '-vv' to show
+________ test_3b_ac2_betrag_rechnet_steuer_zusammen_und_rest[chromium] _________
+tests/test_oberflaeche.py:3590: in test_3b_ac2_betrag_rechnet_steuer_zusammen_und_rest
+    await teil_tippen(seite, 1, "betrag", "17,85")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").nth(1).locator(".teil-betrag")
+_________ test_3b_ac2_betrag_rechnet_steuer_zusammen_und_rest[webkit] __________
+tests/test_oberflaeche.py:3590: in test_3b_ac2_betrag_rechnet_steuer_zusammen_und_rest
+    await teil_tippen(seite, 1, "betrag", "17,85")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").nth(1).locator(".teil-betrag")
+________ test_3b_ac2_ohne_steuer_ist_null_und_nicht_aenderbar[chromium] ________
+tests/test_oberflaeche.py:3605: in test_3b_ac2_ohne_steuer_ist_null_und_nicht_aenderbar
+    await teil_satz(seite, 0, "ohne Steuer")
+tests/test_oberflaeche.py:3513: in teil_satz
+    await teil_zeilen(seite).nth(nr).locator("select.teil-satz").select_option(label=label)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:13352: in select_option
+    await self._impl_obj.select_option(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:795: in select_option
+    return await self._frame.select_option(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:1039: in select_option
+    await self._channel.selectOption(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:410: in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.select_option: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator("select.teil-satz")
+_________ test_3b_ac2_ohne_steuer_ist_null_und_nicht_aenderbar[webkit] _________
+tests/test_oberflaeche.py:3605: in test_3b_ac2_ohne_steuer_ist_null_und_nicht_aenderbar
+    await teil_satz(seite, 0, "ohne Steuer")
+tests/test_oberflaeche.py:3513: in teil_satz
+    await teil_zeilen(seite).nth(nr).locator("select.teil-satz").select_option(label=label)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:13352: in select_option
+    await self._impl_obj.select_option(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:795: in select_option
+    return await self._frame.select_option(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:1039: in select_option
+    await self._channel.selectOption(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:410: in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.select_option: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator("select.teil-satz")
+________________ test_3b_ac2_satzwechsel_rechnet_neu[chromium] _________________
+tests/test_oberflaeche.py:3614: in test_3b_ac2_satzwechsel_rechnet_neu
+    await teil_tippen(seite, 0, "betrag", "10,70")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+_________________ test_3b_ac2_satzwechsel_rechnet_neu[webkit] __________________
+tests/test_oberflaeche.py:3614: in test_3b_ac2_satzwechsel_rechnet_neu
+    await teil_tippen(seite, 0, "betrag", "10,70")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+_ test_3b_ac3_ueberschreiben_bis_zehn_cent_dann_meldung_und_neu_rechnen[chromium] _
+tests/test_oberflaeche.py:3624: in test_3b_ac3_ueberschreiben_bis_zehn_cent_dann_meldung_und_neu_rechnen
+    await voll_aufteilen(seite)
+tests/test_oberflaeche.py:3527: in voll_aufteilen
+    await teil_tippen(seite, 0, "betrag", "21,40")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+_ test_3b_ac3_ueberschreiben_bis_zehn_cent_dann_meldung_und_neu_rechnen[webkit] _
+tests/test_oberflaeche.py:3624: in test_3b_ac3_ueberschreiben_bis_zehn_cent_dann_meldung_und_neu_rechnen
+    await voll_aufteilen(seite)
+tests/test_oberflaeche.py:3527: in voll_aufteilen
+    await teil_tippen(seite, 0, "betrag", "21,40")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+__________ test_3b_ac3_satzwechsel_hebt_ueberschreiben_auf[chromium] ___________
+tests/test_oberflaeche.py:3647: in test_3b_ac3_satzwechsel_hebt_ueberschreiben_auf
+    await teil_tippen(seite, 0, "betrag", "21,40")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+___________ test_3b_ac3_satzwechsel_hebt_ueberschreiben_auf[webkit] ____________
+tests/test_oberflaeche.py:3647: in test_3b_ac3_satzwechsel_hebt_ueberschreiben_auf
+    await teil_tippen(seite, 0, "betrag", "21,40")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+___ test_3b_ac4_stimmt_so_schickt_teile_in_cent_und_speichert_sie[chromium] ____
+tests/test_oberflaeche.py:3663: in test_3b_ac4_stimmt_so_schickt_teile_in_cent_und_speichert_sie
+    await voll_aufteilen(seite)
+tests/test_oberflaeche.py:3527: in voll_aufteilen
+    await teil_tippen(seite, 0, "betrag", "21,40")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+____ test_3b_ac4_stimmt_so_schickt_teile_in_cent_und_speichert_sie[webkit] _____
+tests/test_oberflaeche.py:3663: in test_3b_ac4_stimmt_so_schickt_teile_in_cent_und_speichert_sie
+    await voll_aufteilen(seite)
+tests/test_oberflaeche.py:3527: in voll_aufteilen
+    await teil_tippen(seite, 0, "betrag", "21,40")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+_______ test_3b_ac4_betrag_aus_text_ganzzahlig_ohne_gleitkomma[chromium] _______
+tests/test_oberflaeche.py:3683: in test_3b_ac4_betrag_aus_text_ganzzahlig_ohne_gleitkomma
+    await teil_tippen(seite, 0, "betrag", "10,10 €")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+________ test_3b_ac4_betrag_aus_text_ganzzahlig_ohne_gleitkomma[webkit] ________
+tests/test_oberflaeche.py:3683: in test_3b_ac4_betrag_aus_text_ganzzahlig_ohne_gleitkomma
+    await teil_tippen(seite, 0, "betrag", "10,10 €")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+_____ test_3b_ac5_satz_nicht_doppelt_und_weiterer_satz_nur_frei[chromium] ______
+tests/test_oberflaeche.py:3698: in test_3b_ac5_satz_nicht_doppelt_und_weiterer_satz_nur_frei
+    sperren = await zeile2.evaluate("s => [...s.options].filter(o => o.disabled).map(o => o.text)")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11679: in evaluate
+    await self._impl_obj.evaluate(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:329: in evaluate
+    return await self._with_element(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:164: in _with_element
+    result = await self._frame._channel.waitForSelector(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:410: in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.evaluate: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").nth(1).locator("select.teil-satz")
+______ test_3b_ac5_satz_nicht_doppelt_und_weiterer_satz_nur_frei[webkit] _______
+tests/test_oberflaeche.py:3698: in test_3b_ac5_satz_nicht_doppelt_und_weiterer_satz_nur_frei
+    sperren = await zeile2.evaluate("s => [...s.options].filter(o => o.disabled).map(o => o.text)")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11679: in evaluate
+    await self._impl_obj.evaluate(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:329: in evaluate
+    return await self._with_element(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:164: in _with_element
+    result = await self._frame._channel.waitForSelector(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:410: in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.evaluate: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").nth(1).locator("select.teil-satz")
+_________ test_3b_ac5_keine_zahl_oder_null_sperrt_stimmt_so[chromium] __________
+tests/test_oberflaeche.py:3713: in test_3b_ac5_keine_zahl_oder_null_sperrt_stimmt_so
+    await teil_tippen(seite, 0, "betrag", "abc")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+__________ test_3b_ac5_keine_zahl_oder_null_sperrt_stimmt_so[webkit] ___________
+tests/test_oberflaeche.py:3713: in test_3b_ac5_keine_zahl_oder_null_sperrt_stimmt_so
+    await teil_tippen(seite, 0, "betrag", "abc")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+______________ test_3b_ac5_zeile_entfernt_aendert_rest[chromium] _______________
+tests/test_oberflaeche.py:3728: in test_3b_ac5_zeile_entfernt_aendert_rest
+    await voll_aufteilen(seite)
+tests/test_oberflaeche.py:3527: in voll_aufteilen
+    await teil_tippen(seite, 0, "betrag", "21,40")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+_______________ test_3b_ac5_zeile_entfernt_aendert_rest[webkit] ________________
+tests/test_oberflaeche.py:3728: in test_3b_ac5_zeile_entfernt_aendert_rest
+    await voll_aufteilen(seite)
+tests/test_oberflaeche.py:3527: in voll_aufteilen
+    await teil_tippen(seite, 0, "betrag", "21,40")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+_______ test_3b_ac6_mehrere_ohne_betrag_ohne_kasten_wie_heute[chromium] ________
+tests/test_oberflaeche.py:3748: in test_3b_ac6_mehrere_ohne_betrag_ohne_kasten_wie_heute
+    seite = await pruef_seite([mehrere_beleg(betrag=None)])
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:3501: in mehrere_beleg
+    return buchung(name, **{**werte, **kw})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/conftest.py:482: in buchung
+    f"Gesamt {betrag / 100:.2f} EUR"])
+              ^^^^^^^^^^^^
+E   TypeError: unsupported operand type(s) for /: 'NoneType' and 'int'
+________ test_3b_ac6_mehrere_ohne_betrag_ohne_kasten_wie_heute[webkit] _________
+tests/test_oberflaeche.py:3748: in test_3b_ac6_mehrere_ohne_betrag_ohne_kasten_wie_heute
+    seite = await pruef_seite([mehrere_beleg(betrag=None)])
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:3501: in mehrere_beleg
+    return buchung(name, **{**werte, **kw})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/conftest.py:482: in buchung
+    f"Gesamt {betrag / 100:.2f} EUR"])
+              ^^^^^^^^^^^^
+E   TypeError: unsupported operand type(s) for /: 'NoneType' and 'int'
+___ test_3b_ac7_blaettern_setzt_den_zustand_aus_dem_vorschlag_neu[chromium] ____
+tests/test_oberflaeche.py:3761: in test_3b_ac7_blaettern_setzt_den_zustand_aus_dem_vorschlag_neu
+    await teil_tippen(seite, 0, "betrag", "5,00")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+____ test_3b_ac7_blaettern_setzt_den_zustand_aus_dem_vorschlag_neu[webkit] _____
+tests/test_oberflaeche.py:3761: in test_3b_ac7_blaettern_setzt_den_zustand_aus_dem_vorschlag_neu
+    await teil_tippen(seite, 0, "betrag", "5,00")
+tests/test_oberflaeche.py:3509: in teil_tippen
+    await teil_zeilen(seite).nth(nr).locator(f".teil-{feld}").fill(text)
+../buha/.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../buha/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#aufteilen .teil-zeile").first.locator(".teil-betrag")
+_ test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[chromium-390-hell] _
+tests/test_oberflaeche.py:3783: in test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+_ test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[chromium-390-dunkel] _
+tests/test_oberflaeche.py:3783: in test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+_ test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[chromium-breit-hell] _
+tests/test_oberflaeche.py:3783: in test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+_ test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[chromium-breit-dunkel] _
+tests/test_oberflaeche.py:3783: in test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+_ test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[webkit-390-hell] _
+tests/test_oberflaeche.py:3783: in test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+_ test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[webkit-390-dunkel] _
+tests/test_oberflaeche.py:3783: in test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+_ test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[webkit-breit-hell] _
+tests/test_oberflaeche.py:3783: in test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+_ test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[webkit-breit-dunkel] _
+tests/test_oberflaeche.py:3783: in test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#aufteilen") with timeout 5000ms
+E     - waiting for locator("#aufteilen")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - button "‹ Aufgaben"
+E     - heading "Buchungen zum Prüfen" [level=2]
+E     - button "Vorige Buchung" [disabled]
+E     - text: 1 von 1
+E     - button "Nächste Buchung" [disabled]
+E     - text: baumarkt-mehrere.pdf
+E     - button "Verkleinern"
+E     - text: 100 %
+E     - button "Vergrößern"
+E     - button "Ganze Breite"
+E     - link "In neuem Fenster öffnen":
+E       - /url: /api/belege/cc839c34df0ad0f029bd6e64d8b855850f2654b2aa82133c1af9bd81228cfcc8/datei
+E     - iframe
+E     - paragraph: Buchung zum Prüfen
+E     - heading "39,25 €" [level=2]
+E     - paragraph: Beispiel Baumarkt KG · 10.12.2026
+E     - text: Wie sicher
+E     - emphasis:
+E       - img "Unsicher"
+E       - text: Unsicher
+E     - paragraph: Mehrere Steuersätze
+E     - list
+E     - heading "Vorschlag des Programms" [level=3]
+E     - text: Lieferant
+E     - combobox "Lieferant":
+E       - option
+E       - option "Beispiel Hosting GmbH"
+E       - option "Beispiel Mobilfunk AG"
+E       - option "Beispiel Baumarkt KG" [selected]
+E       - option "Beispiel Feinkost GmbH"
+E     - text: Konto
+E     - combobox "Konto":
+E       - option
+E       - option "Bewirtung"
+E       - option "Telefon und Internet"
+E       - option "Bürobedarf" [selected]
+E       - option "Software und Lizenzen"
+E     - text: 7 % und 19 % Vorsteuer Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.
+E     - button "Stimmt so"
+E     - paragraph: „Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_3b_ac1_kasten_mit_gesamtbetrag_zeilen_und_restbetrag[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac1_kasten_mit_gesamtbetrag_zeilen_und_restbetrag[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac1_beschriftungen_und_tastatur[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac1_beschriftungen_und_tastatur[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac1_texte_aus_texte_de[chromium] - ...
+FAILED tests/test_oberflaeche.py::test_3b_ac1_texte_aus_texte_de[webkit] - As...
+FAILED tests/test_oberflaeche.py::test_3b_ac2_betrag_rechnet_steuer_zusammen_und_rest[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac2_betrag_rechnet_steuer_zusammen_und_rest[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac2_ohne_steuer_ist_null_und_nicht_aenderbar[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac2_ohne_steuer_ist_null_und_nicht_aenderbar[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac2_satzwechsel_rechnet_neu[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac2_satzwechsel_rechnet_neu[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac3_ueberschreiben_bis_zehn_cent_dann_meldung_und_neu_rechnen[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac3_ueberschreiben_bis_zehn_cent_dann_meldung_und_neu_rechnen[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac3_satzwechsel_hebt_ueberschreiben_auf[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac3_satzwechsel_hebt_ueberschreiben_auf[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac4_stimmt_so_schickt_teile_in_cent_und_speichert_sie[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac4_stimmt_so_schickt_teile_in_cent_und_speichert_sie[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac4_betrag_aus_text_ganzzahlig_ohne_gleitkomma[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac4_betrag_aus_text_ganzzahlig_ohne_gleitkomma[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac5_satz_nicht_doppelt_und_weiterer_satz_nur_frei[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac5_satz_nicht_doppelt_und_weiterer_satz_nur_frei[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac5_keine_zahl_oder_null_sperrt_stimmt_so[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac5_keine_zahl_oder_null_sperrt_stimmt_so[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac5_zeile_entfernt_aendert_rest[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac5_zeile_entfernt_aendert_rest[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac6_mehrere_ohne_betrag_ohne_kasten_wie_heute[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac6_mehrere_ohne_betrag_ohne_kasten_wie_heute[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac7_blaettern_setzt_den_zustand_aus_dem_vorschlag_neu[chromium]
+FAILED tests/test_oberflaeche.py::test_3b_ac7_blaettern_setzt_den_zustand_aus_dem_vorschlag_neu[webkit]
+FAILED tests/test_oberflaeche.py::test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[chromium-390-hell]
+FAILED tests/test_oberflaeche.py::test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[chromium-390-dunkel]
+FAILED tests/test_oberflaeche.py::test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[chromium-breit-hell]
+FAILED tests/test_oberflaeche.py::test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[chromium-breit-dunkel]
+FAILED tests/test_oberflaeche.py::test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[webkit-390-hell]
+FAILED tests/test_oberflaeche.py::test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[webkit-390-dunkel]
+FAILED tests/test_oberflaeche.py::test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[webkit-breit-hell]
+FAILED tests/test_oberflaeche.py::test_3b_ac8_kein_seitliches_rollen_44_px_und_lesbarer_restbetrag[webkit-breit-dunkel]
+38 failed, 2 passed, 326 deselected in 761.44s (0:12:41)
+
+=== Nachlauf nach Fixture-Korrektur (AC-6 ohne Betrag), nur test_3b_ac6 ===
+....                                                                     [100%]
+4 passed, 362 deselected in 3.20s
