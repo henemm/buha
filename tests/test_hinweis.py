@@ -69,6 +69,16 @@ def test_ac1_umlaute_werden_gefaltet(text):
     assert werte(deute(text, {BUERO: "Bürobedarf", REISE: "Reisekosten"})) == (BUERO, None, "kontoname", False)
 
 
+def test_ac1_zerlegter_umlaut_nfd_wird_wie_ue_gefaltet():
+    """Adversary F001: „ü“ als u plus Trema (NFD) trifft wie „ü“ (NFC) und „ue“, im Hinweis und in der Bezeichnung."""
+    import unicodedata
+
+    zerlegt = unicodedata.normalize("NFD", "Bürobedarf")
+    assert len(zerlegt) == len("Bürobedarf") + 1
+    assert werte(deute(zerlegt, {BUERO: "Bürobedarf", REISE: "Reisekosten"})) == (BUERO, None, "kontoname", False)
+    assert werte(deute("Buerobedarf", {BUERO: zerlegt, REISE: "Reisekosten"})) == (BUERO, None, "kontoname", False)
+
+
 def test_ac1_eszett_wird_gefaltet():
     assert deute("Strasse", {ANDERES: "Straßenreinigung", REISE: "Reisekosten"}).konto == ANDERES
 

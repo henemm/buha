@@ -73,3 +73,18 @@ def test_ac8_reproduzierbar_und_ohne_modell(tmp_path):
     blatt = kontoblatt(tmp_path)
     assert messe(blatt, env=env) == messe(blatt, env=env)
     assert not spur.exists()
+
+
+def test_ac8_ungueltige_zelle_meldet_nur_die_zeilennummer(tmp_path):
+    """Adversary F002: eine unlesbare Zelle (Konto, Gegenkonto, Datum) bricht mit der Zeilennummer ab, nie mit dem Wert."""
+    for kaputt in ("7000X1;Alpha Erfunden;05.01.2026;401;6837;Software und Lizenzen;Lizenz;ERF-1001;;119,00",
+                   "70001;Alpha Erfunden;05.01.2026;401;68Y37;Software und Lizenzen;Lizenz;ERF-1001;;119,00",
+                   "70001;Alpha Erfunden;Q5012026;401;6837;Software und Lizenzen;Lizenz;ERF-1001;;119,00"):
+        blatt = tmp_path / "kaputt.csv"
+        zeilen = ["Kontoblatt erfunden;;;;;;;;;", KOPF, ZEILEN[1], kaputt]
+        blatt.write_bytes(("\n".join(zeilen) + "\n").encode("utf-8-sig"))
+        erg = subprocess.run([sys.executable, str(WERKZEUG), str(blatt)], capture_output=True, text=True)
+        assert erg.returncode == 1, erg.stderr
+        assert "Zeile 4" in erg.stderr and "Traceback" not in erg.stderr
+        for geheim in ("7000X1", "68Y37", "Q5012026", "Alpha", "Lizenz", "ERF-", str(tmp_path)):
+            assert geheim not in erg.stderr + erg.stdout, geheim

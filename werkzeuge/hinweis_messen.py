@@ -25,13 +25,16 @@ def rechnungszeilen(pfad: Path) -> list[tuple[str, int, str, str, str]]:
     if start is None:
         raise ValueError("Kontoblatt ohne Kopfzeile")
     ergebnis = []
-    for z in zeilen[start + 1:]:
+    for nr, z in enumerate(zeilen[start + 1:], start + 2):
         b = dict(zip(KOPF, z + [""] * len(KOPF)))
-        konto, gegen = int(b["Konto"] or 0), int(b["Gegenkonto"] or 0)
-        if not (70000 <= konto <= 79999 or 10000 <= konto <= 19999) or not b["Belegfeld 1"].strip() or \
-                1800 <= gegen <= 1899:
-            continue
-        d, m, j = b["Datum"].split(".")
+        try:
+            konto, gegen = int(b["Konto"] or 0), int(b["Gegenkonto"] or 0)
+            if not (70000 <= konto <= 79999 or 10000 <= konto <= 19999) or not b["Belegfeld 1"].strip() or \
+                    1800 <= gegen <= 1899:
+                continue
+            d, m, j = b["Datum"].split(".")
+        except ValueError:
+            raise ValueError(f"Kontoblatt Zeile {nr} unlesbar") from None  # nur die Nummer, nie den Zellwert
         ergebnis.append((f"{j}-{m}-{d}", gegen, b["Beschriftung Gegenkonto"].strip(), vereinheitlicht(b["BU"]),
                          b["Buchungstext"]))
     return sorted(ergebnis, key=lambda x: x[0])
@@ -71,7 +74,11 @@ def main(argv=None) -> int:
     p.add_argument("kontoblatt", type=Path)
     p.add_argument("--modell", action="store_true", help="zusätzlich claude -p fragen (nur auf dem Server)")
     args = p.parse_args(argv)
-    zeilen = rechnungszeilen(args.kontoblatt)
+    try:
+        zeilen = rechnungszeilen(args.kontoblatt)
+    except ValueError as ex:
+        print(f"Fehler: {ex}", file=sys.stderr)
+        return 1
     print(f"{len(zeilen)} Rechnungszeilen, Hinweis = Buchungstext, ohne Selbsttreffer")
     for weg, c in messe(zeilen, args.modell).items():
         print(f"{weg}: richtig {c['richtig']}, falsch {c['falsch']}, keine Deutung {c['keine Deutung']}"

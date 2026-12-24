@@ -6,6 +6,7 @@ Regeln: docs/specs/fast/hinweistext-beim-pruefen.md.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from typing import NamedTuple
 
@@ -26,8 +27,10 @@ class Deutung(NamedTuple):
 
 
 def woerter(text: str) -> frozenset[str]:
-    """Kleingeschrieben, ä/ö/ü/ß gefaltet, Wörter ab 3 Buchstaben, ohne Füllwörter."""
-    return frozenset(re.findall(r"[^\W\d_]{3,}", text.lower().translate(_FALTEN))) - FUELLWOERTER
+    """NFC (zerlegte Umlaute wie zusammengesetzte), kleingeschrieben, ä/ö/ü/ß gefaltet, Wörter ab 3 Buchstaben, ohne
+    Füllwörter."""
+    text = unicodedata.normalize("NFC", text).lower().translate(_FALTEN)
+    return frozenset(re.findall(r"[^\W\d_]{3,}", text)) - FUELLWOERTER
 
 
 def _passt(a: str, b: str) -> bool:
