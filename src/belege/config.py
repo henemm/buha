@@ -20,6 +20,7 @@ class DatevKonfig:
     sachkontenlaenge: int = 4
     wj_beginn: str = "01-01"  # MM-TT
     bankkonto: int | None = None  # Sachkonto des Finom-Kontos in DATEV
+    verrechnungskonto: int | None = None  # #7: Verrechnung Gesellschafter, nur für private Zahlungen
     kontenrahmen: str = ""  # nur zur Information, z. B. "SKR04"
     mandantenname: str = "HENEMM GmbH"
     exportiert_von: str = "HENEMM GmbH"
@@ -113,6 +114,7 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
         sachkontenlaenge=int(d.get("sachkontenlaenge", 4)),
         wj_beginn=d.get("wj_beginn", "01-01"),
         bankkonto=d.get("bankkonto"),
+        verrechnungskonto=d.get("verrechnungskonto"),
         kontenrahmen=d.get("kontenrahmen", ""),
         mandantenname=d.get("mandantenname", "HENEMM GmbH"),
         exportiert_von=d.get("exportiert_von", d.get("mandantenname", "HENEMM GmbH")),

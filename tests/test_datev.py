@@ -17,6 +17,7 @@ from lxml import etree
 from belege.archiv import LokalesArchiv
 from belege.config import DatevKonfig
 from belege.datev import belegzip, extf, paket
+from belege import texte_de
 from belege.eingang.kern import nimm_auf
 
 XSD = Path(__file__).parent / "xsd" / "Document_v050.xsd"
@@ -575,3 +576,69 @@ def test_3_f001_teile_ohne_steuer_nach_euro_umrechnung_kein_zusatz(tmp_path):
     teile = [{"schluessel": "402", "betrag": 1900}, {"schluessel": "401", "betrag": 1600}]  # Steuer entfallen
     posten = paket.posten_aus_buchungen([_mit_teilen_3(s1, teile)], archiv)
     assert [p.notiz for p in posten] == ["", ""]
+
+
+# ==== #7: Privat (Gesellschafter) im Paket ==========================================================================
+
+PRIVAT = texte_de.GRUND_PRIVAT
+PRIVAT_ZAHLUNGEN = [
+    {"finom_id": "P-1", "datum": "2026-11-05", "betrag": -4000, "gegenpartei": "Taxi Beispielstadt",
+     "zweck": "Fahrt privat", "grund": PRIVAT, "zeitpunkt": "2026-12-22T08:00:00+00:00"},
+    {"finom_id": "P-2", "datum": "2026-11-12", "betrag": 4000, "gegenpartei": "Taxi Beispielstadt",
+     "zweck": "Erstattung Fahrt", "grund": PRIVAT, "zeitpunkt": "2026-12-22T08:00:00+00:00"},
+    {"finom_id": "P-3", "datum": "2026-11-20", "betrag": -490, "gegenpartei": "Beispielbank AG",
+     "zweck": "Kontoführung", "grund": "Bankgebühr", "zeitpunkt": "2026-12-22T08:00:00+00:00"},
+]
+DK_VERR = DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840, verrechnungskonto=1350)
+
+
+def _privat_paket(tmp_path, posten=(), zahlungen=PRIVAT_ZAHLUNGEN, dk=DK_VERR):
+    return paket.erzeuge_aus_posten(list(posten), von=date(2026, 10, 1), bis=date(2026, 12, 31),
+                                    bezeichnung="Quartal 4/2026", ausgabe=tmp_path / "paket", dk=dk, jetzt=JETZT,
+                                    neu=True, zahlungen=zahlungen)
+
+
+def test_7_ac2_ac3_private_auszahlung_und_rueckbuchung_gegen_verrechnungskonto(tmp_path):
+    _privat_paket(tmp_path)
+    a, b = _stapel(tmp_path / "paket")
+    assert (a[0], a[1], a[6], a[7], a[8]) == ("40,00", "H", "1840", "1350", "")
+    assert a[13] == "Taxi Beispielstadt"
+    assert (b[0], b[1], b[6], b[7]) == ("40,00", "S", "1840", "1350")
+
+
+def test_7_ac4_andere_gruende_bleiben_ohne_posten(tmp_path):
+    _privat_paket(tmp_path, zahlungen=[PRIVAT_ZAHLUNGEN[2]])
+    assert not list((tmp_path / "paket").glob("EXTF_Buchungsstapel*"))
+    assert "Zahlungen_ohne_Beleg.csv" in {p.name for p in (tmp_path / "paket").iterdir()}
+
+
+def test_7_ac5_fehlendes_verrechnungskonto_ist_platzhalter(tmp_path):
+    dk = DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840)
+    erg = _privat_paket(tmp_path, dk=dk)
+    assert "Verrechnungskonto" in erg.platzhalter
+    assert _stapel(tmp_path / "paket")[0][7] == str(paket.PLATZHALTER_VERRECHNUNG) == "1370"
+    assert "PLATZHALTER" in (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text("utf-8")
+
+
+def test_7_ac5_ohne_private_zahlung_kein_hinweis(tmp_path):
+    dk = DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840)
+    erg = _privat_paket(tmp_path, zahlungen=[PRIVAT_ZAHLUNGEN[2]], dk=dk)
+    assert "Verrechnungskonto" not in erg.platzhalter
+
+
+def test_7_ac7_nur_private_zahlungen_sind_quartalspaket_ohne_zips(tmp_path):
+    erg = _privat_paket(tmp_path)
+    namen = {p.name for p in (tmp_path / "paket").iterdir()}
+    assert not [n for n in namen if n.endswith(".zip")] and "ohne_Beleglink" not in namen
+    assert erg.anzahl_buchungen == 2 and "Bankkonto" not in erg.platzhalter
+    assert "Verrechnungskonto" in (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text("utf-8")
+
+
+def test_7_ac8_belege_und_private_zahlung_bleiben_quartalspaket(tmp_path):
+    p = _posten_mit_personenkonto(70001, 6805, "401", "119.00", "ERF-101", belegzip.EINGANG, PDF_EINGANG)
+    dk = DatevKonfig(beraternummer=1234567, mandantennummer=12345, verrechnungskonto=1350)
+    erg = _privat_paket(tmp_path, [p], zahlungen=PRIVAT_ZAHLUNGEN[:1], dk=dk)
+    beleg, privat = _stapel(tmp_path / "paket")
+    assert (beleg[1], beleg[6], beleg[7]) == ("S", "6805", "70001")  # Aufwand an Kreditor, nicht über die Bank
+    assert (privat[1], privat[6], privat[7]) == ("H", str(paket.PLATZHALTER_BANK), "1350")
+    assert "Bankkonto" in erg.platzhalter and len([n for n in (tmp_path / "paket").glob("*.zip")]) == 1
