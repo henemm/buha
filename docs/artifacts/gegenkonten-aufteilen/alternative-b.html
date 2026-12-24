@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light"><head><meta charset="utf-8"><title>#8 Alternative B: Konto-Zeilen immer sichtbar</title>
+<link rel="stylesheet" href="../../../src/belege/web/app.css">
+<style>
+body{background:var(--bg);padding:24px;font-family:Figtree,system-ui,sans-serif;margin:0}
+h1{font:700 1.125rem var(--f-display);margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 16px;font-size:.875rem}
+.reihe{display:flex;gap:28px;align-items:flex-start}
+.spalte{width:440px}
+.spalte>h4{margin:0 0 8px;color:var(--muted);font-size:.875rem}
+.auf .r.k3{grid-template-columns:minmax(0,1fr) 130px 44px}
+.auf .r.k3 .feld.teil-betrag{text-align:right}
+.auf .kopfzeile{display:grid;grid-template-columns:minmax(0,1fr) 130px 44px;gap:8px;font-size:.75rem;color:var(--muted);font-weight:600;margin-top:4px}
+.auf .kopfzeile span:nth-child(2){text-align:right}
+.auf .steuerhinweis{color:var(--muted);font-size:.8125rem;margin:2px 0 6px}
+.auf .rest.null{color:var(--ok)} .auf .rest.offen{color:var(--warn)}
+.verweis-knopf{color:var(--accent);font-weight:600;font-size:.875rem;border:0;background:none;padding:10px 0;display:inline-block;cursor:pointer}
+.auf .zurueck-link,.kasten .zurueck-link{color:var(--muted);font:inherit;font-size:.8125rem;border:0;background:none;padding:10px 0;text-decoration:underline;cursor:pointer;display:block}
+
+</style></head><body><h1>Alternative B: Konto ist von Anfang an eine Zeile mit Betrag</h1><p class="lead">Derselbe Beleg: Beispiel Baumarkt KG, 119,00 €, 19 %. Bei jedem Beleg mit Betrag sichtbar; ein leerer Betrag bei nur einer Zeile heißt: ganzer Betrag.</p><div class="reihe"><div class="spalte"><h4>1 · So sieht jeder Beleg aus (statt Konto-Feld)</h4><div class="kasten"><h3>Vorschlag des Programms</h3><div class="feldzeile"><label>Lieferant</label><select class="feld"><option>Beispiel Baumarkt KG</option></select></div><div class="auf"><div class="k"><h3>Konto</h3><span>Gesamtbetrag 119,00 €</span></div><div class="kopfzeile"><span>Konto</span><span>Betrag mit Steuer</span><span></span></div><div class="r k3"><div class="fl"><select class="feld teil-satz"><option>Bürobedarf</option></select></div><div class="fl"><input class="feld teil-betrag" value="" placeholder="0,00 €"></div><button class="weg">×</button></div><button class="mehr">+ Weiteres Konto</button></div><div class="feldzeile"><label>Steuer</label><select class="feld"><option>19 % Vorsteuer</option></select></div><button class="btn primaer voll">Stimmt so</button><p class="hinweis">Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von Beispiel Baumarkt KG.</p></div></div><div class="spalte"><h4>2 · Nach „+ Weiteres Konto“, fertig</h4><div class="kasten"><h3>Vorschlag des Programms</h3><div class="feldzeile"><label>Lieferant</label><select class="feld"><option>Beispiel Baumarkt KG</option></select></div><div class="auf"><div class="k"><h3>Konto</h3><span>Gesamtbetrag 119,00 €</span></div><div class="kopfzeile"><span>Konto</span><span>Betrag mit Steuer</span><span></span></div><div class="r k3"><div class="fl"><select class="feld teil-satz"><option>Bürobedarf</option></select></div><div class="fl"><input class="feld teil-betrag" value="80,00 €" placeholder="0,00 €"></div><button class="weg">×</button></div><div class="r k3"><div class="fl"><select class="feld teil-satz"><option>Software und Lizenzen</option></select></div><div class="fl"><input class="feld teil-betrag" value="39,00 €" placeholder="0,00 €"></div><button class="weg">×</button></div><button class="mehr">+ Weiteres Konto</button><div class="summe"><span>Zusammen</span><span>119,00 €</span></div><div class="rest null"><span>Restbetrag</span><span>0,00 €</span></div></div><div class="feldzeile"><label>Steuer</label><select class="feld"><option>19 % Vorsteuer</option></select></div><button class="btn primaer voll">Stimmt so</button><p class="hinweis">„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Konto entsteht eine eigene Buchungszeile.</p></div></div></div></body></html>
