@@ -20,3 +20,7 @@ Die Prüfansicht bekommt ein kurzes Freitextfeld für einen Hinweis (z. B. „So
 ## Folgen
 
 Klarstellung: Heute überwacht kein Claude im Hintergrund die Eingaben; ob für freie Formulierungen ein Modell (etwa `claude -p`) dazukommt, entscheidet die Messung gegen den Regelweg.
+
+## Messung (2026-12-24)
+
+Gemessen auf dem Server an einem DATEV-Kontoblatt (nur lesend, Buchungstext als Hinweis, ohne Selbsttreffer). Zahlen und Rohdaten bleiben dort (Projektregel: keine Messwerte aus dem Bestand im öffentlichen Repo). Ergebnis: Der Regelweg trifft deutlich öfter als das Sprachmodell (`claude -p`). **Kein Sprachmodell für Hinweise**, bis eine neue Messung das Gegenteil zeigt. Messwerkzeug: `werkzeuge/hinweis_messen.py`.
