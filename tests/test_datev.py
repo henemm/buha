@@ -612,12 +612,11 @@ def test_7_ac4_andere_gruende_bleiben_ohne_posten(tmp_path):
     assert "Zahlungen_ohne_Beleg.csv" in {p.name for p in (tmp_path / "paket").iterdir()}
 
 
-def test_7_ac5_fehlendes_verrechnungskonto_ist_platzhalter(tmp_path):
+def test_49_fehlendes_verrechnungskonto_bricht_ab_statt_1370_einzusetzen(tmp_path):
     dk = DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840)
-    erg = _privat_paket(tmp_path, dk=dk)
-    assert "Verrechnungskonto" in erg.platzhalter
-    assert _stapel(tmp_path / "paket")[0][7] == str(paket.PLATZHALTER_VERRECHNUNG) == "1370"
-    assert "PLATZHALTER" in (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text("utf-8")
+    with pytest.raises(paket.ListenFehler, match=r"\[datev\] verrechnungskonto fehlt"):
+        _privat_paket(tmp_path, dk=dk)
+    assert not (tmp_path / "paket").exists(), "kein Paket, auch kein halbes"
 
 
 def test_7_ac5_ohne_private_zahlung_kein_hinweis(tmp_path):

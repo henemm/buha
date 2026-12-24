@@ -30,7 +30,7 @@ Automatische Tests prüfen Dienst, Paketinhalt und Nachlieferung; die Oberfläch
 
 ## Kritische Anmerkungen
 
-- Die Kontonummer des Verrechnungskontos kennt nur das Steuerbüro. Bis sie in der Einrichtung steht, trägt das Paket einen deutlich gekennzeichneten Platzhalter ein.
+- Die Kontonummer des Verrechnungskontos kennt nur das Steuerbüro. Steht sie nicht in der Einrichtung, entsteht kein Paket, sondern eine Meldung, die den fehlenden Eintrag nennt (seit #49; ein Platzhalter würde auf ein echtes Konto buchen).
 - Der Grund wird am Wortlaut erkannt; ein Freitext „Privat“ löst keine Buchung aus.
 - Auslieferung 1 deckt nur die Zahlungsseite ab: Der Beleg „privat bezahlt“ und der Knopf in der Aufgabenliste folgen, das Ticket ist danach noch nicht fertig.
 
