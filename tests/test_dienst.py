@@ -135,7 +135,13 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "nachreichen.erledigt": "Beleg abgelegt: {name}",
         "nachreichen.fehler.format": "Diese Datei passt nicht. Erlaubt sind PDF, Fotos und E-Rechnungen.",
         "nachreichen.fehler.gross": "Die Datei ist größer als 20 MB.",
-        "nachreichen.fehler.vergeben": "Diese Datei gehört schon zu einer anderen Zahlung."}
+        "nachreichen.fehler.vergeben": "Diese Datei gehört schon zu einer anderen Zahlung.",
+        # #15 Auslieferung 2: Hinweisfeld in der Prüfansicht
+        "pruefen.hw.feld": "Hinweis", "pruefen.hw.platzhalter": "z. B. Software, Telefon, Bewirtung",
+        "pruefen.hw.konto.steuer": "Konto und Steuer oben eingetragen: {konto}, {steuer}.",
+        "pruefen.hw.konto": "Konto oben eingetragen: {konto}. Die Steuer bleibt, wie sie war.",
+        "pruefen.hw.keins": "Dazu finde ich kein Konto – bitte oben wählen.",
+        "pruefen.hw.mehrere": "Das passt zu mehreren Konten – bitte oben wählen."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 

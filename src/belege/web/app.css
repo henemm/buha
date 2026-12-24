@@ -281,6 +281,13 @@ select.feld{appearance:auto;margin:0}
 .konten-link{color:var(--accent);font-weight:600;font-size:.875rem}
 .auf-aufheben{color:var(--muted);font-size:.8125rem;text-decoration:underline}
 .konten-link[hidden],.auf-aufheben[hidden]{display:none}
+/* #15 Entwurf A: Hinweisfeld unter der Steuer, darunter das Ergebnis der Deutung (Haken bei Treffer) */
+.hw-zeile{align-items:start}
+.hw-zeile label{padding-top:12px}
+.hw-zeile .feld{margin:0}
+.hw-ergebnis{margin:6px 2px 0;font-size:.8125rem;color:var(--ink)}
+.hw-ergebnis .haken{color:var(--accent)}
+.hw-ergebnis.offen{color:var(--muted)}
 #konten .r,#konten .kopf{grid-template-columns:minmax(0,1fr) 130px 44px}
 #konten .kopf{display:grid;gap:8px;font-size:.75rem;color:var(--muted);font-weight:600;margin-top:4px}
 #konten .kopf span:nth-child(2){text-align:right}
