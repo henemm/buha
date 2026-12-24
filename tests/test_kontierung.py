@@ -444,3 +444,83 @@ def test_2_f2_gleicher_zeitpunkt_spaeter_gelesene_entscheidung_gilt():
     angaben_je_sha = {"s1": _beleg_von("Erfunden Druck GmbH"), "s2": _beleg_von("Erfunden Druck GmbH")}
     entscheidungen = {"s1": (70020, 6600, "401", zeit), "s2": (70021, 6610, "402", zeit)}
     assert bekannte_aussteller(entscheidungen, angaben_je_sha, {}, {}) == {"erfunden druck gmbh": (70021, 6610, "402")}
+
+
+# --- #6: Anlagegüter erkennen statt als Aufwand buchen (alle Daten erfunden) ---
+from belege.kontierung import ANLAGEGUT, stufe  # noqa: E402
+from belege import texte_de  # noqa: E402
+
+
+def _bestand(betraege=("119.00", "119.00", "119.00")):
+    return lerne([Buchung(70010, "Erfunden Bürobedarf GmbH", 6815, "401", f"2026-0{i + 1}-01", Decimal(x), f"E-{i}")
+                  for i, x in enumerate(betraege)])
+
+
+def _beleg(netto, text="", brutto=None) -> tuple:
+    n = Decimal(netto)
+    return Angaben(quelle="text", aussteller="Erfunden Bürobedarf GmbH", steuersaetze=[Decimal(19)], netto=n,
+                   brutto=Decimal(brutto) if brutto else (n * Decimal("1.19")).quantize(Decimal("0.01"))), text
+
+
+def test_6_ac1_ueber_800_netto_unsicher_mit_grund():
+    regeln = _bestand()
+    a, text = _beleg("1200.00", "Notebook Pro 14")
+    v = schlage_vor(a, regeln, text)
+    assert ANLAGEGUT in v.gruende and not v.sicher
+    assert stufe(v, regeln) == ("unsicher", "Möglicherweise Anlagegut")
+
+
+def test_6_ac1_auch_mit_regel_nicht_sicher():
+    regeln = _bestand()
+    a, text = _beleg("1200.00", "Notebook Pro 14")
+    v = schlage_vor(a, regeln, text, vorgaben={70010: (6815, "401")})
+    assert v.regel and stufe(v, regeln)[0] == "unsicher"
+
+
+def test_6_genau_800_ist_kein_anlagegut():
+    regeln = _bestand()
+    a, text = _beleg("800.00", "Monitor")
+    v = schlage_vor(a, regeln, text)
+    assert ANLAGEGUT not in v.gruende and v.hinweis == "geringwertiges Wirtschaftsgut?"
+
+
+def test_6_ac2_gwg_hinweis_gegenkonto_bleibt_stufe_bleibt():
+    regeln = _bestand()
+    a, text = _beleg("500.00", "Bürostuhl")
+    v = schlage_vor(a, regeln, text)
+    assert v.gegenkonto == 6815 and ANLAGEGUT not in v.gruende and v.sicher
+    stufe_name, grund = stufe(v, regeln)
+    assert stufe_name == "wahrscheinlich" and "geringwertiges Wirtschaftsgut?" in grund
+
+
+def test_6_ac2_untergrenze_250_01():
+    regeln = _bestand()
+    assert schlage_vor(*_beleg("250.00", "x")[:1], regeln, "x").hinweis is None
+    assert schlage_vor(*_beleg("250.01", "x")[:1], regeln, "x").hinweis is not None
+
+
+def test_6_ac3_wiederkehrender_betrag_loest_nicht_aus():
+    regeln = _bestand(("1428.00", "1428.00", "1428.00"))  # drei frühere Buchungen, gleiche Höhe
+    a, text = _beleg("1200.00", "Wartung")
+    v = schlage_vor(a, regeln, text)
+    assert ANLAGEGUT not in v.gruende and v.hinweis is None
+
+
+def test_6_ac3_stichwort_miete_loest_nicht_aus():
+    regeln = _bestand()
+    a, text = _beleg("1500.00", "Miete Januar bis Dezember, Lizenz")
+    v = schlage_vor(a, regeln, text)
+    assert ANLAGEGUT not in v.gruende
+
+
+def test_6_nur_aufwandskonten_und_ohne_netto_keine_pruefung():
+    regeln = lerne([Buchung(70011, "Erfunden Maschinen AG", 410, "401", "2026-01-01", Decimal("1190"), "M-1"),
+                    Buchung(70011, "Erfunden Maschinen AG", 410, "401", "2026-02-01", Decimal("1190"), "M-2")])
+    a = Angaben(quelle="text", aussteller="Erfunden Maschinen AG", steuersaetze=[Decimal(19)], netto=Decimal("2000"))
+    assert ANLAGEGUT not in schlage_vor(a, regeln, "").gruende  # Gegenkonto 410 ist ein Bestandskonto
+    a2 = Angaben(quelle="text", aussteller="Erfunden Bürobedarf GmbH", steuersaetze=[Decimal(19)])
+    assert ANLAGEGUT not in schlage_vor(a2, _bestand(), "").gruende
+
+
+def test_6_text_fuer_den_nutzer():
+    assert texte_de.GRUENDE[ANLAGEGUT] == "Möglicherweise Anlagegut"

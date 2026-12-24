@@ -25,10 +25,16 @@ ALLERWELTSWOERTER = {"gmbh", "deutschland", "germany", "europe", "international"
                      "und", "der", "die", "das", "den", "dem", "des", "für", "von", "mit", "bei", "zum", "zur",
                      "the", "and", "for", "ltd", "inc", "llc", "ohg", "plc"}  # #2: kurze Füllwörter zählen nie
 MIN_BUCHUNGEN = 2
+ANLAGE_GRENZE, GWG_GRENZE = Decimal(800), Decimal("250")  # #6: Netto über 800 € Anlagegut?, über 250 € GWG?
+AUFWAND_SKR04, AUFWAND_SKR03 = range(5000, 8000), range(4000, 5000)  # Aufwandskonten je Kontenrahmen
+WIEDERKEHREND = re.compile(r"\b(abo|abonnement|subscription|lizenz\w*|licen[cs]e|miete|mietvertrag|leasing|pacht)\b", re.I)
+GLEICHER_BETRAG = Decimal("0.05")  # frühere Buchung des Lieferanten ±5 % im Brutto: wiederkehrende Leistung
 
 LIEFERANT_UNBEKANNT = "Lieferant unbekannt"
 LIEFERANT_MEHRDEUTIG = "Lieferant mehrdeutig"
 LIEFERANT_NUR_TEXT = "Lieferant nur im Belegtext"
+ANLAGEGUT = "möglicherweise Anlagegut"  # #6
+GWG_HINWEIS = "geringwertiges Wirtschaftsgut?"  # #6: nur Hinweis, ändert Konto und Stufe nicht
 ZU_WENIGE = "zu wenige Buchungen"
 GEGENKONTO_WECHSELT = "Gegenkonto wechselt"
 SCHLUESSEL_NEU = "Steuerschlüssel neu für diesen Lieferanten"
@@ -37,7 +43,7 @@ MEHRERE_SAETZE = "Beleg hat mehrere Steuersätze"
 MEHRERE = "mehrere"
 SCHLUESSEL_SATZ = {Decimal(19): "401", Decimal(7): "402", Decimal(0): ""}  # #98: Schlüssel je Teil
 # Der erste Grund in dieser Reihenfolge ist der Stufengrund (#96)
-REIHENFOLGE = (LIEFERANT_MEHRDEUTIG, LIEFERANT_UNBEKANNT, MEHRERE_SAETZE, LIEFERANT_NUR_TEXT, ZU_WENIGE, GEGENKONTO_WECHSELT,
+REIHENFOLGE = (ANLAGEGUT, LIEFERANT_MEHRDEUTIG, LIEFERANT_UNBEKANNT, MEHRERE_SAETZE, LIEFERANT_NUR_TEXT, ZU_WENIGE, GEGENKONTO_WECHSELT,
                SCHLUESSEL_NEU, SCHLUESSEL_WECHSELT)
 
 
@@ -60,6 +66,7 @@ class Lieferant:
     gegenkonten: Counter = field(default_factory=Counter)
     schluessel: Counter = field(default_factory=Counter)
     zuletzt: dict = field(default_factory=dict)  # Gegenkonto bzw. Schlüssel → letztes Buchungsdatum
+    betraege: list = field(default_factory=list)  # #6: Brutto früherer Buchungen
 
 
 class Regelwerk(dict[int, Lieferant]):
@@ -80,6 +87,7 @@ class Vorschlag:
     saetze: list[Decimal] = field(default_factory=list)  # nur bei Schlüssel „mehrere“
     teile: list[tuple[str, int]] = field(default_factory=list)  # #98: bei „mehrere“ (Schlüssel, Bruttoteil in Cent)
     regel: bool | None = None  # True: Konto aus der Regel des Lieferanten
+    hinweis: str | None = None  # #6: Hinweis ohne Einfluss auf die Stufe
 
     def als_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v is not None and v != []}
@@ -127,6 +135,8 @@ def lerne(buchungen: list[Buchung]) -> Regelwerk:
         l.anzahl += 1
         l.gegenkonten[b.gegenkonto] += 1
         l.schluessel[b.schluessel] += 1
+        if b.brutto is not None:
+            l.betraege.append(abs(b.brutto))
         for k in (("g", b.gegenkonto), ("s", b.schluessel)):
             l.zuletzt[k] = max(l.zuletzt.get(k, ""), b.datum)
     return regeln
@@ -221,7 +231,7 @@ def haeufige_woerter(regeln: Regelwerk, texte, anteil: float = 0.2, mindestens: 
 
 def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
                 vorgaben: dict[int, tuple[int, str | None]] | None = None, haeufig=(),
-                bekannt: dict[str, tuple[int, int, str | None]] | None = None) -> Vorschlag:
+                bekannt: dict[str, tuple[int, int, str | None]] | None = None, aufwand=AUFWAND_SKR04) -> Vorschlag:
     """eigene: Namen und Anschrift aus [erkennung] empfaenger und anschrift; vorgaben: je Personenkonto die jüngste
     Regel (Gegenkonto, Schlüssel); haeufig: Wörter aus `haeufige_woerter`. Eigene und häufige Wörter zählen nie als
     Treffer. bekannt (#2): aus `bekannte_aussteller`; steht die Schreibweise des Ausstellers darin, gilt sie wie eine Regel."""
@@ -234,6 +244,7 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     wert = (bekannt or {}).get(schreibweise(angaben.aussteller))
     if wert:
         _wie_regel(v, wert[0], wert[1:])
+        _anlagegut(v, angaben, regeln, text, aufwand)
         v.sicher = not v.gruende
         return v
     eigen = set(haeufig).union(*map(namenswoerter, eigene))
@@ -248,8 +259,27 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
         _wie_regel(v, konto, vorgaben[konto])
     else:
         _nach_historie(v, konto, regeln[konto])
+    _anlagegut(v, angaben, regeln, text, aufwand)
     v.sicher = not v.gruende
     return v
+
+
+def _anlagegut(v: Vorschlag, a: Angaben, regeln: Regelwerk, text: str, aufwand) -> None:
+    """#6: Netto über 800 € auf einem Aufwandskonto → Grund „möglicherweise Anlagegut“; über 250 € nur Hinweis auf ein
+    geringwertiges Wirtschaftsgut. Wiederkehrendes (Stichwort im Text oder mind. zwei frühere Buchungen des Lieferanten
+    in gleicher Höhe) löst nichts aus."""
+    if v.gegenkonto not in aufwand or a.netto is None or abs(a.netto) <= GWG_GRENZE or v.konto not in regeln:
+        return
+    if WIEDERKEHREND.search(text or ""):
+        return
+    if a.brutto is not None:
+        b = abs(a.brutto)
+        if sum(abs(x - b) <= b * GLEICHER_BETRAG for x in regeln[v.konto].betraege) >= 2:
+            return
+    if abs(a.netto) > ANLAGE_GRENZE:
+        v.gruende.append(ANLAGEGUT)
+    else:
+        v.hinweis = GWG_HINWEIS
 
 
 def _wie_regel(v: Vorschlag, konto: int, werte: tuple[int, str | None]) -> None:
@@ -261,10 +291,13 @@ def _wie_regel(v: Vorschlag, konto: int, werte: tuple[int, str | None]) -> None:
 
 def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:
     """(Stufe, Grund in Alltagssprache) nach festen Regeln: sicher nur mit Regel, wahrscheinlich gelernt ohne Gründe."""
+    if ANLAGEGUT in v.gruende:  # #6: auch eine Regel macht einen möglichen Anlagegut-Beleg nicht sicher
+        return "unsicher", texte_de.GRUENDE[ANLAGEGUT]
+    zusatz = f" · {v.hinweis}" if v.hinweis else ""
     if v.regel and (v.schluessel != MEHRERE or v.teile):
-        return "sicher", texte_de.STUFE_REGEL
+        return "sicher", texte_de.STUFE_REGEL + zusatz
     if not v.gruende:
-        return "wahrscheinlich", texte_de.STUFE_GELERNT.format(n=regeln[v.konto].anzahl)
+        return "wahrscheinlich", texte_de.STUFE_GELERNT.format(n=regeln[v.konto].anzahl) + zusatz
     return "unsicher", texte_de.GRUENDE[min(v.gruende, key=REIHENFOLGE.index)]
 
 
