@@ -577,6 +577,8 @@ const euro = cent => (cent == null ? '' : fGeld.format(cent / 100) + ' €');
 const vollDatum = d => (d ? tag(d) + d.slice(0, 4) : '');
 const lieferantName = b => b.lieferant?.name || b.dateiname;
 const mehrere = b => b.steuer?.schluessel === 'mehrere';
+const privatKz = () => el('span', 'privat-kz', T['privat.kennzeichen']); // #7: Kennzeichen in Liste und Prüfansicht
+const kreditor = b => b.lieferant?.nummer >= 70000; // #7: nur Belege von Lieferanten lassen sich markieren
 /** Stufe aus #96: drei Punkte (gefüllt je Stufe, für Vorleseprogramme als Text) und das Wort daneben. */
 function stufeBauen(b) {
   const n = { sicher: 3, wahrscheinlich: 2 }[b.stufe] ?? 1, s = el('em', 'stufe s' + n), punkte = el('i', 'punkte');
@@ -592,6 +594,7 @@ function buchungZeile(b, i, liste) {
   const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts'), sicher = el('i', 'sicher');
   sym.append($('#symBuch').content.cloneNode(true));
   sicher.append(stufeBauen(b), el('small', 'stufegrund', b.stufe_grund));
+  if (b.privat) sicher.append(privatKz());
   txt.append(el('b', null, lieferantName(b)), el('span', 'vorschlag', T['buchung.vorschlag'].replace('{konto}', () => b.konto?.name ?? '')), sicher);
   rechts.append(el('time', null, b.datum ? tag(b.datum) : ''), el('span', 'betrag', euro(b.betrag)));
   z.append(sym, txt, rechts);
@@ -638,6 +641,7 @@ function buchungZeigen() {
   $('#pruefNach').disabled = pruefI >= pruefListe.length - 1;
   $('#pruefBetrag').textContent = euro(b.betrag);
   $('#pruefSub').textContent = [lieferantName(b), vollDatum(b.datum)].filter(Boolean).join(' · ');
+  privatZeigen(b);
   $('#pruefStufe').replaceChildren(stufeBauen(b));
   $('#pruefGrund').textContent = b.stufe_grund;
   $('#pruefGruende').replaceChildren(...b.gruende.filter(g => g !== b.stufe_grund).map(g => el('li', null, g)));
@@ -652,6 +656,30 @@ function buchungZeigen() {
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
 }
+/** #7: Schalter und Kennzeichen der Prüfansicht nach dem Stand des Belegs. */
+function privatZeigen(b) {
+  $('#privatZeile').hidden = !kreditor(b);
+  $('#privatSchalter').setAttribute('aria-checked', String(!!b.privat));
+  $('#pruefSub').querySelector('.privat-kz')?.remove();
+  if (b.privat) $('#pruefSub').append(' ', privatKz());
+}
+/** #7: Der Schalter schickt die Markierung sofort (unabhängig von der Entscheidung); bei einem Fehler springt er zurück. */
+async function privatUmlegen() {
+  const b = pruefListe[pruefI];
+  if (!b || $('#privatSchalter').disabled) return;
+  const neu = !b.privat;
+  $('#privatSchalter').disabled = true;
+  $('#pruefMeldung').hidden = true;
+  const [status] = await postSenden('/api/buchungen/' + b.sha256 + '/privat', { privat: neu });
+  $('#privatSchalter').disabled = false;
+  if (status === 401) return anmeldungZeigen();
+  if (pruefListe[pruefI] !== b) return;
+  if (status !== 200) { $('#pruefMeldung').textContent = T['privat.fehler']; $('#pruefMeldung').hidden = false; return; }
+  b.privat = neu ? 1 : 0;
+  privatZeigen(b);
+  buchungenListe();
+}
+$('#privatSchalter').addEventListener('click', privatUmlegen);
 // ---- Steuer von Hand aufteilen (#3): Zustand gehört zum angezeigten Beleg, buchungZeigen baut ihn neu aus dem Vorschlag ----
 const SATZ_PROZENT = { 401: 19, 402: 7, '': 0 }, SATZ_SCHLUESSEL = { 19: '401', 7: '402', 0: '' };
 let teile = null; // null: kein Aufteilen; sonst Zeilen { satz, betrag, steuer, hinweis, wirkt, cent, steuerCent, ueb, fehler }
