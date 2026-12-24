@@ -1641,12 +1641,14 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.fertig": "Alle Buchungen geprüft.",
     "pruefen.mehrere.satz": "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.",
     "pruefen.mehrere.hinweis": "„Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.",
+    "privat.schalter": "Privat bezahlt", "privat.schalter.hinweis": "Gegen das Verrechnungskonto buchen",  # #7
+    "privat.kennzeichen": "Privat bezahlt", "privat.fehler": "Das Markieren hat nicht geklappt. Bitte versuche es noch einmal.",
     "pruefen.xml.titel": "E-Rechnung ohne Bild – das sind ihre Angaben", "pruefen.xml.aussteller": "Aussteller",
     "pruefen.xml.rechnungsnummer": "Rechnungsnummer", "pruefen.xml.datum": "Datum", "pruefen.xml.brutto": "Brutto",
     "pruefen.laden.fehler": "Der Beleg lässt sich gerade nicht laden.",
     "pruefen.fehler": "Das hat nicht geklappt. Bitte noch einmal versuchen."}
 BUCHUNG_FELDER = {"sha256", "lieferant", "konto", "steuer", "stufe", "stufe_grund", "gruende", "betrag", "datum",
-                  "rechnungsnummer", "format", "dateiname"}
+                  "rechnungsnummer", "format", "dateiname", "privat"}
 
 
 def test_22_neue_wortlaute_im_katalog_und_nur_dort():
@@ -1725,7 +1727,7 @@ async def test_22_ac1_offene_neueste_zuerst_nur_feste_felder_und_auswahl(buchung
                     "konto": {"nummer": 4920, "name": "Telefon und Internet"},
                     "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"}, "stufe": "unsicher",
                     "stufe_grund": "Neuer Lieferant", "gruende": ["Neuer Lieferant"], "betrag": 3990, "datum": "2026-12-15",
-                    "rechnungsnummer": "M-12", "format": "pdf", "dateiname": "mobilfunk-12.pdf"}
+                    "rechnungsnummer": "M-12", "format": "pdf", "dateiname": "mobilfunk-12.pdf", "privat": 0}
     a = daten["auswahl"]
     assert {"nummer": 70101, "name": "Beispiel Hosting GmbH"} in a["lieferanten"]
     assert {"nummer": 4964, "name": "Software und Lizenzen"} in a["konten"]
@@ -2631,7 +2633,7 @@ async def test_101_ac2_aufgaben_mit_gebucht_neueste_zuerst_entschiedene_fehlen(b
                     "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"}, "stufe": "sicher",
                     "stufe_grund": "Deine Regel für diesen Lieferanten", "gruende": ["Zwei Firmennamen im Beleg"],
                     "betrag": 5950, "datum": "2026-12-18", "rechnungsnummer": "S-7", "format": "pdf",
-                    "dateiname": "software-7.pdf"}
+                    "dateiname": "software-7.pdf", "privat": 0}
     assert (g[1]["stufe"], g[1]["stufe_grund"]) == ("wahrscheinlich", "Bisher 4 Belege, immer dieses Konto")
 
 
@@ -2833,3 +2835,19 @@ async def test_5_ac4_unlesbare_datenbank_liste_ohne_teilzahlung(belege_client):
     assert antwort.status == 200
     belege = (await antwort.json())["belege"]
     assert len(belege) == 4 and all(set(b) == FELDER for b in belege)
+
+
+async def test_7b_ac1_aufgaben_tragen_privat_in_buchungen_und_gebucht(buchungen_client):
+    from conftest import buchung
+
+    liste = [buchung("offen.pdf", datum="2026-12-12"),
+             buchung("sicher.pdf", lieferant=70102, datum="2026-12-10", gruende=(), stufe="sicher", stufe_grund="Regel")]
+    c = await buchungen_client(liste)
+    daten = await _aufgaben(c)
+    assert [x["privat"] for x in daten["buchungen"]] == [0] and [x["privat"] for x in daten["gebucht"]] == [0]
+    for name in ("offen.pdf", "sicher.pdf"):
+        assert (await c.post_an(f"/api/buchungen/{c.sha[name]}/privat", json={"privat": True})).status == 200
+    daten = await _aufgaben(c)
+    assert [x["privat"] for x in daten["buchungen"]] == [1] and [x["privat"] for x in daten["gebucht"]] == [1]
+    assert (await c.post_an(f"/api/buchungen/{c.sha['offen.pdf']}/privat", json={"privat": False})).status == 200
+    assert [x["privat"] for x in (await _aufgaben(c))["buchungen"]] == [0]
