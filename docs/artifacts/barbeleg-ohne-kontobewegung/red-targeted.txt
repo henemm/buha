@@ -1,0 +1,133 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 150 items / 122 deselected / 28 selected
+
+tests/test_erkennung.py FFFFFFFFFFFFFFFFFFFFF                            [ 75%]
+tests/test_cli.py FF.FFF                                                 [ 96%]
+tests/test_uebergaben.py F                                               [100%]
+
+=================================== FAILURES ===================================
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:135: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:150: AttributeError: module 'belege.erkennung' has no attribute 'bar_bezahlt'
+E   AssertionError: assert [] == [('842a01a133...57c775b5', 1)]
+      
+      Right contains one more item: ('842a01a1334722c2f0240615923eb44305bbc34467a47394ee80d78257c775b5', 1)
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_cli.py:730: AssertionError: assert [] == [('842a01a133...57c775b5', 1)]
+E   AssertionError: assert [] == [('842a01a133...57c775b5', 1)]
+      
+      Right contains one more item: ('842a01a1334722c2f0240615923eb44305bbc34467a47394ee80d78257c775b5', 1)
+      Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+1 Dateien, 1 neu archiviert, 0 schon vorhanden
+  neu   842a01a13347  pdf                        bar.pdf
+1 Belege, 0 sicher, 1 wahrscheinlich, 0 unsicher, 0 entschieden
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_cli.py:744: AssertionError: assert [] == [('842a01a133...57c775b5', 1)]
+E   AssertionError: nur der Barbeleg ist markiert
+    assert [] == [('842a01a133...57c775b5', 1)]
+      
+      Right contains one more item: ('842a01a1334722c2f0240615923eb44305bbc34467a47394ee80d78257c775b5', 1)
+      Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+2 Dateien, 2 neu archiviert, 0 schon vorhanden
+  neu   842a01a13347  pdf                        bar.pdf
+  neu   2f8a7390af08  pdf                        karte.pdf
+2 Belege, 0 sicher, 2 wahrscheinlich, 0 unsicher, 0 entschieden
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_cli.py:780: AssertionError: nur der Barbeleg ist markiert
+E   AssertionError: assert [] == [('842a01a133...57c775b5', 1)]
+      
+      Right contains one more item: ('842a01a1334722c2f0240615923eb44305bbc34467a47394ee80d78257c775b5', 1)
+      Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+2 Dateien, 2 neu archiviert, 0 schon vorhanden
+  neu   842a01a13347  pdf                        bar.pdf
+  neu   539f3dbdb358  pdf                        kunde.pdf
+2 Belege, 0 sicher, 1 wahrscheinlich, 1 unsicher, 0 entschieden
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_cli.py:795: AssertionError: assert [] == [('842a01a133...57c775b5', 1)]
+E   AssertionError: assert [] == [('842a01a133...57c775b5', 1)]
+      
+      Right contains one more item: ('842a01a1334722c2f0240615923eb44305bbc34467a47394ee80d78257c775b5', 1)
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_cli.py:813: AssertionError: assert [] == [('842a01a133...57c775b5', 1)]
+E   AssertionError: assert [('3,50', 'S'...0050', '402')] == [('3,50', 'S'...1350', '402')]
+      
+      At index 0 diff: ('3,50', 'S', '6805', '70050', '402') != ('3,50', 'S', '6805', '1350', '402')
+      Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+1 Dateien, 1 neu archiviert, 0 schon vorhanden
+  neu   842a01a13347  pdf                        bar.pdf
+1 Belege, 0 sicher, 1 wahrscheinlich, 0 unsicher, 0 entschieden
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_uebergaben.py:1142: AssertionError: assert [('3,50', 'S'...0050', '402')] == [('3,50', 'S'...1350', '402')]
+=========================== short test summary info ============================
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Caf\xe9 Erfunden, 3,50 \u20ac, 7 %, Bar bezahlt]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Bar] - A...
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsweise: Barzahlung]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Betrag bar erhalten]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBezahlt in bar]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nbezahlt per Bar]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBar beglichen]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsmethode: Bar]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsform: Barzahlung]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlung: Bar] - Attri...
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBarzahlung\nVielen Dank f\xfcr Ihren Besuch]
+FAILED tests/test_erkennung.py::test_bar_9_ac1_barbeleg[BAR BEZAHLT] - Attrib...
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Barcode 4006381333931]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[\xdcberweisung oder Barzahlung m\xf6glich]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Barzahlung nicht m\xf6glich]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[bargeldlos] - At...
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Lieferant AG\nMuster GmbH, Musterweg 1, 12345 Musterstadt\nRechnungsnummer: 4711\nSumme 119,00 \u20ac]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Ansprechpartnerin Barbara Erfunden\nSumme 3,50 \u20ac]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nZahlung bargeldlos per Karte]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht bar]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[] - AttributeErr...
+FAILED tests/test_cli.py::test_bar_9_ac3_kontieren_markiert_barbeleg_eines_lieferanten
+FAILED tests/test_cli.py::test_bar_9_ac4_zurueckgenommene_markierung_bleibt_zurueckgenommen
+FAILED tests/test_cli.py::test_bar_9_ac6_beleg_ohne_barhinweis_bleibt_aufwand_an_kreditor
+FAILED tests/test_cli.py::test_bar_9_ac8_debitor_beleg_mit_barhinweis_wird_nicht_markiert
+FAILED tests/test_cli.py::test_bar_9_ac9_alte_datenbank_ohne_tabelle_bezahlung
+FAILED tests/test_uebergaben.py::test_bar_9_ac7_erkannter_barbeleg_bucht_gegen_verrechnungskonto
+================= 27 failed, 1 passed, 122 deselected in 1.80s =================

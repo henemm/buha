@@ -107,6 +107,25 @@ def privat_bezahlt(text: str, regeln: Regeln) -> bool:
     return any(re.search(rf"(?:[X*•.]\s?|\s-\s){re.escape(k)}(?!\d)", text, re.I) for k in regeln.private_karten)
 
 
+BAR_WORT = re.compile(r"\bbar\s+(?:bezahlt|erhalten|beglichen)\b|\bbezahlt\s+(?:in|per)\s+bar\b", re.I)
+BAR_FELD = re.compile(r"\bZahl(?:ung(?:sart|sweise|smethode|sform)?|art)\s*:\s*Bar(?:zahlung)?[ \t]*(?:[.,;]|$)",
+                      re.I | re.M)
+BAR_ZEILE = re.compile(r"^[ \t]*Barzahlung[ \t]*$", re.I | re.M)
+_VERNEINT_VOR = re.compile(r"\bnicht\s+(?:in\s+)?$", re.I)
+_NACH_BAR = re.compile(r"[ \t]+(?:nicht|werden)\b", re.I)  # „… nicht möglich“, „kann bar bezahlt werden“ (Angebot)
+_AUSWAHL_VOR = re.compile(r"(?:\boder|/|,|(?:arten|weisen)\s*:)\s*$", re.I)  # Barzahlung als eine von mehreren Arten
+
+
+def bar_bezahlt(text: str) -> bool:
+    """#9: Zahlungsart „bar“ steht im Beleg (Regel, nur deutsche Muster); Wortteile, Verneinungen, Angebote und
+    Auswahllisten zählen nicht."""
+    text = re.sub(r"\r\n?", "\n", text)  # CRLF und CR wie LF, sonst greifen die Zeilenanker nicht
+    if any(not _VERNEINT_VOR.search(text, 0, m.start()) and not _NACH_BAR.match(text, m.end())
+           for m in BAR_WORT.finditer(text)):
+        return True
+    return bool(BAR_FELD.search(text)) or any(not _AUSWAHL_VOR.search(text, 0, m.start()) for m in BAR_ZEILE.finditer(text))
+
+
 def rechnungsnummer(text: str) -> str | None:
     m = RECHNUNGSNUMMER.search(text)
     return normiert(m[1]) if m else None

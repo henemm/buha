@@ -233,8 +233,10 @@ class Speicher:
             db.close()
         return texte, vorgaben, entscheidungen, regelzeiten
 
-    def speichere(self, zeilen: list[tuple], texte: dict[str, str], namen: list[tuple]) -> None:
-        """In einer Transaktion: offene Vorschläge ersetzen, neue Belegtexte, Kontonamen erneuern."""
+    def speichere(self, zeilen: list[tuple], texte: dict[str, str], namen: list[tuple], bar: list[str] = (),
+                  jetzt: str = "") -> None:
+        """In einer Transaktion: offene Vorschläge ersetzen, neue Belegtexte, Kontonamen erneuern; #9: erkannte Barbelege
+        als „privat bezahlt“ markieren, nur ohne Entscheidung und ohne bisherige Markierung (nie überschreiben)."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
@@ -245,6 +247,9 @@ class Speicher:
                            [(s, t, PROGRAMM) for s, t in texte.items()])
             db.execute("DELETE FROM konto_name")
             db.executemany("INSERT INTO konto_name (nummer, name, art) VALUES (?, ?, ?)", namen)
+            db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
+                           "(SELECT 1 FROM bezahlung WHERE sha256 = ?1) AND NOT EXISTS "
+                           "(SELECT 1 FROM entscheidung WHERE sha256 = ?1)", [(s, jetzt) for s in bar])
             db.execute("COMMIT")
         finally:
             db.close()

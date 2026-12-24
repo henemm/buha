@@ -113,3 +113,54 @@ def test_import_mit_regeln(tmp_path, monkeypatch):
     assert [x.dateiname for x in b.neu] == ["r.pdf"]
     assert [x[1] for x in b.uebersprungen] == ["q.pdf"]
     assert [(f.dateiname, g) for f, g in b.unklar] == [("scan.pdf", "Scan ohne lesbaren Text")]
+
+
+# ==== #9: Barbeleg erkennen (docs/specs/fast/barbeleg-erkennen.md) =================================================
+
+@pytest.mark.parametrize("text", [
+    "Café Erfunden, 3,50 €, 7 %, Bar bezahlt",  # AC-1
+    "Zahlungsart: Bar",
+    "Zahlungsweise: Barzahlung",
+    "Betrag bar erhalten",
+    "Summe 3,50 €\nBezahlt in bar",  # Festlegungen: weitere Muster
+    "Summe 3,50 €\nbezahlt per Bar",
+    "Summe 3,50 €\nBar beglichen",
+    "Zahlungsmethode: Bar",
+    "Zahlungsform: Barzahlung",
+    "Zahlung: Bar",
+    "Summe 3,50 €\nBarzahlung\nVielen Dank für Ihren Besuch",
+    "BAR BEZAHLT",
+    "Zahlungsart: Bar\r\n",  # Adversary F005: Zeilenenden aus Windows (CRLF) und altem Mac (CR)
+    "Zahlungsart: Barzahlung\r\n",
+    "Total 5\r\nBarzahlung\r\n",
+    "Zahlungsart: Bar\r",
+    "Zahlart: Bar",  # Tech-Lead-Entscheidung: „Zahlart“ als weiterer Feldname
+])
+def test_bar_9_ac1_barbeleg(text):
+    assert e.bar_bezahlt(text) is True
+
+
+@pytest.mark.parametrize("text", [
+    "Barcode 4006381333931",  # AC-2
+    "Überweisung oder Barzahlung möglich",
+    "Barzahlung nicht möglich",
+    "bargeldlos",
+    RECHNUNG,
+    "Ansprechpartnerin Barbara Erfunden\nSumme 3,50 €",  # Festlegungen: Wortteile und Verneinung
+    "Summe 3,50 €\nZahlung bargeldlos per Karte",
+    "Summe 3,50 €\nnicht bar",
+    "",
+    "Zahlungsart: Barzahlung nicht möglich",  # Adversary F001: hinter dem Feldwert nur Zeilenende oder Satzzeichen
+    "Zahlungsart: Bar oder Überweisung",
+    "Zahlungsart: Bar-Code",
+    "Summe 3,50 €\nÜberweisung oder\nBarzahlung",  # F002: Barzahlung als Auswahl, nicht als Zahlungsart
+    "Zahlungsarten:\nBarzahlung\nÜberweisung",
+    "Summe 3,50 €\nnicht\nbar bezahlt",  # F003: Verneinung
+    "Summe 3,50 €\nnicht in bar bezahlt",
+    "Summe 3,50 €\nbezahlt in bar nicht möglich",
+    "Der Betrag kann bar bezahlt werden",  # F004: Angebot, keine Zahlung
+    "Bar (EUR) 5,00",  # Tech-Lead-Entscheidung: Kassenzeile ohne Feldnamen bleibt bewusst kein Treffer
+    "Bar 5,00",
+])
+def test_bar_9_ac2_kein_barbeleg(text):
+    assert e.bar_bezahlt(text) is False
