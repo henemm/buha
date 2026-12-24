@@ -1,0 +1,88 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /Users/hem/Developer/buha/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 53 items / 23 deselected / 30 selected
+
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Caf\xe9 Erfunden, 3,50 \u20ac, 7 %, Bar bezahlt] PASSED [  3%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsart: Bar] PASSED [  6%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsweise: Barzahlung] PASSED [ 10%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Betrag bar erhalten] PASSED [ 13%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBezahlt in bar] PASSED [ 16%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nbezahlt per Bar] PASSED [ 20%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBar beglichen] PASSED [ 23%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsmethode: Bar] PASSED [ 26%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlungsform: Barzahlung] PASSED [ 30%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Zahlung: Bar] PASSED    [ 33%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[Summe 3,50 \u20ac\nBarzahlung\nVielen Dank f\xfcr Ihren Besuch] PASSED [ 36%]
+tests/test_erkennung.py::test_bar_9_ac1_barbeleg[BAR BEZAHLT] PASSED     [ 40%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Barcode 4006381333931] PASSED [ 43%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[\xdcberweisung oder Barzahlung m\xf6glich] PASSED [ 46%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Barzahlung nicht m\xf6glich] PASSED [ 50%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[bargeldlos] PASSED [ 53%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Lieferant AG\nMuster GmbH, Musterweg 1, 12345 Musterstadt\nRechnungsnummer: 4711\nSumme 119,00 \u20ac] PASSED [ 56%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Ansprechpartnerin Barbara Erfunden\nSumme 3,50 \u20ac] PASSED [ 60%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nZahlung bargeldlos per Karte] PASSED [ 63%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht bar] PASSED [ 66%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[] PASSED           [ 70%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Barzahlung nicht m\xf6glich] FAILED [ 73%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Bar oder \xdcberweisung] FAILED [ 76%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Bar-Code] FAILED [ 80%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\n\xdcberweisung oder\nBarzahlung] FAILED [ 83%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsarten:\nBarzahlung\n\xdcberweisung] FAILED [ 86%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht\nbar bezahlt] FAILED [ 90%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht in bar bezahlt] FAILED [ 93%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nbezahlt in bar nicht m\xf6glich] FAILED [ 96%]
+tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Der Betrag kann bar bezahlt werden] FAILED [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Zahlungsart: Barzahlung nicht möglich')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Zahlungsart: Bar oder Überweisung')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Zahlungsart: Bar-Code')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Summe 3,50 €\nÜberweisung oder\nBarzahlung')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Zahlungsarten:\nBarzahlung\nÜberweisung')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Summe 3,50 €\nnicht\nbar bezahlt')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Summe 3,50 €\nnicht in bar bezahlt')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Summe 3,50 €\nbezahlt in bar nicht möglich')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+E   AssertionError: assert True is False
+     +  where True = <function bar_bezahlt at 0x10763f420>('Der Betrag kann bar bezahlt werden')
+     +    where <function bar_bezahlt at 0x10763f420> = e.bar_bezahlt
+/Users/hem/Developer/buha/.claude/worktrees/issue-9-barbeleg/tests/test_erkennung.py:159: AssertionError: assert True is False
+=========================== short test summary info ============================
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Barzahlung nicht m\xf6glich]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Bar oder \xdcberweisung]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsart: Bar-Code]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\n\xdcberweisung oder\nBarzahlung]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Zahlungsarten:\nBarzahlung\n\xdcberweisung]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht\nbar bezahlt]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nnicht in bar bezahlt]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Summe 3,50 \u20ac\nbezahlt in bar nicht m\xf6glich]
+FAILED tests/test_erkennung.py::test_bar_9_ac2_kein_barbeleg[Der Betrag kann bar bezahlt werden]
+================= 9 failed, 21 passed, 23 deselected in 0.03s ==================

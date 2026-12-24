@@ -658,3 +658,156 @@ def test_2_ac7_config_anschrift_belegerkennung_unveraendert(tmp_path):
         urteile = [erkennung.beurteile("r.pdf", b"%PDF-1.4 erfunden", text, r, erkennung.Bekannt())
                    for r in (ohne, regeln)]
         assert urteile[0] == urteile[1], text
+
+
+# ==== #9: Barbeleg wird erkannt und wie „privat bezahlt“ gebucht (docs/specs/fast/barbeleg-erkennen.md) ==============
+
+KONTOBLATT_9 = [
+    "70050;Kaffeehaus Erfunden GmbH;05.01.2026;402;6805;Bewirtung;Kaffeehaus;ERF-K1;;3,50",
+    "70050;Kaffeehaus Erfunden GmbH;05.02.2026;402;6805;Bewirtung;Kaffeehaus;ERF-K2;;3,50",
+    "10050;Erfundene Kundschaft AG;06.01.2026;;8400;Erlöse;Kundschaft;ERF-D1;119,00;",
+    "10050;Erfundene Kundschaft AG;06.02.2026;;8400;Erlöse;Kundschaft;ERF-D2;119,00;",
+]
+KAFFEEHAUS_9 = "Kaffeehaus Erfunden GmbH"
+KUNDSCHAFT_9 = "Erfundene Kundschaft AG"
+JETZT_9 = "2026-04-25T08:00:00+00:00"
+
+
+def _barbeleg_9(name: str, tag: str, nummer: str, bar: bool = True) -> bytes:
+    """Erfundene Quittung über 3,50 € (7 %); mit `bar` steht „Bar bezahlt“ darauf."""
+    from conftest import text_pdf
+
+    return text_pdf([name, "Erfundene Straße 1, 54321 Erfundenhausen", "Rechnung an Beispielfirma",
+                     "Erfundener Weg 1, 12345 Musterstadt", f"Rechnungsnummer: {nummer}", f"Rechnungsdatum: {tag}.04.2026",
+                     "1 Kaffee 3,50 €", "MwSt 7 %", "Gesamtbetrag 3,50 €", *(["Bar bezahlt"] if bar else [])])
+
+
+def _bestand_9(ordner, belege: dict, config: str = CONFIG) -> list[str]:
+    """belege: {Dateiname: (Aussteller, Tag im April 2026, Rechnungsnummer, bar)}; Kontoblatt KONTOBLATT_9."""
+    ordner.mkdir(parents=True, exist_ok=True)
+    (ordner / "config.toml").write_text(config + '[zuordnung]\nab = "2026-04-01"\n'
+                                        '[kontierung]\nkontoblatt = "kontoblatt.csv"\n', encoding="utf-8")
+    _kontoblatt_2(ordner, KONTOBLATT_9)
+    eingang = ordner / "eingang"
+    eingang.mkdir()
+    for datei, (aussteller, tag, nummer, bar) in belege.items():
+        (eingang / datei).write_bytes(_barbeleg_9(aussteller, tag, nummer, bar))
+    cfg = ["--config", str(ordner / "config.toml")]
+    assert main(cfg + ["ordner", str(eingang)]) == 0
+    return cfg
+
+
+def _bezahlung_9(ordner) -> list[tuple]:
+    """Alle Zeilen der Tabelle bezahlung (sha256, privat) in ihrer Reihenfolge; ohne Tabelle None."""
+    db = sqlite3.connect(ordner / "buchungen.sqlite")
+    try:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'bezahlung'").fetchone():
+            return None
+        return db.execute("SELECT sha256, privat FROM bezahlung ORDER BY rowid").fetchall()
+    finally:
+        db.close()
+
+
+def _gebuchte_9(ordner) -> dict[str, dict]:
+    """`gebuchte` für 2/2026, gebucht und offen zusammen, je SHA-256."""
+    from datetime import date
+
+    from belege import buchungen
+
+    gebucht, offen = buchungen.Speicher(ordner / "buchungen.sqlite").gebuchte(date(2026, 4, 1), date(2026, 6, 30), {})
+    return {g["sha256"]: g for g in gebucht + offen}
+
+
+def test_bar_9_ac3_kontieren_markiert_barbeleg_eines_lieferanten(tmp_path, capsys):
+    """AC-3: GIVEN ein erfundener Barbeleg eines bekannten Lieferanten, noch ohne Entscheidung WHEN `belege kontieren`
+    läuft THEN steht er in `bezahlung` mit privat 1 und `gebuchte` liefert privat = 1."""
+    cfg = _bestand_9(tmp_path, {"bar.pdf": (KAFFEEHAUS_9, "07", "ERF-901", True)})
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 0
+    assert KONTIEREN.fullmatch(capsys.readouterr().out)  # Ausgabe wie bisher
+    sha, konto, gegenkonto, _, _, _ = _vorschlag_2(tmp_path, "ERF-901")
+    assert (konto, gegenkonto) == (70050, 6805), "Vorschlag unverändert: Aufwand an Kreditor"
+    assert _bezahlung_9(tmp_path) == [(sha, 1)]
+    assert _gebuchte_9(tmp_path)[sha]["privat"] == 1
+    assert main(cfg + ["kontieren"]) == 0
+    assert _bezahlung_9(tmp_path) == [(sha, 1)], "zweiter Lauf schreibt keine neue Zeile"
+
+
+def test_bar_9_ac4_zurueckgenommene_markierung_bleibt_zurueckgenommen(tmp_path):
+    """AC-4: GIVEN derselbe Beleg, dessen Markierung der Betreiber danach zurücknimmt (`setze_privat` False) WHEN
+    `belege kontieren` erneut läuft THEN bleibt er unmarkiert (keine neue Zeile)."""
+    from belege import buchungen
+
+    cfg = _bestand_9(tmp_path, {"bar.pdf": (KAFFEEHAUS_9, "07", "ERF-901", True)})
+    assert main(cfg + ["kontieren"]) == 0
+    sha = _vorschlag_2(tmp_path, "ERF-901")[0]
+    assert _bezahlung_9(tmp_path) == [(sha, 1)]
+    assert buchungen.Speicher(tmp_path / "buchungen.sqlite").setze_privat(sha, False, JETZT_9) is True
+    assert main(cfg + ["kontieren"]) == 0
+    assert _bezahlung_9(tmp_path) == [(sha, 1), (sha, 0)]
+    assert _gebuchte_9(tmp_path)[sha]["privat"] == 0
+
+
+def test_bar_9_ac5_entschiedener_barbeleg_bleibt_unberuehrt(tmp_path, capsys):
+    """AC-5: GIVEN ein Barbeleg, der schon eine Entscheidung hat WHEN `belege kontieren` läuft THEN ändert sich nichts
+    an `bezahlung`. Erfunden: der Beleg wurde entschieden, bevor es die Erkennung gab (keine Zeile in `bezahlung`)."""
+    from belege import buchungen
+
+    cfg = _bestand_9(tmp_path, {"bar.pdf": (KAFFEEHAUS_9, "07", "ERF-901", True)})
+    assert main(cfg + ["kontieren"]) == 0
+    sha = _vorschlag_2(tmp_path, "ERF-901")[0]
+    buchungen.Speicher(tmp_path / "buchungen.sqlite").entscheide(sha, 70050, 6805, "402", JETZT_9)
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("DELETE FROM bezahlung")  # Stand vor #9: entschieden, nie markiert
+    db.commit()
+    db.close()
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 0
+    assert capsys.readouterr().out == "1 Belege, 0 sicher, 0 wahrscheinlich, 0 unsicher, 1 entschieden\n"
+    assert _bezahlung_9(tmp_path) == []
+    assert _gebuchte_9(tmp_path)[sha]["privat"] == 0
+
+
+def test_bar_9_ac6_beleg_ohne_barhinweis_bleibt_aufwand_an_kreditor(tmp_path):
+    """AC-6: GIVEN ein Beleg ohne Barhinweis WHEN `belege kontieren` läuft THEN entsteht keine Zeile in `bezahlung` und
+    die Buchung bleibt Aufwand an Kreditor. Daneben liegt ein Barbeleg, damit die Erkennung nachweislich läuft."""
+    cfg = _bestand_9(tmp_path, {"karte.pdf": (KAFFEEHAUS_9, "08", "ERF-902", False),
+                                "bar.pdf": (KAFFEEHAUS_9, "07", "ERF-901", True)})
+    assert main(cfg + ["kontieren"]) == 0
+    ohne, konto, gegenkonto, schluessel, _, _ = _vorschlag_2(tmp_path, "ERF-902")
+    bar = _vorschlag_2(tmp_path, "ERF-901")[0]
+    assert (konto, gegenkonto, schluessel) == (70050, 6805, "402")
+    assert _bezahlung_9(tmp_path) == [(bar, 1)], "nur der Barbeleg ist markiert"
+    g = _gebuchte_9(tmp_path)[ohne]
+    assert (g["personenkonto"], g["gegenkonto"], g["privat"]) == (70050, 6805, 0)
+
+
+def test_bar_9_ac8_debitor_beleg_mit_barhinweis_wird_nicht_markiert(tmp_path):
+    """AC-8: GIVEN ein Debitor-Beleg mit Barhinweis WHEN `belege kontieren` läuft THEN wird nichts markiert. Daneben
+    liegt ein Barbeleg eines Lieferanten, damit die Erkennung nachweislich läuft."""
+    cfg = _bestand_9(tmp_path, {"kunde.pdf": (KUNDSCHAFT_9, "09", "ERF-903", True),
+                                "bar.pdf": (KAFFEEHAUS_9, "07", "ERF-901", True)})
+    assert main(cfg + ["kontieren"]) == 0
+    kunde, konto, _, _, _, _ = _vorschlag_2(tmp_path, "ERF-903")
+    bar = _vorschlag_2(tmp_path, "ERF-901")[0]
+    assert konto == 10050, "Vorschlag ist ein Debitor"
+    assert kunde not in {s for s, _ in _bezahlung_9(tmp_path)}
+    assert _bezahlung_9(tmp_path) == [(bar, 1)]
+
+
+def test_bar_9_ac9_alte_datenbank_ohne_tabelle_bezahlung(tmp_path, capsys):
+    """AC-9: GIVEN eine `buchungen.sqlite` aus altem Stand ohne Tabelle `bezahlung` WHEN `belege kontieren` läuft
+    THEN läuft es ohne Fehler und legt die Tabelle an (und markiert den noch offenen Barbeleg)."""
+    cfg = _bestand_9(tmp_path, {"bar.pdf": (KAFFEEHAUS_9, "07", "ERF-901", True)})
+    assert main(cfg + ["kontieren"]) == 0
+    sha = _vorschlag_2(tmp_path, "ERF-901")[0]
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("DROP TABLE bezahlung")
+    db.commit()
+    db.close()
+    assert _bezahlung_9(tmp_path) is None
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 0
+    aus = capsys.readouterr()
+    assert KONTIEREN.fullmatch(aus.out) and not aus.err
+    assert _bezahlung_9(tmp_path) == [(sha, 1)]
