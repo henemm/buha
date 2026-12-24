@@ -1,0 +1,18 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 700 items / 272 deselected / 428 selected
+
+tests/test_oberflaeche.py .......................................s...... [ 10%]
+........................................................................ [ 27%]
+................                                                         [ 31%]
+tests/test_dienst.py ................................................... [ 43%]
+........................................................................ [ 60%]
+........................................................................ [ 76%]
+........................................................................ [ 93%]
+...........................                                              [100%]
+
+========== 427 passed, 1 skipped, 272 deselected in 124.15s (0:02:04) ==========

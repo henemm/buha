@@ -1,0 +1,41 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/gegenkonto-aufteilen-8
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 406 items / 404 deselected / 2 selected
+
+tests/test_oberflaeche.py FF                                             [100%]
+
+=================================== FAILURES ===================================
+_____________ test_8_ac1_kein_link_ohne_vorschlagskonto[chromium] ______________
+tests/test_oberflaeche.py:4013: in test_8_ac1_kein_link_ohne_vorschlagskonto
+    await expect(seite.locator("#kontenLink")).to_be_hidden()
+E   AssertionError: Locator expected to be hidden
+E   Actual value: visible 
+E   Call log:
+E     - Expect "to_be_hidden" locator("#kontenLink") with timeout 5000ms
+E     - waiting for locator("#kontenLink")
+E       14 × locator resolved to <button type="button" id="kontenLink" class="konten-link" data-t="pruefen.konten.link">Auf mehrere Konten aufteilen</button>
+E          - unexpected value "visible"
+E   
+E   Aria snapshot:
+E   - button "Auf mehrere Konten aufteilen"
+______________ test_8_ac1_kein_link_ohne_vorschlagskonto[webkit] _______________
+tests/test_oberflaeche.py:4013: in test_8_ac1_kein_link_ohne_vorschlagskonto
+    await expect(seite.locator("#kontenLink")).to_be_hidden()
+E   AssertionError: Locator expected to be hidden
+E   Actual value: visible 
+E   Call log:
+E     - Expect "to_be_hidden" locator("#kontenLink") with timeout 5000ms
+E     - waiting for locator("#kontenLink")
+E       14 × locator resolved to <button type="button" id="kontenLink" class="konten-link" data-t="pruefen.konten.link">Auf mehrere Konten aufteilen</button>
+E          - unexpected value "visible"
+E   
+E   Aria snapshot:
+E   - button "Auf mehrere Konten aufteilen"
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_8_ac1_kein_link_ohne_vorschlagskonto[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac1_kein_link_ohne_vorschlagskonto[webkit]
+====================== 2 failed, 404 deselected in 11.85s ======================
