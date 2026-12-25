@@ -634,3 +634,56 @@ def test_65_ac2_adresse_zaehlt_auch_bei_namen_mit_punkt_nicht(firma, zeile):
 def test_65_ueberlanger_zeichencode_bricht_nicht_ab():
     v = schlage_vor(rechnung(), alpha(), AN_PERSON + "&#" + "1" * 5000 + ";", firma=FIRMA)
     assert v.schluessel == "" and NICHT_AN_FIRMA in v.gruende
+
+
+def _zwei(konto, name, gegen=6530):
+    return [b(konto, name, gegen), b(konto, name, gegen)]
+
+
+def test_77_tippfehler_in_langem_wort_trifft_aber_nur_wahrscheinlich():
+    """Erfundenes Beispiel: Kontoblatt „Musterwrek“ (vertauscht), Beleg „Musterwerk Inc.“."""
+    regeln = lerne(_zwei(70020, "Musterwrek GmbH"))
+    for name in ("Musterwerk Inc.", "Musterwrekk Inc.", "Musterwre Inc."):  # vertauscht, Buchstabe zu viel, einer fehlt
+        v = schlage_vor(angaben(name, ["19"]), regeln)
+        assert v.konto == 70020 and not v.gruende, name
+        assert stufe(v, regeln)[0] == "wahrscheinlich", name
+    # auch mit Regel des Lieferanten nie „sicher“
+    v = schlage_vor(angaben("Musterwerk Inc.", ["19"]), regeln, vorgaben={70020: (6530, "401")})
+    assert v.konto == 70020 and stufe(v, regeln)[0] == "wahrscheinlich"
+
+
+def test_77_genaue_schreibweise_bleibt_sicher():
+    regeln = lerne(_zwei(70020, "Musterwerk GmbH"))
+    v = schlage_vor(angaben("Musterwerk Inc.", ["19"]), regeln, vorgaben={70020: (6530, "401")})
+    assert stufe(v, regeln)[0] == "sicher"
+
+
+def test_77_kurze_woerter_bleiben_genau():
+    regeln = lerne(_zwei(70021, "Kern Otto"))
+    assert schlage_vor(angaben("Kein Ottu"), regeln).gruende == [LIEFERANT_UNBEKANNT]
+    regeln = lerne(_zwei(70022, "Bergau"))  # sechs Buchstaben: noch zu kurz für die Toleranz
+    assert schlage_vor(angaben("Bergua"), regeln).gruende == [LIEFERANT_UNBEKANNT]
+
+
+def test_77_zwei_abweichungen_treffen_nicht():
+    regeln = lerne(_zwei(70020, "Musterwerk GmbH"))
+    assert schlage_vor(angaben("Musterwrok Inc."), regeln).gruende == [LIEFERANT_UNBEKANNT]
+
+
+def test_77_genauer_treffer_im_text_geht_vor_tippfehler_im_aussteller():
+    regeln = lerne(_zwei(70020, "Musterwrek GmbH") + _zwei(70024, "Alpha Wartung GmbH"))
+    v = schlage_vor(angaben("Musterwerk Inc."), regeln, "Rechnung von Alpha Wartung")
+    assert v.konto == 70024
+
+
+def test_77_zwei_tippfehler_konten_sind_mehrdeutig():
+    regeln = lerne(_zwei(70030, "Musterwerk") + _zwei(70031, "Musterwerf"))
+    v = schlage_vor(angaben("Musterwerg Inc.", ["19"]), regeln)
+    assert v.konto is None and v.gruende == [LIEFERANT_MEHRDEUTIG]
+
+
+def test_77_eigene_und_haeufige_woerter_zaehlen_auch_mit_tippfehler_nie():
+    regeln = lerne(_zwei(70040, "Beispielstrasse Hausmeister"))
+    text = "Rechnung an Kunde Beispielstrassr 5"
+    assert schlage_vor(angaben("Anders"), regeln, text, eigene=["Beispielstrasse 5"]).gruende == [LIEFERANT_UNBEKANNT]
+    assert schlage_vor(angaben("Anders"), regeln, text, haeufig={"beispielstrasse"}).gruende == [LIEFERANT_UNBEKANNT]

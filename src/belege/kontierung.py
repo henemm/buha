@@ -28,6 +28,7 @@ ALLERWELTSWOERTER = {"gmbh", "deutschland", "germany", "europe", "international"
                      "und", "der", "die", "das", "den", "dem", "des", "für", "von", "mit", "bei", "zum", "zur",
                      "the", "and", "for", "ltd", "inc", "llc", "ohg", "plc"}  # #2: kurze Füllwörter zählen nie
 LAENDERWOERTER = {"deutschland", "germany"}  # #76: zählen nie allein, trennen aber Landesgesellschaften bei Gleichstand
+UNSCHARF_AB = 7  # #77: Namenswörter ab sieben Buchstaben treffen auch mit einem Tippfehler, dann höchstens „wahrscheinlich“
 MIN_BUCHUNGEN = 2
 ANLAGE_GRENZE, GWG_GRENZE = Decimal(800), Decimal("250")  # #6: Netto über 800 € Anlagegut?, über 250 € GWG?
 AUFWAND_SKR04, AUFWAND_SKR03 = range(5000, 8000), range(4000, 5000)  # Aufwandskonten je Kontenrahmen
@@ -102,9 +103,10 @@ class Vorschlag:
     teile: list[tuple[str, int]] = field(default_factory=list)  # #98: bei „mehrere“ (Schlüssel, Bruttoteil in Cent)
     regel: bool | None = None  # True: Konto aus der Regel des Lieferanten
     hinweis: str | None = None  # #6: Hinweis ohne Einfluss auf die Stufe
+    unscharf: bool = False  # #77: Lieferant nur über ein Namenswort mit Tippfehler erkannt: nie „sicher“
 
     def als_dict(self) -> dict:
-        return {k: v for k, v in asdict(self).items() if v is not None and v != []}
+        return {k: v for k, v in asdict(self).items() if v is not None and v != [] and k != "unscharf"}
 
 
 def vereinheitlicht(schluessel: str) -> str:
@@ -171,10 +173,37 @@ def _wort(w: str) -> re.Pattern:
     return re.compile(rf"\b{re.escape(w)}\b" if len(w) <= 3 else re.escape(w))
 
 
-def _erkenne(regeln: Regelwerk, text: str) -> tuple[int | None, bool]:
-    """(Konto, mehrdeutig): das Konto mit den meisten Namenswörtern im Text, nur wenn es allein vorn liegt."""
+def _nahe(a: str, b: str) -> bool:
+    """#77: Genau eine Abweichung: ein Buchstabe ersetzt, eingefügt, fehlend oder zwei benachbarte vertauscht."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        falsch = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+        return len(falsch) == 1 or (len(falsch) == 2 and falsch[1] == falsch[0] + 1 and a[falsch[0]] == b[falsch[1]]
+                                    and a[falsch[1]] == b[falsch[0]])
+    kurz, lang = sorted((a, b), key=len)
+    return any(lang[:i] + lang[i + 1:] == kurz for i in range(len(lang)))
+
+
+def _tippfehler_treffer(woerter: set[str], text: str) -> int:
+    """#77: Wie viele der langen Namenswörter stehen mit genau einer Abweichung im Text."""
+    lang = [w for w in woerter if len(w) >= UNSCHARF_AB]
+    if not lang:
+        return 0
+    laenge: dict[int, set[str]] = {}
+    for t in set(re.findall(rf"[^\W\d_]{{{UNSCHARF_AB - 1},}}", text)):
+        laenge.setdefault(len(t), set()).add(t)
+    return sum(any(_nahe(w, t) for n in (len(w) - 1, len(w), len(w) + 1) for t in laenge.get(n, ())) for w in lang)
+
+
+def _erkenne(regeln: Regelwerk, text: str, unscharf: bool = False, eigen: set[str] = frozenset()) -> tuple[int | None, bool]:
+    """(Konto, mehrdeutig): das Konto mit den meisten Namenswörtern im Text, nur wenn es allein vorn liegt.
+    unscharf (#77): zählt nur lange Namenswörter mit einem Tippfehler, nie eigene oder häufige Wörter (`eigen`)."""
     text = text.lower()
-    punkte = Counter({k: sum(bool(_wort(w).search(text)) for w in namenswoerter(l.name)) for k, l in regeln.items()})
+    if unscharf:
+        punkte = Counter({k: _tippfehler_treffer(namenswoerter(l.name) - eigen, text) for k, l in regeln.items()})
+    else:
+        punkte = Counter({k: sum(bool(_wort(w).search(text)) for w in namenswoerter(l.name)) for k, l in regeln.items()})
     beste = [k for k, p in punkte.items() if p and p == max(punkte.values())]
     if len(beste) > 1:  # #76: Gleichstand: das Länderwort im Namen des Kontos, das der Text ebenfalls nennt, entscheidet
         land = {k: sum(bool(_wort(w).search(text)) for w in set(re.findall(r"[^\W\d_]{3,}", regeln[k].name.lower())) & LAENDERWOERTER)
@@ -270,11 +299,19 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
         v.sicher = not v.gruende
         return v
     eigen = set(haeufig).union(*map(namenswoerter, eigene))
-    konto, mehrdeutig = _erkenne(regeln, _ohne(angaben.aussteller or "", eigen))
+    aussteller, beleg = _ohne(angaben.aussteller or "", eigen), _ohne(text, eigen)
+    konto, mehrdeutig = _erkenne(regeln, aussteller)
     if konto is None and not mehrdeutig and text:
-        konto, mehrdeutig = _erkenne(regeln, _ohne(text, eigen))
+        konto, mehrdeutig = _erkenne(regeln, beleg)
         if konto is not None:
             v.gruende.append(LIEFERANT_NUR_TEXT)
+    if konto is None and not mehrdeutig:  # #77: erst ohne Treffer die Tippfehler-Toleranz, Aussteller vor Belegtext
+        konto, mehrdeutig = _erkenne(regeln, aussteller, True, eigen)
+        if konto is None and not mehrdeutig and text:
+            konto, mehrdeutig = _erkenne(regeln, beleg, True, eigen)
+            if konto is not None:
+                v.gruende.append(LIEFERANT_NUR_TEXT)
+        v.unscharf = konto is not None or mehrdeutig
     if konto is None:
         v.gruende.append(LIEFERANT_MEHRDEUTIG if mehrdeutig else LIEFERANT_UNBEKANNT)
     elif konto in (vorgaben or {}):
@@ -345,7 +382,7 @@ def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:
         if grund in v.gruende:
             return "unsicher", texte_de.GRUENDE[grund]
     zusatz = f" · {v.hinweis}" if v.hinweis else ""
-    if v.regel and (v.schluessel != MEHRERE or v.teile):
+    if v.regel and not v.unscharf and (v.schluessel != MEHRERE or v.teile):
         return "sicher", texte_de.STUFE_REGEL + zusatz
     if not v.gruende:
         return "wahrscheinlich", texte_de.STUFE_GELERNT.format(n=regeln[v.konto].anzahl) + zusatz
