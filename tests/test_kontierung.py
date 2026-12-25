@@ -783,3 +783,29 @@ def test_80_eigene_ausgangsrechnung_empfaenger_ist_geschaeftspartner():
     a = angaben("Beispiel GmbH", ["19"])
     assert schlage_vor(a, lerne([b(10001, "Musterkunde GmbH", 4400)]), text="Beispiel GmbH", eigene=["Beispiel"],
                        firma="Beispiel GmbH").gruende == [LIEFERANT_UNBEKANNT]
+
+
+def _81_regeln(tmp_path, bu="A"):
+    return lerne(lies_kontoblatt(kontoblatt(tmp_path / "kb.csv", [
+        f"10001;Musterkunde GmbH;31.01.2026;{bu};4400;Erlöse 19 % USt;Musterkunde;AR-1;1.190,00;",
+        f"10001;Musterkunde GmbH;28.02.2026;{bu};4400;Erlöse 19 % USt;Musterkunde;AR-2;595,00;",
+    ])))
+
+
+def test_81_automatikkonto_aus_der_historie_schluessel_leer(tmp_path):
+    """#81: Bucht das Steuerbüro ein Gegenkonto als Automatikkonto (BU „A“), bleibt der Schlüssel dort leer,
+    auch wenn der Beleg einen Steuersatz nennt; er gilt nicht als neu."""
+    regeln = _81_regeln(tmp_path)
+    v = schlage_vor(angaben("Musterkunde GmbH", ["19"]), regeln)
+    assert (v.konto, v.gegenkonto, v.schluessel, v.gruende) == (10001, 4400, "", [])
+    assert stufe(v, regeln)[0] == "wahrscheinlich"
+    # über eine Regel des Betreibers ebenso: der Satz des Belegs setzt dort keinen Schlüssel
+    v = schlage_vor(angaben("Musterkunde GmbH", ["19"]), regeln, vorgaben={10001: (4400, "")})
+    assert (v.gegenkonto, v.schluessel, v.sicher) == (4400, "", True)
+
+
+def test_81_ohne_automatik_kennzeichen_bleibt_schluessel_neu(tmp_path):
+    """#81: Ein leer gebuchter Schlüssel ohne „A“ ist kein Automatikkonto: der Satz des Belegs bleibt neu."""
+    from belege.kontierung import SCHLUESSEL_NEU
+    v = schlage_vor(angaben("Musterkunde GmbH", ["19"]), _81_regeln(tmp_path, bu=""))
+    assert (v.schluessel, v.gruende) == ("401", [SCHLUESSEL_NEU])

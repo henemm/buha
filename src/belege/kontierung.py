@@ -75,6 +75,7 @@ class Buchung:
     brutto: Decimal | None
     nummer: str
     gegenkonto_name: str = ""
+    automatik: bool = False  # #81: BU „A“, das Gegenkonto ist ein Automatikkonto
 
 
 @dataclass
@@ -88,11 +89,12 @@ class Lieferant:
 
 
 class Regelwerk(dict[int, Lieferant]):
-    """Je Personenkonto ein Lieferant; dazu je Gegenkonto der zuletzt gebuchte Name."""
+    """Je Personenkonto ein Lieferant; dazu je Gegenkonto der zuletzt gebuchte Name und (#81) die Automatikkonten."""
 
     def __init__(self):
         super().__init__()
         self.gegenkonto_namen: dict[int, str] = {}
+        self.automatik: set[int] = set()
 
 
 @dataclass
@@ -140,7 +142,7 @@ def lies_kontoblatt(pfad: Path) -> list[Buchung]:
         d, m, j = b["Datum"].split(".")
         ergebnis.append(Buchung(konto, b["Beschriftung Konto"], gegen, vereinheitlicht(b["BU"]), f"{j}-{m}-{d}",
                                 _betrag(b["Umsatz Soll"]) or _betrag(b["Umsatz Haben"]), normiert(b["Belegfeld 1"]),
-                                b["Beschriftung Gegenkonto"].strip()))
+                                b["Beschriftung Gegenkonto"].strip(), b["BU"].strip() == "A"))
     return ergebnis
 
 
@@ -150,6 +152,8 @@ def lerne(buchungen: list[Buchung]) -> Regelwerk:
         if b.gegenkonto_name and b.datum >= namen_datum.get(b.gegenkonto, ""):
             namen_datum[b.gegenkonto] = b.datum
             regeln.gegenkonto_namen[b.gegenkonto] = b.gegenkonto_name
+        if b.automatik:
+            regeln.automatik.add(b.gegenkonto)
         l = regeln.setdefault(b.konto, Lieferant(b.name))
         l.anzahl += 1
         l.gegenkonten[b.gegenkonto] += 1
@@ -323,7 +327,7 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
             v.gruende.append(MEHRERE_SAETZE)
     wert = (bekannt or {}).get(schreibweise(angaben.aussteller))
     if wert:
-        _wie_regel(v, wert[0], wert[1:])
+        _wie_regel(v, wert[0], wert[1:], regeln.automatik)
         _anlagegut(v, angaben, regeln, text, aufwand)
         _empfaenger(v, angaben, text, firma)
         v.sicher = not v.gruende
@@ -351,9 +355,9 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     if konto is None:
         v.gruende.append(LIEFERANT_MEHRDEUTIG if mehrdeutig else LIEFERANT_UNBEKANNT)
     elif konto in (vorgaben or {}):
-        _wie_regel(v, konto, vorgaben[konto])
+        _wie_regel(v, konto, vorgaben[konto], regeln.automatik)
     else:
-        _nach_historie(v, konto, regeln[konto])
+        _nach_historie(v, konto, regeln[konto], regeln.automatik)
     _anlagegut(v, angaben, regeln, text, aufwand)
     _empfaenger(v, angaben, text, firma)
     v.sicher = not v.gruende
@@ -405,10 +409,19 @@ def _anlagegut(v: Vorschlag, a: Angaben, regeln: Regelwerk, text: str, aufwand) 
         v.hinweis = GWG_HINWEIS
 
 
-def _wie_regel(v: Vorschlag, konto: int, werte: tuple[int, str | None]) -> None:
-    """Konto und Gegenkonto aus Regel bzw. Zuordnung; der Schlüssel aus dem Beleg hat Vorrang."""
+def _automatisch(v: Vorschlag, automatik: set[int]) -> bool:
+    """#81: Auf einem Automatikkonto rechnet DATEV die Steuer selbst: kein Schlüssel, auch bei Satz im Beleg."""
+    if v.gegenkonto in automatik and v.schluessel != MEHRERE:
+        v.schluessel = ""
+        return True
+    return False
+
+
+def _wie_regel(v: Vorschlag, konto: int, werte: tuple[int, str | None], automatik: set[int] = frozenset()) -> None:
+    """Konto und Gegenkonto aus Regel bzw. Zuordnung; der Schlüssel aus dem Beleg hat Vorrang, außer auf einem
+    Automatikkonto (#81)."""
     v.konto, (v.gegenkonto, schluessel), v.regel = konto, werte, True
-    if v.schluessel is None:
+    if not _automatisch(v, automatik) and v.schluessel is None:
         v.schluessel = schluessel
 
 
@@ -425,13 +438,13 @@ def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:
     return "unsicher", texte_de.GRUENDE[min(v.gruende, key=REIHENFOLGE.index)]
 
 
-def _nach_historie(v: Vorschlag, konto: int, l: Lieferant) -> None:
+def _nach_historie(v: Vorschlag, konto: int, l: Lieferant, automatik: set[int] = frozenset()) -> None:
     v.konto, v.gegenkonto = konto, _haeufigster(l.gegenkonten, l, "g")
     if l.anzahl < MIN_BUCHUNGEN:
         v.gruende.append(ZU_WENIGE)
     elif len(l.gegenkonten) > 1:
         v.gruende.append(GEGENKONTO_WECHSELT)
-    if v.schluessel == MEHRERE:  # keine Ersatzwahl aus der Historie
+    if v.schluessel == MEHRERE or _automatisch(v, automatik):  # keine Ersatzwahl aus der Historie
         return
     if v.schluessel is not None:
         if v.schluessel not in l.schluessel:
