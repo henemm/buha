@@ -536,6 +536,25 @@ def _wert_unter(zeilen: list[str], i: int) -> str:
     return werte[0] if len(werte) == k and not any(ist(z) for z in werte) else ""
 
 
+def _wert_ueber(zeilen: list[str], i: int) -> str:
+    """#136: Beschriftungen ohne Ziffer stehen als Block, die Werte in derselben Reihenfolge direkt darüber. Nur bei genau so
+    vielen Wertzeilen (je mit Ziffer) wie Beschriftungen, sonst lieber leer als falsch."""
+    ist = lambda z: not re.search(r"\d", z) and bool(re.fullmatch(r"[A-Za-zÄÖÜäöüß .#°/-]{3,60}", z.strip()))
+    if not ist(zeilen[i]):
+        return ""
+    a = i
+    while a > 0 and ist(zeilen[a - 1]):
+        a -= 1
+    b = i
+    while b + 1 < len(zeilen) and ist(zeilen[b + 1]):
+        b += 1
+    k = b - a + 1
+    if k < 2:
+        return ""
+    werte = zeilen[a - k:a] if a >= k else []
+    return werte[i - a] if len(werte) == k and all(re.search(r"\d", z) and not ist(z) for z in werte) else ""
+
+
 def _nummer(text: str) -> str | None:
     return _nummer_mit(text, NUMMER) or _nummer_mit(text, NUMMER_BUCHUNG)
 
@@ -554,6 +573,8 @@ def _nummer_mit(text: str, schluessel: re.Pattern) -> str | None:
             else:  # Tabellenkopf: nur bei gleich vielen Teilen, sonst lieber leer als falsch
                 teile = unten.split()
                 wert = NUMMER_WERT.fullmatch(teile[len(davor)]) if len(teile) == len(davor) + 1 else None
+            if not wert and not rest:
+                wert = NUMMER_WERT.match(_wert_ueber(zeilen, i).strip())
             if wert and re.search(r"\d", wert[0]):
                 treffer.append((not NUMMER_VORRANG.match(z, m.start()), wert[0].strip()))
     return min(treffer, key=lambda t: t[0])[1] if treffer else None

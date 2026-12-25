@@ -760,3 +760,28 @@ def test_135_echte_rechnungsnummer_hat_vorrang():
 ])
 def test_135_buchungscode_unklar_bleibt_leer(zeilen):
     assert _flug(zeilen).rechnungsnummer is None
+
+
+def _nr136(zeilen):
+    return _aus_text("\n".join(["Rechnung"] + zeilen + ["Summe 10,00"]), EIGENE).rechnungsnummer
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["May 5, 2026", "in_1AbCdEf", "7F1A-0002", "INVOICE DATE", "INVOICE NUMBER", "SEQUENTIAL INVOICE NUMBER"],
+    ["May 5, 2026", "7F1A-0002", "INVOICE DATE", "INVOICE NUMBER"],
+])
+def test_136_werte_ueber_dem_beschriftungsblock(zeilen):
+    assert _nr136(zeilen) == "7F1A-0002"
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["May 5, 2026", "INVOICE DATE", "INVOICE NUMBER"],  # zu wenig Werte
+    ["Kunde", "May 5, 2026", "7F1A-0002", "INVOICE DATE", "INVOICE NUMBER", "SEQUENTIAL INVOICE NUMBER"],  # Werte nicht passend
+    ["May 5, 2026", "in_1AbCdEf", "INVOICE DATE", "INVOICE NUMBER"],  # Wert ist keine Nummer
+])
+def test_136_unklare_zuordnung_bleibt_leer(zeilen):
+    assert _nr136(zeilen) is None
+
+
+def test_136_wert_darunter_hat_vorrang_vor_wert_darueber():
+    assert _nr136(["Datum 05.05.2026", "Invoice number", "AB-123"]) == "AB-123"
