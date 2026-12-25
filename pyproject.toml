@@ -21,7 +21,7 @@ google = [
   "google-cloud-storage>=2.10",
 ]
 web = ["aiohttp>=3.9"]
-dev = ["pytest>=8", "lxml>=5", "playwright", "pytest-asyncio", "pytest-aiohttp"]
+dev = ["pytest>=8", "lxml>=5", "playwright", "pytest-asyncio", "pytest-aiohttp", "pillow"]
 
 [project.scripts]
 belege = "belege.cli:main"
