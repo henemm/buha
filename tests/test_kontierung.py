@@ -763,3 +763,23 @@ def test_79_haeufige_woerter_kennen_keine_firmenbeiwoerter():
     from belege.kontierung import haeufige_woerter
     texte = ["Ihr Business-Konto bei Musterstrom"] * 25
     assert haeufige_woerter(_79_regeln(), texte) == {"musterstrom"}
+
+
+def test_80_eigene_ausgangsrechnung_empfaenger_ist_geschaeftspartner():
+    """#80: Ist der Aussteller die eigene Firma, wird der Kunde am Empfänger erkannt, nicht nur im Belegtext."""
+    regeln = lerne([b(10001, "Musterkunde GmbH", 4400), b(10001, "Musterkunde GmbH", 4400, datum="2026-02-01")])
+    a = angaben("Beispiel GmbH", ["19"])
+    a.empfaenger = "Musterkunde GmbH"
+    text = "Beispiel GmbH, Erfundene Straße 1 · Rechnung an Musterkunde GmbH, Erfundener Weg 2"
+    v = schlage_vor(a, regeln, text=text, eigene=["Beispiel"], firma="Beispiel GmbH")
+    assert v.konto == 10001 and v.gegenkonto == 4400 and v.gruende == [] and v.sicher
+    # fremder Aussteller: der Empfänger (die eigene Firma) zählt weiterhin nicht
+    regeln = lerne([b(70001, "Alpha Wartung GmbH", 6495), b(70001, "Alpha Wartung GmbH", 6495)])
+    a = angaben("Alpha Wartung GmbH", ["19"])
+    a.empfaenger = "Beispiel GmbH"
+    assert schlage_vor(a, regeln, text="Alpha Wartung GmbH · Rechnung an Beispiel GmbH", eigene=["Beispiel"],
+                       firma="Beispiel GmbH").konto == 70001
+    # eigene Firma ohne bekannten Empfänger bleibt wie bisher
+    a = angaben("Beispiel GmbH", ["19"])
+    assert schlage_vor(a, lerne([b(10001, "Musterkunde GmbH", 4400)]), text="Beispiel GmbH", eigene=["Beispiel"],
+                       firma="Beispiel GmbH").gruende == [LIEFERANT_UNBEKANNT]

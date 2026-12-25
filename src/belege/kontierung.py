@@ -300,6 +300,13 @@ def haeufige_woerter(regeln: Regelwerk, texte, anteil: float = 0.2, mindestens: 
     return {w for w in woerter if sum(bool(_wort(w).search(t)) for t in texte) > anteil * len(texte)}
 
 
+def geschaeftspartner(a: Angaben, eigen: set[str]) -> str:
+    """#80: Der Aussteller; besteht sein Name nur aus eigenen Wörtern (eigene Ausgangsrechnung) und nennt der Beleg
+    einen Empfänger, der Empfänger."""
+    woerter = namenswoerter(a.aussteller or "")
+    return a.empfaenger if woerter and woerter <= eigen and a.empfaenger else a.aussteller or ""
+
+
 def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
                 vorgaben: dict[int, tuple[int, str | None]] | None = None, haeufig=(),
                 bekannt: dict[str, tuple[int, int, str | None]] | None = None, aufwand=AUFWAND_SKR04,
@@ -322,7 +329,8 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
         v.sicher = not v.gruende
         return v
     eigen = set(haeufig).union(*map(namenswoerter, eigene))
-    aussteller, beleg = _ohne(angaben.aussteller or "", eigen), _ohne(text, eigen)
+    partner = geschaeftspartner(angaben, set(namenswoerter(firma)).union(*map(namenswoerter, eigene)))
+    aussteller, beleg = _ohne(partner, eigen), _ohne(text, eigen)
     konto, mehrdeutig = _erkenne(regeln, aussteller)
     if konto is None and not mehrdeutig and text:
         konto, mehrdeutig = _erkenne(regeln, beleg)
@@ -336,7 +344,7 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
                 v.gruende.append(LIEFERANT_NUR_TEXT)
         v.unscharf = konto is not None or mehrdeutig
     if konto is None:  # #78: zuletzt das Kürzel aus den Anfangsbuchstaben, nur im Aussteller; es löst auch Gleichstand im Text
-        k2, md2 = _erkenne_kuerzel(regeln, angaben.aussteller or "")
+        k2, md2 = _erkenne_kuerzel(regeln, partner)
         if k2 is not None or not mehrdeutig:
             konto, mehrdeutig = k2, md2
             v.unscharf = v.unscharf or konto is not None or mehrdeutig
