@@ -480,6 +480,7 @@ GRUENDE = {  # technischer Grund aus kontierung.py → Satz für den Nutzer
     "Lieferant mehrdeutig": "Zwei Firmennamen im Beleg",
     "Lieferant unbekannt": "Neuer Lieferant",
     "Beleg hat mehrere Steuersätze": "Mehrere Steuersätze",
+    "Steuer eines anderen Landes": "Steuer eines anderen Landes",
     "Lieferant nur im Belegtext": "Lieferant nur im Belegtext gefunden",
     "zu wenige Buchungen": "Bisher nur 1 Beleg von diesem Lieferanten",
     "Gegenkonto wechselt": "Dieser Lieferant ging auf verschiedene Konten",

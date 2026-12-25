@@ -617,3 +617,25 @@ def test_63_waehrung_kommt_aus_der_zeile_des_betrags():
         "$30.00",
     ]), "receipt.pdf")
     assert a.brutto == Decimal("30.00") and a.waehrung == "USD"
+
+# #64: Steuer eines anderen Landes (Satz außer 19/7/0 oder ausländische USt-IdNr. mit Steuer) wird gekennzeichnet
+def _fremd64(kopf: list[str], steuer: str) -> list[str]:
+    return kopf + ["Rechnung 2026-64", "Datum 01.12.2026", "Zimmer, 2 Nächte 200,00", steuer, "Gesamt 220,00"]
+
+
+@pytest.mark.parametrize("kopf,steuer", [
+    (["Beispiel Hotel GmbH", "Musterweg 1, Wien"], "MwSt 10 % 20,00"),
+    (["Beispiel Hotel", "Rue Exemple 1, Paris", "USt-IdNr. FR12345678901"], "TVA 10 % 20,00"),
+    (["Beispiel Hotel", "Via Esempio 1, Roma", "USt-IdNr. IT12345678901"], "IVA 22 % 20,00"),
+])
+def test_64_fremde_steuer_wird_erkannt(kopf, steuer):
+    assert lies(text_pdf(_fremd64(kopf, steuer)), "r.pdf").steuer_fremd is True
+
+
+@pytest.mark.parametrize("kopf,steuer", [
+    (["Beispiel Software GmbH", "Musterstraße 1, 10115 Berlin", "USt-IdNr. DE123456789"], "MwSt 19 % 20,00"),
+    (["Beispiel Software GmbH", "Musterstraße 1, 10115 Berlin", "USt-IdNr. DE123456789"], "MwSt 7 % 20,00"),
+    (["Beispiel Software GmbH", "Musterstraße 1, 10115 Berlin"], "MwSt 0 % 0,00"),
+])
+def test_64_deutsche_steuer_ist_nicht_fremd(kopf, steuer):
+    assert not lies(text_pdf(_fremd64(kopf, steuer)), "r.pdf").steuer_fremd
