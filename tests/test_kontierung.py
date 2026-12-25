@@ -724,3 +724,42 @@ def test_78_kuerzel_im_aussteller_loest_gleichstand_im_belegtext():
     regeln = lerne(_zwei(70050, "Muster Werke") + _zwei(70055, "Muster Handel") + _zwei(70056, "Werke Nord"))
     v = schlage_vor(angaben("MW Service", ["19"]), regeln, "Rechnung Muster Werke Handel Nord")  # Text: Gleichstand
     assert v.konto == 70050 and stufe(v, regeln)[0] == "wahrscheinlich"
+
+
+def _79_regeln():
+    """Erfundenes Beispiel: ein Lieferant mit Firmen-Beiwörtern im Namen und einer mit Eigennamen."""
+    return lerne(_zwei(70060, "Musterstrom Business Center") + _zwei(70061, "Notizblock"))
+
+
+def test_79_ac1_doing_business_as_trifft_den_eigennamen():
+    v = schlage_vor(angaben("Muster Inc. doing business as Notizblock", ["19"]), _79_regeln())
+    assert v.konto == 70061 and LIEFERANT_MEHRDEUTIG not in v.gruende
+
+
+def test_79_ac2_business_konto_im_text_zaehlt_nicht():
+    regeln = _79_regeln()
+    v = schlage_vor(angaben("Anders"), regeln, "Ihr Business-Konto, Rechnung Nr. 4711")
+    assert v.konto is None
+    v = schlage_vor(angaben("Anders"), regeln, "Ihr Business-Konto bei Notizblock, Rechnung Nr. 4711")
+    assert v.konto == 70061
+
+
+def test_79_ac3_name_nur_aus_firmenbeiwoertern_bleibt_erkennbar():
+    from belege.kontierung import lieferantenwoerter
+    assert lieferantenwoerter("Online Business Group GmbH") == {"online", "business", "group"}
+    regeln = lerne(_zwei(70062, "Online Business Group GmbH") + _zwei(70061, "Notizblock"))
+    assert schlage_vor(angaben("Online Business Group GmbH", ["19"]), regeln).konto == 70062
+
+
+def test_79_ac4_eigenname_trifft_weiter_und_kuerzel_bleibt():
+    from belege.kontierung import kuerzel, lieferantenwoerter, namenswoerter
+    assert lieferantenwoerter("Musterstrom Business Center") == {"musterstrom"}
+    assert namenswoerter("Musterstrom Business Center") == {"musterstrom", "business", "center"}
+    assert schlage_vor(angaben("Musterstrom AG", ["19"]), _79_regeln()).konto == 70060
+    assert kuerzel("Musterstrom Business Center") == "MBC"
+
+
+def test_79_haeufige_woerter_kennen_keine_firmenbeiwoerter():
+    from belege.kontierung import haeufige_woerter
+    texte = ["Ihr Business-Konto bei Musterstrom"] * 25
+    assert haeufige_woerter(_79_regeln(), texte) == {"musterstrom"}
