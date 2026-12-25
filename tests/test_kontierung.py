@@ -95,6 +95,17 @@ def test_ac6_unbekannt_und_mehrdeutig():
     assert v.schluessel is None and "schluessel" not in v.als_dict()
 
 
+def test_76_laenderwort_entscheidet_bei_gleichstand():
+    """Erfundenes Beispiel: gemeinsames Wort „Musterwerk“, das Länderwort trennt die Landesgesellschaften."""
+    regeln = lerne([b(70010, "Musterwerk Germany GmbH", 6530), b(70011, "Musterwerk Austria", 6530)])
+    v = schlage_vor(angaben("Musterwerk Germany GmbH", ["19"]), regeln)
+    assert v.konto == 70010 and LIEFERANT_MEHRDEUTIG not in v.gruende
+    assert schlage_vor(angaben("Musterwerk Austria", ["19"]), regeln).konto == 70011
+    assert schlage_vor(angaben("Musterwerk", ["19"]), regeln).gruende == [LIEFERANT_MEHRDEUTIG]  # ohne Länderwort bleibt es mehrdeutig
+    # Länderwort allein ohne gemeinsames Namenswort trifft nichts
+    assert schlage_vor(angaben("Golf Germany GmbH", ["19"]), regeln).gruende == [LIEFERANT_UNBEKANNT]
+
+
 def test_ac6_allerweltswoerter_zaehlen_nicht():
     regeln = lerne([b(70006, "Beispiel Deutschland GmbH", 6530), b(70008, "Foxtrot Deutschland GmbH", 6805)])
     assert schlage_vor(angaben("Golf Deutschland GmbH", ["19"]), regeln).gruende == [LIEFERANT_UNBEKANNT]
