@@ -827,5 +827,15 @@ def test_136_unklare_zuordnung_bleibt_leer(zeilen):
     assert _nr136(zeilen) is None
 
 
+@pytest.mark.parametrize("zeilen,nr", [
+    (["Datum", "Rechnungsnummer", "Kundennummer", "01.03.2026", "RE-4711", "K-0815"], "RE-4711"),
+    (["Datum:", "Rechnungsnummer:", "Kundennummer:", "01.03.2026", "RE-4711", "K-0815"], "RE-4711"),
+    (["Kundennummer:", "Rechnungsnummer:", "K-0815", "RE-4711"], "RE-4711"),
+    (["Rechnungsnummer:", "Datum:", "RE-4711", "01.03.2026"], "RE-4711"),
+])
+def test_144_rechnungsnummer_nicht_an_erster_stelle_des_blocks(zeilen, nr):
+    assert _nr136(zeilen) == nr
+
+
 def test_136_wert_darunter_hat_vorrang_vor_wert_darueber():
     assert _nr136(["Datum 05.05.2026", "Invoice number", "AB-123"]) == "AB-123"
