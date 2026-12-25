@@ -218,7 +218,8 @@ DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Date d[
 LEISTUNG_WORT = re.compile(r"Leistungsdatum|Lieferdatum|Leistungszeitraum|Service period|Billing period", re.I)
 NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg-?Nr\.?|Beleg-?nummer"
                     r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number"
-                    r"|Numéro de (?:facture|reçu)|N[°º] de facture|Facture n[°º])[ \t]*:?[ \t]*", re.I)  # #57: französisch
+                    r"|Numéro de (?:facture|reçu)|N[°º] de facture|Facture n[°º]"
+                    r"|Dokument-?(?:Nr\.?|nummer)|Dokument(?=[ \t]*:))[ \t]*:?[ \t]*", re.I)  # #57: französisch; #134: „Dokument:“
 # #135: Flugbelege tragen nur einen Buchungscode; er gilt nur, wenn keine andere Nummer gefunden wird
 NUMMER_BUCHUNG = re.compile(r"(?:Buchungs-?code|Buchungs-?referenz|Booking (?:reference|code))(?:[ \t]+(?:für den Check-in|for check-in))?[ \t]*:?[ \t]*", re.I)
 NUMMER_WERT = re.compile(r"(?=[A-Z0-9/-]*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)*(?:[ \xa0]\d{3,}(?![.,]?\d))?", re.I)
