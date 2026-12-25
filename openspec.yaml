@@ -4,6 +4,6 @@ qa_gate:
   # (siehe README) und die Browser von Playwright.
   test_command: ".venv/bin/python -m pytest tests/ -q --no-header -rfE --tb=short"
   # Die ganze Suite braucht rund 11 Minuten (Stand 25.12.2026, #55); 540 s brach
-  # jeden Lauf ab. Der Aufruf von qa_gate.py --run braucht dafür ein Shell-Timeout
-  # über 25 Minuten.
-  run_timeout: 1500
+  # jeden Lauf ab. Unter Last durch parallele Sitzungen dauerte er über 25 Minuten
+  # (#82); der Aufruf von qa_gate.py --run läuft daher im Hintergrund.
+  run_timeout: 3600
