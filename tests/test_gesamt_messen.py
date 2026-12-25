@@ -85,10 +85,14 @@ ZWEI_SAETZE = ("MwSt 19 % auf 100,00 19,00", "MwSt 7 % auf 50,00 3,50")  # Brutt
 NUR_13B = ("Steuerschuldnerschaft des Leistungsempfängers",)
 
 
+KURSE = "Date,USD,\n2026-04-10,1.1050,\n2026-01-02,1.1000,\n"  # #140 erfunden: 154,70 USD am 12.04. sind 140,00 €
+
+
 class Bestand:
     """Eingaben unter `eingabe/`, Berichte unter `berichte/` (entsteht erst im Lauf), Wegwerfordner unter `weg/`."""
 
-    def __init__(self, wurzel: Path, verrechnungskonto: int | None = 3640):
+    def __init__(self, wurzel: Path, verrechnungskonto: int | None = 3640, kursdifferenzkonto: int | None = 6880,
+                 kurse: str | None = KURSE):
         self.wurzel, self.eingabe, self.berichte, self.weg = wurzel, wurzel / "eingabe", wurzel / "berichte", wurzel / "weg"
         self.belege, self.blatt, self.config = (self.eingabe / n for n in ("belege", "kontoblatt.csv", "config.toml"))
         self.finom: list[Path] = []
@@ -97,7 +101,11 @@ class Bestand:
         self.config.write_text(
             '[archiv]\ntyp = "lokal"\n[erkennung]\nempfaenger = ["Musterfirma"]\n'
             'anschrift = ["Musterstadt", "Erfundener Weg"]\nprivate_karten = ["4321"]\n[datev]\nkontenrahmen = "SKR04"\n'
-            + (f"verrechnungskonto = {verrechnungskonto}\n" if verrechnungskonto else ""), encoding="utf-8")
+            + (f"verrechnungskonto = {verrechnungskonto}\n" if verrechnungskonto else "")
+            + (f"kursdifferenzkonto = {kursdifferenzkonto}\n" if kursdifferenzkonto else ""), encoding="utf-8")
+        if kurse is not None:  # #140: Kursdatei im Daten-Ordner der Messung
+            (self.eingabe / "daten").mkdir()
+            (self.eingabe / "daten" / "ezb-kurse.csv").write_text(kurse, encoding="utf-8")
         self.blatt.write_bytes(("Kontoblatt erfunden;;;;;;;;;\n" + KOPF + "\n").encode("utf-8-sig"))
 
     def buche(self, konto, name, nummer, datum, cent, gegen, bu="401", soll=False, text=None):
@@ -791,12 +799,13 @@ def test_ac11_ohne_verrechnungskonto_ist_der_barbeleg_offen(tmp_path):
 
 
 @pytest.mark.parametrize("zahltag, cent, offen, ursache", [
-    ("14.04.2026", 14000, {}, set()), ("14.04.2026", 14100, {}, {"Betrag"}),
+    ("14.04.2026", 14000, {}, set()), ("14.04.2026", 14100, {}, set()),  # #140: EZB-Betrag, 1,00 € Kursdifferenz
     ("30.04.2026", 14000, {"quitte-dollar.pdf": "Fremdwährung ohne Euro-Betrag"}, set())])
 @pytest.mark.parametrize("mit_csv", [False, True])
 def test_ac11_fremdwaehrung_mit_zahlung_bekommt_deren_eurobetrag(zahltag, cent, offen, ursache, mit_csv, tmp_path):
     """AC-11: Wie im Betrieb zählt die Zahlung, die BuHa selbst zuordnet: gebucht sind 140,00, bezahlt 140,00 oder 141,00.
-    Zahlungen mehr als zehn Tage nach dem Beleg ordnet BuHa nicht zu, dann bleibt er offen."""
+    #140: Im Paket steht der EZB-Betrag (140,00); die Kursdifferenz zählt nicht mit. Zahlungen mehr als zehn Tage nach
+    dem Beleg ordnet BuHa nicht zu, dann bleibt er offen."""
     b = Bestand(tmp_path)
     b.reihe("Quitte Cloud", 70113, 6837, 10710, 13090, 14280)
     b.rechnung("quitte-dollar.pdf", 70113, "Quitte Cloud", "QUI-1304", "12.04.2026", 15470, 6837, waehrung="USD",
@@ -808,6 +817,23 @@ def test_ac11_fremdwaehrung_mit_zahlung_bekommt_deren_eurobetrag(zahltag, cent, 
     assert e.offen[PAKET] == offen and ursachen(e, PAKET, "quitte-dollar.pdf") == ursache
     urteil = "offen" if offen else "falsch" if ursache else "richtig"
     assert e.gruppen[PAKET]["Fremdwährung"].faelle == {"quitte-dollar.pdf": urteil}
+
+
+@pytest.mark.parametrize("anders, offen, ursache", [
+    (dict(kurse=None), {"quitte-dollar.pdf": "Fremdwährung ohne Kurs"}, set()),
+    (dict(kurse="Date,USD,\n2026-04-10,1.1000,\n"), {}, {"Betrag"}),  # 140,64 € statt 140,00 €
+    (dict(kursdifferenzkonto=None), {"quitte-dollar.pdf": "Kursdifferenz, aber kein Kursdifferenzkonto eingerichtet"},
+     set())])
+def test_140_fremdwaehrung_zum_ezb_kurs_aus_der_kursdatei(anders, offen, ursache, tmp_path):
+    """#140: Die Messung liest die Kurse nur aus der Kursdatei im Daten-Ordner; ohne Datei offen ohne Kurs, ein anderer
+    Kurs ist eine Betragsabweichung, ohne Kursdifferenzkonto ist ein Beleg mit Differenz offen (wie im Betrieb)."""
+    b = Bestand(tmp_path, **anders)
+    b.reihe("Quitte Cloud", 70113, 6837, 10710, 13090, 14280)
+    b.rechnung("quitte-dollar.pdf", 70113, "Quitte Cloud", "QUI-1304", "12.04.2026", 15470, 6837, waehrung="USD",
+               zeilen=[(14000, 6837, "401")])
+    b.zahle(70113, "Quitte Cloud", "QUI-1304", "14.04.2026", 14100)
+    e = b.ergebnis
+    assert e.offen[PAKET] == offen and ursachen(e, PAKET, "quitte-dollar.pdf") == ursache
 
 
 # ---- #87: Kursdifferenzen sind nie das Gegenstück eines Belegs -----------------------------

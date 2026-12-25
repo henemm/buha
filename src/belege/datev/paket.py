@@ -19,7 +19,7 @@ import csv
 import hashlib
 import io
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -172,10 +172,12 @@ def erzeuge(
     return erzeuge_aus_posten(posten, von, bis, bezeichnung, ausgabe, dk, jetzt)
 
 
-def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv, verrechnung: int = PLATZHALTER_VERRECHNUNG) -> list[Posten]:
+def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv, verrechnung: int = PLATZHALTER_VERRECHNUNG,
+                         kursdifferenz: int | None = None) -> list[Posten]:
     """#23: Posten aus den Zeilen von `buchungen.Speicher.gebuchte`; Belegkreis aus dem Personenkonto, jedes Dokument
     nur lesend aus dem Archiv und gegen seinen SHA-256 geprüft (ListenFehler, wenn es fehlt oder beschädigt ist). #7: Ein
-    privat bezahlter Beleg eines Kreditors bucht gegen `verrechnung` statt gegen den Kreditor."""
+    privat bezahlter Beleg eines Kreditors bucht gegen `verrechnung` statt gegen den Kreditor. #140: Eine Kursdifferenz
+    wird ein eigener Posten auf `kursdifferenz` (ListenFehler, wenn das Konto fehlt)."""
     posten = []
     for z in gebucht:
         pk = z["personenkonto"]
@@ -199,7 +201,23 @@ def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv, verrechnung: int =
                 beleg=beleg, personenkonto=verrechnung if privat else pk, privat=privat,
                 gutschrift=bool(z.get("gutschrift")),
                 notiz=" · ".join(n for n in (_steuer_notiz(teil), ERSATZ_NOTIZ if ersatz else "") if n)))
+        if z.get("kursdifferenz"):
+            posten.append(_kursdifferenz_posten(posten[-1], z, kursdifferenz))
     return posten
+
+
+def _kursdifferenz_posten(beleg: Posten, z: dict, konto: int | None) -> Posten:
+    """#140 (ADR-0021): |Differenz| auf dem Kursdifferenzkonto gegen das Personenkonto, zum selben Beleg. Zahlung höher
+    als der EZB-Betrag: bei einer Rechnung dieselbe Richtung wie der Beleg (Kreditor: Verlust im Soll; Debitor: Gewinn im
+    Haben), sonst und bei einer Gutschrift umgekehrt."""
+    if konto is None:
+        raise ListenFehler("[datev] kursdifferenzkonto fehlt: Das Paket enthält eine Kursdifferenz bei Fremdwährung "
+                           f"(Beleg {beleg.belegnummer}) und braucht dafür das Konto für Kursdifferenzen. Bitte in der "
+                           "config.toml unter [datev] eintragen; es wurde kein Paket erzeugt.")
+    return replace(beleg, betrag=Decimal(abs(z["kursdifferenz"])).scaleb(-2), konto=konto, bu="",
+                   text=f"Kursdifferenz {z['name'] or z['rechnungsnummer'] or ''}".strip()[:60],
+                   gutschrift=bool(z.get("gutschrift")) != (z["kursdifferenz"] < 0),
+                   notiz=ERSATZ_NOTIZ if ERSATZ_NOTIZ in beleg.notiz else "")
 
 
 ERSATZ_NOTIZ = "Belegnummer fehlt auf dem Beleg: Ersatznummer aus dem Belegdatum (TTMMJJJJ)"
@@ -279,8 +297,8 @@ def _richtung(p: Posten, bankkonto: int) -> tuple[str, int, int]:
     Erlös (#23)."""
     if p.personenkonto is None:
         return ("H" if p.art == "ausgabe" else "S"), bankkonto, p.konto
-    if p.belegkreis == belegzip.AUSGANG:
-        return "S", p.personenkonto, p.konto
+    if p.belegkreis == belegzip.AUSGANG:  # Kundengutschriften bleiben offen; umgekehrt nur die Kursdifferenz (#140)
+        return ("H" if p.gutschrift else "S"), p.personenkonto, p.konto
     return ("H" if p.gutschrift else "S"), p.konto, p.personenkonto
 
 

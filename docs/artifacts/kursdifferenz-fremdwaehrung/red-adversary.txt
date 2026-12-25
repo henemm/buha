@@ -1,0 +1,22 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 88 items / 84 deselected / 4 selected
+
+tests/test_kurse.py FF                                                   [ 50%]
+tests/test_datev.py ..                                                   [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: assert -1852 == 1852
+     +  where -1852 = <function euro_betrag at 0x10750aca0>(<belege.kurse.Kurse object at 0x107613230>, Angaben(quelle='keine', art='gutschrift', rechnungsnummer=None, datum='2026-11-16', leistungsdatum=None, aussteller=No...o=Decimal('-20.00'), waehrung='USD', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]))
+     +    where <function euro_betrag at 0x10750aca0> = kurse.euro_betrag
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_kurse.py:155: AssertionError: assert -1852 == 1852
+E   http.client.IncompleteRead: IncompleteRead(8 bytes read)
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_kurse.py:78: http.client.IncompleteRead: IncompleteRead(8 bytes read)
+=========================== short test summary info ============================
+FAILED tests/test_kurse.py::test_140_f001_negatives_brutto_zaehlt_als_betrag
+FAILED tests/test_kurse.py::test_140_f002_abgebrochene_antwort_bricht_nichts_ab
+================== 2 failed, 2 passed, 84 deselected in 0.25s ==================

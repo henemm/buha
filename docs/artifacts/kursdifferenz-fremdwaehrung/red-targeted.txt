@@ -1,0 +1,132 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 260 items / 1 error
+
+tests/test_buchungen.py ......................FFFF...................... [ 18%]
+..............F........................................FFFFFFFFF         [ 43%]
+tests/test_uebergaben.py ............................................... [ 61%]
+.....EEE...............EEEEEEEF                                          [ 73%]
+tests/test_datev.py .................................................... [ 93%]
+.........FFFFFFFFF                                                       [100%]
+
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_kurse.py _____________________
+ImportError while importing test module '/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_kurse.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_kurse.py:14: in <module>
+    from belege import kurse
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+___ ERROR at setup of test_145_ac3_paket_mit_euro_betrag_und_schluessel_511 ____
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+_ ERROR at setup of test_145_ac4_ohne_zahlung_nicht_im_paket_und_offen_mit_grund _
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+___ ERROR at setup of test_145_ac5_teile_im_paket_anteilig_summe_euro_betrag ___
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+_ ERROR at setup of test_140_ac3_bestand_liefert_ezb_betrag_und_kursdifferenz __
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+_ ERROR at setup of test_140_ac6_paket_mit_belegposten_und_kursdifferenzposten _
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+___ ERROR at setup of test_140_ac6_differenz_null_kein_zusatzposten_im_paket ___
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+_ ERROR at setup of test_140_ac7_differenz_ohne_kursdifferenzkonto_kein_paket __
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+______ ERROR at setup of test_140_ac5_ohne_kurs_offen_und_nicht_im_paket _______
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+_ ERROR at setup of test_140_ac9_netzfehler_beleg_offen_ohne_kurs_uebergabe_laeuft _
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+_ ERROR at setup of test_140_ac8_nur_euro_belege_kein_kursabruf_paket_unveraendert _
+E   ImportError: cannot import name 'kurse' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/src/belege/__init__.py)
+=================================== FAILURES ===================================
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:818: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:1123: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_buchungen.py:486: TypeError: Speicher.gebuchte() takes from 4 to 5 positional arguments but 6 were given
+E   AttributeError: 'DatevKonfig' object has no attribute 'kursdifferenzkonto'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_uebergaben.py:1254: AttributeError: 'DatevKonfig' object has no attribute 'kursdifferenzkonto'
+E   TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:703: TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+E   TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:719: TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+E   TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:719: TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+E   TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:719: TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+E   TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:719: TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+E   TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:733: TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+E   TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:740: TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+E   Failed: DID NOT RAISE ListenFehler
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:747: Failed: DID NOT RAISE ListenFehler
+E   TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+/Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz/tests/test_datev.py:760: TypeError: posten_aus_buchungen() got an unexpected keyword argument 'kursdifferenz'
+=========================== short test summary info ============================
+FAILED tests/test_buchungen.py::test_145_ac3_gebuchte_mit_euro_betrag_und_schluessel_511
+FAILED tests/test_buchungen.py::test_145_ac4_ohne_euro_betrag_offen_mit_eigenem_grund
+FAILED tests/test_buchungen.py::test_145_ac5_teile_anteilig_in_ganzen_cent_summe_gleich_euro_betrag
+FAILED tests/test_buchungen.py::test_145_ac6_ohne_euro_angabe_wie_vorher - Ty...
+FAILED tests/test_buchungen.py::test_3_f001_euro_umrechnung_entfernt_steuer_der_teile
+FAILED tests/test_buchungen.py::test_8_ac7_fremdwaehrung_gegenkonto_bleibt_summe_ist_euro_betrag
+FAILED tests/test_buchungen.py::test_140_ac3_gebucht_mit_ezb_betrag_und_kursdifferenz
+FAILED tests/test_buchungen.py::test_140_ac3_kursdifferenz_mit_vorzeichen[1852-0]
+FAILED tests/test_buchungen.py::test_140_ac3_kursdifferenz_mit_vorzeichen[1850--2]
+FAILED tests/test_buchungen.py::test_140_ac3_kursdifferenz_mit_vorzeichen[1900-48]
+FAILED tests/test_buchungen.py::test_140_ac4_teile_anteilig_summe_genau_ezb_betrag
+FAILED tests/test_buchungen.py::test_140_ac5_ohne_kurs_offen_mit_eigenem_grund
+FAILED tests/test_buchungen.py::test_140_ac5_ohne_zahlung_offen_ohne_euro_betrag
+FAILED tests/test_buchungen.py::test_140_ac8_eur_beleg_betrag_vom_beleg_ohne_kursdifferenz
+FAILED tests/test_uebergaben.py::test_140_kursdifferenzkonto_aus_der_config
+FAILED tests/test_datev.py::test_140_ac6_kursdifferenz_ist_eigener_posten_zum_selben_beleg
+FAILED tests/test_datev.py::test_140_ac6_soll_haben_der_kursdifferenz[3-False-S]
+FAILED tests/test_datev.py::test_140_ac6_soll_haben_der_kursdifferenz[-3-False-H]
+FAILED tests/test_datev.py::test_140_ac6_soll_haben_der_kursdifferenz[3-True-H]
+FAILED tests/test_datev.py::test_140_ac6_soll_haben_der_kursdifferenz[-3-True-S]
+FAILED tests/test_datev.py::test_140_ac6_kursdifferenz_einmal_je_beleg_auch_mit_teilen
+FAILED tests/test_datev.py::test_140_ac6_differenz_null_kein_zusatzposten - T...
+FAILED tests/test_datev.py::test_140_ac7_differenz_ohne_kursdifferenzkonto_bricht_ab
+FAILED tests/test_datev.py::test_140_ac7_ac8_ohne_differenz_kein_konto_noetig_alles_wie_bisher
+ERROR tests/test_kurse.py
+ERROR tests/test_uebergaben.py::test_145_ac3_paket_mit_euro_betrag_und_schluessel_511
+ERROR tests/test_uebergaben.py::test_145_ac4_ohne_zahlung_nicht_im_paket_und_offen_mit_grund
+ERROR tests/test_uebergaben.py::test_145_ac5_teile_im_paket_anteilig_summe_euro_betrag
+ERROR tests/test_uebergaben.py::test_140_ac3_bestand_liefert_ezb_betrag_und_kursdifferenz
+ERROR tests/test_uebergaben.py::test_140_ac6_paket_mit_belegposten_und_kursdifferenzposten
+ERROR tests/test_uebergaben.py::test_140_ac6_differenz_null_kein_zusatzposten_im_paket
+ERROR tests/test_uebergaben.py::test_140_ac7_differenz_ohne_kursdifferenzkonto_kein_paket
+ERROR tests/test_uebergaben.py::test_140_ac5_ohne_kurs_offen_und_nicht_im_paket
+ERROR tests/test_uebergaben.py::test_140_ac9_netzfehler_beleg_offen_ohne_kurs_uebergabe_laeuft
+ERROR tests/test_uebergaben.py::test_140_ac8_nur_euro_belege_kein_kursabruf_paket_unveraendert
+================== 24 failed, 226 passed, 11 errors in 2.65s ===================

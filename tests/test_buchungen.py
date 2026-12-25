@@ -475,12 +475,15 @@ def test_98_f003_nachruesten_bei_gleichzeitigem_start_ohne_fehler(tmp_path):
 
 # ==== #145: Sonderfall Fremdwährung (Spec docs/specs/fast/sonderfall-fremdwaehrung.md), alle Daten erfunden ==========
 
-def _gebuchte_euro(tmp_path, vorschlaege, euro):
+def _gebuchte_euro(tmp_path, vorschlaege, euro, gezahlt=None, arten=None):
+    """`euro`: EZB-Betrag in Cent je Fremdwährungsbeleg (#140); `gezahlt`: Summe der zugeordneten Zahlung, ohne Angabe
+    gleich `euro` (keine Kursdifferenz)."""
     from conftest import buchungsdaten
 
     s = buchungsdaten(tmp_path / "buchungen.sqlite", vorschlaege, (), NAMEN)
-    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {v["sha256"]: "rechnung" for v in vorschlaege},
-                                euro)
+    gezahlt = {k: v for k, v in (euro or {}).items() if v is not None} if gezahlt is None else gezahlt
+    arten = arten or {v["sha256"]: "rechnung" for v in vorschlaege}
+    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), arten, euro, gezahlt)
     return {z["sha256"]: z for z in gebucht}, {z["sha256"]: z for z in offen}
 
 
@@ -494,8 +497,8 @@ def test_145_ac3_gebuchte_mit_euro_betrag_und_schluessel_511(tmp_path):
 
 
 def test_145_ac4_ohne_euro_betrag_offen_mit_eigenem_grund(tmp_path):
-    """AC-4: USD-Beleg ohne zugeordnete Zahlung: offen mit Grund „Fremdwährung ohne Euro-Betrag“."""
-    gebucht, offen = _gebuchte_euro(tmp_path, [_v(1, schluessel="511", betrag=2000)], {_sha(1): None})
+    """AC-4: USD-Beleg ohne zugeordnete Zahlung: offen mit Grund „Fremdwährung ohne Euro-Betrag“ (#140: mit Kurs)."""
+    gebucht, offen = _gebuchte_euro(tmp_path, [_v(1, schluessel="511", betrag=2000)], {_sha(1): 1852}, {})
     assert not gebucht
     assert offen[_sha(1)]["grund"] == "Fremdwährung ohne Euro-Betrag"
 
@@ -812,7 +815,8 @@ def test_3_f001_euro_umrechnung_entfernt_steuer_der_teile(tmp_path):
     s = _mehrere_3(tmp_path)
     teile = _ungueltig(steuer=141)
     s.entscheide(_sha(1), 70001, 6805, None, ZEIT_3, teile=teile)
-    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung"}, {_sha(1): 3500})
+    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung"}, {_sha(1): 3500},
+                                {_sha(1): 3500})
     z = {g["sha256"]: g for g in gebucht}[_sha(1)]
     assert not offen and sum(t["betrag"] for t in z["teile"]) == 3500 and z["betrag"] == 3500
     assert all("steuer" not in t for t in z["teile"])
@@ -1116,9 +1120,67 @@ def test_8_ac7_fremdwaehrung_gegenkonto_bleibt_summe_ist_euro_betrag(tmp_path):
     s = _einzelsatz_8(tmp_path, schluessel="511", betrag=2000)
     s.entscheide(_sha(1), 70001, 6805, "511", ZEIT_8,
                  teile=[{"gegenkonto": 6815, "betrag": 1500}, {"gegenkonto": 6805, "betrag": 500}])
-    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung"}, {_sha(1): 1855})
+    gebucht, offen = s.gebuchte(date(2026, 10, 1), date(2026, 12, 31), {_sha(1): "rechnung"}, {_sha(1): 1855},
+                                {_sha(1): 1855})
     z = {g["sha256"]: g for g in gebucht}[_sha(1)]
     assert not offen and z["betrag"] == 1855
     assert [(t["schluessel"], t["betrag"], t["gegenkonto"]) for t in z["teile"]] == [("511", 1391, 6815),
                                                                                     ("511", 464, 6805)]
     assert sum(t["betrag"] for t in z["teile"]) == 1855
+
+
+# ==== #140: Fremdwährung zum EZB-Kurs, Kursdifferenz (Spec docs/specs/fast/kursdifferenz-fremdwaehrung.md) ===========
+# Alle Daten erfunden: Beleg USD 20,00 (Schlüssel 511), EZB-Betrag 18,52 € (Kurs 1,0800), Zahlung 18,55 €.
+
+def test_140_ac3_gebucht_mit_ezb_betrag_und_kursdifferenz(tmp_path):
+    """AC-3: Paketbetrag ist der EZB-Betrag 18,52 €, nicht die Zahlung; kursdifferenz = Zahlung − EZB-Betrag in Cent."""
+    vorschlaege = [_v(1, schluessel="511", betrag=2000, stufe="wahrscheinlich")]
+    gebucht, offen = _gebuchte_euro(tmp_path, vorschlaege, {_sha(1): 1852}, {_sha(1): 1855})
+    assert not offen
+    z = gebucht[_sha(1)]
+    assert (z["betrag"], z["schluessel"], z["kursdifferenz"]) == (1852, "511", 3)
+
+
+@pytest.mark.parametrize("zahlung, differenz", [(1852, 0), (1850, -2), (1900, 48)])
+def test_140_ac3_kursdifferenz_mit_vorzeichen(tmp_path, zahlung, differenz):
+    """AC-3: Zahlung genau 18,52 €: Differenz 0; niedriger: negativ; höher: positiv."""
+    gebucht, _ = _gebuchte_euro(tmp_path, [_v(1, schluessel="511", betrag=2000)], {_sha(1): 1852}, {_sha(1): zahlung})
+    assert (gebucht[_sha(1)]["betrag"], gebucht[_sha(1)]["kursdifferenz"]) == (1852, differenz)
+
+
+def test_140_ac4_teile_anteilig_summe_genau_ezb_betrag(tmp_path):
+    """AC-4: Teile 15.00 und 5.00 USD, EZB-Betrag 18,52 €: anteilig 13,89 € und 4,63 € (Rest auf den letzten Teil)."""
+    gebucht, _ = _gebuchte_euro(tmp_path, [
+        _v(1, schluessel="mehrere", saetze=["0", "19"], teile=[["511", 1500], ["401", 500]], betrag=2000),
+        _v(2, schluessel="mehrere", saetze=["0", "7", "19"], teile=[["511", 1000], ["402", 1000], ["401", 1000]],
+           betrag=3000)], {_sha(1): 1852, _sha(2): 2777}, {_sha(1): 1855, _sha(2): 2777})
+    assert gebucht[_sha(1)]["teile"] == [{"schluessel": "511", "betrag": 1389}, {"schluessel": "401", "betrag": 463}]
+    assert gebucht[_sha(1)]["betrag"] == 1852 and gebucht[_sha(1)]["kursdifferenz"] == 3
+    assert [t["betrag"] for t in gebucht[_sha(2)]["teile"]] == [926, 926, 925]
+    assert sum(t["betrag"] for t in gebucht[_sha(2)]["teile"]) == 2777
+
+
+def test_140_ac5_ohne_kurs_offen_mit_eigenem_grund(tmp_path):
+    """AC-5: Fremdwährungsbeleg mit Zahlung, aber ohne Kurs: offen mit „Fremdwährung ohne Kurs“."""
+    gebucht, offen = _gebuchte_euro(tmp_path, [_v(1, schluessel="511", betrag=2000), _v(2)], {_sha(1): None},
+                                    {_sha(1): 1855})
+    assert list(gebucht) == [_sha(2)]
+    assert offen[_sha(1)]["grund"] == "Fremdwährung ohne Kurs"
+
+
+def test_140_ac5_ohne_zahlung_offen_ohne_euro_betrag(tmp_path):
+    """AC-5: Fremdwährungsbeleg mit Kurs, aber ohne zugeordnete Zahlung: offen mit „Fremdwährung ohne Euro-Betrag“."""
+    gebucht, offen = _gebuchte_euro(tmp_path, [_v(1, schluessel="511", betrag=2000)], {_sha(1): 1852}, {_sha(2): 11900})
+    assert not gebucht
+    assert offen[_sha(1)]["grund"] == "Fremdwährung ohne Euro-Betrag"
+
+
+def test_140_ac8_eur_beleg_betrag_vom_beleg_ohne_kursdifferenz(tmp_path):
+    """AC-8: EUR-Belege und Belege ohne Währung (nicht in `euro`): Betrag vom Beleg, keine Kursdifferenz, auch wenn
+    ihnen eine Zahlung mit anderem Betrag zugeordnet ist."""
+    vorschlaege = [_v(1), _v(2, schluessel="mehrere", saetze=["7", "19"], teile=TEILE, betrag=34500)]
+    gebucht, offen = _gebuchte_euro(tmp_path, vorschlaege, {}, {_sha(1): 11000, _sha(2): 34000})
+    assert not offen
+    assert gebucht[_sha(1)]["betrag"] == 11900 and gebucht[_sha(1)].get("kursdifferenz", 0) == 0
+    assert gebucht[_sha(2)]["teile"] == [{"schluessel": "402", "betrag": 10700}, {"schluessel": "401", "betrag": 23800}]
+    assert gebucht[_sha(2)].get("kursdifferenz", 0) == 0

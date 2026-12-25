@@ -60,6 +60,7 @@ def lies_angaben(pfad: Path) -> dict:
 
 
 FREMD_OHNE_EURO = "Fremdwährung ohne Euro-Betrag"  # #145
+FREMD_OHNE_KURS = "Fremdwährung ohne Kurs"  # #140
 
 
 def _in_euro(w: dict, euro: int) -> None:
@@ -75,7 +76,17 @@ def _in_euro(w: dict, euro: int) -> None:
     w["betrag"] = euro
 
 
-def _offen_grund(z, w: dict, art: str | None) -> str | None:
+def _in_fremd(w: dict, euro: int | None, gezahlt: int | None) -> str | None:
+    """#140: Paketbetrag = EZB-Betrag, kursdifferenz = Zahlung − EZB-Betrag in Cent; sonst der Grund, warum offen."""
+    if euro is None or gezahlt is None:
+        w["betrag"] = None
+        return FREMD_OHNE_KURS if euro is None else FREMD_OHNE_EURO
+    _in_euro(w, euro)
+    w["kursdifferenz"] = gezahlt - euro
+    return None
+
+
+def _offen_grund(z, w: dict, art: str | None, fremd: str | None = None) -> str | None:
     """#23: Warum ein Vorschlag nicht ins Quartalspaket gehört; None, wenn er als gebucht gilt."""
     if z["datum"] is None:
         return "ohne Datum"
@@ -84,7 +95,7 @@ def _offen_grund(z, w: dict, art: str | None) -> str | None:
     if z["e_sha"] is None and z["stufe"] not in ("sicher", "wahrscheinlich"):
         return "unsicher"
     if w["betrag"] is None and z["betrag"] is not None:
-        return FREMD_OHNE_EURO
+        return fremd or FREMD_OHNE_EURO
     if w["betrag"] is None or w["betrag"] <= 0:
         return "ohne Betrag"
     if w["personenkonto"] is None or w["gegenkonto"] is None:
@@ -292,11 +303,13 @@ class Speicher:
                  "dateiname": z["dateiname"], "privat": privat.get(z["sha256"], 0), **mehrere(z)} for z in zeilen]
 
     def gebuchte(self, von: date, bis: date, arten: dict[str, str | None],
-                 euro: dict[str, int | None] | None = None) -> tuple[list[dict], list[dict]]:
+                 euro: dict[str, int | None] | None = None,
+                 gezahlt: dict[str, int | None] | None = None) -> tuple[list[dict], list[dict]]:
         """#23: (gebucht, offen) nach Belegdatum im Zeitraum, nur lesend; offen mit Grund, ohne Datum immer offen.
         Gebucht: mit Entscheidung (deren Werte) oder sicher/wahrscheinlich; `arten`: Art des Belegs je SHA-256.
-        `euro` (#145): für jeden Beleg in fremder Währung der Euro-Betrag in Cent oder None (dann offen)."""
-        euro = euro or {}
+        `euro` (#140): für jeden Beleg in fremder Währung der EZB-Betrag in Cent oder None (offen, ohne Kurs); `gezahlt`:
+        Summe der zugeordneten Zahlung in Cent, fehlt sie: offen (ohne Euro-Betrag)."""
+        euro, gezahlt = euro or {}, gezahlt or {}
         db = sqlite3.connect(f"{self.pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
         db.row_factory = sqlite3.Row
         try:
@@ -326,14 +339,10 @@ class Speicher:
                     w["teile"] = [{"schluessel": k, "betrag": b, "steuer": s} for k, b, s in von_hand]
             elif teile:
                 w["schluessel"], w["teile"] = z["schluessel"], [{"schluessel": k, "betrag": b} for k, b in teile]
-            if z["sha256"] in euro:
-                if euro[z["sha256"]] is None:
-                    w["betrag"] = None
-                else:
-                    _in_euro(w, euro[z["sha256"]])
+            fremd = _in_fremd(w, euro[z["sha256"]], gezahlt.get(z["sha256"])) if z["sha256"] in euro else None
             w["gutschrift"] = arten.get(z["sha256"]) == "gutschrift"
             w["privat"] = int(privat.get(z["sha256"], 0) and w["personenkonto"] in KREDITOREN)  # #7: nur Eingangsbelege
-            grund = _offen_grund(z, w, arten.get(z["sha256"]))
+            grund = _offen_grund(z, w, arten.get(z["sha256"]), fremd)
             if grund:
                 offen.append({**w, "grund": grund})
             else:

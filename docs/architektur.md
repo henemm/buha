@@ -342,7 +342,7 @@ Messung: `werkzeuge/kontierung_messen.py KONTOBLATT.csv BELEGE.zip` (je Stufe di
 
 `belege datev-uebergabe --quartal 2026-4` (seit #108 ohne `--ausgabe`: echte Übergabe, siehe unten; mit `-o/--ausgabe ORDNER`: Probe) (`src/belege/cli.py`, `src/belege/datev/quartal.py`,
 `src/belege/datev/paket.py`) baut das Paket fürs Steuerbüro aus `daten/buchungen.sqlite` statt aus einer Hand-Liste.
-Spezifikation: [docs/specs/datev/quartalspaket.md](specs/datev/quartalspaket.md); Entscheidung: ADR-0013.
+Spezifikation: [docs/specs/datev/quartalspaket.md](specs/datev/quartalspaket.md); Entscheidung: ADR-0013. Fremdwährungsbelege rechnet das Paket zum EZB-Referenzkurs des Belegtags (`src/belege/kurse.py`) in Euro und bucht die Differenz zur Zahlung auf `[datev] kursdifferenzkonto`: ADR-0021 (#140).
 
 1. Die Auswahl liefert `Speicher.gebuchte(von, bis, arten)` (`buchungen.py`): Rechnungen mit Belegdatum im Quartal,
    die geprüft oder als sicher vorgeschlagen sind. Das Quartal muss die Form `JJJJ-Q` haben (ASCII-Ziffern, Q 1 bis 4).

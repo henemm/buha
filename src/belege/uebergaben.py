@@ -19,7 +19,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import archiv as archiv_mod
-from . import buchungen, zuordnung
+from . import buchungen, kurse, zuordnung
 from .datev import paket
 from .datev import quartal as quartal_mod
 from .zuordnung import PROGRAMM, WARTEN
@@ -62,9 +62,9 @@ def bestand(k, von, bis) -> tuple[list[dict], list[dict], list[dict]]:
     daten = k.zustand_pfad.parent
     angaben = buchungen.lies_angaben(daten / "bewegungen.sqlite")
     arten = {s: a.art for s, a in angaben.items()}
-    gezahlt = zuordnung.lies_euro(daten / "bewegungen.sqlite")  # #145: Euro-Betrag der Belege in fremder Währung
-    euro = {s: gezahlt.get(s) for s, a in angaben.items() if (a.waehrung or "EUR") != "EUR"}
-    gebucht, offen = buchungen.Speicher.lesend(daten / "buchungen.sqlite").gebuchte(von, bis, arten, euro)
+    gezahlt = zuordnung.lies_euro(daten / "bewegungen.sqlite")  # #145: Summe der zugeordneten Zahlung
+    euro = kurse.euro_je_beleg(daten / kurse.DATEI, angaben)  # #140: EZB-Betrag der Belege in fremder Währung
+    gebucht, offen = buchungen.Speicher.lesend(daten / "buchungen.sqlite").gebuchte(von, bis, arten, euro, gezahlt)
     return gebucht, offen, zuordnung.lies_ohne_beleg(daten / "bewegungen.sqlite", von, bis)
 
 
@@ -177,7 +177,8 @@ def uebergib(k, quartal: str, jetzt: datetime, probe: Path | None = None) -> Ueb
         begleit = paket.Begleit(lauf=lauf, frueher=frueher, offen=len(offen), probe=bool(probe),
                                 geaendert=_geaendert(db, name, gebucht, offen))
         posten = paket.posten_aus_buchungen(neu_b, archiv_mod.oeffne(k),
-                                           k.datev.verrechnungskonto or paket.PLATZHALTER_VERRECHNUNG)
+                                           k.datev.verrechnungskonto or paket.PLATZHALTER_VERRECHNUNG,
+                                           kursdifferenz=k.datev.kursdifferenzkonto)
         if not probe:
             ordner.parent.mkdir(mode=0o700, exist_ok=True)
         ordner.mkdir(mode=0o700, parents=True)  # FileExistsError, wenn ihn inzwischen jemand anders angelegt hat
