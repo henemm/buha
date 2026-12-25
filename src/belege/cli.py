@@ -109,7 +109,7 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     angaben = {**zwischen, **neu}
     belege = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in eintraege)]
     vergeben = {x for p in alte for x in p}
-    paare = zuordnung.ordne_zu(transaktionen, belege, vergeben)
+    paare = zuordnung.ordne_zu(transaktionen, belege, vergeben, speicher.bestaetigte())
     vergeben |= {x for p in paare for x in p[:2]}
     sammel = zuordnung.ordne_sammel_zu(transaktionen, belege, vergeben)  # #140
     vergeben |= {x for p in sammel for x in p[:2]}

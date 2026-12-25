@@ -63,7 +63,7 @@ def lies_offene_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
     return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z} for f, d, b, g, z in zeilen]
 
 
-def _regel(t: dict, a: Angaben) -> str | None:
+def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None) -> str | None:
     """'nummer', 'name' oder None, wenn der Beleg kein Kandidat der Zahlung ist. EUR: Betrag exakt;
     Währung in KURS (#145): Euro-Betrag der Zahlung im Kursband, Zahltag höchstens NACH_FREMD Tage nach dem Beleg."""
     kurs = KURS.get(a.waehrung)
@@ -80,7 +80,17 @@ def _regel(t: dict, a: Angaben) -> str | None:
     if not -VOR <= tage <= (NACH if kurs is None else NACH_FREMD):
         return None
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
-    return "name" if a.aussteller and any(w in a.aussteller.lower() for w in woerter) else None
+    gelernt = (gelernt or {}).get(normiert(t.get("gegenpartei") or ""), ())  # #72: Aussteller zum Banknamen aus bestätigten Paaren
+    return "name" if a.aussteller and (any(w in a.aussteller.lower() for w in woerter) or a.aussteller.lower() in gelernt) else None
+
+
+def lerne_namen(transaktionen: list[dict], belege: list[tuple[str, Angaben]], paare) -> dict[str, set[str]]:
+    gelernt: dict[str, set[str]] = {}
+    bank, beleg = {t["finom_id"]: t for t in transaktionen}, dict(belege)
+    for fid, sha in paare:
+        if (t := bank.get(fid)) and (a := beleg.get(sha)) and a.aussteller and normiert(t.get("gegenpartei") or ""):
+            gelernt.setdefault(normiert(t["gegenpartei"]), set()).add(a.aussteller.lower())
+    return gelernt
 
 
 def _nennt_nummer(t: dict, nummer: str) -> bool:
@@ -88,13 +98,19 @@ def _nennt_nummer(t: dict, nummer: str) -> bool:
     return len(nummer) >= MIN_NUMMER and any(nummer in normiert(t.get(f) or "") for f in ("zweck", "gegenpartei"))
 
 
-def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str]) -> list[tuple]:
-    """Neue Paare (finom_id, sha256, betrag in Cent, regel): nur wenn Zahlung und Beleg je genau einen Kandidaten haben."""
+def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str], bestaetigt=()) -> list[tuple]:
+    """Neue Paare (finom_id, sha256, betrag in Cent, regel): nur wenn Zahlung und Beleg je genau einen Kandidaten haben.
+    #72: Banknamen lernt sie aus `bestaetigt` und den Nummern-Paaren dieses Laufs."""
+    erste = _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, bestaetigt))
+    return _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, [*bestaetigt, *(p[:2] for p in erste if p[3] == "nummer")]))
+
+
+def _paare(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str], gelernt: dict) -> list[tuple]:
     offen = [t for t in zahlungen(transaktionen) if t["finom_id"] not in vergeben and t.get("datum") and t["betrag"]]
     frei = [(s, a) for s, a in belege if s not in vergeben and a.brutto and a.waehrung in ("EUR", *KURS)
             and (a.datum or a.leistungsdatum)]
     kandidaten = [(t, s, r, _tag(t["datum"]), _tag(a.datum or a.leistungsdatum))
-                  for t in offen for s, a in frei if (r := _regel(t, a))]
+                  for t in offen for s, a in frei if (r := _regel(t, a, gelernt))]
     je_zahlung: dict[str, list] = {}
     je_beleg: dict[str, list] = {}
     for k in kandidaten:
@@ -309,6 +325,14 @@ class Speicher:
         finally:
             db.close()
         return transaktionen, paare, zwischen
+
+    def bestaetigte(self) -> list[tuple[str, str]]:
+        db = self._verbinde()
+        try:
+            return [(z[0], z[1]) for z in db.execute(
+                "SELECT finom_id, sha256 FROM zuordnung WHERE regel IN ('nummer', 'nachgereicht')")]
+        finally:
+            db.close()
 
     def speichere(self, angaben: dict[str, Angaben], paare: list[tuple], jetzt: str) -> None:
         """Zwischenstand und neue Paare in einer Transaktion; Paare nur einfügen, nie ändern."""

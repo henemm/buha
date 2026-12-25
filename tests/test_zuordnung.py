@@ -796,3 +796,31 @@ def test_71_nummer_im_feld_der_gegenpartei_zaehlt_wie_im_zweck():
     z = t("T1", gegen="INV-1001-A", zweck="")
     assert ordne_zu([z], [b("B1", aussteller="Andere Firma AG", nummer="INV-1001-A")], set()) == [("T1", "B1", 11900, "nummer")]
     assert ordne_zu([z], [b("B1", aussteller="Andere Firma AG", nummer="INV-2002-B")], set()) == []
+
+
+def test_72_bankname_aus_bestaetigtem_paar_gelernt():
+    """Bank nennt „BSP Handel GmbH“, der Beleg stammt von „BSP Logistik AG“: erst die Rechnungsnummer im Zweck bestätigt
+    das Paar, danach trifft derselbe Bankname den Aussteller auch ohne Nummer."""
+    gegen = "BSP Handel GmbH"
+    marz = t("T1", gegen=gegen, zweck="Rechnung ERF20260101", datum="2026-03-10T09:00:00+00:00")
+    apr = t("T2", betrag=-5000, gegen=gegen, datum="2026-04-10T09:00:00+00:00")
+    belege = [b("B1", datum="2026-03-03", aussteller="BSP Logistik AG", nummer="ERF-2026-0101"),
+              b("B2", brutto="50.00", aussteller="BSP Logistik AG")]
+    assert ordne_zu([apr], belege, set()) == []  # ohne bestätigtes Paar bleibt es offen
+    assert ordne_zu([marz, apr], belege, set()) == [("T1", "B1", 11900, "nummer"), ("T2", "B2", 5000, "name")]
+    # gelernt aus einem früheren Lauf (Paar schon vergeben): der Bankname gilt weiter
+    assert ordne_zu([marz, apr], belege, {"T1", "B1"}, bestaetigt=[("T1", "B1")]) == [("T2", "B2", 5000, "name")]
+
+
+def test_72_gelernter_name_gilt_nur_fuer_denselben_bankname():
+    marz = t("T1", gegen="BSP Handel GmbH", zweck="ERF20260101", datum="2026-03-10T09:00:00+00:00")
+    andere = t("T2", betrag=-5000, gegen="Anderer Name", datum="2026-04-10T09:00:00+00:00")
+    belege = [b("B1", datum="2026-03-03", aussteller="BSP Logistik AG", nummer="ERF-2026-0101"),
+              b("B2", brutto="50.00", aussteller="BSP Logistik AG")]
+    assert ordne_zu([marz, andere], belege, set()) == [("T1", "B1", 11900, "nummer")]
+
+
+def test_72_speicher_liefert_nur_nummer_und_nachgereicht(tmp_path):
+    sp = zuordnung.Speicher(tmp_path / "z.sqlite")
+    sp.speichere({}, [("T1", "B1", 100, "nummer"), ("T2", "B2", 100, "name"), ("T3", "B3", 100, "nachgereicht")], "2026-04-01")
+    assert sorted(sp.bestaetigte()) == [("T1", "B1"), ("T3", "B3")]
