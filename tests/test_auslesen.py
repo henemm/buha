@@ -477,3 +477,21 @@ def test_52_summe_mit_steuerhinweis_zaehlt(summenzeile):
 
 def test_52_spaltenkopf_mit_ust_bleibt_summe():
     assert _text69(["Netto USt Gesamt", "100,00 19,00 119,00"]).brutto == Decimal("119.00")
+
+
+# --- #53: weitere deutsche Wörter für den Rechnungsbetrag (alle Texte erfunden) ---
+@pytest.mark.parametrize("summenzeile", ["Gesamtpreis (inkl. MwSt.) EUR 47,60", "Gesamtpreis brutto 47,60 €",
+                                         "Insgesamt 47,60 €", "Zu zahlender Betrag: 47,60 €",
+                                         "Auszahlungsbetrag 47,60 EUR", "Zahlbetrag 47,60 €"])
+def test_53_weitere_summenwoerter(summenzeile):
+    assert _text69(["Ware 40,00", summenzeile]).brutto == Decimal("47.60")
+
+
+@pytest.mark.parametrize("zeile", ["Einzelpreis 47,60 €", "Gesamtpreis netto 47,60 €", "Gesamtpreis (netto) 47,60 €",
+                                   "Insgesamt netto 47,60 €"])
+def test_53_einzelpreis_und_netto_sind_kein_rechnungsbetrag(zeile):
+    assert _text69(["Ware 40,00", zeile]).brutto is None
+
+
+def test_53_spaltenkopf_gesamtpreis_nimmt_keinen_positionsbetrag():
+    assert _text69(["Menge Einzelpreis Gesamtpreis", "2 Ware 20,00 40,00"]).brutto is None
