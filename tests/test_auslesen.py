@@ -313,6 +313,15 @@ def test_69_ac8_steuersatz_in_tabellenzeile():
     assert a.steuersaetze == [Decimal("19")]
 
 
+def test_61_satz_ohne_prozentzeichen_in_der_tabelle():
+    a = _text69(["Beschreibung Menge Steuern (%) Betrag", "Beratung 1 19 119,00", "Summe 119,00"])
+    assert a.steuersaetze == [Decimal("19")]
+    a = _text69(["Menge Steuern (%) Betrag", "19 7 107,00", "Summe 107,00"])
+    assert a.steuersaetze == [Decimal("7")]  # die Menge 19 zählt nicht
+    a = _text69(["Menge Steuern (%) Betrag", "1 16 116,00", "Summe 116,00"])
+    assert a.steuersaetze == []  # unbekannter Satz ohne Gegenrechnung
+
+
 def test_69_ac8_rabatt_zeile_zaehlt_nicht():
     a = _text69(["Beratung 100,00", "Aktion: 19 % Rabatt auf Folgeauftrag", "Summe 100,00"])
     assert a.steuersaetze == []

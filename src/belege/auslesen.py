@@ -416,8 +416,38 @@ def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
                     wert = Decimal(m[1].replace(",", ".")).normalize()
                     if wert not in a.steuersaetze:
                         a.steuersaetze.append(wert)
+    if not a.steuersaetze:
+        a.steuersaetze = _satz_aus_spalte(a, zeilen)
     a.teile = _teile_aus_text(a, zeilen)
     return i_brutto
+
+
+def _satz_aus_spalte(a: Angaben, zeilen: list[str]) -> list[Decimal]:
+    """#61: Steht „%“ nur im Spaltenkopf („Steuern (%)“) und die Zeile darunter nur die Zahl, gilt die Zahl dieser Spalte
+    als Satz, wenn die Zeile genau so viele Werte hat wie der Kopf Spalten (eine Menge daneben zählt nicht) und der Satz
+    zu den Beträgen passt: Netto und Steuer, sonst Steuer und Brutto. Fehlen beide, nur 19, 7 oder 0."""
+    for z, unten in zip(zeilen, zeilen[1:]):
+        spalten: list[str] = []
+        for t in z.split():
+            if re.fullmatch(r"\(?%\)?", t) and spalten:
+                spalten[-1] += " " + t
+            else:
+                spalten.append(t)
+        nr = [j for j, s in enumerate(spalten) if STEUER.search(s) and "%" in s]
+        werte = unten.split()
+        if len(nr) != 1 or len(werte) != len(spalten) or not re.fullmatch(r"\d{1,2}(?:[.,]\d{1,2})?", werte[nr[0]]):
+            continue
+        satz = Decimal(werte[nr[0]].replace(",", ".")).normalize()
+        steuer = a.steuer if a.steuer is not None and (a.brutto is None or a.steuer < a.brutto) else None  # Kopf-Treffer
+        if a.netto is not None and steuer is not None:
+            passt = _cent(a.netto * satz / 100) == steuer
+        elif steuer is not None and a.brutto is not None:
+            passt = _cent(a.brutto * satz / (100 + satz)) == steuer
+        else:
+            passt = satz in (0, 7, 19)
+        if passt:
+            return [satz]
+    return []
 
 
 def _cent(wert: Decimal) -> Decimal:
