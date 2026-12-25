@@ -569,6 +569,42 @@ def test_ac6_zahlung_hoeher_als_die_genannte_rechnung_hat_keine_wahrheit(tmp_pat
     assert b.ergebnis.schritte["Zuordnen"].urteil == "nicht belegbar"
 
 
+def _zuordnen_offen(e) -> dict[str, str]:
+    return e.offen["Zuordnen"]
+
+
+def test_88_zahlung_hoeher_als_genannte_rechnung_steht_im_bericht(tmp_path):
+    """#88 (1): Ohne Wahrheit, aber nicht still verworfen: die Zahlung steht mit Grund unter „offen“; Zähler bleiben."""
+    b = eiche(tmp_path, A, ohne_beleg=[B])
+    b.zahle(70104, "Eiche Büro", "EIC-4001", "24.03.2026", 5000)
+    e = b.ergebnis
+    assert zahlen(e, "Zuordnen") == Counter()
+    assert [g for g in _zuordnen_offen(e).values()] == ["Zahlung höher als die genannte Rechnung, keine eindeutige Sammelzahlung"]
+    assert "Offen Zuordnen: Zahlung höher als die genannte Rechnung" in werkzeug()._bericht(e)
+
+
+def test_88_sammelzahlung_ohne_die_genannte_rechnung_ersetzt_sie_nicht(tmp_path):
+    """#88 (2): Genannt ist die Rechnung über 60,00, die Summe 50,00 passt auf zwei andere: keine Wahrheit, aber sichtbar."""
+    b = eiche(tmp_path, A, B, ("EIC-4005", "06.03.2026", 6000))
+    b.zahle(70104, "Eiche Büro", "EIC-4005", "24.03.2026", 5000)
+    e = b.ergebnis
+    assert zahlen(e, "Zuordnen") == Counter()
+    assert list(_zuordnen_offen(e).values()) == ["Sammelzahlung enthält die genannte Rechnung nicht"]
+
+
+def test_88_ueberlappende_exporte_zaehlen_gleiche_zeilen_einmal(tmp_path):
+    """#88 (3): Dieselbe Zeile in zwei Exporten ist eine Zahlung, die Wahrheit bleibt; zwei gleiche in einer Datei sind zwei."""
+    b = eiche(tmp_path, A, B)
+    b.zahle(70104, "Eiche Büro", "EIC-4001", "24.03.2026", 3000)
+    zeile = ["24.03.2026 08:00:00", "Eiche Büro GmbH", "Zahlung", "-30.00"]
+    b.finom = [b.finom_csv("eins.csv", zeile), b.finom_csv("zwei.csv", zeile)]
+    e = b.ergebnis
+    assert zahlen(e, "Zuordnen") == Counter(richtig=1) and not _zuordnen_offen(e)
+    b2 = eiche(tmp_path / "zwei", A, B)
+    b2.finom = [b2.finom_csv("drei.csv", zeile, zeile)]
+    assert len(importlib.import_module("zuordnung_messen").finom_zeilen(b2.finom)) == 2
+
+
 # ---- AC-7 und fehlende Eingaben: Ausgang 1 -----------------------------------------------------------------------
 
 def _nicht_messen(monkeypatch):
