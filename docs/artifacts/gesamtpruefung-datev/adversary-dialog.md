@@ -17,7 +17,7 @@ Datum: 2026-12-25 08:20
 - [x] **AC-9:** Given ein Lauf mit erfundenem Bestand / When Eingabeordner und Kontoblatt vorher und nachher verglichen werden / Then sind sie unverändert, und kein Wegwerfordner bleibt übrig, auch nicht nach einem Abbruch.
 - [x] **AC-11:** Given ein Barbeleg, ein Beleg mit privater Karte, eine Rechnung in Fremdwährung ohne Zahlung und eine § 13b-Rechnung, alle beim Lieferanten gebucht / When der Paketvergleich läuft / Then bucht der Barbeleg gegen das Verrechnungskonto und zählt als Abweichung „privat bezahlt“, der Beleg mit privater Karte und die Fremdwährung zählen als offen mit ihrem Grund, die § 13b-Rechnung zählt als richtig, und jeder steht in seiner Gruppe mit deren Urteil.
 - [x] **AC-12:** Given ein Bestand, in dem weniger als die Hälfte der Belege einen Vorschlag der Stufen „sicher“ oder „wahrscheinlich“ hat und diese alle stimmen / When der Lauf endet / Then lautet das Urteil „erreicht, aber nur für einen kleinen Teil der Belege“.
-- [ ] **AC-10:** Given der echte Bestand auf dem Server / When der Gesamtdurchlauf läuft / Then endet er in höchstens zwei Minuten, das Ticket #51 nennt je Schritt das Urteil ohne Zahlen, und jede Abweichungsursache hat ein eigenes Folge-Issue mit erfundenem Beispiel unter #14.
+- [x] **AC-10:** Given der echte Bestand auf dem Server / When der Gesamtdurchlauf läuft / Then endet er in höchstens zwei Minuten, das Ticket #51 nennt je Schritt das Urteil ohne Zahlen, und jede Abweichungsursache hat ein eigenes Folge-Issue mit erfundenem Beispiel unter #14.
 
 ## Dialog
 
@@ -337,6 +337,29 @@ kein Sprachprofil konfiguriert (`precondition_origins.default_lang`)
 VERDICT: VERIFIED
 
 Kein HIGH oder MEDIUM offen. Offen: F011, F012, F013 (LOW). AC-10 Ticketteil offen. Voraussetzung: der Volllauf des Auftraggebers ist grün.
+
+### Nachtrag AC-10 (Orchestrator, nach Runde 2)
+
+Evidence: Echter Lauf auf 688f9ea in unter zwei Minuten, Ausgang 0; Urteile je Schritt ohne Zahlen als Kommentar an #51; Ursachen als #52 bis #88 unter #14, je mit erfundenem Beispiel. F011 bis F013 sind #88.
+
+## Geprüfte Dateien
+
+- sha256:571303ecb3d135009c94795788da5edf3e4233d6d8cfaa94e57ae8d248a7523a  werkzeuge/gesamt_daten.py
+- sha256:3ef4eb90d20021b85dfd77dc485fe4a49cbecf0e57166b4cd61756b2b511f223  werkzeuge/gesamt_messen.py
+- sha256:e8ebf7e391999677621cd2048feb0a45032a1b9305df517f532f8508ca8b8877  werkzeuge/gesamt_schritte.py
+- sha256:874832e84e3c0deb8f9e03254847b0d41ec224dcace6da02d70b62c1debd666f  werkzeuge/zuordnung_messen.py
+
+## Prüfbasis
+
+- base: a6254f408e94cf4e9ebecc7056642a0749edb96d
+- blob:be69ece6fda06cecb0559adf2bc09957a6f68152  werkzeuge/gesamt_daten.py
+- blob:2d4571738fc78d3e84eb167ddd61ea5281f52bf4  werkzeuge/gesamt_messen.py
+- blob:83f6478e3c5ab4573c3b7e36712c64622eaa32e2  werkzeuge/gesamt_schritte.py
+- blob:f6a03c0824b8509f0318e5ff1112886f816472ce  werkzeuge/zuordnung_messen.py
+- fp:bc9f015374b72170fe3b13573c072095032d5b17ae40392639f5d4d9703d1e4b  werkzeuge/gesamt_daten.py
+- fp:05ce6248210c2333334568d2e18bb5d0a98d6e301b770ecceddb8e1c136f6280  werkzeuge/gesamt_messen.py
+- fp:9f240d17db3dfd1f47d8ce62977eb0c963fb71b3636e945752c07f2e087e49db  werkzeuge/gesamt_schritte.py
+- fp:21ed6ec9cf75936c76479d28f31dff93effe1f7e3b10ff310d11588c03d50379  werkzeuge/zuordnung_messen.py
 
 ## Geprüfte Dateien
 
