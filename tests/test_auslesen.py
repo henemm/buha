@@ -789,3 +789,14 @@ def test_135_echte_rechnungsnummer_hat_vorrang():
 ])
 def test_135_buchungscode_unklar_bleibt_leer(zeilen):
     assert _flug(zeilen).rechnungsnummer is None
+
+# #134: „Dokument:“ ist eine Beschriftung der Rechnungsnummer; „Rechnungsnummer“ geht vor, Fließtext zählt nicht.
+@pytest.mark.parametrize("zeilen,erwartet", [
+    (["Bestellnummer:ABCD1234 · Dokument:900011112222"], "900011112222"),
+    (["Dokument: 900011112222"], "900011112222"),
+    (["Dokument-Nr. 4711-2026"], "4711-2026"),
+    (["Dokument: 900011112222", "Rechnungsnummer: RE-5"], "RE-5"),
+    (["Dokument: Rechnung", "Das Dokument 123456 liegt bei"], None),
+])
+def test_134_dokument_als_rechnungsnummer(zeilen, erwartet):
+    assert _aus_text("\n".join(zeilen), Regeln()).rechnungsnummer == erwartet
