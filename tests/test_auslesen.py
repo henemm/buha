@@ -720,3 +720,8 @@ def test_57_nummer_bleibt_leer_wenn_unklar(zeilen):
 
 def test_57_total_ht_allein_ist_kein_rechnungsbetrag():
     assert _fr(["Facture", "Total HT 10,00 €"]).brutto is None
+
+
+def test_58_datum_in_folgezeile_hat_vorrang():
+    a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", "Zahlbar bis 20.03.2026", "Rechnungsdatum", "06.03.2026", "Summe 10,00"]), "b.pdf")
+    assert a.datum == "2026-03-06"
