@@ -13,7 +13,7 @@ App-Code geschätzt 130 Zeilen in 3 Dateien: neu `src/belege/hinweis.py`, `src/b
 ## Festlegungen
 
 - **Regel (`hinweis.deute(text, konten, fruehere, schluessel_je_konto)`)**, liest nur. Der Text wird kleingeschrieben, ä/ö/ü/ß zu ae/oe/ue/ss gefaltet, in Wörter ab 3 Buchstaben zerlegt, Füllwörter (`ALLERWELTSWOERTER`, dazu „kosten“, „konto“) entfallen. Ohne Wort: keine Deutung.
-  1. **Früherer Hinweis:** hat ein früherer Hinweis dieselben Wörter, gilt dessen jüngstes Gegenkonto (Quelle „frueher“).
+  1. **Früherer Hinweis:** haben frühere Hinweise dieselben Wörter, gilt deren Gegenkonto (Quelle „frueher“); führten sie zu verschiedenen Konten, gibt es keine Deutung und `mehrdeutig` ist wahr (#85, nicht raten).
   2. **Kontobezeichnung:** je Konto zählt, wie viele Wörter des Hinweises zu einem Wort der Bezeichnung passen (gleich, oder beide ab 5 Buchstaben und eines beginnt mit dem anderen). Gewinnt ein Konto allein, gilt es (Quelle „kontoname“); bei Gleichstand keine Deutung, `mehrdeutig` = wahr. Nie raten.
   3. **Schlüssel:** der häufigste frühere Schlüssel dieses Gegenkontos aus den Entscheidungen, bei Gleichstand der jüngste; sonst keiner (der Schlüssel des Belegs bleibt).
 - **Speicher:** neue Spalte `entscheidung.hinweis` (`TEXT`, leer erlaubt), nachgerüstet wie `teile`. `entscheide(..., hinweis=None)`: getrimmt, höchstens 80 Zeichen, sonst ValueError, nichts gespeichert; leer gilt als keiner. `Speicher.deute(sha256, text)` liest Gegenkonten, frühere Hinweise und Schlüssel aus dem Speicher und liefert die Deutung; unbekannter Beleg: KeyError.
@@ -25,7 +25,7 @@ App-Code geschätzt 130 Zeilen in 3 Dateien: neu `src/belege/hinweis.py`, `src/b
 ## Acceptance Criteria
 
 - **AC-1:** Given die Konten „Software und Lizenzen“ und „Reisekosten“ / When der Hinweis „Software“ gedeutet wird / Then ist das Konto „Software und Lizenzen“ die Deutung mit Quelle „kontoname“; „Lizenz“ trifft dasselbe Konto, „Büromaterial“ trifft keines.
-- **AC-2:** Given ein früherer Hinweis „Cloud“ mit Gegenkonto X / When „cloud“ oder „Cloud!“ gedeutet wird / Then gilt Gegenkonto X mit Quelle „frueher“, auch wenn ein Kontoname besser passt; bei zwei früheren gleichen Hinweisen das jüngere.
+- **AC-2:** Given ein früherer Hinweis „Cloud“ mit Gegenkonto X / When „cloud“ oder „Cloud!“ gedeutet wird / Then gilt Gegenkonto X mit Quelle „frueher“, auch wenn ein Kontoname besser passt; bei zwei früheren gleichen Hinweisen auf verschiedene Konten keine Deutung, `mehrdeutig` wahr (#85).
 - **AC-3:** Given zwei Konten mit gleich guter Übereinstimmung, ein Hinweis ohne Treffer oder nur Füllwörter / When gedeutet wird / Then gibt es kein Konto; bei Gleichstand ist `mehrdeutig` wahr, sonst falsch.
 - **AC-4:** Given frühere Entscheidungen auf Gegenkonto X mit zweimal Schlüssel 401 und einmal 402 / When ein Hinweis auf X deutet / Then ist der Schlüssel 401; ohne frühere Entscheidung kein Schlüssel.
 - **AC-5:** Given ein offener Beleg / When `entscheide` mit Hinweis „ Software “ läuft / Then ist „Software“ gespeichert; ein Hinweis mit 81 Zeichen, eine Zahl als Hinweis führt zu ValueError und nichts wird gespeichert; ohne Hinweis wie bisher; eine Datenbank ohne die Spalte läuft fehlerfrei.
