@@ -27,6 +27,8 @@ VEREINHEITLICHT = {"9": "401", "A": ""}  # 9 und 401 sind derselbe Steuerschlüs
 ALLERWELTSWOERTER = {"gmbh", "deutschland", "germany", "europe", "international", "limited", "services",
                      "und", "der", "die", "das", "den", "dem", "des", "für", "von", "mit", "bei", "zum", "zur",
                      "the", "and", "for", "ltd", "inc", "llc", "ohg", "plc"}  # #2: kurze Füllwörter zählen nie
+FIRMENBEIWOERTER = {"business", "online", "center", "centre", "solutions", "group", "company", "systems",
+                    "holding"}  # #79: gewöhnliche Beiwörter erkennen keinen Lieferanten
 LAENDERWOERTER = {"deutschland", "germany"}  # #76: zählen nie allein, trennen aber Landesgesellschaften bei Gleichstand
 RECHTSFORMEN = {"ag", "kg", "ug", "se", "ev", "gbr", "kgaa", "mbh", "co", "eg", "gmbh"}  # #78: nie als Kürzel
 UNSCHARF_AB = 7  # #77: Namenswörter ab sieben Buchstaben treffen auch mit einem Tippfehler, dann höchstens „wahrscheinlich“
@@ -169,6 +171,12 @@ def namenswoerter(name: str, ab: int = 3) -> set[str]:
     return {w.lower() for w in re.findall(rf"[^\W\d_]{{{ab},}}", name)} - ALLERWELTSWOERTER
 
 
+def lieferantenwoerter(name: str) -> set[str]:
+    """#79: Namenswörter ohne Firmen-Beiwörter; bleibt nichts übrig, die Namenswörter unverändert."""
+    woerter = namenswoerter(name)
+    return woerter - FIRMENBEIWOERTER or woerter
+
+
 def _wort(w: str) -> re.Pattern:
     """#2: Ein Wort mit drei Buchstaben trifft nur als ganzes Wort, längere auch als Teil eines Worts."""
     return re.compile(rf"\b{re.escape(w)}\b" if len(w) <= 3 else re.escape(w))
@@ -202,9 +210,9 @@ def _erkenne(regeln: Regelwerk, text: str, unscharf: bool = False, eigen: set[st
     unscharf (#77): zählt nur lange Namenswörter mit einem Tippfehler, nie eigene oder häufige Wörter (`eigen`)."""
     text = text.lower()
     if unscharf:
-        punkte = Counter({k: _tippfehler_treffer(namenswoerter(l.name) - eigen, text) for k, l in regeln.items()})
+        punkte = Counter({k: _tippfehler_treffer(lieferantenwoerter(l.name) - eigen, text) for k, l in regeln.items()})
     else:
-        punkte = Counter({k: sum(bool(_wort(w).search(text)) for w in namenswoerter(l.name)) for k, l in regeln.items()})
+        punkte = Counter({k: sum(bool(_wort(w).search(text)) for w in lieferantenwoerter(l.name)) for k, l in regeln.items()})
     beste = [k for k, p in punkte.items() if p and p == max(punkte.values())]
     if len(beste) > 1:  # #76: Gleichstand: das Länderwort im Namen des Kontos, das der Text ebenfalls nennt, entscheidet
         land = {k: sum(bool(_wort(w).search(text)) for w in set(re.findall(r"[^\W\d_]{3,}", regeln[k].name.lower())) & LAENDERWOERTER)
@@ -288,7 +296,7 @@ def haeufige_woerter(regeln: Regelwerk, texte, anteil: float = 0.2, mindestens: 
     texte = [t.lower() for t in texte]
     if len(texte) < mindestens:
         return set()
-    woerter = set().union(*(namenswoerter(l.name) for l in regeln.values()))
+    woerter = set().union(*(lieferantenwoerter(l.name) for l in regeln.values()))
     return {w for w in woerter if sum(bool(_wort(w).search(t)) for t in texte) > anteil * len(texte)}
 
 
