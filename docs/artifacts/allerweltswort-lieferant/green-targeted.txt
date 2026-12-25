@@ -1,0 +1,16 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0 -- /Users/hem/Developer/buha/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-79
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 100 items / 95 deselected / 5 selected
+
+tests/test_kontierung.py::test_79_ac1_doing_business_as_trifft_den_eigennamen PASSED [ 20%]
+tests/test_kontierung.py::test_79_ac2_business_konto_im_text_zaehlt_nicht PASSED [ 40%]
+tests/test_kontierung.py::test_79_ac3_name_nur_aus_firmenbeiwoertern_bleibt_erkennbar PASSED [ 60%]
+tests/test_kontierung.py::test_79_ac4_eigenname_trifft_weiter_und_kuerzel_bleibt PASSED [ 80%]
+tests/test_kontierung.py::test_79_haeufige_woerter_kennen_keine_firmenbeiwoerter PASSED [100%]
+
+======================= 5 passed, 95 deselected in 0.02s =======================

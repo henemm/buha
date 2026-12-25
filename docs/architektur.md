@@ -303,7 +303,8 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
 
 1. Der Lieferant ist das Personenkonto mit den meisten Namenswörtern im Aussteller, sonst im Belegtext. Namenswörter
    haben ab drei Buchstaben; eines mit genau drei (Kurzname wie „MuP“) trifft nur als ganzes Wort, kurze Füllwörter
-   zählen nie (#2). Die eigenen Namen (`[erkennung] empfaenger`), die eigene Anschrift (`[erkennung] anschrift`) und
+   zählen nie (#2). Gewöhnliche Firmen-Beiwörter (`FIRMENBEIWOERTER`, etwa „Business“, „Online“, „Group“) zählen
+   nur, wenn der Kontoname sonst kein Namenswort hat (#79). Die eigenen Namen (`[erkennung] empfaenger`), die eigene Anschrift (`[erkennung] anschrift`) und
    Namenswörter, die in mehr als 20 % der Belegtexte des Laufs stehen
    (`haeufige_woerter`, etwa der eigene Ort; erst ab 20 Texten), zählen nie als Treffer. Vorrang hat die
    Aussteller-Schreibweise (`bekannte_aussteller`, #2): Wurde schon ein Beleg derselben Schreibweise (klein, nur

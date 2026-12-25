@@ -1,0 +1,35 @@
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_____________ test_79_ac1_doing_business_as_trifft_den_eigennamen ______________
+tests/test_kontierung.py:736: in test_79_ac1_doing_business_as_trifft_den_eigennamen
+    assert v.konto == 70061 and LIEFERANT_MEHRDEUTIG not in v.gruende
+E   AssertionError: assert (None == 70061)
+E    +  where None = Vorschlag(konto=None, gegenkonto=None, schluessel='401', sicher=False, gruende=['Lieferant mehrdeutig'], saetze=[], teile=[], regel=None, hinweis=None, unscharf=False).konto
+_______________ test_79_ac2_business_konto_im_text_zaehlt_nicht ________________
+tests/test_kontierung.py:742: in test_79_ac2_business_konto_im_text_zaehlt_nicht
+    assert v.konto is None
+E   AssertionError: assert 70060 is None
+E    +  where 70060 = Vorschlag(konto=70060, gegenkonto=6530, schluessel='401', sicher=False, gruende=['Lieferant nur im Belegtext'], saetze=[], teile=[], regel=None, hinweis=None, unscharf=False).konto
+_________ test_79_ac3_name_nur_aus_firmenbeiwoertern_bleibt_erkennbar __________
+tests/test_kontierung.py:748: in test_79_ac3_name_nur_aus_firmenbeiwoertern_bleibt_erkennbar
+    from belege.kontierung import lieferantenwoerter
+E   ImportError: cannot import name 'lieferantenwoerter' from 'belege.kontierung' (/Users/hem/Developer/buha/.claude/worktrees/issue-79/src/belege/kontierung.py)
+____________ test_79_ac4_eigenname_trifft_weiter_und_kuerzel_bleibt ____________
+tests/test_kontierung.py:755: in test_79_ac4_eigenname_trifft_weiter_und_kuerzel_bleibt
+    from belege.kontierung import kuerzel, lieferantenwoerter, namenswoerter
+E   ImportError: cannot import name 'lieferantenwoerter' from 'belege.kontierung' (/Users/hem/Developer/buha/.claude/worktrees/issue-79/src/belege/kontierung.py)
+____________ test_79_haeufige_woerter_kennen_keine_firmenbeiwoerter ____________
+tests/test_kontierung.py:765: in test_79_haeufige_woerter_kennen_keine_firmenbeiwoerter
+    assert haeufige_woerter(_79_regeln(), texte) == {"musterstrom"}
+E   AssertionError: assert {'business', 'musterstrom'} == {'musterstrom'}
+E     
+E     Extra items in the left set:
+E     'business'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_kontierung.py::test_79_ac1_doing_business_as_trifft_den_eigennamen
+FAILED tests/test_kontierung.py::test_79_ac2_business_konto_im_text_zaehlt_nicht
+FAILED tests/test_kontierung.py::test_79_ac3_name_nur_aus_firmenbeiwoertern_bleibt_erkennbar
+FAILED tests/test_kontierung.py::test_79_ac4_eigenname_trifft_weiter_und_kuerzel_bleibt
+FAILED tests/test_kontierung.py::test_79_haeufige_woerter_kennen_keine_firmenbeiwoerter
+5 failed, 95 deselected in 0.14s
