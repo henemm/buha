@@ -101,3 +101,24 @@ def test_zuordnung_ueber_nummer_im_text_unabhaengig_vom_auslesen(tmp_path):
     assert text[0].startswith(": 2 Belege, 2 einer Buchung zugeordnet")
     nummer = next(z for z in text if z.strip().startswith("rechnungsnummer"))
     assert "richtig 0, falsch 0, leer 2" in nummer
+
+
+def _vergleiche(waehrung, brutto, gebucht):
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(WERKZEUG.parent))
+    import auslesen_messen as am
+
+    a = SimpleNamespace(brutto=Decimal(brutto), waehrung=waehrung, datum="2026-03-10", rechnungsnummer="ERF-1",
+                        aussteller="Erfunden GmbH", steuersaetze=[], hinweis=None)
+    b = {"brutto": Decimal(gebucht), "datum": "2026-03-10", "nummer": "ERF-1", "name": "Erfunden GmbH", "bu": ""}
+    return am.vergleiche(a, b)["brutto"]
+
+
+def test_86_fremdwaehrung_betrag_zaehlt_nicht_als_falsch():
+    """30,00 $ gegen 27,10 € gebucht: nicht vergleichbar (kein Urteil), nicht 'falsch'; Euro bleibt wie bisher."""
+    assert _vergleiche("USD", "30.00", "27.10") is None
+    assert _vergleiche("EUR", "30.00", "27.10") == "falsch"
+    assert _vergleiche("EUR", "27.10", "27.10") == "richtig"
+    assert _vergleiche(None, "27.10", "27.10") == "richtig"

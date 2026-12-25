@@ -97,7 +97,7 @@ def zuordnen(belege: list, liste: list[dict]) -> list[dict | None]:
 
 
 def vergleiche(a, b: dict) -> dict:
-    """Je Angabe 'richtig', 'falsch' oder 'leer' (None: nicht vergleichbar)."""
+    """Je Angabe 'richtig', 'falsch' oder 'leer' (None: nicht vergleichbar, auch der Betrag in Fremdwährung)."""
     def urteil(wert, gleich):
         return "leer" if wert is None else "richtig" if gleich else "falsch"
 
@@ -110,7 +110,9 @@ def vergleiche(a, b: dict) -> dict:
     else:
         steuer = None if soll is None else urteil(saetze or None, soll in saetze)
     nr = normiert(a.rechnungsnummer or "")
-    return {"brutto": urteil(a.brutto, a.brutto is not None and abs(a.brutto) == b["brutto"]),
+    # Fremdwährung: die Buchung steht in Euro, der Betrag ist nicht vergleichbar (kein Urteil, #86)
+    brutto = None if (a.waehrung or "EUR") != "EUR" else urteil(a.brutto, a.brutto is not None and abs(a.brutto) == b["brutto"])
+    return {"brutto": brutto,
             "datum": urteil(a.datum, a.datum == b["datum"]),
             "rechnungsnummer": urteil(a.rechnungsnummer, bool(nr) and nr.startswith(b["nummer"])),
             "aussteller": urteil(a.aussteller, _wort_passt(b["name"], a.aussteller)),
