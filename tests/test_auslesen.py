@@ -759,3 +759,33 @@ def test_60_zeile_darunter_ohne_nummer_bleibt_leer():
 def test_60_gestapelte_beschriftungen_und_werte():
     a = _text111(["Rechnung", "Rechnungsnummer:", "Rechnungsdatum:", "Fälligkeit:", "R-2026-21", "02.08.2026", "02.09.2026"])
     assert a.rechnungsnummer == "R-2026-21"
+
+
+# ---- #135: Buchungscode als Rechnungsnummer, nur wenn keine andere Nummer da ist ----
+
+def _flug(zeilen):
+    return _aus_text("\n".join(zeilen), Regeln())
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["Dein Buchungscode für den Check-in: AB12CD", "Gesamt 120,00 EUR"],
+    ["Flugbestätigung", "Buchungscode AB12CD", "Gesamt 120,00 EUR"],
+    ["Booking reference: XY98ZT", "Total 120,00 EUR"],
+    ["Buchungscode:", "AB12CD"],
+])
+def test_135_buchungscode_ist_rechnungsnummer(zeilen):
+    assert _flug(zeilen).rechnungsnummer in {"AB12CD", "XY98ZT"}
+
+
+def test_135_echte_rechnungsnummer_hat_vorrang():
+    a = _flug(["Rechnungsnummer: RE-2026-0042", "Buchungscode: AB12CD", "Gesamt 120,00 EUR"])
+    assert a.rechnungsnummer == "RE-2026-0042"
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["Buchungscode: Ihr Code wird separat zugestellt", "Gesamt 120,00 EUR"],
+    ["Buchungscode für den Check-in folgt", "Gesamt 120,00 EUR"],
+    ["Buchungscode: ABCDEF", "Gesamt 120,00 EUR"],  # ohne Ziffer lieber leer
+])
+def test_135_buchungscode_unklar_bleibt_leer(zeilen):
+    assert _flug(zeilen).rechnungsnummer is None

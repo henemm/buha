@@ -219,6 +219,8 @@ LEISTUNG_WORT = re.compile(r"Leistungsdatum|Lieferdatum|Leistungszeitraum|Servic
 NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg-?Nr\.?|Beleg-?nummer"
                     r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number"
                     r"|Numéro de (?:facture|reçu)|N[°º] de facture|Facture n[°º])[ \t]*:?[ \t]*", re.I)  # #57: französisch
+# #135: Flugbelege tragen nur einen Buchungscode; er gilt nur, wenn keine andere Nummer gefunden wird
+NUMMER_BUCHUNG = re.compile(r"(?:Buchungs-?code|Buchungs-?referenz|Booking (?:reference|code))(?:[ \t]+(?:für den Check-in|for check-in))?[ \t]*:?[ \t]*", re.I)
 NUMMER_WERT = re.compile(r"(?=[A-Z0-9/-]*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)*(?:[ \xa0]\d{3,}(?![.,]?\d))?", re.I)
 NUMMER_VORRANG = re.compile(r"Invoice number|Rechnungsnummer|Numéro de facture", re.I)
 BESCHRIFTUNG = re.compile(r"[^\d:]{2,60}:")  # #57: Zeile nur aus einer Beschriftung, Wert steht woanders
@@ -554,13 +556,17 @@ def _nummer_aus_kopf(davor: list[str], rest: str, unten: str):
 
 
 def _nummer(text: str) -> str | None:
+    return _nummer_mit(text, NUMMER) or _nummer_mit(text, NUMMER_BUCHUNG)
+
+
+def _nummer_mit(text: str, schluessel: re.Pattern) -> str | None:
     """Rechnungsnummer hinter dem Schlüsselwort (gleiche oder nächste Zeile), „Invoice number“ und
     „Rechnungsnummer“ zuerst. Steht das Wort am Ende eines Tabellenkopfs, gilt die Spalte darunter (#111)."""
     zeilen = [z for z in re.sub(r"(?<=[A-Za-z0-9])\x00(?=[A-Za-z0-9])", "-", text).splitlines() if z.strip()]
     treffer = []
     for i, z in enumerate(zeilen):
         unten = zeilen[i + 1] if i + 1 < len(zeilen) else ""
-        for m in NUMMER.finditer(z):
+        for m in schluessel.finditer(z):
             davor, rest = z[:m.start()].split(), z[m.end():].strip()
             wert = None
             if rest or not davor:
