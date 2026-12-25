@@ -62,6 +62,11 @@ kontoblatt = "daten/kontoblatt.csv"   # relativ zur config.toml
 
 Ohne Eintrag erzeugt der Lauf keine Vorschläge; steht der Eintrag da und fehlt die Datei, scheitert der Schritt. Ebenso bricht er mit Meldung und Exit-Code 1 ab, wenn das Kontoblatt leer oder kaputt ist (nur Kopfzeile, 0 Byte oder ohne Kopfzeile): Es wird nichts gespeichert und der Erfolgsstempel des Laufs bleibt aus.
 
+Damit Vorsteuer nur bei Rechnungen an die Firma vorgeschlagen wird (#65), trägt man in `config.toml` unter `[datev]`
+bei `mandantenname` den Firmennamen ein, wie er auf den Rechnungen steht. Ein Beleg über 250 € brutto, der weder
+diesen Namen noch die USt-IdNr. des Kunden nennt, wird dann ohne Vorsteuerschlüssel als unsicher vorgeschlagen.
+Ohne den Eintrag findet diese Prüfung nicht statt.
+
 Die Zeichenfolge steht in der Liste vor jedem Anhang (Anfang der Prüfsumme). `--weglassen` lässt
 sich mit `--nimm` umkehren, solange die Mail noch im Postfach liegt. Auch ein Probelauf
 (`belege gmail --trocken`) füllt die Liste, mit allem, was er archivieren würde.

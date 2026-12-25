@@ -326,6 +326,11 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
    dann **unsicher**, auch mit Regel. Über 250 € bis 800 € gibt es nur den Zusatz „geringwertiges Wirtschaftsgut?“ im
    Stufentext, Konto und Stufe bleiben. Nichts davon bei wiederkehrenden Leistungen: Stichwort im Belegtext (Abo, Lizenz,
    Miete, Leasing, Pacht) oder mindestens zwei frühere Buchungen desselben Lieferanten mit Brutto ±5 %.
+5. **Rechnung nicht auf die Firma (#65):** Nennt ein Beleg über 250 € brutto weder die Firma (`[datev] mandantenname`;
+   E-Mail- und Web-Adressen zählen nicht) noch die USt-IdNr. des Kunden, wird aus dem Vorsteuerschlüssel „ohne Steuer“,
+   Grund „nicht auf die Firma ausgestellt“, Stufe **unsicher**, auch mit Regel; der Grund steht vor allen anderen.
+   Ohne eingetragenen Firmennamen, lesbaren Text oder erkannten Bruttobetrag ändert sich nichts, ebenso bei § 13b.
+   Entscheidung: [ADR-0019](adr/0019-vorsteuer-nur-bei-rechnung-an-die-firma.md).
 
 Offene Vorschläge werden bei jedem Lauf neu berechnet, entschiedene bleiben. Eine Entscheidung (`Speicher.entscheide`)
 mit anderen Werten als der Vorschlag legt eine Regel für den Lieferanten an. Belegtexte liegen als Zwischenstand in

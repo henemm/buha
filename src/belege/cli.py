@@ -238,7 +238,8 @@ def cmd_vorschlagen(args, k) -> int:
         print(f"Fehler: {args.kontoblatt} fehlt", file=sys.stderr)
         return 1
     regelwerk = kontierung.lerne(kontierung.lies_kontoblatt(Path(args.kontoblatt)))
-    regeln = config.lade(args.config).regeln if Path(args.config).is_file() else erkennung.Regeln()
+    k = config.lade(args.config) if Path(args.config).is_file() else None
+    regeln, firma = (k.regeln, k.datev.firma) if k else (erkennung.Regeln(), "")
     rc = 0
     for p in args.pfade:
         pfad = Path(p)
@@ -247,7 +248,8 @@ def cmd_vorschlagen(args, k) -> int:
             rc = 1
             continue
         daten = pfad.read_bytes()
-        v = kontierung.schlage_vor(auslesen.lies(daten, pfad.name, regeln), regelwerk, _belegtext(daten, pfad.name))
+        v = kontierung.schlage_vor(auslesen.lies(daten, pfad.name, regeln), regelwerk, _belegtext(daten, pfad.name),
+                                   firma=firma)
         print(json.dumps({"datei": pfad.name, "vorschlag": v.als_dict()}, ensure_ascii=False, default=str))
     return rc
 
@@ -310,7 +312,8 @@ def cmd_kontieren(args, k) -> int:
     for e in belege:
         if e.sha256 not in entschieden:
             a = angaben[e.sha256]
-            v = kontierung.schlage_vor(a, regelwerk, texte.get(e.sha256, ""), eigene, vorgaben, haeufig, bekannt, aufwand)
+            v = kontierung.schlage_vor(a, regelwerk, texte.get(e.sha256, ""), eigene, vorgaben, haeufig, bekannt, aufwand,
+                                       k.datev.firma)
             zeilen.append(buchungen.zeile(e, a, v, *kontierung.stufe(v, regelwerk), jetzt))
             if (v.konto is None or v.konto in buchungen.KREDITOREN) and erkennung.bar_bezahlt(texte.get(e.sha256, "")):
                 bar.append(e.sha256)  # #9: Barbeleg eines Lieferanten

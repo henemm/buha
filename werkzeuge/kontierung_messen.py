@@ -27,7 +27,7 @@ def _urteile(v, b) -> dict:
     return u
 
 
-def messe(blatt: Path, archiv: Path, regeln: Regeln, details: bool):
+def messe(blatt: Path, archiv: Path, regeln: Regeln, details: bool, firma: str = ""):
     liste = lies_kontoblatt(blatt)
     zeilen = [{"nummer": b.nummer, "name": b.name, "datum": b.datum, "brutto": b.brutto, "buchung": b} for b in liste]
     belege = _belege(archiv, regeln)
@@ -38,8 +38,8 @@ def messe(blatt: Path, archiv: Path, regeln: Regeln, details: bool):
             continue
         b = z["buchung"]
         regelwerk = lerne([x for x in liste if x is not b])
-        v = schlage_vor(a, regelwerk, text, regeln.empfaenger, haeufig=haeufig)
-        vorher.update(schlage_vor(a, regelwerk, text).gruende)  # #96: ohne ausgeblendete eigene und häufige Wörter
+        v = schlage_vor(a, regelwerk, text, regeln.empfaenger, haeufig=haeufig, firma=firma)
+        vorher.update(schlage_vor(a, regelwerk, text, firma=firma).gruende)  # #96: ohne ausgeblendete eigene und häufige Wörter
         gruppe = "sicher" if v.sicher else "unsicher"
         gruppen[gruppe] += 1
         gruende.update(v.gruende)
@@ -88,8 +88,9 @@ def main(argv=None) -> int:
     p.add_argument("--details", action="store_true", help="Abweichungen mit Dateinamen und Werten (nur Terminal)")
     p.add_argument("--config", type=Path, default=Path("config.toml"), help="für die eigenen Namen (Regeln)")
     args = p.parse_args(argv)
-    regeln = config.lade(args.config).regeln if args.config.is_file() else Regeln()
-    ausgabe(*messe(args.kontoblatt, args.belege, regeln, args.details))
+    k = config.lade(args.config) if args.config.is_file() else None
+    regeln, firma = (k.regeln, k.datev.firma) if k else (Regeln(), "")
+    ausgabe(*messe(args.kontoblatt, args.belege, regeln, args.details, firma))
     return 0
 
 

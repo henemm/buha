@@ -56,3 +56,13 @@ def test_ac9_ohne_selbsttreffer_nur_zahlen(tmp_path):
 
 def test_ac9_details_nur_auf_wunsch(tmp_path):
     assert "bravo-geheim.pdf" in messe(*bestand(tmp_path), "--details")
+
+
+def test_65_firmenname_aus_der_config(tmp_path):
+    """Nur Bravo liegt über 250 €; der Beleg nennt die Firma nicht (ADR-0019)."""
+    eingaben, cfg = bestand(tmp_path), tmp_path / "config.toml"
+    grund = "nicht auf die Firma ausgestellt: 1"
+    cfg.write_text('[archiv]\ntyp = "lokal"\n[datev]\nmandantenname = "Muster Handel GmbH"\n', encoding="utf-8")
+    assert messe(*eingaben, "--config", cfg).count(grund) == 2  # Gründe und Gründe vorher
+    cfg.write_text('[archiv]\ntyp = "lokal"\n', encoding="utf-8")
+    assert grund not in messe(*eingaben, "--config", cfg)
