@@ -26,6 +26,7 @@ VOR, NACH = 7, 60  # Zahltag frühestens 7 Tage vor, spätestens 60 Tage nach de
 NACH_FREMD = 10  # #145: Fremdwährung wird am Belegtag per Karte gezahlt; 60 Tage machten Monatsabos mehrdeutig
 KURS = {"USD": (Decimal("0.80"), Decimal("1.05"))}  # #145: Kursband in Euro je Einheit
 MIN_NUMMER = 4
+MONAT_ABSTAND = 20  # #69: Konkurrenten liegen mindestens so viele Tage auseinander (andere Monatsrechnung), sonst bleibt es mehrdeutig
 MAX_KANDIDATEN, MAX_SAMMEL = 12, 6  # Sammelzahlung (#140): höchstens 12 Belege je Aussteller, 2 bis 6 je Lösung
 WARTEN = 5.0  # Sekunden, die ein Schreiben auf den täglichen Lauf (belegte Datenbank) wartet
 TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha256 TEXT NOT NULL, betrag INTEGER NOT NULL, "
@@ -87,11 +88,28 @@ def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], verge
     offen = [t for t in zahlungen(transaktionen) if t["finom_id"] not in vergeben and t.get("datum") and t["betrag"]]
     frei = [(s, a) for s, a in belege if s not in vergeben and a.brutto and a.waehrung in ("EUR", *KURS)
             and (a.datum or a.leistungsdatum)]
-    kandidaten = [(t, s, r) for t in offen for s, a in frei if (r := _regel(t, a))]
-    je_zahlung = Counter(t["finom_id"] for t, _, _ in kandidaten)
-    je_beleg = Counter(s for _, s, _ in kandidaten)
-    return sorted((t["finom_id"], s, abs(t["betrag"]), r) for t, s, r in kandidaten
-                  if je_zahlung[t["finom_id"]] == 1 and je_beleg[s] == 1)
+    kandidaten = [(t, s, r, _tag(t["datum"]), _tag(a.datum or a.leistungsdatum))
+                  for t in offen for s, a in frei if (r := _regel(t, a))]
+    je_zahlung: dict[str, list] = {}
+    je_beleg: dict[str, list] = {}
+    for k in kandidaten:
+        je_zahlung.setdefault(k[0]["finom_id"], []).append(k)
+        je_beleg.setdefault(k[1], []).append(k)
+    return sorted((k[0]["finom_id"], k[1], abs(k[0]["betrag"]), k[2]) for k in kandidaten
+                  if _beste(je_zahlung[k[0]["finom_id"]], k, 4) and _beste(je_beleg[k[1]], k, 3))
+
+
+def _tag(text: str) -> date:
+    return date.fromisoformat(text[:10])
+
+
+def _beste(konkurrenz: list, k: tuple, achse: int) -> bool:
+    """#69: `k` ist einziger Kandidat, oder strikt der mit der besten Regel und dem kleinsten Tagesabstand zwischen Zahltag
+    und Belegdatum, und jeder Konkurrent liegt auf `achse` (3 Zahltag, 4 Belegdatum) mindestens MONAT_ABSTAND Tage entfernt
+    (andere Monatsrechnung). Sonst bleibt es mehrdeutig."""
+    andere = [x for x in konkurrenz if x is not k]
+    rang = lambda x: (x[2] != "nummer", abs((x[3] - x[4]).days))
+    return all(rang(k) < rang(x) and abs((x[achse] - k[achse]).days) >= MONAT_ABSTAND for x in andere)
 
 
 def lies_euro(pfad: Path) -> dict[str, int]:

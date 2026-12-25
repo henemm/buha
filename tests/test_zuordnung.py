@@ -760,3 +760,16 @@ def test_5_ac2_ohne_datei_oder_tabelle_leer_und_legt_nichts_an(tmp_path):
     db = sqlite3.connect(pfad2)
     assert {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")} == {"transaktion", "zuordnung"}
     db.close()
+
+
+def test_69_monatsfolge_gleicher_betrag_wird_monatsweise_zugeordnet():
+    """Erfundene Folge: jeden 3. 9,90 € an Beispiel Hosting GmbH, Rechnung jeweils am 1."""
+    zahlungen = [t(f"M{m}", betrag=-990, datum=f"2026-0{m}-03T09:00:00+00:00", gegen="Beispiel Hosting GmbH") for m in (3, 4, 5)]
+    belege = [b(f"R{m}", brutto="9.90", datum=f"2026-0{m}-01", aussteller="Beispiel Hosting GmbH") for m in (3, 4, 5)]
+    assert ordne_zu(zahlungen, belege, set()) == [("M3", "R3", 990, "name"), ("M4", "R4", 990, "name"), ("M5", "R5", 990, "name")]
+
+
+def test_69_fehlende_rechnung_verschiebt_nichts_um_einen_monat():
+    zahlungen = [t(f"M{m}", betrag=-990, datum=f"2026-0{m}-03T09:00:00+00:00", gegen="Beispiel Hosting GmbH") for m in (3, 4, 5)]
+    belege = [b(f"R{m}", brutto="9.90", datum=f"2026-0{m}-01", aussteller="Beispiel Hosting GmbH") for m in (3, 5)]
+    assert ordne_zu(zahlungen, belege, set()) == [("M3", "R3", 990, "name"), ("M5", "R5", 990, "name")]
