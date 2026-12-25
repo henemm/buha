@@ -20,8 +20,9 @@ falsch war nur die Bemessung.
 ## Scope
 
 - Drin: USD-Belege (Kursband), Euro-Betrag aus der zugeordneten Zahlung ins Paket, eigener offener Grund ohne Zahlung.
-- Nicht drin: Tageskurse von außen, weitere Währungen (KURS lässt sich später ergänzen), neue Anzeige in BuHa,
-  Sammel- und Teilzahlungen (#140).
+- Nicht drin: weitere Währungen (KURS lässt sich später ergänzen), neue Anzeige in BuHa,
+  Sammel- und Teilzahlungen.
+- Überholt durch #140 (ADR-0020, `kursdifferenz-fremdwaehrung.md`): Tageskurse der EZB sind jetzt drin; AC-3 und AC-5 gelten dort mit dem EZB-Betrag statt dem Zahlbetrag, die Zahlung liefert nur noch die Kursdifferenz.
 
 ## Test Plan
 
