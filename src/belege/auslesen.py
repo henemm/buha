@@ -194,7 +194,7 @@ MONATE = {"jan": 1, "feb": 2, "mär": 3, "mae": 3, "mar": 3, "apr": 4, "mai": 5,
           "aug": 8, "sep": 9, "okt": 10, "oct": 10, "nov": 11, "dez": 12, "dec": 12}
 DATUM = re.compile(r"(?<!\d)(?:(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)|(\d{4})-(\d{2})-(\d{2})"
                    r"|(\d{1,2})\.\s*([A-Za-zÄä]{3,9})\.?\s+(\d{4})|([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})"
-                   r"|(\d{4})/(\d{2})/(\d{2}))")
+                   r"|(\d{4})/(\d{2})/(\d{2})|(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/]))")
 DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Datum|Date)\b", re.I)
 LEISTUNG_WORT = re.compile(r"Leistungsdatum|Lieferdatum|Leistungszeitraum|Service period|Billing period", re.I)
 NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg-?Nr\.?|Beleg-?nummer"
@@ -280,10 +280,24 @@ def _groesste_summe(zeilen: list[str]) -> Decimal | None:
     return max(werte) if werte else None
 
 
-def _datum(text: str) -> str | None:
+def _schraeg_reihenfolge(text: str) -> str | None:
+    """#59: Reihenfolge der Schrägstrich-Daten aus den eindeutigen im Text; widersprüchlich: "?" (ignoriert)."""
+    arten = {"TM" if int(g[15]) > 12 else "MT" for m in DATUM.finditer(text)
+             if (g := m.groups())[15] and (int(g[15]) > 12 or int(g[16]) > 12)}
+    return arten.pop() if len(arten) == 1 else "?" if arten else None
+
+
+def _datum(text: str, reihenfolge: str | None = None) -> str | None:
     for m in DATUM.finditer(text):
         g = m.groups()
         try:
+            if g[15]:
+                a, b = int(g[15]), int(g[16])
+                art = reihenfolge if reihenfolge == "?" else "TM" if a > 12 else "MT" if b > 12 else reihenfolge
+                if art and art != "?":
+                    tag, monat = (a, b) if art == "TM" else (b, a)
+                    return date(int(g[17]), monat, tag).isoformat()
+                continue
             if g[0]:
                 j = int(g[2]) + (2000 if len(g[2]) == 2 else 0)
                 return date(j, int(g[1]), int(g[0])).isoformat()
@@ -300,9 +314,9 @@ def _datum(text: str) -> str | None:
     return None
 
 
-def _datum_hinter(text: str, wort: re.Pattern) -> str | None:
+def _datum_hinter(text: str, wort: re.Pattern, reihenfolge: str | None = None) -> str | None:
     for m in wort.finditer(text):
-        d = _datum(text[m.end():].split("\n", 1)[0])
+        d = _datum(text[m.end():].split("\n", 1)[0], reihenfolge)
         if d:
             return d
     return None
@@ -453,8 +467,9 @@ def _aus_text(text: str, regeln: Regeln) -> Angaben:
     gutschrift = GUTSCHRIFT_WORT.search(text) or GUTSCHRIFT_KOPF.search(text[:KOPF_LAENGE])
     a = Angaben(quelle="text", art="gutschrift" if gutschrift else "rechnung")
     i_brutto = _betraege(a, zeilen)
-    a.datum = _datum_hinter(text, DATUM_WORT) or _datum(text)
-    a.leistungsdatum = _datum_hinter(text, LEISTUNG_WORT)
+    folge = _schraeg_reihenfolge(text)
+    a.datum = _datum_hinter(text, DATUM_WORT, folge) or _datum(text, folge)
+    a.leistungsdatum = _datum_hinter(text, LEISTUNG_WORT, folge)
     a.rechnungsnummer = _nummer(text)
     a.hinweis = "13b" if HINWEIS_13B.search(text) else "steuerfrei" if HINWEIS_FREI.search(text) else None
     _beteiligte(a, zeilen, regeln)
