@@ -63,7 +63,7 @@ Keine neue Abhängigkeit.
 
 ## Implementation Details
 
-**Aufruf:** `.venv/bin/python werkzeuge/gesamt_messen.py [--belege ORDNER|ZIP] [--kontoblatt CSV] [--finom CSV …] [--bericht ORDNER] [--config PFAD]`. Vorgaben: `daten/datev-2026/belege`, `daten/kontoblatt.csv`, `~/messungen`, `config.toml`, jeweils vom aktuellen Ordner aus.
+**Aufruf:** `.venv/bin/python werkzeuge/gesamt_messen.py [--belege ORDNER|ZIP] [--kontoblatt CSV] [--finom CSV …] [--bericht ORDNER] [--config PFAD]`. Vorgaben: `daten/datev-2026/belege`, `daten/kontoblatt.csv` und `config.toml` vom aktuellen Ordner aus, Bericht nach `~/messungen`, Kontoauszüge alle CSV in `~/messungen/finom` (fehlt der Ordner oder ist er leer: ohne Finom).
 
 **Belege einmal lesen:** aus Ordner oder ZIP, versteckte Dateien ausgelassen, gleiche Dateien (SHA-256) nur einmal. Das Lesen läuft in zwei Prozessen; das Ergebnis geht an alle Schritte. Die Zahl der Prozesse bleibt bei zwei, weil auf dem Server der Betrieb weiterläuft.
 
@@ -85,7 +85,7 @@ Keine neue Abhängigkeit.
 
 Der Aussteller wird berichtet, hat aber kein Ziel: Das Kontoblatt führt Kurznamen, der Beleg Firmennamen; ob der Lieferant erkannt ist, zeigt der Buchungsvorschlag. Neben jeder Quote steht die Abdeckung (Anteil der Belege, für die es überhaupt eine Aussage gibt), damit ein Schritt sein Ziel nicht durch Schweigen erreicht. Ist die Grundmenge leer, lautet das Urteil „nicht belegbar“.
 
-**Zuordnen ohne Finom-CSV:** Der Finom-Abruf reicht nur rund 90 Tage zurück und deckt den gebuchten Zeitraum nicht ab. Mit `--finom` wird wie bisher gemessen. Ohne `--finom` dienen die Bankzeilen des Kontoblatts als Zahlungen: Datum, Betrag und als Gegenpartei die Kontobeschriftung, ohne Verwendungszweck. Belegfeld 1 fließt nicht in die Zahlung ein, es ist die Wahrheit. Das ist eine Näherung (die Regel über die Rechnungsnummer wird nicht geprüft); das Urteil heißt dann „nicht belegbar (Näherung: erreicht)“ bzw. „nicht belegbar (Näherung: nicht erreicht)“.
+**Zuordnen:** Der Finom-Abruf reicht nur rund 90 Tage zurück; den gebuchten Zeitraum deckt ein Finom-Export als CSV ab, der auf dem Server außerhalb des Repos liegt. Der Bericht nennt Bankzeilen des Kontoblatts ohne passende Zeile im Export als Lücke, je Monat gezählt. Ohne CSV dienen die Bankzeilen des Kontoblatts als Zahlungen: Datum, Betrag und als Gegenpartei die Kontobeschriftung, ohne Verwendungszweck. Belegfeld 1 fließt nicht in die Zahlung ein, es ist die Wahrheit. Das ist eine Näherung (die Regel über die Rechnungsnummer wird nicht geprüft); das Urteil heißt dann „nicht belegbar (Näherung: erreicht)“ bzw. „nicht belegbar (Näherung: nicht erreicht)“.
 
 **Sonderfälle:** Barbeleg, Gutschrift, Fremdwährung, § 13b und mehrere Steuersätze werden im Buchungsvorschlag und im Paket zusätzlich je Gruppe ausgewiesen, ohne eigenes Ziel (kleine Gruppen).
 
@@ -130,7 +130,7 @@ Der Aussteller wird berichtet, hat aber kein Ziel: Das Kontoblatt führt Kurznam
 - **AC-3:** Given ein Lieferant, dessen einzige Rechnung im Kontoblatt auf zwei Zeilen aufgeteilt ist / When der Buchungsvorschlag gemessen wird / Then ist der Lieferant für diesen Beleg unbekannt, weil keine der beiden eigenen Zeilen mitgelernt wird.
 - **AC-4:** Given eine Rechnung, die genau wie vom Steuerbüro vorgeschlagen wird, und eine mit anderem Gegenkonto / When der Paketvergleich läuft / Then zählt die erste als richtig und die zweite als falsch mit der Ursache „Gegenkonto“, und eine unsichere Rechnung zählt als offen statt als falsch.
 - **AC-5:** Given eine Lieferanten-Gutschrift und eine Rechnung mit zwei Steuersätzen, beide wie vom Steuerbüro gebucht / When der Paketvergleich läuft / Then stimmen Soll/Haben-Richtung und alle Teilzeilen überein, und beide stehen in ihrer Sonderfall-Gruppe.
-- **AC-6:** Given kein `--finom` / When die Zuordnung gemessen wird / Then werden die Bankzeilen des Kontoblatts ohne Belegfeld 1 als Zahlungen verwendet, und das Urteil lautet „nicht belegbar“ mit dem Zusatz der Näherung; mit `--finom` lautet es „erreicht“ oder „nicht erreicht“.
+- **AC-6:** Given keine Finom-CSV / When die Zuordnung gemessen wird / Then werden die Bankzeilen des Kontoblatts ohne Belegfeld 1 als Zahlungen verwendet, und das Urteil lautet „nicht belegbar“ mit dem Zusatz der Näherung; mit Finom-CSV lautet es „erreicht“ oder „nicht erreicht“, und Bankzeilen ohne passende Zeile im Export stehen als Lücke im Bericht.
 - **AC-7:** Given ein Berichtsordner in einem Git-Repo oder unter `daten/` / When der Aufruf startet / Then endet er mit Ausgang 1 und einer Meldung, ohne zu messen und ohne eine Datei anzulegen.
 - **AC-8:** Given ein erfolgreicher Lauf / When Bildschirmausgabe und Berichtsdatei geprüft werden / Then enthält der Bildschirm keine Quoten, Dateinamen, Namen oder Beträge, und die Berichtsdatei hat die Rechte 600.
 - **AC-9:** Given ein Lauf mit erfundenem Bestand / When Eingabeordner und Kontoblatt vorher und nachher verglichen werden / Then sind sie unverändert, und kein Wegwerfordner bleibt übrig, auch nicht nach einem Abbruch.
@@ -147,7 +147,8 @@ Alle Acceptance Criteria belegt, alle Tests grün, Gesamtdurchlauf auf dem Serve
 
 ## Architektur-Entscheidung (ADR)
 
-Keine neue ADR nötig: Der Aufruf folgt ADR-0001, ADR-0002, ADR-0007 und ADR-0008 und legt keine Regel des Betreibers neu fest.
+- **ADR-Nr.:** keine neue; es gelten ADR-0001, ADR-0002, ADR-0007 und ADR-0008.
+- **Rationale:** Es entsteht nur ein Messwerkzeug, das nichts am Betrieb ändert und jederzeit wegfallen kann; Ziele und Wahrheit folgen früheren Specs. Eine zweite vollständige Instanz mit eigenem Archiv (verworfen, siehe Risiken) hätte eine eigene ADR gebraucht.
 
 ## Changelog
 
