@@ -71,6 +71,33 @@ def test_ac4_steuerschluessel_aus_beleg_vor_historie():
     assert v.schluessel == "511" and not v.sicher and v.gruende == [SCHLUESSEL_WECHSELT]
 
 
+def _13b(name, steuernr):
+    a = angaben(name, hinweis="13b")
+    a.aussteller_steuernr = steuernr
+    return a
+
+
+def test_84_13b_eu_lieferant_506_drittland_511():
+    """#84: § 13b Abs. 1 (Unternehmer aus dem übrigen Gemeinschaftsgebiet) → 506, § 13b Abs. 2 Nr. 1 (Ausland) → 511."""
+    regeln = lerne([b(70006, "Beispiel B.V.", 6837, "506", datum=f"2026-0{m}-01") for m in (1, 2, 3)]
+                   + [b(70007, "Example Cloud Inc.", 6837, "511", datum=f"2026-0{m}-01") for m in (1, 2, 3)])
+    v = schlage_vor(_13b("Beispiel B.V.", "NL123456789B01"), regeln)
+    assert v.schluessel == "506" and v.sicher and v.gruende == []
+    v = schlage_vor(_13b("Example Cloud Inc.", None), regeln)
+    assert v.schluessel == "511" and v.sicher and v.gruende == []
+
+
+@pytest.mark.parametrize("steuernr", ["IE6388047V", "fr 12345678901", "ATU12345678", "EL123456789", "NL 1234.56.789.B01"])
+def test_84_13b_eu_praefixe_506(steuernr):
+    assert schlage_vor(_13b("Beispiel B.V.", steuernr), lerne([])).schluessel == "506"
+
+
+@pytest.mark.parametrize("steuernr", [None, "", "DE123456789", "EU372000000", "GB123456789", "XI123456789", "CHE-123.456.789", "123/456/78901"])
+def test_84_13b_ohne_eu_praefix_511(steuernr):
+    """DE ist meist die USt-IdNr. des Kunden, EU die des One-Stop-Shops, GB/CH sind Drittland: nie 506."""
+    assert schlage_vor(_13b("Beispiel B.V.", steuernr), lerne([])).schluessel == "511"
+
+
 def test_ac4_schluessel_neu_fuer_lieferanten():
     regeln = lerne([b(70004, "Delta Lizenz", 6837, "511"), b(70004, "Delta Lizenz", 6837, "511", "2026-02-01")])
     v = schlage_vor(angaben("Delta Lizenz", ["7"]), regeln)

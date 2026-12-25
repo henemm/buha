@@ -54,7 +54,7 @@ MEHRERE_SAETZE = "Beleg hat mehrere Steuersätze"
 FREMDE_STEUER = "Steuer eines anderen Landes"  # #64
 MEHRERE = "mehrere"
 SCHLUESSEL_SATZ = {Decimal(19): "401", Decimal(7): "402", Decimal(0): ""}  # #98: Schlüssel je Teil
-VORSTEUER = {"401", "402", MEHRERE}  # #65: 511 (§ 13b) nicht, dort schuldet der Empfänger die Steuer
+VORSTEUER = {"401", "402", MEHRERE}  # #65: 506/511 (§ 13b) nicht, dort schuldet der Empfänger die Steuer
 # #65: E-Mail- und Web-Adressen zählen nicht als Nennung der Firma
 ADRESSE = re.compile(r"""(?<![^\s@<>"',;:()])[^\s@<>"',;:()]+@[^\s@<>"',;:()]+|(?i:https?://|www\.)[^\s<>"']+""")
 DOMAIN = re.compile(r"""(?<![\w.-])(?:[\w-]+\.)+(?:[a-z]{2,}|[A-Z]{2,})\b(?:/[^\s<>"']*)?""")  # trifft auch „Co.KG“
@@ -251,9 +251,21 @@ def _erkenne_kuerzel(regeln: Regelwerk, text: str) -> tuple[int | None, bool]:
     return (konten[0], False) if len(konten) == 1 else (None, len(konten) > 1)
 
 
+# #84: Länderkennungen der USt-IdNr. im übrigen Gemeinschaftsgebiet (ohne DE: das ist meist die Nummer des Kunden;
+# EU = One-Stop-Shop, XI = Nordirland, GB und CH sind Drittland).
+EU_KENNUNGEN = frozenset("AT BE BG CY CZ DK EE EL ES FI FR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split())
+
+
+def _schluessel_13b(a: Angaben) -> str:
+    """#84: 506 = sonstige Leistung eines im übrigen Gemeinschaftsgebiet ansässigen Unternehmers (§ 13b Abs. 1 UStG),
+    sonst 511 = im Ausland ansässiger Unternehmer (§ 13b Abs. 2 Nr. 1)."""
+    kennung = (a.aussteller_steuernr or "").strip().upper()[:2]
+    return "506" if kennung in EU_KENNUNGEN else "511"
+
+
 def _schluessel_aus_beleg(a: Angaben) -> str | None:
     if a.hinweis == "13b":
-        return "511"
+        return _schluessel_13b(a)
     if a.steuer_fremd:  # #64: Steuer eines anderen Landes ist keine deutsche Vorsteuer
         return ""
     saetze = _saetze(a)

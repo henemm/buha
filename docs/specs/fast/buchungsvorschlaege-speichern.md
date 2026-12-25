@@ -32,7 +32,7 @@ Nicht dabei: jede Bildschirm-Änderung und die Schnittstelle des Dienstes (#22, 
 
 **Mehrere Steuersätze:** Hat der Beleg mehr als einen Steuersatz außer 0 %, ist der Schlüssel `mehrere` (keine Ersatzwahl aus der Historie), Grund „Beleg hat mehrere Steuersätze“, die Sätze stehen im Vorschlag (`saetze`). Ein solcher Vorschlag ist nie sicher.
 
-**Konto-Namen:** `lies_kontoblatt` übernimmt „Beschriftung Gegenkonto“; das Regelwerk kennt je Gegenkonto den zuletzt gebuchten Namen. Steuer in Worten über eine feste Tabelle in `texte_de.py`: 401 „19 % Vorsteuer“, 402 „7 % Vorsteuer“, 511 „Ausland (Steuer schuldet der Empfänger)“, leer „ohne Steuer“, `mehrere` „<Sätze> Vorsteuer“ (z. B. „7 % und 19 % Vorsteuer“); unbekannter Schlüssel „Schlüssel <n>“.
+**Konto-Namen:** `lies_kontoblatt` übernimmt „Beschriftung Gegenkonto“; das Regelwerk kennt je Gegenkonto den zuletzt gebuchten Namen. Steuer in Worten über eine feste Tabelle in `texte_de.py`: 401 „19 % Vorsteuer“, 402 „7 % Vorsteuer“, 506 „EU-Ausland (Steuer schuldet der Empfänger)“, 511 „Ausland (Steuer schuldet der Empfänger)“, leer „ohne Steuer“, `mehrere` „<Sätze> Vorsteuer“ (z. B. „7 % und 19 % Vorsteuer“); unbekannter Schlüssel „Schlüssel <n>“.
 
 **Regel vor Historie:** Gibt es für den erkannten Lieferanten eine Regel (die jüngste gilt), kommt das Konto aus der Regel; die Steuer aus dem Beleg, sonst aus der Regel. Der Vorschlag ist dann sicher, außer bei mehreren Steuersätzen.
 
