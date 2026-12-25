@@ -773,3 +773,19 @@ def test_69_fehlende_rechnung_verschiebt_nichts_um_einen_monat():
     zahlungen = [t(f"M{m}", betrag=-990, datum=f"2026-0{m}-03T09:00:00+00:00", gegen="Beispiel Hosting GmbH") for m in (3, 4, 5)]
     belege = [b(f"R{m}", brutto="9.90", datum=f"2026-0{m}-01", aussteller="Beispiel Hosting GmbH") for m in (3, 5)]
     assert ordne_zu(zahlungen, belege, set()) == [("M3", "R3", 990, "name"), ("M5", "R5", 990, "name")]
+
+
+def test_70_nummerntreffer_mit_gleichem_betrag_hat_vorrang():
+    belege = [b("B1", nummer="20417"), b("B2", nummer="20418", datum="2026-04-05")]
+    assert ordne_zu([t("T1", zweck="Rechnung 20417")], belege, set()) == [("T1", "B1", 11900, "nummer")]
+
+
+def test_70_nummerntreffer_gilt_ueber_das_zeitfenster_hinaus():
+    zahlung = t("T1", datum="2026-06-12T09:00:00+00:00", zweck="Rechnung 20417")  # 70 Tage nach dem Beleg
+    assert ordne_zu([zahlung], [b("B1", nummer="20417")], set()) == [("T1", "B1", 11900, "nummer")]
+    assert ordne_zu([t("T1", datum="2026-06-12T09:00:00+00:00")], [b("B1")], set()) == []
+
+
+def test_70_zwei_nummerntreffer_bleiben_mehrdeutig():
+    belege = [b("B1", nummer="20417"), b("B2", nummer="20417", datum="2026-04-05")]
+    assert ordne_zu([t("T1", zweck="Rechnung 20417")], belege, set()) == []

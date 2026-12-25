@@ -74,11 +74,11 @@ def _regel(t: dict, a: Angaben) -> str | None:
     if a.art not in (("rechnung",) if t["betrag"] < 0 else ("rechnung", "gutschrift")):
         return None
     tage = (date.fromisoformat(t["datum"][:10]) - date.fromisoformat((a.datum or a.leistungsdatum)[:10])).days
-    if not -VOR <= tage <= (NACH if kurs is None else NACH_FREMD):
-        return None
     nummer = normiert(a.rechnungsnummer or "")
     if len(nummer) >= MIN_NUMMER and nummer in normiert(t.get("zweck") or ""):
-        return "nummer"
+        return "nummer"  # #70: genannte Rechnungsnummer gilt auch außerhalb des Zeitfensters
+    if not -VOR <= tage <= (NACH if kurs is None else NACH_FREMD):
+        return None
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     return "name" if a.aussteller and any(w in a.aussteller.lower() for w in woerter) else None
 
@@ -108,6 +108,8 @@ def _beste(konkurrenz: list, k: tuple, achse: int) -> bool:
     und Belegdatum, und jeder Konkurrent liegt auf `achse` (3 Zahltag, 4 Belegdatum) mindestens MONAT_ABSTAND Tage entfernt
     (andere Monatsrechnung). Sonst bleibt es mehrdeutig."""
     andere = [x for x in konkurrenz if x is not k]
+    if k[2] == "nummer" and all(x[2] != "nummer" for x in andere):
+        return True  # #70: genannte Rechnungsnummer entscheidet allein, Namenstreffer desselben Betrags stören nicht
     rang = lambda x: (x[2] != "nummer", abs((x[3] - x[4]).days))
     return all(rang(k) < rang(x) and abs((x[achse] - k[achse]).days) >= MONAT_ABSTAND for x in andere)
 
