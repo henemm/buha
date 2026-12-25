@@ -667,3 +667,48 @@ def test_66_fliesstext_mit_rechtsform_ist_kein_aussteller():
     a = lies(text_pdf(["Beispiel Verein", "Wir danken der Beispiel Partner GmbH für die freundliche Unterstützung dieses Auftrags",
                        "Date 2026-02-02", "Gesamt 10,00 EUR"]), "v.pdf")
     assert a.aussteller == "Beispiel Verein"
+
+
+# --- #57: französische Belege, Betrag, Datum und Nummer (Texte erfunden) ---
+def _fr(zeilen):
+    return lies(text_pdf(["Exemple Parking SAS", "99999 Irgendville"] + zeilen), "b.pdf", EIGENE)
+
+
+def test_57_beispiel_aus_dem_issue_eine_zeile():
+    a = _fr(["Facture", "Numéro de facture F-1001 · Date d’émission 03.02.2026 · Montant TTC 12,00 €"])
+    assert (a.brutto, a.datum, a.rechnungsnummer) == (Decimal("12.00"), "2026-02-03", "F-1001")
+
+
+def test_57_recu_mit_montant_a_payer_ttc():
+    a = _fr(["Reçu", "Numéro de reçu : R-1001", "Date d’émission du reçu : 03.02.2026",
+             "Produits et services Montant HT TVA Montant TTC", "Stationnement 10,00 € 20% 12,00 €",
+             "Montant HT : 10,00 €", "Montant TVA : 2,00 €", "Montant à payer TTC : 12,00 €"])
+    assert (a.brutto, a.datum, a.rechnungsnummer) == (Decimal("12.00"), "2026-02-03", "R-1001")
+
+
+@pytest.mark.parametrize("zeile", ["Net à payer 12,00 €", "Total TTC 12,00 €", "Montant total payé TTC : 12,00 €"])
+def test_57_weitere_summenwoerter(zeile):
+    assert _fr(["Facture", "Total HT 10,00 €", zeile]).brutto == Decimal("12.00")
+
+
+def test_57_beschriftungsblock_werte_darunter_in_gleicher_reihenfolge():
+    a = _fr(["Facture", "Numéro de facture :", "Date d’émission de la facture :", "Échéance de paiement :",
+             "FA-2026-0042", "03.02.2026", "05.03.2026", "Montant à payer TTC : 12,00 €"])
+    assert a.rechnungsnummer == "FA-2026-0042"
+
+
+def test_57_faelligkeit_vor_ausstellung_ausstellung_gilt():
+    a = _fr(["Facture", "Date d’échéance 10.03.2026", "Date d’émission 03.02.2026", "Total TTC 12,00 €"])
+    assert a.datum == "2026-02-03"
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["Facture", "Numéro de facture :", "Date d’émission de la facture :", "FA-2026-0042"],  # zu wenig Werte
+    ["Facture", "Numéro de carte : 4970XXXXXX1234", "Numéro d’autorisation : 123456"],
+])
+def test_57_nummer_bleibt_leer_wenn_unklar(zeilen):
+    assert _fr(zeilen).rechnungsnummer is None
+
+
+def test_57_total_ht_allein_ist_kein_rechnungsbetrag():
+    assert _fr(["Facture", "Total HT 10,00 €"]).brutto is None

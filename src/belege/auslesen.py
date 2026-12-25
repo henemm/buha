@@ -186,10 +186,12 @@ def _passende_teile(teile: list[tuple], brutto: Decimal | None) -> list[Teil]:
 
 ZAHL = re.compile(r"(?<![\d.,])\d{1,3}(?:[.,\xa0\N{NARROW NO-BREAK SPACE}]?\d{3})*[.,]\d{2}(?![.,]?\d)")
 SUMME = re.compile(r"\b(?:Gesamtbetrag|Rechnungsbetrag|Endbetrag|Summe brutto|Gesamtsumme(?!\s+Steuer)"
-                   r"|Summe(?!\s+Steuer)(?:\s*\(brutto\))?|Gesamt|Total(?!\s+(?:excl|VAT|tax))"
+                   r"|Summe(?!\s+Steuer)(?:\s*\(brutto\))?|Gesamt|Total(?!\s+(?:excl|VAT|tax|HT\b|TVA))"
                    r"|Amount due|Amount paid|Zahlbetrag|Zu zahlender Betrag|Auszahlungsbetrag"
                    # #53: ohne Netto; „Gesamtpreis“ als Spaltenkopf (ohne Betrag in der Zeile) zählt nicht
-                   r"|(?:Gesamtpreis|Insgesamt)(?![\s(:]*netto)(?=[^\n]*\d[.,]\d\d))(?!\w)", re.I)
+                   r"|(?:Gesamtpreis|Insgesamt)(?![\s(:]*netto)(?=[^\n]*\d[.,]\d\d)"
+                   # #57: französisch; „Montant TTC“ als Spaltenkopf (ohne Betrag in der Zeile) zählt nicht
+                   r"|Montant(?:\s+total)?(?:\s+(?:à payer|payé|dû))?\s+TTC(?=[^\n]*\d[.,]\d\d)|Net à payer)(?!\w)", re.I)
 # #52: Zeilen wie „USt. Gesamt 100,00 19,00“ oder „Gesamt USt 19,00“ nennen die Steuer, nicht den Rechnungsbetrag.
 _MIT_SATZ = r"(?:\(?\d{1,2}(?:[.,]\d{1,2})?\s?%\)?[\s:]*)?"
 STEUERSUMME = re.compile(
@@ -211,12 +213,15 @@ MONATE = {"jan": 1, "feb": 2, "mär": 3, "mae": 3, "mar": 3, "apr": 4, "mai": 5,
 DATUM = re.compile(r"(?<!\d)(?:(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)|(\d{4})-(\d{2})-(\d{2})"
                    r"|(\d{1,2})\.\s*([A-Za-zÄä]{3,9})\.?\s+(\d{4})|([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})"
                    r"|(\d{4})/(\d{2})/(\d{2})|(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/]))")
-DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Datum|Date)\b", re.I)
+DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Date d[’']émission|Date de (?:la )?facture"
+                        r"|Datum|Date(?!\s+d[’']échéance))\b", re.I)  # #57: Fälligkeit ist kein Rechnungsdatum
 LEISTUNG_WORT = re.compile(r"Leistungsdatum|Lieferdatum|Leistungszeitraum|Service period|Billing period", re.I)
 NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg-?Nr\.?|Beleg-?nummer"
-                    r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number)[ \t]*:?[ \t]*", re.I)
+                    r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number"
+                    r"|Numéro de (?:facture|reçu)|N[°º] de facture|Facture n[°º])[ \t]*:?[ \t]*", re.I)  # #57: französisch
 NUMMER_WERT = re.compile(r"(?=[A-Z0-9/-]*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)*(?:[ \xa0]\d{3,}(?![.,]?\d))?", re.I)
-NUMMER_VORRANG = re.compile(r"Invoice number|Rechnungsnummer", re.I)
+NUMMER_VORRANG = re.compile(r"Invoice number|Rechnungsnummer|Numéro de facture", re.I)
+BESCHRIFTUNG = re.compile(r"[^\d:]{2,60}:")  # #57: Zeile nur aus einer Beschriftung, Wert steht woanders
 KENN_WORT = re.compile(r"USt-?IdNr|USt-?ID|VAT|Steuernummer|St\.-Nr\.", re.I)
 KENNUNG = re.compile(r"\b(?:(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|EU|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)"
                      r"[0-9A-Z]{8,12}|\d{2,3}/\d{3,4}/\d{4,5})\b")
@@ -498,6 +503,17 @@ def _teile_aus_text(a: Angaben, zeilen: list[str]) -> list[Teil]:
     return _passende_teile(teile, a.brutto)
 
 
+def _wert_unter(zeilen: list[str], i: int) -> str:
+    """#57: Wert zur Beschriftung in Zeile i aus der Zeile darunter. Folgen weitere Beschriftungen ohne Wert, stehen die
+    Werte in derselben Reihenfolge unter dem Block; nur bei genau so vielen Wertzeilen, sonst lieber leer als falsch."""
+    ist = lambda z: bool(BESCHRIFTUNG.fullmatch(z.strip()))
+    k = 1
+    while i + k < len(zeilen) and ist(zeilen[i + k]):
+        k += 1
+    werte = zeilen[i + k:i + 2 * k]
+    return werte[0] if len(werte) == k and not any(ist(z) for z in werte) else ""
+
+
 def _nummer(text: str) -> str | None:
     """Rechnungsnummer hinter dem Schlüsselwort (gleiche oder nächste Zeile), „Invoice number“ und
     „Rechnungsnummer“ zuerst. Steht das Wort am Ende eines Tabellenkopfs, gilt die Spalte darunter (#111)."""
@@ -508,7 +524,7 @@ def _nummer(text: str) -> str | None:
         for m in NUMMER.finditer(z):
             davor, rest = z[:m.start()].split(), z[m.end():].strip()
             if rest or not davor:
-                wert = NUMMER_WERT.match(rest or unten.strip())
+                wert = NUMMER_WERT.match(rest or _wert_unter(zeilen, i).strip())
             else:  # Tabellenkopf: nur bei gleich vielen Teilen, sonst lieber leer als falsch
                 teile = unten.split()
                 wert = NUMMER_WERT.fullmatch(teile[len(davor)]) if len(teile) == len(davor) + 1 else None

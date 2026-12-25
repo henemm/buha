@@ -1,0 +1,79 @@
+FFF..FF..F                                                               [100%]
+=================================== FAILURES ===================================
+__________________ test_57_beispiel_aus_dem_issue_eine_zeile ___________________
+
+    def test_57_beispiel_aus_dem_issue_eine_zeile():
+        a = _fr(["Facture", "Numéro de facture F-1001 · Date d’émission 03.02.2026 · Montant TTC 12,00 €"])
+>       assert (a.brutto, a.datum, a.rechnungsnummer) == (Decimal("12.00"), "2026-02-03", "F-1001")
+E       AssertionError: assert (None, '2026-02-03', None) == (Decimal('12....03', 'F-1001')
+E         
+E         At index 0 diff: None != Decimal('12.00')
+E         Use -v to get more diff
+
+tests/test_auslesen.py:570: AssertionError
+_____________________ test_57_recu_mit_montant_a_payer_ttc _____________________
+
+    def test_57_recu_mit_montant_a_payer_ttc():
+        a = _fr(["Reçu", "Numéro de reçu : R-1001", "Date d’émission du reçu : 03.02.2026",
+                 "Produits et services Montant HT TVA Montant TTC", "Stationnement 10,00 € 20% 12,00 €",
+                 "Montant HT : 10,00 €", "Montant TVA : 2,00 €", "Montant à payer TTC : 12,00 €"])
+>       assert (a.brutto, a.datum, a.rechnungsnummer) == (Decimal("12.00"), "2026-02-03", "R-1001")
+E       AssertionError: assert (None, '2026-02-03', None) == (Decimal('12....03', 'R-1001')
+E         
+E         At index 0 diff: None != Decimal('12.00')
+E         Use -v to get more diff
+
+tests/test_auslesen.py:577: AssertionError
+__________ test_57_weitere_summenwoerter[Net \xe0 payer 12,00 \u20ac] __________
+
+zeile = 'Net à payer 12,00 €'
+
+    @pytest.mark.parametrize("zeile", ["Net à payer 12,00 €", "Total TTC 12,00 €", "Montant total payé TTC : 12,00 €"])
+    def test_57_weitere_summenwoerter(zeile):
+>       assert _fr(["Facture", "Total HT 10,00 €", zeile]).brutto == Decimal("12.00")
+E       AssertionError: assert Decimal('10.00') == Decimal('12.00')
+E        +  where Decimal('10.00') = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Exemple Park...stung=False, netto=None, steuer=None, brutto=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, teile=[]).brutto
+E        +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Exemple Park...stung=False, netto=None, steuer=None, brutto=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, teile=[]) = _fr(['Facture', 'Total HT 10,00 €', 'Net à payer 12,00 €'])
+E        +  and   Decimal('12.00') = Decimal('12.00')
+
+tests/test_auslesen.py:582: AssertionError
+______ test_57_beschriftungsblock_werte_darunter_in_gleicher_reihenfolge _______
+
+    def test_57_beschriftungsblock_werte_darunter_in_gleicher_reihenfolge():
+        a = _fr(["Facture", "Numéro de facture :", "Date d’émission de la facture :", "Échéance de paiement :",
+                 "FA-2026-0042", "03.02.2026", "05.03.2026", "Montant à payer TTC : 12,00 €"])
+>       assert a.rechnungsnummer == "FA-2026-0042"
+E       AssertionError: assert None == 'FA-2026-0042'
+E        +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-03', leistungsdatum=None, aussteller='Exem...ift=None, leistung=True, netto=None, steuer=None, brutto=None, waehrung='EUR', steuersaetze=[], hinweis=None, teile=[]).rechnungsnummer
+
+tests/test_auslesen.py:588: AssertionError
+_____________ test_57_faelligkeit_vor_ausstellung_ausstellung_gilt _____________
+
+    def test_57_faelligkeit_vor_ausstellung_ausstellung_gilt():
+        a = _fr(["Facture", "Date d’échéance 10.03.2026", "Date d’émission 03.02.2026", "Total TTC 12,00 €"])
+>       assert a.datum == "2026-02-03"
+E       AssertionError: assert '2026-03-10' == '2026-02-03'
+E         
+E         - 2026-02-03
+E         ?       ^  -
+E         + 2026-03-10
+E         ?       ^ +
+
+tests/test_auslesen.py:593: AssertionError
+_______________ test_57_total_ht_allein_ist_kein_rechnungsbetrag _______________
+
+    def test_57_total_ht_allein_ist_kein_rechnungsbetrag():
+>       assert _fr(["Facture", "Total HT 10,00 €"]).brutto is None
+E       AssertionError: assert Decimal('10.00') is None
+E        +  where Decimal('10.00') = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Exemple Park...stung=False, netto=None, steuer=None, brutto=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, teile=[]).brutto
+E        +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Exemple Park...stung=False, netto=None, steuer=None, brutto=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, teile=[]) = _fr(['Facture', 'Total HT 10,00 €'])
+
+tests/test_auslesen.py:605: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_auslesen.py::test_57_beispiel_aus_dem_issue_eine_zeile - As...
+FAILED tests/test_auslesen.py::test_57_recu_mit_montant_a_payer_ttc - Asserti...
+FAILED tests/test_auslesen.py::test_57_weitere_summenwoerter[Net \xe0 payer 12,00 \u20ac]
+FAILED tests/test_auslesen.py::test_57_beschriftungsblock_werte_darunter_in_gleicher_reihenfolge
+FAILED tests/test_auslesen.py::test_57_faelligkeit_vor_ausstellung_ausstellung_gilt
+FAILED tests/test_auslesen.py::test_57_total_ht_allein_ist_kein_rechnungsbetrag
+6 failed, 4 passed, 101 deselected in 0.05s
