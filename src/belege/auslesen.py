@@ -342,8 +342,11 @@ def _datum_hinter(text: str, wort: re.Pattern, reihenfolge: str | None = None) -
         d = _datum(text[m.end():].split("\n", 1)[0], reihenfolge)
         if d:
             return d
-    for m in wort.finditer(text):  # #58: der Wert steht in der Folgezeile unter der Beschriftung
-        folge = next((z for z in text[m.end():].split("\n")[1:] if z.strip()), "")
+    for m in wort.finditer(text):  # #58: Beschriftung allein in der Zeile, der Wert steht in der Folgezeile
+        zeilen = text[m.end():].split("\n")
+        if zeilen[0].strip(" :\t"):
+            continue  # weiter Text in der Zeile: Spaltenkopf einer Tabelle, die Folgezeile ist eine Datenzeile
+        folge = next((z for z in zeilen[1:] if z.strip()), "")
         d = _datum(folge)
         if d:
             return d
