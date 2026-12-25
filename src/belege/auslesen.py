@@ -232,6 +232,11 @@ def _hinter(zeilen: list[str], wort: re.Pattern, letzte: bool = False, letzter_b
     return None, None
 
 
+def _betrag_in_zeile(zeile: str) -> bool:
+    """Steht hinter einem Summenwort der Zeile schon ein Betrag (dann ist die Folgezeile nicht die Betragszeile)?"""
+    return any(ZAHL.search(zeile[m.end():]) for m in SUMME.finditer(zeile))
+
+
 def _aus_spalte(zeilen: list[str], kopf: re.Pattern):
     """#54: Betrag in der Spalte unter einem Kopfwort, wenn der Kopf selbst keine Beträge hat. Nur wenn die Zeile darunter
     genau so viele Werte (Beträge und Sätze) hat wie der Kopf Spalten, sonst lieber leer als falsch.
@@ -365,6 +370,8 @@ def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
     if a.brutto is not None and a.netto is not None and a.netto + (a.steuer or 0) != a.brutto:
         a.netto = a.steuer = None
     zeile = zeilen[i_brutto] if i_brutto is not None else "\n".join(zeilen)
+    if i_brutto is not None and i_brutto + 1 < len(zeilen) and not _betrag_in_zeile(zeilen[i_brutto]):
+        zeile += "\n" + zeilen[i_brutto + 1]  # #63: Beschriftung und Betrag in zwei Zeilen, die Währung steht beim Betrag
     a.waehrung = next((w for muster, w in WAEHRUNGEN if muster.search(zeile)), "EUR")
     for z in zeilen:
         if STEUER.search(z):
