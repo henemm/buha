@@ -79,6 +79,17 @@ def test_74_eingang_vom_kunden_findet_die_eigene_ausgangsrechnung_ueber_den_empf
     assert ordne_zu([ausgang], [rechnung], set()) == []
 
 
+def test_103_doppelt_abgelegte_rechnung_zaehlt_als_ein_beleg():
+    eingang = t("T1", betrag=50000, gegen="Musterkunde GmbH")
+    zwei = [b(s, brutto="500.00", aussteller="Eigene Firma GmbH", empfaenger="Musterkunde GmbH", nummer="R-1") for s in ("R1b", "R1a")]
+    assert ordne_zu([eingang], zwei, set()) == [("T1", "R1a", 50000, "name")]  # die kleinere Kennung vertritt beide
+    assert ordne_zu([eingang], zwei, {"R1a"}) == []  # ist eine Datei schon zugeordnet, ist die Rechnung vergeben
+    andere = [zwei[0], b("R2", brutto="500.00", aussteller="Eigene Firma GmbH", empfaenger="Musterkunde GmbH", nummer="R-2")]
+    assert ordne_zu([eingang], andere, set()) == []  # verschiedene Nummern bleiben zwei Belege
+    ohne = [b(s, brutto="500.00", aussteller="Eigene Firma GmbH", empfaenger="Musterkunde GmbH") for s in ("X1", "X2")]
+    assert ordne_zu([eingang], ohne, set()) == []  # ohne Nummer ist nicht sicher, dass es dieselbe Rechnung ist
+
+
 def test_ac6_vergebene_zaehlen_nicht_und_reihenfolge_egal():
     assert ordne_zu([t("T1")], [b("B1"), b("B2")], {"B1"}) == [("T1", "B2", 11900, "name")]
     assert ordne_zu([t("T1"), t("T2")], [b("B1")], {"T1"}) == [("T2", "B1", 11900, "name")]

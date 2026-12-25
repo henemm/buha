@@ -114,9 +114,23 @@ def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], verge
     return _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, [*bestaetigt, *(p[:2] for p in erste if p[3] == "nummer")]))
 
 
+def _einzeln(belege: list[tuple[str, Angaben]], vergeben: set[str]) -> list[tuple[str, Angaben]]:
+    """#103: Dateien mit gleicher Rechnungsnummer, gleichem Aussteller, Empfänger, Betrag, Datum und Art sind eine Rechnung:
+    die kleinste Kennung vertritt sie, die anderen entfallen; ist eine davon schon vergeben, gilt die Rechnung als vergeben.
+    Ohne Rechnungsnummer wird nie zusammengefasst."""
+    schluessel = lambda a: (normiert(a.rechnungsnummer or ""), normiert(a.aussteller or ""), normiert(a.empfaenger or ""),
+                            a.brutto, a.datum or a.leistungsdatum, a.art, a.waehrung)
+    gruppen: dict[tuple, list[str]] = {}
+    for s, a in belege:
+        if schluessel(a)[0]:
+            gruppen.setdefault(schluessel(a), []).append(s)
+    weg = {s for g in gruppen.values() for s in sorted(g)[1:]} | {s for g in gruppen.values() if vergeben & set(g) for s in g}
+    return [(s, a) for s, a in belege if s not in weg]
+
+
 def _paare(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str], gelernt: dict) -> list[tuple]:
     offen = [t for t in zahlungen(transaktionen) if t["finom_id"] not in vergeben and t.get("datum") and t["betrag"]]
-    frei = [(s, a) for s, a in belege if s not in vergeben and a.brutto and a.waehrung in ("EUR", *KURS)
+    frei = [(s, a) for s, a in _einzeln(belege, vergeben) if s not in vergeben and a.brutto and a.waehrung in ("EUR", *KURS)
             and (a.datum or a.leistungsdatum)]
     kandidaten = [(t, s, r, _tag(t["datum"]), _tag(a.datum or a.leistungsdatum))
                   for t in offen for s, a in frei if (r := _regel(t, a, gelernt))]
