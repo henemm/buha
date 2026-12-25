@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import re
 import shutil
 import subprocess
@@ -106,7 +107,8 @@ def pdf_text(daten: bytes) -> str:
 # ---- Texterkennung für Scans und Fotos (#68, ADR-0020): Tesseract und pdftoppm auf dem Server, nichts geht nach außen ----
 OCR_DPI = 200
 OCR_MIN_KONFIDENZ = 60  # schlechter erkannte Wörter bleiben weg: lieber leer als falsch
-OCR_ZEIT = 60  # Sekunden je Aufruf
+OCR_ZEIT = 120  # Sekunden je Aufruf
+_OCR_UMGEBUNG = {**os.environ, "OMP_THREAD_LIMIT": "1"}  # sonst bremsen sich Threads auf ausgelasteten Rechnern aus
 
 
 def _tesseract(bild: bytes | Path) -> str:
@@ -114,7 +116,7 @@ def _tesseract(bild: bytes | Path) -> str:
     eingabe = bild if isinstance(bild, bytes) else None
     ziel = "stdin" if eingabe is not None else str(bild)
     r = subprocess.run(["tesseract", ziel, "stdout", "-l", "deu+eng", "--psm", "6", "tsv"],
-                       input=eingabe, capture_output=True, timeout=OCR_ZEIT, check=True)
+                       input=eingabe, capture_output=True, timeout=OCR_ZEIT, check=True, env=_OCR_UMGEBUNG)
     zeilen: dict[tuple, list[str]] = {}
     for z in r.stdout.decode("utf-8", "replace").splitlines()[1:]:
         f = z.split("\t")
