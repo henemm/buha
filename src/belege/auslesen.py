@@ -222,7 +222,9 @@ KENNUNG = re.compile(r"\b(?:(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|EU|FI|FR|HR|HU|IE|I
                      r"[0-9A-Z]{8,12}|\d{2,3}/\d{3,4}/\d{4,5})\b")
 HINWEIS_13B = re.compile(r"Steuerschuldnerschaft des Leistungsempfängers|Reverse Charge|§\s?13b", re.I)
 HINWEIS_FREI = re.compile(r"steuerfrei|§\s?4 Nr\.|nicht steuerbar|Kleinunternehmer|§\s?19 UStG", re.I)
-RECHTSFORM = re.compile(r"\b(?:GmbH|AG|UG|GbR|e\.K\.|KG|Inc\.|Ltd|LLC|B\.V\.|S\.A\.|SAS|PBC)(?!\w)")
+RECHTSFORM = re.compile(r"\b(?:GmbH|AG|UG|GbR|e\.K\.|KG|Inc\.|Ltd|LLC|B\.V\.|S\.A\.|SAS|PBC|Co\.|Pte\.)(?!\w)")
+UEBERSCHRIFT = re.compile(r"^(?:page\s+\d+(?:\s+(?:of|/)\s+\d+)?|seite\s+\d+(?:\s*(?:von|/)\s*\d+)?|rechnung(?:s\w*)?|invoice|receipt"
+                          r"|quittung|beleg|gutschrift|bill to|rechnungsempf[aä]nger|empf[aä]nger|kunde|customer)\W*$", re.I)
 AUSLAND_FORM = re.compile(r"\b(?:Inc\.?|Ltd\.?|LLC|Limited|B\.V\.|S\.A\.|S\.à\s?r\.l\.|PBC|Corp\.?|Pty|Oy|AB|ApS)(?!\w)")
 AUSLAND_LAND = re.compile(r"\b(?:USA|United States|United Kingdom|UK|Ireland|Irland|Netherlands|Niederlande|Canada|Kanada"
                           r"|Singapore|Australia)\b|,\s?[A-Z]{2}\s\d{5}\b")
@@ -342,10 +344,23 @@ def _anschrift(zeilen: list[str], i: int) -> bool:
     return any(PLZ_ORT.search(z) for z in zeilen[max(0, i - 2):i + 3])
 
 
+SATZWOERTER = {"der", "die", "das", "und", "für", "wir", "sie", "ihr", "ihre", "ist", "sind", "wird", "mit", "von", "bei",
+               "the", "and", "for", "we", "you", "your", "is", "are", "this", "that", "with", "thank", "please", "bitte"}
+
+
+def _fliesstext(zeile: str) -> bool:
+    """#66: ein Satz (mindestens drei Füllwörter) mit zufälliger Rechtsform ist kein Ausstellername."""
+    return sum(w in SATZWOERTER for w in re.findall(r"[a-zäöüß]+", zeile.lower())) >= 3
+
+
 def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
     eigen = [e.lower() for e in regeln.empfaenger]
-    kandidaten = [i for i, z in enumerate(zeilen) if RECHTSFORM.search(z) and not any(e in z.lower() for e in eigen)]
-    kandidaten = kandidaten or [i for i, z in enumerate(zeilen) if z.strip()][:1]
+    # #66: Fließtext ist kein Name; ohne Rechtsform gilt die erste Zeile, es sei denn, sie ist
+    # eine Überschrift oder Seitenzahl oder hat keine Buchstaben, dann bleibt das Feld leer
+    kandidaten = [i for i, z in enumerate(zeilen) if RECHTSFORM.search(z) and not _fliesstext(z)
+                  and not any(e in z.lower() for e in eigen)]
+    erste = [i for i, z in enumerate(zeilen) if z.strip()][:1]
+    kandidaten = kandidaten or [i for i in erste if re.search(r"[^\W\d_]", zeilen[i]) and not UEBERSCHRIFT.match(zeilen[i].strip())]
     if kandidaten:
         a.aussteller = zeilen[kandidaten[0]].strip()[:120]
         a.aussteller_anschrift = _anschrift(zeilen, kandidaten[0])
