@@ -515,3 +515,17 @@ def test_54_spaltenkopf_bruttorechnungsbetrag(kopf, werte, brutto):
 ])
 def test_54_spalten_passen_nicht_betrag_bleibt_leer(kopf, werte):
     assert _text69(["Beratung 1 Std.", kopf, werte]).brutto is None
+
+
+# --- #55: ein offener Rest 0,00 („Amount due 0.00“) überschreibt nie einen Gesamtbetrag (Texte erfunden) ---
+@pytest.mark.parametrize("zeilen, brutto", [
+    (["Total", "48.00", "Amount due 0.00"], "48.00"),  # „Total“ allein über seinem Wert
+    (["Total 48.00", "Amount paid 48.00", "Amount due 0.00"], "48.00"),
+    (["Gesamtbetrag", "48,00", "Zu zahlender Betrag 0,00"], "48.00"),
+])
+def test_55_offener_rest_null_ueberschreibt_keinen_gesamtbetrag(zeilen, brutto):
+    assert _text69(["Beratung 1 Std."] + zeilen).brutto == Decimal(brutto)
+
+
+def test_55_nur_null_als_summe_bleibt_null():
+    assert _text69(["Gutschein eingelöst", "Total 0.00", "Amount due 0.00"]).brutto == Decimal("0.00")
