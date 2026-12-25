@@ -28,6 +28,7 @@ ALLERWELTSWOERTER = {"gmbh", "deutschland", "germany", "europe", "international"
                      "und", "der", "die", "das", "den", "dem", "des", "für", "von", "mit", "bei", "zum", "zur",
                      "the", "and", "for", "ltd", "inc", "llc", "ohg", "plc"}  # #2: kurze Füllwörter zählen nie
 LAENDERWOERTER = {"deutschland", "germany"}  # #76: zählen nie allein, trennen aber Landesgesellschaften bei Gleichstand
+RECHTSFORMEN = {"ag", "kg", "ug", "se", "ev", "gbr", "kgaa", "mbh", "co", "eg", "gmbh"}  # #78: nie als Kürzel
 UNSCHARF_AB = 7  # #77: Namenswörter ab sieben Buchstaben treffen auch mit einem Tippfehler, dann höchstens „wahrscheinlich“
 MIN_BUCHUNGEN = 2
 ANLAGE_GRENZE, GWG_GRENZE = Decimal(800), Decimal("250")  # #6: Netto über 800 € Anlagegut?, über 250 € GWG?
@@ -213,6 +214,20 @@ def _erkenne(regeln: Regelwerk, text: str, unscharf: bool = False, eigen: set[st
     return (beste[0], False) if len(beste) == 1 else (None, len(beste) > 1)
 
 
+def kuerzel(name: str) -> str | None:
+    """#78: Anfangsbuchstaben der Namenswörter in ihrer Reihenfolge („Muster Werke GmbH“ → „MW“); nur bei zwei bis vier Wörtern."""
+    woerter = [w for w in re.findall(r"[^\W\d_]{3,}", name) if w.lower() not in ALLERWELTSWOERTER]
+    return "".join(w[0] for w in woerter).upper() if 2 <= len(woerter) <= 4 else None
+
+
+def _erkenne_kuerzel(regeln: Regelwerk, text: str) -> tuple[int | None, bool]:
+    """#78: (Konto, mehrdeutig): ein groß geschriebenes Kürzel als ganzes Wort im Text, das die Anfangsbuchstaben
+    des Namens genau eines Kontos sind. Rechtsformen („AG“) zählen nie."""
+    worte = {w for w in re.findall(r"\b[A-ZÄÖÜ]{2,4}\b", text) if w.lower() not in ALLERWELTSWOERTER | RECHTSFORMEN}
+    konten = [k for k, l in regeln.items() if kuerzel(l.name) in worte]
+    return (konten[0], False) if len(konten) == 1 else (None, len(konten) > 1)
+
+
 def _schluessel_aus_beleg(a: Angaben) -> str | None:
     if a.hinweis == "13b":
         return "511"
@@ -312,6 +327,11 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
             if konto is not None:
                 v.gruende.append(LIEFERANT_NUR_TEXT)
         v.unscharf = konto is not None or mehrdeutig
+    if konto is None:  # #78: zuletzt das Kürzel aus den Anfangsbuchstaben, nur im Aussteller; es löst auch Gleichstand im Text
+        k2, md2 = _erkenne_kuerzel(regeln, angaben.aussteller or "")
+        if k2 is not None or not mehrdeutig:
+            konto, mehrdeutig = k2, md2
+            v.unscharf = v.unscharf or konto is not None or mehrdeutig
     if konto is None:
         v.gruende.append(LIEFERANT_MEHRDEUTIG if mehrdeutig else LIEFERANT_UNBEKANNT)
     elif konto in (vorgaben or {}):

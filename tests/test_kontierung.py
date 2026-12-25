@@ -687,3 +687,40 @@ def test_77_eigene_und_haeufige_woerter_zaehlen_auch_mit_tippfehler_nie():
     text = "Rechnung an Kunde Beispielstrassr 5"
     assert schlage_vor(angaben("Anders"), regeln, text, eigene=["Beispielstrasse 5"]).gruende == [LIEFERANT_UNBEKANNT]
     assert schlage_vor(angaben("Anders"), regeln, text, haeufig={"beispielstrasse"}).gruende == [LIEFERANT_UNBEKANNT]
+
+
+def test_78_kuerzel_aus_den_anfangsbuchstaben_trifft_aber_nur_wahrscheinlich():
+    """Erfundenes Beispiel: Kontoblatt „Muster Werke GmbH“, Beleg „MW Service AG“."""
+    regeln = lerne(_zwei(70050, "Muster Werke GmbH"))
+    v = schlage_vor(angaben("MW Service AG", ["19"]), regeln)
+    assert v.konto == 70050 and not v.gruende and stufe(v, regeln)[0] == "wahrscheinlich"
+    v = schlage_vor(angaben("MW Service AG", ["19"]), regeln, vorgaben={70050: (6530, "401")})
+    assert v.konto == 70050 and stufe(v, regeln)[0] == "wahrscheinlich"  # auch mit Regel nie „sicher“
+
+
+def test_78_kuerzel_gilt_nur_als_ganzes_grosses_wort_und_nicht_als_rechtsform():
+    regeln = lerne(_zwei(70050, "Muster Werke GmbH") + _zwei(70051, "Alpha Gamma"))
+    assert schlage_vor(angaben("Mw-Service"), regeln).gruende == [LIEFERANT_UNBEKANNT]  # klein geschrieben
+    assert schlage_vor(angaben("MWS Service"), regeln).gruende == [LIEFERANT_UNBEKANNT]  # Teil eines Worts
+    assert schlage_vor(angaben("Beispiel Handel AG"), regeln).gruende == [LIEFERANT_UNBEKANNT]  # „AG“ ist Rechtsform
+
+
+def test_78_gleiches_kuerzel_bei_zwei_konten_ist_mehrdeutig():
+    regeln = lerne(_zwei(70050, "Muster Werke") + _zwei(70052, "Mond Wiese"))
+    assert schlage_vor(angaben("MW Service"), regeln).gruende == [LIEFERANT_MEHRDEUTIG]
+
+
+def test_78_genauer_treffer_geht_dem_kuerzel_vor():
+    regeln = lerne(_zwei(70050, "Muster Werke") + _zwei(70053, "Beta Service"))
+    assert schlage_vor(angaben("MW Beta Service"), regeln).konto == 70053
+
+
+def test_78_ein_wort_im_namen_hat_kein_kuerzel():
+    regeln = lerne(_zwei(70054, "Muster"))
+    assert schlage_vor(angaben("M Service"), regeln).gruende == [LIEFERANT_UNBEKANNT]
+
+
+def test_78_kuerzel_im_aussteller_loest_gleichstand_im_belegtext():
+    regeln = lerne(_zwei(70050, "Muster Werke") + _zwei(70055, "Muster Handel") + _zwei(70056, "Werke Nord"))
+    v = schlage_vor(angaben("MW Service", ["19"]), regeln, "Rechnung Muster Werke Handel Nord")  # Text: Gleichstand
+    assert v.konto == 70050 and stufe(v, regeln)[0] == "wahrscheinlich"
