@@ -3,4 +3,7 @@ qa_gate:
   # Der Testlauf braucht die lokale Umgebung .venv mit den Gruppen web und dev
   # (siehe README) und die Browser von Playwright.
   test_command: ".venv/bin/python -m pytest tests/ -q --no-header -rfE --tb=short"
-  run_timeout: 540
+  # Die ganze Suite braucht rund 11 Minuten (Stand 25.12.2026, #55); 540 s brach
+  # jeden Lauf ab. Der Aufruf von qa_gate.py --run braucht dafür ein Shell-Timeout
+  # über 25 Minuten.
+  run_timeout: 1500

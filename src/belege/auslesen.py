@@ -214,14 +214,17 @@ def _betrag(s: str) -> Decimal:
     return Decimal(re.sub(r"[.,]", "", s[:-3]) + "." + s[-2:])
 
 
-def _hinter(zeilen: list[str], wort: re.Pattern, letzte: bool = False, letzter_betrag: bool = False):
-    """Betrag hinter dem Schlüsselwort (gleiche oder nächste Zeile); (Betrag, Zeilennummer) oder (None, None)."""
+def _hinter(zeilen: list[str], wort: re.Pattern, letzte: bool = False, letzter_betrag: bool = False,
+            ohne_null: bool = False):
+    """Betrag hinter dem Schlüsselwort (gleiche oder nächste Zeile); (Betrag, Zeilennummer) oder (None, None).
+    ohne_null: Schlüsselwörter mit dem Betrag 0,00 überspringen (#55)."""
     folge = range(len(zeilen) - 1, -1, -1) if letzte else range(len(zeilen))
     for i in folge:
         for m in wort.finditer(zeilen[i]):
             rest = ZAHL.findall(zeilen[i][m.end():]) or ZAHL.findall(zeilen[i + 1] if i + 1 < len(zeilen) else "")
-            if rest:
-                return _betrag(rest[-1] if letzter_betrag else rest[0]), i
+            wert = _betrag(rest[-1] if letzter_betrag else rest[0]) if rest else None
+            if wert is not None and not (ohne_null and wert == 0):
+                return wert, i
     return None, None
 
 
@@ -300,7 +303,9 @@ def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
 
 def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
     ohne_steuersumme = [STEUERSUMME.sub("", z) for z in zeilen]
-    a.brutto, i_brutto = _hinter(ohne_steuersumme, SUMME, letzte=True, letzter_betrag=True)
+    a.brutto, i_brutto = _hinter(ohne_steuersumme, SUMME, letzte=True, letzter_betrag=True, ohne_null=True)
+    if a.brutto is None:  # #55: ein offener Rest 0,00 gilt nur, wenn kein anderer Summenbetrag dasteht
+        a.brutto, i_brutto = _hinter(ohne_steuersumme, SUMME, letzte=True, letzter_betrag=True)
     groesster = _groesste_summe(ohne_steuersumme)
     if groesster is not None and (a.brutto is None or groesster > a.brutto):
         a.brutto = groesster
