@@ -24,3 +24,5 @@ Weiter den Zahlbetrag als Paketbetrag nehmen (Stand der Zuordnung aus dem Vorgä
 ## Folgen
 
 Die Einrichtung braucht `kursdifferenzkonto` (Server: aus dem Kontoblatt des Steuerbüros). Der Kursabruf braucht Netz; ohne bleibt der Beleg offen. Grenze: Der Snapshot der Gesamtprüfung führt keine eigene Spalte `kursdifferenz`; Sammel- und Teilzahlungen bleiben außen vor.
+
+Kleine Cent-Abweichungen zum Steuerbüro bleiben (#150, 2026-12-25): Bei den Fremdwährungsbelegen der Gesamtprüfung stimmt der Betrag des Steuerbüros bei einem Teil mit dem EZB-Kurs des Belegtags überein, bei anderen weicht er um wenige Cent in beide Richtungen ab. Geprüft wurden Belegtag, letzter Tag davor, Zahlungstag und Tage in der Nachbarschaft; es gibt keinen Tag-Abstand und keine Rundung, die alle Fälle erklärt, bei einigen liegt der Kurs des Steuerbüros auf keinem EZB-Tageskurs der Umgebung. Das Steuerbüro nimmt den Kurs also nicht durchgängig nach einer Regel; BuHa bleibt beim Belegtag, die Gesamtprüfung weist die Abweichung aus.
