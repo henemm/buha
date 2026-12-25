@@ -532,6 +532,19 @@ def _wert_unter(zeilen: list[str], i: int) -> str:
     """#57: Wert zur Beschriftung in Zeile i aus der Zeile darunter. Folgen weitere Beschriftungen ohne Wert, stehen die
     Werte in derselben Reihenfolge unter dem Block; nur bei genau so vielen Wertzeilen, sonst lieber leer als falsch."""
     ist = lambda z: bool(BESCHRIFTUNG.fullmatch(z.strip()))
+    titel = re.compile(r"(?:Rechnung|Invoice|Facture|Gutschrift|Beleg|Quittung|Receipt)", re.I)
+    mit_doppelpunkt = ist(zeilen[i])  # #144: Block in der Schreibweise von Zeile i (mit oder ohne Doppelpunkt), Titelzeilen gehören nicht dazu
+    ist_block = lambda z: not titel.fullmatch(z.strip()) and (ist(z) if mit_doppelpunkt else (
+        not re.search(r"\d", z) and not ist(z) and bool(re.fullmatch(r"[A-Za-zÄÖÜäöüß .#°/-]{3,60}", z.strip()))))
+    a = b = i  # Beschriftungsblock um Zeile i; die Werte folgen in derselben Reihenfolge, Zeile i steht nicht unbedingt vorn
+    while a > 0 and ist_block(zeilen[a - 1]):
+        a -= 1
+    while b + 1 < len(zeilen) and ist_block(zeilen[b + 1]):
+        b += 1
+    if a < i and ist_block(zeilen[i]):
+        blockwerte = zeilen[b + 1:b + 1 + (b - a + 1)]
+        if len(blockwerte) == b - a + 1 and not any(ist_block(z) for z in blockwerte):
+            return blockwerte[i - a]
     k = 1
     while i + k < len(zeilen) and ist(zeilen[i + k]):
         k += 1
