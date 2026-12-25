@@ -170,7 +170,14 @@ def _passende_teile(teile: list[tuple], brutto: Decimal | None) -> list[Teil]:
 ZAHL = re.compile(r"(?<![\d.,])\d{1,3}(?:[.,\xa0\N{NARROW NO-BREAK SPACE}]?\d{3})*[.,]\d{2}(?![.,]?\d)")
 SUMME = re.compile(r"\b(?:Gesamtbetrag|Rechnungsbetrag|Endbetrag|Summe brutto|Gesamtsumme(?!\s+Steuer)"
                    r"|Summe(?!\s+Steuer)(?:\s*\(brutto\))?|Gesamt|Total(?!\s+(?:excl|VAT|tax))"
-                   r"|Amount due|Amount paid)(?!\w)", re.I)
+                   r"|Amount due|Amount paid|Zahlbetrag)(?!\w)", re.I)
+# #52: Zeilen wie „USt. Gesamt 100,00 19,00“ oder „Gesamt USt 19,00“ nennen die Steuer, nicht den Rechnungsbetrag.
+_MIT_SATZ = r"(?:\(?\d{1,2}(?:[.,]\d{1,2})?\s?%\)?[\s:]*)?"
+STEUERSUMME = re.compile(
+    r"(?<!inkl\. )(?<!inkl )(?<!incl\. )(?<!incl )\b(?:MwSt|USt|Umsatzsteuer|VAT|Tax)\b\.?[\s:-]*" + _MIT_SATZ
+    + r"(?:Gesamt|Summe|Total)\b(?=.*\d[.,]\d\d)"
+    + r"|\b(?:Gesamt\w*|Summe|Total)\s+(?:MwSt|USt|Umsatzsteuer|VAT)\b\.?[\s:]*" + _MIT_SATZ + r"(?:€|EUR)?\s*(?=\d)",
+    re.I)
 NETTO = re.compile(r"\b(?:Netto|Zwischensumme|Teilsumme|Subtotal)", re.I)
 STEUER = re.compile(r"\b(?:MwSt|USt|Umsatzsteuer|Steuern|VAT|Tax)\b", re.I)
 SATZ = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d{1,2})?)\s?%")
@@ -274,8 +281,9 @@ def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
 
 
 def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
-    a.brutto, i_brutto = _hinter(zeilen, SUMME, letzte=True, letzter_betrag=True)
-    groesster = _groesste_summe(zeilen)
+    ohne_steuersumme = [STEUERSUMME.sub("", z) for z in zeilen]
+    a.brutto, i_brutto = _hinter(ohne_steuersumme, SUMME, letzte=True, letzter_betrag=True)
+    groesster = _groesste_summe(ohne_steuersumme)
     if groesster is not None and (a.brutto is None or groesster > a.brutto):
         a.brutto = groesster
     a.netto, _ = _hinter(zeilen, NETTO)
