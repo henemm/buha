@@ -75,12 +75,17 @@ def _regel(t: dict, a: Angaben) -> str | None:
         return None
     tage = (date.fromisoformat(t["datum"][:10]) - date.fromisoformat((a.datum or a.leistungsdatum)[:10])).days
     nummer = normiert(a.rechnungsnummer or "")
-    if len(nummer) >= MIN_NUMMER and nummer in normiert(t.get("zweck") or ""):
+    if _nennt_nummer(t, nummer):
         return "nummer"  # #70: genannte Rechnungsnummer gilt auch außerhalb des Zeitfensters
     if not -VOR <= tage <= (NACH if kurs is None else NACH_FREMD):
         return None
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     return "name" if a.aussteller and any(w in a.aussteller.lower() for w in woerter) else None
+
+
+def _nennt_nummer(t: dict, nummer: str) -> bool:
+    """#71: die Rechnungsnummer (normiert) steht im Verwendungszweck oder im Feld der Gegenpartei."""
+    return len(nummer) >= MIN_NUMMER and any(nummer in normiert(t.get(f) or "") for f in ("zweck", "gegenpartei"))
 
 
 def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str]) -> list[tuple]:
@@ -169,7 +174,7 @@ def _grund(t: dict, a: Angaben) -> str | None:
     if not -VOR <= tage <= NACH:
         return None
     nummer = normiert(a.rechnungsnummer or "")
-    if len(nummer) >= MIN_NUMMER and nummer in normiert(t.get("zweck") or ""):
+    if _nennt_nummer(t, nummer):
         return "nummer"
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     return "name" if a.aussteller and any(w in a.aussteller.lower() for w in woerter) else None
