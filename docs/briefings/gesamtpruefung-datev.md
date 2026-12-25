@@ -1,9 +1,3 @@
----
-spec_file: docs/specs/datev/gesamtpruefung.md
-spec_sha256: 690e5d187fc8cdd0226b8470ede002647039f35bfea0b1cadb3e4648d263a697
-spec_frozen_sha256: 9e134e1dfc7b224626891bdc25579d31d844d815f91f2a1e3d2cb3502a957ea9
----
-
 # PO-Briefing: gesamtpruefung-datev
 
 - **Spec:** docs/specs/datev/gesamtpruefung.md
@@ -12,12 +6,12 @@ spec_frozen_sha256: 9e134e1dfc7b224626891bdc25579d31d844d815f91f2a1e3d2cb3502a95
 
 ## Was gebaut wird
 
-Ein Aufruf auf dem Server prüft alle BuHa-Schritte gegen die Buchungen des Steuerbüros.
+Ein Befehl auf dem Server prüft alle BuHa-Schritte gegen die Buchungen des Steuerbüros.
 
 ## Sichtbare Änderung
 
-- **Heute:** Jeder Schritt wird einzeln gemessen; einen gemeinsamen Durchlauf gibt es nicht.
-- **Danach:** Ein Befehl zeigt je Schritt nur das Urteil, etwa „Zuordnen: erreicht“. Einzelheiten stehen in einem Bericht auf dem Server.
+- **Heute:** Es gibt keinen gemeinsamen Durchlauf über alle Schritte.
+- **Danach:** Ein Befehl zeigt je Schritt und Sonderfall nur das Urteil, etwa „Zuordnen: erreicht“. Einzelheiten stehen in einem Bericht auf dem Server.
 - **Was wegfällt oder schlechter wird:** Nichts.
 
 ## Definition of Done
@@ -30,9 +24,9 @@ Tests mit erfundenen Daten prüfen das Messen selbst; wie gut BuHa ist, zeigt er
 
 ## Kritische Anmerkungen
 
-- Statt Ja/Nein kann auch „nicht belegbar“ oder „nur für kleinen Teil der Belege erreicht“ herauskommen.
+- Ticket war nicht lesbar; geprüft wurde nur gegen die Wiedergabe des Auftrags in der Spec.
+- Zielwerte setzt die Spec: Zuordnen mindestens 98 Prozent richtig, die übrigen Schritte 95 Prozent.
 - Nicht alle Barbelege werden verglichen; privat Bezahltes erscheint nur gesondert, wenn BuHa es selbst erkennt.
-- Die Zielwerte stammen nicht aus dem Ticket: Zuordnen 98 Prozent, die übrigen Schritte 95 Prozent richtig.
 
 ## Freigabe-Frage
 
