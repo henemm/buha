@@ -26,6 +26,7 @@ VOR, NACH = 7, 60  # Zahltag frühestens 7 Tage vor, spätestens 60 Tage nach de
 NACH_FREMD = 10  # #145: Fremdwährung wird am Belegtag per Karte gezahlt; 60 Tage machten Monatsabos mehrdeutig
 KURS = {"USD": (Decimal("0.80"), Decimal("1.05"))}  # #145: Kursband in Euro je Einheit
 MIN_NUMMER = 4
+ZAHLUNGSDIENSTE = ("paypal", "klarna", "stripe", "sumup", "mollie", "adyen", "payone", "amazon pay", "apple pay", "google pay")  # #73
 MONAT_ABSTAND = 20  # #69: Konkurrenten liegen mindestens so viele Tage auseinander (andere Monatsrechnung), sonst bleibt es mehrdeutig
 MAX_KANDIDATEN, MAX_SAMMEL = 12, 6  # Sammelzahlung (#140): höchstens 12 Belege je Aussteller, 2 bis 6 je Lösung
 WARTEN = 5.0  # Sekunden, die ein Schreiben auf den täglichen Lauf (belegte Datenbank) wartet
@@ -81,7 +82,10 @@ def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None) -> s
         return None
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     gelernt = (gelernt or {}).get(normiert(t.get("gegenpartei") or ""), ())  # #72: Aussteller zum Banknamen aus bestätigten Paaren
-    return "name" if a.aussteller and (any(w in a.aussteller.lower() for w in woerter) or a.aussteller.lower() in gelernt) else None
+    if a.aussteller and (any(w in a.aussteller.lower() for w in woerter) or a.aussteller.lower() in gelernt):
+        return "name"
+    gegen = (t.get("gegenpartei") or "").lower()
+    return "zahlungsdienst" if any(d in gegen for d in ZAHLUNGSDIENSTE) else None  # #73: Händlername fehlt bei der Bank
 
 
 def lerne_namen(transaktionen: list[dict], belege: list[tuple[str, Angaben]], paare) -> dict[str, set[str]]:
@@ -129,6 +133,8 @@ def _beste(konkurrenz: list, k: tuple, achse: int) -> bool:
     und Belegdatum, und jeder Konkurrent liegt auf `achse` (3 Zahltag, 4 Belegdatum) mindestens MONAT_ABSTAND Tage entfernt
     (andere Monatsrechnung). Sonst bleibt es mehrdeutig."""
     andere = [x for x in konkurrenz if x is not k]
+    if k[2] == "zahlungsdienst" or any(x[2] == "zahlungsdienst" for x in andere):
+        return not andere  # #73: Betrag und Zeit allein tragen nur bei genau einem Kandidaten
     if k[2] == "nummer" and all(x[2] != "nummer" for x in andere):
         return True  # #70: genannte Rechnungsnummer entscheidet allein, Namenstreffer desselben Betrags stören nicht
     rang = lambda x: (x[2] != "nummer", abs((x[3] - x[4]).days))
