@@ -460,3 +460,20 @@ def test_erstattung_nur_weit_hinten_bleibt_rechnung(fuss):
 
 def test_kostenerstattung_im_wort_ist_keine_gutschrift():
     assert _aus_text(_text("Rechnung Reisekostenerstattung"), EIGENE).art == "rechnung"
+
+
+@pytest.mark.parametrize("steuerzeile", ["USt. Gesamt 100,00 € 19,00 €", "MwSt 19 % Gesamt 19,00",
+                                         "Gesamt USt 19,00", "Total VAT: 19.00"])
+def test_52_steuerzeile_mit_gesamt_ist_keine_summe(steuerzeile):
+    a = _text69(["Beratung 100,00", steuerzeile, "Zahlbetrag 119,00 €"])
+    assert a.brutto == Decimal("119.00")
+
+
+@pytest.mark.parametrize("summenzeile", ["Gesamtbetrag inkl. MwSt 119,00", "inkl. USt Gesamt 119,00",
+                                         "Gesamt (inkl. 19 % USt) 119,00"])
+def test_52_summe_mit_steuerhinweis_zaehlt(summenzeile):
+    assert _text69(["Beratung 100,00", summenzeile]).brutto == Decimal("119.00")
+
+
+def test_52_spaltenkopf_mit_ust_bleibt_summe():
+    assert _text69(["Netto USt Gesamt", "100,00 19,00 119,00"]).brutto == Decimal("119.00")
