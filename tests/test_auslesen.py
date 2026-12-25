@@ -558,3 +558,28 @@ def test_56_summe_ohne_wort_unter_der_spalte(zeilen, brutto):
 ])
 def test_56_summe_passt_nicht_betrag_bleibt_leer(zeilen):
     assert _text69(zeilen).brutto is None
+
+
+# #62: Aussteller im Ausland, keine Steuer, kein Hinweistext: § 13b wird vermutet (Hinweis „13b“, aber vermutet)
+def _ohne_hinweis62(kopf: list[str], summe: str = "Total $20.00") -> list[str]:
+    return kopf + ["Receipt number 2026-77", "Date of issue December 1, 2026", "Pro plan, 1 seat $20.00",
+                   "Subtotal $20.00", summe]
+
+
+@pytest.mark.parametrize("kopf", [
+    ["Beispiel Software Inc.", "100 Market Street, New York, NY 10001"],
+    ["Beispiel Cloud Ltd", "1 Example Road, London", "VAT GB123456789"],
+    ["Beispiel Hosting", "Rue Exemple 1, Paris", "USt-IdNr. FR12345678901"],
+])
+def test_62_ausland_ohne_steuer_ohne_hinweis_wird_vermutet(kopf):
+    a = lies(text_pdf(_ohne_hinweis62(kopf)), "r.pdf")
+    assert a.hinweis == "13b" and a.hinweis_vermutet is True
+
+
+@pytest.mark.parametrize("kopf,summe", [
+    (["Beispiel Software GmbH", "Musterstraße 1, 10115 Berlin", "USt-IdNr. DE123456789"], "Total $20.00"),
+    (["Beispiel Software Inc.", "100 Market Street, New York, NY 10001"], "Umsatzsteuer 19 % $3.80"),
+])
+def test_62_inland_oder_mit_steuer_wird_nicht_vermutet(kopf, summe):
+    a = lies(text_pdf(_ohne_hinweis62(kopf, summe)), "r.pdf")
+    assert not a.hinweis_vermutet and a.hinweis is None

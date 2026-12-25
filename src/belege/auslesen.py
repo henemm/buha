@@ -46,6 +46,7 @@ class Angaben:
     waehrung: str | None = None
     steuersaetze: list[Decimal] = field(default_factory=list)
     hinweis: str | None = None  # 13b | steuerfrei
+    hinweis_vermutet: bool | None = None  # #62: `hinweis` „13b“ nur vermutet (Ausland, keine Steuer, kein Hinweistext)
     teile: list[Teil] = field(default_factory=list)  # je Steuersatz Netto und Steuer, Summe genau das Brutto
 
     def als_dict(self) -> dict:
@@ -206,6 +207,9 @@ KENNUNG = re.compile(r"\b(?:(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|EU|FI|FR|HR|HU|IE|I
 HINWEIS_13B = re.compile(r"Steuerschuldnerschaft des Leistungsempfängers|Reverse Charge|§\s?13b", re.I)
 HINWEIS_FREI = re.compile(r"steuerfrei|§\s?4 Nr\.|nicht steuerbar|Kleinunternehmer|§\s?19 UStG", re.I)
 RECHTSFORM = re.compile(r"\b(?:GmbH|AG|UG|GbR|e\.K\.|KG|Inc\.|Ltd|LLC|B\.V\.|S\.A\.|SAS|PBC)(?!\w)")
+AUSLAND_FORM = re.compile(r"\b(?:Inc\.?|Ltd\.?|LLC|Limited|B\.V\.|S\.A\.|S\.à\s?r\.l\.|PBC|Corp\.?|Pty|Oy|AB|ApS)(?!\w)")
+AUSLAND_LAND = re.compile(r"\b(?:USA|United States|United Kingdom|UK|Ireland|Irland|Netherlands|Niederlande|Canada|Kanada"
+                          r"|Singapore|Australia)\b|,\s?[A-Z]{2}\s\d{5}\b")
 PLZ_ORT = re.compile(r"\b(?:[A-Z]{1,2}-)?\d{4,5}\s+[A-ZÄÖÜ][\w\-]+|\b[A-Z]{2}\s\d{5}\b")
 
 
@@ -324,6 +328,26 @@ def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
             break
 
 
+STEUER_WORT = re.compile(r"VAT|MwSt|Umsatzsteuer|\bUSt\b|TVA|BTW|\bIVA\b|\btax|Steuer", re.I)
+OHNE_STEUER = re.compile(r"excl|ohne|exkl|before|pre-tax|incl|inkl|netto|\bnet\b|\bnone\b|0[.,]00\s?%", re.I)
+PROZENT = re.compile(r"(\d{1,2}(?:[.,]\d+)?)\s?%")
+
+
+def _ausland_ohne_steuer(a: Angaben, zeilen: list[str]) -> bool:
+    """#62: kein Hinweistext, keine Steuer (auch kein 0-%-Satz) und der Aussteller sitzt erkennbar im Ausland: USt-IdNr.
+    nicht „DE“ (eine deutsche kann die des Kunden sein), oder Rechtsform bzw. Land im Kopf. Nur eine Vermutung."""
+    if a.hinweis or a.brutto is None or a.steuer or a.steuersaetze:
+        return False
+    if any(STEUER_WORT.search(z) and not OHNE_STEUER.search(z) and (any(Decimal(p.replace(",", ".")) for p in PROZENT.findall(z))
+                                                                   or any(_betrag(x) for x in ZAHL.findall(z))) for z in zeilen):
+        return False
+    nummer = a.aussteller_steuernr or ""
+    if nummer.startswith("EU"):  # One-Stop-Shop: der Aussteller weist die Steuer des Kundenlandes selbst aus
+        return False
+    return bool(nummer and not nummer.startswith("DE") and not nummer[0].isdigit()
+                or AUSLAND_FORM.search(a.aussteller or "") or AUSLAND_LAND.search("\n".join(zeilen[:12])))
+
+
 def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
     ohne_steuersumme = [STEUERSUMME.sub("", z) for z in zeilen]
     a.brutto, i_brutto = _hinter(ohne_steuersumme, SUMME, letzte=True, letzter_betrag=True, ohne_null=True)
@@ -427,6 +451,8 @@ def _aus_text(text: str, regeln: Regeln) -> Angaben:
     a.rechnungsnummer = _nummer(text)
     a.hinweis = "13b" if HINWEIS_13B.search(text) else "steuerfrei" if HINWEIS_FREI.search(text) else None
     _beteiligte(a, zeilen, regeln)
+    if _ausland_ohne_steuer(a, zeilen):
+        a.hinweis, a.hinweis_vermutet = "13b", True
     vor_summe = zeilen[:i_brutto] if i_brutto is not None else zeilen
     a.leistung = any(ZAHL.search(z) and re.search(r"[A-Za-zÄÖÜäöü]{3}", z)
                      and not (SUMME.search(z) or NETTO.search(z) or STEUER.search(z)) for z in vor_summe)

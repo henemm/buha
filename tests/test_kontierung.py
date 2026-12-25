@@ -809,3 +809,16 @@ def test_81_ohne_automatik_kennzeichen_bleibt_schluessel_neu(tmp_path):
     from belege.kontierung import SCHLUESSEL_NEU
     v = schlage_vor(angaben("Musterkunde GmbH", ["19"]), _81_regeln(tmp_path, bu=""))
     assert (v.schluessel, v.gruende) == ("401", [SCHLUESSEL_NEU])
+
+
+def test_62_vermuteter_13b_schluessel_hoechstens_wahrscheinlich():
+    regeln = lerne([b(70004, "Delta Lizenz", 6837, "511"), b(70004, "Delta Lizenz", 6837, "511", "2026-02-01"),
+                    b(70004, "Delta Lizenz", 6837, "511", "2026-03-01")])
+    a = angaben("Delta Lizenz", hinweis="13b")
+    a.hinweis_vermutet = True
+    v = schlage_vor(a, regeln, vorgaben={70004: (6837, "511")})
+    assert v.schluessel == "511" and v.regel and stufe(v, regeln)[0] == "wahrscheinlich"
+    v = schlage_vor(angaben("Delta Lizenz", hinweis="13b"), regeln, vorgaben={70004: (6837, "511")})
+    assert stufe(v, regeln)[0] == "sicher"
+    v = schlage_vor(a, regeln)
+    assert v.schluessel == "511" and stufe(v, regeln)[0] == "wahrscheinlich"

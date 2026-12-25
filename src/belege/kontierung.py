@@ -108,10 +108,11 @@ class Vorschlag:
     teile: list[tuple[str, int]] = field(default_factory=list)  # #98: bei „mehrere“ (Schlüssel, Bruttoteil in Cent)
     regel: bool | None = None  # True: Konto aus der Regel des Lieferanten
     hinweis: str | None = None  # #6: Hinweis ohne Einfluss auf die Stufe
+    vermutet: bool = False  # #62: Schlüssel 511 nur vermutet (Ausland, keine Steuer, kein Hinweistext): nie „sicher“
     unscharf: bool = False  # #77: Lieferant nur über ein Namenswort mit Tippfehler erkannt: nie „sicher“
 
     def als_dict(self) -> dict:
-        return {k: v for k, v in asdict(self).items() if v is not None and v != [] and k != "unscharf"}
+        return {k: v for k, v in asdict(self).items() if v is not None and v != [] and k not in ("unscharf", "vermutet")}
 
 
 def vereinheitlicht(schluessel: str) -> str:
@@ -319,7 +320,7 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     Regel (Gegenkonto, Schlüssel); haeufig: Wörter aus `haeufige_woerter`. Eigene und häufige Wörter zählen nie als
     Treffer. bekannt (#2): aus `bekannte_aussteller`; steht die Schreibweise des Ausstellers darin, gilt sie wie eine Regel.
     firma (#65): eigener Firmenname; nennt ihn der Beleg nicht, keine Vorsteuer (`_empfaenger`)."""
-    v = Vorschlag(schluessel=_schluessel_aus_beleg(angaben))
+    v = Vorschlag(schluessel=_schluessel_aus_beleg(angaben), vermutet=bool(angaben.hinweis_vermutet))
     saetze = _saetze(angaben)
     if len(saetze) > 1 and angaben.hinweis != "13b":
         v.schluessel, v.saetze, v.teile = MEHRERE, saetze, _teile(angaben)
@@ -431,7 +432,7 @@ def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:
         if grund in v.gruende:
             return "unsicher", texte_de.GRUENDE[grund]
     zusatz = f" · {v.hinweis}" if v.hinweis else ""
-    if v.regel and not v.unscharf and (v.schluessel != MEHRERE or v.teile):
+    if v.regel and not v.unscharf and not v.vermutet and (v.schluessel != MEHRERE or v.teile):
         return "sicher", texte_de.STUFE_REGEL + zusatz
     if not v.gruende:
         return "wahrscheinlich", texte_de.STUFE_GELERNT.format(n=regeln[v.konto].anzahl) + zusatz
