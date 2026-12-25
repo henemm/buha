@@ -1,3 +1,9 @@
+---
+spec_file: docs/specs/datev/gesamtpruefung.md
+spec_sha256: 690e5d187fc8cdd0226b8470ede002647039f35bfea0b1cadb3e4648d263a697
+spec_frozen_sha256: 9e134e1dfc7b224626891bdc25579d31d844d815f91f2a1e3d2cb3502a957ea9
+---
+
 # PO-Briefing: gesamtpruefung-datev
 
 - **Spec:** docs/specs/datev/gesamtpruefung.md
@@ -6,26 +12,32 @@
 
 ## Was gebaut wird
 
-Ein Befehl prüft, wie gut BuHa schon gebuchte Belege im Vergleich zum Steuerbüro verarbeitet.
+Ein Aufruf auf dem Server prüft alle BuHa-Schritte gegen die Buchungen des Steuerbüros.
+
+## Sichtbare Änderung
+
+- **Heute:** Jeder Schritt wird einzeln gemessen; einen gemeinsamen Durchlauf gibt es nicht.
+- **Danach:** Ein Befehl zeigt je Schritt nur das Urteil, etwa „Zuordnen: erreicht“. Einzelheiten stehen in einem Bericht auf dem Server.
+- **Was wegfällt oder schlechter wird:** Nichts.
 
 ## Definition of Done
 
-Der Durchlauf ist gemacht, das Ticket nennt je Schritt das Urteil, und jede Abweichungsursache hat ein Folge-Ticket.
+Das Ticket nennt je Schritt das Urteil ohne Zahlen, und jede Fehlerursache hat eine eigene Folgeaufgabe.
 
 ## Wie geprüft wird
 
-Tests mit erfundenen Daten prüfen das Messwerkzeug; wie gut BuHa wirklich ist, zeigt erst der Durchlauf am echten Bestand.
+Tests mit erfundenen Daten prüfen das Messen selbst; wie gut BuHa ist, zeigt erst der Lauf am echten Bestand.
 
 ## Kritische Anmerkungen
 
-- Sonderfall „Privat“ fehlt trotz Ticket; ob BuHa private Fälle richtig bucht, wird nicht gesondert sichtbar.
-- „Erreicht“ ist auch bei sehr wenigen Vorschlägen möglich: Wie viele Belege abgedeckt sind, hat kein Ziel.
-- Sonderfälle bekommen kein eigenes Urteil; Barbeleg, Fremdwährung und Auslandsleistungen mit Steuerumkehr haben keinen eigenen Test.
+- Statt Ja/Nein kann auch „nicht belegbar“ oder „nur für kleinen Teil der Belege erreicht“ herauskommen.
+- Nicht alle Barbelege werden verglichen; privat Bezahltes erscheint nur gesondert, wenn BuHa es selbst erkennt.
+- Die Zielwerte stammen nicht aus dem Ticket: Zuordnen 98 Prozent, die übrigen Schritte 95 Prozent richtig.
 
 ## Freigabe-Frage
 
-Darf die Gesamtprüfung ohne den im Ticket verlangten Sonderfall „Privat“ gebaut werden?
+Keine – Ampel gruen.
 
 ## Ampel
 
-Ampel: rot
+Ampel: gruen
