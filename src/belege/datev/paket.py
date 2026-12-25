@@ -187,15 +187,27 @@ def posten_aus_buchungen(gebucht: list[dict], archiv: Archiv, verrechnung: int =
             raise ListenFehler(f"Personenkonto {pk} ist weder Kreditor noch Debitor")
         privat = bool(z.get("privat")) and pk in KREDITOREN
         nummer, beleg = z["rechnungsnummer"] or "", _archivbeleg(archiv, z["sha256"])
+        datum = date.fromisoformat(z["datum"])
+        ersatz = not extf.bereinige_belegfeld(nummer)  # #67: ohne lesbare Nummer die Ersatznummer des Steuerbüros
         for teil in z.get("teile") or [z]:  # #98: je Steuersatz ein Posten zum selben Beleg
             posten.append(Posten(
-                datum=date.fromisoformat(z["datum"]), betrag=Decimal(teil["betrag"]).scaleb(-2), art=art,
+                datum=datum, betrag=Decimal(teil["betrag"]).scaleb(-2), art=art,
                 konto=teil.get("gegenkonto", z["gegenkonto"]),  # #8: Teil mit eigenem Gegenkonto
                 bu="" if kreis == belegzip.AUSGANG else (teil["schluessel"] or ""),
-                belegnummer=extf.bereinige_belegfeld(nummer), text=(z["name"] or nummer)[:60], belegkreis=kreis,
+                belegnummer=ersatznummer(datum) if ersatz else extf.bereinige_belegfeld(nummer),
+                text=(z["name"] or nummer)[:60], belegkreis=kreis,
                 beleg=beleg, personenkonto=verrechnung if privat else pk, privat=privat,
-                gutschrift=bool(z.get("gutschrift")), notiz=_steuer_notiz(teil)))
+                gutschrift=bool(z.get("gutschrift")),
+                notiz=" · ".join(n for n in (_steuer_notiz(teil), ERSATZ_NOTIZ if ersatz else "") if n)))
     return posten
+
+
+ERSATZ_NOTIZ = "Belegnummer fehlt auf dem Beleg: Ersatznummer aus dem Belegdatum (TTMMJJJJ)"
+
+
+def ersatznummer(datum: date) -> str:
+    """#67: Das Steuerbüro trägt bei Belegen ohne Rechnungsnummer das Belegdatum als TTMMJJJJ in Belegfeld 1 ein."""
+    return f"{datum:%d%m%Y}"
 
 
 def _steuer_notiz(teil: dict) -> str:
