@@ -36,6 +36,8 @@ MIN_BUCHUNGEN = 2
 ANLAGE_GRENZE, GWG_GRENZE = Decimal(800), Decimal("250")  # #6: Netto über 800 € Anlagegut?, über 250 € GWG?
 AUFWAND_SKR04, AUFWAND_SKR03 = range(5000, 8000), range(4000, 5000)  # Aufwandskonten je Kontenrahmen
 WIEDERKEHREND = re.compile(r"\b(abo|abonnement|subscription|lizenz\w*|licen[cs]e|miete|mietvertrag|leasing|pacht)\b", re.I)
+KURSDIFFERENZ_KONTEN = {2150, 2660, 4840, 6880}  # #83: SKR03 Aufwand, Ertrag; SKR04 Ertrag, Aufwand
+KURSDIFFERENZ_NAME = re.compile(r"kursdifferenz|währungsumrechnung", re.I)
 GLEICHER_BETRAG = Decimal("0.05")  # frühere Buchung des Lieferanten ±5 % im Brutto: wiederkehrende Leistung
 
 LIEFERANT_UNBEKANNT = "Lieferant unbekannt"
@@ -148,9 +150,16 @@ def lies_kontoblatt(pfad: Path) -> list[Buchung]:
     return ergebnis
 
 
+def ist_kursdifferenz(gegenkonto: int, name: str) -> bool:
+    """#83: Buchung auf ein Konto der Währungsumrechnung; keine Rechnungszeile."""
+    return gegenkonto in KURSDIFFERENZ_KONTEN or bool(KURSDIFFERENZ_NAME.search(name))
+
+
 def lerne(buchungen: list[Buchung]) -> Regelwerk:
     regeln, namen_datum = Regelwerk(), {}
     for b in buchungen:
+        if ist_kursdifferenz(b.gegenkonto, b.gegenkonto_name):
+            continue
         if b.gegenkonto_name and b.datum >= namen_datum.get(b.gegenkonto, ""):
             namen_datum[b.gegenkonto] = b.datum
             regeln.gegenkonto_namen[b.gegenkonto] = b.gegenkonto_name

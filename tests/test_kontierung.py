@@ -833,3 +833,15 @@ def test_64_fremde_steuer_ohne_steuerschluessel_mit_grund():
     v = schlage_vor(a, regeln, vorgaben={70005: (6640, "401")})
     assert v.schluessel == "" and FREMDE_STEUER in v.gruende
     assert stufe(v, regeln) == ("unsicher", "Steuer eines anderen Landes")
+
+def test_83_kursdifferenz_zaehlt_nicht_als_gegenkonto_des_lieferanten():
+    """Kleinbetrag auf ein Konto der Währungsumrechnung (Konto oder Beschriftung) wird nicht gelernt."""
+    liste = [b(70020, "Zulu Lizenzen Inc", 6837, "401", f"2026-0{m}-01", f"ERF-{m}") for m in (1, 2, 3)]
+    liste += [Buchung(70020, "Zulu Lizenzen Inc", 6880, "", "2026-03-02", Decimal("0.12"), "ERF-3"),
+              Buchung(70020, "Zulu Lizenzen Inc", 7777, "", "2026-02-02", Decimal("0.10"), "ERF-2", "Währungsumrechnung"),
+              Buchung(70020, "Zulu Lizenzen Inc", 7778, "", "2026-01-02", Decimal("0.05"), "ERF-1", "Kursdifferenzen")]
+    regeln = lerne(liste)
+    assert regeln[70020].anzahl == 3 and set(regeln[70020].gegenkonten) == {6837}
+    assert set(regeln[70020].schluessel) == {"401"} and 6880 not in regeln.gegenkonto_namen
+    v = schlage_vor(angaben("Zulu Lizenzen Inc"), regeln)
+    assert v.gegenkonto == 6837 and GEGENKONTO_WECHSELT not in v.gruende and SCHLUESSEL_WECHSELT not in v.gruende
