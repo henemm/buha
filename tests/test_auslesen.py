@@ -207,6 +207,28 @@ def test_datumsformate(zeile, iso):
     assert a.datum == iso and a.brutto == Decimal("1234.56")
 
 
+def _schraeg(*zeilen):
+    return lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", *zeilen, "Summe brutto 10,00 EUR"]), "b.pdf")
+
+
+@pytest.mark.parametrize("zeile,iso", [
+    ("Date 17/11/2025", "2025-11-17"),      # Tag zuerst, eindeutig
+    ("Rechnungsdatum: 5/12/2025", None),    # zweideutig, kein weiterer Anhalt
+    ("Date 03/04/2026", None),
+    ("Date 11/17/2025", "2025-11-17"),      # Monat zuerst, eindeutig
+])
+def test_59_datum_schraeg(zeile, iso):
+    assert _schraeg(zeile).datum == iso
+
+
+def test_59_zweideutig_mit_weiterem_anhalt():
+    a = _schraeg("Date 03/04/2026", "Due 25/04/2026")
+    assert a.datum == "2026-04-03"
+    a = _schraeg("Date 03/04/2026", "Due 04/25/2026")
+    assert a.datum == "2026-03-04"
+    assert _schraeg("Date 03/04/2026", "Due 25/04/2026", "x 04/25/2026").datum is None
+
+
 def test_englische_tausender_und_steuerfrei():
     a = lies(text_pdf(["Beispiel Verein", "Kleinunternehmer nach § 19 UStG", "Date 2026-02-02",
                        "Mitgliedsbeitrag 2026 1,234.50 EUR", "Gesamt 1,234.50 EUR"]), "v.pdf")
