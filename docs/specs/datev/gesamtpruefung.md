@@ -49,6 +49,7 @@ Alle Schritte von BuHa (Auslesen, Zuordnen, Buchungsvorschlag, Quartalspaket) la
 | `belege.kontierung` | `lies_kontoblatt`, `lerne`, `haeufige_woerter`, `schlage_vor`, `stufe` |
 | `belege.buchungen` | `Speicher` in einem Wegwerfordner: `speichere`, `gebuchte` |
 | `belege.datev.paket` | `posten_aus_buchungen`, `_buchungen` |
+| `belege.erkennung` | `bar_bezahlt`, `privat_bezahlt` |
 
 Keine neue Abhängigkeit.
 
@@ -83,11 +84,13 @@ Keine neue Abhängigkeit.
 | Hinweistext | Buchungstexte des Steuerbüros als Hinweis | mindestens 95 % der gedeuteten Hinweise richtig |
 | Quartalspaket | Rechnungen, die ungeprüft ins Paket gingen | mindestens 95 % gebucht wie vom Steuerbüro |
 
-Der Aussteller wird berichtet, hat aber kein Ziel: Das Kontoblatt führt Kurznamen, der Beleg Firmennamen; ob der Lieferant erkannt ist, zeigt der Buchungsvorschlag. Neben jeder Quote steht die Abdeckung (Anteil der Belege, für die es überhaupt eine Aussage gibt), damit ein Schritt sein Ziel nicht durch Schweigen erreicht. Ist die Grundmenge leer, lautet das Urteil „nicht belegbar“.
+Der Aussteller wird berichtet, hat aber kein Ziel: Das Kontoblatt führt Kurznamen, der Beleg Firmennamen; ob der Lieferant erkannt ist, zeigt der Buchungsvorschlag. Neben jeder Quote steht die Abdeckung (Anteil der Belege, für die es überhaupt eine Aussage gibt), damit ein Schritt sein Ziel nicht durch Schweigen erreicht: Liegt sie unter der Hälfte, heißt das Urteil „erreicht, aber nur für einen kleinen Teil der Belege“. Ist die Grundmenge leer, lautet das Urteil „nicht belegbar“.
 
 **Zuordnen:** Der Finom-Abruf reicht nur rund 90 Tage zurück; den gebuchten Zeitraum deckt ein Finom-Export als CSV ab, der auf dem Server außerhalb des Repos liegt. Der Bericht nennt Bankzeilen des Kontoblatts ohne passende Zeile im Export als Lücke, je Monat gezählt. Ohne CSV dienen die Bankzeilen des Kontoblatts als Zahlungen: Datum, Betrag und als Gegenpartei die Kontobeschriftung, ohne Verwendungszweck. Belegfeld 1 fließt nicht in die Zahlung ein, es ist die Wahrheit. Das ist eine Näherung (die Regel über die Rechnungsnummer wird nicht geprüft); das Urteil heißt dann „nicht belegbar (Näherung: erreicht)“ bzw. „nicht belegbar (Näherung: nicht erreicht)“.
 
-**Sonderfälle:** Barbeleg, Gutschrift, Fremdwährung, § 13b und mehrere Steuersätze werden im Buchungsvorschlag und im Paket zusätzlich je Gruppe ausgewiesen, ohne eigenes Ziel (kleine Gruppen).
+**Sonderfälle:** Barbeleg, privat bezahlt, Gutschrift, Fremdwährung, § 13b und mehrere Steuersätze werden im Buchungsvorschlag und im Paket zusätzlich je Gruppe ausgewiesen. Eine Quote als Ziel haben sie nicht (kleine Gruppen); je Gruppe steht „ohne Abweichung“, „mit Abweichung“ oder „nicht belegbar“ (kein Beleg in der Gruppe). Ein Beleg kann in mehreren Gruppen stehen.
+
+**Privat bezahlt:** In der Gruppe stehen Belege, die BuHa selbst als privat bezahlt erkennt: Barbelege eines Lieferanten (`erkennung.bar_bezahlt`, wie `cmd_kontieren`) und Belege mit einer privaten Karte (`erkennung.privat_bezahlt`). Barbelege werden wie im Betrieb im Speicher markiert und buchen im Paket gegen das Verrechnungskonto aus `config.toml`; bucht das Steuerbüro stattdessen über den Lieferanten, ist das eine Abweichung mit der eigenen Ursache „privat bezahlt: Verrechnungskonto statt Lieferant“. Fehlt das Verrechnungskonto, zählt der Beleg als offen mit diesem Grund, weil der Betrieb dann kein Paket erzeugt. Belege mit privater Karte nimmt der Betrieb gar nicht erst an; sie zählen im Paket als offen mit dem Grund „mit privater Karte bezahlt“. Von Hand gesetzte Markierungen fließen nicht ein.
 
 **Quartalspaket:** Die Vorschläge aller Belege mit Buchung gehen in einen `buchungen.Speicher` in einem Wegwerfordner; `gebuchte` entscheidet wie im Betrieb, was ins Paket käme und was offen bliebe. Aus den gebuchten entstehen mit `posten_aus_buchungen` und `_buchungen` die Stapelzeilen; statt des Archivs dient ein Leseobjekt im Speicher über die gelesenen Dateien. Verglichen werden je Rechnung die Zeilen als Menge: Betrag, Soll/Haben-Richtung, Personenkonto, Gegenkonto, Schlüssel (vereinheitlicht), Datum und Belegfeld 1. Fremdwährung ohne Zahlung bleibt offen wie im Betrieb. Der Wegwerfordner wird am Ende gelöscht, auch bei Fehlern.
 
@@ -95,7 +98,7 @@ Der Aussteller wird berichtet, hat aber kein Ziel: Das Kontoblatt führt Kurznam
 
 **Bericht:** `gesamtpruefung-<Zeitpunkt>.md` im Berichtsordner, Datei mit Rechten 600, neu angelegter Ordner mit 700. Inhalt: Programmstand (Commit), je Schritt Ziel, Quote, Abdeckung und Urteil, dann die Abweichungen gruppiert nach Ursache (Schritt, Angabe, falsch oder leer, Grund des Vorschlags) mit Dateinamen und Werten. Liegt der Berichtsordner in einem Git-Repo oder unter `daten/`, bricht der Aufruf vor dem Messen mit Ausgang 1 ab.
 
-**Bildschirm:** nur je Schritt das Urteil und der Pfad des Berichts, keine Zahlen, Namen oder Beträge. Diese Zeilen dürfen so ins Ticket.
+**Bildschirm:** nur je Schritt und Sonderfall-Gruppe das Urteil und der Pfad des Berichts, keine Zahlen, Namen oder Beträge. Diese Zeilen dürfen so ins Ticket.
 
 **Ausgang:** 0, wenn der Durchlauf vollständig war, auch bei verfehlten Zielen; 1, wenn eine Eingabe fehlt oder ein Schritt abbricht. Unlesbare einzelne Belege zählen als „leer“ und stehen im Bericht.
 
@@ -134,6 +137,8 @@ Der Aussteller wird berichtet, hat aber kein Ziel: Das Kontoblatt führt Kurznam
 - **AC-7:** Given ein Berichtsordner in einem Git-Repo oder unter `daten/` / When der Aufruf startet / Then endet er mit Ausgang 1 und einer Meldung, ohne zu messen und ohne eine Datei anzulegen.
 - **AC-8:** Given ein erfolgreicher Lauf / When Bildschirmausgabe und Berichtsdatei geprüft werden / Then enthält der Bildschirm keine Quoten, Dateinamen, Namen oder Beträge, und die Berichtsdatei hat die Rechte 600.
 - **AC-9:** Given ein Lauf mit erfundenem Bestand / When Eingabeordner und Kontoblatt vorher und nachher verglichen werden / Then sind sie unverändert, und kein Wegwerfordner bleibt übrig, auch nicht nach einem Abbruch.
+- **AC-11:** Given ein Barbeleg, ein Beleg mit privater Karte, eine Rechnung in Fremdwährung ohne Zahlung und eine § 13b-Rechnung, alle beim Lieferanten gebucht / When der Paketvergleich läuft / Then bucht der Barbeleg gegen das Verrechnungskonto und zählt als Abweichung „privat bezahlt“, der Beleg mit privater Karte und die Fremdwährung zählen als offen mit ihrem Grund, die § 13b-Rechnung zählt als richtig, und jeder steht in seiner Gruppe mit deren Urteil.
+- **AC-12:** Given ein Bestand, in dem weniger als die Hälfte der Belege einen Vorschlag der Stufen „sicher“ oder „wahrscheinlich“ hat und diese alle stimmen / When der Lauf endet / Then lautet das Urteil „erreicht, aber nur für einen kleinen Teil der Belege“.
 - **AC-10:** Given der echte Bestand auf dem Server / When der Gesamtdurchlauf läuft / Then endet er in höchstens zwei Minuten, das Ticket #51 nennt je Schritt das Urteil ohne Zahlen, und jede Abweichungsursache hat ein eigenes Folge-Issue mit erfundenem Beispiel unter #14.
 
 ## Was darf sich nicht ändern
@@ -153,3 +158,4 @@ Alle Acceptance Criteria belegt, alle Tests grün, Gesamtdurchlauf auf dem Serve
 ## Changelog
 
 - 2026-12-25: Erste Fassung.
+- 2026-12-25: Sonderfall „privat bezahlt“ aus dem Ticket ergänzt, Urteil je Sonderfall-Gruppe, Hinweis bei geringer Abdeckung (Anmerkungen aus dem PO-Briefing).
