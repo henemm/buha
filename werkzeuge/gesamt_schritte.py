@@ -2,6 +2,7 @@
 
 Jede Funktion `miss_…` misst einen Schritt gegen die Buchungen des Steuerbüros und trägt ihn in das `Ergebnis` ein.
 """
+import re
 import tempfile
 from collections import Counter, defaultdict
 from datetime import date
@@ -22,6 +23,12 @@ from gesamt_daten import (AUSLESEN, HINWEIS, PAKET, VORSCHLAG, ZUORDNEN, Abweich
 FELDER = ("Betrag", "Soll/Haben", "Personenkonto", "Gegenkonto", "Schlüssel", "Datum", "Belegfeld 1")
 AUFTEILUNG = "Aufteilung weicht ab"
 PRIVAT = "privat bezahlt: Verrechnungskonto statt Lieferant"
+UNEINHEITLICH = "Sammelkonto statt Personenkonto des Lieferanten"
+
+
+def ist_sammelkonto(beschriftung: str) -> bool:
+    """„Diverse Lieferanten/Kreditoren“ und ähnliche: Die Beschriftung beginnt nach Satzzeichen mit „divers“ (#82)."""
+    return re.sub(r"^\W+", "", beschriftung).lower().startswith("divers")
 
 
 def miss_auslesen(e: Ergebnis, gebucht: list[tuple[Beleg, Rechnung]]) -> None:
@@ -116,7 +123,8 @@ def miss_vorschlag(e: Ergebnis, belege: list[Beleg], gebucht: list, rechnungen: 
         faelle.append(f)
         ist = {(v.gegenkonto, s) for s, _ in v.teile} or {(v.gegenkonto, v.schluessel)}
         soll = {(z.buchung.gegenkonto, z.buchung.schluessel) for z in r.zeilen}
-        ursachen = ["Personenkonto"] if v.konto != r.konto else []
+        sammel = v.konto is not None and v.konto != r.konto and ist_sammelkonto(r.zeilen[0].buchung.name)
+        ursachen = ["Personenkonto"] if v.konto != r.konto and not sammel else []
         if len(ist) != len(soll):
             ursachen.append(AUFTEILUNG)
         else:
@@ -124,8 +132,10 @@ def miss_vorschlag(e: Ergebnis, belege: list[Beleg], gebucht: list, rechnungen: 
         if f.stufe[0] == "unsicher":
             urteil, e.offen[VORSCHLAG][b.dateiname] = "offen", ", ".join(v.gruende)
         else:
-            urteil = "falsch" if ursachen else "richtig"
+            urteil = "falsch" if ursachen else "uneinheitlich" if sammel else "richtig"
             werte = f"vorgeschlagen {v.konto} {sorted(ist)}, gebucht {r.konto} {sorted(soll)}, {f.stufe[0]}: {f.stufe[1]}"
+            if urteil == "uneinheitlich":
+                e.uneinheitlich[VORSCHLAG][b.dateiname] = werte
             e.abweichungen += [Abweichung(VORSCHLAG, u, b.dateiname, werte) for u in ursachen]
         zaehler[urteil] += 1
         e.zaehle(VORSCHLAG, f, urteil)
@@ -213,9 +223,14 @@ def miss_paket(e: Ergebnis, faelle: list[Fall], gezahlt: dict[str, int], dateien
             ist = [(*z[:-1], r.nummer if z[-1].startswith(r.nummer) else z[-1]) for z in zeilen[sha]]
             soll = [(z.betrag, "S" if z.soll else "H", r.konto, z.buchung.gegenkonto, z.buchung.schluessel, r.datum,
                      r.nummer) for z in r.zeilen]
-            ursachen = _paketursachen(ist, soll, sha in privat)
-            urteil = "falsch" if ursachen else "richtig"
+            # Sammelkonto im Soll (#82): BuHas Personenkonto gilt, verglichen wird der Rest
+            sammel = ist and ist[0][2] is not None and ist[0][2] != r.konto and ist_sammelkonto(r.zeilen[0].buchung.name)
+            verglichen = [(*z[:2], ist[0][2], *z[3:]) for z in soll] if sammel else soll
+            ursachen = _paketursachen(ist, verglichen, sha in privat)
+            urteil = "falsch" if ursachen else "uneinheitlich" if sammel else "richtig"
             werte = f"BuHa {_zeilentext(ist)}, Steuerbüro {_zeilentext(soll)}"
+            if urteil == "uneinheitlich":
+                e.uneinheitlich[PAKET][name] = werte
             e.abweichungen += [Abweichung(PAKET, u, name, werte) for u in ursachen]
         zaehler[urteil] += 1
         e.zaehle(PAKET, f, urteil)

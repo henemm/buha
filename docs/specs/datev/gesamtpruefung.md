@@ -115,6 +115,7 @@ Der Aussteller wird berichtet, hat aber kein Ziel: Das Kontoblatt führt Kurznam
 ## Known Limitations
 
 - Die Wahrheit ist die Buchung des Steuerbüros; bucht es uneinheitlich, erscheint das als Abweichung und wird beim Sichten als Ursache benannt.
+- Ausnahme Sammelkonto (#82, ADR-0015): Bucht das Steuerbüro eine Rechnung auf ein Personenkonto, dessen Beschriftung nach Satzzeichen mit „divers“ beginnt („Diverse Lieferanten/Kreditoren“), und schlägt BuHa ein anderes Konto vor, entfällt im Buchungsvorschlag und im Quartalspaket die Ursache „Personenkonto“; Gegenkonto, Schlüssel und die übrigen Angaben werden weiter verglichen. Bleibt nichts, ist das Urteil „Steuerbüro uneinheitlich“: eigener Abschnitt im Bericht, nicht in der Quote, aber in der Grundmenge der Abdeckung.
 - Barbelege, die das Steuerbüro nicht über ein Personenkonto gebucht hat, haben keine Wahrheit und zählen als Beleg ohne Buchung.
 - Häufige Wörter werden einmal aus dem vollen Regelwerk bestimmt (wie in `kontierung_messen.py`), nicht je Beleg.
 

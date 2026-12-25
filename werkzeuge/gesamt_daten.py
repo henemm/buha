@@ -128,6 +128,7 @@ class Ergebnis:
         default_factory=lambda: {s: {g: Gruppe() for g in GRUPPEN} for s in (VORSCHLAG, PAKET)})
     abweichungen: list[Abweichung] = field(default_factory=list)
     offen: dict[str, dict[str, str]] = field(default_factory=lambda: {ZUORDNEN: {}, VORSCHLAG: {}, PAKET: {}})
+    uneinheitlich: dict[str, dict[str, str]] = field(default_factory=lambda: {VORSCHLAG: {}, PAKET: {}})
     ohne_buchung: Counter = field(default_factory=Counter)
     ohne_beleg: int = 0
     luecken: Counter = field(default_factory=Counter)
