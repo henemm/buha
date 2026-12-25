@@ -2,9 +2,10 @@
 
 from decimal import Decimal
 
-from belege.auslesen import Angaben
+from belege.auslesen import Angaben, Teil
 from belege.kontierung import (GEGENKONTO_WECHSELT, LIEFERANT_MEHRDEUTIG, LIEFERANT_NUR_TEXT, LIEFERANT_UNBEKANNT,
-                               SCHLUESSEL_WECHSELT, ZU_WENIGE, Buchung, lerne, lies_kontoblatt, schlage_vor)
+                               SCHLUESSEL_WECHSELT, ZU_WENIGE, NICHT_AN_FIRMA, Buchung, lerne, lies_kontoblatt, schlage_vor,
+                               stufe)
 
 KOPF = ("Konto;Beschriftung Konto;Datum;BU;Gegenkonto;Beschriftung Gegenkonto;Buchungstext;Belegfeld 1;"
         "Umsatz Soll;Umsatz Haben")
@@ -524,3 +525,73 @@ def test_6_nur_aufwandskonten_und_ohne_netto_keine_pruefung():
 
 def test_6_text_fuer_den_nutzer():
     assert texte_de.GRUENDE[ANLAGEGUT] == "Möglicherweise Anlagegut"
+
+
+# #65: Vorsteuer nur, wenn die Rechnung auf die Firma lautet (ADR-0019)
+FIRMA = "Muster Handel GmbH"
+AN_PERSON = "Alpha Wartung GmbH\nRechnung an Erika Beispiel\n"
+
+
+def rechnung(brutto="595.00", satz="19") -> Angaben:
+    a = angaben("Alpha Wartung GmbH", [satz])
+    a.brutto = Decimal(brutto)
+    return a
+
+
+def alpha():
+    return lerne([b(70001, "Alpha Wartung GmbH", 6495, datum=f"2026-0{m}-01") for m in (1, 2, 3)])
+
+
+@pytest.mark.parametrize("brutto", ["595.00", "-595.00", "250.01"])
+def test_65_ac1_an_person_keine_vorsteuer(brutto):
+    v = schlage_vor(rechnung(brutto), alpha(), AN_PERSON, firma=FIRMA)
+    assert (v.schluessel, v.saetze, v.teile, v.sicher) == ("", [], [], False)
+    assert stufe(v, alpha()) == ("unsicher", "Nicht auf die Firma ausgestellt")
+
+
+def test_65_ac1_mehrere_saetze_ohne_aufteilung():
+    a = rechnung()
+    a.steuersaetze = [Decimal(7), Decimal(19)]
+    a.teile = [Teil(Decimal(19), Decimal("400.00"), Decimal("76.00")), Teil(Decimal(7), Decimal("111.21"), Decimal("7.79"))]
+    v = schlage_vor(a, alpha(), AN_PERSON, firma=FIRMA)
+    assert (v.schluessel, v.saetze, v.teile) == ("", [], [])
+    assert v.gruende == [NICHT_AN_FIRMA]
+
+
+@pytest.mark.parametrize("zeile", ["info@musterhandel.example", "rechnung@kunde.musterhandel.example",
+                                   "www.musterhandel.example", "https://musterhandel.example/konto"])
+def test_65_ac2_nur_adresse_zaehlt_nicht(zeile):
+    v = schlage_vor(rechnung(), alpha(), AN_PERSON + zeile, firma="Musterhandel")
+    assert v.schluessel == "" and NICHT_AN_FIRMA in v.gruende
+
+
+@pytest.mark.parametrize("zeile", ["MUSTER  HANDEL\nGmbH", "Ihre USt-IdNr.: DE123456789",
+                                   "Kunden-USt-IdNr. DE 123 456 789", "Customer VAT ID: DE123456789"])
+def test_65_ac3_firma_oder_kunden_ustid(zeile):
+    v = schlage_vor(rechnung(), alpha(), AN_PERSON + zeile, firma=FIRMA)
+    assert (v.schluessel, v.sicher, v.gruende) == ("401", True, [])
+
+
+def test_65_ac3_ustid_des_ausstellers_zaehlt_nicht():
+    v = schlage_vor(rechnung(), alpha(), AN_PERSON + "USt-IdNr.: DE123456789", firma=FIRMA)
+    assert v.schluessel == ""
+
+
+@pytest.mark.parametrize("brutto", ["250.00", "119.00", "-250.00"])
+def test_65_ac4_kleinbetrag_unveraendert(brutto):
+    v = schlage_vor(rechnung(brutto), alpha(), AN_PERSON, firma=FIRMA)
+    assert (v.schluessel, v.sicher) == ("401", True)
+
+
+def test_65_ac5_regel_und_bekannter_aussteller_bleiben_unsicher():
+    regeln = alpha()
+    for kw in ({"vorgaben": {70001: (6495, "401")}}, {"bekannt": {"alpha wartung gmbh": (70001, 6495, "401")}}):
+        v = schlage_vor(rechnung(), regeln, AN_PERSON, firma=FIRMA, **kw)
+        assert v.schluessel == "" and not v.sicher
+        assert stufe(v, regeln)[0] == "unsicher"
+
+
+@pytest.mark.parametrize("text, firma", [(AN_PERSON, ""), ("", FIRMA), ("  \n ", FIRMA)])
+def test_65_ac6_ohne_name_oder_text_unveraendert(text, firma):
+    v = schlage_vor(rechnung(), alpha(), text, firma=firma)
+    assert (v.schluessel, v.sicher) == ("401", True)
