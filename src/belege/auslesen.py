@@ -220,7 +220,8 @@ DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Date d[
 LEISTUNG_WORT = re.compile(r"Leistungsdatum|Lieferdatum|Leistungszeitraum|Service period|Billing period", re.I)
 NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg-?Nr\.?|Beleg-?nummer"
                     r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number"
-                    r"|Numéro de (?:facture|reçu)|N[°º] de facture|Facture n[°º])[ \t]*:?[ \t]*", re.I)  # #57: französisch
+                    r"|Numéro de (?:facture|reçu)|N[°º] de facture|Facture n[°º]"
+                    r"|Dokument-?(?:Nr\.?|nummer)|Dokument(?=[ \t]*:))[ \t]*:?[ \t]*", re.I)  # #57: französisch; #134: „Dokument:“
 # #135: Flugbelege tragen nur einen Buchungscode; er gilt nur, wenn keine andere Nummer gefunden wird
 NUMMER_BUCHUNG = re.compile(r"(?:Buchungs-?code|Buchungs-?referenz|Booking (?:reference|code))(?:[ \t]+(?:für den Check-in|for check-in))?[ \t]*:?[ \t]*", re.I)
 NUMMER_WERT = re.compile(r"(?=[A-Z0-9/-]*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)*(?:[ \xa0]\d{3,}(?![.,]?\d))?", re.I)
@@ -538,6 +539,25 @@ def _wert_unter(zeilen: list[str], i: int) -> str:
     return werte[0] if len(werte) == k and not any(ist(z) for z in werte) else ""
 
 
+def _nummer_aus_kopf(davor: list[str], rest: str, unten: str):
+    """#60: Tabellenkopf mit der Beschriftung vorn, mittendrin oder am Ende, die Zeile darunter hat die Werte. Spaltennamen
+    dürfen aus mehreren Wörtern bestehen. Vorn gilt der erste Wert, am Ende der letzte (die Zeile hat nie mehr Teile als der
+    Kopf Wörter); mittendrin nur bei gleich vielen Teilen. Sonst lieber leer als falsch."""
+    teile, nachher = unten.split(), rest.split()
+    n = len(davor) + 1 + len(nachher)
+    if not davor and not nachher:
+        return None
+    if any(re.search(r"\d", w) for w in davor + nachher) or not 2 <= len(teile) <= n:
+        return None
+    if not davor:
+        i = 0
+    elif not nachher:
+        i = -1 if len(teile) < n else len(davor)
+    else:
+        i = len(davor) if len(teile) == n else None
+    return NUMMER_WERT.fullmatch(teile[i]) if i is not None else None
+
+
 def _nummer(text: str) -> str | None:
     return _nummer_mit(text, NUMMER) or _nummer_mit(text, NUMMER_BUCHUNG)
 
@@ -551,11 +571,11 @@ def _nummer_mit(text: str, schluessel: re.Pattern) -> str | None:
         unten = zeilen[i + 1] if i + 1 < len(zeilen) else ""
         for m in schluessel.finditer(z):
             davor, rest = z[:m.start()].split(), z[m.end():].strip()
+            wert = None
             if rest or not davor:
                 wert = NUMMER_WERT.match(rest or _wert_unter(zeilen, i).strip())
-            else:  # Tabellenkopf: nur bei gleich vielen Teilen, sonst lieber leer als falsch
-                teile = unten.split()
-                wert = NUMMER_WERT.fullmatch(teile[len(davor)]) if len(teile) == len(davor) + 1 else None
+            if wert is None:
+                wert = _nummer_aus_kopf(davor, rest, unten)
             if wert and re.search(r"\d", wert[0]):
                 treffer.append((not NUMMER_VORRANG.match(z, m.start()), wert[0].strip()))
     return min(treffer, key=lambda t: t[0])[1] if treffer else None

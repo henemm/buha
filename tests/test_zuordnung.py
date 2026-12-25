@@ -425,6 +425,16 @@ def test_145_ac6_eur_und_ohne_waehrung_exakt_und_fremde_waehrung_ohne_kurs_nie()
     assert ordne_zu([t("T1", betrag=-2000, waehrung="USD")], [_usd()], set()) == []
 
 
+def test_137_zahlungsdienst_im_kursband_verdraengt_namenstreffer_nicht():
+    """#137: Fremdwährung hat keinen exakten Betrag; eine Zahlung an einen Zahlungsdienst, die nur im Kursband liegt,
+    ist kein Kandidat und macht den Namenstreffer am Belegtag nicht mehrdeutig. Alle Daten erfunden."""
+    dienst = t("P1", betrag=-1900, datum="2026-04-08T09:00:00+00:00", gegen="PAYONE GmbH")
+    assert ordne_zu([_karte(), dienst], [_usd()], set()) == [("K1", "U1", 1855, "name")]
+    assert ordne_zu([dienst], [_usd()], set()) == []
+    eur = t("P2", gegen="PayPal *BEISPIELOPTIK", zweck="Kauf")  # EUR wie #73: Betrag und Zeit genügen weiter
+    assert ordne_zu([eur], [b("B1", aussteller="Optik Beispiel GmbH")], set()) == [("P2", "B1", 11900, "zahlungsdienst")]
+
+
 def test_145_lies_euro_summiert_je_beleg_auch_nachgereicht_und_mehrere_zeilen(tmp_path):
     """lies_euro: SHA-256 -> Summe von zuordnung.betrag in Cent, auch Regel „nachgereicht“ und mehrere Zeilen je Beleg."""
     s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")

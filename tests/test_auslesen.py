@@ -732,6 +732,35 @@ def test_58_spaltenkopf_mit_datum_wort_liest_keine_datenzeile():
     assert a.datum == "2026-03-20"
 
 
+# ---- #60: Rechnungsnummer im Tabellenkopf mit mehrwortigen Spalten und gestapelten Beschriftungen (alles erfunden) ----
+
+
+def test_60_mehrwortige_spalten_beschriftung_am_ende():
+    a = _text111(["Kunde USt.-ID Empfänger Rechnungsnummer", "4711 DE000000000 R-2026-17"])
+    assert a.rechnungsnummer == "R-2026-17"
+
+
+def test_60_beschriftung_vorn_mit_mehrwortigen_spalten():
+    a = _text111(["Rechnungsnummer Bezahlmethode Kundennummer USt.-ID Empfänger Rechnungsdatum",
+                  "R-2026-18 Kreditkarte 4000111122 DE000000000 04.09.26"])
+    assert a.rechnungsnummer == "R-2026-18"
+
+
+def test_60_beschriftung_mittendrin_nur_bei_gleich_vielen_teilen():
+    assert _text111(["Kunde Rechnungsnummer Datum", "4711 R-2026-19 04.09.26"]).rechnungsnummer == "R-2026-19"
+    assert _text111(["Kunde Rechnungsnummer Datum", "4711 Max Muster R-2026-19 04.09.26"]).rechnungsnummer is None
+
+
+def test_60_zeile_darunter_ohne_nummer_bleibt_leer():
+    assert _text111(["Rechnungsnummer Bezahlmethode Datum", "Kreditkarte Visa 04.09.26"]).rechnungsnummer is None
+    assert _text111(["Rechnungsnummer Bezahlmethode Datum", "R-2026-20 Kreditkarte Visa 04.09.26 extra"]).rechnungsnummer is None
+
+
+def test_60_gestapelte_beschriftungen_und_werte():
+    a = _text111(["Rechnung", "Rechnungsnummer:", "Rechnungsdatum:", "Fälligkeit:", "R-2026-21", "02.08.2026", "02.09.2026"])
+    assert a.rechnungsnummer == "R-2026-21"
+
+
 # ---- #135: Buchungscode als Rechnungsnummer, nur wenn keine andere Nummer da ist ----
 
 def _flug(zeilen):
@@ -760,3 +789,14 @@ def test_135_echte_rechnungsnummer_hat_vorrang():
 ])
 def test_135_buchungscode_unklar_bleibt_leer(zeilen):
     assert _flug(zeilen).rechnungsnummer is None
+
+# #134: „Dokument:“ ist eine Beschriftung der Rechnungsnummer; „Rechnungsnummer“ geht vor, Fließtext zählt nicht.
+@pytest.mark.parametrize("zeilen,erwartet", [
+    (["Bestellnummer:ABCD1234 · Dokument:900011112222"], "900011112222"),
+    (["Dokument: 900011112222"], "900011112222"),
+    (["Dokument-Nr. 4711-2026"], "4711-2026"),
+    (["Dokument: 900011112222", "Rechnungsnummer: RE-5"], "RE-5"),
+    (["Dokument: Rechnung", "Das Dokument 123456 liegt bei"], None),
+])
+def test_134_dokument_als_rechnungsnummer(zeilen, erwartet):
+    assert _aus_text("\n".join(zeilen), Regeln()).rechnungsnummer == erwartet
