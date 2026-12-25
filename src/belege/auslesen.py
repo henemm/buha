@@ -47,13 +47,29 @@ class Angaben:
     steuersaetze: list[Decimal] = field(default_factory=list)
     hinweis: str | None = None  # 13b | steuerfrei
     hinweis_vermutet: bool | None = None  # #62: `hinweis` „13b“ nur vermutet (Ausland, keine Steuer, kein Hinweistext)
+    steuer_fremd: bool | None = None  # #64: ausgewiesene Steuer ist die eines anderen Landes (kein deutscher Vorsteuersatz)
     teile: list[Teil] = field(default_factory=list)  # je Steuersatz Netto und Steuer, Summe genau das Brutto
 
     def als_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v is not None and v != []}
 
 
+def _fremde_steuer(a: Angaben) -> Angaben:
+    """#64: Steuer ausgewiesen, aber nicht die deutsche: kein Satz 19 oder 7 (0 zählt nicht), oder ein Satz neben einer
+    ausländischen USt-IdNr. (EU: One-Stop-Shop, der Aussteller weist deutsche Steuer aus; Ziffer vorn: Steuernummer)."""
+    positiv = [s for s in a.steuersaetze if s]
+    nummer = a.aussteller_steuernr or ""
+    ausland = bool(nummer) and not nummer.startswith(("DE", "EU")) and not nummer[0].isdigit()
+    if not a.hinweis and positiv and (ausland or all(s not in (Decimal(19), Decimal(7)) for s in positiv)):
+        a.steuer_fremd = True
+    return a
+
+
 def lies(daten: bytes, dateiname: str = "", regeln: Regeln | None = None) -> Angaben:
+    return _fremde_steuer(_lies(daten, dateiname, regeln))
+
+
+def _lies(daten: bytes, dateiname: str = "", regeln: Regeln | None = None) -> Angaben:
     try:
         xml = _e_rechnung(daten, dateiname)
         if xml is not None:
@@ -184,7 +200,7 @@ STEUERSUMME = re.compile(
 NETTO = re.compile(r"\b(?:Netto|Zwischensumme|Teilsumme|Subtotal)", re.I)
 # #54: Rechnungsbetrag nur als Spaltenkopf einer Summentabelle („USt-Satz Nettobetrag USt-Betrag Bruttorechnungsbetrag“)
 SUMME_KOPF = re.compile(r"(?:Brutto-?)?Rechnungsbetrag", re.I)
-STEUER = re.compile(r"\b(?:MwSt|USt|Umsatzsteuer|Steuern|VAT|Tax)\b", re.I)
+STEUER = re.compile(r"\b(?:MwSt|USt|Umsatzsteuer|Steuern|VAT|Tax|TVA|IVA|BTW)\b", re.I)
 SATZ = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d{1,2})?)\s?%")
 SPALTENWERT = re.compile(SATZ.pattern + "|" + ZAHL.pattern)  # #54: ein Wert je Spalte
 SATZ_BEKANNT = re.compile(r"(?<![\d.,])(19|7|0)(?:[.,]0+)?\s?%")

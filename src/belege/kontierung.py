@@ -49,6 +49,7 @@ GEGENKONTO_WECHSELT = "Gegenkonto wechselt"
 SCHLUESSEL_NEU = "Steuerschlüssel neu für diesen Lieferanten"
 SCHLUESSEL_WECHSELT = "Steuerschlüssel wechselt"
 MEHRERE_SAETZE = "Beleg hat mehrere Steuersätze"
+FREMDE_STEUER = "Steuer eines anderen Landes"  # #64
 MEHRERE = "mehrere"
 SCHLUESSEL_SATZ = {Decimal(19): "401", Decimal(7): "402", Decimal(0): ""}  # #98: Schlüssel je Teil
 VORSTEUER = {"401", "402", MEHRERE}  # #65: 511 (§ 13b) nicht, dort schuldet der Empfänger die Steuer
@@ -61,7 +62,7 @@ _KUNDE = r"(?:Kunden?|Customer|Leistungsempfängers?)"
 KUNDEN_USTID = re.compile(rf"\b(?:(?:Ihre|Your|{_KUNDE})[\s-]{{0,3}}{_KENNUNG}|{_KENNUNG}(?:\(|des |of )?{_KUNDE}\)?)"
                           r"[\s:]{0,5}(?-i:[A-Z]{2})(?: ?\d){8,}", re.I)
 # Der erste Grund in dieser Reihenfolge ist der Stufengrund (#96)
-REIHENFOLGE = (NICHT_AN_FIRMA, ANLAGEGUT, LIEFERANT_MEHRDEUTIG, LIEFERANT_UNBEKANNT, MEHRERE_SAETZE, LIEFERANT_NUR_TEXT, ZU_WENIGE, GEGENKONTO_WECHSELT,
+REIHENFOLGE = (NICHT_AN_FIRMA, ANLAGEGUT, LIEFERANT_MEHRDEUTIG, LIEFERANT_UNBEKANNT, FREMDE_STEUER, MEHRERE_SAETZE, LIEFERANT_NUR_TEXT, ZU_WENIGE, GEGENKONTO_WECHSELT,
                SCHLUESSEL_NEU, SCHLUESSEL_WECHSELT)
 
 
@@ -244,6 +245,8 @@ def _erkenne_kuerzel(regeln: Regelwerk, text: str) -> tuple[int | None, bool]:
 def _schluessel_aus_beleg(a: Angaben) -> str | None:
     if a.hinweis == "13b":
         return "511"
+    if a.steuer_fremd:  # #64: Steuer eines anderen Landes ist keine deutsche Vorsteuer
+        return ""
     saetze = _saetze(a)
     return {Decimal(19): "401", Decimal(7): "402"}.get(saetze[0]) if len(saetze) == 1 else None
 
@@ -322,7 +325,9 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     firma (#65): eigener Firmenname; nennt ihn der Beleg nicht, keine Vorsteuer (`_empfaenger`)."""
     v = Vorschlag(schluessel=_schluessel_aus_beleg(angaben), vermutet=bool(angaben.hinweis_vermutet))
     saetze = _saetze(angaben)
-    if len(saetze) > 1 and angaben.hinweis != "13b":
+    if angaben.steuer_fremd and angaben.hinweis != "13b":
+        v.gruende.append(FREMDE_STEUER)
+    elif len(saetze) > 1 and angaben.hinweis != "13b":
         v.schluessel, v.saetze, v.teile = MEHRERE, saetze, _teile(angaben)
         if not v.teile:
             v.gruende.append(MEHRERE_SAETZE)
@@ -428,7 +433,7 @@ def _wie_regel(v: Vorschlag, konto: int, werte: tuple[int, str | None], automati
 
 def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:
     """(Stufe, Grund in Alltagssprache) nach festen Regeln: sicher nur mit Regel, wahrscheinlich gelernt ohne Gründe."""
-    for grund in (NICHT_AN_FIRMA, ANLAGEGUT):  # #65, #6: auch eine Regel macht einen solchen Beleg nicht sicher
+    for grund in (NICHT_AN_FIRMA, ANLAGEGUT, FREMDE_STEUER):  # #65, #6, #64: auch eine Regel macht einen solchen Beleg nicht sicher
         if grund in v.gruende:
             return "unsicher", texte_de.GRUENDE[grund]
     zusatz = f" · {v.hinweis}" if v.hinweis else ""

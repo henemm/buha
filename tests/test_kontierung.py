@@ -822,3 +822,14 @@ def test_62_vermuteter_13b_schluessel_hoechstens_wahrscheinlich():
     assert stufe(v, regeln)[0] == "sicher"
     v = schlage_vor(a, regeln)
     assert v.schluessel == "511" and stufe(v, regeln)[0] == "wahrscheinlich"
+
+
+def test_64_fremde_steuer_ohne_steuerschluessel_mit_grund():
+    from belege.kontierung import FREMDE_STEUER
+    regeln = lerne([b(70005, "Echo Hotel", 6640, "401"), b(70005, "Echo Hotel", 6640, "401", "2026-02-01"),
+                    b(70005, "Echo Hotel", 6640, "401", "2026-03-01")])
+    a = angaben("Echo Hotel", ["10"])
+    a.steuer_fremd = True
+    v = schlage_vor(a, regeln, vorgaben={70005: (6640, "401")})
+    assert v.schluessel == "" and FREMDE_STEUER in v.gruende
+    assert stufe(v, regeln) == ("unsicher", "Steuer eines anderen Landes")
