@@ -3,20 +3,20 @@ Spec: docs/specs/datev/gesamtpruefung.md
 Datum: 2026-12-25 08:20
 
 ## Checkliste
-- [ ] **Input:** Belegordner oder ZIP, Kontoblatt, wahlweise Finom-CSV, `config.toml`
-- [ ] **Output:** Bericht außerhalb des Repos, Urteile je Schritt auf dem Bildschirm
-- [ ] **Side effects:** genau eine neue Berichtsdatei; nichts in `daten/`, im Archiv oder im Repo
-- [ ] **AC-1:** Given ein erfundener Belegordner und ein erfundenes Kontoblatt / When `gesamt_messen.py` einmal läuft / Then enthält der Bericht alle fünf Schritte mit Ziel, Quote, Abdeckung und Urteil, und der Ausgang ist 0, auch wenn ein Ziel verfehlt ist.
-- [ ] **AC-2:** Given derselbe Bestand als Ordner und als ZIP, darin eine Datei doppelt / When beide gemessen werden / Then sind die Ergebnisse gleich, und die doppelte Datei zählt einmal.
-- [ ] **AC-3:** Given ein Lieferant, dessen einzige Rechnung im Kontoblatt auf zwei Zeilen aufgeteilt ist / When der Buchungsvorschlag gemessen wird / Then ist der Lieferant für diesen Beleg unbekannt, weil keine der beiden eigenen Zeilen mitgelernt wird.
-- [ ] **AC-4:** Given eine Rechnung, die genau wie vom Steuerbüro vorgeschlagen wird, und eine mit anderem Gegenkonto / When der Paketvergleich läuft / Then zählt die erste als richtig und die zweite als falsch mit der Ursache „Gegenkonto“, und eine unsichere Rechnung zählt als offen statt als falsch.
-- [ ] **AC-5:** Given eine Lieferanten-Gutschrift und eine Rechnung mit zwei Steuersätzen, beide wie vom Steuerbüro gebucht / When der Paketvergleich läuft / Then stimmen Soll/Haben-Richtung und alle Teilzeilen überein, und beide stehen in ihrer Sonderfall-Gruppe.
-- [ ] **AC-6:** Given keine Finom-CSV / When die Zuordnung gemessen wird / Then werden die Bankzeilen des Kontoblatts ohne Belegfeld 1 als Zahlungen verwendet, und das Urteil lautet „nicht belegbar“ mit dem Zusatz der Näherung; mit Finom-CSV lautet es „erreicht“ oder „nicht erreicht“, und Bankzeilen ohne passende Zeile im Export stehen als Lücke im Bericht.
-- [ ] **AC-7:** Given ein Berichtsordner in einem Git-Repo oder unter `daten/` / When der Aufruf startet / Then endet er mit Ausgang 1 und einer Meldung, ohne zu messen und ohne eine Datei anzulegen.
-- [ ] **AC-8:** Given ein erfolgreicher Lauf / When Bildschirmausgabe und Berichtsdatei geprüft werden / Then enthält der Bildschirm keine Quoten, Dateinamen, Namen oder Beträge, und die Berichtsdatei hat die Rechte 600.
-- [ ] **AC-9:** Given ein Lauf mit erfundenem Bestand / When Eingabeordner und Kontoblatt vorher und nachher verglichen werden / Then sind sie unverändert, und kein Wegwerfordner bleibt übrig, auch nicht nach einem Abbruch.
-- [ ] **AC-11:** Given ein Barbeleg, ein Beleg mit privater Karte, eine Rechnung in Fremdwährung ohne Zahlung und eine § 13b-Rechnung, alle beim Lieferanten gebucht / When der Paketvergleich läuft / Then bucht der Barbeleg gegen das Verrechnungskonto und zählt als Abweichung „privat bezahlt“, der Beleg mit privater Karte und die Fremdwährung zählen als offen mit ihrem Grund, die § 13b-Rechnung zählt als richtig, und jeder steht in seiner Gruppe mit deren Urteil.
-- [ ] **AC-12:** Given ein Bestand, in dem weniger als die Hälfte der Belege einen Vorschlag der Stufen „sicher“ oder „wahrscheinlich“ hat und diese alle stimmen / When der Lauf endet / Then lautet das Urteil „erreicht, aber nur für einen kleinen Teil der Belege“.
+- [x] **Input:** Belegordner oder ZIP, Kontoblatt, wahlweise Finom-CSV, `config.toml`
+- [x] **Output:** Bericht außerhalb des Repos, Urteile je Schritt auf dem Bildschirm
+- [x] **Side effects:** genau eine neue Berichtsdatei; nichts in `daten/`, im Archiv oder im Repo
+- [x] **AC-1:** Given ein erfundener Belegordner und ein erfundenes Kontoblatt / When `gesamt_messen.py` einmal läuft / Then enthält der Bericht alle fünf Schritte mit Ziel, Quote, Abdeckung und Urteil, und der Ausgang ist 0, auch wenn ein Ziel verfehlt ist.
+- [x] **AC-2:** Given derselbe Bestand als Ordner und als ZIP, darin eine Datei doppelt / When beide gemessen werden / Then sind die Ergebnisse gleich, und die doppelte Datei zählt einmal.
+- [x] **AC-3:** Given ein Lieferant, dessen einzige Rechnung im Kontoblatt auf zwei Zeilen aufgeteilt ist / When der Buchungsvorschlag gemessen wird / Then ist der Lieferant für diesen Beleg unbekannt, weil keine der beiden eigenen Zeilen mitgelernt wird.
+- [x] **AC-4:** Given eine Rechnung, die genau wie vom Steuerbüro vorgeschlagen wird, und eine mit anderem Gegenkonto / When der Paketvergleich läuft / Then zählt die erste als richtig und die zweite als falsch mit der Ursache „Gegenkonto“, und eine unsichere Rechnung zählt als offen statt als falsch.
+- [x] **AC-5:** Given eine Lieferanten-Gutschrift und eine Rechnung mit zwei Steuersätzen, beide wie vom Steuerbüro gebucht / When der Paketvergleich läuft / Then stimmen Soll/Haben-Richtung und alle Teilzeilen überein, und beide stehen in ihrer Sonderfall-Gruppe.
+- [x] **AC-6:** Given keine Finom-CSV / When die Zuordnung gemessen wird / Then werden die Bankzeilen des Kontoblatts ohne Belegfeld 1 als Zahlungen verwendet, und das Urteil lautet „nicht belegbar“ mit dem Zusatz der Näherung; mit Finom-CSV lautet es „erreicht“ oder „nicht erreicht“, und Bankzeilen ohne passende Zeile im Export stehen als Lücke im Bericht.
+- [x] **AC-7:** Given ein Berichtsordner in einem Git-Repo oder unter `daten/` / When der Aufruf startet / Then endet er mit Ausgang 1 und einer Meldung, ohne zu messen und ohne eine Datei anzulegen.
+- [x] **AC-8:** Given ein erfolgreicher Lauf / When Bildschirmausgabe und Berichtsdatei geprüft werden / Then enthält der Bildschirm keine Quoten, Dateinamen, Namen oder Beträge, und die Berichtsdatei hat die Rechte 600.
+- [x] **AC-9:** Given ein Lauf mit erfundenem Bestand / When Eingabeordner und Kontoblatt vorher und nachher verglichen werden / Then sind sie unverändert, und kein Wegwerfordner bleibt übrig, auch nicht nach einem Abbruch.
+- [x] **AC-11:** Given ein Barbeleg, ein Beleg mit privater Karte, eine Rechnung in Fremdwährung ohne Zahlung und eine § 13b-Rechnung, alle beim Lieferanten gebucht / When der Paketvergleich läuft / Then bucht der Barbeleg gegen das Verrechnungskonto und zählt als Abweichung „privat bezahlt“, der Beleg mit privater Karte und die Fremdwährung zählen als offen mit ihrem Grund, die § 13b-Rechnung zählt als richtig, und jeder steht in seiner Gruppe mit deren Urteil.
+- [x] **AC-12:** Given ein Bestand, in dem weniger als die Hälfte der Belege einen Vorschlag der Stufen „sicher“ oder „wahrscheinlich“ hat und diese alle stimmen / When der Lauf endet / Then lautet das Urteil „erreicht, aber nur für einen kleinen Teil der Belege“.
 - [ ] **AC-10:** Given der echte Bestand auf dem Server / When der Gesamtdurchlauf läuft / Then endet er in höchstens zwei Minuten, das Ticket #51 nennt je Schritt das Urteil ohne Zahlen, und jede Abweichungsursache hat ein eigenes Folge-Issue mit erfundenem Beispiel unter #14.
 
 ## Dialog
@@ -207,8 +207,126 @@ Confirmation:
 **Implementierer:**
 
 ### Runde 2
-**Adversary:**
-**Implementierer:**
+**Adversary:** Stand 688f9ea. F001, F002, F003, F006 (SIGHUP), F007 behoben und nachgeprüft; F004 weitgehend (Schwellen und Belegfeld 1 jetzt durch Tests belegt); F005 behoben für den Fall ganz ohne vergleichbaren Wert; F008, F009 in der Spec geklärt; F010 bewusst belassen. Drei neue Befunde LOW.
+
+Finding:
+  ID: F011
+  Severity: LOW
+  Category: edge_case
+  Code reference: werkzeuge/gesamt_schritte.py:55
+  Description: Zahlungen höher als die genannte Rechnung ohne eindeutige Sammelzahlung fallen ganz weg: nicht gezählt, nicht im Bericht, auch keine Anzahl. Versuch: BuHa ordnet einen fremden Beleg zu (Teilbetrag einer unbekannten Sammlung bzw. Mahngebühr), Zähler und Abweichungen bleiben leer.
+  Spec requirement: Klarstellungen/Zuordnen: zählt nicht mit (spec-konform), Sichtbarkeit nicht geregelt
+  Remediation: Anzahl und Liste im Bericht; ist ohne die genannte Rechnung als falsch erwägen.
+
+Finding:
+  ID: F012
+  Severity: LOW
+  Category: edge_case
+  Code reference: werkzeuge/gesamt_schritte.py:57
+  Description: Sammelwahrheit überschreibt die Kontoblatt-Zeile, auch wenn die Kombination die genannte Rechnung nicht enthält. Versuch: Rate 50 zu Rechnung A (100), zufällig Summe B+C: BuHa nimmt B+C, zählt richtig. Zudem kein Test für Vorrang und für teilweise richtige Mengen (Mutationen überleben: Reihenfolge der Vereinigung, 'ist & soll').
+  Spec requirement: Zuordnen: Genauigkeit gegen bekannte Wahrheit
+  Remediation: Sammelwahrheit nur, wenn sie die genannte Rechnung enthält oder die Zahlung höher ist; zwei Testfälle.
+
+Finding:
+  ID: F013
+  Severity: LOW
+  Category: edge_case
+  Code reference: werkzeuge/zuordnung_messen.py:73
+  Description: Überlappende Finom-CSV (Vorgabe nimmt alle in ~/messungen/finom) machen Zahlungen doppelt; die Wahrheit entfällt still. Versuch: dieselbe Datei zweimal ergibt Zuordnen 'nicht belegbar' ohne Zähler. Die Regel stammt aus dem vorhandenen Messwerkzeug.
+  Spec requirement: Zuordnen: Zahlungen mit bekannter Rechnung
+  Remediation: Gleiche Zeilen aus verschiedenen Dateien nur einmal lesen oder melden.
+
+Confirmation:
+  AC: Input
+  Code reference: werkzeuge/gesamt_daten.py:158
+  Evidence: Gleichnamige ZIP-Einträge zählen einzeln (test_ac2_zip_mit_gleichem_namen_*).
+  Status: CONFIRMED
+
+Confirmation:
+  AC: Output
+  Code reference: werkzeuge/gesamt_messen.py:55
+  Evidence: Bericht nennt nicht vergleichbare Angaben; Bildschirm unverändert (test_ac8_*).
+  Status: CONFIRMED
+
+Confirmation:
+  AC: Side effects
+  Code reference: werkzeuge/gesamt_messen.py:102
+  Evidence: daten als Verweis: Ausgang 1, nichts geschrieben (eigener Versuch).
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-1
+  Code reference: werkzeuge/gesamt_schritte.py:41
+  Evidence: Alle BU unbekannt: Auslesen 'nicht belegbar' (eigener Versuch).
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-2
+  Code reference: werkzeuge/gesamt_daten.py:173
+  Evidence: Neu vergebene Namen überschreiben keinen echten Eintrag; Ordner und ZIP gleich.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-3
+  Code reference: werkzeuge/gesamt_schritte.py:99
+  Evidence: test_ac3_* grün; Vorschlag unverändert seit Runde 1.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-4
+  Code reference: werkzeuge/gesamt_schritte.py:199
+  Evidence: Belegfeld-1-Fall belegt; Mutation erkannt.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-5
+  Code reference: werkzeuge/gesamt_schritte.py:182
+  Evidence: test_ac5_* grün.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-6
+  Code reference: werkzeuge/gesamt_schritte.py:60
+  Evidence: Jede Zahlung mit Wahrheit genau ein Urteil (Schleife je finom_id); Sammel- und Teilzahlungen zählen; F011 bis F013 offen.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-7
+  Code reference: werkzeuge/gesamt_messen.py:102
+  Evidence: test_ac7_* einschließlich daten-ist-verweis grün.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-8
+  Code reference: werkzeuge/gesamt_messen.py:133
+  Evidence: Nur Art und Funktion auf stderr.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-9
+  Code reference: werkzeuge/gesamt_messen.py:124
+  Evidence: SIGHUP während gebuchte: kein Rest; SIGHUP/SIGTERM an Elternprozess und Gruppe beim Lesen (1500 Belege): Ende unter 1 s, keine Prozesse, kein Ordner.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-11
+  Code reference: werkzeuge/gesamt_schritte.py:180
+  Evidence: Fremdwährung mit Zahlung bekommt den Eurobetrag (test_ac11_fremdwaehrung_*); Mutation erkannt.
+  Status: CONFIRMED
+
+Confirmation:
+  AC: AC-12
+  Code reference: werkzeuge/gesamt_daten.py:135
+  Evidence: test_ac12_* und test_ziel_gilt_genau_ab_seiner_grenze.
+  Status: CONFIRMED
+
+AC-10: Lauf belegt (Angabe des Auftraggebers: 27 s, Ausgang 0, Prüfsummen gleich, Bericht 600, kein Wegwerfordner), Ticketteil offen; Prüfung in der Validierung. Vom Prüfer nicht selbst ausgeführt.
+
+Regression: `werkzeuge/zuordnung_messen.py:133` ist gegenüber a6254f4 die einzige Änderung am alten Messwerkzeug (gebuchter_zeitraum ausgelagert).
+
+Tests: Messwerkzeuge auf 688f9ea 89 passed. Die 37 Fehler aus Runde 1 auf 688f9ea erneut: 37 passed. Volllauf und qa_gate auf 688f9ea führt der Auftraggeber aus.
+
+**Implementierer:** Behebungen wie oben; Prozesszahl wird bewusst nicht getestet; die 37 Fehler kamen von der fehlenden Gruppe google in der Testumgebung.
 
 ## Herkunft der Vorbedingungen
 
@@ -216,23 +334,25 @@ kein Sprachprofil konfiguriert (`precondition_origins.default_lang`)
 
 ## Verdict
 
-VERDICT: BROKEN (vorläufig, Runde 1). Tragend: F001; dazu F002, F003, F004.
+VERDICT: VERIFIED
+
+Kein HIGH oder MEDIUM offen. Offen: F011, F012, F013 (LOW). AC-10 Ticketteil offen. Voraussetzung: der Volllauf des Auftraggebers ist grün.
 
 ## Geprüfte Dateien
 
-- sha256:02b7098a7cf6dd7ce77bb8a0bc5cc356f399e08fc453390ae61e116528059046  werkzeuge/gesamt_daten.py
-- sha256:37843dc9ccc1d2403af4e8a5263b9d259e020f378859980e27070ea6917d9d83  werkzeuge/gesamt_messen.py
-- sha256:aa73b09d4ffc5ea1d2327002bf8147bafa205ec40f93bc3e8f65a09b32810fb9  werkzeuge/gesamt_schritte.py
-- sha256:9e030109665815f168399885dac22825bca24fe78b05ac495118210a46be7b06  werkzeuge/zuordnung_messen.py
+- sha256:571303ecb3d135009c94795788da5edf3e4233d6d8cfaa94e57ae8d248a7523a  werkzeuge/gesamt_daten.py
+- sha256:3ef4eb90d20021b85dfd77dc485fe4a49cbecf0e57166b4cd61756b2b511f223  werkzeuge/gesamt_messen.py
+- sha256:e8ebf7e391999677621cd2048feb0a45032a1b9305df517f532f8508ca8b8877  werkzeuge/gesamt_schritte.py
+- sha256:874832e84e3c0deb8f9e03254847b0d41ec224dcace6da02d70b62c1debd666f  werkzeuge/zuordnung_messen.py
 
 ## Prüfbasis
 
 - base: a6254f408e94cf4e9ebecc7056642a0749edb96d
-- blob:b7234f7d5ce11e4db1962eaf8c164632bd291474  werkzeuge/gesamt_daten.py
-- blob:3d95e5467a29adbc0c60219e9e9e581a2ff7741e  werkzeuge/gesamt_messen.py
-- blob:fc9c966c2f0d5f06ce4116925f1540f42a9b1a86  werkzeuge/gesamt_schritte.py
-- blob:9dba5b3c8889d0e36ec2362029a729361404a0d9  werkzeuge/zuordnung_messen.py
-- fp:b84164ecf48cca90d763ac601145aedaa3483a5f838e8a3b6d087fe144f4bc78  werkzeuge/gesamt_daten.py
-- fp:6cb104085da3db64ef6128491b7964ac6e744a94bd044fc10161309f62a2faec  werkzeuge/gesamt_messen.py
-- fp:559bfe3511bf44561a443e021af83e8eff7e00279003e8e7400361e0b46528f7  werkzeuge/gesamt_schritte.py
-- fp:c114e922447bf726b9a226e74636f5c8bce9a5f7ec383c23167a014ee9a8c134  werkzeuge/zuordnung_messen.py
+- blob:be69ece6fda06cecb0559adf2bc09957a6f68152  werkzeuge/gesamt_daten.py
+- blob:2d4571738fc78d3e84eb167ddd61ea5281f52bf4  werkzeuge/gesamt_messen.py
+- blob:83f6478e3c5ab4573c3b7e36712c64622eaa32e2  werkzeuge/gesamt_schritte.py
+- blob:f6a03c0824b8509f0318e5ff1112886f816472ce  werkzeuge/zuordnung_messen.py
+- fp:bc9f015374b72170fe3b13573c072095032d5b17ae40392639f5d4d9703d1e4b  werkzeuge/gesamt_daten.py
+- fp:05ce6248210c2333334568d2e18bb5d0a98d6e301b770ecceddb8e1c136f6280  werkzeuge/gesamt_messen.py
+- fp:9f240d17db3dfd1f47d8ce62977eb0c963fb71b3636e945752c07f2e087e49db  werkzeuge/gesamt_schritte.py
+- fp:21ed6ec9cf75936c76479d28f31dff93effe1f7e3b10ff310d11588c03d50379  werkzeuge/zuordnung_messen.py
