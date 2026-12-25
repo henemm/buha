@@ -442,10 +442,15 @@ def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
     return i_brutto
 
 
+ZAHL_KURZ = re.compile(r"\d{1,2}(?:[.,]\d{1,2})?")
+
+
 def _satz_aus_spalte(a: Angaben, zeilen: list[str]) -> list[Decimal]:
     """#61: Steht „%“ nur im Spaltenkopf („Steuern (%)“) und die Zeile darunter nur die Zahl, gilt die Zahl dieser Spalte
     als Satz, wenn die Zeile genau so viele Werte hat wie der Kopf Spalten (eine Menge daneben zählt nicht) und der Satz
-    zu den Beträgen passt: Netto und Steuer, sonst Steuer und Brutto. Fehlen beide, nur 19, 7 oder 0."""
+    zu den Beträgen passt: Netto und Steuer, sonst Steuer und Brutto. Fehlen beide, nur 19, 7 oder 0.
+    Passen die Spaltenzahlen nicht (Einheiten, Beschreibungen), gilt eine Zahl der Zeile nur, wenn zwei Beträge des Belegs sie belegen."""
+    steuer = a.steuer if a.steuer is not None and (a.brutto is None or a.steuer < a.brutto) else None  # Kopf-Treffer
     for z, unten in zip(zeilen, zeilen[1:]):
         spalten: list[str] = []
         for t in z.split():
@@ -454,19 +459,26 @@ def _satz_aus_spalte(a: Angaben, zeilen: list[str]) -> list[Decimal]:
             else:
                 spalten.append(t)
         nr = [j for j, s in enumerate(spalten) if STEUER.search(s) and "%" in s]
-        werte = unten.split()
-        if len(nr) != 1 or len(werte) != len(spalten) or not re.fullmatch(r"\d{1,2}(?:[.,]\d{1,2})?", werte[nr[0]]):
+        if len(nr) != 1:
             continue
-        satz = Decimal(werte[nr[0]].replace(",", ".")).normalize()
-        steuer = a.steuer if a.steuer is not None and (a.brutto is None or a.steuer < a.brutto) else None  # Kopf-Treffer
-        if a.netto is not None and steuer is not None:
-            passt = _cent(a.netto * satz / 100) == steuer
-        elif steuer is not None and a.brutto is not None:
-            passt = _cent(a.brutto * satz / (100 + satz)) == steuer
-        else:
-            passt = satz in (0, 7, 19)
-        if passt:
-            return [satz]
+        werte = unten.split()
+        if len(werte) == len(spalten) and ZAHL_KURZ.fullmatch(werte[nr[0]]):
+            satz = Decimal(werte[nr[0]].replace(",", ".")).normalize()
+            if a.netto is not None and steuer is not None:
+                passt = _cent(a.netto * satz / 100) == steuer
+            elif steuer is not None and a.brutto is not None:
+                passt = _cent(a.brutto * satz / (100 + satz)) == steuer
+            else:
+                passt = satz in (0, 7, 19)
+            if passt:
+                return [satz]
+            continue
+        betraege = {_betrag(x) for x in ZAHL.findall("\n".join(zeilen))} | {w for w in (a.netto, steuer, a.brutto) if w is not None}
+        for m in re.finditer(r"(?<![\d.,/])(\d{1,2}(?:[.,]\d{1,2})?)(?![\d.,/]|\s+[A-Za-z])", unten):
+            satz = Decimal(m[1].replace(",", ".")).normalize()
+            if satz >= 1 and any(_cent(x * satz / 100) == s or _cent(x * satz / (100 + satz)) == s
+                                 for x in betraege for s in betraege if s < x):
+                return [satz]
     return []
 
 
