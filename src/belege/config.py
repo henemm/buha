@@ -21,6 +21,7 @@ class DatevKonfig:
     wj_beginn: str = "01-01"  # MM-TT
     bankkonto: int | None = None  # Sachkonto des Finom-Kontos in DATEV
     verrechnungskonto: int | None = None  # #7: Verrechnung Gesellschafter, nur für private Zahlungen
+    kursdifferenzkonto: int | None = None  # #140: Kursdifferenz bei Fremdwährung, Pflicht bei einer Differenz
     kontenrahmen: str = ""  # nur zur Information, z. B. "SKR04"
     mandantenname: str = "HENEMM GmbH"
     firma: str = ""  # #65: mandantenname nur, wenn eingetragen; leer: keine Prüfung auf den Empfänger
@@ -116,6 +117,7 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
         wj_beginn=d.get("wj_beginn", "01-01"),
         bankkonto=d.get("bankkonto"),
         verrechnungskonto=d.get("verrechnungskonto"),
+        kursdifferenzkonto=d.get("kursdifferenzkonto"),
         kontenrahmen=d.get("kontenrahmen", ""),
         mandantenname=d.get("mandantenname", "HENEMM GmbH"),
         firma=d.get("mandantenname", ""),

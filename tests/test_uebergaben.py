@@ -850,8 +850,31 @@ FAELLE_USD = [(70001, 6805, "401", 11900, "2026-10-01", "sicher"),
               (70001, 6815, "401", 4200, "2026-12-10", "unsicher")]
 
 
-def _bestand_usd(tmp_path, euro=None, faelle=FAELLE_USD, teile=None):
-    """_bestand mit Beleg 1 in USD (20.00, Schlüssel 511); `euro`: Cent der zugeordneten Zahlung oder None (keine)."""
+# #140: erfundene EZB-Kurse; der Belegtag 15.11.2026 (Sonntag) fehlt, es gilt Freitag 13.11.: 20,00 USD / 1,08 = 18,52 €
+KURSE_140 = "Date,USD,JPY,\n2026-11-16,1.1000,160.0000,\n2026-11-13,1.0800,159.0000,\n"
+OHNE_USD_140 = KURSE_140.replace("1.1000", "N/A").replace("1.0800", "N/A")
+
+
+@pytest.fixture
+def ezb(monkeypatch):
+    """#140: Der Download der EZB-Kurse ist ersetzt; jeder Versuch zählt und scheitert wie ohne Netz."""
+    from belege import kurse
+
+    versuche = []
+
+    def kein_netz():
+        versuche.append(1)
+        raise OSError("erfunden: kein Netz im Test")
+
+    monkeypatch.setattr(kurse, "herunterladen", kein_netz)
+    return versuche
+
+
+def _bestand_usd(tmp_path, euro=None, faelle=FAELLE_USD, teile=None, kurse=KURSE_140):
+    """_bestand mit Beleg 1 in USD (20.00, Schlüssel 511); `euro`: Cent der zugeordneten Zahlung oder None (keine);
+    `kurse` (#140): Inhalt von daten/ezb-kurse.csv oder None (keine Datei)."""
+    from decimal import Decimal
+
     from belege.auslesen import Angaben
 
     cfg, shas, k = _bestand(tmp_path, faelle)
@@ -859,23 +882,27 @@ def _bestand_usd(tmp_path, euro=None, faelle=FAELLE_USD, teile=None):
         _setze_teile(tmp_path, shas[1], teile)
     s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
     paare = [("Z-USD", shas[1], euro, "name")] if euro is not None else []
-    s.speichere({shas[1]: Angaben(art="rechnung", waehrung="USD")}, paare, "2026-12-22T08:00:00+00:00")
+    s.speichere({shas[1]: Angaben(art="rechnung", waehrung="USD", brutto=Decimal("20.00"), datum="2026-11-15")}, paare,
+                "2026-12-22T08:00:00+00:00")
+    if kurse is not None:
+        (tmp_path / "ezb-kurse.csv").write_text(kurse, encoding="utf-8")
     return cfg, shas, k
 
 
-def test_145_ac3_paket_mit_euro_betrag_und_schluessel_511(tmp_path):
-    """AC-3: GIVEN der USD-Beleg ist der Zahlung −18,55 € zugeordnet und wahrscheinlich WHEN das Paket gebaut wird
-    THEN steht er mit 18,55 € und Schlüssel 511 im Stapel und in uebergabe_beleg, nie mit 20,00."""
-    _, shas, k = _bestand_usd(tmp_path, euro=1855)
+def test_145_ac3_paket_mit_euro_betrag_und_schluessel_511(tmp_path, ezb):
+    """AC-3: GIVEN der USD-Beleg ist der Zahlung −18,52 € zugeordnet und wahrscheinlich WHEN das Paket gebaut wird
+    THEN steht er mit 18,52 € (#140: EZB-Betrag, hier gleich der Zahlung) und Schlüssel 511 im Stapel und in
+    uebergabe_beleg, nie mit 20,00."""
+    _, shas, k = _bestand_usd(tmp_path, euro=1852)
     erg = _uebergib(k, "2026-4", JETZT)
     stapel = _stapel(erg.ordner)
-    assert ("18,55", "S", "6805", "70002", "511") in [(z[0], z[1], z[6], z[7], z[8]) for z in stapel]
+    assert ("18,52", "S", "6805", "70002", "511") in [(z[0], z[1], z[6], z[7], z[8]) for z in stapel]
     assert "20,00" not in [z[0] for z in stapel]
     assert _abfrage(tmp_path, "SELECT betrag, schluessel FROM uebergabe_beleg WHERE sha256 = ?", shas[1]) == \
-        [(1855, "511")]
+        [(1852, "511")]
 
 
-def test_145_ac4_ohne_zahlung_nicht_im_paket_und_offen_mit_grund(tmp_path):
+def test_145_ac4_ohne_zahlung_nicht_im_paket_und_offen_mit_grund(tmp_path, ezb):
     """AC-4: GIVEN ein USD-Beleg ohne zugeordnete Zahlung WHEN das Paket gebaut wird THEN fehlt er im Paket und steht
     unter „Noch offen“ mit dem Grund „Fremdwährung ohne Euro-Betrag“; die Übersicht zählt ihn unter den übrigen."""
     from belege import uebergaben
@@ -889,16 +916,16 @@ def test_145_ac4_ohne_zahlung_nicht_im_paket_und_offen_mit_grund(tmp_path):
     assert _uebersicht(k)["offen"] == {"pruefen": 1, "zahlungen": 0, "mehrere": 0, "andere": 1}
 
 
-def test_145_ac5_teile_im_paket_anteilig_summe_euro_betrag(tmp_path):
-    """AC-5: GIVEN ein USD-Beleg mit Teilen 15.00 (511) und 5.00 USD (401) und Euro-Betrag 18,55 € WHEN das Paket gebaut
-    wird THEN stehen 13,91 € und 4,64 € im Stapel, zusammen genau 18,55 €."""
+def test_145_ac5_teile_im_paket_anteilig_summe_euro_betrag(tmp_path, ezb):
+    """AC-5 (#140 AC-4): GIVEN ein USD-Beleg mit Teilen 15.00 (511) und 5.00 USD (401) und EZB-Betrag 18,52 € WHEN das
+    Paket gebaut wird THEN stehen 13,89 € und 4,63 € im Stapel, zusammen genau 18,52 €."""
     faelle = [*FAELLE_USD[:1], (70002, 6805, "mehrere", 2000, "2026-11-15", "wahrscheinlich"), *FAELLE_USD[2:]]
-    _, shas, k = _bestand_usd(tmp_path, euro=1855, faelle=faelle, teile=[["511", 1500], ["401", 500]])
+    _, shas, k = _bestand_usd(tmp_path, euro=1852, faelle=faelle, teile=[["511", 1500], ["401", 500]])
     erg = _uebergib(k, "2026-4", JETZT)
     usd = sorted((z[0], z[8]) for z in _stapel(erg.ordner) if z[7] == "70002")
-    assert usd == [("13,91", "511"), ("4,64", "401")]
+    assert usd == [("13,89", "511"), ("4,63", "401")]
     teile = json.loads(_abfrage(tmp_path, "SELECT teile FROM uebergabe_beleg WHERE sha256 = ?", shas[1])[0][0])
-    assert teile == [["511", 1391], ["401", 464]] and sum(b for _, b in teile) == 1855
+    assert teile == [["511", 1389], ["401", 463]] and sum(b for _, b in teile) == 1852
 
 
 def test_145_ac6_eur_beleg_betrag_vom_beleg_trotz_zuordnung(tmp_path):
@@ -1140,3 +1167,91 @@ def test_bar_9_ac7_erkannter_barbeleg_bucht_gegen_verrechnungskonto(tmp_path):
     erg = _uebergib(k, "2026-2", JETZT)
     stapel = _stapel(erg.ordner, "EXTF_Buchungsstapel_20260401_20260630.csv")
     assert [(z[0], z[1], z[6], z[7], z[8]) for z in stapel] == [("3,50", "S", "6805", "1350", "402")]
+
+
+# ==== #140: Fremdwährung zum EZB-Kurs, Kursdifferenz (Spec docs/specs/fast/kursdifferenz-fremdwaehrung.md) ===========
+# Alle Daten erfunden: Beleg USD 20,00 vom 15.11.2026, Kurs 1,0800 (13.11.), EZB-Betrag 18,52 €, Zahlung 18,55 €.
+
+def test_140_ac3_bestand_liefert_ezb_betrag_und_kursdifferenz(tmp_path, ezb):
+    """AC-3: `bestand` rechnet den USD-Beleg zum EZB-Kurs des letzten Tages vor dem Belegtag; Differenz zur Zahlung."""
+    from belege import uebergaben
+
+    _, shas, k = _bestand_usd(tmp_path, euro=1855)
+    gebucht, offen, _ = uebergaben.bestand(k, date(2026, 10, 1), date(2026, 12, 31))
+    z = {g["sha256"]: g for g in gebucht}[shas[1]]
+    assert (z["betrag"], z["kursdifferenz"]) == (1852, 3)
+    assert shas[1] not in {o["sha256"] for o in offen}
+    assert not ezb, "Datei deckt den Belegtag ab: kein Download"
+
+
+def test_140_ac6_paket_mit_belegposten_und_kursdifferenzposten(tmp_path, ezb):
+    """AC-6: Im Stapel der Beleg mit 18,52 € und ein Posten 0,03 € auf dem Kursdifferenzkonto (Verlust im Soll),
+    Gegenkonto Kreditor, gleiche Belegnummer; uebergabe_beleg hält den EZB-Betrag fest."""
+    _, shas, k = _bestand_usd(tmp_path, euro=1855)
+    k.datev.kursdifferenzkonto = 6889  # erfunden
+    erg = _uebergib(k, "2026-4", JETZT)
+    usd = [z for z in _stapel(erg.ordner) if z[7] == "70002"]
+    assert sorted((z[0], z[1], z[6], z[8]) for z in usd) == [("0,03", "S", "6889", ""), ("18,52", "S", "6805", "511")]
+    assert usd[0][10] == usd[1][10] and "Kursdifferenz Musterstrom AG" in [z[13] for z in usd]
+    assert _abfrage(tmp_path, "SELECT betrag FROM uebergabe_beleg WHERE sha256 = ?", shas[1]) == [(1852,)]
+
+
+def test_140_ac6_differenz_null_kein_zusatzposten_im_paket(tmp_path, ezb):
+    _, _, k = _bestand_usd(tmp_path, euro=1852)
+    k.datev.kursdifferenzkonto = 6889
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert [z[0] for z in _stapel(erg.ordner) if z[7] == "70002"] == ["18,52"]
+
+
+def test_140_ac7_differenz_ohne_kursdifferenzkonto_kein_paket(tmp_path, ezb):
+    """AC-7: Differenz ≠ 0 und kein `[datev] kursdifferenzkonto`: Abbruch mit Meldung, kein Ordner, nichts festgehalten."""
+    from belege.datev import paket
+
+    _, _, k = _bestand_usd(tmp_path, euro=1855)
+    with pytest.raises(paket.ListenFehler, match=r"\[datev\] kursdifferenzkonto"):
+        _uebergib(k, "2026-4", JETZT)
+    assert not (tmp_path / "uebergaben" / "2026-Q4_1").exists()
+    assert _abfrage(tmp_path, "SELECT nr FROM uebergabe") == []
+
+
+def test_140_ac5_ohne_kurs_offen_und_nicht_im_paket(tmp_path, ezb):
+    """AC-5: Die Kursdatei hat für USD nur „N/A“: der Beleg bleibt offen mit „Fremdwährung ohne Kurs“."""
+    from belege import uebergaben
+
+    _, shas, k = _bestand_usd(tmp_path, euro=1855, kurse=OHNE_USD_140)
+    offen = {o["sha256"]: o["grund"] for o in uebergaben.bestand(k, date(2026, 10, 1), date(2026, 12, 31))[1]}
+    assert offen[shas[1]] == "Fremdwährung ohne Kurs"
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert sorted(z[0] for z in _stapel(erg.ordner)) == ["107,00", "119,00"]
+
+
+def test_140_ac9_netzfehler_beleg_offen_ohne_kurs_uebergabe_laeuft(tmp_path, ezb):
+    """AC-9: Keine Kursdatei und der Download scheitert: Beleg offen mit „Fremdwährung ohne Kurs“, nichts bricht ab."""
+    from belege import uebergaben
+
+    _, shas, k = _bestand_usd(tmp_path, euro=1855, kurse=None)
+    offen = {o["sha256"]: o["grund"] for o in uebergaben.bestand(k, date(2026, 10, 1), date(2026, 12, 31))[1]}
+    assert offen[shas[1]] == "Fremdwährung ohne Kurs" and ezb
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert sorted(z[0] for z in _stapel(erg.ordner)) == ["107,00", "119,00"]
+    assert not (tmp_path / "ezb-kurse.csv").exists()
+
+
+def test_140_ac8_nur_euro_belege_kein_kursabruf_paket_unveraendert(tmp_path, ezb):
+    """AC-8: Ohne Beleg in fremder Währung wird kein Kurs geladen, und das Paket ist wie bisher."""
+    _, _, k = _bestand(tmp_path)
+    erg = _uebergib(k, "2026-4", JETZT)
+    assert sorted(z[0] for z in _stapel(erg.ordner)) == ["107,00", "119,00", "23,80"]
+    assert not ezb and not (tmp_path / "ezb-kurse.csv").exists()
+
+
+def test_140_kursdifferenzkonto_aus_der_config(tmp_path):
+    """`[datev] kursdifferenzkonto` wird gelesen (ohne Eintrag None); die Vorlage nennt den Eintrag."""
+    from pathlib import Path
+
+    (tmp_path / "mit.toml").write_text('[archiv]\ntyp = "lokal"\n[datev]\nkursdifferenzkonto = 6889\n', encoding="utf-8")
+    (tmp_path / "ohne.toml").write_text('[archiv]\ntyp = "lokal"\n[datev]\n', encoding="utf-8")
+    assert config.lade(tmp_path / "mit.toml").datev.kursdifferenzkonto == 6889
+    assert config.lade(tmp_path / "ohne.toml").datev.kursdifferenzkonto is None
+    vorlage = (Path(__file__).parent.parent / "config.example.toml").read_text(encoding="utf-8")
+    assert "kursdifferenzkonto" in vorlage

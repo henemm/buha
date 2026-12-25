@@ -1,7 +1,7 @@
 ---
 spec_file: docs/specs/fast/kursdifferenz-fremdwaehrung.md
-spec_sha256: 8b16c24327879ed20896d6962e860e47f00bdb112736b623cd3ddc4070109c7e
-spec_frozen_sha256: 5d6df1f6e4d476e2fe8ecb2720929b554f86304b4ca01a4949f9a8f004be6d96
+spec_sha256: ebf25930c9b78cbd52af6a0bf676dca79a17b1bf526d3553694086155a4b7b3c
+spec_frozen_sha256: 8def4b2c6fd1aa95019b3d221ae5416b91b02aac8c079cc1b00d8f2ab8172aaf
 ---
 
 # PO-Briefing: kursdifferenz-fremdwaehrung
@@ -30,7 +30,7 @@ Automatische Tests mit erfundenen Kursen prüfen jede Regel; ob die Beträge zum
 
 ## Kritische Anmerkungen
 
-- Das Kursdifferenzkonto muss in der Server-Konfiguration eingetragen sein, sonst bricht die Paketerzeugung bei einer Differenz ab.
+- Das Kursdifferenzkonto muss in der Server-Konfiguration eingetragen sein, sonst bricht die Paketerzeugung bei einer Differenz ab. Das Konto wird vor dem ersten Paketlauf gesetzt und geprüft; ein Konto genügt, weil das Steuerbüro Gewinn und Verlust auf demselben Konto bucht.
 - Nicht enthalten: Sammel- und Teilzahlungen sowie Anzeige der Kursdifferenz in BuHa; beides bleibt offen.
 - Der Abgleich mit dem Steuerbüro (AC-10) ist nur nachgelagert prüfbar, nicht vor der Freigabe.
 

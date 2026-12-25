@@ -22,7 +22,7 @@ falsch war nur die Bemessung.
 - Drin: USD-Belege (Kursband), Euro-Betrag aus der zugeordneten Zahlung ins Paket, eigener offener Grund ohne Zahlung.
 - Nicht drin: weitere Währungen (KURS lässt sich später ergänzen), neue Anzeige in BuHa,
   Sammel- und Teilzahlungen.
-- Überholt durch #140 (ADR-0020, `kursdifferenz-fremdwaehrung.md`): Tageskurse der EZB sind jetzt drin; AC-3 und AC-5 gelten dort mit dem EZB-Betrag statt dem Zahlbetrag, die Zahlung liefert nur noch die Kursdifferenz.
+- Überholt durch henemm/buha#140 (neues Repo, nicht die alte #140; ADR-0021, `kursdifferenz-fremdwaehrung.md`): Tageskurse der EZB sind jetzt drin; AC-3 und AC-5 gelten dort mit dem EZB-Betrag statt dem Zahlbetrag, die Zahlung liefert nur noch die Kursdifferenz.
 
 ## Test Plan
 
@@ -40,9 +40,9 @@ falsch war nur die Bemessung.
 
 - **AC-1:** Given ein Beleg „Example Cloud Inc., Total USD 20.00, Reverse charge“ (Schlüssel 511) und eine Finom-Kartenzahlung −18,55 € an „EXAMPLE CLOUD“ am Belegtag / When `ordne_zu` läuft / Then entsteht genau ein Paar mit Betrag 1855 Cent und Regel „name“.
 - **AC-2:** Given derselbe USD-Beleg und eine Zahlung außerhalb des Kursbands (−25,00 €) oder mehr als 10 Tage nach dem Belegdatum / When `ordne_zu` läuft / Then entsteht kein Paar.
-- **AC-3:** Given der USD-Beleg ist der Zahlung −18,55 € zugeordnet und als „wahrscheinlich“ vorgeschlagen / When das Quartalspaket (oder die Übersicht) gebaut wird / Then steht er mit 18,55 € und Schlüssel 511 im Paket, nie mit 20,00.
+- **AC-3:** Given der USD-Beleg ist der Zahlung −18,55 € zugeordnet und als „wahrscheinlich“ vorgeschlagen / When das Quartalspaket (oder die Übersicht) gebaut wird / Then steht er mit 18,55 € und Schlüssel 511 im Paket, nie mit 20,00. (Seit #140: Betrag zum EZB-Kurs, siehe `kursdifferenz-fremdwaehrung.md` AC-3.)
 - **AC-4:** Given ein USD-Beleg ohne zugeordnete Zahlung / When das Quartalspaket gebaut wird / Then fehlt er im Paket und steht unter „Noch offen“ mit dem Grund „Fremdwährung ohne Euro-Betrag“.
-- **AC-5:** Given ein USD-Beleg mit zwei Steuer-Teilen (z. B. 15.00 und 5.00 USD) und Euro-Betrag 18,55 € / When das Paket gebaut wird / Then werden die Teile anteilig in ganze Euro-Cent umgerechnet und ergeben zusammen genau 18,55 €.
+- **AC-5:** Given ein USD-Beleg mit zwei Steuer-Teilen (z. B. 15.00 und 5.00 USD) und Euro-Betrag 18,55 € / When das Paket gebaut wird / Then werden die Teile anteilig in ganze Euro-Cent umgerechnet und ergeben zusammen genau 18,55 €. (Seit #140: anteilig zum EZB-Betrag, siehe `kursdifferenz-fremdwaehrung.md` AC-4.)
 - **AC-6:** Given Belege in EUR oder ohne Währungsangabe / When Zuordnung und Paket laufen / Then verhalten sie sich genau wie vorher (exakter Betrag, 60-Tage-Fenster, Betrag vom Beleg).
 
 ## Was darf sich nicht ändern

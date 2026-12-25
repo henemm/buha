@@ -11,7 +11,7 @@ from pathlib import Path
 import auslesen_messen as am
 import hinweis_messen as hm
 import zuordnung_messen as zm
-from belege import config, kontierung
+from belege import config, kontierung, kurse
 from belege.archiv import dokument_schluessel
 from belege.buchungen import DEBITOREN, KREDITOREN, Speicher, zeile
 from belege.datev import paket
@@ -167,7 +167,8 @@ class Leser(dict):
 
 def _stapelzeilen(gebucht: list[dict], inhalte: Leser, verrechnung: int | None) -> dict[str, list[tuple]]:
     """SHA-256 → Zeilen in der Folge von FELDER, aus Sicht des Personenkontos."""
-    posten = paket.posten_aus_buchungen(gebucht, inhalte, verrechnung or 0)
+    # #140: Kursdifferenz-Posten gesondert, nicht im Vergleich; die Kursdifferenzbuchung des Steuerbüros gilt als erklärt
+    posten = paket.posten_aus_buchungen([{**w, "kursdifferenz": 0} for w in gebucht], inhalte, verrechnung or 0)
     ergebnis = defaultdict(list)
     for b in paket._buchungen(posten, {}, 0, False):
         seite, konto, gegen = b.soll_haben, b.konto, b.gegenkonto
@@ -191,25 +192,34 @@ def _paketursachen(ist: list[tuple], soll: list[tuple], privat: bool) -> list[st
     return ursachen or ([] if sorted(ist) == sorted(soll) else [AUFTEILUNG])
 
 
+OHNE_KURSDIFFERENZKONTO = "Kursdifferenz, aber kein Kursdifferenzkonto eingerichtet"
+
+
 def _uebergeben(faelle: list[Fall], gezahlt: dict[str, int], k: config.Konfiguration) -> tuple[list[dict], dict[str, str]]:
-    """(gebucht, SHA-256 → Grund für offen) wie `uebergaben.bestand`, aus einem Speicher in einem Wegwerfordner."""
+    """(gebucht, SHA-256 → Grund für offen) wie `uebergaben.bestand`, aus einem Speicher in einem Wegwerfordner. Kurse
+    (#140) nur lesend aus der Kursdatei im Daten-Ordner der Messung; ohne sie bleiben Fremdwährungsbelege offen."""
+    tabelle = kurse.lies(k.zustand_pfad.parent / kurse.DATEI)
     offen = {f.beleg.sha256: "mit privater Karte bezahlt" for f in faelle if f.karte}  # nimmt der Betrieb nicht an
     dabei = [f for f in faelle if not f.karte]
     with tempfile.TemporaryDirectory(prefix="gesamtpruefung-") as weg:
         speicher = Speicher(Path(weg) / "buchungen.sqlite")
         speicher.speichere([zeile(f.beleg, f.beleg.angaben, f.vorschlag, *f.stufe, "") for f in dabei], {}, [],
                            [f.beleg.sha256 for f in dabei if f.bar])
+        fremd = [f for f in dabei if f.fremd]
         gebucht, rest = speicher.gebuchte(date.min, date.max, {f.beleg.sha256: f.beleg.angaben.art for f in dabei},
-                                          {f.beleg.sha256: gezahlt.get(f.beleg.dateiname) for f in dabei if f.fremd})
+                                          {f.beleg.sha256: kurse.euro_betrag(tabelle, f.beleg.angaben) for f in fremd},
+                                          {f.beleg.sha256: gezahlt.get(f.beleg.dateiname) for f in fremd})
     offen |= {w["sha256"]: w["grund"] for w in rest}
     if not k.datev.verrechnungskonto:
         offen |= {w["sha256"]: "privat bezahlt, aber kein Verrechnungskonto eingerichtet" for w in gebucht if w["privat"]}
+    if not k.datev.kursdifferenzkonto:
+        offen |= {w["sha256"]: OHNE_KURSDIFFERENZKONTO for w in gebucht if w.get("kursdifferenz")}
     return [w for w in gebucht if w["sha256"] not in offen], offen
 
 
 def miss_paket(e: Ergebnis, faelle: list[Fall], gezahlt: dict[str, int], dateien: dict[str, bytes],
                k: config.Konfiguration) -> None:
-    """gezahlt: aus `miss_zuordnen`, für den Eurobetrag von Belegen in fremder Währung."""
+    """gezahlt: aus `miss_zuordnen`, für die Kursdifferenz von Belegen in fremder Währung (#140)."""
     gebucht, offen = _uebergeben(faelle, gezahlt, k)
     inhalte = Leser({dokument_schluessel(f.beleg.sha256): dateien[f.beleg.dateiname] for f in faelle})
     zeilen = _stapelzeilen(gebucht, inhalte, k.datev.verrechnungskonto)

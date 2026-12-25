@@ -680,3 +680,105 @@ def test_8_ac5_je_gegenkonto_teil_eine_buchungszeile_summe_ist_belegbrutto(tmp_p
     assert sum(Decimal(x[0].replace(",", ".")) for x in stapel) == Decimal("119.00")
     with zipfile.ZipFile(ordner / "Belege_Eingang_20261001_20261231.zip") as zf:
         assert [zf.read(n) for n in zf.namelist()].count(PDF_EINGANG) == 1
+
+
+# ==== #140: Kursdifferenz als eigener Posten (Spec docs/specs/fast/kursdifferenz-fremdwaehrung.md), alle Daten erfunden ==
+
+KURSDIFFERENZKONTO = 6889  # erfunden; das echte Konto steht nur in der Server-config.toml
+
+
+def _usd(sha, kursdifferenz, gutschrift=False, teile=None):
+    """Gebuchte Zeile eines USD-Belegs (20,00 USD, EZB-Betrag 18,52 €) mit Kursdifferenz in Cent."""
+    z = {**_gebucht(sha, 70002, 6837, "511", 1852, "2026-11-15", "USD-140", "Musterstrom AG"),
+         "kursdifferenz": kursdifferenz, "gutschrift": gutschrift}
+    if teile:
+        z["teile"] = teile
+    return z
+
+
+def test_140_ac6_kursdifferenz_ist_eigener_posten_zum_selben_beleg(tmp_path):
+    """AC-6: neben dem Belegposten 18,52 € ein Posten 0,03 € auf dem Kursdifferenzkonto, Gegenkonto Personenkonto,
+    gleiche Belegnummer, gleicher Beleg, Datum = Belegdatum, ohne Steuerschlüssel, Text „Kursdifferenz <Lieferant>“."""
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    beleg, differenz = paket.posten_aus_buchungen([_usd(s1, 3)], archiv, kursdifferenz=KURSDIFFERENZKONTO)
+    assert (beleg.konto, beleg.betrag, beleg.bu) == (6837, Decimal("18.52"), "511")
+    assert (differenz.konto, differenz.personenkonto, differenz.betrag, differenz.bu) == \
+        (KURSDIFFERENZKONTO, 70002, Decimal("0.03"), "")
+    assert (differenz.belegnummer, differenz.datum, differenz.beleg.sha256, differenz.belegkreis) == \
+        (beleg.belegnummer, date(2026, 11, 15), s1, belegzip.EINGANG)
+    assert differenz.text == "Kursdifferenz Musterstrom AG"
+
+
+@pytest.mark.parametrize("kursdifferenz, gutschrift, seite", [
+    (3, False, "S"),  # Zahlung höher als Beleg-Euro: Verlust, Kursdifferenzkonto im Soll
+    (-3, False, "H"),  # Zahlung niedriger: Gewinn im Haben
+    (3, True, "H"),  # Gutschrift: umgekehrt
+    (-3, True, "S")])
+def test_140_ac6_soll_haben_der_kursdifferenz(tmp_path, kursdifferenz, gutschrift, seite):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    posten = paket.posten_aus_buchungen([_usd(s1, kursdifferenz, gutschrift)], archiv, kursdifferenz=KURSDIFFERENZKONTO)
+    _quartalspaket(tmp_path, posten)
+    beleg, differenz = _stapel(tmp_path / "paket")
+    assert (beleg[0], beleg[1], beleg[6], beleg[7]) == ("18,52", "H" if gutschrift else "S", "6837", "70002")
+    assert (differenz[0], differenz[1], differenz[6], differenz[7], differenz[8]) == \
+        ("0,03", seite, str(KURSDIFFERENZKONTO), "70002", "")
+    assert differenz[10] == beleg[10] and differenz[13] == "Kursdifferenz Musterstrom AG"
+    assert differenz[19] == beleg[19]  # derselbe Beleglink
+
+
+@pytest.mark.parametrize("kursdifferenz, seite", [(3, "S"), (-3, "H")])
+def test_140_kursdifferenz_bei_kundenrechnung(tmp_path, kursdifferenz, seite):
+    """ADR-0021: Ausgangsrechnung in Fremdwährung: Debitor im Soll wie der Beleg, wenn der Kunde mehr zahlt (Gewinn im
+    Haben des Kursdifferenzkontos); zahlt er weniger, steht der Debitor im Haben (Verlust im Soll)."""
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_AUSGANG)
+    z = {**_gebucht(s1, 10011, 4400, "", 1852, "2026-11-15", "AR-140", "Musterkunde AG"), "kursdifferenz": kursdifferenz}
+    _quartalspaket(tmp_path, paket.posten_aus_buchungen([z], archiv, kursdifferenz=KURSDIFFERENZKONTO))
+    beleg, differenz = _stapel(tmp_path / "paket")
+    assert (beleg[0], beleg[1], beleg[6], beleg[7]) == ("18,52", "S", "10011", "4400")
+    assert (differenz[0], differenz[1], differenz[6], differenz[7]) == ("0,03", seite, "10011", str(KURSDIFFERENZKONTO))
+
+
+def test_140_f003_privat_bezahlt_kursdifferenz_gegen_verrechnungskonto(tmp_path):
+    """F003 (ADR-0021): Privat bezahlter Beleg: Die Zahlung lief über das Verrechnungskonto, also bucht auch die
+    Kursdifferenz gegen das Verrechnungskonto statt gegen den Kreditor."""
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    z = {**_usd(s1, 3), "privat": 1}
+    beleg, differenz = paket.posten_aus_buchungen([z], archiv, 1350, kursdifferenz=KURSDIFFERENZKONTO)
+    assert (beleg.personenkonto, beleg.privat) == (1350, True)
+    assert (differenz.konto, differenz.personenkonto, differenz.privat, differenz.betrag) == \
+        (KURSDIFFERENZKONTO, 1350, True, Decimal("0.03"))
+
+
+def test_140_ac6_kursdifferenz_einmal_je_beleg_auch_mit_teilen(tmp_path):
+    """Ein Beleg mit zwei Steuer-Teilen bekommt genau einen Kursdifferenzposten."""
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    teile = [{"schluessel": "511", "betrag": 1389}, {"schluessel": "401", "betrag": 463}]
+    posten = paket.posten_aus_buchungen([_usd(s1, -48, teile=teile)], archiv, kursdifferenz=KURSDIFFERENZKONTO)
+    assert [(p.konto, p.betrag) for p in posten] == [(6837, Decimal("13.89")), (6837, Decimal("4.63")),
+                                                    (KURSDIFFERENZKONTO, Decimal("0.48"))]
+
+
+def test_140_ac6_differenz_null_kein_zusatzposten(tmp_path):
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    posten = paket.posten_aus_buchungen([_usd(s1, 0)], archiv, kursdifferenz=KURSDIFFERENZKONTO)
+    assert [(p.konto, p.betrag) for p in posten] == [(6837, Decimal("18.52"))]
+
+
+def test_140_ac7_differenz_ohne_kursdifferenzkonto_bricht_ab(tmp_path):
+    """AC-7: Differenz ≠ 0 und kein `[datev] kursdifferenzkonto`: Abbruch mit Meldung, die den Eintrag nennt."""
+    archiv, (s1,) = _archiv_mit(tmp_path, PDF_EINGANG)
+    with pytest.raises(paket.ListenFehler, match=r"\[datev\] kursdifferenzkonto"):
+        paket.posten_aus_buchungen([_usd(s1, 3)], archiv)
+    with pytest.raises(paket.ListenFehler, match=r"\[datev\] kursdifferenzkonto"):
+        paket.posten_aus_buchungen([_usd(s1, -3)], archiv, kursdifferenz=None)
+
+
+def test_140_ac7_ac8_ohne_differenz_kein_konto_noetig_alles_wie_bisher(tmp_path):
+    """AC-7/AC-8: Differenz 0 oder gar keine Angabe (EUR-Beleg): ohne Konto kein Abbruch, Posten wie bisher."""
+    archiv, (s1, s2) = _archiv_mit(tmp_path, PDF_EINGANG, PDF_AUSGANG)
+    eur = _gebucht(s2, 70001, 6805, "401", 11900, "2026-11-04", "ERF-101", "Beispielfirma GmbH")
+    posten = paket.posten_aus_buchungen([_usd(s1, 0), eur], archiv)
+    assert [(p.konto, p.betrag, p.text) for p in posten] == [(6837, Decimal("18.52"), "Musterstrom AG"),
+                                                             (6805, Decimal("119.00"), "Beispielfirma GmbH")]
+    mit_konto = paket.posten_aus_buchungen([eur], archiv, kursdifferenz=KURSDIFFERENZKONTO)
+    assert [(p.konto, p.betrag) for p in mit_konto] == [(6805, Decimal("119.00"))]

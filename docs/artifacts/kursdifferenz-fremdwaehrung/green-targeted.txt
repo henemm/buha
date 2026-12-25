@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-140-kursdifferenz
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 363 items
+
+tests/test_kurse.py ...............                                      [  4%]
+tests/test_buchungen.py ................................................ [ 17%]
+................................................................         [ 34%]
+tests/test_uebergaben.py ............................................... [ 47%]
+...............................                                          [ 56%]
+tests/test_datev.py .................................................... [ 70%]
+.....................                                                    [ 76%]
+tests/test_gesamt_messen.py ............................................ [ 88%]
+.........................................                                [100%]
+
+============================= 363 passed in 15.82s =============================
