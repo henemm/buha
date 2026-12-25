@@ -222,7 +222,7 @@ NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg
                     r"|Dokument-?(?:Nr\.?|nummer)|Dokument(?=[ \t]*:))[ \t]*:?[ \t]*", re.I)  # #57: französisch; #134: „Dokument:“
 # #135: Flugbelege tragen nur einen Buchungscode; er gilt nur, wenn keine andere Nummer gefunden wird
 NUMMER_BUCHUNG = re.compile(r"(?:Buchungs-?code|Buchungs-?referenz|Booking (?:reference|code))(?:[ \t]+(?:für den Check-in|for check-in))?[ \t]*:?[ \t]*", re.I)
-NUMMER_WERT = re.compile(r"(?=[A-Z0-9/-]*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)*(?:[ \xa0]\d{3,}(?![.,]?\d))?", re.I)
+NUMMER_WERT = re.compile(r"in_(?=[A-Z0-9]*\d)[A-Z0-9]{6,}|(?=[A-Z0-9/-]*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)*(?:[ \xa0]\d{3,}(?![.,]?\d))?", re.I)
 NUMMER_VORRANG = re.compile(r"Invoice number|Rechnungsnummer|Numéro de facture", re.I)
 BESCHRIFTUNG = re.compile(r"[^\d:]{2,60}:")  # #57: Zeile nur aus einer Beschriftung, Wert steht woanders
 KENN_WORT = re.compile(r"USt-?IdNr|USt-?ID|VAT|Steuernummer|St\.-Nr\.", re.I)
@@ -556,6 +556,27 @@ def _nummer_aus_kopf(davor: list[str], rest: str, unten: str):
     return NUMMER_WERT.fullmatch(teile[i]) if i is not None else None
 
 
+def _wert_ueber(zeilen: list[str], i: int) -> str:
+    """#136: Beschriftungen ohne Ziffer stehen als Block, die Werte in derselben Reihenfolge direkt darüber. Nur bei genau so
+    vielen Wertzeilen (je mit Ziffer) wie Beschriftungen, sonst lieber leer als falsch."""
+    ist = lambda z: not re.search(r"\d", z) and bool(re.fullmatch(r"[A-Za-zÄÖÜäöüß .#°/-]{3,60}", z.strip()))
+    if not ist(zeilen[i]):
+        return ""
+    a = i
+    while a > 0 and ist(zeilen[a - 1]):
+        a -= 1
+    b = i
+    while b + 1 < len(zeilen) and ist(zeilen[b + 1]):
+        b += 1
+    darunter = b + 1 < len(zeilen) and bool(re.search(r"\d", zeilen[b + 1]))
+    for ende in range(b, (i if darunter else b) - 1, -1):  # letzte Beschriftungen können ihren Wert darunter haben („PAYMENT“)
+        k = ende - a + 1
+        werte = zeilen[a - k:a] if k >= 2 and a >= k else []
+        if len(werte) == k and all(re.search(r"\d", z) and not ist(z) for z in werte):
+            return werte[i - a]
+    return ""
+
+
 def _nummer(text: str) -> str | None:
     return _nummer_mit(text, NUMMER) or _nummer_mit(text, NUMMER_BUCHUNG)
 
@@ -574,6 +595,8 @@ def _nummer_mit(text: str, schluessel: re.Pattern) -> str | None:
                 wert = NUMMER_WERT.match(rest or _wert_unter(zeilen, i).strip())
             if wert is None:
                 wert = _nummer_aus_kopf(davor, rest, unten)
+            if not wert and not rest:
+                wert = NUMMER_WERT.match(_wert_ueber(zeilen, i).strip())
             if wert and re.search(r"\d", wert[0]):
                 treffer.append((not NUMMER_VORRANG.match(z, m.start()), wert[0].strip()))
     return min(treffer, key=lambda t: t[0])[1] if treffer else None
