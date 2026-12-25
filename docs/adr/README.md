@@ -24,3 +24,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0016](0016-hinweistext-beim-pruefen.md) | Hinweistext beim Prüfen | 2026-12-24 |
 | [0017](0017-jedes-tastenkuerzel-steht-am-knopf.md) | Jedes Tastenkürzel steht am Knopf | 2026-12-24 |
 | [0018](0018-verrechnungskonto-pflicht-statt-platzhalter.md) | Verrechnungskonto ist Pflicht, kein Platzhalter im Paket | 2026-12-24 |
+| [0019](0019-vorsteuer-nur-bei-rechnung-an-die-firma.md) | Vorsteuer nur, wenn die Rechnung auf die Firma lautet | 2026-12-25 |

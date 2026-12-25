@@ -23,6 +23,7 @@ class DatevKonfig:
     verrechnungskonto: int | None = None  # #7: Verrechnung Gesellschafter, nur für private Zahlungen
     kontenrahmen: str = ""  # nur zur Information, z. B. "SKR04"
     mandantenname: str = "HENEMM GmbH"
+    firma: str = ""  # #65: mandantenname nur, wenn eingetragen; leer: keine Prüfung auf den Empfänger
     exportiert_von: str = "HENEMM GmbH"
     diktatkuerzel: str = ""
 
@@ -117,6 +118,7 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
         verrechnungskonto=d.get("verrechnungskonto"),
         kontenrahmen=d.get("kontenrahmen", ""),
         mandantenname=d.get("mandantenname", "HENEMM GmbH"),
+        firma=d.get("mandantenname", ""),
         exportiert_von=d.get("exportiert_von", d.get("mandantenname", "HENEMM GmbH")),
         diktatkuerzel=d.get("diktatkuerzel", ""),
     )

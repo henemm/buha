@@ -411,6 +411,20 @@ def test_vorschlag_nutzt_aufwandskonten_des_kontenrahmens(tmp_path):
     assert all("Anlagegut" in grund for grund in e.offen[VORSCHLAG].values())
 
 
+def test_65_vorschlag_kennt_den_firmennamen(tmp_path):
+    """Die Belege lauten auf „Musterfirma GmbH“ (ADR-0019); ohne Eintrag in der Konfiguration ändert sich nichts (AC-6)."""
+    b = Bestand(tmp_path)
+    b.reihe("Ahorn Papier", 70101, 6815, 59500, 59500, 59500)
+    assert zahlen(b.ergebnis, VORSCHLAG) == Counter(richtig=3)
+    vorher = b.config.read_text(encoding="utf-8")  # endet im Abschnitt [datev]
+    b.config.write_text(vorher + 'mandantenname = "Musterfirma GmbH"\n', encoding="utf-8")
+    assert zahlen(b.messe(), VORSCHLAG) == Counter(richtig=3)
+    b.config.write_text(vorher + 'mandantenname = "Andere Handel GmbH"\n', encoding="utf-8")
+    e = b.messe()
+    assert zahlen(e, VORSCHLAG) == Counter(offen=3)
+    assert set(e.offen[VORSCHLAG].values()) == {"nicht auf die Firma ausgestellt"}
+
+
 def test_vorschlag_abweichungen_tragen_eine_ursache(felder):
     """Verglichen werden Konto, Gegenkonto und Schlüssel; eine nicht erkannte Aufteilung ist eine eigene Ursache."""
     e = felder.ergebnis

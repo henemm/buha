@@ -2,6 +2,8 @@
 
 from decimal import Decimal
 
+import pytest
+
 from belege.auslesen import Angaben, Teil
 from belege.kontierung import (GEGENKONTO_WECHSELT, LIEFERANT_MEHRDEUTIG, LIEFERANT_NUR_TEXT, LIEFERANT_UNBEKANNT,
                                SCHLUESSEL_WECHSELT, ZU_WENIGE, NICHT_AN_FIRMA, Buchung, lerne, lies_kontoblatt, schlage_vor,
@@ -595,3 +597,29 @@ def test_65_ac5_regel_und_bekannter_aussteller_bleiben_unsicher():
 def test_65_ac6_ohne_name_oder_text_unveraendert(text, firma):
     v = schlage_vor(rechnung(), alpha(), text, firma=firma)
     assert (v.schluessel, v.sicher) == ("401", True)
+
+
+@pytest.mark.parametrize("firma, zeile", [
+    ("Muster GmbH & Co. KG", "Muster GmbH & Co.KG"), ("Muster GmbH & Co.KG", "Muster GmbH & Co. KG"),
+    ("Muster GmbH & Co. KG", "MUSTER GMBH & CO.KG, Erfundener Weg 7"),
+    ("Beispiel.de GmbH", "Beispiel.de GmbH"), ("Beispiel.de", "An: Beispiel.de"),
+    ("Muster & Söhne GmbH", "<ram:Name>Muster &amp; Söhne GmbH</ram:Name>"),
+    ("Muster & Söhne GmbH", "<ram:Name>Muster &#38; S&#246;hne GmbH</ram:Name>"),
+    ("Muster & Regal GmbH", "MUSTER&REGAL GMBH")])  # „&REG“ ohne Semikolon ist kein Sonderzeichen
+def test_65_ac3_firmenname_mit_punkt_oder_und_zeichen(firma, zeile):
+    v = schlage_vor(rechnung(), alpha(), AN_PERSON + zeile, firma=firma)
+    assert (v.schluessel, v.sicher, v.gruende) == ("401", True, [])
+
+
+@pytest.mark.parametrize("firma, zeile", [
+    ("Beispiel AG", "beispiel.ag"), ("Beispiel AG", "info@beispiel.ag"), ("Muster Handel GmbH", "muster-handel.gmbh/konto"),
+    ("Beispiel.de", "shop.beispiel.de"), ("Beispiel.de", "info@beispiel.de"), ("Beispiel.de", "www.beispiel.de"),
+    ("Beispiel.de GmbH", "https://beispiel.de")])
+def test_65_ac2_adresse_zaehlt_auch_bei_namen_mit_punkt_nicht(firma, zeile):
+    v = schlage_vor(rechnung(), alpha(), AN_PERSON + zeile, firma=firma)
+    assert v.schluessel == "" and NICHT_AN_FIRMA in v.gruende
+
+
+def test_65_ueberlanger_zeichencode_bricht_nicht_ab():
+    v = schlage_vor(rechnung(), alpha(), AN_PERSON + "&#" + "1" * 5000 + ";", firma=FIRMA)
+    assert v.schluessel == "" and NICHT_AN_FIRMA in v.gruende

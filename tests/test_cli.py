@@ -3,6 +3,8 @@ import json
 import re
 import sqlite3
 
+import pytest
+
 from belege import bewegungen, manifest
 from belege.cli import main
 
@@ -811,3 +813,53 @@ def test_bar_9_ac9_alte_datenbank_ohne_tabelle_bezahlung(tmp_path, capsys):
     aus = capsys.readouterr()
     assert KONTIEREN.fullmatch(aus.out) and not aus.err
     assert _bezahlung_9(tmp_path) == [(sha, 1)]
+
+
+# ---- #65: Der Firmenname aus [datev] mandantenname kommt bei den Vorschlägen an (ADR-0019) -------------------------
+
+def _rechnung_595(empfaenger: str, nummer: str) -> bytes:
+    from conftest import text_pdf
+
+    return text_pdf(["Beispiel Software GmbH", "Erfundene Straße 1, 12345 Musterstadt", f"An: {empfaenger}, Erfundener Weg 7",
+                     f"Rechnungsnummer: {nummer}", "Rechnungsdatum: 03.04.2026", "1 Lizenz 595,00 €", "MwSt 19 %",
+                     "Gesamtbetrag 595,00 €"])
+
+
+def _bestand_65(tmp_path, datev: str) -> list[str]:
+    (tmp_path / "config.toml").write_text(CONFIG + '[zuordnung]\nab = "2026-04-01"\n[kontierung]\n'
+                                          'kontoblatt = "kontoblatt.csv"\n' + datev, encoding="utf-8")
+    kopf = ("Konto;Beschriftung Konto;Datum;BU;Gegenkonto;Beschriftung Gegenkonto;Buchungstext;Belegfeld 1;"
+            "Umsatz Soll;Umsatz Haben")
+    (tmp_path / "kontoblatt.csv").write_bytes(("\n".join([kopf, *KONTOBLATT_96]) + "\n").encode("utf-8-sig"))
+    (tmp_path / "eingang").mkdir()
+    (tmp_path / "eingang" / "firma.pdf").write_bytes(_rechnung_595("Muster Handel GmbH", "ERF-11"))
+    (tmp_path / "eingang" / "person.pdf").write_bytes(_rechnung_595("Erika Beispiel", "ERF-12"))
+    return ["--config", str(tmp_path / "config.toml")]
+
+
+MIT_UND_OHNE_NAMEN = pytest.mark.parametrize("datev, person", [
+    ('[datev]\nmandantenname = "Muster Handel GmbH"\n', ("", ["nicht auf die Firma ausgestellt"])),
+    ('[datev]\nkontenrahmen = "SKR04"\n', ("401", []))])  # ohne Eintrag zählt auch der Vorgabewert nicht (AC-6)
+
+
+@MIT_UND_OHNE_NAMEN
+def test_65_vorschlagen_kennt_den_firmennamen(tmp_path, capsys, datev, person):
+    cfg = _bestand_65(tmp_path, datev)
+    dateien = [str(tmp_path / "eingang" / n) for n in ("firma.pdf", "person.pdf")]
+    assert main(cfg + ["vorschlagen", "--kontoblatt", str(tmp_path / "kontoblatt.csv"), *dateien]) == 0
+    v = [json.loads(z)["vorschlag"] for z in capsys.readouterr().out.splitlines()]
+    assert [(x["schluessel"], x.get("gruende", [])) for x in v] == [("401", []), person]
+
+
+@MIT_UND_OHNE_NAMEN
+def test_65_kontieren_kennt_den_firmennamen(tmp_path, datev, person):
+    cfg = _bestand_65(tmp_path, datev)
+    assert main(cfg + ["ordner", str(tmp_path / "eingang")]) == 0
+    assert main(cfg + ["kontieren"]) == 0
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    try:
+        zeilen = db.execute("SELECT dateiname, schluessel, gruende, stufe FROM vorschlag ORDER BY dateiname").fetchall()
+    finally:
+        db.close()
+    assert [(n, s, json.loads(g)) for n, s, g, _ in zeilen] == [("firma.pdf", "401", []), ("person.pdf", *person)]
+    assert [z[3] for z in zeilen] == ["wahrscheinlich", "unsicher" if person[1] else "wahrscheinlich"]

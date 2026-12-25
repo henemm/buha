@@ -97,7 +97,8 @@ def miss_vorschlag(e: Ergebnis, belege: list[Beleg], gebucht: list, rechnungen: 
     faelle, zaehler = [], Counter()
     for b, r in gebucht:
         regelwerk = kontierung.lerne([z.buchung for x in rechnungen if x is not r for z in x.zeilen])
-        v = kontierung.schlage_vor(b.angaben, regelwerk, b.text, eigene, haeufig=haeufig, aufwand=aufwand)
+        v = kontierung.schlage_vor(b.angaben, regelwerk, b.text, eigene, haeufig=haeufig, aufwand=aufwand,
+                                   firma=k.datev.firma)
         f = Fall(b, r, v, kontierung.stufe(v, regelwerk), karte=privat_bezahlt(b.text, k.regeln),
                  bar=(v.konto is None or v.konto in KREDITOREN) and bar_bezahlt(b.text))
         faelle.append(f)

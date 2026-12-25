@@ -7,8 +7,10 @@ ohne Modell und ohne Lieferantennamen im Code. Liest nur, schreibt nichts.
 from __future__ import annotations
 
 import csv
+import html
 import io
 import re
+from bisect import bisect_right
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
@@ -17,6 +19,7 @@ from pathlib import Path
 from . import texte_de
 from .auslesen import Angaben
 from .erkennung import normiert
+from .pflichtangaben import KLEINBETRAG
 
 KOPF = ["Konto", "Beschriftung Konto", "Datum", "BU", "Gegenkonto", "Beschriftung Gegenkonto", "Buchungstext",
         "Belegfeld 1", "Umsatz Soll", "Umsatz Haben"]
@@ -34,6 +37,7 @@ LIEFERANT_UNBEKANNT = "Lieferant unbekannt"
 LIEFERANT_MEHRDEUTIG = "Lieferant mehrdeutig"
 LIEFERANT_NUR_TEXT = "Lieferant nur im Belegtext"
 ANLAGEGUT = "möglicherweise Anlagegut"  # #6
+NICHT_AN_FIRMA = "nicht auf die Firma ausgestellt"  # #65, ADR-0019
 GWG_HINWEIS = "geringwertiges Wirtschaftsgut?"  # #6: nur Hinweis, ändert Konto und Stufe nicht
 ZU_WENIGE = "zu wenige Buchungen"
 GEGENKONTO_WECHSELT = "Gegenkonto wechselt"
@@ -42,8 +46,17 @@ SCHLUESSEL_WECHSELT = "Steuerschlüssel wechselt"
 MEHRERE_SAETZE = "Beleg hat mehrere Steuersätze"
 MEHRERE = "mehrere"
 SCHLUESSEL_SATZ = {Decimal(19): "401", Decimal(7): "402", Decimal(0): ""}  # #98: Schlüssel je Teil
+VORSTEUER = {"401", "402", MEHRERE}  # #65: 511 (§ 13b) nicht, dort schuldet der Empfänger die Steuer
+# #65: E-Mail- und Web-Adressen zählen nicht als Nennung der Firma
+ADRESSE = re.compile(r"""(?<![^\s@<>"',;:()])[^\s@<>"',;:()]+@[^\s@<>"',;:()]+|(?i:https?://|www\.)[^\s<>"']+""")
+DOMAIN = re.compile(r"""(?<![\w.-])(?:[\w-]+\.)+(?:[a-z]{2,}|[A-Z]{2,})\b(?:/[^\s<>"']*)?""")  # trifft auch „Co.KG“
+ZEICHEN = re.compile(r"&#?\w{1,32};")  # „&amp;“ in einer XML-Rechnung
+_KENNUNG = r"(?:USt|Umsatzsteuer|VAT)[\s.-]{0,3}(?:Id\w*|Reg\w*)?[\s.-]{0,3}(?:Nr|No|Nummer|Number|ID)?[\s.]{0,3}"
+_KUNDE = r"(?:Kunden?|Customer|Leistungsempfängers?)"
+KUNDEN_USTID = re.compile(rf"\b(?:(?:Ihre|Your|{_KUNDE})[\s-]{{0,3}}{_KENNUNG}|{_KENNUNG}(?:\(|des |of )?{_KUNDE}\)?)"
+                          r"[\s:]{0,5}(?-i:[A-Z]{2})(?: ?\d){8,}", re.I)
 # Der erste Grund in dieser Reihenfolge ist der Stufengrund (#96)
-REIHENFOLGE = (ANLAGEGUT, LIEFERANT_MEHRDEUTIG, LIEFERANT_UNBEKANNT, MEHRERE_SAETZE, LIEFERANT_NUR_TEXT, ZU_WENIGE, GEGENKONTO_WECHSELT,
+REIHENFOLGE = (NICHT_AN_FIRMA, ANLAGEGUT, LIEFERANT_MEHRDEUTIG, LIEFERANT_UNBEKANNT, MEHRERE_SAETZE, LIEFERANT_NUR_TEXT, ZU_WENIGE, GEGENKONTO_WECHSELT,
                SCHLUESSEL_NEU, SCHLUESSEL_WECHSELT)
 
 
@@ -231,10 +244,12 @@ def haeufige_woerter(regeln: Regelwerk, texte, anteil: float = 0.2, mindestens: 
 
 def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
                 vorgaben: dict[int, tuple[int, str | None]] | None = None, haeufig=(),
-                bekannt: dict[str, tuple[int, int, str | None]] | None = None, aufwand=AUFWAND_SKR04) -> Vorschlag:
+                bekannt: dict[str, tuple[int, int, str | None]] | None = None, aufwand=AUFWAND_SKR04,
+                firma: str = "") -> Vorschlag:
     """eigene: Namen und Anschrift aus [erkennung] empfaenger und anschrift; vorgaben: je Personenkonto die jüngste
     Regel (Gegenkonto, Schlüssel); haeufig: Wörter aus `haeufige_woerter`. Eigene und häufige Wörter zählen nie als
-    Treffer. bekannt (#2): aus `bekannte_aussteller`; steht die Schreibweise des Ausstellers darin, gilt sie wie eine Regel."""
+    Treffer. bekannt (#2): aus `bekannte_aussteller`; steht die Schreibweise des Ausstellers darin, gilt sie wie eine Regel.
+    firma (#65): eigener Firmenname; nennt ihn der Beleg nicht, keine Vorsteuer (`_empfaenger`)."""
     v = Vorschlag(schluessel=_schluessel_aus_beleg(angaben))
     saetze = _saetze(angaben)
     if len(saetze) > 1 and angaben.hinweis != "13b":
@@ -245,6 +260,7 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     if wert:
         _wie_regel(v, wert[0], wert[1:])
         _anlagegut(v, angaben, regeln, text, aufwand)
+        _empfaenger(v, angaben, text, firma)
         v.sicher = not v.gruende
         return v
     eigen = set(haeufig).union(*map(namenswoerter, eigene))
@@ -260,8 +276,36 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     else:
         _nach_historie(v, konto, regeln[konto])
     _anlagegut(v, angaben, regeln, text, aufwand)
+    _empfaenger(v, angaben, text, firma)
     v.sicher = not v.gruende
     return v
+
+
+def _nennt_firma(text: str, firma: str) -> bool:
+    """#65: Der Name steht als ganze Wörter im Text (Groß/klein, Leer- und Satzzeichen egal), nicht nur in einer
+    E-Mail- oder Web-Adresse, oder der Beleg nennt die USt-IdNr. des Kunden. Was wie eine Domain aussieht, aber zum
+    Namen gehört („Co.KG“, „Beispiel.de GmbH“), zählt als Name."""
+    text = ZEICHEN.sub(lambda m: html.unescape(m[0]), text)
+    if KUNDEN_USTID.search(text):
+        return True
+    text = ADRESSE.sub(" ", text)
+    domains = [m.span() for m in DOMAIN.finditer(text) if m[0].lower() not in firma.lower()]
+    name = r"[\W_]*".join(map(re.escape, re.findall(r"[^\W_]+", firma)))
+    for m in re.finditer(rf"(?<!\w){name}(?!\w)", text, re.I):
+        i = bisect_right(domains, m.start(), key=lambda d: d[0])  # nur die letzte Domain davor kann den Treffer enthalten
+        if not i or m.end() > domains[i - 1][1]:
+            return True
+    return False
+
+
+def _empfaenger(v: Vorschlag, a: Angaben, text: str, firma: str) -> None:
+    """#65: Vorsteuer nur bei Rechnung an die Firma (§ 15 Abs. 1, § 14 Abs. 4 Nr. 1 UStG); bis 250 € brutto braucht die
+    Rechnung keinen Empfänger (§ 33 UStDV). Ohne Firmennamen, Text oder Brutto keine Aussage."""
+    if not firma.strip() or not text.strip() or a.brutto is None or abs(a.brutto) <= KLEINBETRAG:
+        return
+    if v.schluessel in VORSTEUER and not _nennt_firma(text, firma):
+        v.schluessel, v.saetze, v.teile = "", [], []
+        v.gruende.append(NICHT_AN_FIRMA)
 
 
 def _anlagegut(v: Vorschlag, a: Angaben, regeln: Regelwerk, text: str, aufwand) -> None:
@@ -291,8 +335,9 @@ def _wie_regel(v: Vorschlag, konto: int, werte: tuple[int, str | None]) -> None:
 
 def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:
     """(Stufe, Grund in Alltagssprache) nach festen Regeln: sicher nur mit Regel, wahrscheinlich gelernt ohne Gründe."""
-    if ANLAGEGUT in v.gruende:  # #6: auch eine Regel macht einen möglichen Anlagegut-Beleg nicht sicher
-        return "unsicher", texte_de.GRUENDE[ANLAGEGUT]
+    for grund in (NICHT_AN_FIRMA, ANLAGEGUT):  # #65, #6: auch eine Regel macht einen solchen Beleg nicht sicher
+        if grund in v.gruende:
+            return "unsicher", texte_de.GRUENDE[grund]
     zusatz = f" · {v.hinweis}" if v.hinweis else ""
     if v.regel and (v.schluessel != MEHRERE or v.teile):
         return "sicher", texte_de.STUFE_REGEL + zusatz
