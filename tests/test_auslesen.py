@@ -583,3 +583,15 @@ def test_62_ausland_ohne_steuer_ohne_hinweis_wird_vermutet(kopf):
 def test_62_inland_oder_mit_steuer_wird_nicht_vermutet(kopf, summe):
     a = lies(text_pdf(_ohne_hinweis62(kopf, summe)), "r.pdf")
     assert not a.hinweis_vermutet and a.hinweis is None
+
+
+def test_63_waehrung_kommt_aus_der_zeile_des_betrags():
+    """#63: Beschriftung und Betrag in zwei Zeilen: das „$“ der Folgezeile entscheidet, nicht die Zeile des Wortes."""
+    a = lies(text_pdf([
+        "Example Software Inc.",
+        "Receipt number 2026-1234",
+        "Date of issue December 1, 2026",
+        "Total",
+        "$30.00",
+    ]), "receipt.pdf")
+    assert a.brutto == Decimal("30.00") and a.waehrung == "USD"
