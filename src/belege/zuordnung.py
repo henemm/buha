@@ -79,7 +79,7 @@ def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None, frue
     nummer = normiert(a.rechnungsnummer or "")
     if _nennt_nummer(t, nummer):
         return "nummer"  # #70: genannte Rechnungsnummer gilt auch außerhalb des Zeitfensters
-    if not -(VOR_WEIT if frueh and kurs is None else VOR) <= tage <= (NACH if kurs is None else NACH_FREMD):
+    if not -(VOR_WEIT if frueh else VOR) <= tage <= (NACH if kurs is None else NACH_FREMD):
         return None
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     gelernt = (gelernt or {}).get(normiert(t.get("gegenpartei") or ""), ())  # #72: Aussteller zum Banknamen aus bestätigten Paaren
@@ -132,13 +132,17 @@ def _paare(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergebe
     offen = [t for t in zahlungen(transaktionen) if t["finom_id"] not in vergeben and t.get("datum") and t["betrag"]]
     frei = [(s, a) for s, a in _einzeln(belege, vergeben) if s not in vergeben and a.brutto and a.waehrung in ("EUR", *KURS)
             and (a.datum or a.leistungsdatum)]
-    kandidaten = [(t, s, r, _tag(t["datum"]), _tag(a.datum or a.leistungsdatum))
-                  for t in offen for s, a in frei if (r := _regel(t, a, gelernt))]
+    # Mit frühem Fenster sind die gewohnten Kandidaten genau die mit einer anderen Regel als „frueh“.
+    weit = [(t, s, r, _tag(t["datum"]), _tag(a.datum or a.leistungsdatum))
+            for t in offen for s, a in frei if (r := _regel(t, a, gelernt, True))]
+    kandidaten = [k for k in weit if k[2] != "frueh"]
     belegt_z, belegt_b = {k[0]["finom_id"] for k in kandidaten}, {k[1] for k in kandidaten}
-    # #75: frühes Fenster nur für Zahlungen und Belege ohne gewohnten Kandidaten, und nur bei genau einem Kandidaten
-    frueh = [(t, s, "frueh", _tag(t["datum"]), _tag(a.datum or a.leistungsdatum)) for t in offen
-             if t["finom_id"] not in belegt_z for s, a in frei if s not in belegt_b and _regel(t, a, gelernt, True) == "frueh"]
-    kandidaten += [k for k in frueh if sum(x[0] is k[0] for x in frueh) == 1 and sum(x[1] == k[1] for x in frueh) == 1]
+    # #75: frühes Fenster nur für Zahlungen und Belege ohne gewohnten Kandidaten, und nur bei genau einem Kandidaten (EUR)
+    waehrung = {s: a.waehrung for s, a in frei}
+    frueh = [k for k in weit if k[2] == "frueh" and k[0]["finom_id"] not in belegt_z and k[1] not in belegt_b]
+    kandidaten += [k for k in frueh if waehrung[k[1]] not in KURS
+                   and sum(x[0] is k[0] for x in frueh) == 1 and sum(x[1] == k[1] for x in frueh) == 1]
+    kandidaten += _gleichwertig(weit, dict(frei))
     je_zahlung: dict[str, list] = {}
     je_beleg: dict[str, list] = {}
     for k in kandidaten:
@@ -146,6 +150,35 @@ def _paare(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergebe
         je_beleg.setdefault(k[1], []).append(k)
     return sorted((k[0]["finom_id"], k[1], abs(k[0]["betrag"]), k[2]) for k in kandidaten
                   if _beste(je_zahlung[k[0]["finom_id"]], k, 4) and _beste(je_beleg[k[1]], k, 3))
+
+
+def _gleichwertig(weit: list, frei: dict[str, Angaben]) -> list:
+    """#75: gleichwertige Gruppe aus n >= 2 Zahlungen und n Rechnungen gleichen Ausstellers, Betrags und Währung: jede Zahlung
+    passt per Regel „frueh“ zu jeder Rechnung, keine hat einen weiteren Kandidaten (gewohnt oder früh). Dann paarweise
+    Zahltag aufsteigend zu Belegdatum aufsteigend, bei Gleichstand nach Kennung. Das Paar ist vertauschbar."""
+    zu_beleg: dict[str, set[str]] = {}
+    zu_zahlung: dict[str, set[str]] = {}
+    for k in weit:
+        zu_beleg.setdefault(k[0]["finom_id"], set()).add(k[1])
+        zu_zahlung.setdefault(k[1], set()).add(k[0]["finom_id"])
+    kante = {(k[0]["finom_id"], k[1]): k for k in weit}
+    paare, gesehen = [], set()
+    for fid, belege in zu_beleg.items():
+        if fid in gesehen:
+            continue
+        gruppe = set().union(*(zu_zahlung[s] for s in belege))
+        gesehen |= gruppe
+        if len(belege) < 2 or len(gruppe) != len(belege) or any(zu_beleg[z] != belege for z in gruppe):
+            continue
+        if any(kante[z, s][2] != "frueh" for z in gruppe for s in belege):
+            continue
+        if len({(normiert(frei[s].aussteller or ""), frei[s].brutto, frei[s].waehrung) for s in belege}) != 1:
+            continue
+        erste = next(iter(belege))
+        zahl = sorted(gruppe, key=lambda z: (kante[z, erste][3], z))
+        bel = sorted(belege, key=lambda s: (kante[fid, s][4], s))
+        paare += [kante[z, s] for z, s in zip(zahl, bel)]
+    return paare
 
 
 def _tag(text: str) -> date:

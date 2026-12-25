@@ -1,0 +1,34 @@
+...FF.....                                                               [100%]
+=================================== FAILURES ===================================
+_________ test_75_gleichwertig_ac1_zwei_usd_rechnungen_paarweise_frueh _________
+
+    def test_75_gleichwertig_ac1_zwei_usd_rechnungen_paarweise_frueh():
+        """AC-1: zwei USD-Rechnungen (20.00, gleiches Datum 10.05.), 30 und 32 Tage nach zwei Kartenzahlungen: paarweise,
+        Zahltag aufsteigend zu Beleg-Kennung aufsteigend (gleiches Belegdatum), Regel „frueh“."""
+        zahlungen = [_karte("K1", betrag=-1855, tag="2026-04-08"), _karte("K2", betrag=-1870, tag="2026-04-10")]
+        rechnungen = [_usd("U1", datum="2026-05-10"), _usd("U2", datum="2026-05-10")]
+        erwartet = [("K1", "U1", 1855, "frueh"), ("K2", "U2", 1870, "frueh")]
+>       assert ordne_zu(zahlungen, rechnungen, set()) == erwartet
+E       AssertionError: assert [] == [('K1', 'U1',...870, 'frueh')]
+E         
+E         Right contains 2 more items, first extra item: ('K1', 'U1', 1855, 'frueh')
+E         Use -v to get more diff
+
+tests/test_zuordnung.py:901: AssertionError
+_ test_75_gleichwertig_ac1_reihenfolge_nach_zahltag_nicht_nach_zahlungskennung _
+
+    def test_75_gleichwertig_ac1_reihenfolge_nach_zahltag_nicht_nach_zahlungskennung():
+        """AC-1: die frühere Zahlung (Kennung K2) bekommt die Rechnung mit der kleineren Kennung."""
+        zahlungen = [_karte("K1", betrag=-1855, tag="2026-04-10"), _karte("K2", betrag=-1870, tag="2026-04-08")]
+        rechnungen = [_usd("U2", datum="2026-05-10"), _usd("U1", datum="2026-05-10")]
+>       assert ordne_zu(zahlungen, rechnungen, set()) == [("K1", "U2", 1855, "frueh"), ("K2", "U1", 1870, "frueh")]
+E       AssertionError: assert [] == [('K1', 'U2',...870, 'frueh')]
+E         
+E         Right contains 2 more items, first extra item: ('K1', 'U2', 1855, 'frueh')
+E         Use -v to get more diff
+
+tests/test_zuordnung.py:909: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_75_gleichwertig_ac1_zwei_usd_rechnungen_paarweise_frueh
+FAILED tests/test_zuordnung.py::test_75_gleichwertig_ac1_reihenfolge_nach_zahltag_nicht_nach_zahlungskennung
+2 failed, 8 passed, 74 deselected in 0.19s

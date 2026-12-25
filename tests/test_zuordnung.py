@@ -887,3 +887,64 @@ def test_75_fruehes_fenster_stoert_gewohnte_zuordnung_nicht():
     z = t("T1", datum="2026-05-02T09:00:00+00:00")
     belege = [b("B1", datum="2026-04-30"), b("B2", datum="2026-06-10")]
     assert ordne_zu([z], belege, set()) == [("T1", "B1", 11900, "name")]
+
+
+# ==== #75 (wieder geöffnet): gleichwertige späte Rechnungen paarweise (Spec docs/specs/fast/zuordnen-gleichwertig.md) ====
+# Alle Daten erfunden: zwei Kartenzahlungen an „EXAMPLE CLOUD“, die USD-Rechnungen erst rund 30 Tage später ausgestellt.
+
+def test_75_gleichwertig_ac1_zwei_usd_rechnungen_paarweise_frueh():
+    """AC-1: zwei USD-Rechnungen (20.00, gleiches Datum 10.05.), 30 und 32 Tage nach zwei Kartenzahlungen: paarweise,
+    Zahltag aufsteigend zu Beleg-Kennung aufsteigend (gleiches Belegdatum), Regel „frueh“."""
+    zahlungen = [_karte("K1", betrag=-1855, tag="2026-04-08"), _karte("K2", betrag=-1870, tag="2026-04-10")]
+    rechnungen = [_usd("U1", datum="2026-05-10"), _usd("U2", datum="2026-05-10")]
+    erwartet = [("K1", "U1", 1855, "frueh"), ("K2", "U2", 1870, "frueh")]
+    assert ordne_zu(zahlungen, rechnungen, set()) == erwartet
+    assert ordne_zu(zahlungen[::-1], rechnungen[::-1], set()) == erwartet  # Eingabereihenfolge egal
+
+
+def test_75_gleichwertig_ac1_reihenfolge_nach_zahltag_nicht_nach_zahlungskennung():
+    """AC-1: die frühere Zahlung (Kennung K2) bekommt die Rechnung mit der kleineren Kennung."""
+    zahlungen = [_karte("K1", betrag=-1855, tag="2026-04-10"), _karte("K2", betrag=-1870, tag="2026-04-08")]
+    rechnungen = [_usd("U2", datum="2026-05-10"), _usd("U1", datum="2026-05-10")]
+    assert ordne_zu(zahlungen, rechnungen, set()) == [("K1", "U2", 1855, "frueh"), ("K2", "U1", 1870, "frueh")]
+
+
+def test_75_gleichwertig_ac2_ungleiche_anzahl_bleibt_offen():
+    """AC-2: 2 Zahlungen und 1 Rechnung, oder 1 Zahlung und 2 Rechnungen: nichts wird zugeordnet."""
+    k1, k2 = _karte("K1", betrag=-1855, tag="2026-04-08"), _karte("K2", betrag=-1870, tag="2026-04-10")
+    u1, u2 = _usd("U1", datum="2026-05-10"), _usd("U2", datum="2026-05-10")
+    assert ordne_zu([k1, k2], [u1], set()) == []
+    assert ordne_zu([k1], [u1, u2], set()) == []
+
+
+def test_75_gleichwertig_ac2_dritter_kandidat_bleibt_offen():
+    """AC-2: eine dritte Rechnung (21.00), die nur zu K1 passt (Kursband 16,80–22,05 €), macht die Gruppe ungültig;
+    ebenso eine dritte passende Zahlung."""
+    zahlungen = [_karte("K1", betrag=-1700, tag="2026-04-08"), _karte("K2", betrag=-1650, tag="2026-04-10")]
+    rechnungen = [_usd("U1", datum="2026-05-10"), _usd("U2", datum="2026-05-10"), _usd("U3", brutto="21.00", datum="2026-05-12")]
+    assert ordne_zu(zahlungen, rechnungen, set()) == []
+    dritte_zahlung = _karte("K3", betrag=-1880, tag="2026-04-12")
+    assert ordne_zu([*zahlungen, dritte_zahlung], rechnungen[:2], set()) == []
+
+
+def test_75_gleichwertig_ac3_verschiedene_betraege_keine_gruppe():
+    """AC-3: Rechnungen über 20.00 und 25.00 USD; beide Zahlungen liegen in beiden Kursbändern: nichts wird zugeordnet."""
+    zahlungen = [_karte("K1", betrag=-2050, tag="2026-04-08"), _karte("K2", betrag=-2080, tag="2026-04-10")]
+    rechnungen = [_usd("U1", datum="2026-05-10"), _usd("U2", brutto="25.00", datum="2026-05-10")]
+    assert ordne_zu(zahlungen, rechnungen, set()) == []
+
+
+def test_75_gleichwertig_ac3_verschiedene_aussteller_keine_gruppe():
+    """AC-3: gleicher Betrag, aber zwei Aussteller, die beide den Banknamen treffen: nichts wird zugeordnet."""
+    zahlungen = [_karte("K1", betrag=-1855, tag="2026-04-08"), _karte("K2", betrag=-1870, tag="2026-04-10")]
+    rechnungen = [b("U1", brutto="20.00", datum="2026-05-10", aussteller="Example Cloud Inc.", waehrung="USD"),
+                  b("U2", brutto="20.00", datum="2026-05-10", aussteller="Example Cloud Ltd.", waehrung="USD")]
+    assert ordne_zu(zahlungen, rechnungen, set()) == []
+
+
+def test_75_gleichwertig_ac4_einzelpaar_eur_wie_bisher():
+    """AC-4: ein EUR-Einzelpaar verhält sich wie bisher: früh mit genau einem Kandidaten, gewohnt im üblichen Fenster."""
+    assert ordne_zu([t("T1", datum="2026-05-02T09:00:00+00:00")], [b("B1", datum="2026-06-10")], set()) == [
+        ("T1", "B1", 11900, "frueh")]
+    assert ordne_zu([t("T1")], [b("B1")], set()) == [("T1", "B1", 11900, "name")]
+    assert ordne_zu([t("T1", betrag=-11800, datum="2026-05-02T09:00:00+00:00")], [b("B1", datum="2026-06-10")], set()) == []
