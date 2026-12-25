@@ -789,3 +789,10 @@ def test_70_nummerntreffer_gilt_ueber_das_zeitfenster_hinaus():
 def test_70_zwei_nummerntreffer_bleiben_mehrdeutig():
     belege = [b("B1", nummer="20417"), b("B2", nummer="20417", datum="2026-04-05")]
     assert ordne_zu([t("T1", zweck="Rechnung 20417")], belege, set()) == []
+
+
+def test_71_nummer_im_feld_der_gegenpartei_zaehlt_wie_im_zweck():
+    """#71 (erfunden): Rechnungsnummer steht bei der Gegenpartei, der Zweck ist leer."""
+    z = t("T1", gegen="INV-1001-A", zweck="")
+    assert ordne_zu([z], [b("B1", aussteller="Andere Firma AG", nummer="INV-1001-A")], set()) == [("T1", "B1", 11900, "nummer")]
+    assert ordne_zu([z], [b("B1", aussteller="Andere Firma AG", nummer="INV-2002-B")], set()) == []
