@@ -136,14 +136,18 @@ def gebuchter_zeitraum(zahlungen: list[dict], bank: list[dict]) -> list[dict]:
     return [t for t in zahlungen if von <= t["datum"] <= bis]
 
 
-def messe_gelesen(zahlungen: list[dict], bank: list[dict], rechnungen: list, belege: list[tuple], beleg_zu: dict,
-                  melde) -> Counter:
-    """Zählt an schon gelesenen Belegen (Name, Angaben) und Zahlungen; beleg_zu: id(Rechnung) → Belegname. Jede Zahlung
-    mit Urteil geht an melde(urteil, zahlung, zugeordneter Beleg, richtiger Beleg)."""
+def messe(blatt: Path, finom: list[Path], archiv: Path, regeln: Regeln, details: bool):
+    rechnungen = lies_kontoblatt(blatt)
+    belege = _belege(archiv, regeln)
+    zeilen = [{"nummer": r.nummer, "name": r.name, "datum": r.datum, "brutto": r.brutto, "rechnung": r} for r in rechnungen]
+    beleg_zu = {id(z["rechnung"]): name for (name, _, _), z in zip(belege, zuordnen(belege, zeilen)) if z is not None}
+    bank = bankzahlungen(blatt)
+    alle = finom_zeilen(finom)
+    zahlungen = gebuchter_zeitraum(alle, bank)
     soll = wahrheit(zahlungen, bank, rechnungen, beleg_zu)
-    eins, menge = _drei_schritte(zahlungen, belege)
+    eins, menge = _drei_schritte(zahlungen, [(n, a) for n, a, _ in belege])
     ist = {f: s for f, s, _, _ in eins}
-    quelle = {n: a.quelle for n, a in belege}
+    quelle = {n: a.quelle for n, a, _ in belege}
     zaehler = Counter()
     for t in zahlungen:
         fid, s = t["finom_id"], ist.get(t["finom_id"])
@@ -153,29 +157,12 @@ def messe_gelesen(zahlungen: list[dict], bank: list[dict], rechnungen: list, bel
             zaehler[(q, "wahrheit")] += fid in soll
             if urteil:
                 zaehler[(q, urteil)] += 1
-        if urteil:
-            melde(urteil, t, s, soll.get(fid))
-    waehrung = {n: a.waehrung for n, a in belege}
+        if details and urteil in ("falsch", "offen", "ungeprüft"):
+            print(f"  {urteil}: {t['datum']} {t['betrag'] / 100:.2f} {t['gegenpartei']} → {s} (soll {soll.get(fid)})")
+    waehrung = {n: a.waehrung for n, a, _ in belege}
     for fid, namen in sammel_wahrheit(zahlungen, bank, rechnungen, beleg_zu, waehrung).items():
         zaehler[("sammel", "wahrheit")] += 1
         zaehler[("sammel", "offen" if fid not in menge else "richtig" if menge[fid] == namen else "falsch")] += 1
-    return zaehler
-
-
-def messe(blatt: Path, finom: list[Path], archiv: Path, regeln: Regeln, details: bool):
-    rechnungen = lies_kontoblatt(blatt)
-    belege = _belege(archiv, regeln)
-    zeilen = [{"nummer": r.nummer, "name": r.name, "datum": r.datum, "brutto": r.brutto, "rechnung": r} for r in rechnungen]
-    beleg_zu = {id(z["rechnung"]): name for (name, _, _), z in zip(belege, zuordnen(belege, zeilen)) if z is not None}
-    bank = bankzahlungen(blatt)
-    alle = finom_zeilen(finom)
-    zahlungen = gebuchter_zeitraum(alle, bank)
-
-    def melde(urteil, t, s, soll):
-        if details and urteil != "richtig":
-            print(f"  {urteil}: {t['datum']} {t['betrag'] / 100:.2f} {t['gegenpartei']} → {s} (soll {soll})")
-
-    zaehler = messe_gelesen(zahlungen, bank, rechnungen, [(n, a) for n, a, _ in belege], beleg_zu, melde)
     return len(zahlungen), len(alle) - len(zahlungen), zaehler
 
 

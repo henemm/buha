@@ -31,21 +31,36 @@ def miss_auslesen(e: Ergebnis, gebucht: list[tuple[Beleg, Rechnung]]) -> None:
             urteil = next((u for u in ("falsch", "leer", "richtig") if u in {v[angabe] for v in je_bu}), None)
             if urteil:
                 e.angaben[angabe][urteil] += 1
+            else:
+                e.nicht_vergleichbar[angabe] += 1
             if urteil in ("falsch", "leer"):
                 b = r.als_dict("/".join(sorted({z.bu for z in r.zeilen})))
                 e.abweichungen.append(Abweichung(AUSLESEN, f"{angabe} {urteil}", beleg.dateiname, f"gelesen "
                                                  f"{am._wert(beleg.angaben, angabe)}, gebucht {am._gebucht(b, angabe)}"))
-    mit_ziel = [z for n, z in e.angaben.items() if n != "aussteller" and z]
-    if not mit_ziel:
+    mit_ziel = [z for n, z in e.angaben.items() if n != "aussteller"]
+    if not all(mit_ziel):  # eine Angabe ganz ohne vergleichbaren Wert: Das Ziel „je Angabe“ ist nicht belegbar
         return e.schliesse(AUSLESEN, Counter())
     schlechteste = min(mit_ziel, key=lambda z: z["richtig"] / z.total())
     e.schliesse(AUSLESEN, Counter({"offen" if u == "leer" else u: n for u, n in schlechteste.items()}),
                 (schlechteste["richtig"] / schlechteste.total(), min(1 - z["leer"] / z.total() for z in mit_ziel)))
 
 
+def _zahlungswahrheit(zahlungen: list[dict], bank: list[dict], rechnungen: list[Rechnung], belege: list[Beleg],
+                      gebucht: list[tuple[Beleg, Rechnung]]) -> dict[str, set[str]]:
+    """finom_id → alle Belege, die die Zahlung begleicht; eine erkannte Sammelzahlung geht vor. Ist eine Zahlung in Euro
+    höher als die eine Rechnung, deren Nummer sie nennt, sind weitere bezahlt, die niemand kennt: keine Wahrheit."""
+    beleg_zu = {id(r): b.dateiname for b, r in gebucht}
+    waehrung = {b.dateiname: b.angaben.waehrung or "EUR" for b in belege}
+    cent, betrag = {b.dateiname: r.brutto * 100 for b, r in gebucht}, {t["finom_id"]: abs(t["betrag"]) for t in zahlungen}
+    einzeln = {fid: {name} for fid, name in zm.wahrheit(zahlungen, bank, rechnungen, beleg_zu).items()
+               if waehrung[name] != "EUR" or betrag[fid] <= cent[name]}
+    return einzeln | zm.sammel_wahrheit(zahlungen, bank, rechnungen, beleg_zu, waehrung)
+
+
 def miss_zuordnen(e: Ergebnis, belege: list[Beleg], gebucht: list, rechnungen: list[Rechnung], blatt: Path,
-                  finom: list[Path]) -> None:
-    """Zahlungen aus dem Export; ohne ihn die Bankzeilen des Kontoblatts ohne Belegfeld 1 (Näherung)."""
+                  finom: list[Path]) -> dict[str, int]:
+    """Zahlungen aus dem Export; ohne ihn die Bankzeilen des Kontoblatts ohne Belegfeld 1 (Näherung). Gibt je Beleg die
+    Summe der einzelnen Zahlungen in Cent zurück, die BuHa ihm zuordnet (wie `zuordnung.lies_euro`)."""
     bank = zm.bankzahlungen(blatt)
     alle = zm.finom_zeilen(finom) if finom else [
         {"finom_id": f"K{i}", "datum": p["datum"], "status": "Completed", "waehrung": "EUR", "zweck": "",
@@ -53,16 +68,24 @@ def miss_zuordnen(e: Ergebnis, belege: list[Beleg], gebucht: list, rechnungen: l
         for i, (p, roh) in enumerate(zip(bank, kontozeilen(blatt, bank=True), strict=True))]
     e.luecken.update(p["datum"][:7] for p in bank if not any(
         abs(t["betrag"]) == p["cent"] and zm._tage(t["datum"], p["datum"]) <= zm.TAGE for t in alle))
-
-    def melde(urteil, t, ist, soll):
-        if urteil in ("falsch", "offen"):
-            ursache = "anderer Beleg zugeordnet" if urteil == "falsch" else "kein Beleg zugeordnet"
-            e.abweichungen.append(Abweichung(ZUORDNEN, ursache, soll, f"{t['datum']} {t['betrag'] / 100:.2f} "
-                                             f"{t['gegenpartei']}, zugeordnet {ist}"))
-
-    z = zm.messe_gelesen(zm.gebuchter_zeitraum(alle, bank), bank, rechnungen, [(b.dateiname, b.angaben) for b in belege],
-                         {id(r): b.dateiname for b, r in gebucht}, melde)
-    e.schliesse(ZUORDNEN, Counter({u: z[("gesamt", u)] for u in ("richtig", "falsch", "offen")}), naeherung=not finom)
+    zahlungen = zm.gebuchter_zeitraum(alle, bank)
+    wahrheit = _zahlungswahrheit(zahlungen, bank, rechnungen, belege, gebucht)
+    _, zugeordnet = zm._drei_schritte(zahlungen, [(b.dateiname, b.angaben) for b in belege])
+    zaehler, gezahlt = Counter(), Counter()
+    for t in zahlungen:
+        ist, soll = zugeordnet.get(t["finom_id"], set()), wahrheit.get(t["finom_id"])
+        if len(ist) == 1:  # Sammelzahlungen gibt es nur für Belege in Euro, dort zählt der Betrag nicht
+            gezahlt[min(ist)] += abs(t["betrag"])
+        if soll is None:
+            continue
+        urteil = "offen" if not ist else "richtig" if ist == soll else "falsch"
+        zaehler[urteil] += 1
+        if urteil != "richtig":
+            ursache = "anderer Beleg zugeordnet" if ist else "kein Beleg zugeordnet"
+            e.abweichungen.append(Abweichung(ZUORDNEN, ursache, ", ".join(sorted(soll)), f"{t['datum']} "
+                                  f"{t['betrag'] / 100:.2f} {t['gegenpartei']}, zugeordnet {', '.join(sorted(ist)) or '–'}"))
+    e.schliesse(ZUORDNEN, zaehler, naeherung=not finom)
+    return gezahlt
 
 
 def miss_vorschlag(e: Ergebnis, belege: list[Beleg], gebucht: list, rechnungen: list, k: config.Konfiguration) -> list[Fall]:
@@ -145,8 +168,8 @@ def _paketursachen(ist: list[tuple], soll: list[tuple], privat: bool) -> list[st
     return ursachen or ([] if sorted(ist) == sorted(soll) else [AUFTEILUNG])
 
 
-def _uebergeben(faelle: list[Fall], k: config.Konfiguration) -> tuple[list[dict], dict[str, str]]:
-    """(gebucht, SHA-256 → Grund für offen) wie im Betrieb, aus einem Speicher in einem Wegwerfordner."""
+def _uebergeben(faelle: list[Fall], gezahlt: dict[str, int], k: config.Konfiguration) -> tuple[list[dict], dict[str, str]]:
+    """(gebucht, SHA-256 → Grund für offen) wie `uebergaben.bestand`, aus einem Speicher in einem Wegwerfordner."""
     offen = {f.beleg.sha256: "mit privater Karte bezahlt" for f in faelle if f.karte}  # nimmt der Betrieb nicht an
     dabei = [f for f in faelle if not f.karte]
     with tempfile.TemporaryDirectory(prefix="gesamtpruefung-") as weg:
@@ -154,15 +177,17 @@ def _uebergeben(faelle: list[Fall], k: config.Konfiguration) -> tuple[list[dict]
         speicher.speichere([zeile(f.beleg, f.beleg.angaben, f.vorschlag, *f.stufe, "") for f in dabei], {}, [],
                            [f.beleg.sha256 for f in dabei if f.bar])
         gebucht, rest = speicher.gebuchte(date.min, date.max, {f.beleg.sha256: f.beleg.angaben.art for f in dabei},
-                                          {f.beleg.sha256: None for f in dabei if f.fremd})
+                                          {f.beleg.sha256: gezahlt.get(f.beleg.dateiname) for f in dabei if f.fremd})
     offen |= {w["sha256"]: w["grund"] for w in rest}
     if not k.datev.verrechnungskonto:
         offen |= {w["sha256"]: "privat bezahlt, aber kein Verrechnungskonto eingerichtet" for w in gebucht if w["privat"]}
     return [w for w in gebucht if w["sha256"] not in offen], offen
 
 
-def miss_paket(e: Ergebnis, faelle: list[Fall], dateien: dict[str, bytes], k: config.Konfiguration) -> None:
-    gebucht, offen = _uebergeben(faelle, k)
+def miss_paket(e: Ergebnis, faelle: list[Fall], gezahlt: dict[str, int], dateien: dict[str, bytes],
+               k: config.Konfiguration) -> None:
+    """gezahlt: aus `miss_zuordnen`, für den Eurobetrag von Belegen in fremder Währung."""
+    gebucht, offen = _uebergeben(faelle, gezahlt, k)
     inhalte = Leser({dokument_schluessel(f.beleg.sha256): dateien[f.beleg.dateiname] for f in faelle})
     zeilen = _stapelzeilen(gebucht, inhalte, k.datev.verrechnungskonto)
     privat = {w["sha256"] for w in gebucht if w["privat"]}

@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import logging
+import os
 import zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -122,6 +123,7 @@ class Ergebnis:
     unlesbar: list[str]
     schritte: dict[str, Schritt] = field(default_factory=dict)
     angaben: dict[str, Counter] = field(default_factory=lambda: {n: Counter() for n in am.ANGABEN})
+    nicht_vergleichbar: Counter = field(default_factory=Counter)
     gruppen: dict[str, dict[str, Gruppe]] = field(
         default_factory=lambda: {s: {g: Gruppe() for g in GRUPPEN} for s in (VORSCHLAG, PAKET)})
     abweichungen: list[Abweichung] = field(default_factory=list)
@@ -154,17 +156,24 @@ def anteil(teil: int, ganz: int) -> float | None:
 # ---- Eingaben ----------------------------------------------------------------------------------------------------
 
 def lies_dateien(quelle: Path) -> dict[str, bytes]:
-    """Name → Inhalt, nach Namen sortiert; ohne versteckte Dateien, gleicher Inhalt nur einmal."""
+    """Name → Inhalt, nach Namen sortiert; ohne versteckte Dateien, gleicher Inhalt nur einmal. Ein Name, der im ZIP
+    mehrfach vorkommt, bekommt ab dem zweiten Inhalt eine Nummer: „beleg (2).pdf“."""
     if quelle.is_dir():
-        alle = {p.relative_to(quelle).as_posix(): p.read_bytes() for p in quelle.rglob("*") if p.is_file()}
+        alle = [(p.relative_to(quelle).as_posix(), p.read_bytes()) for p in quelle.rglob("*") if p.is_file()]
     else:
         with zipfile.ZipFile(quelle) as z:
-            alle = {i.filename: z.read(i) for i in z.infolist() if not i.is_dir()}
-    verschieden = {}
-    for name in sorted(alle):
-        if not any(teil.startswith((".", "__MACOSX")) for teil in name.split("/")):
-            verschieden.setdefault(hashlib.sha256(alle[name]).hexdigest(), name)
-    return {name: alle[name] for name in verschieden.values()}
+            alle = [(i.filename, z.read(i)) for i in z.infolist() if not i.is_dir()]
+    ergebnis, gesehen = {}, set()
+    for name, daten in sorted(alle, key=lambda x: x[0]):
+        sha = hashlib.sha256(daten).hexdigest()
+        if sha in gesehen or any(teil.startswith((".", "__MACOSX")) for teil in name.split("/")):
+            continue
+        gesehen.add(sha)
+        (stamm, endung), nr = os.path.splitext(name), 2
+        while name in ergebnis:
+            name, nr = f"{stamm} ({nr}){endung}", nr + 1
+        ergebnis[name] = daten
+    return ergebnis
 
 
 def lies_beleg(name: str, daten: bytes, regeln: Regeln) -> Beleg:

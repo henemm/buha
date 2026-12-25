@@ -1,0 +1,1 @@
+/home/hem/henemm-buchfuhrung/.claude/worktrees/abstract-wiggling-lightning/.venv/bin/python: No module named pytest

@@ -60,7 +60,7 @@ Keine neue Abhängigkeit.
 | `werkzeuge/gesamt_messen.py` (neu) | Aufruf, Ablauf, Bericht, Bildschirm |
 | `werkzeuge/gesamt_schritte.py` (neu) | die fünf Vergleiche samt Paketvergleich |
 | `werkzeuge/gesamt_daten.py` (neu) | Datenklassen und Einlesen der Eingaben |
-| `werkzeuge/zuordnung_messen.py` | `messe` nimmt schon gelesene Belege und Zahlungen an, Verhalten des bisherigen Aufrufs gleich |
+| `werkzeuge/zuordnung_messen.py` | `gebuchter_zeitraum` als eigene Funktion, Verhalten des bisherigen Aufrufs gleich |
 | `tests/test_gesamt_messen.py` (neu) | Tests mit erfundenem Bestand |
 | `docs/architektur.md` | Abschnitt zum Aufruf und zu den Zielen, ohne Messwerte |
 
@@ -158,6 +158,14 @@ Alle Acceptance Criteria belegt, alle Tests grün, Gesamtdurchlauf auf dem Serve
 
 - **ADR-Nr.:** keine neue; es gelten ADR-0001, ADR-0002, ADR-0007 und ADR-0008.
 - **Rationale:** Es entsteht nur ein Messwerkzeug, das nichts am Betrieb ändert und jederzeit wegfallen kann; Ziele und Wahrheit folgen früheren Specs. Eine zweite vollständige Instanz mit eigenem Archiv (verworfen, siehe Risiken) hätte eine eigene ADR gebraucht.
+
+## Klarstellungen
+
+- **Zuordnen:** Quote, Abdeckung und Abweichungen umfassen auch Sammel- und Teilzahlungen, sonst fehlten falsche Zuordnungen in der Genauigkeit. Ist eine Zahlung höher als die im Kontoblatt genannte Rechnung und lässt sich keine eindeutige Sammelzahlung bestimmen, zählt sie nicht mit: Die Wahrheit ist dann unbekannt.
+- **Fremdwährung mit Zahlung:** Ist dem Beleg im Durchlauf eine Zahlung zugeordnet, geht deren Eurobetrag wie im Betrieb ins Paket; nur ohne Zahlung bleibt er offen.
+- **Sonderfall-Gruppe, in der alles offen ist:** Das Urteil heißt „ohne Abweichung (alle offen)“, damit es nicht nach bestätigter Richtigkeit klingt.
+- **Auslesen:** Fehlt für eine der vier Angaben jeder vergleichbare Wert, lautet das Urteil „nicht belegbar“; nicht vergleichbare Belege nennt der Bericht je Angabe.
+- **Hinweistext:** Ausgelassen wird wie in `hinweis_messen.py` nur die eigene Zeile; Schwesterzeilen derselben Rechnung bleiben Lernstoff. Das Ergebnis kann dadurch bei aufgeteilten Rechnungen etwas zu gut ausfallen.
 
 ## Changelog
 

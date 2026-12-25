@@ -1,4 +1,5 @@
-.................................................................        [100%]
+........................................................................ [ 79%]
+...................                                                      [100%]
 =============================== warnings summary ===============================
 tests/test_gesamt_messen.py::test_ac11_sonderfaelle_im_paket
 tests/test_gesamt_messen.py::test_ac11_ohne_verrechnungskonto_ist_der_barbeleg_offen
@@ -11,4 +12,4 @@ tests/test_gesamt_messen.py::test_ac11_ohne_verrechnungskonto_ist_der_barbeleg_o
     db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-65 passed, 4 warnings in 9.32s
+91 passed, 4 warnings in 14.86s

@@ -1,3 +1,9 @@
+---
+spec_file: docs/specs/datev/gesamtpruefung.md
+spec_sha256: dccab33dde1a64d2f68208ec3ab9c8a778da2cedb1139444c9349e8b4c4ced68
+spec_frozen_sha256: 4314ed2eb1d7f914c0076f353f17852504de3121cbe9b3626d93a071bf1ddb8c
+---
+
 # PO-Briefing: gesamtpruefung-datev
 
 - **Spec:** docs/specs/datev/gesamtpruefung.md

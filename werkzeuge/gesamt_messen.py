@@ -41,10 +41,10 @@ def messe(belege: Path, blatt: Path, finom: list[Path], k: config.Konfiguration)
             e.ohne_buchung["nicht als Rechnung erkannt" if b.angaben.art is None else
                            "außerhalb des gebuchten Zeitraums" if tag and not von <= tag <= bis else "übrige"] += 1
     miss_auslesen(e, gebucht)
-    miss_zuordnen(e, gelesen, gebucht, rechnungen, blatt, finom)
+    gezahlt = miss_zuordnen(e, gelesen, gebucht, rechnungen, blatt, finom)
     faelle = miss_vorschlag(e, gelesen, gebucht, rechnungen, k)
     miss_hinweis(e, blatt)
-    miss_paket(e, faelle, dateien, k)
+    miss_paket(e, faelle, gezahlt, dateien, k)
     return e
 
 
@@ -60,7 +60,8 @@ def _bericht(e: Ergebnis) -> str:
          "| Schritt | Ziel | Quote | Abdeckung | Urteil |", "|---|---|---|---|---|"]
     z += [f"| {n} | {s.ziel} | {_prozent(s.quote)} | {_prozent(s.abdeckung)} | {s.urteil} |" for n, s in e.schritte.items()]
     z += ["", "## Auslesen je Angabe (der Aussteller hat kein Ziel)", ""]
-    z += [f"- {n}: richtig {c['richtig']}, falsch {c['falsch']}, leer {c['leer']}, Quote "
+    z += [f"- {n}: richtig {c['richtig']}, falsch {c['falsch']}, leer {c['leer']}, "
+          f"nicht vergleichbar {e.nicht_vergleichbar[n]}, Quote "
           f"{_prozent(anteil(c['richtig'], c.total()))}" for n, c in e.angaben.items()]
     z += ["", "## Sonderfälle", ""]
     z += [f"- {s}, {n}: {g.urteil} ({len(g.faelle)} Belege)" for s, gruppen in e.gruppen.items() for n, g in gruppen.items()]
@@ -98,8 +99,8 @@ def ausgabe(e: Ergebnis, pfad: Path) -> None:
 
 
 def _hindernis(args) -> str | None:
-    ziel = args.bericht.resolve()
-    if "daten" in ziel.parts or any((p / ".git").exists() for p in (ziel, *ziel.parents)):
+    ziele = Path(os.path.abspath(args.bericht)), args.bericht.resolve()  # auch „daten“ selbst kann ein Verweis sein
+    if any("daten" in z.parts or any((p / ".git").exists() for p in (z, *z.parents)) for z in ziele):
         return "Der Bericht darf nicht in einem Git-Repo oder unter daten/ liegen"
     fehlt = [name for name, da in (("Belege", args.belege.exists()), ("Kontoblatt", args.kontoblatt.is_file()), (
         "Kontoauszug", all(p.is_file() for p in args.finom)), ("Konfiguration", args.config.is_file())) if not da]
@@ -119,7 +120,9 @@ def main(argv=None) -> int:
     if grund := _hindernis(args):
         print(f"Fehler: {grund}", file=sys.stderr)
         return 1
-    alt = signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # räumt den Wegwerfordner auch dann weg
+    # Beenden von außen räumt den Wegwerfordner auch weg; was schon ignoriert wird (nohup), bleibt ignoriert
+    alt = {s: signal.signal(s, lambda nr, _: sys.exit(128 + nr)) for s in (signal.SIGTERM, signal.SIGHUP)
+           if signal.getsignal(s) != signal.SIG_IGN}
     try:
         e = messe(args.belege, args.kontoblatt, args.finom, config.lade(args.config))
         pfad = _schreibe(args.bericht, _bericht(e))
@@ -128,7 +131,8 @@ def main(argv=None) -> int:
         print(f"Fehler: abgebrochen, kein Bericht ({type(fehler).__name__} in {stelle.name})", file=sys.stderr)
         return 1
     finally:
-        signal.signal(signal.SIGTERM, alt)
+        for s, vorgabe in alt.items():
+            signal.signal(s, vorgabe)
     ausgabe(e, pfad)
     return 0
 

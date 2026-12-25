@@ -15,6 +15,7 @@ Ergebnis (Datenklasse, vergleichbar mit ==); Belege heißen wie ihr Pfad im Ordn
   abweichungen  Liste aus .schritt, .ursache, .datei, .werte; je abweichender Angabe eine
   offen         {„Buchungsvorschlag“ und „Quartalspaket“: {Beleg: Grund}}
   ohne_buchung  Counter Grund → Belege; ohne_beleg: Zahl der Rechnungen im Kontoblatt ohne Beleg
+  nicht_vergleichbar  Counter Angabe → Belege, deren Buchung keinen vergleichbaren Wert hat
   luecken       Counter „JJJJ-MM“ → Bankzeilen ohne passende Zeile im Export; unlesbar: Liste der Belege
 """
 import csv
@@ -28,6 +29,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import warnings
 import zipfile
 from collections import Counter
 from functools import cached_property
@@ -365,6 +367,20 @@ def test_ac2_ordner_und_zip_gleich_doppelte_datei_einmal(tmp_path):
     assert aus_zip == aus_ordner
 
 
+def test_ac2_zip_mit_gleichem_namen_und_verschiedenem_inhalt(tmp_path):
+    """AC-2: Ein ZIP darf denselben Namen zweimal enthalten; bei verschiedenem Inhalt zählen beide, eindeutig benannt."""
+    b = Bestand(tmp_path / "b")
+    b.reihe("Ahorn Papier", 70101, 6815, 11900, 23800, 35700)
+    archiv = tmp_path / "belege.zip"
+    with zipfile.ZipFile(archiv, "w") as z, warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # zipfile warnt vor dem doppelten Namen
+        for name in ("ahorn-1.pdf", "ahorn-2.pdf", "ahorn-3.pdf", "ahorn-1.pdf"):
+            z.writestr("unter/beleg.pdf", (b.belege / name).read_bytes())
+    e = b.messe(belege=archiv)
+    assert e.belege == 3 and zahlen(e, PAKET) == Counter(richtig=3)
+    assert sorted(werkzeug().lies_dateien(archiv)) == ["unter/beleg (2).pdf", "unter/beleg (3).pdf", "unter/beleg.pdf"]
+
+
 # ---- AC-3 und „Wie im Betrieb“: der Vorschlag --------------------------------------------------------------------
 
 def test_ac3_lieferant_mit_geteilter_einziger_rechnung_ist_unbekannt(tmp_path):
@@ -432,6 +448,16 @@ def test_ac4_aufteilung_auf_zwei_konten_ist_eigene_ursache(felder):
     assert zahlen(e, PAKET) == Counter(richtig=7, falsch=6, offen=2)
 
 
+def test_ac4_anderes_belegfeld_ist_eine_abweichung(tmp_path):
+    """AC-4: Die Rechnung passt über Betrag, Name und Datum, das Steuerbüro hat aber eine andere Nummer gebucht."""
+    b = Bestand(tmp_path)
+    b.reihe("Ahorn Papier", 70101, 6815, 11900, 23800, 35700)
+    b.lege("ahorn-4.pdf", beleg("Ahorn Papier", "AHO-1004", "05.04.2026", 4760))
+    b.buche(70101, "Ahorn Papier", "SAMMEL-77", "05.04.2026", 4760, 6815)
+    assert ursachen(b.ergebnis, PAKET, "ahorn-4.pdf") == {"Belegfeld 1"}
+    assert zahlen(b.ergebnis, PAKET) == Counter(richtig=3, falsch=1)
+
+
 # ---- AC-5: Gutschrift und zwei Steuersätze -----------------------------------------------------------------------
 
 def test_ac5_gutschrift_zwei_steuersaetze_und_kunde_stimmen_ueberein(gleich):
@@ -478,15 +504,65 @@ def test_ac6_mit_csv_urteil_und_luecken_je_monat(zahlungen, verwechselt):
     assert any(a.schritt == "Zuordnen" and a.ursache for a in e.abweichungen)
 
 
+def eiche(ordner: Path, *rechnungen: tuple, ohne_beleg=()) -> Bestand:
+    """Rechnungen von Eiche als (Nummer, Datum, Cent), Belege heißen wie die Nummer; `ohne_beleg`: nur gebucht."""
+    b = Bestand(ordner)
+    for nummer, datum, cent in rechnungen:
+        b.rechnung(f"{nummer}.pdf", 70104, "Eiche Büro", nummer, datum, cent, 6815)
+    for nummer, datum, cent in ohne_beleg:
+        b.buche(70104, "Eiche Büro", nummer, datum, cent, 6815)
+    return b
+
+
+A, B, ALT, NEU = (("EIC-4001", "02.03.2026", 3000), ("EIC-4002", "04.03.2026", 2000), ("EIC-4003", "02.01.2026", 5000),
+                  ("EIC-4004", "06.03.2026", 5000))
+
+
+@pytest.mark.parametrize("rechnungen, bezahlt, erwartet, zugeordnet", [
+    ((A, B), "EIC-4001", Counter(richtig=1), None),  # beide Rechnungen, und BuHa nimmt beide
+    ((A, B, ALT), "EIC-4003", Counter(falsch=1), "EIC-4001.pdf, EIC-4002.pdf"),  # bezahlt ist die alte allein
+    ((A, B, NEU), "EIC-4001", Counter(falsch=1), "EIC-4004.pdf")])  # bezahlt sind beide, BuHa nimmt die einzelne
+@pytest.mark.parametrize("mit_csv", [False, True])
+def test_ac6_sammelzahlung_zaehlt_genau_einmal(rechnungen, bezahlt, erwartet, zugeordnet, mit_csv, tmp_path):
+    """AC-6: Eine Zahlung über 50,00 zählt einmal, richtig nur mit genau den bezahlten Belegen."""
+    b = eiche(tmp_path, *rechnungen)
+    b.zahle(70104, "Eiche Büro", bezahlt, "24.03.2026", 5000)
+    if mit_csv:
+        b.finom = [b.finom_csv("finom.csv", ["24.03.2026 08:00:00", "Eiche Büro GmbH", "Zahlung", "-50.00"])]
+    e = b.ergebnis
+    assert zahlen(e, "Zuordnen") == erwartet and e.schritte["Zuordnen"].abdeckung == 1
+    abweichungen = [a for a in e.abweichungen if a.schritt == "Zuordnen"]
+    assert len(abweichungen) == erwartet["falsch"]
+    assert all(zugeordnet in a.werte and bezahlt in a.datei for a in abweichungen)
+
+
+def test_ac6_teilzahlungen_zaehlen_je_zahlung(tmp_path):
+    """AC-6: Zwei Raten einer Rechnung, der Zweck nennt ihre Nummer: beide richtig."""
+    b = eiche(tmp_path, ("EIC-4001", "02.03.2026", 10000))
+    b.zahle(70104, "Eiche Büro", "EIC-4001", "10.03.2026", 4000)
+    b.zahle(70104, "Eiche Büro", "EIC-4001", "24.03.2026", 6000)
+    b.finom = [b.finom_csv("finom.csv", ["10.03.2026 08:00:00", "Eiche Büro GmbH", "Rate EIC-4001", "-40.00"],
+                           ["24.03.2026 08:00:00", "Eiche Büro GmbH", "Rate EIC-4001", "-60.00"])]
+    assert zahlen(b.ergebnis, "Zuordnen") == Counter(richtig=2)
+
+
+def test_ac6_zahlung_hoeher_als_die_genannte_rechnung_hat_keine_wahrheit(tmp_path):
+    """AC-6: 50,00 zur Nummer einer Rechnung über 30,00: Welche Belege noch bezahlt sind, ist unbekannt."""
+    b = eiche(tmp_path, A, ohne_beleg=[B])
+    b.zahle(70104, "Eiche Büro", "EIC-4001", "24.03.2026", 5000)
+    assert zahlen(b.ergebnis, "Zuordnen") == Counter()
+    assert b.ergebnis.schritte["Zuordnen"].urteil == "nicht belegbar"
+
+
 # ---- AC-7 und fehlende Eingaben: Ausgang 1 -----------------------------------------------------------------------
 
 def _nicht_messen(monkeypatch):
     def gerufen(*_, **__):
-        raise AssertionError("trotz gesperrtem Berichtsordner gemessen")
+        pytest.fail("trotz gesperrtem Berichtsordner gemessen")  # kein Exception-Kind: main fängt es nicht ab
     monkeypatch.setattr(werkzeug(), "messe", gerufen)
 
 
-@pytest.mark.parametrize("art", ["repo", "worktree", "daten", "verweis"])
+@pytest.mark.parametrize("art", ["repo", "worktree", "daten", "verweis", "daten-ist-verweis"])
 def test_ac7_berichtsordner_im_repo_oder_unter_daten(grund, art, tmp_path, monkeypatch, capsys):
     """AC-7: Ausgang 1 mit Meldung, ohne zu messen und ohne eine Datei; auch hinter einem Verweis und im Worktree (dort
     ist .git eine Datei)."""
@@ -495,12 +571,19 @@ def test_ac7_berichtsordner_im_repo_oder_unter_daten(grund, art, tmp_path, monke
     ziel.mkdir()
     if art == "worktree":
         (ziel / ".git").write_text("gitdir: anderswo\n")
-    elif art != "daten":
+    elif art in ("repo", "verweis"):
         (ziel / ".git").mkdir()
     if art == "verweis":
-        (tmp_path / "harmlos").symlink_to(ziel)
+        (ziel / "tief").mkdir()  # .git liegt über dem Ziel und ist durch den Verweis hindurch nicht zu sehen
+        (tmp_path / "harmlos").symlink_to(ziel / "tief")
+    ordner = tmp_path / "harmlos" if art == "verweis" else ziel
+    if art == "daten-ist-verweis":  # der Name verschwindet beim Auflösen, die Sperre gilt trotzdem
+        (tmp_path / "anderswo").mkdir()
+        ordner = tmp_path / "projekt" / "daten"
+        ordner.parent.mkdir()
+        ordner.symlink_to(tmp_path / "anderswo")
     vorher = stand(tmp_path)
-    bericht = (tmp_path / "harmlos" if art == "verweis" else ziel) / "unter" / "berichte"
+    bericht = ordner / "unter" / "berichte"
     assert werkzeug().main(grund.argumente(bericht=bericht)) == 1
     aus = capsys.readouterr()
     assert aus.err.strip() and "Traceback" not in aus.err and not aus.out.strip()
@@ -565,7 +648,7 @@ def test_ac9_eingaben_unveraendert_und_nichts_bleibt_liegen(grund):
     assert list(grund.weg.iterdir()) == []
 
 
-@pytest.mark.parametrize("abbruch", ["fehler", "sigterm"])
+@pytest.mark.parametrize("abbruch", ["fehler", "SIGTERM", "SIGHUP"])
 def test_ac9_abbruch_raeumt_den_wegwerfordner_weg(grund, abbruch, tmp_path, monkeypatch, capsys):
     """AC-9: Bricht das Paket ab (Fehler oder Beenden von außen), bleiben weder Ordner noch Bericht; die Meldung nennt
     nichts aus dem Bestand."""
@@ -577,26 +660,39 @@ def test_ac9_abbruch_raeumt_den_wegwerfordner_weg(grund, abbruch, tmp_path, monk
 
     def bricht_ab(speicher, *_, **__):
         gesehen.append(weg in speicher.pfad.parents and speicher.pfad.is_file())
-        if abbruch == "sigterm":
-            os.kill(os.getpid(), signal.SIGTERM)
+        if abbruch != "fehler":
+            os.kill(os.getpid(), getattr(signal, abbruch))
         raise RuntimeError("Ahorn Papier 119,00")
 
     def ohne_behandlung(*_):
-        pytest.fail("SIGTERM nicht abgefangen: im Betrieb bliebe der Wegwerfordner liegen")
+        pytest.fail(f"{abbruch} nicht abgefangen: im Betrieb bliebe der Wegwerfordner liegen")
 
     monkeypatch.setattr(buchungen.Speicher, "gebuchte", bricht_ab)
-    alt = signal.signal(signal.SIGTERM, ohne_behandlung)
+    alt = {s: signal.signal(s, ohne_behandlung) for s in (signal.SIGTERM, signal.SIGHUP)}
     try:
         ausgang = haupt(grund.argumente(bericht=tmp_path / "berichte"))
     except SystemExit as ende:
         ausgang = ende.code
     finally:
-        signal.signal(signal.SIGTERM, alt)
+        danach = {s: signal.signal(s, vorgabe) for s, vorgabe in alt.items()}
+    assert set(danach.values()) == {ohne_behandlung}  # main stellt die alte Behandlung wieder her
     assert gesehen == [True] and ausgang not in (0, None)
     assert list(weg.iterdir()) == [] and not list(tmp_path.rglob("*.md"))
     assert stand(grund.eingabe) == vorher
     aus = capsys.readouterr()
     assert "Ahorn" not in aus.err + aus.out and "Traceback" not in aus.err
+
+
+def test_unter_nohup_bleibt_sighup_ignoriert(grund, tmp_path, monkeypatch):
+    """Ein mit nohup gestarteter Lauf darf beim Abmelden nicht abbrechen."""
+    gesehen, haupt = [], werkzeug().main
+    monkeypatch.setattr(werkzeug(), "messe", lambda *_: gesehen.append(signal.getsignal(signal.SIGHUP)))
+    alt = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    try:
+        haupt(grund.argumente(bericht=tmp_path / "berichte"))
+    finally:
+        signal.signal(signal.SIGHUP, alt)
+    assert gesehen == [signal.SIG_IGN]
 
 
 # ---- AC-11: Sonderfälle ------------------------------------------------------------------------------------------
@@ -643,6 +739,26 @@ def test_ac11_ohne_verrechnungskonto_ist_der_barbeleg_offen(tmp_path):
     assert e.gruppen[PAKET]["Barbeleg"].urteil == "ohne Abweichung (alle offen)"
 
 
+@pytest.mark.parametrize("zahltag, cent, offen, ursache", [
+    ("14.04.2026", 14000, {}, set()), ("14.04.2026", 14100, {}, {"Betrag"}),
+    ("30.04.2026", 14000, {"quitte-dollar.pdf": "Fremdwährung ohne Euro-Betrag"}, set())])
+@pytest.mark.parametrize("mit_csv", [False, True])
+def test_ac11_fremdwaehrung_mit_zahlung_bekommt_deren_eurobetrag(zahltag, cent, offen, ursache, mit_csv, tmp_path):
+    """AC-11: Wie im Betrieb zählt die Zahlung, die BuHa selbst zuordnet: gebucht sind 140,00, bezahlt 140,00 oder 141,00.
+    Zahlungen mehr als zehn Tage nach dem Beleg ordnet BuHa nicht zu, dann bleibt er offen."""
+    b = Bestand(tmp_path)
+    b.reihe("Quitte Cloud", 70113, 6837, 10710, 13090, 14280)
+    b.rechnung("quitte-dollar.pdf", 70113, "Quitte Cloud", "QUI-1304", "12.04.2026", 15470, 6837, waehrung="USD",
+               zeilen=[(14000, 6837, "401")])
+    b.zahle(70113, "Quitte Cloud", "QUI-1304", zahltag, cent)
+    if mit_csv:
+        b.finom = [b.finom_csv("finom.csv", [f"{zahltag} 08:00:00", "Quitte Cloud GmbH", "Karte", f"-{cent / 100:.2f}"])]
+    e = b.ergebnis
+    assert e.offen[PAKET] == offen and ursachen(e, PAKET, "quitte-dollar.pdf") == ursache
+    urteil = "offen" if offen else "falsch" if ursache else "richtig"
+    assert e.gruppen[PAKET]["Fremdwährung"].faelle == {"quitte-dollar.pdf": urteil}
+
+
 # ---- AC-12: geringe Abdeckung ------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("einzelne, urteil", [(3, "erreicht"), (4, WENIG)])
@@ -658,6 +774,17 @@ def test_ac12_wenig_abdeckung_steht_im_urteil(einzelne, urteil, tmp_path):
         assert s.quote == 1 and s.abdeckung == pytest.approx(3 / (3 + einzelne)) and s.urteil == urteil
 
 
+@pytest.mark.parametrize("schritt, hundertstel", [("Auslesen", 95), ("Zuordnen", 98), (VORSCHLAG, 95), ("Hinweistext", 95),
+                                                  (PAKET, 95)])
+def test_ziel_gilt_genau_ab_seiner_grenze(schritt, hundertstel):
+    """Das Ziel ist „mindestens“: genau getroffen ist erreicht, ein Hundertstel darunter nicht."""
+    werkzeug()
+    e = importlib.import_module("gesamt_daten").Ergebnis(belege=100, unlesbar=[])
+    for richtig, urteil in ((hundertstel, "erreicht"), (hundertstel - 1, "nicht erreicht")):
+        e.schliesse(schritt, Counter(richtig=richtig, falsch=100 - richtig))
+        assert e.schritte[schritt].urteil == urteil, richtig
+
+
 # ---- Auslesen, Wahrheit, Hinweistext, Belege ohne Buchung --------------------------------------------------------
 
 def test_auslesen_je_angabe_gezaehlt_ziel_nur_mit_allen_vier(felder, gleich):
@@ -669,6 +796,21 @@ def test_auslesen_je_angabe_gezaehlt_ziel_nur_mit_allen_vier(felder, gleich):
     assert e.schritte["Auslesen"].quote == pytest.approx(14 / 15)
     assert ursachen(e, "Auslesen", "kiefer-betrag.pdf") == {"brutto falsch"}
     assert gleich.ergebnis.schritte["Auslesen"].urteil == "erreicht"
+
+
+@pytest.mark.parametrize("schluessel, urteil", [(("999", "999"), "nicht belegbar"), (("999", "401"), "erreicht")])
+def test_auslesen_ohne_vergleichbare_angabe_ist_nicht_belegbar(schluessel, urteil, tmp_path):
+    """Den Schlüssel 999 kennt der Vergleich nicht. Hat kein Beleg eine vergleichbare Umsatzsteuer, ist das Ziel nicht
+    belegbar, obwohl alles andere stimmt; der Bericht nennt die Zahl der nicht vergleichbaren Belege."""
+    b = Bestand(tmp_path)
+    for i, bu in enumerate(schluessel, 1):
+        b.rechnung(f"ahorn-{i}.pdf", 70101, "Ahorn Papier", f"AHO-100{i}", f"05.0{i}.2026", 11900 * i, 6815, bu)
+    e, unbekannt = b.ergebnis, schluessel.count("999")
+    assert e.schritte["Auslesen"].urteil == urteil
+    assert e.nicht_vergleichbar == Counter(umsatzsteuer=unbekannt)
+    assert Counter(e.angaben["umsatzsteuer"]) == Counter(richtig=2 - unbekannt)
+    zeile = next(z for z in b.bericht.read_text(encoding="utf-8").splitlines() if z.startswith("- umsatzsteuer"))
+    assert f"nicht vergleichbar {unbekannt}" in zeile
 
 
 def test_wahrheit_aus_mehreren_kontoblattzeilen(tmp_path):
