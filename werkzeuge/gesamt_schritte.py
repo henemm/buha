@@ -45,16 +45,25 @@ def miss_auslesen(e: Ergebnis, gebucht: list[tuple[Beleg, Rechnung]]) -> None:
                 (schlechteste["richtig"] / schlechteste.total(), min(1 - z["leer"] / z.total() for z in mit_ziel)))
 
 
+HOEHER = "Zahlung höher als die genannte Rechnung, keine eindeutige Sammelzahlung"
+OHNE_GENANNTE = "Sammelzahlung enthält die genannte Rechnung nicht"
+
+
 def _zahlungswahrheit(zahlungen: list[dict], bank: list[dict], rechnungen: list[Rechnung], belege: list[Beleg],
-                      gebucht: list[tuple[Beleg, Rechnung]]) -> dict[str, set[str]]:
-    """finom_id → alle Belege, die die Zahlung begleicht; eine erkannte Sammelzahlung geht vor. Ist eine Zahlung in Euro
-    höher als die eine Rechnung, deren Nummer sie nennt, sind weitere bezahlt, die niemand kennt: keine Wahrheit."""
+                      gebucht: list[tuple[Beleg, Rechnung]]) -> tuple[dict[str, set[str]], dict[str, str]]:
+    """(finom_id → alle Belege, die die Zahlung begleicht; finom_id → Grund, warum keine Wahrheit feststeht).
+    Eine erkannte Sammelzahlung geht vor, wenn sie die genannte Rechnung enthält; sonst ist offen, was bezahlt ist. Ist
+    eine Zahlung in Euro höher als die eine Rechnung, deren Nummer sie nennt, sind weitere bezahlt, die niemand kennt."""
     beleg_zu = {id(r): b.dateiname for b, r in gebucht}
     waehrung = {b.dateiname: b.angaben.waehrung or "EUR" for b in belege}
     cent, betrag = {b.dateiname: r.brutto * 100 for b, r in gebucht}, {t["finom_id"]: abs(t["betrag"]) for t in zahlungen}
-    einzeln = {fid: {name} for fid, name in zm.wahrheit(zahlungen, bank, rechnungen, beleg_zu).items()
-               if waehrung[name] != "EUR" or betrag[fid] <= cent[name]}
-    return einzeln | zm.sammel_wahrheit(zahlungen, bank, rechnungen, beleg_zu, waehrung)
+    genannt = zm.wahrheit(zahlungen, bank, rechnungen, beleg_zu)
+    sammel = zm.sammel_wahrheit(zahlungen, bank, rechnungen, beleg_zu, waehrung)
+    offen = {fid: OHNE_GENANNTE for fid, name in genannt.items() if fid in sammel and name not in sammel[fid]}
+    offen |= {fid: HOEHER for fid, name in genannt.items()
+              if fid not in sammel and waehrung[name] == "EUR" and betrag[fid] > cent[name]}
+    einzeln = {fid: {name} for fid, name in genannt.items() if fid not in offen}
+    return (einzeln | {fid: s for fid, s in sammel.items() if fid not in offen}), offen
 
 
 def miss_zuordnen(e: Ergebnis, belege: list[Beleg], gebucht: list, rechnungen: list[Rechnung], blatt: Path,
@@ -69,7 +78,10 @@ def miss_zuordnen(e: Ergebnis, belege: list[Beleg], gebucht: list, rechnungen: l
     e.luecken.update(p["datum"][:7] for p in bank if not any(
         abs(t["betrag"]) == p["cent"] and zm._tage(t["datum"], p["datum"]) <= zm.TAGE for t in alle))
     zahlungen = zm.gebuchter_zeitraum(alle, bank)
-    wahrheit = _zahlungswahrheit(zahlungen, bank, rechnungen, belege, gebucht)
+    wahrheit, ohne = _zahlungswahrheit(zahlungen, bank, rechnungen, belege, gebucht)
+    for t in zahlungen:
+        if t["finom_id"] in ohne:
+            e.offen[ZUORDNEN][f"{t['datum']} {t['betrag'] / 100:.2f} {t['gegenpartei']}"] = ohne[t["finom_id"]]
     _, zugeordnet = zm._drei_schritte(zahlungen, [(b.dateiname, b.angaben) for b in belege])
     zaehler, gezahlt = Counter(), Counter()
     for t in zahlungen:

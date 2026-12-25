@@ -46,15 +46,22 @@ def bankzahlungen(pfad: Path) -> list[dict]:
 
 
 def finom_zeilen(pfade: list[Path]) -> list[dict]:
-    """Zeilen der Finom-CSV als Transaktionen (Completed, EUR); Betrag mit Punkt als Dezimaltrenner und Vorzeichen."""
-    ergebnis = []
+    """Zeilen der Finom-CSV als Transaktionen (Completed, EUR); Betrag mit Punkt als Dezimaltrenner und Vorzeichen.
+    Eine Zeile, die schon ein früherer Export enthält, zählt nicht doppelt; gleiche Zeilen in einer Datei sind mehrere Zahlungen."""
+    ergebnis, gesehen = [], Counter()
     for pfad in pfade:
         with pfad.open(encoding="utf-8-sig", newline="") as f:
+            in_datei = Counter()
             for z in csv.DictReader(f):
                 d, m, j = z["Buchungsdatum"].split()[0].split(".")
-                ergebnis.append({"finom_id": f"F{len(ergebnis) + 1}", "datum": f"{j}-{m}-{d}", "status": "Completed",
-                                 "waehrung": "EUR", "betrag": int(Decimal(z["Betrag"].strip()) * 100),
-                                 "gegenpartei": z["Auftraggeber/Empfänger"], "zweck": z["Verwendungszweck"]})
+                zeile = {"datum": f"{j}-{m}-{d}", "status": "Completed", "waehrung": "EUR",
+                         "betrag": int(Decimal(z["Betrag"].strip()) * 100), "gegenpartei": z["Auftraggeber/Empfänger"],
+                         "zweck": z["Verwendungszweck"]}
+                schluessel = tuple(zeile.values())
+                in_datei[schluessel] += 1
+                if in_datei[schluessel] > gesehen[schluessel]:  # überlappende Exporte: gleiche Zeile einer früheren Datei zählt nicht neu
+                    gesehen[schluessel] += 1
+                    ergebnis.append({"finom_id": f"F{len(ergebnis) + 1}", **zeile})
     return ergebnis
 
 
