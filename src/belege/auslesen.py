@@ -567,11 +567,13 @@ def _wert_ueber(zeilen: list[str], i: int) -> str:
     b = i
     while b + 1 < len(zeilen) and ist(zeilen[b + 1]):
         b += 1
-    k = b - a + 1
-    if k < 2:
-        return ""
-    werte = zeilen[a - k:a] if a >= k else []
-    return werte[i - a] if len(werte) == k and all(re.search(r"\d", z) and not ist(z) for z in werte) else ""
+    darunter = b + 1 < len(zeilen) and bool(re.search(r"\d", zeilen[b + 1]))
+    for ende in range(b, (i if darunter else b) - 1, -1):  # letzte Beschriftungen können ihren Wert darunter haben („PAYMENT“)
+        k = ende - a + 1
+        werte = zeilen[a - k:a] if k >= 2 and a >= k else []
+        if len(werte) == k and all(re.search(r"\d", z) and not ist(z) for z in werte):
+            return werte[i - a]
+    return ""
 
 
 def _nummer(text: str) -> str | None:

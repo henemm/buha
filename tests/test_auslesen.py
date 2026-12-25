@@ -799,6 +799,8 @@ def _nr136(zeilen):
     (["May 5, 2026", "in_1AbCdEf", "7F1A-0002", "INVOICE DATE", "INVOICE NUMBER", "SEQUENTIAL INVOICE NUMBER"], "in_1AbCdEf"),
     (["May 5, 2026", "7F1A-0002", "INVOICE DATE", "INVOICE NUMBER"], "7F1A-0002"),
     (["May 5, 2026", "7F1A-0002", "INVOICE DATE", "SEQUENTIAL INVOICE NUMBER"], "7F1A-0002"),
+    (["Paid", "May 5, 2026", "in_1AbCdEf", "7F1A-0002", "INVOICE DATE", "INVOICE NUMBER", "SEQUENTIAL INVOICE NUMBER", "PAYMENT", "$12.34"],
+     "in_1AbCdEf"),  # letzte Beschriftung hat ihren Wert darunter
 ])
 def test_136_werte_ueber_dem_beschriftungsblock(zeilen, nr):
     assert _nr136(zeilen) == nr
@@ -806,7 +808,7 @@ def test_136_werte_ueber_dem_beschriftungsblock(zeilen, nr):
 
 @pytest.mark.parametrize("zeilen", [
     ["May 5, 2026", "INVOICE DATE", "INVOICE NUMBER"],  # zu wenig Werte
-    ["Kunde", "May 5, 2026", "7F1A-0002", "INVOICE DATE", "INVOICE NUMBER", "SEQUENTIAL INVOICE NUMBER"],  # Werte nicht passend
+    ["Kunde", "May 5, 2026", "INVOICE DATE", "INVOICE NUMBER"],  # Werte nicht passend
     ["May 5, 2026", "Paid", "INVOICE DATE", "INVOICE NUMBER"],  # Wert ist keine Nummer
 ])
 def test_136_unklare_zuordnung_bleibt_leer(zeilen):
