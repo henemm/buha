@@ -166,6 +166,8 @@ kopieren (Dateirechte 600), oder `belege gmail --ohne-browser` mit SSH-Port-Weit
 
 ## 6. Täglicher Lauf
 
+Voraussetzung für gescannte Belege (ADR-0020): `sudo apt install tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng poppler-utils`.
+
 Läuft auf dem Server unter `~/henemm-buchfuhrung` (Benutzer `buha`), täglich um 05:17 UTC
 (06:17 MEZ, 07:17 MESZ). Dort liegen, nie im Repository: `config.toml`, die Gmail-Anmeldung, der
 Schlüssel des Dienst-Accounts (`belege-job.key.json`), alle mit Rechten 600, und der
