@@ -86,7 +86,7 @@ Das Paket fürs Steuerbüro entsteht heute nur aus einer von Hand geschriebenen 
 
 | Art des Postens | Soll (EXTF Konto, S) | Haben (EXTF Gegenkonto) | BU-Schlüssel |
 |---|---|---|---|
-| Eingangsrechnung (Personenkonto 70000 bis 99999) | Aufwandskonto (`Posten.konto`) | Kreditor (`personenkonto`) | Schlüssel des Belegs (401, 402, 511, leer) |
+| Eingangsrechnung (Personenkonto 70000 bis 99999) | Aufwandskonto (`Posten.konto`) | Kreditor (`personenkonto`) | Schlüssel des Belegs (401, 402, 506, 511, leer) |
 | Ausgangsrechnung (Personenkonto 10000 bis 19999) | Debitor (`personenkonto`) | Erlöskonto, hier 4400 (`Posten.konto`) | leer (Automatikkonto) |
 
 Der Belegkreis folgt aus der Kontonummer des Personenkontos (7xxxx Eingang, 1xxxx Ausgang); ein Personenkonto außerhalb dieser Bereiche gehört nicht ins Paket und wird als offen gemeldet. Der Umsatz ist immer positiv (`vorschlag.betrag` in Cent durch 100). Belegfeld 1 ist die bereinigte Rechnungsnummer, der Buchungstext der Name des Personenkontos aus `konto_name` (höchstens 60 Zeichen; fehlt der Name, die Rechnungsnummer). Das Belegdatum ist `vorschlag.datum`, das Beleg-ZIP enthält das Archivdokument, die Zusatzinformation „Beleg-SHA256“ bleibt wie bisher.
