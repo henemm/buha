@@ -367,6 +367,14 @@ def _ausland_ohne_steuer(a: Angaben, zeilen: list[str]) -> bool:
                 or AUSLAND_FORM.search(a.aussteller or "") or AUSLAND_LAND.search("\n".join(zeilen[:12])))
 
 
+def _fremde_steuer(a: Angaben) -> bool:
+    """#64: Sätze gelesen, aber keiner ist 7 oder 19 % (und nicht nur 0 %): die Steuer gehört einem anderen Land und ist
+    keine deutsche Vorsteuer. Eine ausländische USt-IdNr. allein genügt nicht: bei 19 % bucht das Steuerbüro oft
+    trotzdem mit deutscher Vorsteuer (Messung am Bestand)."""
+    saetze = set(a.steuersaetze)
+    return bool(saetze - {Decimal(0)} and not saetze & {Decimal(7), Decimal(19)} and not a.hinweis)
+
+
 def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
     ohne_steuersumme = [STEUERSUMME.sub("", z) for z in zeilen]
     a.brutto, i_brutto = _hinter(ohne_steuersumme, SUMME, letzte=True, letzter_betrag=True, ohne_null=True)
@@ -473,6 +481,8 @@ def _aus_text(text: str, regeln: Regeln) -> Angaben:
     a.rechnungsnummer = _nummer(text)
     a.hinweis = "13b" if HINWEIS_13B.search(text) else "steuerfrei" if HINWEIS_FREI.search(text) else None
     _beteiligte(a, zeilen, regeln)
+    if _fremde_steuer(a):
+        a.hinweis, a.steuersaetze, a.teile = "ausland", [], []
     if _ausland_ohne_steuer(a, zeilen):
         a.hinweis, a.hinweis_vermutet = "13b", True
     vor_summe = zeilen[:i_brutto] if i_brutto is not None else zeilen

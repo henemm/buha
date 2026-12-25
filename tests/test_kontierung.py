@@ -822,3 +822,9 @@ def test_62_vermuteter_13b_schluessel_hoechstens_wahrscheinlich():
     assert stufe(v, regeln)[0] == "sicher"
     v = schlage_vor(a, regeln)
     assert v.schluessel == "511" and stufe(v, regeln)[0] == "wahrscheinlich"
+
+
+def test_64_fremde_steuer_ohne_schluessel_mit_grund():
+    regeln = lerne([b(70004, "Delta Lizenz", 6837, "401", "2026-01-01"), b(70004, "Delta Lizenz", 6837, "401", "2026-02-01")])
+    v = schlage_vor(angaben("Delta Lizenz", hinweis="ausland"), regeln)
+    assert v.schluessel == "" and v.hinweis == "Steuer eines anderen Landes, keine Vorsteuer"

@@ -43,6 +43,7 @@ LIEFERANT_MEHRDEUTIG = "Lieferant mehrdeutig"
 LIEFERANT_NUR_TEXT = "Lieferant nur im Belegtext"
 ANLAGEGUT = "möglicherweise Anlagegut"  # #6
 NICHT_AN_FIRMA = "nicht auf die Firma ausgestellt"  # #65, ADR-0019
+FREMDE_STEUER = "Steuer eines anderen Landes, keine Vorsteuer"  # #64: Schlüssel leer, nur Hinweis
 GWG_HINWEIS = "geringwertiges Wirtschaftsgut?"  # #6: nur Hinweis, ändert Konto und Stufe nicht
 ZU_WENIGE = "zu wenige Buchungen"
 GEGENKONTO_WECHSELT = "Gegenkonto wechselt"
@@ -322,6 +323,8 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     firma (#65): eigener Firmenname; nennt ihn der Beleg nicht, keine Vorsteuer (`_empfaenger`)."""
     v = Vorschlag(schluessel=_schluessel_aus_beleg(angaben), vermutet=bool(angaben.hinweis_vermutet))
     saetze = _saetze(angaben)
+    if angaben.hinweis == "ausland":
+        v.schluessel, v.hinweis = "", FREMDE_STEUER
     if len(saetze) > 1 and angaben.hinweis != "13b":
         v.schluessel, v.saetze, v.teile = MEHRERE, saetze, _teile(angaben)
         if not v.teile:

@@ -617,3 +617,28 @@ def test_63_waehrung_kommt_aus_der_zeile_des_betrags():
         "$30.00",
     ]), "receipt.pdf")
     assert a.brutto == Decimal("30.00") and a.waehrung == "USD"
+
+
+# #64: Steuer eines anderen Landes ist keine deutsche Vorsteuer (alle Belege erfunden)
+def _fremd64(kopf: list[str], steuer: str) -> list[str]:
+    return kopf + ["Rechnung Nr. 2026-64", "Rechnungsdatum 12.03.2026", "Zimmer 2 Nächte 100,00",
+                   f"Netto 100,00", steuer, "Gesamtbetrag 110,00"]
+
+
+@pytest.mark.parametrize("kopf,steuer", [
+    (["Beispiel Hotel GmbH", "6020 Innsbruck"], "MwSt 10 % 10,00"),
+    (["Beispiel Cloud B.V.", "VAT NL123456789B01", "99999 Irgendwo"], "MwSt 21 % 10,00"),
+])
+def test_64_fremde_steuer_kein_satz_und_hinweis_ausland(kopf, steuer):
+    a = lies(text_pdf(_fremd64(kopf, steuer)), "r.pdf")
+    assert a.steuersaetze == [] and a.teile == [] and a.hinweis == "ausland" and not a.hinweis_vermutet
+
+
+@pytest.mark.parametrize("kopf,steuer,saetze", [
+    (["Beispiel Werkstatt GmbH", "99999 Irgendwo", "USt-IdNr. DE123456789"], "MwSt 19 % 10,00", [Decimal(19)]),
+    (["Beispiel Werkstatt GmbH", "99999 Irgendwo"], "MwSt 7 % 10,00", [Decimal(7)]),
+    (["Beispiel Cloud Ltd", "VAT IE1234567AB", "99999 Irgendwo"], "MwSt 19 % 10,00", [Decimal(19)]),
+])
+def test_64_deutsche_steuer_bleibt(kopf, steuer, saetze):
+    a = lies(text_pdf(_fremd64(kopf, steuer)), "r.pdf")
+    assert a.steuersaetze == saetze and a.hinweis is None
