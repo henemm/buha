@@ -648,3 +648,22 @@ def test_64_fremde_steuer_wird_erkannt(kopf, steuer):
 ])
 def test_64_deutsche_steuer_ist_nicht_fremd(kopf, steuer):
     assert not lies(text_pdf(_fremd64(kopf, steuer)), "r.pdf").steuer_fremd
+
+
+def test_66_ueberschrift_und_seitenzahl_sind_nie_aussteller():
+    for kopf in ("Page 1 of 1", "Rechnung", "Rechnungsempfänger", "Seite 1/2", "Invoice", "RECHNUNG"):
+        a = lies(text_pdf([kopf, "Beispielweg 1", "Date 2026-02-02", "Gesamt 10,00 EUR"]), "v.pdf")
+        assert a.aussteller is None, kopf
+
+
+def test_66_rechtsform_co_und_pte_unter_der_seitenzahl():
+    for name in ("Beispiel Design Co.", "Muster Trading Pte. Ltd.", "Beispiel Design Co. Ltd"):
+        a = lies(text_pdf(["Page 1 of 1", name, "Musterweg 1", "12345 Musterstadt", "Date 2026-02-02",
+                           "Gesamt 10,00 EUR"]), "v.pdf")
+        assert a.aussteller == name and a.aussteller_anschrift
+
+
+def test_66_fliesstext_mit_rechtsform_ist_kein_aussteller():
+    a = lies(text_pdf(["Beispiel Verein", "Wir danken der Beispiel Partner GmbH für die freundliche Unterstützung dieses Auftrags",
+                       "Date 2026-02-02", "Gesamt 10,00 EUR"]), "v.pdf")
+    assert a.aussteller == "Beispiel Verein"
