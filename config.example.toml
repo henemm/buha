@@ -54,4 +54,6 @@ wj_beginn = "01-01"          # Beginn des Wirtschaftsjahres, MM-TT
 # bankkonto = 1800           # Sachkonto des Finom-Kontos (SKR04: 1800, SKR03: 1200 – beim StB erfragen)
 # verrechnungskonto = 3640   # Sachkonto Verrechnung Gesellschafter für „Privat (Gesellschafter)“ und privat bezahlte Belege (SKR04: 3640 Verbindlichk. ggb. GmbH-Gesellschaftern); Pflicht, sobald ein Paket so etwas enthält – sonst bricht das Erzeugen ab
 # kontenrahmen = "SKR04"
+# Name der eigenen Firma, so wie er auf den Rechnungen steht. Er prüft auch die Buchungsvorschläge (#65): Über
+# 250 € brutto gibt es ohne diesen Namen (oder die eigene USt-IdNr.) auf dem Beleg keinen Vorsteuerschlüssel.
 mandantenname = "Muster GmbH"
