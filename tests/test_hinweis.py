@@ -97,10 +97,16 @@ def test_ac2_frueherer_hinweis_geht_vor_auch_wenn_ein_kontoname_besser_passt(tex
     assert werte(deute(text, KONTEN_CLOUD, [("Cloud", HOSTING)])) == (HOSTING, None, "frueher", False)
 
 
-def test_ac2_bei_zwei_frueheren_gleichen_hinweisen_das_juengere():
+def test_ac2_gleicher_hinweis_mit_verschiedenen_konten_wird_nicht_geraten():
+    """#85: früher einmal auf das eine, einmal auf das andere Konto gebucht: keine Deutung, sondern Auswahl."""
     fruehere = [("Cloud", HOSTING), ("cloud", ANDERES)]
-    assert werte(deute("Cloud", KONTEN_CLOUD, fruehere)) == (ANDERES, None, "frueher", False)
-    assert deute("Cloud", KONTEN_CLOUD, list(reversed(fruehere))).konto == HOSTING
+    assert werte(deute("Cloud", KONTEN_CLOUD, fruehere)) == (None, None, None, True)
+    assert werte(deute("Cloud", KONTEN_CLOUD, list(reversed(fruehere)))) == (None, None, None, True)
+
+
+def test_ac2_gleicher_hinweis_mehrfach_auf_demselben_konto_gilt():
+    fruehere = [("Cloud", HOSTING), ("cloud", HOSTING)]
+    assert werte(deute("Cloud", KONTEN_CLOUD, fruehere)) == (HOSTING, None, "frueher", False)
 
 
 def test_ac2_frueherer_hinweis_mit_anderen_woertern_gilt_nicht():

@@ -49,12 +49,15 @@ def _schluessel(liste: list[str | None]) -> str | None:
 def deute(text: str, konten: dict[int, str], fruehere: list[tuple[str, int]],
           schluessel_je_konto: dict[int, list[str | None]]) -> Deutung:
     """konten: {Gegenkonto: Bezeichnung}; fruehere: [(Hinweis, Gegenkonto)] und schluessel_je_konto: {Gegenkonto:
-    [Schlüssel]}, beide älteste zuerst. Zuerst der jüngste frühere Hinweis mit denselben Wörtern, sonst das Konto, dessen
+    [Schlüssel]}, beide älteste zuerst. Zuerst das Konto früherer Hinweise mit denselben Wörtern (waren es verschiedene Konten: mehrdeutig), sonst das Konto, dessen
     Bezeichnung allein die meisten Wörter trifft; bei Gleichstand keine Deutung (mehrdeutig). Nie raten."""
     eigene = woerter(text)
     if not eigene:
         return Deutung()
-    konto = next((g for h, g in reversed(fruehere) if woerter(h) == eigene), None)
+    fruehere_konten = {g for h, g in fruehere if woerter(h) == eigene}
+    if len(fruehere_konten) > 1:  # #85: derselbe Hinweis führte schon zu verschiedenen Konten, also nicht raten
+        return Deutung(mehrdeutig=True)
+    konto = next(iter(fruehere_konten), None)
     quelle = FRUEHER
     if konto is None:
         punkte = {k: sum(any(_passt(w, b) for b in woerter(name)) for w in eigene) for k, name in konten.items()}
