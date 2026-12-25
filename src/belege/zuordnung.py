@@ -89,6 +89,8 @@ def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None, frue
             return "frueh" if tage < -VOR else "name"
     if tage < -VOR:
         return None  # #75: das frühe Fenster gilt nur mit Namenstreffer
+    if kurs is not None:
+        return None  # #137: ohne exakten Betrag tragen Zeit und Kursband allein nicht (Zahlungsdienst-Regel nur in EUR)
     gegen = (t.get("gegenpartei") or "").lower()
     return "zahlungsdienst" if any(d in gegen for d in ZAHLUNGSDIENSTE) else None  # #73: Händlername fehlt bei der Bank
 
