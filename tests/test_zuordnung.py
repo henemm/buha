@@ -824,3 +824,22 @@ def test_72_speicher_liefert_nur_nummer_und_nachgereicht(tmp_path):
     sp = zuordnung.Speicher(tmp_path / "z.sqlite")
     sp.speichere({}, [("T1", "B1", 100, "nummer"), ("T2", "B2", 100, "name"), ("T3", "B3", 100, "nachgereicht")], "2026-04-01")
     assert sorted(sp.bestaetigte()) == [("T1", "B1"), ("T3", "B3")]
+
+
+def test_73_zahlungsdienst_genuegt_betrag_und_zeit_bei_einem_kandidaten():
+    """Bank nennt nur den Zahlungsdienst, der Beleg stammt vom Händler: Betrag und Zeitnähe genügen bei genau einem Kandidaten."""
+    z = t("T1", gegen="PayPal *BEISPIELOPTIK", zweck="Kauf")
+    assert ordne_zu([z], [b("B1", aussteller="Beispiel Optik GmbH")], set()) == [("T1", "B1", 11900, "zahlungsdienst")]
+
+
+def test_73_zahlungsdienst_mehrdeutig_bleibt_offen():
+    z = t("T1", gegen="Klarna Bank", zweck="")
+    zwei_belege = [b("B1", aussteller="Optik A GmbH"), b("B2", aussteller="Optik B GmbH", datum="2026-04-05")]
+    assert ordne_zu([z], zwei_belege, set()) == []
+    zwei_zahlungen = [z, t("T2", gegen="PayPal *X", datum="2026-04-11T09:00:00+00:00")]
+    assert ordne_zu(zwei_zahlungen, [b("B1", aussteller="Optik A GmbH")], set()) == []
+
+
+def test_73_zahlungsdienst_nur_im_zeitfenster_und_nur_fuer_zahlungsdienste():
+    assert ordne_zu([t("T1", gegen="PayPal *X")], [b("B1", aussteller="Optik A GmbH", datum="2026-01-01")], set()) == []
+    assert ordne_zu([t("T1", gegen="Beispiel Bank Nord")], [b("B1", aussteller="Optik A GmbH")], set()) == []
