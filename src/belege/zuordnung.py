@@ -82,8 +82,10 @@ def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None) -> s
         return None
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     gelernt = (gelernt or {}).get(normiert(t.get("gegenpartei") or ""), ())  # #72: Aussteller zum Banknamen aus bestätigten Paaren
-    if a.aussteller and (any(w in a.aussteller.lower() for w in woerter) or a.aussteller.lower() in gelernt):
-        return "name"
+    # #74: bei Eingängen steht der Kunde als Empfänger auf der eigenen Ausgangsrechnung
+    for partei in (a.aussteller, a.empfaenger if t["betrag"] > 0 else None):
+        if partei and (any(w in partei.lower() for w in woerter) or partei.lower() in gelernt):
+            return "name"
     gegen = (t.get("gegenpartei") or "").lower()
     return "zahlungsdienst" if any(d in gegen for d in ZAHLUNGSDIENSTE) else None  # #73: Händlername fehlt bei der Bank
 
