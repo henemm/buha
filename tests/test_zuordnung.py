@@ -16,8 +16,9 @@ def t(fid: str, betrag: int = -11900, datum: str = "2026-04-10T09:00:00+00:00", 
 
 
 def b(sha: str, brutto: str | None = "119.00", datum: str | None = "2026-04-03", aussteller: str = "Beispiel Software GmbH",
-      art: str = "rechnung", waehrung: str = "EUR", nummer: str | None = None, leistungsdatum: str | None = None):
-    return sha, Angaben(quelle="xml", art=art, brutto=None if brutto is None else Decimal(brutto), datum=datum,
+      art: str = "rechnung", waehrung: str = "EUR", nummer: str | None = None, leistungsdatum: str | None = None,
+      empfaenger: str | None = None):
+    return sha, Angaben(quelle="xml", art=art, empfaenger=empfaenger, brutto=None if brutto is None else Decimal(brutto), datum=datum,
                         leistungsdatum=leistungsdatum, aussteller=aussteller, waehrung=waehrung, rechnungsnummer=nummer)
 
 
@@ -67,6 +68,14 @@ def test_ac5_richtung():
     belege = [b("G1", art="gutschrift"), b("G2", brutto="50.00", art="gutschrift", aussteller="Andere Firma")]
     assert ordne_zu([rein, raus], belege, set()) == [("T1", "G1", 11900, "name")]
     assert ordne_zu([t("T3", betrag=11900)], [b("R1")], set()) == [("T3", "R1", 11900, "name")]  # Ausgangsrechnung
+
+
+def test_74_eingang_vom_kunden_findet_die_eigene_ausgangsrechnung_ueber_den_empfaenger():
+    eingang = t("T1", betrag=50000, gegen="Musterkunde GmbH")
+    rechnung = b("R1", brutto="500.00", aussteller="Eigene Firma GmbH", empfaenger="Musterkunde GmbH")
+    assert ordne_zu([eingang], [rechnung], set()) == [("T1", "R1", 50000, "name")]
+    ausgang = t("T2", betrag=-50000, gegen="Musterkunde GmbH")  # Zahlung raus: Empfänger zählt nicht
+    assert ordne_zu([ausgang], [rechnung], set()) == []
 
 
 def test_ac6_vergebene_zaehlen_nicht_und_reihenfolge_egal():
