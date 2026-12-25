@@ -22,6 +22,7 @@ from .erkennung import normiert
 from .kontierung import namenswoerter
 
 PROGRAMM = f"belege {__version__}"
+VOR_WEIT = 60  # #75: Rechnung erst nach der Zahlung ausgestellt; nur mit Namenstreffer und genau einem Kandidaten
 VOR, NACH = 7, 60  # Zahltag frühestens 7 Tage vor, spätestens 60 Tage nach dem Belegdatum
 NACH_FREMD = 10  # #145: Fremdwährung wird am Belegtag per Karte gezahlt; 60 Tage machten Monatsabos mehrdeutig
 KURS = {"USD": (Decimal("0.80"), Decimal("1.05"))}  # #145: Kursband in Euro je Einheit
@@ -64,7 +65,7 @@ def lies_offene_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
     return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z} for f, d, b, g, z in zeilen]
 
 
-def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None) -> str | None:
+def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None, frueh: bool = False) -> str | None:
     """'nummer', 'name' oder None, wenn der Beleg kein Kandidat der Zahlung ist. EUR: Betrag exakt;
     Währung in KURS (#145): Euro-Betrag der Zahlung im Kursband, Zahltag höchstens NACH_FREMD Tage nach dem Beleg."""
     kurs = KURS.get(a.waehrung)
@@ -78,14 +79,16 @@ def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None) -> s
     nummer = normiert(a.rechnungsnummer or "")
     if _nennt_nummer(t, nummer):
         return "nummer"  # #70: genannte Rechnungsnummer gilt auch außerhalb des Zeitfensters
-    if not -VOR <= tage <= (NACH if kurs is None else NACH_FREMD):
+    if not -(VOR_WEIT if frueh and kurs is None else VOR) <= tage <= (NACH if kurs is None else NACH_FREMD):
         return None
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
     gelernt = (gelernt or {}).get(normiert(t.get("gegenpartei") or ""), ())  # #72: Aussteller zum Banknamen aus bestätigten Paaren
     # #74: bei Eingängen steht der Kunde als Empfänger auf der eigenen Ausgangsrechnung
     for partei in (a.aussteller, a.empfaenger if t["betrag"] > 0 else None):
         if partei and (any(w in partei.lower() for w in woerter) or partei.lower() in gelernt):
-            return "name"
+            return "frueh" if tage < -VOR else "name"
+    if tage < -VOR:
+        return None  # #75: das frühe Fenster gilt nur mit Namenstreffer
     gegen = (t.get("gegenpartei") or "").lower()
     return "zahlungsdienst" if any(d in gegen for d in ZAHLUNGSDIENSTE) else None  # #73: Händlername fehlt bei der Bank
 
@@ -117,6 +120,11 @@ def _paare(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergebe
             and (a.datum or a.leistungsdatum)]
     kandidaten = [(t, s, r, _tag(t["datum"]), _tag(a.datum or a.leistungsdatum))
                   for t in offen for s, a in frei if (r := _regel(t, a, gelernt))]
+    belegt_z, belegt_b = {k[0]["finom_id"] for k in kandidaten}, {k[1] for k in kandidaten}
+    # #75: frühes Fenster nur für Zahlungen und Belege ohne gewohnten Kandidaten, und nur bei genau einem Kandidaten
+    frueh = [(t, s, "frueh", _tag(t["datum"]), _tag(a.datum or a.leistungsdatum)) for t in offen
+             if t["finom_id"] not in belegt_z for s, a in frei if s not in belegt_b and _regel(t, a, gelernt, True) == "frueh"]
+    kandidaten += [k for k in frueh if sum(x[0] is k[0] for x in frueh) == 1 and sum(x[1] == k[1] for x in frueh) == 1]
     je_zahlung: dict[str, list] = {}
     je_beleg: dict[str, list] = {}
     for k in kandidaten:

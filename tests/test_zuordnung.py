@@ -50,7 +50,8 @@ def test_ac3_name_im_verwendungszweck_und_nummer_zu_kurz():
 
 
 def test_ac4_grenzen_und_ausschluesse():
-    assert ordne_zu([t("T1")], [b("B1", datum="2026-04-18")], set()) == []  # 8 Tage davor
+    assert ordne_zu([t("T1")], [b("B1", datum="2026-04-18")], set()) == [("T1", "B1", 11900, "frueh")]  # 8 Tage davor (#75)
+    assert ordne_zu([t("T1")], [b("B1", datum="2026-06-10")], set()) == []  # 61 Tage davor
     assert ordne_zu([t("T1")], [b("B1", datum="2026-04-17")], set()) == [("T1", "B1", 11900, "name")]  # 7 Tage davor
     assert ordne_zu([t("T1")], [b("B1", datum="2026-02-08")], set()) == []  # 61 Tage danach
     assert ordne_zu([t("T1")], [b("B1", datum="2026-02-09")], set()) == [("T1", "B1", 11900, "name")]  # 60 Tage danach
@@ -852,3 +853,26 @@ def test_73_zahlungsdienst_mehrdeutig_bleibt_offen():
 def test_73_zahlungsdienst_nur_im_zeitfenster_und_nur_fuer_zahlungsdienste():
     assert ordne_zu([t("T1", gegen="PayPal *X")], [b("B1", aussteller="Optik A GmbH", datum="2026-01-01")], set()) == []
     assert ordne_zu([t("T1", gegen="Beispiel Bank Nord")], [b("B1", aussteller="Optik A GmbH")], set()) == []
+
+
+def test_75_spaet_ausgestellte_rechnung_findet_fruehere_zahlung_bei_einem_kandidaten():
+    """Kartenzahlung am 02.05., Rechnung vom 10.06. (39 Tage später), gleicher Name und Betrag: genau ein Kandidat genügt."""
+    z = t("T1", datum="2026-05-02T09:00:00+00:00")
+    assert ordne_zu([z], [b("B1", datum="2026-06-10")], set()) == [("T1", "B1", 11900, "frueh")]
+
+
+def test_75_fruehe_zahlung_mehrdeutig_oder_ausserhalb_bleibt_offen():
+    z = t("T1", datum="2026-05-02T09:00:00+00:00")
+    zwei_belege = [b("B1", datum="2026-06-10"), b("B2", datum="2026-06-20")]
+    assert ordne_zu([z], zwei_belege, set()) == []
+    zwei_zahlungen = [z, t("T2", datum="2026-05-05T09:00:00+00:00")]
+    assert ordne_zu(zwei_zahlungen, [b("B1", datum="2026-06-10")], set()) == []
+    assert ordne_zu([z], [b("B1", datum="2026-08-10")], set()) == []  # über 60 Tage
+    assert ordne_zu([t("T1", datum="2026-05-02T09:00:00+00:00", gegen="Anderer Name")], [b("B1", datum="2026-06-10")], set()) == []
+
+
+def test_75_fruehes_fenster_stoert_gewohnte_zuordnung_nicht():
+    """Ein Beleg im gewohnten Fenster behält seine Zahlung, der späte Kandidat macht sie nicht mehrdeutig."""
+    z = t("T1", datum="2026-05-02T09:00:00+00:00")
+    belege = [b("B1", datum="2026-04-30"), b("B2", datum="2026-06-10")]
+    assert ordne_zu([z], belege, set()) == [("T1", "B1", 11900, "name")]
