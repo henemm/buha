@@ -345,6 +345,19 @@ def _gebucht(sha, personenkonto, gegenkonto, schluessel, betrag, datum, nummer, 
             "betrag": betrag, "datum": datum, "rechnungsnummer": nummer, "dateiname": "beleg.pdf", "name": name}
 
 
+def test_67_beleg_ohne_nummer_bekommt_ersatznummer_aus_dem_datum(tmp_path):
+    """#67: Ohne gelesene Rechnungsnummer steht im Belegfeld 1 das Belegdatum als TTMMJJJJ, wie das Steuerbüro es
+    einträgt; die Textliste nennt es als Ersatz. Eine gelesene Nummer bleibt unberührt (erfundene Daten)."""
+    archiv, (s1, s2) = _archiv_mit(tmp_path, PDF_EINGANG, PDF_AUSGANG)
+    ohne = _gebucht(s1, 70001, 6805, "401", 11900, "2026-02-05", None, "Beispielfirma GmbH")
+    mit = _gebucht(s2, 10011, 4400, "", 10700, "2026-12-01", "AR-2026-031", "Musterkunde AG")
+    posten = paket.posten_aus_buchungen([ohne, mit], archiv)
+    p_ohne, p_mit = sorted(posten, key=lambda p: p.personenkonto, reverse=True)
+    assert (p_ohne.belegnummer, p_ohne.text) == ("05022026", "Beispielfirma GmbH")
+    assert "Ersatz" in p_ohne.notiz and p_mit.notiz == "" and p_mit.belegnummer == "AR-2026-031"
+    assert paket.ersatznummer(date(2026, 12, 1)) == "01122026"
+
+
 def test_posten_aus_buchungen_belegkreis_aus_personenkonto(tmp_path):
     """Belegkreis folgt aus der Kontonummer: 7xxxx Eingang, 1xxxx Ausgang; Beleg aus dem Archiv, Betrag aus Cent."""
     archiv, (s1, s2) = _archiv_mit(tmp_path, PDF_EINGANG, PDF_AUSGANG)
