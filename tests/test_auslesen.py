@@ -207,6 +207,28 @@ def test_datumsformate(zeile, iso):
     assert a.datum == iso and a.brutto == Decimal("1234.56")
 
 
+def _schraeg(*zeilen):
+    return lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", *zeilen, "Summe brutto 10,00 EUR"]), "b.pdf")
+
+
+@pytest.mark.parametrize("zeile,iso", [
+    ("Date 17/11/2025", "2025-11-17"),      # Tag zuerst, eindeutig
+    ("Rechnungsdatum: 5/12/2025", None),    # zweideutig, kein weiterer Anhalt
+    ("Date 03/04/2026", None),
+    ("Date 11/17/2025", "2025-11-17"),      # Monat zuerst, eindeutig
+])
+def test_59_datum_schraeg(zeile, iso):
+    assert _schraeg(zeile).datum == iso
+
+
+def test_59_zweideutig_mit_weiterem_anhalt():
+    a = _schraeg("Date 03/04/2026", "Due 25/04/2026")
+    assert a.datum == "2026-04-03"
+    a = _schraeg("Date 03/04/2026", "Due 04/25/2026")
+    assert a.datum == "2026-03-04"
+    assert _schraeg("Date 03/04/2026", "Due 25/04/2026", "x 04/25/2026").datum is None
+
+
 def test_englische_tausender_und_steuerfrei():
     a = lies(text_pdf(["Beispiel Verein", "Kleinunternehmer nach § 19 UStG", "Date 2026-02-02",
                        "Mitgliedsbeitrag 2026 1,234.50 EUR", "Gesamt 1,234.50 EUR"]), "v.pdf")
@@ -289,6 +311,23 @@ def test_69_ac5_kein_treffer_auf_woerter():
 def test_69_ac8_steuersatz_in_tabellenzeile():
     a = _text69(["Beschreibung Menge Steuern (%) Gesamt", "Beratung 1 19 % 119,00", "Summe 119,00"])
     assert a.steuersaetze == [Decimal("19")]
+
+
+def test_61_satz_ohne_prozentzeichen_in_der_tabelle():
+    a = _text69(["Beschreibung Menge Steuern (%) Betrag", "Beratung 1 19 119,00", "Summe 119,00"])
+    assert a.steuersaetze == [Decimal("19")]
+    a = _text69(["Menge Steuern (%) Betrag", "19 7 107,00", "Summe 107,00"])
+    assert a.steuersaetze == [Decimal("7")]  # die Menge 19 zählt nicht
+    a = _text69(["Menge Steuern (%) Betrag", "1 16 116,00", "Summe 116,00"])
+    assert a.steuersaetze == []  # unbekannter Satz ohne Gegenrechnung
+
+
+def test_61_satz_in_tabelle_mit_einheiten_nur_mit_gegenrechnung():
+    kopf = "Beschreibung Preis/Einheit (EUR) Anzahl Steuern (%) Gesamt (EUR)"
+    a = _text69([kopf, "Strom 0,10 / kWh 1000 kWh 19 100,00", "Netto 100,00", "Steuerbetrag 19,00", "Summe 119,00"])
+    assert a.steuersaetze == [Decimal("19")]
+    a = _text69([kopf, "Strom 0,10 / kWh 1000 kWh 17 100,00", "Netto 100,00", "Steuerbetrag 19,00", "Summe 119,00"])
+    assert a.steuersaetze == []  # die 17 lässt sich an keinen Beträgen belegen
 
 
 def test_69_ac8_rabatt_zeile_zaehlt_nicht():
@@ -583,3 +622,101 @@ def test_62_ausland_ohne_steuer_ohne_hinweis_wird_vermutet(kopf):
 def test_62_inland_oder_mit_steuer_wird_nicht_vermutet(kopf, summe):
     a = lies(text_pdf(_ohne_hinweis62(kopf, summe)), "r.pdf")
     assert not a.hinweis_vermutet and a.hinweis is None
+
+
+def test_63_waehrung_kommt_aus_der_zeile_des_betrags():
+    """#63: Beschriftung und Betrag in zwei Zeilen: das „$“ der Folgezeile entscheidet, nicht die Zeile des Wortes."""
+    a = lies(text_pdf([
+        "Example Software Inc.",
+        "Receipt number 2026-1234",
+        "Date of issue December 1, 2026",
+        "Total",
+        "$30.00",
+    ]), "receipt.pdf")
+    assert a.brutto == Decimal("30.00") and a.waehrung == "USD"
+
+# #64: Steuer eines anderen Landes (Satz außer 19/7/0 oder ausländische USt-IdNr. mit Steuer) wird gekennzeichnet
+def _fremd64(kopf: list[str], steuer: str) -> list[str]:
+    return kopf + ["Rechnung 2026-64", "Datum 01.12.2026", "Zimmer, 2 Nächte 200,00", steuer, "Gesamt 220,00"]
+
+
+@pytest.mark.parametrize("kopf,steuer", [
+    (["Beispiel Hotel GmbH", "Musterweg 1, Wien"], "MwSt 10 % 20,00"),
+    (["Beispiel Hotel", "Rue Exemple 1, Paris", "USt-IdNr. FR12345678901"], "TVA 10 % 20,00"),
+    (["Beispiel Hotel", "Via Esempio 1, Roma", "USt-IdNr. IT12345678901"], "IVA 22 % 20,00"),
+])
+def test_64_fremde_steuer_wird_erkannt(kopf, steuer):
+    assert lies(text_pdf(_fremd64(kopf, steuer)), "r.pdf").steuer_fremd is True
+
+
+@pytest.mark.parametrize("kopf,steuer", [
+    (["Beispiel Software GmbH", "Musterstraße 1, 10115 Berlin", "USt-IdNr. DE123456789"], "MwSt 19 % 20,00"),
+    (["Beispiel Software GmbH", "Musterstraße 1, 10115 Berlin", "USt-IdNr. DE123456789"], "MwSt 7 % 20,00"),
+    (["Beispiel Software GmbH", "Musterstraße 1, 10115 Berlin"], "MwSt 0 % 0,00"),
+])
+def test_64_deutsche_steuer_ist_nicht_fremd(kopf, steuer):
+    assert not lies(text_pdf(_fremd64(kopf, steuer)), "r.pdf").steuer_fremd
+
+
+def test_66_ueberschrift_und_seitenzahl_sind_nie_aussteller():
+    for kopf in ("Page 1 of 1", "Rechnung", "Rechnungsempfänger", "Seite 1/2", "Invoice", "RECHNUNG"):
+        a = lies(text_pdf([kopf, "Beispielweg 1", "Date 2026-02-02", "Gesamt 10,00 EUR"]), "v.pdf")
+        assert a.aussteller is None, kopf
+
+
+def test_66_rechtsform_co_und_pte_unter_der_seitenzahl():
+    for name in ("Beispiel Design Co.", "Muster Trading Pte. Ltd.", "Beispiel Design Co. Ltd"):
+        a = lies(text_pdf(["Page 1 of 1", name, "Musterweg 1", "12345 Musterstadt", "Date 2026-02-02",
+                           "Gesamt 10,00 EUR"]), "v.pdf")
+        assert a.aussteller == name and a.aussteller_anschrift
+
+
+def test_66_fliesstext_mit_rechtsform_ist_kein_aussteller():
+    a = lies(text_pdf(["Beispiel Verein", "Wir danken der Beispiel Partner GmbH für die freundliche Unterstützung dieses Auftrags",
+                       "Date 2026-02-02", "Gesamt 10,00 EUR"]), "v.pdf")
+    assert a.aussteller == "Beispiel Verein"
+
+
+# --- #57: französische Belege, Betrag, Datum und Nummer (Texte erfunden) ---
+def _fr(zeilen):
+    return lies(text_pdf(["Exemple Parking SAS", "99999 Irgendville"] + zeilen), "b.pdf", EIGENE)
+
+
+def test_57_beispiel_aus_dem_issue_eine_zeile():
+    a = _fr(["Facture", "Numéro de facture F-1001 · Date d’émission 03.02.2026 · Montant TTC 12,00 €"])
+    assert (a.brutto, a.datum, a.rechnungsnummer) == (Decimal("12.00"), "2026-02-03", "F-1001")
+
+
+def test_57_recu_mit_montant_a_payer_ttc():
+    a = _fr(["Reçu", "Numéro de reçu : R-1001", "Date d’émission du reçu : 03.02.2026",
+             "Produits et services Montant HT TVA Montant TTC", "Stationnement 10,00 € 20% 12,00 €",
+             "Montant HT : 10,00 €", "Montant TVA : 2,00 €", "Montant à payer TTC : 12,00 €"])
+    assert (a.brutto, a.datum, a.rechnungsnummer) == (Decimal("12.00"), "2026-02-03", "R-1001")
+
+
+@pytest.mark.parametrize("zeile", ["Net à payer 12,00 €", "Total TTC 12,00 €", "Montant total payé TTC : 12,00 €"])
+def test_57_weitere_summenwoerter(zeile):
+    assert _fr(["Facture", "Total HT 10,00 €", zeile]).brutto == Decimal("12.00")
+
+
+def test_57_beschriftungsblock_werte_darunter_in_gleicher_reihenfolge():
+    a = _fr(["Facture", "Numéro de facture :", "Date d’émission de la facture :", "Échéance de paiement :",
+             "FA-2026-0042", "03.02.2026", "05.03.2026", "Montant à payer TTC : 12,00 €"])
+    assert a.rechnungsnummer == "FA-2026-0042"
+
+
+def test_57_faelligkeit_vor_ausstellung_ausstellung_gilt():
+    a = _fr(["Facture", "Date d’échéance 10.03.2026", "Date d’émission 03.02.2026", "Total TTC 12,00 €"])
+    assert a.datum == "2026-02-03"
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["Facture", "Numéro de facture :", "Date d’émission de la facture :", "FA-2026-0042"],  # zu wenig Werte
+    ["Facture", "Numéro de carte : 4970XXXXXX1234", "Numéro d’autorisation : 123456"],
+])
+def test_57_nummer_bleibt_leer_wenn_unklar(zeilen):
+    assert _fr(zeilen).rechnungsnummer is None
+
+
+def test_57_total_ht_allein_ist_kein_rechnungsbetrag():
+    assert _fr(["Facture", "Total HT 10,00 €"]).brutto is None
