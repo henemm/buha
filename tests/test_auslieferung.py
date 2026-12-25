@@ -728,3 +728,31 @@ def test_umgebung_liegt_nicht_im_repo():
     if not (repo / ".git").exists():
         pytest.skip("kein git-Klon")
     assert _git(repo, "ls-files", ".venv") == ""
+
+
+# --- Ordner schon vorgezogen: maßgeblich ist der ausgelieferte Stand ------------------------
+
+
+def test_vorgezogener_ordner_wird_trotzdem_ausgeliefert(u):
+    """GIVEN der Klon steht schon auf dem neuen Commit, ausgeliefert ist noch der alte
+    WHEN das Skript läuft
+    THEN werden beide Dienste neu gestartet und ausgeliefert nennt den neuen Commit."""
+    neu = u.neuer_stand()
+    _git(u.klon, "pull", "-q", "--ff-only")
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.neustarts() and u.neustarts()[-1].endswith("@" + neu)
+    assert _inhalt(u.ausgeliefert) == neu and u.meldungen() == []
+
+
+def test_vorgezogener_ordner_bei_laufenden_tests_wartet(u):
+    """GIVEN der Klon ist vorgezogen, die Tests des neuesten Commits laufen noch, der Vorgänger ist grün
+    WHEN das Skript läuft
+    THEN wird nichts eingespielt, zurückgenommen oder als gescheitert vermerkt."""
+    u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.neustarts() == [] and u.meldungen() == [] and _inhalt(u.gescheitert) == ""
+    assert u.kopf() == neu and _inhalt(u.ausgeliefert) == u.alt

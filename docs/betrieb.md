@@ -82,6 +82,8 @@ es ihn per fast-forward ein, installiert (`pip install -e '.[google,web]'`), pr�
 `buha-abnahme` neu und wartet je Dienst bis zu 30 s auf `/api/gesundheit` (8437, 8438). Protokoll:
 `~/backups/buha-auslieferung.log`.
 
+- **Maßstab** ist der zuletzt ausgelieferte Stand (`daten/auslieferung/ausgeliefert`): Ist der Ordner schon
+  vorgezogen, werden die Dienste trotzdem neu gestartet.
 - **Nichts eingespielt** wird zwischen 05:00 und 07:00 UTC (täglicher Lauf), solange `daten/lauf.lock` belegt ist,
   solange die Tests laufen oder fehlen (läuft der neueste Stand noch und ist ein neuerer Vorgänger als der ausgelieferte
   schon grün, spielt das Skript stattdessen den neuesten grünen Vorgänger ein; geprüft werden höchstens die letzten 10
