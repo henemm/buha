@@ -224,7 +224,8 @@ def miss_paket(e: Ergebnis, faelle: list[Fall], gezahlt: dict[str, int], dateien
             soll = [(z.betrag, "S" if z.soll else "H", r.konto, z.buchung.gegenkonto, z.buchung.schluessel, r.datum,
                      r.nummer) for z in r.zeilen]
             # Sammelkonto im Soll (#82): BuHas Personenkonto gilt, verglichen wird der Rest
-            sammel = ist and ist[0][2] is not None and ist[0][2] != r.konto and ist_sammelkonto(r.zeilen[0].buchung.name)
+            sammel = (ist and ist[0][2] is not None and ist[0][2] != r.konto
+                      and (ist[0][2] in KREDITOREN or ist[0][2] in DEBITOREN) and ist_sammelkonto(r.zeilen[0].buchung.name))
             verglichen = [(*z[:2], ist[0][2], *z[3:]) for z in soll] if sammel else soll
             ursachen = _paketursachen(ist, verglichen, sha in privat)
             urteil = "falsch" if ursachen else "uneinheitlich" if sammel else "richtig"

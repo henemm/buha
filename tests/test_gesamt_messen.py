@@ -1019,6 +1019,18 @@ def test_82_ac3_anderes_personenkonto_ohne_divers_bleibt_abweichung(name, tmp_pa
         assert e.uneinheitlich[schritt] == {}
 
 
+def test_82_barbeleg_auf_sammelkonto_bleibt_privat(tmp_path):
+    """Bar bezahlt: BuHa bucht im Paket auf das Verrechnungskonto, kein Personenkonto; das ist kein Sammelkonto-Fall."""
+    b = Bestand(tmp_path)
+    b.reihe("Ahorn Papier", 70101, 6815, 11900, 23800, 35700)
+    b.lege("ahorn-bar.pdf", beleg("Ahorn Papier", "AHO-1104", "05.04.2026", 4760, zusatz=("Zahlungsart: Bar",)))
+    b.buche(*SAMMEL, "AHO-1104", "05.04.2026", 4760, 6815)
+    e = b.ergebnis
+    assert "ahorn-bar.pdf" not in e.offen[PAKET]
+    assert "ahorn-bar.pdf" not in e.uneinheitlich[PAKET]
+    assert ursachen(e, PAKET, "ahorn-bar.pdf") == {PRIVAT}
+
+
 @pytest.mark.parametrize("schritt", [VORSCHLAG, PAKET])
 def test_82_ac4_bericht_nennt_uneinheitliche_faelle_quote_ohne_sie(sammel, schritt):
     """AC-4: eigener Abschnitt mit Datei und Werten; die Quote zählt nur richtig und falsch, die Abdeckung alle."""
