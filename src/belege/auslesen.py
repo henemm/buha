@@ -241,6 +241,29 @@ def _aus_spalte(zeilen: list[str], kopf: re.Pattern):
     return None, None
 
 
+# #56: Zeile ohne Wort, nur Beträge und Zahlen (z. B. „59,28 32,60 €“ unter den Spalten kWh und €)
+OHNE_WORT = re.compile(r"[^A-Za-zÄÖÜäöüß]*(?:EUR[^A-Za-zÄÖÜäöüß]*)?")
+
+
+def _summe_ohne_wort(zeilen: list[str]):
+    """#56: Unter einer Tabelle steht eine Zeile ohne Wort; ihr letzter Betrag ist das Brutto, wenn er die Summe der
+    letzten Beträge von mindestens zwei Zeilen direkt darüber ist. Rundet jede Zeile einzeln, darf die Summe um weniger
+    als einen halben Cent je Zeile abweichen; sonst lieber leer als falsch. (Betrag, Zeilennummer) oder (None, None)."""
+    for i in range(len(zeilen) - 1, 1, -1):
+        werte = ZAHL.findall(zeilen[i])
+        if not werte or not OHNE_WORT.fullmatch(zeilen[i]):
+            continue
+        ziel, summe, k = _betrag(werte[-1]), Decimal(0), 0
+        for z in reversed(zeilen[:i]):
+            spalte = ZAHL.findall(z)
+            if not spalte:
+                break
+            summe, k = summe + _betrag(spalte[-1]), k + 1
+            if k >= 2 and 2 * abs(summe - ziel) * 100 < k:
+                return ziel, i
+    return None, None
+
+
 def _groesste_summe(zeilen: list[str]) -> Decimal | None:
     """Brutto ist der größte Betrag hinter einem Summenwort (Netto, Steuer, Zwischenstände sind kleiner)."""
     werte = [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen for m in SUMME.finditer(z)
@@ -311,6 +334,8 @@ def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
         a.brutto = groesster
     if a.brutto is None:
         a.brutto, i_brutto = _aus_spalte(zeilen, SUMME_KOPF)
+    if a.brutto is None:
+        a.brutto, i_brutto = _summe_ohne_wort(zeilen)
     a.netto, _ = _hinter(zeilen, NETTO)
     a.steuer, _ = _hinter(zeilen, STEUER, letzter_betrag=True)
     if a.brutto is not None and a.netto is not None and a.netto + (a.steuer or 0) != a.brutto:

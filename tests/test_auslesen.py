@@ -529,3 +529,32 @@ def test_55_offener_rest_null_ueberschreibt_keinen_gesamtbetrag(zeilen, brutto):
 
 def test_55_nur_null_als_summe_bleibt_null():
     assert _text69(["Gutschein eingelöst", "Total 0.00", "Amount due 0.00"]).brutto == Decimal("0.00")
+
+
+# --- #56: Summe ohne Wort unter einer Spalte von Beträgen; nur wenn sie zur Spalte passt (Texte erfunden) ---
+STROM = ["Datum Startzeit kWh 0,40 € €/kWh", "03.04.2026 08:00:00 10,25 4,10 €", "05.04.2026 18:30:10 7,33 2,93 €",
+         "09.04.2026 07:15:00 12,81 5,12 €"]  # Kopf mit Preis, jede Zeile einzeln gerundet
+
+
+@pytest.mark.parametrize("zeilen, brutto", [
+    (["Leistung Betrag", "Beratung 10,00 €", "Hosting 15,50 €", "25,50 €"], "25.50"),
+    (["Pos. Menge Einzelpreis Betrag", "1 Ware 2 20,00 40,00", "2 Teil 1 10,00 10,00", "50,00 EUR"], "50.00"),
+    (["Leistung Betrag", "Beratung 10,00 €", "Hosting 15,50 €", "25,50 €", "Zahlbar ohne Abzug"], "25.50"),
+    (STROM + ["30,39 12,15 €"], "12.15"),  # Spaltensumme, zwei Werte in der Summenzeile
+    (STROM + ["30,39 12,16 €"], "12.16"),  # 30,39 kWh · 0,40 = 12,156: Zeilen einzeln gerundet ergeben 12,15
+])
+def test_56_summe_ohne_wort_unter_der_spalte(zeilen, brutto):
+    a = _text69(zeilen)
+    assert a.brutto == Decimal(brutto)
+    assert a.leistung
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["Leistung Betrag", "Beratung 10,00 €", "Hosting 15,50 €", "25,49 €"],  # ein Cent daneben bei zwei Zeilen
+    ["Leistung Betrag", "Beratung 10,00 €", "10,00 €"],  # nur eine Zeile darüber, keine Summe einer Spalte
+    ["Leistung Betrag", "Beratung 10,00 €", "Hosting 15,50 €", "Hinweis", "25,50 €"],  # Spalte unterbrochen
+    STROM + ["30,39 12,17 €"],  # zwei Cent bei drei Zeilen: mehr als die Rundung erklärt
+    ["Leistung Betrag", "Beratung 10,00 €", "Hosting 15,50 €", "Seite 25,50 €"],  # Zeile mit Wort
+])
+def test_56_summe_passt_nicht_betrag_bleibt_leer(zeilen):
+    assert _text69(zeilen).brutto is None
