@@ -968,3 +968,85 @@ def test_leere_grundmenge_ist_nicht_belegbar(tmp_path):
     for schritt in ("Auslesen", "Zuordnen", VORSCHLAG, PAKET):
         s = b.ergebnis.schritte[schritt]
         assert s.quote is None and s.urteil.startswith("nicht belegbar"), schritt
+
+
+# ---- #82: Steuerbüro bucht auf ein Sammelkonto -------------------------------------------------------------------
+
+SAMMEL = (70000, "Diverse Lieferanten/Kreditoren")
+
+
+@pytest.fixture(scope="module")
+def sammel(tmp_path_factory) -> Bestand:
+    """Ahorn hat ein eigenes Personenkonto; zwei seiner Rechnungen bucht das Steuerbüro auf das Sammelkonto, eine davon
+    mit anderem Gegenkonto als vorgeschlagen."""
+    b = Bestand(tmp_path_factory.mktemp("sammel"))
+    b.reihe("Ahorn Papier", 70101, 6815, 11900, 23800, 35700)
+    b.lege("ahorn-sammel.pdf", beleg("Ahorn Papier", "AHO-1104", "05.04.2026", 4760))
+    b.buche(*SAMMEL, "AHO-1104", "05.04.2026", 4760, 6815)
+    b.lege("ahorn-sammel-gegen.pdf", beleg("Ahorn Papier", "AHO-1105", "05.05.2026", 5950))
+    b.buche(*SAMMEL, "AHO-1105", "05.05.2026", 5950, 6845)
+    return b
+
+
+@pytest.mark.parametrize("schritt", [VORSCHLAG, PAKET])
+def test_82_ac1_sammelkonto_statt_eigenem_konto_ist_uneinheitlich(sammel, schritt):
+    """AC-1: gleiches Gegenkonto und gleicher Schlüssel, nur das Sammelkonto statt des eigenen: kein Fehler von BuHa."""
+    e = sammel.ergebnis
+    assert ursachen(e, schritt, "ahorn-sammel.pdf") == set()
+    assert "ahorn-sammel.pdf" in e.uneinheitlich[schritt]
+    assert e.gruppen[schritt] and "ahorn-sammel.pdf" not in e.offen[schritt]
+    assert zahlen(e, schritt) == Counter(richtig=3, falsch=1, uneinheitlich=1)
+
+
+@pytest.mark.parametrize("schritt", [VORSCHLAG, PAKET])
+def test_82_ac2_sammelkonto_mit_anderem_gegenkonto_bleibt_falsch(sammel, schritt):
+    """AC-2: Das Gegenkonto wird weiter verglichen; nur die Ursache „Personenkonto“ entfällt."""
+    e = sammel.ergebnis
+    assert ursachen(e, schritt, "ahorn-sammel-gegen.pdf") == {"Gegenkonto"}
+    assert "ahorn-sammel-gegen.pdf" not in e.uneinheitlich[schritt]
+
+
+@pytest.mark.parametrize("name", ["Ahorn Papier Zweitkonto", "Kreditoren allgemein"])
+def test_82_ac3_anderes_personenkonto_ohne_divers_bleibt_abweichung(name, tmp_path):
+    """AC-3: Nur eine Beschriftung, die mit „Divers…“ beginnt, ist ein Sammelkonto."""
+    b = Bestand(tmp_path)
+    b.reihe("Ahorn Papier", 70101, 6815, 11900, 23800, 35700)
+    b.lege("ahorn-anders.pdf", beleg("Ahorn Papier", "AHO-1104", "05.04.2026", 4760))
+    b.buche(70109, name, "AHO-1104", "05.04.2026", 4760, 6815)
+    e = b.ergebnis
+    for schritt in (VORSCHLAG, PAKET):
+        assert ursachen(e, schritt, "ahorn-anders.pdf") == {"Personenkonto"}
+        assert e.uneinheitlich[schritt] == {}
+
+
+def test_82_barbeleg_auf_sammelkonto_bleibt_privat(tmp_path):
+    """Bar bezahlt: BuHa bucht im Paket auf das Verrechnungskonto, kein Personenkonto; das ist kein Sammelkonto-Fall."""
+    b = Bestand(tmp_path)
+    b.reihe("Ahorn Papier", 70101, 6815, 11900, 23800, 35700)
+    b.lege("ahorn-bar.pdf", beleg("Ahorn Papier", "AHO-1104", "05.04.2026", 4760, zusatz=("Zahlungsart: Bar",)))
+    b.buche(*SAMMEL, "AHO-1104", "05.04.2026", 4760, 6815)
+    e = b.ergebnis
+    assert "ahorn-bar.pdf" not in e.offen[PAKET]
+    assert "ahorn-bar.pdf" not in e.uneinheitlich[PAKET]
+    assert ursachen(e, PAKET, "ahorn-bar.pdf") == {PRIVAT}
+
+
+@pytest.mark.parametrize("schritt", [VORSCHLAG, PAKET])
+def test_82_ac4_bericht_nennt_uneinheitliche_faelle_quote_ohne_sie(sammel, schritt):
+    """AC-4: eigener Abschnitt mit Datei und Werten; die Quote zählt nur richtig und falsch, die Abdeckung alle."""
+    text = sammel.bericht.read_text(encoding="utf-8")
+    titel = f"## Steuerbüro uneinheitlich {schritt}: Sammelkonto statt Personenkonto des Lieferanten"
+    assert titel in text
+    abschnitt = text.split(titel, 1)[1].split("\n## ", 1)[0]
+    assert "- ahorn-sammel.pdf: " in abschnitt and "ahorn-sammel-gegen.pdf" not in abschnitt
+    s = sammel.ergebnis.schritte[schritt]
+    assert s.quote == pytest.approx(3 / 4) and s.abdeckung == pytest.approx(4 / 5)
+
+
+@pytest.mark.parametrize("name, sammelkonto", [
+    ("Diverse Lieferanten/Kreditoren", True), ("diverse Debitoren", True), ("- Diverse -", True),
+    ("Ahorn Diverses", False), ("Kreditoren", False), ("", False)])
+def test_82_sammelkonto_an_der_beschriftung(name, sammelkonto):
+    werkzeug()
+    import gesamt_schritte
+    assert gesamt_schritte.ist_sammelkonto(name) is sammelkonto

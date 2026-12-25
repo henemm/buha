@@ -367,6 +367,9 @@ wiederholbar, auf dem Server vom Projektordner aus: `.venv/bin/python werkzeuge/
   `~/messungen/finom` (`--finom`), `config.toml` (`--config`), Bericht nach `~/messungen` (`--bericht`).
 - Ziele: Auslesen je Angabe mindestens 95 % richtig, Zuordnen mindestens 98 % Genauigkeit, die übrigen Schritte mindestens
   95 %. Unter der Hälfte Abdeckung steht das im Urteil; ohne Grundmenge oder ohne Kontoauszug heißt es „nicht belegbar“.
+- Sammelkonto (#82): Bucht das Steuerbüro auf ein Sammelkonto („Diverse …“), zählt das als „Steuerbüro uneinheitlich“ (eigener
+  Abschnitt im Bericht, nicht in der Quote, aber in der Grundmenge) statt als Abweichung; ein bar bezahlter Beleg auf
+  Sammelkonto bleibt „privat bezahlt“.
 - Der Bildschirm zeigt nur Urteile, sie dürfen ins Ticket. Zahlen, Namen und Werte stehen nur im Bericht; ein Berichtsordner
   in einem Git-Repo oder unter `daten/` wird abgelehnt (Ausgang 1).
 - Liest nur: kein Zugriff auf Archiv, `buchungen.sqlite` oder `bewegungen.sqlite`.

@@ -21,7 +21,7 @@ from pathlib import Path
 import auslesen_messen as am
 from belege import config
 from gesamt_daten import Ergebnis, anteil, lies_beleg, lies_dateien, lies_rechnungen
-from gesamt_schritte import miss_auslesen, miss_hinweis, miss_paket, miss_vorschlag, miss_zuordnen
+from gesamt_schritte import UNEINHEITLICH, miss_auslesen, miss_hinweis, miss_paket, miss_vorschlag, miss_zuordnen
 
 
 def messe(belege: Path, blatt: Path, finom: list[Path], k: config.Konfiguration) -> Ergebnis:
@@ -68,6 +68,8 @@ def _bericht(e: Ergebnis) -> str:
     abschnitte = defaultdict(list)
     for a in e.abweichungen:
         abschnitte[f"Abweichung {a.schritt}: {a.ursache}"].append(f"- {a.datei}: {a.werte}")
+    for schritt, faelle in e.uneinheitlich.items():
+        abschnitte[f"Steuerbüro uneinheitlich {schritt}: {UNEINHEITLICH}"] += [f"- {n}: {w}" for n, w in faelle.items()]
     for schritt, offen in e.offen.items():
         for name, grund in offen.items():
             abschnitte[f"Offen {schritt}: {grund}"].append(f"- {name}")
