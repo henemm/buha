@@ -85,7 +85,7 @@ def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None, frue
     gelernt = (gelernt or {}).get(normiert(t.get("gegenpartei") or ""), ())  # #72: Aussteller zum Banknamen aus bestätigten Paaren
     # #74: bei Eingängen steht der Kunde als Empfänger auf der eigenen Ausgangsrechnung
     for partei in (a.aussteller, a.empfaenger if t["betrag"] > 0 else None):
-        if partei and (any(w in partei.lower() for w in woerter) or partei.lower() in gelernt):
+        if partei and (_nennt_name(woerter, partei) or partei.lower() in gelernt):
             return "frueh" if tage < -VOR else "name"
     if tage < -VOR:
         return None  # #75: das frühe Fenster gilt nur mit Namenstreffer
@@ -100,6 +100,12 @@ def lerne_namen(transaktionen: list[dict], belege: list[tuple[str, Angaben]], pa
         if (t := bank.get(fid)) and (a := beleg.get(sha)) and a.aussteller and normiert(t.get("gegenpartei") or ""):
             gelernt.setdefault(normiert(t["gegenpartei"]), set()).add(a.aussteller.lower())
     return gelernt
+
+
+def _nennt_name(woerter: set[str], partei: str) -> bool:
+    """Ein Namenswort der Bank steht im Aussteller; #116: auch ohne Leerzeichen und Satzzeichen (EXAMPLEPAY.COM ↔ Example Pay)."""
+    kompakt = normiert(partei).lower()
+    return any(w in partei.lower() or w in kompakt for w in woerter)
 
 
 def _nennt_nummer(t: dict, nummer: str) -> bool:
@@ -256,7 +262,7 @@ def _grund(t: dict, a: Angaben) -> str | None:
     if _nennt_nummer(t, nummer):
         return "nummer"
     woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
-    return "name" if a.aussteller and any(w in a.aussteller.lower() for w in woerter) else None
+    return "name" if a.aussteller and _nennt_name(woerter, a.aussteller) else None
 
 
 def _cent(a: Angaben) -> int:

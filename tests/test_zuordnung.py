@@ -850,7 +850,7 @@ def test_72_speicher_liefert_nur_nummer_und_nachgereicht(tmp_path):
 def test_73_zahlungsdienst_genuegt_betrag_und_zeit_bei_einem_kandidaten():
     """Bank nennt nur den Zahlungsdienst, der Beleg stammt vom Händler: Betrag und Zeitnähe genügen bei genau einem Kandidaten."""
     z = t("T1", gegen="PayPal *BEISPIELOPTIK", zweck="Kauf")
-    assert ordne_zu([z], [b("B1", aussteller="Beispiel Optik GmbH")], set()) == [("T1", "B1", 11900, "zahlungsdienst")]
+    assert ordne_zu([z], [b("B1", aussteller="Optik Beispiel GmbH")], set()) == [("T1", "B1", 11900, "zahlungsdienst")]
 
 
 def test_73_zahlungsdienst_mehrdeutig_bleibt_offen():
@@ -948,3 +948,18 @@ def test_75_gleichwertig_ac4_einzelpaar_eur_wie_bisher():
         ("T1", "B1", 11900, "frueh")]
     assert ordne_zu([t("T1")], [b("B1")], set()) == [("T1", "B1", 11900, "name")]
     assert ordne_zu([t("T1", betrag=-11800, datum="2026-05-02T09:00:00+00:00")], [b("B1", datum="2026-06-10")], set()) == []
+
+
+# ==== #116: Bankname ohne Leerzeichen trifft Aussteller mit Leerzeichen (alle Daten erfunden) ====
+
+def test_116_bankname_zusammengeschrieben_trifft_aussteller_mit_leerzeichen():
+    """Bank „EXAMPLEPAY.COM“, Aussteller „Example Pay Pte. Ltd.“: Namenstreffer, auch im frühen Fenster."""
+    z = t("T1", gegen="EXAMPLEPAY.COM")
+    assert ordne_zu([z], [b("B1", aussteller="Example Pay Pte. Ltd.")], set()) == [("T1", "B1", 11900, "name")]
+    z = t("T1", gegen="EXAMPLEPAY.COM", datum="2026-05-02T09:00:00+00:00")
+    assert ordne_zu([z], [b("B1", datum="2026-06-10", aussteller="Example Pay Pte. Ltd.")], set()) == [("T1", "B1", 11900, "frueh")]
+
+
+def test_116_anderer_name_bleibt_ohne_treffer():
+    z = t("T1", gegen="EXAMPLEPAY.COM")
+    assert ordne_zu([z], [b("B1", aussteller="Beispiel Handel GmbH")], set()) == []
