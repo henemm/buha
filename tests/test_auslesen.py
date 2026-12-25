@@ -322,6 +322,14 @@ def test_61_satz_ohne_prozentzeichen_in_der_tabelle():
     assert a.steuersaetze == []  # unbekannter Satz ohne Gegenrechnung
 
 
+def test_61_satz_in_tabelle_mit_einheiten_nur_mit_gegenrechnung():
+    kopf = "Beschreibung Preis/Einheit (EUR) Anzahl Steuern (%) Gesamt (EUR)"
+    a = _text69([kopf, "Strom 0,10 / kWh 1000 kWh 19 100,00", "Netto 100,00", "Steuerbetrag 19,00", "Summe 119,00"])
+    assert a.steuersaetze == [Decimal("19")]
+    a = _text69([kopf, "Strom 0,10 / kWh 1000 kWh 17 100,00", "Netto 100,00", "Steuerbetrag 19,00", "Summe 119,00"])
+    assert a.steuersaetze == []  # die 17 lässt sich an keinen Beträgen belegen
+
+
 def test_69_ac8_rabatt_zeile_zaehlt_nicht():
     a = _text69(["Beratung 100,00", "Aktion: 19 % Rabatt auf Folgeauftrag", "Summe 100,00"])
     assert a.steuersaetze == []
