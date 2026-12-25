@@ -730,3 +730,33 @@ def test_58_datum_in_folgezeile_hat_vorrang():
 def test_58_spaltenkopf_mit_datum_wort_liest_keine_datenzeile():
     a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", "Zahlbar bis 20.03.2026", "Datum Uhrzeit Menge", "03.01.2026 09:30 5", "Summe 10,00"]), "b.pdf")
     assert a.datum == "2026-03-20"
+
+
+# ---- #135: Buchungscode als Rechnungsnummer, nur wenn keine andere Nummer da ist ----
+
+def _flug(zeilen):
+    return _aus_text("\n".join(zeilen), Regeln())
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["Dein Buchungscode für den Check-in: AB12CD", "Gesamt 120,00 EUR"],
+    ["Flugbestätigung", "Buchungscode AB12CD", "Gesamt 120,00 EUR"],
+    ["Booking reference: XY98ZT", "Total 120,00 EUR"],
+    ["Buchungscode:", "AB12CD"],
+])
+def test_135_buchungscode_ist_rechnungsnummer(zeilen):
+    assert _flug(zeilen).rechnungsnummer in {"AB12CD", "XY98ZT"}
+
+
+def test_135_echte_rechnungsnummer_hat_vorrang():
+    a = _flug(["Rechnungsnummer: RE-2026-0042", "Buchungscode: AB12CD", "Gesamt 120,00 EUR"])
+    assert a.rechnungsnummer == "RE-2026-0042"
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["Buchungscode: Ihr Code wird separat zugestellt", "Gesamt 120,00 EUR"],
+    ["Buchungscode für den Check-in folgt", "Gesamt 120,00 EUR"],
+    ["Buchungscode: ABCDEF", "Gesamt 120,00 EUR"],  # ohne Ziffer lieber leer
+])
+def test_135_buchungscode_unklar_bleibt_leer(zeilen):
+    assert _flug(zeilen).rechnungsnummer is None
