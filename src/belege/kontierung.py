@@ -27,6 +27,7 @@ VEREINHEITLICHT = {"9": "401", "A": ""}  # 9 und 401 sind derselbe Steuerschlüs
 ALLERWELTSWOERTER = {"gmbh", "deutschland", "germany", "europe", "international", "limited", "services",
                      "und", "der", "die", "das", "den", "dem", "des", "für", "von", "mit", "bei", "zum", "zur",
                      "the", "and", "for", "ltd", "inc", "llc", "ohg", "plc"}  # #2: kurze Füllwörter zählen nie
+LAENDERWOERTER = {"deutschland", "germany"}  # #76: zählen nie allein, trennen aber Landesgesellschaften bei Gleichstand
 MIN_BUCHUNGEN = 2
 ANLAGE_GRENZE, GWG_GRENZE = Decimal(800), Decimal("250")  # #6: Netto über 800 € Anlagegut?, über 250 € GWG?
 AUFWAND_SKR04, AUFWAND_SKR03 = range(5000, 8000), range(4000, 5000)  # Aufwandskonten je Kontenrahmen
@@ -175,6 +176,11 @@ def _erkenne(regeln: Regelwerk, text: str) -> tuple[int | None, bool]:
     text = text.lower()
     punkte = Counter({k: sum(bool(_wort(w).search(text)) for w in namenswoerter(l.name)) for k, l in regeln.items()})
     beste = [k for k, p in punkte.items() if p and p == max(punkte.values())]
+    if len(beste) > 1:  # #76: Gleichstand: das Länderwort im Namen des Kontos, das der Text ebenfalls nennt, entscheidet
+        land = {k: sum(bool(_wort(w).search(text)) for w in set(re.findall(r"[^\W\d_]{3,}", regeln[k].name.lower())) & LAENDERWOERTER)
+                for k in beste}
+        vorn = [k for k in beste if land[k] and land[k] == max(land.values())]
+        beste = vorn if len(vorn) == 1 else beste
     return (beste[0], False) if len(beste) == 1 else (None, len(beste) > 1)
 
 
