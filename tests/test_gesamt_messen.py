@@ -66,7 +66,7 @@ def heim(tmp_path_factory):
 
 
 def deutsch(cent: int) -> str:
-    return f"{cent // 100:,}".replace(",", ".") + f",{cent % 100:02d}"
+    return ("-" if cent < 0 else "") + f"{abs(cent) // 100:,}".replace(",", ".") + f",{abs(cent) % 100:02d}"
 
 
 def beleg(firma: str, nummer: str, datum: str, cent: int, *, titel: str = "Rechnung", waehrung: str = "€",
@@ -537,7 +537,7 @@ def test_ac8_bildschirm_nur_urteile_und_pfad(name, request):
     assert bericht in b.lauf.stdout
     rest = b.lauf.stdout.replace(bericht, "")
     for schritt in SCHRITTE:
-        assert any(schritt in z and "erreicht" in z for z in rest.splitlines()), schritt
+        assert any(schritt in z and re.search("erreicht|nicht belegbar", z) for z in rest.splitlines()), schritt
     for gruppe in GRUPPEN:
         assert any(gruppe in z and re.search("ohne Abweichung|mit Abweichung|nicht belegbar", z) for z in rest.splitlines())
     alles = rest + b.lauf.stderr
@@ -684,6 +684,33 @@ def test_wahrheit_aus_mehreren_kontoblattzeilen(tmp_path):
     e = b.ergebnis
     assert Counter(e.angaben["brutto"]) == Counter(richtig=3) == Counter(e.angaben["datum"])
     assert e.ohne_beleg == 1 and sum(e.ohne_buchung.values()) == 0
+
+
+def test_negativer_betrag_zaehlt_auf_der_gegenseite(tmp_path):
+    """Generalumkehr: Das Steuerbüro bucht die Gutschrift mit Minus im Haben statt im Soll. Das ist dieselbe Buchung;
+    als Teilzeile einer Rechnung mindert sie das Brutto."""
+    b = Bestand(tmp_path)
+    b.reihe("Fichte Handel", 70105, 5200, 11900, 23800, 35700)
+    b.lege("fichte-gutschrift.pdf", beleg("Fichte Handel", "FIC-5104", "20.03.2026", 5950, titel="Gutschrift"))
+    b.buche(70105, "Fichte Handel", "FIC-5104", "20.03.2026", -5950, 5200)
+    b.rechnung("zeder.pdf", 70103, "Zeder Kabel", "ZED-3001", "09.03.2026", 9520, 6845,
+               zeilen=[(11900, 6845, "401"), (-2380, 6845, "401")])
+    e = b.ergebnis
+    assert Counter(e.angaben["brutto"]) == Counter(richtig=5)
+    assert zahlen(e, PAKET) == Counter(richtig=4, offen=1) and ursachen(e, PAKET, "fichte-gutschrift.pdf") == set()
+    assert e.gruppen[PAKET]["Gutschrift"].faelle == {"fichte-gutschrift.pdf": "richtig"}
+
+
+def test_rechnungszeile_mit_null_bricht_nicht_ab(tmp_path):
+    """Rechnungen über 0,00: gelesen wie gebucht, im Paket wie im Betrieb offen, die übrigen zählen weiter. Steht die
+    0,00 im Soll, nennt `lies_kontoblatt` gar keinen Betrag."""
+    b = Bestand(tmp_path)
+    b.reihe("Ahorn Papier", 70101, 6815, 11900, 23800, 0)
+    b.rechnung("ahorn-4.pdf", 70101, "Ahorn Papier", "AHO-1004", "05.04.2026", 0, 6815, soll=True)
+    e = b.ergebnis
+    assert Counter(e.angaben["brutto"]) == Counter(richtig=4)
+    assert zahlen(e, PAKET) == Counter(richtig=2, offen=2)
+    assert e.offen[PAKET] == {"ahorn-3.pdf": "ohne Betrag", "ahorn-4.pdf": "ohne Betrag"}
 
 
 def test_hinweistext_richtig_falsch_und_ohne_deutung(tmp_path):

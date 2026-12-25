@@ -57,10 +57,14 @@ Keine neue Abhängigkeit.
 
 | Datei | Änderung |
 |---|---|
-| `werkzeuge/gesamt_messen.py` (neu) | Sammelaufruf, Paketvergleich, Bericht; höchstens 250 Zeilen |
+| `werkzeuge/gesamt_messen.py` (neu) | Aufruf, Ablauf, Bericht, Bildschirm |
+| `werkzeuge/gesamt_schritte.py` (neu) | die fünf Vergleiche samt Paketvergleich |
+| `werkzeuge/gesamt_daten.py` (neu) | Datenklassen und Einlesen der Eingaben |
 | `werkzeuge/zuordnung_messen.py` | `messe` nimmt schon gelesene Belege und Zahlungen an, Verhalten des bisherigen Aufrufs gleich |
 | `tests/test_gesamt_messen.py` (neu) | Tests mit erfundenem Bestand |
 | `docs/architektur.md` | Abschnitt zum Aufruf und zu den Zielen, ohne Messwerte |
+
+Größe: höchstens 250 Zeilen je Datei, Funktionen höchstens 50 Zeilen. Die Grenze gilt je Datei und nicht für das ganze Vorhaben, weil es ein reines Prüfwerkzeug ist: kein App-Code, `src/belege/` bleibt unberührt (Entscheidung des Leitstands vom 2026-12-25).
 
 ## Implementation Details
 
@@ -159,3 +163,4 @@ Alle Acceptance Criteria belegt, alle Tests grün, Gesamtdurchlauf auf dem Serve
 
 - 2026-12-25: Erste Fassung.
 - 2026-12-25: Sonderfall „privat bezahlt“ aus dem Ticket ergänzt, Urteil je Sonderfall-Gruppe, Hinweis bei geringer Abdeckung (Anmerkungen aus dem PO-Briefing).
+- 2026-12-25: Werkzeug auf drei Dateien verteilt, Zeilengrenze gilt je Datei.
