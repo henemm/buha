@@ -48,7 +48,8 @@ VORSCHLAG, PAKET = "Buchungsvorschlag", "Quartalspaket"
 GRUPPEN = ("Barbeleg", "privat bezahlt", "Gutschrift", "Fremdwährung", "§ 13b", "mehrere Steuersätze")
 WENIG = "erreicht, aber nur für einen kleinen Teil der Belege"
 KONTEN = {1840: "Bank", 4120: "Erlöse", 4930: "Schreibwaren", 5200: "Wareneingang", 6600: "Werbung", 6640: "Bewirtung",
-          6815: "Bürobedarf", 6837: "Software", 6845: "Kleingeräte", 6850: "Pflanzen", 6855: "Dünger"}
+          6815: "Bürobedarf", 6837: "Software", 6845: "Kleingeräte", 6850: "Pflanzen", 6855: "Dünger", 6880: "Aufwendungen aus Kursdifferenzen",
+          4840: "Erträge aus Kursdifferenzen"}
 
 
 def werkzeug():
@@ -771,6 +772,20 @@ def test_ac11_fremdwaehrung_mit_zahlung_bekommt_deren_eurobetrag(zahltag, cent, 
     assert e.offen[PAKET] == offen and ursachen(e, PAKET, "quitte-dollar.pdf") == ursache
     urteil = "offen" if offen else "falsch" if ursache else "richtig"
     assert e.gruppen[PAKET]["Fremdwährung"].faelle == {"quitte-dollar.pdf": urteil}
+
+
+# ---- #87: Kursdifferenzen sind nie das Gegenstück eines Belegs -----------------------------
+
+@pytest.mark.parametrize("konto, cent", [(6880, 5), (4840, 5), (6880, 2800)])
+def test_kursdifferenz_ist_nie_gegenstueck_eines_belegs(konto, cent, tmp_path):
+    """Die Kursdifferenz steht vor der Rechnung im Kontoblatt und trägt dieselbe Nummer: der Beleg über 30,00 $ wird mit
+    der Rechnung (28,00 €) gepaart, die Kursdifferenz zählt nicht als Rechnung ohne Beleg."""
+    b = Bestand(tmp_path)
+    b.buche(70114, "Quitte Cloud", "QUI-1404", "20.04.2026", cent, konto)
+    b.rechnung("quitte-dollar.pdf", 70114, "Quitte Cloud", "QUI-1404", "12.04.2026", 3000, 6837, waehrung="USD",
+               zeilen=[(2800, 6837, "401")])
+    e = b.ergebnis
+    assert e.ohne_beleg == 0 and not [a for a in e.abweichungen if a.datei == "quitte-dollar.pdf" and a.schritt == "Auslesen"]
 
 
 # ---- AC-12: geringe Abdeckung ------------------------------------------------------------------------------------

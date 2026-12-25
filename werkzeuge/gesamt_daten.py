@@ -199,7 +199,16 @@ def kontozeilen(blatt: Path, bank: bool) -> list[dict]:
 
 
 def lies_rechnungen(blatt: Path) -> list[Rechnung]:
+    """Kursdifferenzen sind keine Rechnung und nie das Gegenstück eines Belegs (#87)."""
     gruppen = defaultdict(list)
     for b, roh in zip(kontierung.lies_kontoblatt(blatt), kontozeilen(blatt, bank=False), strict=True):
-        gruppen[(b.konto, b.nummer, b.datum)].append(Zeile(b, roh["BU"].strip(), roh["soll"]))
+        if not _kursdifferenz(roh):
+            gruppen[(b.konto, b.nummer, b.datum)].append(Zeile(b, roh["BU"].strip(), roh["soll"]))
     return [Rechnung(*schluessel, zeilen) for schluessel, zeilen in gruppen.items()]
+
+
+KURSDIFFERENZ_KONTEN = {2150, 2660, 4840, 6880}  # SKR03: Aufwand, Ertrag; SKR04: Ertrag, Aufwand
+
+
+def _kursdifferenz(zeile: dict) -> bool:
+    return int(zeile["Gegenkonto"] or 0) in KURSDIFFERENZ_KONTEN or "kursdifferenz" in zeile["Beschriftung Gegenkonto"].lower()
