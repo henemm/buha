@@ -495,3 +495,23 @@ def test_53_einzelpreis_und_netto_sind_kein_rechnungsbetrag(zeile):
 
 def test_53_spaltenkopf_gesamtpreis_nimmt_keinen_positionsbetrag():
     assert _text69(["Menge Einzelpreis Gesamtpreis", "2 Ware 20,00 40,00"]).brutto is None
+
+
+# --- #54: Rechnungsbetrag nur als Spaltenkopf einer Summentabelle, der Wert in der Zeile darunter (Texte erfunden) ---
+@pytest.mark.parametrize("kopf, werte, brutto", [
+    ("USt-Satz Nettobetrag USt-Betrag Bruttorechnungsbetrag", "19 % 100,00 19,00 119,00", "119.00"),
+    ("USt.-Satz Nettorechnungsbetrag USt.-Betrag Bruttorechnungsbetrag", "19 %   100,00 EUR   19,00 EUR   119,00 EUR",
+     "119.00"),
+    ("Bruttorechnungsbetrag Nettobetrag USt-Betrag", "119,00 100,00 19,00", "119.00"),  # die Spalte zählt, nicht die letzte
+])
+def test_54_spaltenkopf_bruttorechnungsbetrag(kopf, werte, brutto):
+    assert _text69(["Beratung 1 Std.", kopf, werte]).brutto == Decimal(brutto)
+
+
+@pytest.mark.parametrize("kopf, werte", [
+    ("USt Satz Nettobetrag USt-Betrag Bruttorechnungsbetrag", "19 % 100,00 19,00 119,00"),  # 5 Köpfe, 4 Werte
+    ("Nettobetrag USt-Betrag Bruttorechnungsbetrag", "100,00 19,00"),  # Wert fehlt
+    ("Nettobetrag Bruttorechnungsbetrag", "100,00 19 %"),  # in der Spalte steht kein Betrag
+])
+def test_54_spalten_passen_nicht_betrag_bleibt_leer(kopf, werte):
+    assert _text69(["Beratung 1 Std.", kopf, werte]).brutto is None

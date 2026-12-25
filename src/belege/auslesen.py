@@ -181,8 +181,11 @@ STEUERSUMME = re.compile(
     + r"|\b(?:Gesamt\w*|Summe|Total)\s+(?:MwSt|USt|Umsatzsteuer|VAT)\b\.?[\s:]*" + _MIT_SATZ + r"(?:€|EUR)?\s*(?=\d)",
     re.I)
 NETTO = re.compile(r"\b(?:Netto|Zwischensumme|Teilsumme|Subtotal)", re.I)
+# #54: Rechnungsbetrag nur als Spaltenkopf einer Summentabelle („USt-Satz Nettobetrag USt-Betrag Bruttorechnungsbetrag“)
+SUMME_KOPF = re.compile(r"(?:Brutto-?)?Rechnungsbetrag", re.I)
 STEUER = re.compile(r"\b(?:MwSt|USt|Umsatzsteuer|Steuern|VAT|Tax)\b", re.I)
 SATZ = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d{1,2})?)\s?%")
+SPALTENWERT = re.compile(SATZ.pattern + "|" + ZAHL.pattern)  # #54: ein Wert je Spalte
 SATZ_BEKANNT = re.compile(r"(?<![\d.,])(19|7|0)(?:[.,]0+)?\s?%")
 RABATT = re.compile(r"Rabatt|Skonto|discount|\boff\b|Ersparnis", re.I)
 WAEHRUNGEN = ((re.compile(r"\$|USD"), "USD"), (re.compile(r"£|GBP"), "GBP"), (re.compile(r"CHF"), "CHF"))
@@ -219,6 +222,19 @@ def _hinter(zeilen: list[str], wort: re.Pattern, letzte: bool = False, letzter_b
             rest = ZAHL.findall(zeilen[i][m.end():]) or ZAHL.findall(zeilen[i + 1] if i + 1 < len(zeilen) else "")
             if rest:
                 return _betrag(rest[-1] if letzter_betrag else rest[0]), i
+    return None, None
+
+
+def _aus_spalte(zeilen: list[str], kopf: re.Pattern):
+    """#54: Betrag in der Spalte unter einem Kopfwort, wenn der Kopf selbst keine Beträge hat. Nur wenn die Zeile darunter
+    genau so viele Werte (Beträge und Sätze) hat wie der Kopf Spalten, sonst lieber leer als falsch.
+    (Betrag, Zeilennummer des Kopfs) oder (None, None)."""
+    for i, (z, unten) in enumerate(zip(zeilen, zeilen[1:])):
+        spalten = z.split()
+        nr = [j for j, s in enumerate(spalten) if kopf.fullmatch(s)]
+        werte = [m[0] for m in SPALTENWERT.finditer(unten)]
+        if len(nr) == 1 and not ZAHL.search(z) and len(werte) == len(spalten) and ZAHL.fullmatch(werte[nr[0]]):
+            return _betrag(werte[nr[0]]), i
     return None, None
 
 
@@ -288,6 +304,8 @@ def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
     groesster = _groesste_summe(ohne_steuersumme)
     if groesster is not None and (a.brutto is None or groesster > a.brutto):
         a.brutto = groesster
+    if a.brutto is None:
+        a.brutto, i_brutto = _aus_spalte(zeilen, SUMME_KOPF)
     a.netto, _ = _hinter(zeilen, NETTO)
     a.steuer, _ = _hinter(zeilen, STEUER, letzter_betrag=True)
     if a.brutto is not None and a.netto is not None and a.netto + (a.steuer or 0) != a.brutto:
