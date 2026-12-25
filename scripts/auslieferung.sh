@@ -132,7 +132,7 @@ klon_pruefen() {
 }
 
 ausliefern() {
-    local alt neu ergebnis vorgaenger
+    local alt neu kopf ergebnis vorgaenger
     klon_pruefen || return 1
     git fetch -q origin || { echo "GitHub nicht erreichbar (git fetch)."; return 1; }
     alt=$(git rev-parse HEAD)
@@ -140,13 +140,10 @@ ausliefern() {
     if [ ! -f "$STAND/ausgeliefert" ]; then
         { mkdir -p "$STAND" && echo "$alt" > "$STAND/ausgeliefert"; } || { echo "$STAND nicht schreibbar."; return 1; }
     fi
+    # Maßstab ist der ausgelieferte Stand, nicht HEAD: ein anderer kann den Ordner vorgezogen haben (#52).
+    kopf=$alt
+    alt=$(cat "$STAND/ausgeliefert")
     if [ "$neu" = "$alt" ]; then
-        # Klon steht auf einem gescheiterten Commit (Rücknahme ist selbst gescheitert): nie stempeln.
-        if [ "$alt" = "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ] \
-            && [ "$alt" != "$(cat "$STAND/ausgeliefert")" ]; then
-            echo "Klon steht auf dem gescheiterten Commit ${alt:0:7}, ausgeliefert ist anders: kein Stempel."
-            return 1
-        fi
         stempeln; return 0
     fi
     if [ "$neu" = "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ]; then
@@ -177,7 +174,9 @@ ausliefern() {
             return 1 ;;
         *)
             echo "Tests für ${neu:0:7} laufen noch oder fehlen, warte."
-            vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
+            vorgaenger=""
+            # Ist der Ordner schon vorgezogen, liegt dort kein Vorgänger mehr: nur warten.
+            [ "$kopf" != "$alt" ] || vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
             if [ -n "$vorgaenger" ]; then
                 echo "Spiele stattdessen den grünen Vorgänger ${vorgaenger:0:7} ein."
                 einspielen "$alt" "$vorgaenger" || return 1
