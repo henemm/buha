@@ -658,3 +658,41 @@ def teilzahlungen_anlegen(pfad, sha: str, raten: list[tuple[str, str, int]], bru
     angaben = Angaben(quelle="text", art="rechnung", rechnungsnummer="R-1001", datum="2026-11-10",
                       aussteller="Muster Büroservice GmbH", brutto=Decimal(brutto), waehrung="EUR")
     zuordnung.Speicher(pfad).speichere({sha: angaben}, [(f, sha, c, "teil") for f, _, c in raten], "2026-12-04T05:17:00+00:00")
+
+
+def scan_pdf(zeilen: list[str], dpi: int = 200) -> bytes:
+    """PDF ohne Textebene: dieselben Zeilen als Bild (wie ein Scan). Braucht pdftoppm und Pillow, sonst übersprungen."""
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    if not shutil.which("pdftoppm"):
+        pytest.skip("pdftoppm fehlt")
+    from PIL import Image
+
+    with tempfile.TemporaryDirectory() as d:
+        quelle = Path(d) / "q.pdf"
+        quelle.write_bytes(text_pdf(zeilen))
+        subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", str(quelle), str(Path(d) / "s")], check=True)
+        buf = io.BytesIO()
+        Image.open(Path(d) / "s.png").convert("L").save(buf, "PDF", resolution=dpi)
+        return buf.getvalue()
+
+
+def scan_png(zeilen: list[str], dpi: int = 200) -> bytes:
+    import io as _io
+
+    from PIL import Image
+
+    p = scan_pdf(zeilen, dpi)
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "s.pdf").write_bytes(p)
+        subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", str(Path(d) / "s.pdf"), str(Path(d) / "o")], check=True)
+        b = _io.BytesIO()
+        Image.open(Path(d) / "o.png").save(b, "PNG")
+        return b.getvalue()

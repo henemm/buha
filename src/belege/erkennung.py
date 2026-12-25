@@ -10,6 +10,9 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import shutil
+import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -98,6 +101,52 @@ def pdf_text(daten: bytes) -> str:
         return "\n".join(s.extract_text() or "" for s in seiten)
     except Exception:  # pypdf wirft bei beschädigten Dateien sehr verschiedene Fehler
         return ""
+
+
+# ---- Texterkennung für Scans und Fotos (#68, ADR-0020): Tesseract und pdftoppm auf dem Server, nichts geht nach außen ----
+OCR_DPI = 200
+OCR_MIN_KONFIDENZ = 60  # schlechter erkannte Wörter bleiben weg: lieber leer als falsch
+OCR_ZEIT = 60  # Sekunden je Aufruf
+
+
+def _tesseract(bild: bytes | Path) -> str:
+    """Erkannte Zeilen eines Bildes; nur Wörter mit ausreichender Sicherheit."""
+    eingabe = bild if isinstance(bild, bytes) else None
+    ziel = "stdin" if eingabe is not None else str(bild)
+    r = subprocess.run(["tesseract", ziel, "stdout", "-l", "deu+eng", "--psm", "6", "tsv"],
+                       input=eingabe, capture_output=True, timeout=OCR_ZEIT, check=True)
+    zeilen: dict[tuple, list[str]] = {}
+    for z in r.stdout.decode("utf-8", "replace").splitlines()[1:]:
+        f = z.split("\t")
+        if len(f) == 12 and f[0] == "5" and f[11].strip():
+            try:
+                konf = float(f[10])
+            except ValueError:
+                continue
+            if konf >= OCR_MIN_KONFIDENZ:
+                zeilen.setdefault((f[2], f[3], f[4]), []).append(f[11].strip())
+    return "\n".join(" ".join(w) for w in zeilen.values())
+
+
+def ocr_text(daten: bytes, mime: str) -> str:
+    """Text eines gescannten PDFs (erste Seiten) oder Bildes; leer, wenn Tesseract fehlt oder nichts zu lesen ist."""
+    if not shutil.which("tesseract"):
+        return ""
+    try:
+        if mime == "application/pdf":
+            if not shutil.which("pdftoppm"):
+                return ""
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "q.pdf").write_bytes(daten)
+                subprocess.run(["pdftoppm", "-r", str(OCR_DPI), "-gray", "-png", "-l", str(MAX_SEITEN),
+                                str(Path(d) / "q.pdf"), str(Path(d) / "s")], check=True, timeout=OCR_ZEIT * 2,
+                               capture_output=True)
+                return "\n".join(_tesseract(b) for b in sorted(Path(d).glob("s*.png")))
+        if mime in ("image/png", "image/jpeg", "image/tiff"):
+            return _tesseract(daten)
+    except Exception:  # Zeitüberschreitung, kaputtes Bild, Programmfehler: wie „nichts lesbar“
+        pass
+    return ""
 
 
 def privat_bezahlt(text: str, regeln: Regeln) -> bool:

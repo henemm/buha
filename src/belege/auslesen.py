@@ -74,10 +74,12 @@ def _lies(daten: bytes, dateiname: str = "", regeln: Regeln | None = None) -> An
         xml = _e_rechnung(daten, dateiname)
         if xml is not None:
             return _aus_xml(xml)
-        if formate.mime_typ(daten, dateiname) == "application/pdf":
-            text = erkennung.pdf_text(daten)
-            if len(text.strip()) >= erkennung.MIN_TEXT:
-                return _aus_text(text, regeln or Regeln())
+        mime = formate.mime_typ(daten, dateiname)
+        text = erkennung.pdf_text(daten) if mime == "application/pdf" else ""
+        if len(text.strip()) < erkennung.MIN_TEXT:  # Scan oder Foto: Texterkennung (#68)
+            text = erkennung.ocr_text(daten, mime)
+        if len(text.strip()) >= erkennung.MIN_TEXT:
+            return _aus_text(text, regeln or Regeln())
     except Exception:  # kaputte oder unerwartete Dateien: nichts auslesen, nie abbrechen
         pass
     return Angaben()
