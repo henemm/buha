@@ -1,0 +1,847 @@
+........................................................................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 15%]
+........................................................................ [ 19%]
+........................................................................ [ 23%]
+.......................................................FFFFFF.....F...FF [ 27%]
+FF................FF.....................F....F......................... [ 31%]
+........................................................................ [ 35%]
+........................................................................ [ 39%]
+........................................................................ [ 43%]
+........................................................................ [ 47%]
+.....................................................................F.. [ 50%]
+........................................................................ [ 54%]
+........................................................................ [ 58%]
+........................................................................ [ 62%]
+...................................FF........FF..........FFFFFF......... [ 66%]
+...........FF........FFFFFF............................................. [ 70%]
+........................................................................ [ 74%]
+......s................................................................. [ 78%]
+........................................................................ [ 82%]
+........................................................................ [ 86%]
+........................................................................ [ 90%]
+.................................FFF.................................... [ 94%]
+........................................................................ [ 98%]
+....................................                                     [100%]
+=================================== FAILURES ===================================
+_______ test_13_ac2_anhang_ansehen_identische_bytes_und_nichts_geaendert _______
+tests/test_dienst.py:660: in test_13_ac2_anhang_ansehen_identische_bytes_und_nichts_geaendert
+    assert antwort.status == 200 and hashlib.sha256(daten).hexdigest() == sha
+E   AssertionError: assert (503 == 200)
+E    +  where 503 = <ClientResponse(http://127.0.0.1:38427/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/d...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:52 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+___________________ test_13_ac2_bild_inline_und_xml_als_text ___________________
+tests/test_dienst.py:677: in test_13_ac2_bild_inline_und_xml_als_text
+    assert await antwort.read() == bild and antwort.headers["Content-Type"] == "image/jpeg"
+E   assert (b'{"fehler": "postfach"}' == b'\xff\xd8\xf...c\xfd\xfe\xff'
+E     
+E     At index 0 diff: b'{' != b'\xff'
+E     Use -v to get more diff)
+_____________ test_13_ac2_unbekannt_weggelassen_falsch_geformt_404 _____________
+tests/test_dienst.py:690: in test_13_ac2_unbekannt_weggelassen_falsch_geformt_404
+    assert await roh_status_mit(c, f"/api/aufgaben/{sha}/datei", c.kopf) == 200
+E   assert 503 == 200
+____________________ test_13_ac2_verschwundener_anhang_410 _____________________
+tests/test_dienst.py:699: in test_13_ac2_verschwundener_anhang_410
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+E   AssertionError: assert (503 == 410)
+E    +  where 503 = <ClientResponse(http://127.0.0.1:50469/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/d...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:53 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_____________ test_13_ac3_archivieren_wie_belege_entscheiden_nimm ______________
+tests/test_dienst.py:718: in test_13_ac3_archivieren_wie_belege_entscheiden_nimm
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+E   AssertionError: assert (503 == 200)
+E    +  where 503 = <ClientResponse(http://127.0.0.1:49241/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/a...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:53 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+_________________ test_13_ac3_schon_im_archiv_gilt_als_erfolg __________________
+tests/test_dienst.py:743: in test_13_ac3_schon_im_archiv_gilt_als_erfolg
+    fund = gmail.hole(c.m.service, "m-scan-auftrag-118.pdf", sha)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/eingang/gmail.py:159: in hole
+    from googleapiclient.errors import HttpError
+E   ModuleNotFoundError: No module named 'googleapiclient'
+_ test_13_ac6_sperre_des_taeglichen_laufs_409_nichts_geaendert[archivieren-scan-auftrag-118.pdf] _
+tests/test_dienst.py:829: in test_13_ac6_sperre_des_taeglichen_laufs_409_nichts_geaendert
+    assert (await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")).status == 200
+E   AssertionError: assert 503 == 200
+E    +  where 503 = <ClientResponse(http://127.0.0.1:59191/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/a...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:54 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+______________ test_13_ac7_verschwundener_anhang_410_bleibt_offen ______________
+tests/test_dienst.py:851: in test_13_ac7_verschwundener_anhang_410_bleibt_offen
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+E   AssertionError: assert (503 == 410)
+E    +  where 503 = <ClientResponse(http://127.0.0.1:58017/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/a...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:54 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+________________ test_13_ac7_verbindung_scheitert_503_postfach _________________
+tests/test_dienst.py:865: in test_13_ac7_verbindung_scheitert_503_postfach
+    assert (await c.post_an(f"/api/aufgaben/{sha}/archivieren")).status == 200
+E   AssertionError: assert 503 == 200
+E    +  where 503 = <ClientResponse(http://127.0.0.1:48903/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/a...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:54 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+____________________ test_13_ac7_gmail_fehler_503_postfach _____________________
+tests/test_dienst.py:869: in test_13_ac7_gmail_fehler_503_postfach
+    import httplib2
+E   ModuleNotFoundError: No module named 'httplib2'
+_____ test_13_ac7_post_ohne_anmeldung_401_fremde_herkunft_403[archivieren] _____
+tests/test_dienst.py:894: in test_13_ac7_post_ohne_anmeldung_401_fremde_herkunft_403
+    assert (await c.post(pfad, headers={**c.kopf, "Origin": c.basis})).status == 200  # angemeldet geht es
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert 503 == 200
+E    +  where 503 = <ClientResponse(http://127.0.0.1:47753/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/a...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:54 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+____________ test_62_ac2_ohne_nur_lesen_wie_heute[archivieren-None] ____________
+tests/test_dienst.py:1152: in test_62_ac2_ohne_nur_lesen_wie_heute
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+E   AssertionError: assert (503 == 200)
+E    +  where 503 = <ClientResponse(http://127.0.0.1:51933/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/a...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:55 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+______________ test_62_ac2_ohne_nur_lesen_wie_heute[archivieren-] ______________
+tests/test_dienst.py:1152: in test_62_ac2_ohne_nur_lesen_wie_heute
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+E   AssertionError: assert (503 == 200)
+E    +  where 503 = <ClientResponse(http://127.0.0.1:46113/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/a...rset=utf-8', 'Content-Length': '22', 'Date': 'Fri, 25 Dec 2026 08:25:55 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+______________________ test_17_ac3_archivieren_ueber_mcp _______________________
+tests/test_dienst.py:1220: in test_17_ac3_archivieren_ueber_mcp
+    assert fehler is False
+E   assert True is False
+_ test_17_ac5_fehler_wie_in_der_web_app_bleibt_offen[anhang_archivieren-<lambda>-anhang.fehler.weg] _
+tests/test_dienst.py:1261: in test_17_ac5_fehler_wie_in_der_web_app_bleibt_offen
+    assert fehler is True and text == texte_de.TEXTE[schluessel]
+E   AssertionError: assert (True is True and 'Das Postfach...t erreichbar.' == 'Diesen Anhan...h nicht mehr.'
+E     
+E     - Diesen Anhang gibt es im Postfach nicht mehr.
+E     + Das Postfach ist gerade nicht erreichbar.)
+______________________ test_abfragelimit_wird_abgewartet _______________________
+tests/test_gmail.py:152: in test_abfragelimit_wird_abgewartet
+    from googleapiclient import http
+E   ModuleNotFoundError: No module named 'googleapiclient'
+___ test_13_ac9_anhang_ansehen_neues_fenster_mit_identischen_bytes[chromium] ___
+tests/test_oberflaeche.py:896: in test_13_ac9_anhang_ansehen_neues_fenster_mit_identischen_bytes
+    assert await antwort.body() == bild
+E   assert b'{"fehler": "postfach"}' == b'\xff\xd8\xf...c\xfd\xfe\xff'
+E     
+E     At index 0 diff: b'{' != b'\xff'
+E     Use -v to get more diff
+____ test_13_ac9_anhang_ansehen_neues_fenster_mit_identischen_bytes[webkit] ____
+tests/test_oberflaeche.py:896: in test_13_ac9_anhang_ansehen_neues_fenster_mit_identischen_bytes
+    assert await antwort.body() == bild
+E   assert b'{"fehler": "postfach"}' == b'\xff\xd8\xf...c\xfd\xfe\xff'
+E     
+E     At index 0 diff: b'{' != b'\xff'
+E     Use -v to get more diff
+____________ test_13_ac11_archivieren_bis_alles_erledigt[chromium] _____________
+tests/test_oberflaeche.py:986: in test_13_ac11_archivieren_bis_alles_erledigt
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+E   AssertionError: Locator expected to have count '2'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_____________ test_13_ac11_archivieren_bis_alles_erledigt[webkit] ______________
+tests/test_oberflaeche.py:986: in test_13_ac11_archivieren_bis_alles_erledigt
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+E   AssertionError: Locator expected to have count '2'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+______ test_13_ac15_neue_flaechen_mindestens_4_5_kontrast[chromium-hell] _______
+tests/test_oberflaeche.py:1100: in test_13_ac15_neue_flaechen_mindestens_4_5_kontrast
+    await expect(archiviert).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: reiseunterlagen.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: reiseunterlagen.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 2 Anhänge
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Bahn" [level=2]
+E     - paragraph: Ihre Reiseunterlagen
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Fahrschein ohne Kaufbeleg
+E     - term: Eingegangen
+E     - definition: 15.12.2026
+E     - term: Von
+E     - definition: Beispiel Bahn <service@bahn.beispiel>
+E     - term: Betreff
+E     - definition: Ihre Reiseunterlagen
+E     - term: Datei
+E     - definition: reiseunterlagen.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+E   - status:
+E     - text: "Weggelassen: scan-auftrag-118.pdf"
+E     - button "Rückgängig"
+_____ test_13_ac15_neue_flaechen_mindestens_4_5_kontrast[chromium-dunkel] ______
+tests/test_oberflaeche.py:1100: in test_13_ac15_neue_flaechen_mindestens_4_5_kontrast
+    await expect(archiviert).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: reiseunterlagen.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: reiseunterlagen.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 2 Anhänge
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Bahn" [level=2]
+E     - paragraph: Ihre Reiseunterlagen
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Fahrschein ohne Kaufbeleg
+E     - term: Eingegangen
+E     - definition: 15.12.2026
+E     - term: Von
+E     - definition: Beispiel Bahn <service@bahn.beispiel>
+E     - term: Betreff
+E     - definition: Ihre Reiseunterlagen
+E     - term: Datei
+E     - definition: reiseunterlagen.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+E   - status:
+E     - text: "Weggelassen: scan-auftrag-118.pdf"
+E     - button "Rückgängig"
+_______ test_13_ac15_neue_flaechen_mindestens_4_5_kontrast[webkit-hell] ________
+tests/test_oberflaeche.py:1100: in test_13_ac15_neue_flaechen_mindestens_4_5_kontrast
+    await expect(archiviert).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: reiseunterlagen.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: reiseunterlagen.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 2 Anhänge
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Bahn" [level=2]
+E     - paragraph: Ihre Reiseunterlagen
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Fahrschein ohne Kaufbeleg
+E     - term: Eingegangen
+E     - definition: 15.12.2026
+E     - term: Von
+E     - definition: Beispiel Bahn <service@bahn.beispiel>
+E     - term: Betreff
+E     - definition: Ihre Reiseunterlagen
+E     - term: Datei
+E     - definition: reiseunterlagen.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+E   - status:
+E     - text: "Weggelassen: scan-auftrag-118.pdf"
+E     - button "Rückgängig"
+______ test_13_ac15_neue_flaechen_mindestens_4_5_kontrast[webkit-dunkel] _______
+tests/test_oberflaeche.py:1100: in test_13_ac15_neue_flaechen_mindestens_4_5_kontrast
+    await expect(archiviert).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: reiseunterlagen.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: reiseunterlagen.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 2 Anhänge
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Bahn" [level=2]
+E     - paragraph: Ihre Reiseunterlagen
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Fahrschein ohne Kaufbeleg
+E     - term: Eingegangen
+E     - definition: 15.12.2026
+E     - term: Von
+E     - definition: Beispiel Bahn <service@bahn.beispiel>
+E     - term: Betreff
+E     - definition: Ihre Reiseunterlagen
+E     - term: Datei
+E     - definition: reiseunterlagen.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+E   - status:
+E     - text: "Weggelassen: scan-auftrag-118.pdf"
+E     - button "Rückgängig"
+___________ test_13_ac15_keine_anhangdaten_auf_dem_geraet[chromium] ____________
+tests/test_oberflaeche.py:1121: in test_13_ac15_keine_anhangdaten_auf_dem_geraet
+    assert (await antwort_info.value).status == 200
+E   AssertionError: assert 503 == 200
+E    +  where 503 = <Response url='http://127.0.0.1:48571/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/da...p://127.0.0.1:48571/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei' method='GET'>>.status
+____________ test_13_ac15_keine_anhangdaten_auf_dem_geraet[webkit] _____________
+tests/test_oberflaeche.py:1121: in test_13_ac15_keine_anhangdaten_auf_dem_geraet
+    assert (await antwort_info.value).status == 200
+E   AssertionError: assert 503 == 200
+E    +  where 503 = <Response url='http://127.0.0.1:49571/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/da...p://127.0.0.1:49571/api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei' method='GET'>>.status
+_____________ test_57_ac3_enter_und_o_oeffnen_den_anhang[chromium] _____________
+tests/test_oberflaeche.py:1322: in test_57_ac3_enter_und_o_oeffnen_den_anhang
+    assert (await antwort_info.value).status == 200, taste  # die Antwort kommt zur Adresse des gewählten Anhangs
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Enter
+E   assert 503 == 200
+E    +  where 503 = <Response url='http://127.0.0.1:55953/api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/da...p://127.0.0.1:55953/api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei' method='GET'>>.status
+______________ test_57_ac3_enter_und_o_oeffnen_den_anhang[webkit] ______________
+tests/test_oberflaeche.py:1322: in test_57_ac3_enter_und_o_oeffnen_den_anhang
+    assert (await antwort_info.value).status == 200, taste  # die Antwort kommt zur Adresse des gewählten Anhangs
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Enter
+E   assert 503 == 200
+E    +  where 503 = <Response url='http://127.0.0.1:46051/api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/da...p://127.0.0.1:46051/api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei' method='GET'>>.status
+_____________ test_57_ac6_erst_enter_oder_ja_archiviert[chromium] ______________
+tests/test_oberflaeche.py:1409: in test_57_ac6_erst_enter_oder_ja_archiviert
+    await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: scan-auftrag-118.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: scan-auftrag-118.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 3 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Betreff
+E     - definition: Ihr Auftrag 2026-118
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+______________ test_57_ac6_erst_enter_oder_ja_archiviert[webkit] _______________
+tests/test_oberflaeche.py:1409: in test_57_ac6_erst_enter_oder_ja_archiviert
+    await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: scan-auftrag-118.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: scan-auftrag-118.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 3 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Betreff
+E     - definition: Ihr Auftrag 2026-118
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+______ test_57_ac6_klick_auf_archivieren_bleibt_ohne_rueckfrage[chromium] ______
+tests/test_oberflaeche.py:1423: in test_57_ac6_klick_auf_archivieren_bleibt_ohne_rueckfrage
+    await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: scan-auftrag-118.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: scan-auftrag-118.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 3 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Betreff
+E     - definition: Ihr Auftrag 2026-118
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_______ test_57_ac6_klick_auf_archivieren_bleibt_ohne_rueckfrage[webkit] _______
+tests/test_oberflaeche.py:1423: in test_57_ac6_klick_auf_archivieren_bleibt_ohne_rueckfrage
+    await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: scan-auftrag-118.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: scan-auftrag-118.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 3 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Betreff
+E     - definition: Ihr Auftrag 2026-118
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+______ test_80_mehrfaches_enter_schickt_nur_eine_archiv_anfrage[chromium] ______
+tests/test_oberflaeche.py:1434: in test_80_mehrfaches_enter_schickt_nur_eine_archiv_anfrage
+    await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: scan-auftrag-118.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: scan-auftrag-118.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 3 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Betreff
+E     - definition: Ihr Auftrag 2026-118
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_______ test_80_mehrfaches_enter_schickt_nur_eine_archiv_anfrage[webkit] _______
+tests/test_oberflaeche.py:1434: in test_80_mehrfaches_enter_schickt_nur_eine_archiv_anfrage
+    await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_text("Archiviert: scan-auftrag-118.pdf") with timeout 5000ms
+E     - waiting for get_by_text("Archiviert: scan-auftrag-118.pdf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 3 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Betreff
+E     - definition: Ihr Auftrag 2026-118
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - alert: Das Postfach ist gerade nicht erreichbar.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+________________ test_weglassen_gilt_auch_fuer_erkannte_belege _________________
+tests/test_vorlage.py:53: in test_weglassen_gilt_auch_fuer_erkannte_belege
+    assert umgebung("entscheiden", "--nimm", umgebung.kurz(RECHNUNG))[0] == 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_vorlage.py:28: in belege
+    rc = cli.main(["--config", str(tmp_path / "config.toml"), *args])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:533: in main
+    return args.func(args, k)
+           ^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:149: in cmd_entscheiden
+    rc = _nimm_vorgemerkte(args, k, zustand, nehmen) if nehmen else 0
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:160: in _nimm_vorgemerkte
+    b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/vorlage.py:80: in archiviere
+    fund = hole(service, liste(zustand)[h]["mail_id"], h)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/eingang/gmail.py:159: in hole
+    from googleapiclient.errors import HttpError
+E   ModuleNotFoundError: No module named 'googleapiclient'
+____________________ test_nimm_archiviert_und_schliesst_ab _____________________
+tests/test_vorlage.py:59: in test_nimm_archiviert_und_schliesst_ab
+    rc, aus = umgebung("entscheiden", "--nimm", umgebung.kurz(SCAN))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_vorlage.py:28: in belege
+    rc = cli.main(["--config", str(tmp_path / "config.toml"), *args])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:533: in main
+    return args.func(args, k)
+           ^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:149: in cmd_entscheiden
+    rc = _nimm_vorgemerkte(args, k, zustand, nehmen) if nehmen else 0
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:160: in _nimm_vorgemerkte
+    b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/vorlage.py:80: in archiviere
+    fund = hole(service, liste(zustand)[h]["mail_id"], h)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/eingang/gmail.py:159: in hole
+    from googleapiclient.errors import HttpError
+E   ModuleNotFoundError: No module named 'googleapiclient'
+_______________________ test_nimm_ohne_mail_bleibt_offen _______________________
+tests/test_vorlage.py:67: in test_nimm_ohne_mail_bleibt_offen
+    rc, aus = umgebung("entscheiden", "--nimm", umgebung.kurz(SCAN))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_vorlage.py:28: in belege
+    rc = cli.main(["--config", str(tmp_path / "config.toml"), *args])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:533: in main
+    return args.func(args, k)
+           ^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:149: in cmd_entscheiden
+    rc = _nimm_vorgemerkte(args, k, zustand, nehmen) if nehmen else 0
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:160: in _nimm_vorgemerkte
+    b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/vorlage.py:80: in archiviere
+    fund = hole(service, liste(zustand)[h]["mail_id"], h)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/eingang/gmail.py:159: in hole
+    from googleapiclient.errors import HttpError
+E   ModuleNotFoundError: No module named 'googleapiclient'
+=============================== warnings summary ===============================
+tests/test_cli.py: 9 warnings
+tests/test_gesamt_messen.py: 2 warnings
+tests/test_uebergaben.py: 1 warning
+  /home/hem/henemm-buchfuhrung/.claude/worktrees/abstract-wiggling-lightning/src/belege/buchungen.py:250: DeprecationWarning: Binding 1 ('?1') is a named parameter, but you supplied a sequence which requires nameless (qmark) placeholders. Starting with Python 3.14 an sqlite3.ProgrammingError will be raised.
+    db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
+
+tests/test_cli.py: 9 warnings
+tests/test_gesamt_messen.py: 2 warnings
+tests/test_uebergaben.py: 1 warning
+  /home/hem/henemm-buchfuhrung/.claude/worktrees/abstract-wiggling-lightning/src/belege/buchungen.py:250: DeprecationWarning: Binding 2 ('?2') is a named parameter, but you supplied a sequence which requires nameless (qmark) placeholders. Starting with Python 3.14 an sqlite3.ProgrammingError will be raised.
+    db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_dienst.py::test_13_ac2_anhang_ansehen_identische_bytes_und_nichts_geaendert
+FAILED tests/test_dienst.py::test_13_ac2_bild_inline_und_xml_als_text - asser...
+FAILED tests/test_dienst.py::test_13_ac2_unbekannt_weggelassen_falsch_geformt_404
+FAILED tests/test_dienst.py::test_13_ac2_verschwundener_anhang_410 - Assertio...
+FAILED tests/test_dienst.py::test_13_ac3_archivieren_wie_belege_entscheiden_nimm
+FAILED tests/test_dienst.py::test_13_ac3_schon_im_archiv_gilt_als_erfolg - Mo...
+FAILED tests/test_dienst.py::test_13_ac6_sperre_des_taeglichen_laufs_409_nichts_geaendert[archivieren-scan-auftrag-118.pdf]
+FAILED tests/test_dienst.py::test_13_ac7_verschwundener_anhang_410_bleibt_offen
+FAILED tests/test_dienst.py::test_13_ac7_verbindung_scheitert_503_postfach - ...
+FAILED tests/test_dienst.py::test_13_ac7_gmail_fehler_503_postfach - ModuleNo...
+FAILED tests/test_dienst.py::test_13_ac7_post_ohne_anmeldung_401_fremde_herkunft_403[archivieren]
+FAILED tests/test_dienst.py::test_62_ac2_ohne_nur_lesen_wie_heute[archivieren-None]
+FAILED tests/test_dienst.py::test_62_ac2_ohne_nur_lesen_wie_heute[archivieren-]
+FAILED tests/test_dienst.py::test_17_ac3_archivieren_ueber_mcp - assert True ...
+FAILED tests/test_dienst.py::test_17_ac5_fehler_wie_in_der_web_app_bleibt_offen[anhang_archivieren-<lambda>-anhang.fehler.weg]
+FAILED tests/test_gmail.py::test_abfragelimit_wird_abgewartet - ModuleNotFoun...
+FAILED tests/test_oberflaeche.py::test_13_ac9_anhang_ansehen_neues_fenster_mit_identischen_bytes[chromium]
+FAILED tests/test_oberflaeche.py::test_13_ac9_anhang_ansehen_neues_fenster_mit_identischen_bytes[webkit]
+FAILED tests/test_oberflaeche.py::test_13_ac11_archivieren_bis_alles_erledigt[chromium]
+FAILED tests/test_oberflaeche.py::test_13_ac11_archivieren_bis_alles_erledigt[webkit]
+FAILED tests/test_oberflaeche.py::test_13_ac15_neue_flaechen_mindestens_4_5_kontrast[chromium-hell]
+FAILED tests/test_oberflaeche.py::test_13_ac15_neue_flaechen_mindestens_4_5_kontrast[chromium-dunkel]
+FAILED tests/test_oberflaeche.py::test_13_ac15_neue_flaechen_mindestens_4_5_kontrast[webkit-hell]
+FAILED tests/test_oberflaeche.py::test_13_ac15_neue_flaechen_mindestens_4_5_kontrast[webkit-dunkel]
+FAILED tests/test_oberflaeche.py::test_13_ac15_keine_anhangdaten_auf_dem_geraet[chromium]
+FAILED tests/test_oberflaeche.py::test_13_ac15_keine_anhangdaten_auf_dem_geraet[webkit]
+FAILED tests/test_oberflaeche.py::test_57_ac3_enter_und_o_oeffnen_den_anhang[chromium]
+FAILED tests/test_oberflaeche.py::test_57_ac3_enter_und_o_oeffnen_den_anhang[webkit]
+FAILED tests/test_oberflaeche.py::test_57_ac6_erst_enter_oder_ja_archiviert[chromium]
+FAILED tests/test_oberflaeche.py::test_57_ac6_erst_enter_oder_ja_archiviert[webkit]
+FAILED tests/test_oberflaeche.py::test_57_ac6_klick_auf_archivieren_bleibt_ohne_rueckfrage[chromium]
+FAILED tests/test_oberflaeche.py::test_57_ac6_klick_auf_archivieren_bleibt_ohne_rueckfrage[webkit]
+FAILED tests/test_oberflaeche.py::test_80_mehrfaches_enter_schickt_nur_eine_archiv_anfrage[chromium]
+FAILED tests/test_oberflaeche.py::test_80_mehrfaches_enter_schickt_nur_eine_archiv_anfrage[webkit]
+FAILED tests/test_vorlage.py::test_weglassen_gilt_auch_fuer_erkannte_belege
+FAILED tests/test_vorlage.py::test_nimm_archiviert_und_schliesst_ab - ModuleN...
+FAILED tests/test_vorlage.py::test_nimm_ohne_mail_bleibt_offen - ModuleNotFou...
+37 failed, 1798 passed, 1 skipped, 24 warnings in 1275.84s (0:21:15)

@@ -350,6 +350,21 @@ Spezifikation: [docs/specs/datev/quartalspaket.md](specs/datev/quartalspaket.md)
 5. Der Ordner (bei einer Probe der angegebene) muss neu sein und wird bei einem Fehler (ungültiges Quartal, nichts Neues) nicht angelegt.
    Archiv und Datenbanken werden nur gelesen. `belege datev-export` (TOML) bleibt unverändert.
 
+### Gesamtprüfung am DATEV-Bestand (#51)
+
+`werkzeuge/gesamt_messen.py` lässt Auslesen, Zuordnen, Buchungsvorschlag, Hinweistext und Quartalspaket mit einem Aufruf über
+die schon gebuchten Belege laufen und vergleicht sie mit den Buchungen des Steuerbüros. Nach jeder Änderung an den Regeln
+wiederholbar, auf dem Server vom Projektordner aus: `.venv/bin/python werkzeuge/gesamt_messen.py`. Spec mit allen Regeln:
+[docs/specs/datev/gesamtpruefung.md](specs/datev/gesamtpruefung.md).
+
+- Vorgaben: `daten/datev-2026/belege` (`--belege`, Ordner oder ZIP), `daten/kontoblatt.csv` (`--kontoblatt`), alle CSV in
+  `~/messungen/finom` (`--finom`), `config.toml` (`--config`), Bericht nach `~/messungen` (`--bericht`).
+- Ziele: Auslesen je Angabe mindestens 95 % richtig, Zuordnen mindestens 98 % Genauigkeit, die übrigen Schritte mindestens
+  95 %. Unter der Hälfte Abdeckung steht das im Urteil; ohne Grundmenge oder ohne Kontoauszug heißt es „nicht belegbar“.
+- Der Bildschirm zeigt nur Urteile, sie dürfen ins Ticket. Zahlen, Namen und Werte stehen nur im Bericht; ein Berichtsordner
+  in einem Git-Repo oder unter `daten/` wird abgelehnt (Ausgang 1).
+- Liest nur: kein Zugriff auf Archiv, `buchungen.sqlite` oder `bewegungen.sqlite`.
+
 ### Übergabe festhalten und Nachlieferung (#108)
 
 `src/belege/uebergaben.py` (`uebergib(k, quartal, jetzt, probe=None)`, aufgerufen von `belege datev-uebergabe` und

@@ -130,15 +130,20 @@ def _drei_schritte(zahlungen: list[dict], belege: list[tuple]) -> tuple[list[tup
     return eins, menge
 
 
+def gebuchter_zeitraum(zahlungen: list[dict], bank: list[dict]) -> list[dict]:
+    """Zahlungen von der frühesten bis zur spätesten Bankzahlung des Kontoblatts."""
+    von, bis = min((p["datum"] for p in bank), default=""), max((p["datum"] for p in bank), default="")
+    return [t for t in zahlungen if von <= t["datum"] <= bis]
+
+
 def messe(blatt: Path, finom: list[Path], archiv: Path, regeln: Regeln, details: bool):
     rechnungen = lies_kontoblatt(blatt)
     belege = _belege(archiv, regeln)
     zeilen = [{"nummer": r.nummer, "name": r.name, "datum": r.datum, "brutto": r.brutto, "rechnung": r} for r in rechnungen]
     beleg_zu = {id(z["rechnung"]): name for (name, _, _), z in zip(belege, zuordnen(belege, zeilen)) if z is not None}
     bank = bankzahlungen(blatt)
-    von, bis = min((p["datum"] for p in bank), default=""), max((p["datum"] for p in bank), default="")
     alle = finom_zeilen(finom)
-    zahlungen = [t for t in alle if von <= t["datum"] <= bis]  # nur im gebuchten Zeitraum des Kontoblatts
+    zahlungen = gebuchter_zeitraum(alle, bank)
     soll = wahrheit(zahlungen, bank, rechnungen, beleg_zu)
     eins, menge = _drei_schritte(zahlungen, [(n, a) for n, a, _ in belege])
     ist = {f: s for f, s, _, _ in eins}
