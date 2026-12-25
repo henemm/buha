@@ -170,7 +170,9 @@ def _passende_teile(teile: list[tuple], brutto: Decimal | None) -> list[Teil]:
 ZAHL = re.compile(r"(?<![\d.,])\d{1,3}(?:[.,\xa0\N{NARROW NO-BREAK SPACE}]?\d{3})*[.,]\d{2}(?![.,]?\d)")
 SUMME = re.compile(r"\b(?:Gesamtbetrag|Rechnungsbetrag|Endbetrag|Summe brutto|Gesamtsumme(?!\s+Steuer)"
                    r"|Summe(?!\s+Steuer)(?:\s*\(brutto\))?|Gesamt|Total(?!\s+(?:excl|VAT|tax))"
-                   r"|Amount due|Amount paid|Zahlbetrag)(?!\w)", re.I)
+                   r"|Amount due|Amount paid|Zahlbetrag|Zu zahlender Betrag|Auszahlungsbetrag"
+                   # #53: ohne Netto; „Gesamtpreis“ als Spaltenkopf (ohne Betrag in der Zeile) zählt nicht
+                   r"|(?:Gesamtpreis|Insgesamt)(?![\s(:]*netto)(?=[^\n]*\d[.,]\d\d))(?!\w)", re.I)
 # #52: Zeilen wie „USt. Gesamt 100,00 19,00“ oder „Gesamt USt 19,00“ nennen die Steuer, nicht den Rechnungsbetrag.
 _MIT_SATZ = r"(?:\(?\d{1,2}(?:[.,]\d{1,2})?\s?%\)?[\s:]*)?"
 STEUERSUMME = re.compile(
