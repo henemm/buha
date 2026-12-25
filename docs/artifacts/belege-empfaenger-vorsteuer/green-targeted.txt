@@ -1,0 +1,38 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/hem/henemm-buchfuhrung/.claude/worktrees/lively-swimming-pascal
+configfile: pyproject.toml
+plugins: asyncio-1.5.0, aiohttp-1.1.1
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 483 items
+
+tests/test_kontierung.py ............................................... [  9%]
+..................................                                       [ 16%]
+tests/test_kontierung_messen.py ...                                      [ 17%]
+tests/test_gesamt_messen.py ............................................ [ 26%]
+................................                                         [ 33%]
+tests/test_cli.py ........................................               [ 41%]
+tests/test_buchungen.py ................................................ [ 51%]
+........................................................                 [ 62%]
+tests/test_uebergaben.py ............................................... [ 72%]
+.......................                                                  [ 77%]
+tests/test_konnektor.py ..........................................       [ 86%]
+tests/test_pflichtangaben.py .......                                     [ 87%]
+tests/test_datev.py .................................................... [ 98%]
+........                                                                 [100%]
+
+=============================== warnings summary ===============================
+tests/test_gesamt_messen.py: 2 warnings
+tests/test_cli.py: 9 warnings
+tests/test_uebergaben.py: 1 warning
+  /home/hem/henemm-buchfuhrung/.claude/worktrees/lively-swimming-pascal/src/belege/buchungen.py:250: DeprecationWarning: Binding 1 ('?1') is a named parameter, but you supplied a sequence which requires nameless (qmark) placeholders. Starting with Python 3.14 an sqlite3.ProgrammingError will be raised.
+    db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
+
+tests/test_gesamt_messen.py: 2 warnings
+tests/test_cli.py: 9 warnings
+tests/test_uebergaben.py: 1 warning
+  /home/hem/henemm-buchfuhrung/.claude/worktrees/lively-swimming-pascal/src/belege/buchungen.py:250: DeprecationWarning: Binding 2 ('?2') is a named parameter, but you supplied a sequence which requires nameless (qmark) placeholders. Starting with Python 3.14 an sqlite3.ProgrammingError will be raised.
+    db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 483 passed, 24 warnings in 23.09s =======================
