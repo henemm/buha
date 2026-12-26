@@ -598,21 +598,20 @@ function quelleZeigen(p) {
   kasten.append(el('h3', null, T['belegquelle.titel']),
     el('p', 'unter', mitName(p.quellen.length ? 'belegquelle.satz' : 'belegquelle.leer')));
   for (const q of p.quellen) {
-    const z = el('div', 'kz quellzeile'), txt = el('span'), weg = el('button', 'btn', T['belegquelle.entfernen']);
+    const z = el('div', 'kz quellzeile'), txt = el('span'), weg = el('button', 'verweis', T['belegquelle.entfernen']);
     txt.append(el('span', null, q.adresse), ' ', el('i', 'marke', T['belegquelle.' + q.art]));
     weg.type = 'button';
     weg.addEventListener('click', () => quelleAendern(p, q.adresse, 'entfernen'));
     z.append(txt, weg);
     kasten.append(z);
   }
-  const feld = el('input', 'feld'), knopf = el('button', 'btn', T['belegquelle.hinzufuegen']), m = el('div', 'meldung');
-  const knoepfe = el('div', 'knoepfe'), senden = () => quelleAendern(p, feld.value, 'hinzu');
+  const feld = el('input', 'feld'), knopf = el('button', 'btn quiet', T['belegquelle.hinzufuegen']), m = el('div', 'meldung');
+  const senden = () => quelleAendern(p, feld.value, 'hinzu');
   [feld.type, feld.placeholder, feld.autocomplete, knopf.type, m.role, m.hidden] =
     ['email', T['belegquelle.platzhalter'], 'off', 'button', 'alert', true];
   feld.addEventListener('keydown', e => { if (NATIV[e.key] && !e.isComposing) { e.preventDefault(); senden(); } }); // Eingabetaste
   knopf.addEventListener('click', senden);
-  knoepfe.append(knopf);
-  kasten.append(feld, m, knoepfe, el('p', 'hinweis', mitName('belegquelle.hinweis')));
+  kasten.append(feld, m, knopf, el('p', 'hinweis', mitName('belegquelle.hinweis')));
   $('#zahlung .nachreichen').after(kasten);
 }
 /** Hinzufügen oder Entfernen: der Kasten zeigt den neuen Stand aus der Antwort, die Liste wird nicht neu geladen. */
