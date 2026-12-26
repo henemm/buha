@@ -25,4 +25,4 @@ tests/test_cli.py::test_bar_9_ac9_alte_datenbank_ohne_tabelle_bezahlung
     db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-68 passed, 18 warnings in 2.97s
+68 passed, 18 warnings in 3.68s
