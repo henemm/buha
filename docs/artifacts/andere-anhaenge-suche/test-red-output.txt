@@ -1,0 +1,223 @@
+FFFFFFFFFF..FFFFFFFFFF                                                   [100%]
+=================================== FAILURES ===================================
+E   AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_zuordnung.py:1377: AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_zuordnung.py:1377: AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_zuordnung.py:1377: AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_zuordnung.py:1377: AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_zuordnung.py:1377: AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_zuordnung.py:1377: AttributeError: module 'belege.zuordnung' has no attribute 'suche'
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:63261/api/zahlungen/Z1/suche?q=bahn) [404 Not Found]>\n<CIMultiDictProxy('Content-Type... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 20:15:15 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_dienst.py:3678: AssertionError: 404: Not Found
+E   AssertionError: assert (404 == 200)
+     +  where 404 = <ClientResponse(http://127.0.0.1:63263/api/zahlungen/Z1/suche?q=bahn) [404 Not Found]>\n<CIMultiDictProxy('Content-Type... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 20:15:15 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_dienst.py:3696: AssertionError: assert (404 == 200)
+E   AssertionError: assert 404 == 400
+     +  where 404 = <ClientResponse(http://127.0.0.1:63265/api/zahlungen/Z1/suche) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'tex... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 20:15:15 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_dienst.py:3704: AssertionError: assert 404 == 400
+E   AssertionError: assert 404 == 400
+     +  where 404 = <ClientResponse(http://127.0.0.1:63267/api/zahlungen/Z1/suche?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 20:15:15 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_dienst.py:3704: AssertionError: assert 404 == 400
+E   AssertionError: Locator expected to have count '1'
+    Actual value: 0 
+    Call log:
+      - Expect "to_have_count" locator("#zahlung .vorschlaege") with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege")
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_oberflaeche.py:4828: AssertionError: Locator expected to have count '1'
+E   AssertionError: Locator expected to have count '1'
+    Actual value: 0 
+    Call log:
+      - Expect "to_have_count" locator("#zahlung .vorschlaege") with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege")
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_oberflaeche.py:4828: AssertionError: Locator expected to have count '1'
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#zahlung .vorschlaege").get_by_text("Passt einer dieser Belege?", exact=True) with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege").get_by_text("Passt einer dieser Belege?", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 2 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 26.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 26.11.
+        - text: −4,90 €
+      - button "Muster Kunde GmbH Rechnung 77 16.11. +2.500,00 €":
+        - text: Muster Kunde GmbH Rechnung 77
+        - time: 16.11.
+        - text: +2.500,00 €
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Zahlung ohne Beleg
+      - heading "−4,90 €" [level=2]
+      - paragraph: Beispielbank AG · 26.11.2026
+      - term: Empfänger
+      - definition: Beispielbank AG
+      - term: Verwendungszweck
+      - definition: Kontoführung November
+      - term: Bezahlt am
+      - definition: 26.11.2026
+      - heading "Beleg nachreichen" [level=3]
+      - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+      - button "Datei auswählen"
+      - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+      - heading "Kein Beleg nötig?" [level=3]
+      - radiogroup:
+        - radio "Bankgebühr"
+        - text: Bankgebühr
+        - radio "Umbuchung zwischen eigenen Konten"
+        - text: Umbuchung zwischen eigenen Konten
+        - radio "Zahlung ans Finanzamt"
+        - text: Zahlung ans Finanzamt
+        - radio "Anderer Grund"
+        - text: Anderer Grund
+      - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+      - text: Für alle Zahlungen an Beispielbank AG merken
+      - button "Kein Beleg nötig" [disabled]
+      - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_oberflaeche.py:4848: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#zahlung .vorschlaege").get_by_text("Passt einer dieser Belege?", exact=True) with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege").get_by_text("Passt einer dieser Belege?", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 2 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 26.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 26.11.
+        - text: −4,90 €
+      - button "Muster Kunde GmbH Rechnung 77 16.11. +2.500,00 €":
+        - text: Muster Kunde GmbH Rechnung 77
+        - time: 16.11.
+        - text: +2.500,00 €
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Zahlung ohne Beleg
+      - heading "−4,90 €" [level=2]
+      - paragraph: Beispielbank AG · 26.11.2026
+      - term: Empfänger
+      - definition: Beispielbank AG
+      - term: Verwendungszweck
+      - definition: Kontoführung November
+      - term: Bezahlt am
+      - definition: 26.11.2026
+      - heading "Beleg nachreichen" [level=3]
+      - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+      - button "Datei auswählen"
+      - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+      - heading "Kein Beleg nötig?" [level=3]
+      - radiogroup:
+        - radio "Bankgebühr"
+        - text: Bankgebühr
+        - radio "Umbuchung zwischen eigenen Konten"
+        - text: Umbuchung zwischen eigenen Konten
+        - radio "Zahlung ans Finanzamt"
+        - text: Zahlung ans Finanzamt
+        - radio "Anderer Grund"
+        - text: Anderer Grund
+      - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+      - text: Für alle Zahlungen an Beispielbank AG merken
+      - button "Kein Beleg nötig" [disabled]
+      - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+/Users/hem/Developer/buha/.claude/worktrees/issue-170-andere-anhaenge/tests/test_oberflaeche.py:4848: AssertionError: Locator expected to be visible
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#zahlung .vorschlaege").get_by_placeholder("Andere Anhänge, Mails und Belege durchsuchen", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#zahlung .vorschlaege").get_by_placeholder("Andere Anhänge, Mails und Belege durchsuchen", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#zahlung .vorschlaege").get_by_placeholder("Andere Anhänge, Mails und Belege durchsuchen", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#zahlung .vorschlaege").get_by_placeholder("Andere Anhänge, Mails und Belege durchsuchen", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#zahlung .vorschlaege").get_by_placeholder("Andere Anhänge, Mails und Belege durchsuchen", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#zahlung .vorschlaege").get_by_placeholder("Andere Anhänge, Mails und Belege durchsuchen", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_170_ac1_woerter_und_in_absender_adresse_betreff_dateiname_aussteller_nummer
+FAILED tests/test_zuordnung.py::test_170_ac1_gross_klein_und_satzzeichen_egal
+FAILED tests/test_zuordnung.py::test_170_ac1_betrag_in_cent_gleich - Attribut...
+FAILED tests/test_zuordnung.py::test_170_ac1_zu_kurz_leer_und_ausser_fehlt - ...
+FAILED tests/test_zuordnung.py::test_170_ac1_sortiert_nach_abstand_dann_pruefsumme_hoechstens_zehn_felder_wie_vorschlaege
+FAILED tests/test_zuordnung.py::test_170_ac1_kandidat_ohne_von_und_kaputtes_datum_kein_fehler
+FAILED tests/test_dienst.py::test_170_ac2_suche_nur_passende_nicht_vorgeschlagene_ohne_pfade
+FAILED tests/test_dienst.py::test_170_ac2_suche_in_der_abnahme_instanz_erlaubt
+FAILED tests/test_dienst.py::test_170_ac3_abweisungen_und_nichts_geschrieben[Z1-None-400]
+FAILED tests/test_dienst.py::test_170_ac3_abweisungen_und_nichts_geschrieben[Z1-q1-400]
+FAILED tests/test_oberflaeche.py::test_167_ac8_ohne_vorschlaege_ohne_zeilen_mit_suchfeld[chromium]
+FAILED tests/test_oberflaeche.py::test_167_ac8_ohne_vorschlaege_ohne_zeilen_mit_suchfeld[webkit]
+FAILED tests/test_oberflaeche.py::test_170_ac4_ac5_suchfeld_unter_den_vorschlaegen_treffer_und_nichts_gefunden[chromium]
+FAILED tests/test_oberflaeche.py::test_170_ac4_ac5_suchfeld_unter_den_vorschlaegen_treffer_und_nichts_gefunden[webkit]
+FAILED tests/test_oberflaeche.py::test_170_ac5_suchfehler_als_satz_im_kasten[chromium]
+FAILED tests/test_oberflaeche.py::test_170_ac5_suchfehler_als_satz_im_kasten[webkit]
+FAILED tests/test_oberflaeche.py::test_170_ac5_alte_antworten_werden_verworfen[chromium]
+FAILED tests/test_oberflaeche.py::test_170_ac5_alte_antworten_werden_verworfen[webkit]
+FAILED tests/test_oberflaeche.py::test_170_ac6_zuordnen_ueber_treffer_zahlung_und_anhang_verschwinden[chromium]
+FAILED tests/test_oberflaeche.py::test_170_ac6_zuordnen_ueber_treffer_zahlung_und_anhang_verschwinden[webkit]
+20 failed, 2 passed, 1001 deselected in 206.79s (0:03:26)
