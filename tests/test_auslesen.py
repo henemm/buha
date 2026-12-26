@@ -839,3 +839,20 @@ def test_144_rechnungsnummer_nicht_an_erster_stelle_des_blocks(zeilen, nr):
 
 def test_136_wert_darunter_hat_vorrang_vor_wert_darueber():
     assert _nr136(["Datum 05.05.2026", "Invoice number", "AB-123"]) == "AB-123"
+
+
+
+# ==== #154 AC-10: Rechnung im Mailtext (.eml) für die Zahlungszuordnung lesen. Mail erfunden. ======================
+
+MAILTEXT_154 = ("Guten Tag,\nvielen Dank für Ihren Einkauf bei der Lieferant AG.\n"
+                "Rechnungsnummer 12345\nRechnungsdatum 15.01.2027\nGesamtbetrag 19,99 €\nMuster GmbH\n")
+
+
+@pytest.mark.parametrize("html", [False, True])
+def test_154_ac10_betrag_und_datum_aus_dem_mailtext(html):
+    from test_gmail import eml
+
+    daten = eml("Ihre Rechnung Nr. 12345", MAILTEXT_154, html=html, datum="Sat, 16 Jan 2027 10:00:00 +0100")
+    a = lies(daten, "Mail_2027-01-16_Ihre_Rechnung_Nr_12345.eml")
+    assert a.brutto == Decimal("19.99")
+    assert a.datum == "2027-01-15"  # aus dem Mailtext, nicht aus dem Mailkopf

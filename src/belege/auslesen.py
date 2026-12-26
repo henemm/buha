@@ -76,6 +76,8 @@ def _lies(daten: bytes, dateiname: str = "", regeln: Regeln | None = None) -> An
             return _aus_xml(xml)
         mime = formate.mime_typ(daten, dateiname)
         text = erkennung.pdf_text(daten) if mime == "application/pdf" else ""
+        if mime == "message/rfc822":  # #154: Rechnung im Mailtext
+            text = erkennung.mail_text(daten)
         if len(text.strip()) < erkennung.MIN_TEXT:  # Scan oder Foto: Texterkennung (#68)
             text = erkennung.ocr_text(daten, mime)
         if len(text.strip()) >= erkennung.MIN_TEXT:

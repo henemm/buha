@@ -40,6 +40,10 @@ class DatevKonfig:
         return fehlt
 
 
+SUCHE_MAIL = ("-has:attachment -in:sent -in:drafts -in:spam -in:trash"
+              " (Rechnung OR Invoice OR Beleg OR Quittung OR Receipt OR Gutschrift)")
+
+
 @dataclass
 class Konfiguration:
     archiv_typ: str = "lokal"
@@ -48,6 +52,7 @@ class Konfiguration:
     index_pfad: Path = Path("daten/manifest.jsonl")
     zustand_pfad: Path = Path("daten/zustand.json")
     gmail_suche: str = "label:Belege has:attachment"
+    gmail_suche_mail: str = SUCHE_MAIL  # #154: Mails ohne Anhang mit Rechnung im Text; leer = aus
     gmail_credentials: Path = Path("credentials.json")
     gmail_token: Path = Path("token.json")
     endungen: list[str] = field(
@@ -89,6 +94,7 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
     k.index_pfad = p(index.get("pfad", str(k.index_pfad)))
     k.zustand_pfad = p(index.get("zustand", str(k.zustand_pfad)))
     k.gmail_suche = gmail.get("suche", k.gmail_suche)
+    k.gmail_suche_mail = str(gmail.get("suche_mail", k.gmail_suche_mail))
     k.gmail_credentials = p(gmail.get("credentials", str(k.gmail_credentials)))
     k.gmail_token = p(gmail.get("token", str(k.gmail_token)))
     k.endungen = [e.lower().lstrip(".") for e in eingang.get("endungen", k.endungen)]

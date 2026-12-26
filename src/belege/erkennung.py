@@ -7,6 +7,8 @@ Beleg fehlt der Buchhaltung, ein zu viel archivierter lässt sich nicht mehr lö
 
 from __future__ import annotations
 
+import email
+import email.policy
 import hashlib
 import io
 import os
@@ -15,6 +17,7 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 
 from .formate import mime_typ
@@ -268,3 +271,85 @@ def _nach_inhalt(dateiname: str, text: str, regeln: Regeln) -> Urteil:
     if _fremder_empfaenger(text, regeln.empfaenger):
         return Urteil(UNKLAR, "anderer Rechnungsempfänger")
     return Urteil(BELEG, "Belegmerkmal und Betrag")
+
+
+
+# ---- Rechnung im Mailtext (#154, ADR-0022): Mails ohne Anhang nach Betreff, Text und Kopfzeilen ----
+WERBEWORT = re.compile(r"\b(?:Rabatt|Angebot|Aktion|Newsletter)\w*", re.I)
+LINK = re.compile(r"https?://\S+", re.I)
+MAIL_NUMMER = re.compile(
+    r"(?:Rechnungs-?(?:nummer|nr\.?)|Rechnung Nr\.?|Beleg-?(?:nummer|nr\.?)|Invoice (?:number|no\.?)"
+    r"|Receipt (?:number|no\.?))[ \t]*:?[ \t]*([A-Z0-9/-]*\d[A-Z0-9/-]*)",
+    re.I,
+)
+_BLOCK = {"p", "br", "div", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table"}
+
+
+class _HtmlText(HTMLParser):
+    """Text einer HTML-Mail; Links bleiben als Adresse stehen, damit „Rechnung per Link“ erkennbar ist."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.teile: list[str] = []
+        self._still = 0  # in <script> oder <style>
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self._still += 1
+        elif tag in _BLOCK:
+            self.teile.append("\n")
+        elif tag == "a" and dict(attrs).get("href", "").startswith("http"):
+            self.teile.append(f" {dict(attrs)['href']} ")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self._still:
+            self._still -= 1
+        elif tag in _BLOCK:
+            self.teile.append("\n")
+
+    def handle_data(self, data):
+        if not self._still:
+            self.teile.append(data)
+
+
+def mail_text(daten: bytes) -> str:
+    """Lesbarer Text einer Mail (.eml): der Textteil, sonst der HTML-Teil als Text; leer, wenn nichts lesbar ist."""
+    try:
+        mail = email.message_from_bytes(daten, policy=email.policy.default)
+        teil = mail.get_body(preferencelist=("plain", "html"))
+        if teil is None:
+            return ""
+        inhalt = teil.get_content()
+        if teil.get_content_subtype() != "html":
+            return inhalt
+        leser = _HtmlText()
+        leser.feed(inhalt)
+        return re.sub(r"[ \t\xa0]*\n\s*", "\n", "".join(leser.teile)).strip()
+    except Exception:  # kaputte Mail: wie „nichts lesbar“
+        return ""
+
+
+def beurteile_mail(betreff: str, text: str, regeln: Regeln, bekannt: Bekannt, *, massenmail: bool = False) -> Urteil:
+    """BELEG nur, wenn alles zusammen passt: Belegwort im Betreff, Betrag und Nummer im Text, keine Massenmail,
+    keine Werbung, kein fremder Empfänger. Im Zweifel UNKLAR; ohne Belegwort im Betreff und ohne Angaben KEIN_BELEG."""
+    betrag = bool(BETRAG.search(text))
+    nummer = MAIL_NUMMER.search(text)
+    if privat_bezahlt(text, regeln):
+        return Urteil(KEIN_BELEG, "mit privater Karte bezahlt")
+    if nummer and normiert(nummer[1]) in bekannt.rechnungen:
+        return Urteil(KEIN_BELEG, "Rechnung schon als PDF vorhanden")
+    if not BELEGWORT.search(betreff or ""):
+        if betrag and nummer:
+            return Urteil(UNKLAR, "Rechnungsangaben ohne Belegwort im Betreff")
+        return Urteil(KEIN_BELEG, "keine Rechnung im Mailtext")
+    if massenmail:
+        return Urteil(UNKLAR, "Massenmail mit Belegwort")
+    if WERBEWORT.search(f"{betreff}\n{text}"):
+        return Urteil(UNKLAR, "Werbung mit Belegwort")
+    if _fremder_empfaenger(text, regeln.empfaenger):
+        return Urteil(UNKLAR, "anderer Rechnungsempfänger")
+    if not (betrag and nummer):
+        if LINK.search(text):
+            return Urteil(UNKLAR, "Rechnung per Link, nicht geladen")
+        return Urteil(UNKLAR, "Belegwort ohne Betrag oder Nummer")
+    return Urteil(BELEG, "Rechnung im Mailtext")

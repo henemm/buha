@@ -9,6 +9,9 @@ aufnimmt.
 from __future__ import annotations
 
 import base64
+import email
+import email.policy
+import re
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -24,6 +27,7 @@ SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 # Gmail begrenzt die Abfragen pro Minute. Die Google-Bibliothek wartet zwischen den
 # Versuchen immer länger; acht Versuche überbrücken das Minutenfenster.
 VERSUCHE = 8
+MAIL_TEIL = "mail"  # #154: Teil-Kennung der Mail selbst (Rechnung im Mailtext, Original als .eml)
 
 
 def verbinde(credentials: Path, token: Path, browser: bool = True):
@@ -154,17 +158,41 @@ def _funde(service, mid: str) -> tuple[str, dict, list[Fund]]:
     ]
 
 
+def _kurzform(betreff: str) -> str:
+    return re.sub(r"\W+", "_", betreff).strip("_")[:40] or "ohne_Betreff"
+
+
+def _mail_fund(service, mid: str) -> Fund | None:
+    """#154: Die ganze Mail in Rohform als Fund (.eml), mit ihrem lesbaren Text; None ohne Rohform."""
+    antwort = service.users().messages().get(userId="me", id=mid, format="raw").execute(num_retries=VERSUCHE)
+    if not antwort.get("raw"):
+        return None
+    daten = _b64(antwort["raw"])
+    mail = email.message_from_bytes(daten, policy=email.policy.default)
+    eingang_ms = int(antwort.get("internalDate", "0"))
+    empfangen = datetime.fromtimestamp(eingang_ms / 1000, tz=timezone.utc).isoformat(timespec="seconds")
+    kopf = {k: (str(mail[n]) if mail[n] is not None else None)
+            for k, n in (("von", "From"), ("betreff", "Subject"), ("datum", "Date"), ("message_id", "Message-ID"))}
+    name = f"Mail_{empfangen[:10]}_{_kurzform(kopf['betreff'] or '')}.eml"
+    return Fund(mid, MAIL_TEIL, name, daten, empfangen, kopf, mail["List-Unsubscribe"] is not None,
+                erkennung.mail_text(daten))
+
+
 def hole(service, mail_id: str, pruefsumme: str) -> Fund | None:
-    """Lädt einen vorgemerkten Anhang erneut; None, wenn es ihn im Postfach nicht mehr gibt."""
+    """Lädt einen vorgemerkten Anhang erneut, sonst die Mail selbst (#154), wenn ihr Hash passt; None, wenn es ihn im
+    Postfach nicht mehr gibt."""
     from googleapiclient.errors import HttpError
 
     try:
-        funde = _funde(service, mail_id)[2]
+        treffer = next((f for f in _funde(service, mail_id)[2] if sha256(f.daten) == pruefsumme), None)
+        if treffer is None:
+            mail = _mail_fund(service, mail_id)
+            treffer = mail if mail is not None and sha256(mail.daten) == pruefsumme else None
     except HttpError as ex:
         if ex.status_code == 404:
             return None
         raise
-    return next((f for f in funde if sha256(f.daten) == pruefsumme), None)
+    return treffer
 
 
 def importiere(
@@ -180,9 +208,11 @@ def importiere(
     regeln: erkennung.Regeln | None = None,
     bestand: erkennung.Bekannt | None = None,
     weglassen: Collection[str] = (),
+    suche_mail: str = "",
 ) -> Bericht:
     """Ohne `regeln` kommt jeder Anhang mit passender Endung ins Archiv, außer seine
-    Prüfsumme steht in `weglassen`."""
+    Prüfsumme steht in `weglassen`. Mit `suche_mail` holt ein zweiter Suchlauf Mails ohne Anhang und
+    nimmt die Mail selbst auf, wenn die Regeln sie als Beleg erkennen (#154)."""
     bericht = Bericht()
     kandidaten: list[Fund] = []
     for mid in _nachrichten_ids(service, suche_mit_zeitraum(suche, seit)):
@@ -199,8 +229,12 @@ def importiere(
         if not gefunden:
             bericht.ohne_anhang.append((empfangen[:10], info["von"], info["betreff"]))
 
+    bekannt = bestand or erkennung.Bekannt()
     if regeln is not None:
-        kandidaten = _belege(kandidaten, archiv, regeln, bestand or erkennung.Bekannt(), bericht, weglassen)
+        kandidaten = _belege(kandidaten, archiv, regeln, bekannt, bericht, weglassen)
+    if suche_mail:
+        kandidaten += _mails_ohne_anhang(service, suche_mit_zeitraum(suche_mail, seit), archiv,
+                                         regeln or erkennung.Regeln(), bekannt, bericht, weglassen)
     for fund in kandidaten:
         if sha256(fund.daten) not in weglassen:
             nimm_fund(archiv, fund, bericht, index_pfad, trocken)
@@ -230,6 +264,34 @@ def _belege(funde: list[Fund], archiv: Archiv, regeln, bekannt, bericht: Bericht
             bericht.uebersprungen.append((fund.info["betreff"], fund.dateiname, urteil.grund))
         elif h not in vorgelegt:
             vorgelegt.add(h)
+            bericht.unklar.append((fund, urteil.grund))
+    return aufnehmen
+
+
+def _mails_ohne_anhang(service, suche: str, archiv: Archiv, regeln, bekannt, bericht: Bericht,
+                       weglassen) -> list[Fund]:
+    """#154: Beurteilt Mails ohne Anhang nach Betreff, Text und Kopfzeilen; nach den Anhängen, damit schon als PDF
+    bekannte Rechnungsnummern zählen."""
+    aufnehmen = []
+    for mid in _nachrichten_ids(service, suche):
+        fund = _mail_fund(service, mid)
+        if fund is None:
+            continue
+        bericht.mails += 1
+        h = sha256(fund.daten)
+        if h in weglassen:
+            continue
+        if archiv.existiert(meta_schluessel(h)):
+            aufnehmen.append(fund)  # zählt als „schon vorhanden“
+            continue
+        betreff = fund.info["betreff"] or ""
+        urteil = erkennung.beurteile_mail(betreff, fund.text, regeln, bekannt, massenmail=fund.massenmail)
+        if urteil.art == erkennung.BELEG:
+            aufnehmen.append(fund)
+        elif urteil.art == erkennung.KEIN_BELEG:
+            bericht.kein_beleg.add(h)
+            bericht.uebersprungen.append((betreff, fund.dateiname, urteil.grund))
+        else:
             bericht.unklar.append((fund, urteil.grund))
     return aufnehmen
 
