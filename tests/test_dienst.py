@@ -9,6 +9,7 @@ import zlib
 from html.parser import HTMLParser
 
 import pytest
+from PIL import Image
 
 from belege import cli, dienst, texte_de
 
@@ -322,11 +323,17 @@ async def test_27_ac1_manifest_mit_festgelegtem_inhalt(client):
     assert {k: inhalt[k] for k in ("id", "scope", "start_url", "display", "lang")} == {
         "id": "/", "scope": "/", "start_url": "/", "display": "standalone", "lang": "de"}
     assert inhalt["name"] == inhalt["short_name"] == texte_de.TEXTE["app.name"] == "BuHa"
-    assert inhalt["background_color"] == inhalt["theme_color"] == "#F2F3F5"
+    assert set(inhalt) == {"id", "scope", "start_url", "display", "lang", "name", "short_name", "background_color",
+                           "theme_color", "icons"}
     assert inhalt["icons"] == [
         {"src": "/app/symbol-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
         {"src": "/app/symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
         {"src": "/app/symbol-maske-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]
+
+
+async def test_174_ac1_manifest_in_der_gruenen_palette(client):
+    inhalt = json.loads(await (await client.get("/manifest.webmanifest")).text())
+    assert (inhalt["background_color"], inhalt["theme_color"]) == ("#F2F4F0", "#F2F4F0")
 
 
 def test_27_ac1_index_html_verweist_auf_das_manifest():
@@ -354,7 +361,7 @@ def _png(daten):
     return breite, hoehe, punkt
 
 
-AKZENT = (0x27, 0x50, 0x8C, 255)
+AKZENT = (0x1F, 0x6F, 0x5B, 255)  # #174, ADR-0024
 
 
 @pytest.mark.parametrize("datei,kante,randlos", [
@@ -370,6 +377,22 @@ async def test_27_ac2_symbole_mit_kante_und_eckpunkt(client, datei, kante, randl
         assert ecke == AKZENT
     else:
         assert ecke[3] == 0, ecke
+
+
+@pytest.mark.parametrize("datei", ["symbol-192.png", "symbol-512.png", "symbol-maske-512.png", "symbol-apple-180.png"])
+def test_174_ac2_flaeche_der_symbole_ist_gruen(datei):
+    """Der Eckpunkt sagt bei den durchsichtigen Symbolen nichts über die Farbe; geprüft wird die Fläche über dem Beleg."""
+    with Image.open(WEB / datei) as bild:
+        kante = bild.width
+        assert bild.convert("RGBA").getpixel((kante // 2, kante * 8 // 56)) == AKZENT
+
+
+def test_174_ac2_symbol_svg_nur_gruen_und_weiss():
+    svg = (WEB / "symbol.svg").read_text(encoding="utf-8")
+    # Reihenfolge: Fläche, Beleg, Haken (ohne Füllung, nur Strich)
+    assert re.findall(r'(?:fill|stroke)="([^"]*)"', svg) == ["#1F6F5B", "#FFFFFF", "none", "#1F6F5B"]
+    assert set(re.findall(r"#[0-9A-Fa-f]{3,8}", svg)) == {"#1F6F5B", "#FFFFFF"}
+    assert "style" not in svg and "rgb" not in svg
 
 
 # ---- #27 AC-3: Kopfangaben der installierten App -------------------------------------------------------------------

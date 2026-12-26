@@ -1,0 +1,91 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/hem/henemm-buchfuhrung/.claude/worktrees/giggly-dreaming-tiger
+configfile: pyproject.toml
+plugins: asyncio-1.5.0, aiohttp-1.1.1
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 383 items
+
+tests/test_dienst.py ..........................................F...FFFFF [ 13%]
+FF...................................................................... [ 32%]
+........................................................................ [ 50%]
+........................................................................ [ 69%]
+.........................................................                [ 84%]
+tests/test_anmeldung.py ............................................F... [ 97%]
+...........                                                              [100%]
+
+=================================== FAILURES ===================================
+_________________ test_174_ac1_manifest_in_der_gruenen_palette _________________
+tests/test_dienst.py:324: in test_174_ac1_manifest_in_der_gruenen_palette
+    assert (inhalt["background_color"], inhalt["theme_color"]) == ("#F2F4F0", "#F2F4F0")
+E   AssertionError: assert ('#F2F3F5', '#F2F3F5') == ('#F2F4F0', '#F2F4F0')
+E     
+E     At index 0 diff: '#F2F3F5' != '#F2F4F0'
+E     Use -v to get more diff
+__ test_27_ac2_symbole_mit_kante_und_eckpunkt[symbol-maske-512.png-512-True] ___
+tests/test_dienst.py:365: in test_27_ac2_symbole_mit_kante_und_eckpunkt
+    assert ecke == AKZENT
+E   assert (39, 80, 140, 255) == (31, 111, 91, 255)
+E     
+E     At index 0 diff: 39 != 31
+E     Use -v to get more diff
+__ test_27_ac2_symbole_mit_kante_und_eckpunkt[symbol-apple-180.png-180-True] ___
+tests/test_dienst.py:365: in test_27_ac2_symbole_mit_kante_und_eckpunkt
+    assert ecke == AKZENT
+E   assert (39, 80, 140, 255) == (31, 111, 91, 255)
+E     
+E     At index 0 diff: 39 != 31
+E     Use -v to get more diff
+__________ test_174_ac2_flaeche_der_symbole_ist_gruen[symbol-192.png] __________
+tests/test_dienst.py:375: in test_174_ac2_flaeche_der_symbole_ist_gruen
+    assert bild.convert("RGBA").getpixel((kante // 2, kante * 8 // 56)) == AKZENT
+E   assert (39, 80, 140, 255) == (31, 111, 91, 255)
+E     
+E     At index 0 diff: 39 != 31
+E     Use -v to get more diff
+__________ test_174_ac2_flaeche_der_symbole_ist_gruen[symbol-512.png] __________
+tests/test_dienst.py:375: in test_174_ac2_flaeche_der_symbole_ist_gruen
+    assert bild.convert("RGBA").getpixel((kante // 2, kante * 8 // 56)) == AKZENT
+E   assert (39, 80, 140, 255) == (31, 111, 91, 255)
+E     
+E     At index 0 diff: 39 != 31
+E     Use -v to get more diff
+_______ test_174_ac2_flaeche_der_symbole_ist_gruen[symbol-maske-512.png] _______
+tests/test_dienst.py:375: in test_174_ac2_flaeche_der_symbole_ist_gruen
+    assert bild.convert("RGBA").getpixel((kante // 2, kante * 8 // 56)) == AKZENT
+E   assert (39, 80, 140, 255) == (31, 111, 91, 255)
+E     
+E     At index 0 diff: 39 != 31
+E     Use -v to get more diff
+_______ test_174_ac2_flaeche_der_symbole_ist_gruen[symbol-apple-180.png] _______
+tests/test_dienst.py:375: in test_174_ac2_flaeche_der_symbole_ist_gruen
+    assert bild.convert("RGBA").getpixel((kante // 2, kante * 8 // 56)) == AKZENT
+E   assert (39, 80, 140, 255) == (31, 111, 91, 255)
+E     
+E     At index 0 diff: 39 != 31
+E     Use -v to get more diff
+_________________ test_174_ac2_symbol_svg_nur_gruen_und_weiss __________________
+tests/test_dienst.py:381: in test_174_ac2_symbol_svg_nur_gruen_und_weiss
+    assert re.findall(r'(?:fill|stroke)="([^"]*)"', svg) == ["#1F6F5B", "#FFFFFF", "none", "#1F6F5B"]
+E   AssertionError: assert ['#27508C', '...e', '#27508C'] == ['#1F6F5B', '...e', '#1F6F5B']
+E     
+E     At index 0 diff: '#27508C' != '#1F6F5B'
+E     Use -v to get more diff
+_________________ test_174_ac3_mail_nur_in_der_gruenen_palette _________________
+tests/test_anmeldung.py:871: in test_174_ac3_mail_nur_in_der_gruenen_palette
+    assert farben == [
+E   AssertionError: assert [('body', 'ba...EEF2F8'), ...] == [('body', 'ba...E8EBE5'), ...]
+E     
+E     At index 0 diff: ('body', 'background', '#F2F3F5') != ('body', 'background', '#F2F4F0')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_dienst.py::test_174_ac1_manifest_in_der_gruenen_palette - A...
+FAILED tests/test_dienst.py::test_27_ac2_symbole_mit_kante_und_eckpunkt[symbol-maske-512.png-512-True]
+FAILED tests/test_dienst.py::test_27_ac2_symbole_mit_kante_und_eckpunkt[symbol-apple-180.png-180-True]
+FAILED tests/test_dienst.py::test_174_ac2_flaeche_der_symbole_ist_gruen[symbol-192.png]
+FAILED tests/test_dienst.py::test_174_ac2_flaeche_der_symbole_ist_gruen[symbol-512.png]
+FAILED tests/test_dienst.py::test_174_ac2_flaeche_der_symbole_ist_gruen[symbol-maske-512.png]
+FAILED tests/test_dienst.py::test_174_ac2_flaeche_der_symbole_ist_gruen[symbol-apple-180.png]
+FAILED tests/test_dienst.py::test_174_ac2_symbol_svg_nur_gruen_und_weiss - As...
+FAILED tests/test_anmeldung.py::test_174_ac3_mail_nur_in_der_gruenen_palette
+======================== 9 failed, 374 passed in 28.75s ========================
