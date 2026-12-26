@@ -317,6 +317,16 @@ def test_ac7_fehler_ohne_zeile_lauf_bricht_nicht_ab(fall, monkeypatch, antwort):
     assert code == 0 and zeilen(m) == []
 
 
+def test_ac7_ungueltiges_utf8_ohne_zeile_lauf_geht_weiter(fall, monkeypatch):
+    """Gegenprüfung: `subprocess.run(text=True)` wirft bei ungültigem UTF-8 aus `claude -p` einen UnicodeDecodeError."""
+    andere = zahlung("Z-B", "2026-12-10", -2500, "Unbekannt Shop", "")
+    m = fall([zahlung_a(), andere], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
+    claude = FakeClaude(UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"))
+    code, _ = cli_lauf(m, monkeypatch, claude)
+    assert code == 0 and len(claude.aufrufe) == 1
+    assert [(z["finom_id"], z["ausgang"]) for z in zeilen(m)] == [("Z-B", "nicht_gefunden")]
+
+
 def test_ac7_gmail_fehler_ohne_zeile_lauf_geht_weiter(fall, monkeypatch):
     m = fall([zahlung_a()], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
 

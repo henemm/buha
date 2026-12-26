@@ -68,6 +68,13 @@ class Konfiguration:
     relevanz_modell: str = "sonnet"
     relevanz_zeitgrenze: int = 120  # Sekunden je Aufruf
     relevanz_max_je_lauf: int = 40  # `belege relevanz`: so viele offene je Lauf, der Rest beim nächsten
+    recherche_aktiv: bool = False  # #173: Belegrecherche durch Claude; erst nach der Messung (#175) einschalten
+    recherche_modell: str = "sonnet"
+    recherche_zeitgrenze: int = 120  # Sekunden je Aufruf
+    recherche_max_je_lauf: int = 20  # offene Ausgaben je Lauf, neueste zuerst
+    recherche_tage_nachlauf: int = 7  # jüngere Zahlungen noch nicht: die Rechnung kann nachkommen (zuordnung.VOR)
+    recherche_schwelle_sicher: int | None = None  # leer: nichts ist „sicher“, bis die Messung einen Wert zeigt
+    recherche_schwelle_mittel: int | None = None
 
     def __post_init__(self):
         if self.datev is None:
@@ -124,6 +131,13 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
     k.relevanz_modell = str(r.get("modell", k.relevanz_modell))
     k.relevanz_zeitgrenze = int(r.get("zeitgrenze", k.relevanz_zeitgrenze))
     k.relevanz_max_je_lauf = int(r.get("max_je_lauf", k.relevanz_max_je_lauf))
+    r = roh.get("recherche", {})
+    k.recherche_aktiv = bool(r.get("aktiv", k.recherche_aktiv))
+    k.recherche_modell = str(r.get("modell", k.recherche_modell))
+    for n in ("zeitgrenze", "max_je_lauf", "tage_nachlauf"):
+        setattr(k, "recherche_" + n, int(r.get(n, getattr(k, "recherche_" + n))))
+    for n in ("schwelle_sicher", "schwelle_mittel"):
+        setattr(k, "recherche_" + n, None if r.get(n) in (None, "") else int(r[n]))
     d = roh.get("datev", {})
     k.datev = DatevKonfig(
         beraternummer=d.get("beraternummer"),

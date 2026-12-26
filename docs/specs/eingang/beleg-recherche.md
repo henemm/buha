@@ -136,3 +136,7 @@ Dazu ohne Zählung zum App-Code: `tests/test_recherche.py` (neu), Ergänzung `te
 ## Definition of Done
 
 AC-1 bis AC-17 belegt, betroffene Tests grün, ADR-0025 geschrieben, `[recherche] aktiv` bleibt `false`, keine Änderung an `zuordnung.py`, `dienst.py`, Web-App und `taeglicher-lauf.sh`.
+
+## Changelog
+
+- 2026-12-26: Die neue ADR trägt die Nummer **ADR-0029** (`docs/adr/0029-belegrecherche-durch-claude.md`), nicht 0025: ADR-0025 bis 0028 wurden inzwischen im Hauptstand von #167, #159 und #155 vergeben. Wo diese Spec ADR-0025 für die Belegrecherche nennt, ist ADR-0029 gemeint (auch AC-16).

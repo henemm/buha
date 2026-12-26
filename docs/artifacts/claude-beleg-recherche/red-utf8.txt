@@ -1,0 +1,7 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+/Users/hem/Developer/buha/.claude/worktrees/eventual-baking-blossom/tests/conftest.py:771: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+=========================== short test summary info ============================
+FAILED tests/test_recherche.py::test_ac7_ungueltiges_utf8_ohne_zeile_lauf_geht_weiter
+1 failed, 35 deselected in 0.14s
