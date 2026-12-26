@@ -120,6 +120,16 @@ bleibt, kein zweites Mal Modell). Aufruf aus `belege gmail` (neue Funde) und `be
 offener Einträge; `--messen` nur Zählungen). Schalter `[relevanz] aktiv`. Protokoll und Ausgabe nennen nie Absender,
 Dateinamen oder Inhalte.
 
+**Belegrecherche durch Claude (#173, ADR-0029).** `recherche.py` sucht für offene Ausgaben ohne Beleg Kandidaten-Mails
+in Gmail (nur lesend; Zeitfenster um den Zahltag, Zahlungen jünger als `tage_nachlauf` Tage noch nicht) und legt sie
+Claude vor (`claude -p`, Abo, nur `Read`, Wegwerf-Ordner, Zeitgrenze). Sicherheit = Minimum aus Einschätzung des
+Modells und Deckel der festen Prüfungen (Betrag, Aussteller, Rechnungsnummer, Tagesabstand); das Modell kann nur senken.
+Ohne Kandidaten kein Modellaufruf, Zeile „nicht gefunden“ mit nächstem Schritt. Funde und „nicht gefunden“ stehen nur
+in der Tabelle `recherche` (Vorschläge); Zuordnung und Archiv bleiben unverändert, jeder Fehler ergibt keine Zeile
+und der nächste Lauf fragt erneut. Stufen erst mit `schwelle_sicher`/`schwelle_mittel` nach der Messung (#175).
+Aufruf: `belege recherche [--ohne-browser]`; Schalter `[recherche] aktiv`, standardmäßig aus. Protokoll und Ausgabe
+nennen nie Absender, Betreff oder Inhalte.
+
 ### Buchungen prüfen (#22)
 
 Unter „Aufgaben“ steht die Gruppe der unsicheren Buchungsvorschläge aus `daten/buchungen.sqlite` (#96, nur über
