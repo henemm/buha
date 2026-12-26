@@ -187,3 +187,87 @@ def test_relevanz_f001_von_hand_weggelassen_zurueckgeholt_fragt_nie(umgebung, mo
     assert claude.aufrufe == []  # keiner der beiden fragt das Modell
     e = umgebung.zustand()["anhaenge"][h]
     assert e["stand"] == vorlage.OFFEN and e["relevanz_geprueft"] and not e.get("automatisch")
+
+
+# ==== #167: Angaben offener Anhänge (AC-1) ==========================================================================
+
+TEXT_167 = ("Beispiel Lieferant AG\nMusterweg 1, 12345 Musterstadt\nRechnung\nRechnungsnummer: RE-4711\n"
+            "Rechnungsdatum: 03.12.2026\nSumme brutto 119,00 EUR")
+LESBAR_167, UNLESBAR_167 = b"%PDF-1.7 lesbar167", b"%PDF-1.7 unlesbar167"
+
+
+def fund_167(daten, name="rechnung.pdf"):
+    from belege.eingang.gmail import Fund
+
+    return Fund("m167", "1", name, daten, "2026-12-04T09:00:00+00:00",
+                {"von": "Beispiel Lieferant AG <rechnung@lieferant.beispiel>", "betreff": "Ihre Rechnung", "datum": None,
+                 "message_id": None}, False)
+
+
+@pytest.fixture
+def lesen_167(monkeypatch):
+    monkeypatch.setattr(erkennung, "pdf_text", {LESBAR_167: TEXT_167, UNLESBAR_167: ""}.__getitem__)
+    monkeypatch.setattr(erkennung, "ocr_text", lambda *a, **k: "")
+
+
+def test_167_ac1_offener_anhang_traegt_angaben_betrag_in_cent_datum_aussteller_nummer(tmp_path, lesen_167):
+    # GIVEN ein offener Anhang mit lesbarer erfundener Rechnung
+    from belege import auslesen, vorlage
+    from belege.archiv import LokalesArchiv
+    from belege.eingang.gmail import Bericht
+
+    fund, regeln = fund_167(LESBAR_167), erkennung.Regeln()
+    zustand, h = {}, cli.kern.sha256(LESBAR_167)
+    # WHEN der Lauf ihn merkt
+    vorlage.aktualisiere(zustand, Bericht(unklar=[(fund, "Scan ohne lesbaren Text")]), LokalesArchiv(tmp_path / "archiv"), regeln)
+    # THEN trägt der Eintrag die Angaben
+    gelesen = auslesen.lies(LESBAR_167, "rechnung.pdf", regeln)
+    angaben = zustand["anhaenge"][h]["angaben"]
+    assert angaben == {"betrag": 11900, "datum": "2026-12-03", "aussteller": gelesen.aussteller, "nummer": "RE-4711"}
+    assert angaben["aussteller"].startswith("Beispiel Lieferant AG")
+    assert zustand["anhaenge"][h]["stand"] == vorlage.OFFEN
+
+
+def test_167_ac1_unlesbare_datei_hat_keine_angaben_und_der_lauf_geht_weiter(tmp_path, lesen_167):
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+    from belege.eingang.gmail import Bericht
+
+    fund = fund_167(UNLESBAR_167, "scan.pdf")
+    zustand = {}
+    vorlage.aktualisiere(zustand, Bericht(unklar=[(fund, "Scan ohne lesbaren Text")]), LokalesArchiv(tmp_path / "archiv"),
+                         erkennung.Regeln())
+    e = zustand["anhaenge"][cli.kern.sha256(UNLESBAR_167)]
+    assert e["stand"] == vorlage.OFFEN and "angaben" not in e
+
+
+def test_167_ac1_beim_wiederfinden_bekommt_ein_eintrag_ohne_angaben_sie_nachtraeglich(tmp_path, lesen_167):
+    # GIVEN ein schon offener Eintrag ohne `angaben` (aus der Zeit vor #167)
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+    from belege.eingang.gmail import Bericht
+
+    fund, h = fund_167(LESBAR_167), cli.kern.sha256(LESBAR_167)
+    zustand = {"anhaenge": {h: {"stand": "offen", "grund": "alt", "dateiname": "rechnung.pdf", "datum": "2026-12-04",
+                                "von": "x", "betreff": "y", "mail_id": "m167", "teil_id": "1"}}}
+    # WHEN der Lauf ihn wiederfindet
+    vorlage.aktualisiere(zustand, Bericht(unklar=[(fund, "Scan ohne lesbaren Text")]), LokalesArchiv(tmp_path / "archiv"),
+                         erkennung.Regeln())
+    # THEN trägt er jetzt Angaben; die übrigen Felder bleiben
+    e = zustand["anhaenge"][h]
+    assert e["angaben"]["betrag"] == 11900 and e["angaben"]["nummer"] == "RE-4711" and e["grund"] == "alt"
+
+
+def test_167_ac1_lauf_uebergibt_die_regeln_an_die_merkliste(umgebung, monkeypatch):
+    # GIVEN der tägliche Lauf (befehl gmail)
+    from belege import vorlage
+
+    gesehen = []
+    echt = vorlage.aktualisiere
+    monkeypatch.setattr(vorlage, "aktualisiere", lambda *a, **k: gesehen.append((a, k)) or echt(*a, **k))
+    # WHEN er läuft
+    assert umgebung("gmail")[0] == 0
+    # THEN bekommt `vorlage.aktualisiere` die Regeln der Konfiguration als vierten Wert
+    (a, k), = gesehen
+    regeln = a[3] if len(a) > 3 else k.get("regeln")
+    assert isinstance(regeln, erkennung.Regeln)
