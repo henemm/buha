@@ -204,10 +204,10 @@ def _schemata():
     return {"hell": _tokens(hell), "dunkel": _tokens(dunkel_geraet), "dunkel gesetzt": _tokens(dunkel_gesetzt)}
 
 
-FESTGELEGT_HELL = {"bg": "#F2F3F5", "surface": "#FFFFFF", "col": "#E7E9ED", "ink": "#1A2030", "muted": "#4B5362",
-                   "line": "#D3D7DE", "accent": "#27508C", "on-accent": "#FFFFFF", "warn": "#C2412D"}
-FESTGELEGT_DUNKEL = {"bg": "#111318", "surface": "#1C2028", "col": "#161A21", "ink": "#E9ECF2", "muted": "#98A1B0",
-                     "line": "#2A303B", "accent": "#8FB4F5", "on-accent": "#0F131A", "warn": "#F2735F"}
+FESTGELEGT_HELL = {"bg": "#F2F4F0", "surface": "#FFFFFF", "col": "#E8EBE5", "ink": "#1A2521", "muted": "#4C5752",
+                   "line": "#D3D9D0", "accent": "#1F6F5B", "on-accent": "#FFFFFF", "warn": "#C2412D"}  # #165, ADR-0024
+FESTGELEGT_DUNKEL = {"bg": "#111614", "surface": "#1D2523", "col": "#171D1B", "ink": "#E9EEEB", "muted": "#98A49F",
+                     "line": "#2B3532", "accent": "#62C7AB", "on-accent": "#0F1513", "warn": "#F2735F"}
 
 
 def test_ac5_farbwerte_wie_festgelegt():
@@ -365,7 +365,7 @@ async def test_27_ac2_symbole_mit_kante_und_eckpunkt(client, datei, kante, randl
 def test_27_ac3_kopfangaben_wie_festgelegt():
     k = _kopf()
     farben = {m["media"]: m["content"] for m in k.meta if m.get("name") == "theme-color"}
-    assert farben == {"(prefers-color-scheme: light)": "#F2F3F5", "(prefers-color-scheme: dark)": "#111318"}
+    assert farben == {"(prefers-color-scheme: light)": "#F2F4F0", "(prefers-color-scheme: dark)": "#111614"}
     namen = {m["name"]: m["content"] for m in k.meta if "name" in m and m["name"] != "theme-color"}
     assert namen["apple-mobile-web-app-capable"] == namen["mobile-web-app-capable"] == "yes"
     assert namen["apple-mobile-web-app-status-bar-style"] == "default"

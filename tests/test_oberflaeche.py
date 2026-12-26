@@ -14,8 +14,8 @@ from playwright.async_api import async_playwright, expect  # noqa: E402
 from belege import dienst  # noqa: E402
 
 HANDY, DESKTOP = (390, 844), (1280, 900)
-GRUND = {"hell": "rgb(242, 243, 245)", "dunkel": "rgb(17, 19, 24)"}
-TINTE = {"hell": "rgb(26, 32, 48)", "dunkel": "rgb(233, 236, 242)"}
+GRUND = {"hell": "rgb(242, 244, 240)", "dunkel": "rgb(17, 22, 20)"}  # #165: wie Paula
+TINTE = {"hell": "rgb(26, 37, 33)", "dunkel": "rgb(233, 238, 235)"}
 
 
 @pytest.fixture(params=["chromium", "webkit"])
@@ -175,10 +175,10 @@ NACHSEHEN = "navigator.serviceWorker.getRegistration().then(r => r.update()).cat
 GELADEN = "fetch('/app/app.css').then(r => r.text()).then(t => t.includes('/* Probe #27 */'))"
 VORRAETE = "caches.keys().then(k => k.filter(n => n.startsWith('buha-')))"
 ZURUECK = "document.dispatchEvent(new Event('visibilitychange'))"  # die App kehrt in den Vordergrund zurück
-FLAECHE = {"hell": "rgb(255, 255, 255)", "dunkel": "rgb(28, 32, 40)"}
-SPALTE = {"hell": "rgb(231, 233, 237)", "dunkel": "rgb(22, 26, 33)"}
-AKZENT = {"hell": "rgb(39, 80, 140)", "dunkel": "rgb(143, 180, 245)"}
-AUF_AKZENT = {"hell": "rgb(255, 255, 255)", "dunkel": "rgb(15, 19, 26)"}
+FLAECHE = {"hell": "rgb(255, 255, 255)", "dunkel": "rgb(29, 37, 35)"}
+SPALTE = {"hell": "rgb(232, 235, 229)", "dunkel": "rgb(23, 29, 27)"}
+AKZENT = {"hell": "rgb(31, 111, 91)", "dunkel": "rgb(98, 199, 171)"}
+AUF_AKZENT = {"hell": "rgb(255, 255, 255)", "dunkel": "rgb(15, 21, 19)"}
 
 
 async def warte_bis_wartet(seite, sekunden=15):
@@ -359,7 +359,8 @@ async def test_27_ac12_karte_unten_mittig_ueber_dem_inhalt(versionen):
             assert await seite.locator("#leer").bounding_box() == leer  # die Karte verschiebt den Inhalt nicht
         kasten = await karte.bounding_box()
         assert abs(kasten["x"] - (groesse[0] - kasten["x"] - kasten["width"])) <= 1  # mittig
-        assert abs(groesse[1] - (kasten["y"] + kasten["height"]) - 20) <= 1  # 20 px über dem unteren Rand
+        nav = await seite.locator("#nav").bounding_box()  # #165: über der Glas-Leiste (20 px Rand, 64 px Leiste, 12 px)
+        assert abs(groesse[1] - (kasten["y"] + kasten["height"]) - 96) <= 1 and kasten["y"] + kasten["height"] <= nav["y"]
         assert kasten["width"] <= min(groesse[0] - 32, 26 * 16) + 0.5
         assert await karte.evaluate("k => getComputedStyle(k).position") == "fixed"
         for knopf in ("#neuSpaeter", "#neuLaden"):
@@ -502,7 +503,7 @@ async def test_12_ac4_leiste_liste_nach_monat_und_neuester_beleg(belege_seite):
     await expect(zeilen.nth(0).locator(".marke")).to_have_text("E-Rechnung")
     await expect(zeilen.locator(".marke")).to_have_count(1)
     await expect(seite.get_by_placeholder("Suchen: Absender, Betreff, Datei")).to_be_visible()
-    # Rechts der neueste Beleg; Leiste links, Liste in der Mitte, Beleg rechts.
+    # Rechts der neueste Beleg; Liste links, Beleg rechts, die Leiste unten (#165), Abmelden oben rechts.
     await expect(seite.locator("#beleg h2")).to_have_text("Beispiel Mobilfunk AG")
     await expect(seite.locator("#belegBetreff")).to_have_text("Ihre Rechnung Dezember 2026")
     await expect(seite.locator("#beleg .dkopf")).to_have_text("Beleg")
@@ -512,8 +513,8 @@ async def test_12_ac4_leiste_liste_nach_monat_und_neuester_beleg(belege_seite):
     assert (await angaben(seite))[0] == ["Eingegangen", "10.12.2026, 08:15 Uhr"]
     nav, liste, beleg = [await seite.locator(s).bounding_box() for s in ("#nav", "#belegListe", "#beleg")]
     knopf = await abmelden.bounding_box()
-    assert nav["x"] < 40 and knopf["x"] < 220 and knopf["y"] > BREIT[1] / 2
-    assert nav["x"] + nav["width"] <= liste["x"] and liste["x"] + liste["width"] <= beleg["x"]
+    assert nav["y"] > BREIT[1] / 2 and knopf["x"] > BREIT[0] / 2 and knopf["y"] < liste["y"]
+    assert liste["x"] + liste["width"] <= beleg["x"]
     assert (await seite.get_by_role("link", name="Original öffnen").bounding_box())["height"] >= 44
     assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
     # Neuladen zeigt wieder die Belege; nichts von fremden Adressen.
@@ -739,7 +740,8 @@ async def anhaenge_seite(aiohttp_server, aiohttp_unused_port, browser, buha, mer
     `seite.m` ist die Merkliste."""
     kontexte = []
 
-    async def oeffnen(anhaenge=None, groesse=BREIT, schema="hell", vorher=None, pfad="/", helfer=False, zahlungen=None):
+    async def oeffnen(anhaenge=None, groesse=BREIT, schema="hell", vorher=None, pfad="/", helfer=False, zahlungen=None,
+                      touch=False):
         port = aiohttp_unused_port()
         m = merkliste(anhaenge)
         if zahlungen is not None:  # #84: erfundene Zahlungen in daten/bewegungen.sqlite, `[zuordnung] ab` gesetzt
@@ -749,7 +751,7 @@ async def anhaenge_seite(aiohttp_server, aiohttp_unused_port, browser, buha, mer
         adresse = f"http://{server.host}:{server.port}"
         kontext = await browser.new_context(viewport={"width": groesse[0], "height": groesse[1]}, locale="de-DE",
                                             timezone_id="UTC", color_scheme="dark" if schema == "dunkel" else "light",
-                                            service_workers="allow" if helfer else "block")
+                                            service_workers="allow" if helfer else "block", has_touch=touch, is_mobile=touch)
         kontexte.append(kontext)
         await buha.anmelden_im_browser(kontext, adresse)
         seite = await kontext.new_page()
@@ -827,9 +829,9 @@ async def test_13_ac8_aufgaben_mit_zahl_liste_und_oberstem_anhang(anhaenge_seite
     for name in ("Archivieren", "Weglassen"):
         await expect(knopf(seite, name)).to_be_enabled()
         assert (await knopf(seite, name).bounding_box())["height"] >= 44, name
-    # Leiste links, Liste in der Mitte, Anhang rechts; kein seitliches Rollen, nichts von fremden Adressen.
-    nav, liste, rechts = [await seite.locator(s).bounding_box() for s in ("#nav", "#anhangListe", "#anhang")]
-    assert nav["x"] + nav["width"] <= liste["x"] and liste["x"] + liste["width"] <= rechts["x"]
+    # Liste links, Anhang rechts (die Leiste unten, #165); kein seitliches Rollen, nichts von fremden Adressen.
+    liste, rechts = [await seite.locator(s).bounding_box() for s in ("#anhangListe", "#anhang")]
+    assert liste["x"] + liste["width"] <= rechts["x"]
     assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
     await seite.wait_for_load_state("networkidle")
     assert [a for a in seite.anfragen if not a.startswith(seite.adresse + "/")] == []
@@ -1469,11 +1471,11 @@ async def test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst(anhaenge_sei
     await expect(anhang_zeile(seite, "Beispiel Bahn")).to_be_focused()
 
 
-async def test_57_ac7_knopf_in_der_seitenleiste_und_schliessen(belege_seite):
+async def test_57_ac7_knopf_im_kopf_und_schliessen(belege_seite):
     seite = await belege_seite()
     knopf_tk = seite.get_by_role("button", name="Tastenkürzel")
     await expect(knopf_tk).to_be_visible()
-    assert (await knopf_tk.bounding_box())["x"] < 220
+    assert (await knopf_tk.bounding_box())["x"] > BREIT[0] / 2  # #165: oben rechts neben „Abmelden“
     await knopf_tk.click()
     dialog = seite.get_by_role("dialog", name="Tastenkürzel")
     await expect(dialog).to_be_visible()
@@ -2711,11 +2713,15 @@ def schrifthoehe(daten):
 
 
 async def gemessene_schrift(seite, flaeche, mindestens=0.0):
-    """Wartet, bis der PDF-Betrachter Text zeigt (und, falls verlangt, groß genug); liefert die letzte Messung."""
+    """Wartet, bis der PDF-Betrachter Text zeigt (und, falls verlangt, groß genug); liefert die letzte Messung.
+    Gemessen wird nur der Streifen der Seite (52 bis 90 % der Breite), nicht die Vorschaubilder links und nicht der
+    dunkle Rand rechts im Betrachter (#165)."""
     h = 0
     for _ in range(40):
         await asyncio.sleep(0.25)
-        h = schrifthoehe(await flaeche.screenshot())
+        b = await flaeche.bounding_box()
+        h = schrifthoehe(await seite.screenshot(clip={"x": b["x"] + b["width"] * .52, "y": b["y"],
+                                                      "width": b["width"] * .38, "height": b["height"]}))
         if h and h >= mindestens:
             break
     return h
@@ -4608,3 +4614,116 @@ async def test_relevanz_ac11_zurueckholen_in_der_web_app(anhaenge_seite):
     await expect(seite.locator(ZAHL)).to_have_text("2")
     e = seite.m.zustand()["anhaenge"][seite.m.sha("IMG_1.jpg")]
     assert e["stand"] == "offen" and e["relevanz_geprueft"] and seite.m.archiv_dateien() == []  # die Marke bleibt
+
+
+# ==== #165: Gestaltung wie die anderen PWAs, Bereiche als Glas-Leiste unten (ADR-0024) ===============================
+
+LAGE = """() => { const r = e => document.querySelector(e).getBoundingClientRect();
+  return { nav: r('#nav').toJSON(), page: r('.page').toJSON(), lage: getComputedStyle(document.querySelector('#nav')).position,
+    vorher: getComputedStyle(document.querySelector('.top'), '::before').content }; }"""
+
+
+@pytest.mark.parametrize("groesse", [BREIT, HANDY], ids=["desktop", "handy"])
+async def test_165_ac1_leiste_fest_unten_mittig_ohne_seitenleiste(belege_seite, groesse):
+    seite = await belege_seite(groesse=groesse)
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    for _ in range(2):  # auch nach dem Rollen bleibt die Leiste am selben Ort
+        m = await seite.evaluate(LAGE)
+        nav, page = m["nav"], m["page"]
+        assert m["lage"] == "fixed"
+        assert 0 <= groesse[1] - nav["bottom"] <= 40
+        assert abs(nav["left"] - (groesse[0] - nav["right"])) <= 2
+        assert nav["width"] <= 460
+        assert m["vorher"] in ("none", "normal")  # keine Fläche der Seitenleiste
+        assert abs(page["left"] - (groesse[0] - page["right"])) <= 2  # Inhalt mittig, kein Platz für eine Seitenleiste
+        await seite.mouse.wheel(0, 400)
+
+
+async def test_165_ac2_glas_symbole_markierung_und_wechsel(belege_seite):
+    seite = await belege_seite()
+    nav = seite.locator("#nav")
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    glas = await nav.evaluate("n => { const s = getComputedStyle(n); return [s.backdropFilter || s.webkitBackdropFilter, "
+                              "s.backgroundColor]; }")
+    assert "blur(14px)" in glas[0]
+    assert "0.58" in glas[1]  # Fläche zu 58 % durchscheinend
+    eintraege = nav.get_by_role("link")
+    await expect(eintraege).to_have_text(["Aufgaben", "Belege", "Übergabe"])
+    for i in range(3):
+        symbol, wort = eintraege.nth(i).locator("svg"), eintraege.nth(i).locator("span")
+        await expect(symbol).to_be_visible()
+        s, w = await symbol.bounding_box(), await wort.bounding_box()
+        assert s["y"] + s["height"] <= w["y"] + 1  # Symbol über dem Wort
+    belege, aufgaben = nav.get_by_role("link", name="Belege"), nav.get_by_role("link", name="Aufgaben")
+    await expect(belege).to_have_attribute("aria-current", "page")
+    farben = await seite.evaluate("""() => [...document.querySelectorAll('#nav a')].map(a => [getComputedStyle(a).color,
+      getComputedStyle(a).backgroundColor])""")
+    assert farben[1][0] == AKZENT["hell"] and farben[0][0] != AKZENT["hell"]
+    assert farben[1][1] != farben[0][1]  # Pille hinter dem gewählten Bereich
+    await aufgaben.click()
+    await expect(seite).to_have_url(seite.adresse + "/")
+    await expect(aufgaben).to_have_attribute("aria-current", "page")
+    await expect(belege).not_to_have_attribute("aria-current", "page")
+    await nav.get_by_role("link", name="Übergabe", exact=True).click()
+    await expect(seite).to_have_url(re.compile(r"/#uebergabe$"))
+    await expect(nav.get_by_role("link", name="Übergabe", exact=True)).to_have_attribute("aria-current", "page")
+
+
+async def test_165_ac3_zahl_offener_aufgaben_am_symbol(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await expect(seite.locator(ZAHL)).to_have_text("3")
+    await expect(seite.locator("#anhangListe .monat span")).to_have_text("3 Anhänge")
+    z, s = await seite.locator(ZAHL).bounding_box(), await seite.locator("#navAufgaben svg").bounding_box()
+    assert z["x"] < s["x"] + s["width"] and s["x"] < z["x"] + z["width"]  # die Plakette sitzt am Symbol
+    assert z["y"] < s["y"] + s["height"] and s["y"] < z["y"] + z["height"]
+    await knopf(seite, "Weglassen").click()
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    await expect(seite.locator(ZAHL)).to_have_text("2")
+
+
+@pytest.mark.parametrize("schema", ["hell", "dunkel"])
+async def test_165_ac4_farben_wie_die_anderen_pwas(anhaenge_seite, schema):
+    seite = await anhaenge_seite(schema=schema)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    farben = await seite.evaluate("""() => { const s = e => getComputedStyle(document.querySelector(e));
+      return [s('body').backgroundColor, s('h1').color, s('#navAufgaben').color, s('#anhangListe .gruppe').backgroundColor]; }""")
+    assert farben == [GRUND[schema], TINTE[schema], AKZENT[schema], FLAECHE[schema]]
+    farbe = await seite.evaluate("[...document.querySelectorAll('meta[name=theme-color]')].map(m => [m.media, m.content])")
+    assert farbe == [["(prefers-color-scheme: light)", "#F2F4F0"], ["(prefers-color-scheme: dark)", "#111614"]]
+
+
+async def test_165_ac5_tastenkuerzel_knopf_nur_mit_maus(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    tk, ab = seite.get_by_role("button", name="Tastenkürzel"), seite.get_by_role("button", name="Abmelden", exact=True)
+    await expect(tk).to_be_visible()
+    await expect(ab).to_be_visible()
+    t, a = await tk.bounding_box(), await ab.bounding_box()
+    assert t["x"] + t["width"] <= a["x"] and t["x"] > BREIT[0] / 2 and abs(t["y"] - a["y"]) <= 2 and a["y"] < 80
+    await hilfe_oeffnen(seite)  # die Taste ? öffnet weiter die Übersicht
+    for groesse in ((1024, 1366), HANDY):  # Tablet und Handy mit Touch
+        beruehrt = await anhaenge_seite(groesse=groesse, touch=True)
+        await expect(anhang_zeilen(beruehrt)).to_have_count(3)
+        await expect(beruehrt.get_by_role("button", name="Abmelden", exact=True)).to_be_visible()
+        await expect(beruehrt.get_by_role("button", name="Tastenkürzel")).to_be_hidden()
+
+
+@pytest.mark.parametrize("groesse", [BREIT, DESKTOP, HANDY], ids=["breit", "desktop", "handy"])
+async def test_165_ac6_nichts_wird_von_der_leiste_verdeckt(anhaenge_seite, groesse):
+    seite = await anhaenge_seite(viele_anhaenge(25), groesse=groesse)
+    await expect(anhang_zeilen(seite)).to_have_count(25)
+    await seite.evaluate("scrollTo(0, document.scrollingElement.scrollHeight)")
+    nav = await seite.locator("#nav").bounding_box()
+    letzte = await anhang_zeilen(seite).last.bounding_box()
+    assert letzte["y"] + letzte["height"] <= nav["y"]  # die letzte Zeile lässt sich ganz über die Leiste rollen
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    if groesse == HANDY:
+        await anhang_zeilen(seite).last.click()
+    await knopf(seite, "Weglassen").click()
+    await expect(seite.locator("#leiste")).to_be_visible()
+    await seite.evaluate("document.querySelector('#neu').hidden = false")  # Hinweis „neu“ gleichzeitig
+    for kasten in ("#leiste", "#neu"):
+        k = await seite.locator(kasten).bounding_box()
+        assert k["y"] + k["height"] <= nav["y"], kasten
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)

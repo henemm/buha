@@ -1,0 +1,95 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: <pfad>
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 482 items / 462 deselected / 20 selected
+
+tests/test_oberflaeche.py FFFFFFFFFFFFFFFFFFFF                           [100%]
+
+=================================== FAILURES ===================================
+E   assert (900 - 216) <= 40
+tests/test_oberflaeche.py:4630: assert (900 - 216) <= 40
+E   AssertionError: assert 'static' == 'fixed'
+      
+      - fixed
+      + static
+tests/test_oberflaeche.py:4629: AssertionError: assert 'static' == 'fixed'
+E   assert (900 - 216) <= 40
+tests/test_oberflaeche.py:4630: assert (900 - 216) <= 40
+E   AssertionError: assert 'static' == 'fixed'
+      
+      - fixed
+      + static
+tests/test_oberflaeche.py:4629: AssertionError: assert 'static' == 'fixed'
+E   AssertionError: assert 'blur(14px)' in 'none'
+tests/test_oberflaeche.py:4644: AssertionError: assert 'blur(14px)' in 'none'
+E   AssertionError: assert 'blur(14px)' in 'none'
+tests/test_oberflaeche.py:4644: AssertionError: assert 'blur(14px)' in 'none'
+E   playwright._impl._errors.TimeoutError: Locator.bounding_box: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#navAufgaben svg")
+.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:410: playwright._impl._errors.TimeoutError: Locator.bounding_box: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.bounding_box: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#navAufgaben svg")
+.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:410: playwright._impl._errors.TimeoutError: Locator.bounding_box: Timeout 30000ms exceeded.
+E   AssertionError: assert ['rgb(242, 24...5, 255, 255)'] == ['rgb(242, 24...5, 255, 255)']
+      
+      At index 0 diff: 'rgb(242, 243, 245)' != 'rgb(242, 244, 240)'
+      Use -v to get more diff
+tests/test_oberflaeche.py:4687: AssertionError: assert ['rgb(242, 24...5, 255, 255)'] == ['rgb(242, 24...5, 255, 255)']
+E   AssertionError: assert ['rgb(17, 19,...(28, 32, 40)'] == ['rgb(17, 22,...(29, 37, 35)']
+      
+      At index 0 diff: 'rgb(17, 19, 24)' != 'rgb(17, 22, 20)'
+      Use -v to get more diff
+tests/test_oberflaeche.py:4687: AssertionError: assert ['rgb(17, 19,...(28, 32, 40)'] == ['rgb(17, 22,...(29, 37, 35)']
+E   AssertionError: assert ['rgb(242, 24...5, 255, 255)'] == ['rgb(242, 24...5, 255, 255)']
+      
+      At index 0 diff: 'rgb(242, 243, 245)' != 'rgb(242, 244, 240)'
+      Use -v to get more diff
+tests/test_oberflaeche.py:4687: AssertionError: assert ['rgb(242, 24...5, 255, 255)'] == ['rgb(242, 24...5, 255, 255)']
+E   AssertionError: assert ['rgb(17, 19,...(28, 32, 40)'] == ['rgb(17, 22,...(29, 37, 35)']
+      
+      At index 0 diff: 'rgb(17, 19, 24)' != 'rgb(17, 22, 20)'
+      Use -v to get more diff
+tests/test_oberflaeche.py:4687: AssertionError: assert ['rgb(17, 19,...(28, 32, 40)'] == ['rgb(17, 22,...(29, 37, 35)']
+E   assert ((14 + 139.6875) <= 14)
+tests/test_oberflaeche.py:4699: assert ((14 + 139.6875) <= 14)
+E   assert ((14 + 139.6875) <= 14)
+tests/test_oberflaeche.py:4699: assert ((14 + 139.6875) <= 14)
+E   assert (730.0625 + 84.390625) <= 80
+tests/test_oberflaeche.py:4715: assert (730.0625 + 84.390625) <= 80
+E   assert (730.0625 + 84.390625) <= 80
+tests/test_oberflaeche.py:4715: assert (730.0625 + 84.390625) <= 80
+E   assert (669.96875 + 84.390625) <= 60
+tests/test_oberflaeche.py:4715: assert (669.96875 + 84.390625) <= 60
+E   assert (729.171875 + 84.390625) <= 80
+tests/test_oberflaeche.py:4715: assert (729.171875 + 84.390625) <= 80
+E   assert (729.171875 + 84.390625) <= 80
+tests/test_oberflaeche.py:4715: assert (729.171875 + 84.390625) <= 80
+E   assert (670.078125 + 84.390625) <= 60
+tests/test_oberflaeche.py:4715: assert (670.078125 + 84.390625) <= 60
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_165_ac1_leiste_fest_unten_mittig_ohne_seitenleiste[chromium-desktop]
+FAILED tests/test_oberflaeche.py::test_165_ac1_leiste_fest_unten_mittig_ohne_seitenleiste[chromium-handy]
+FAILED tests/test_oberflaeche.py::test_165_ac1_leiste_fest_unten_mittig_ohne_seitenleiste[webkit-desktop]
+FAILED tests/test_oberflaeche.py::test_165_ac1_leiste_fest_unten_mittig_ohne_seitenleiste[webkit-handy]
+FAILED tests/test_oberflaeche.py::test_165_ac2_glas_symbole_markierung_und_wechsel[chromium]
+FAILED tests/test_oberflaeche.py::test_165_ac2_glas_symbole_markierung_und_wechsel[webkit]
+FAILED tests/test_oberflaeche.py::test_165_ac3_zahl_offener_aufgaben_am_symbol[chromium]
+FAILED tests/test_oberflaeche.py::test_165_ac3_zahl_offener_aufgaben_am_symbol[webkit]
+FAILED tests/test_oberflaeche.py::test_165_ac4_farben_wie_die_anderen_pwas[chromium-hell]
+FAILED tests/test_oberflaeche.py::test_165_ac4_farben_wie_die_anderen_pwas[chromium-dunkel]
+FAILED tests/test_oberflaeche.py::test_165_ac4_farben_wie_die_anderen_pwas[webkit-hell]
+FAILED tests/test_oberflaeche.py::test_165_ac4_farben_wie_die_anderen_pwas[webkit-dunkel]
+FAILED tests/test_oberflaeche.py::test_165_ac5_tastenkuerzel_knopf_nur_mit_maus[chromium]
+FAILED tests/test_oberflaeche.py::test_165_ac5_tastenkuerzel_knopf_nur_mit_maus[webkit]
+FAILED tests/test_oberflaeche.py::test_165_ac6_nichts_wird_von_der_leiste_verdeckt[chromium-breit]
+FAILED tests/test_oberflaeche.py::test_165_ac6_nichts_wird_von_der_leiste_verdeckt[chromium-desktop]
+FAILED tests/test_oberflaeche.py::test_165_ac6_nichts_wird_von_der_leiste_verdeckt[chromium-handy]
+FAILED tests/test_oberflaeche.py::test_165_ac6_nichts_wird_von_der_leiste_verdeckt[webkit-breit]
+FAILED tests/test_oberflaeche.py::test_165_ac6_nichts_wird_von_der_leiste_verdeckt[webkit-desktop]
+FAILED tests/test_oberflaeche.py::test_165_ac6_nichts_wird_von_der_leiste_verdeckt[webkit-handy]
+================ 20 failed, 462 deselected in 114.55s (0:01:54) ================
