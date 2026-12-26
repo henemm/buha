@@ -214,8 +214,12 @@ RABATT = re.compile(r"Rabatt|Skonto|discount|\boff\b|Ersparnis", re.I)
 WAEHRUNGEN = ((re.compile(r"\$|USD"), "USD"), (re.compile(r"£|GBP"), "GBP"), (re.compile(r"CHF"), "CHF"))
 MONATE = {"jan": 1, "feb": 2, "mär": 3, "mae": 3, "mar": 3, "apr": 4, "mai": 5, "may": 5, "jun": 6, "jul": 7,
           "aug": 8, "sep": 9, "okt": 10, "oct": 10, "nov": 11, "dez": 12, "dec": 12}
+# #169: nur echte Monatsnamen (ausgeschrieben oder abgekürzt), kein Wort, das bloß so anfängt
+MONATSNAME = re.compile(r"jan(?:uar|uary)?|feb(?:ruar|ruary)?|mär(?:z)?|mae(?:rz)?|mar(?:ch|s)?|apr(?:il)?|mai|may"
+                        r"|jun[ie]?|jul[iy]?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?"
+                        r"|dez(?:ember)?|dec(?:ember)?", re.I)
 DATUM = re.compile(r"(?<!\d)(?:(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)|(\d{4})-(\d{2})-(\d{2})"
-                   r"|(\d{1,2})\.\s*([A-Za-zÄä]{3,9})\.?\s+(\d{4})|([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})"
+                   r"|(\d{1,2})(?:\.\s*|[ \t]+)([A-Za-zÄä]{3,9})\.?\s+(\d{4})|([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})"
                    r"|(\d{4})/(\d{2})/(\d{2})|(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/]))")
 DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Date d[’']émission|Date de (?:la )?facture"
                         r"|Datum|Date(?!\s+d[’']échéance))\b", re.I)  # #57: Fälligkeit ist kein Rechnungsdatum
@@ -234,7 +238,10 @@ KENNUNG = re.compile(r"\b(?:(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|EU|FI|FR|HR|HU|IE|I
                      r"[0-9A-Z]{8,12}|\d{2,3}/\d{3,4}/\d{4,5})\b")
 HINWEIS_13B = re.compile(r"Steuerschuldnerschaft des Leistungsempfängers|Reverse Charge|§\s?13b", re.I)
 HINWEIS_FREI = re.compile(r"steuerfrei|§\s?4 Nr\.|nicht steuerbar|Kleinunternehmer|§\s?19 UStG", re.I)
-RECHTSFORM = re.compile(r"\b(?:GmbH|AG|UG|GbR|e\.K\.|KG|Inc\.|Ltd|LLC|B\.V\.|S\.A\.|SAS|PBC|Co\.|Pte\.)(?!\w)")
+RECHTSFORM = re.compile(r"\b(?:GmbH|GMBH|AG|UG|GbR|e\.K\.|KG|Inc\.|INC\.|Ltd\.?|LTD\.?|LIMITED|LLC|B\.V\.|S\.A\.|SASU|SAS"
+                        r"|PBC|Co\.|Pte\.|PTE\.|DAC|S\.à r\.l\.|S\.a\.r\.l\.)(?!\w)")
+RECHTSFORM_FOLGE = re.compile(r"[\s&,]*" + RECHTSFORM.pattern)  # #169: „GmbH & Co. KG“, „PTE. LTD.“
+KEIN_NAME = re.compile(r"\?|http|www\.|@|^[^:]{2,40}:\s*\S*\d", re.I)  # #169: Frage, Web, Mail, Beschriftung+Kennung
 UEBERSCHRIFT = re.compile(r"^(?:page\s+\d+(?:\s+(?:of|/)\s+\d+)?|seite\s+\d+(?:\s*(?:von|/)\s*\d+)?|rechnung(?:s\w*)?|invoice|receipt"
                           r"|quittung|beleg|gutschrift|bill to|rechnungsempf[aä]nger|empf[aä]nger|kunde|customer)\W*$", re.I)
 AUSLAND_FORM = re.compile(r"\b(?:Inc\.?|Ltd\.?|LLC|Limited|B\.V\.|S\.A\.|S\.à\s?r\.l\.|PBC|Corp\.?|Pty|Oy|AB|ApS)(?!\w)")
@@ -337,7 +344,7 @@ def _datum(text: str, reihenfolge: str | None = None) -> str | None:
                 return date(int(g[12]), int(g[13]), int(g[14])).isoformat()
             tag, monat, jahr = (g[6], g[7], g[8]) if g[6] else (g[10], g[9], g[11])
             nr = MONATE.get(monat[:3].lower())
-            if nr:
+            if nr and MONATSNAME.fullmatch(monat):
                 return date(int(jahr), nr, int(tag)).isoformat()
         except ValueError:
             continue
@@ -354,7 +361,7 @@ def _datum_hinter(text: str, wort: re.Pattern, reihenfolge: str | None = None) -
         if zeilen[0].strip(" :\t"):
             continue  # weiter Text in der Zeile: Spaltenkopf einer Tabelle, die Folgezeile ist eine Datenzeile
         folge = next((z for z in zeilen[1:] if z.strip()), "")
-        d = _datum(folge)
+        d = _datum(folge, reihenfolge)
         if d:
             return d
     return None
@@ -365,12 +372,24 @@ def _anschrift(zeilen: list[str], i: int) -> bool:
 
 
 SATZWOERTER = {"der", "die", "das", "und", "für", "wir", "sie", "ihr", "ihre", "ist", "sind", "wird", "mit", "von", "bei",
-               "the", "and", "for", "we", "you", "your", "is", "are", "this", "that", "with", "thank", "please", "bitte"}
+               "the", "and", "for", "we", "you", "your", "is", "are", "this", "that", "with", "thank", "please", "bitte",
+               "in", "on", "as", "of", "to"}
 
 
 def _fliesstext(zeile: str) -> bool:
     """#66: ein Satz (mindestens drei Füllwörter) mit zufälliger Rechtsform ist kein Ausstellername."""
     return sum(w in SATZWOERTER for w in re.findall(r"[a-zäöüß]+", zeile.lower())) >= 3
+
+
+def _name_bis_rechtsform(zeile: str) -> str:
+    """#169: Fußzeilen-Anhang hinter der Rechtsform abschneiden, direkt folgende Rechtsformen bleiben dran."""
+    m = RECHTSFORM.search(zeile)
+    if not m:
+        return zeile.strip()
+    ende = m.end()
+    while f := RECHTSFORM_FOLGE.match(zeile, ende):
+        ende = f.end()
+    return zeile[:ende].strip()
 
 
 def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
@@ -380,9 +399,10 @@ def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
     kandidaten = [i for i, z in enumerate(zeilen) if RECHTSFORM.search(z) and not _fliesstext(z)
                   and not any(e in z.lower() for e in eigen)]
     erste = [i for i, z in enumerate(zeilen) if z.strip()][:1]
-    kandidaten = kandidaten or [i for i in erste if re.search(r"[^\W\d_]", zeilen[i]) and not UEBERSCHRIFT.match(zeilen[i].strip())]
+    kandidaten = kandidaten or [i for i in erste if re.search(r"[^\W\d_]", zeilen[i]) and not UEBERSCHRIFT.match(zeilen[i].strip())
+                                and not KEIN_NAME.search(zeilen[i].strip()) and not _fliesstext(zeilen[i])]
     if kandidaten:
-        a.aussteller = zeilen[kandidaten[0]].strip()[:120]
+        a.aussteller = _name_bis_rechtsform(zeilen[kandidaten[0]])[:120]
         a.aussteller_anschrift = _anschrift(zeilen, kandidaten[0])
     for i, z in enumerate(zeilen):
         name = next((e for e in regeln.empfaenger if e.lower() in z.lower()), None)
@@ -630,7 +650,7 @@ def _aus_text(text: str, regeln: Regeln) -> Angaben:
     gutschrift = GUTSCHRIFT_WORT.search(text) or GUTSCHRIFT_KOPF.search(text[:KOPF_LAENGE])
     a = Angaben(quelle="text", art="gutschrift" if gutschrift else "rechnung")
     i_brutto = _betraege(a, zeilen)
-    folge = _schraeg_reihenfolge(text)
+    folge = _schraeg_reihenfolge(text) or ("MT" if re.search(r"\$|USD", text) else "TM")  # #169: Euro Tag/Monat
     a.datum = _datum_hinter(text, DATUM_WORT, folge) or _datum(text, folge)
     a.leistungsdatum = _datum_hinter(text, LEISTUNG_WORT, folge)
     a.rechnungsnummer = _nummer(text)

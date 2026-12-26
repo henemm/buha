@@ -213,8 +213,8 @@ def _schraeg(*zeilen):
 
 @pytest.mark.parametrize("zeile,iso", [
     ("Date 17/11/2025", "2025-11-17"),      # Tag zuerst, eindeutig
-    ("Rechnungsdatum: 5/12/2025", None),    # zweideutig, kein weiterer Anhalt
-    ("Date 03/04/2026", None),
+    ("Rechnungsdatum: 5/12/2025", "2025-12-05"),  # #169: zweideutig, Euro-Beleg: Tag/Monat
+    ("Date 03/04/2026", "2026-04-03"),
     ("Date 11/17/2025", "2025-11-17"),      # Monat zuerst, eindeutig
 ])
 def test_59_datum_schraeg(zeile, iso):
@@ -856,3 +856,73 @@ def test_154_ac10_betrag_und_datum_aus_dem_mailtext(html):
     a = lies(daten, "Mail_2027-01-16_Ihre_Rechnung_Nr_12345.eml")
     assert a.brutto == Decimal("19.99")
     assert a.datum == "2027-01-15"  # aus dem Mailtext, nicht aus dem Mailkopf
+
+
+# ==== #169: Belegdatum und Aussteller (Texte erfunden) =============================================================
+
+def _beleg169(*zeilen):
+    return _aus_text("\n".join(zeilen), Regeln())
+
+
+def test_169_ac1_zweideutiges_schraeg_datum_euro_tag_monat():
+    assert _beleg169("Muster GmbH", "Date 03/04/2026", "Summe brutto 10,00 EUR").datum == "2026-04-03"
+    assert _beleg169("Muster GmbH", "Rechnungsdatum", "03/04/2026", "Gesamt 10,00 €").datum == "2026-04-03"
+
+
+@pytest.mark.parametrize("summe", ["Total $10.00", "Total 10.00 USD"])
+def test_169_ac1_zweideutiges_schraeg_datum_dollar_monat_tag(summe):
+    assert _beleg169("Beispiel Inc.", "Date 03/04/2026", summe).datum == "2026-03-04"
+    assert _beleg169("Beispiel Inc.", "Invoice date", "03/04/2026", summe).datum == "2026-03-04"
+
+
+def test_169_ac1_eindeutiges_datum_bestimmt_die_reihenfolge():
+    a = _beleg169("Muster GmbH", "Date 03/04/2026", "Due 04/25/2026", "Gesamt 10,00 €")
+    assert a.datum == "2026-03-04"
+    a = _beleg169("Beispiel Inc.", "Date 03/04/2026", "Due 25/04/2026", "Total $10.00")
+    assert a.datum == "2026-04-03"
+
+
+@pytest.mark.parametrize("zeile,iso", [("05 März 2026", "2026-03-05"), ("5 Mai 2026", "2026-05-05"),
+                                       ("12 Jan 2026", "2026-01-12"), ("05 Stück 2026", None),
+                                       ("05 Marken 2026", None)])
+def test_169_ac2_monatsname_ohne_punkt(zeile, iso):
+    assert _beleg169("Muster GmbH", "Rechnungsdatum", zeile, "Gesamt 10,00 €").datum == iso
+
+
+@pytest.mark.parametrize("zeile,name", [
+    ("Muster GmbH  Geschäftsführer: Erika Muster T: +49 000 000", "Muster GmbH"),
+    ("Muster AG - Hauptstr. 1 - 12345 Ort", "Muster AG"),
+    ("Muster GmbH & Co. KG - Musterweg 1", "Muster GmbH & Co. KG"),
+    ("Beispiel, PBC 1 Example Street", "Beispiel, PBC"),
+])
+def test_169_ac3_aussteller_nach_der_rechtsform_gekuerzt(zeile, name):
+    assert _beleg169(zeile, "Date 2026-02-02", "Gesamt 10,00 €").aussteller == name
+
+
+@pytest.mark.parametrize("zeile,name", [
+    ("BEISPIEL AI PTE. LTD.", "BEISPIEL AI PTE. LTD."),
+    ("Beispiel DAC", "Beispiel DAC"),
+    ("Beispiel Neo, SASU au capital de 1 000 €", "Beispiel Neo, SASU"),
+    ("Beispiel EU S.à r.l. - 1 avenue Exemple, L-0000 Exempleville", "Beispiel EU S.à r.l."),
+    ("Beispiel Holdings LIMITED", "Beispiel Holdings LIMITED"),
+])
+def test_169_ac4_weitere_rechtsformen(zeile, name):
+    a = _beleg169("Une question ? Consultez notre FAQ : https://beispiel.example/faq", zeile,
+                  "Date 2026-02-02", "Total 10,00 €")
+    assert a.aussteller == name
+
+
+@pytest.mark.parametrize("erste", [
+    "Une question ? Consultez notre FAQ",
+    "Mehr unter https://beispiel.example",
+    "www.beispiel.example",
+    "Kontakt: hilfe@beispiel.example",
+    "Ladepunkt-ID: 1234567",
+    "Invoice for transport as outlined in Article 1 on the system",
+])
+def test_169_ac5_erste_zeile_ist_kein_aussteller(erste):
+    assert _beleg169(erste, "Beispielweg 1", "Date 2026-02-02", "Gesamt 10,00 €").aussteller is None
+
+
+def test_169_ac5_erste_zeile_ohne_rechtsform_bleibt_aussteller():
+    assert _beleg169("Beispiel Laden", "Beispielweg 1", "Date 2026-02-02", "Gesamt 10,00 €").aussteller == "Beispiel Laden"
