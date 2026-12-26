@@ -1,7 +1,7 @@
 ---
 spec_file: docs/specs/fast/postfach-rueckwirkend.md
-spec_sha256: 9c0c5ccdf620ac7286cc71b4b51977299fa9b8fd1fb7f0dcdf17281561f3215f
-spec_frozen_sha256: a36f5221aa0496fdc284557263b8ba98f15d573096719e667a30a1c6005b75c7
+spec_sha256: 1ea5ab0fc79a9910346cf596ee85e6b0a0db7baf04238ded1bf23e70bf3da17b
+spec_frozen_sha256: ac35fcc4fcb3b8f8205aee3ab57ed0e31a060c2e7d1ccabdf7ca61a58fa5a40b
 ---
 
 # PO-Briefing: postfach-rueckwirkend
@@ -16,8 +16,8 @@ Du kannst das Postfach nachträglich ab Zuordnungsbeginn nach Belegen durchsuche
 
 ## Sichtbare Änderung
 
-- **Heute:** Mails aus der Zeit vor dem ersten Lauf wurden nie gelesen.
-- **Danach:** Ein wiederholbarer Nachlauf liest sie, einschliesslich Vortag. Beispiel: Eine erkannte Rechnung landet im Archiv, ein unklarer Anhang bei „offene Anhänge“.
+- **Heute:** Der tägliche Lauf sucht nur seit dem letzten Lauf; ältere Mails seit Zuordnungsbeginn können fehlen.
+- **Danach:** Ein wiederholbarer Nachlauf liest sie, einschliesslich Vortag. Beispiel: Eine erkannte Rechnung landet im Archiv, ein unklarer Anhang bei den offenen Anhängen.
 - **Was wegfällt oder schlechter wird:** Nichts.
 
 ## Definition of Done
@@ -30,7 +30,8 @@ Erfundene Mails prüfen Zeitraum, Doppelschutz, Ablage, Abbruch und täglichen L
 
 ## Kritische Anmerkungen
 
-- Mails vom Vortag des Zuordnungsbeginns werden mit übernommen, als Zeitzonen-Puffer; sie können im Archiv landen.
+- Mails vom Vortag des Zuordnungsbeginns werden als Zeitzonen-Puffer mit übernommen und können im Archiv landen.
+- Belege in Mails ohne Anhang findet auch der Nachlauf nicht; dafür gibt es Ticket #154.
 
 ## Freigabe-Frage
 
