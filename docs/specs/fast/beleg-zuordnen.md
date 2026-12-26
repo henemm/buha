@@ -45,6 +45,10 @@ In der Ansicht einer Zahlung ohne Beleg zeigt BuHa bis zu drei passende Belege a
 
 App-Code: `src/belege/zuordnung.py` (Vorschläge, `regel`, `bestaetigte`), `src/belege/vorlage.py` (Angaben), `src/belege/cli.py` (eine Zeile: `regeln` übergeben), `src/belege/dienst.py` (Vorschläge in `aufgaben`, Weg `zuordnen`), `src/belege/texte_de.py`, `src/belege/web/index.html`, `src/belege/web/app.js`, `src/belege/web/app.css`. Geschätzt rund 220 Zeilen; mehr als fünf Dateien, davon vier klein (Texte, Markup, Stil, eine Zeile CLI), wie bei #85. Keine neuen Abhängigkeiten, keine neuen Berechtigungen, keine neuen Tabellen. Nicht dabei: Suche (#170), Umkehrung beim Anhang (#171), Lösen einer Zuordnung, Belegquelle je Lieferant (#158).
 
+## Definition of Done
+
+Alle AC erfüllt, alle Tests grün, Durchlauf in der Web-App mit hellen Bildschirmfotos (erfundene Daten), ADR-0024 angelegt, README und Verfahrensdokumentation (neuer Zuordnungsweg) aktualisiert, ausgeliefert nach `docs/betrieb.md`, Stand im Issue.
+
 ## Test Plan
 
 Rot zuerst: `tests/test_zuordnung.py` (Vorschlagsregel AC-2, `regel`/`bestaetigte` AC-7), `tests/test_vorlage.py` bzw. Lauf-Test (AC-1), `tests/test_dienst.py` mit Fixture `zahlungen_client` (AC-2 bis AC-6, lokales Archiv in `tmp_path`, Gmail-Attrappe), `tests/test_oberflaeche.py` mit Playwright (AC-8, AC-9). Dann umsetzen bis grün, danach `.venv/bin/pytest` komplett, Durchlauf in der Web-App mit hellen Bildschirmfotos.
