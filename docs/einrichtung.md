@@ -36,6 +36,24 @@ belege entscheiden --nimm 4f1c22ab90de      # aus Gmail laden und archivieren
 belege entscheiden --weglassen 77aa01c3e5f2 # nie archivieren, nie wieder vorlegen
 ```
 
+**Relevanzprüfung durch Claude (#163).** Unklare Anhänge, die offensichtlich nichts mit der Buchhaltung zu tun haben
+(Grüße, private Fotos), lässt das Programm von Claude prüfen: `claude -p` im Abo, auf dem Server angemeldet, ohne
+API-Schlüssel. Der Inhalt des Anhangs geht dafür an Claude. Nur bei „sicher keine Relevanz“ wird der Anhang
+automatisch weggelassen; BuHa zeigt ihn unter „Weggelassene“ mit der Begründung, „Zurückholen“ macht ihn wieder
+offen. Im Zweifel und bei jedem Fehler bleibt er offen. Nichts wird gelöscht oder archiviert. In `config.toml`:
+
+```toml
+[relevanz]
+aktiv = true        # false schaltet die Prüfung ab (Vorgabe ohne Abschnitt: an)
+modell = "sonnet"
+zeitgrenze = 120    # Sekunden je Aufruf
+max_je_lauf = 40    # `belege relevanz`: so viele offene je Lauf, der Rest beim nächsten
+```
+
+Vor dem Einschalten auf dem Server `belege relevanz --messen` laufen lassen (ändert nichts, gibt nur Zählungen aus):
+Bereits archivierte Belege dürfen dabei nie als „weggelassen“ erscheinen, sonst `aktiv = false` lassen. Danach
+prüft `belege relevanz` die heute offenen Anhänge einmal nach; der tägliche Lauf ruft es nach `belege gmail` auf.
+
 **Zahlungen ohne Beleg.** Dieselbe Liste zeigt in einer zweiten Gruppe Zahlungen, zu denen der Lauf keinen Beleg
 zugeordnet hat (mindestens 7 Tage alt, Ein- und Ausgänge). „Kein Beleg nötig“ mit Grund nimmt eine Zahlung aus der
 Liste; der Grund wird mit Zeitpunkt in `daten/bewegungen.sqlite` (Tabelle `ohne_beleg`) gespeichert, die Kontobewegungen
