@@ -131,6 +131,8 @@ Jede Änderung am Programm ist in der Git-Historie dieses Repositorys nachvollzi
   nächste Lauf holt alles seit dem letzten Erfolg nach
 - am 1. jedes Monats im selben Lauf: `belege pruefen`
 - bei Bedarf: `belege ordner`, `belege datei`
+- einmalig oder bei Bedarf: `belege gmail --rueckwirkend` (liest das Postfach ab dem Vortag des
+  Zuordnungsbeginns erneut; das Postfach wird nur gelesen, nichts wird doppelt archiviert)
 
 ### 4.2 Kontrollen (internes Kontrollsystem)
 | Kontrolle | Häufigkeit | Durchführung |
