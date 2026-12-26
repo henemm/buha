@@ -121,7 +121,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "anmeldung.code.andere": "Andere Adresse",
         "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
         **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
-        **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16, **NEUE_WORTLAUTE_156, **NEUE_WORTLAUTE_163,
+        **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16, **NEUE_WORTLAUTE_156, **NEUE_WORTLAUTE_163, **NEUE_WORTLAUTE_155,
         # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
         "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
         "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
@@ -3427,3 +3427,192 @@ async def test_167_ac6_postfach_nicht_erreichbar_503_postfach_keine_zeile(zahlun
     antwort = await _zuordnen(c, "Z1", sha)
     assert antwort.status == 503 and await antwort.json() == {"fehler": "postfach"}
     assert _stand_167(c) == vorher and _zuordnung_zeilen(c) == []
+
+# ==== #155: „Kein Beleg nötig“ als Regel je Gegenpartei ==============================================================
+
+NEUE_WORTLAUTE_155 = {
+    "zahlung.immer": "Für alle Zahlungen an {name} merken",
+    "zahlung.immer.hinweis": "Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
+                             "Du kannst die Regel unten in der Liste aufheben.",
+    "regeln.titel": "Regeln: Kein Beleg nötig", "regeln.anzahl.eins": "1 Regel", "regeln.anzahl.viele": "{n} Regeln",
+    "regeln.seit": "{grund} · seit {datum}", "regeln.aufheben": "Aufheben"}
+
+
+def test_155_neue_wortlaute_im_katalog():
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_155} == NEUE_WORTLAUTE_155
+
+
+def _regeln_db(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return db.execute("SELECT schluessel, name, grund, programm FROM ohne_beleg_regel ORDER BY 1").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+async def _regeln(c):
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    return (await antwort.json())["regeln"]
+
+
+def _zahlungen_155():
+    from conftest import zahlung
+
+    return [zahlung("A", "2026-11-30", -10000, "Finanzamt Beispielstadt", "Vorauszahlung"),
+            zahlung("B", "2026-11-20", -20000, "FINANZAMT Beispielstadt", "Vorauszahlung alt"),
+            zahlung("C", "2026-11-25", -490, "Beispielbank AG", "Kontoführung"),
+            zahlung("D", "2026-11-22", -100, None, "")]
+
+
+async def test_155_ac1_immer_schreibt_einzeleintrag_und_regel_und_verbirgt_alle_der_gegenpartei(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    assert await _regeln(c) == []
+    antwort = await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D"]
+    assert [e[0] for e in _ohne_beleg(c)] == ["A"]
+    assert _regeln_db(c) == [("FINANZAMTBEISPIELSTADT", "Finanzamt Beispielstadt", "Zahlung ans Finanzamt", _regeln_db(c)[0][3])]
+    regeln = await _regeln(c)
+    assert len(regeln) == 1 and set(regeln[0]) == {"schluessel", "name", "grund", "zeitpunkt"}
+    assert (regeln[0]["schluessel"], regeln[0]["name"], regeln[0]["grund"]) == (
+        "FINANZAMTBEISPIELSTADT", "Finanzamt Beispielstadt", "Zahlung ans Finanzamt")
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", regeln[0]["zeitpunkt"])
+
+
+async def test_155_ac1_name_kommt_vom_server_nicht_aus_dem_koerper(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    antwort = await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True,
+                                                                    "name": "Beispielbank AG", "schluessel": "X"})
+    assert antwort.status == 200
+    assert [r["schluessel"] for r in await _regeln(c)] == ["FINANZAMTBEISPIELSTADT"]
+
+
+async def test_155_ac1_ohne_immer_bleibt_es_bei_der_einzelnen_zahlung(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    assert (await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt"})).status == 200
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D", "B"]
+    assert await _regeln(c) == [] and _regeln_db(c) == []
+
+
+async def test_155_ac5_ohne_namen_400_und_nichts_geschrieben(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    antwort = await c.post_an("/api/zahlungen/D/kein-beleg", json={"grund": "bankgebuehr", "immer": True})
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "ohne-namen"}
+    assert _ohne_beleg(c) == [] and _regeln_db(c) == []
+    assert (await c.post_an("/api/zahlungen/D/kein-beleg", json={"grund": "bankgebuehr"})).status == 200  # ohne immer geht es
+
+
+async def test_155_ac1_grund_fehlt_oder_zahlung_nicht_offen_wie_bei_84(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    assert (await c.post_an("/api/zahlungen/A/kein-beleg", json={"immer": True})).status == 400
+    assert (await c.post_an("/api/zahlungen/GIBTSNICHT/kein-beleg", json={"grund": "finanzamt", "immer": True})).status == 404
+    assert _ohne_beleg(c) == [] and _regeln_db(c) == []
+
+
+async def test_155_ac1_zweite_regel_fuer_dieselbe_gegenpartei_aendert_die_erste_nicht(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
+    antwort = await c.post_an("/api/zahlungen/B/kein-beleg", json={"grund": "privat", "immer": True})
+    assert antwort.status == 200
+    assert [(r["grund"]) for r in await _regeln(c)] == ["Zahlung ans Finanzamt"]
+
+
+async def test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einzeleintrag_bleibt(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
+    antwort = await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    assert await _regeln(c) == [] and _regeln_db(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D", "B"]  # A bleibt als Einzeleintrag weg
+    assert [e[0] for e in _ohne_beleg(c)] == ["A"]
+    assert (await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")).status == 404
+
+
+@pytest.mark.parametrize("schluessel", ["UNBEKANNT", "mit-bindestrich", "x" * 101, "%2e%2e"])
+async def test_155_ac6_unbekannter_oder_ungueltiger_schluessel_404(zahlungen_client, schluessel):
+    c = await zahlungen_client(_zahlungen_155())
+    assert (await c.post_an(f"/api/regeln/{schluessel}/aufheben")).status == 404
+
+
+async def test_155_ac7_zurueck_mit_immer_nimmt_beides_ohne_immer_bleibt_die_regel(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
+    assert (await c.post_an("/api/zahlungen/A/zurueck")).status == 200
+    assert len(await _regeln(c)) == 1 and [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D"]
+    await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt"})
+    assert (await c.post_an("/api/zahlungen/A/zurueck", json={"immer": True})).status == 200
+    assert await _regeln(c) == [] and _ohne_beleg(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["A", "C", "D", "B"]
+
+
+async def test_155_regeln_neueste_zuerst(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    await c.post_an("/api/zahlungen/C/kein-beleg", json={"grund": "bankgebuehr", "immer": True})
+    await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
+    assert [r["name"] for r in await _regeln(c)] == ["Finanzamt Beispielstadt", "Beispielbank AG"]
+
+
+async def test_155_ac8_fremde_herkunft_ohne_anmeldung_und_nur_lesen_schreiben_nichts(zahlungen_client):
+    c = await zahlungen_client(_zahlungen_155())
+    await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
+    nach = _regeln_db(c)
+    schreibwege = (("/api/zahlungen/B/kein-beleg", {"grund": "finanzamt", "immer": True}),
+                   ("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben", None), ("/api/zahlungen/A/zurueck", {"immer": True}))
+    for pfad, koerper in schreibwege:
+        assert (await c.post(pfad, json=koerper, headers={**c.kopf, "Origin": "https://boese.example"})).status == 403, pfad
+    c.session.cookie_jar.clear()
+    for pfad, koerper in schreibwege:
+        assert (await c.post(pfad, json=koerper, headers={"Origin": c.basis})).status == 401, pfad
+    assert _regeln_db(c) == nach
+
+
+@pytest.mark.parametrize("pfad,koerper", [("/api/zahlungen/A/kein-beleg", {"grund": "finanzamt", "immer": True}),
+                                          ("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben", None),
+                                          ("/api/zahlungen/A/zurueck", {"immer": True})])
+async def test_155_ac8_nur_lesen_403_und_nichts_geschrieben(zahlungen_client, pfad, koerper):
+    c = await zahlungen_client(_zahlungen_155(), BUHA_NUR_LESEN="1")
+    vorher = c.m.bewegungen.read_bytes()
+    antwort = await c.post_an(pfad, json=koerper)
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert c.m.bewegungen.read_bytes() == vorher and _regeln_db(c) == []
+
+
+async def test_155_sperre_des_taeglichen_laufs_409_nichts_geschrieben(zahlungen_client):
+    import sqlite3
+
+    c = await zahlungen_client(_zahlungen_155())
+    halten = sqlite3.connect(c.m.bewegungen, timeout=0)
+    halten.execute("BEGIN IMMEDIATE")
+    try:
+        antwort = await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
+        assert antwort.status == 409
+    finally:
+        halten.rollback()
+        halten.close()
+    assert _ohne_beleg(c) == [] and _regeln_db(c) == []
+
+
+async def test_155_ac10_alte_datenbank_ohne_regeltabelle_liefert_leere_regeln_und_legt_nichts_an(zahlungen_client):
+    import sqlite3
+
+    c = await zahlungen_client(_zahlungen_155(), BUHA_NUR_LESEN="1")
+    db = sqlite3.connect(c.m.bewegungen)
+    db.execute("DROP TABLE IF EXISTS ohne_beleg_regel")
+    db.commit()
+    db.close()
+    assert await _regeln(c) == []
+    db = sqlite3.connect(c.m.bewegungen)
+    assert "ohne_beleg_regel" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    db.close()
+
+
+async def test_155_unlesbare_datenbank_regeln_leer(zahlungen_client):
+    c = await zahlungen_client(None)
+    c.m.bewegungen.write_bytes(b"das ist keine Datenbank, sondern Text" * 50)
+    daten = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
+    assert daten["regeln"] == []

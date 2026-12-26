@@ -4883,3 +4883,137 @@ async def test_167_ac9_waehrend_der_anfrage_sind_alle_zuordnen_knoepfe_gesperrt(
     for i in range(2):
         await expect(zuordnen_knoepfe(seite).nth(i)).to_be_disabled()
     await expect(zahlung_zeilen(seite)).to_have_count(1, timeout=8000)
+
+# ==== #155: „Kein Beleg nötig“ als Regel je Gegenpartei ==============================================================
+
+def regel_zeilen(seite):
+    import sqlite3
+
+    db = sqlite3.connect(seite.m.bewegungen)
+    try:
+        return db.execute("SELECT schluessel, grund FROM ohne_beleg_regel ORDER BY 1").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+def zahlungen_regel():
+    """Zwei Zahlungen derselben Gegenpartei, eine andere, eine ohne Namen."""
+    from conftest import zahlung
+
+    return [zahlung("Z-AUS", tag_vor(30), -490, "Beispielbank AG", "Kontoführung November"),
+            zahlung("Z-AUS2", tag_vor(40), -490, "BEISPIELBANK AG", "Kontoführung Oktober"),
+            zahlung("Z-EIN", tag_vor(50), 250000, "Beispiel Kunde GmbH", "Rechnung 77"),
+            zahlung("Z-LEER", tag_vor(60), -100, None, "")]
+
+
+def immer_kaestchen(seite):
+    return seite.locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+
+
+async def test_155_ac9_kaestchen_merkt_regel_gruppe_zeigt_sie_und_aufheben_holt_zahlungen_zurueck(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_regel())
+    await expect(zahlung_zeilen(seite)).to_have_count(4)
+    await expect(seite.locator("#regelKopf")).to_be_hidden()  # ohne Regeln keine Gruppe
+    await expect(immer_kaestchen(seite)).not_to_be_checked()  # nicht vorgewählt
+    await expect(seite.get_by_text("Gilt auch für künftige Zahlungen", exact=False)).to_be_hidden()
+    await seite.locator("#zahlung").get_by_role("radio", name="Bankgebühr", exact=True).check()
+    await immer_kaestchen(seite).check()
+    await expect(seite.get_by_text("Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
+                                   "Du kannst die Regel unten in der Liste aufheben.", exact=True)).to_be_visible()
+    await kein_beleg_knopf(seite).click()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)  # beide der Bank sind weg
+    await expect(seite.locator(ZAHL)).to_have_text("2")
+    await expect(seite.get_by_text("Kein Beleg nötig: Beispielbank AG", exact=True)).to_be_visible()
+    assert regel_zeilen(seite) == [("BEISPIELBANKAG", "Bankgebühr")]
+    await expect(seite.locator("#regelKopf")).to_be_visible()
+    await expect(seite.locator("#regelKopf")).to_contain_text("Regeln: Kein Beleg nötig")
+    await expect(seite.locator("#regelKopf span")).to_have_text("1 Regel")
+    zeile = seite.locator("#regelZeilen .zeile")
+    await expect(zeile).to_have_count(1)
+    await expect(zeile.locator(".name")).to_have_text("Beispielbank AG")
+    await expect(zeile.locator(".sub")).to_have_text(re.compile(r"^Bankgebühr · seit \d{2}\.\d{2}\.\d{4}$"))
+    aufheben = zeile.get_by_role("button", name="Aufheben", exact=True)
+    assert (await aufheben.bounding_box())["height"] >= 44
+    await expect(seite.locator(ZAHL)).to_have_text("2")  # die Gruppe zählt nicht zu den Aufgaben
+    await aufheben.click()
+    await expect(seite.locator("#regelKopf")).to_be_hidden()
+    await expect(zahlung_zeilen(seite)).to_have_count(3)  # Z-AUS bleibt als Einzeleintrag weg
+    assert regel_zeilen(seite) == [] and ohne_beleg_zeilen(seite) == [("Z-AUS", "Bankgebühr")]
+    await seite.reload()
+    await expect(seite.locator("#regelKopf")).to_be_hidden()
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+
+
+async def test_155_ac7_rueckgaengig_nimmt_einzeleintrag_und_regel_zurueck(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_regel())
+    await seite.locator("#zahlung").get_by_role("radio", name="Bankgebühr", exact=True).check()
+    await immer_kaestchen(seite).check()
+    await kein_beleg_knopf(seite).click()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await seite.get_by_role("button", name="Rückgängig", exact=True).click()
+    await expect(zahlung_zeilen(seite)).to_have_count(4)
+    await expect(seite.locator("#regelKopf")).to_be_hidden()
+    assert regel_zeilen(seite) == [] and ohne_beleg_zeilen(seite) == []
+
+
+async def test_155_ac7_ohne_kaestchen_bleibt_rueckgaengig_wie_bisher_und_keine_regel(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_regel())
+    await seite.locator("#zahlung").get_by_role("radio", name="Bankgebühr", exact=True).check()
+    await kein_beleg_knopf(seite).click()
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+    assert regel_zeilen(seite) == [] and ohne_beleg_zeilen(seite) == [("Z-AUS", "Bankgebühr")]
+    await expect(seite.locator("#regelKopf")).to_be_hidden()
+
+
+async def test_155_ac5_ohne_namen_gibt_es_das_kaestchen_nicht(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_regel())
+    await zahlung_zeilen(seite).nth(3).click()
+    await expect(seite.locator("#zahlung .dsub")).to_contain_text(lang(tag_vor(60)))
+    await expect(seite.locator("#zahlung").get_by_role("checkbox")).to_have_count(0)
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung").get_by_role("checkbox")).to_have_count(1)
+
+
+async def test_155_ac9_regel_gruppe_ist_keine_pfeiltasten_zeile(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_regel())
+    await seite.locator("#zahlung").get_by_role("radio", name="Bankgebühr", exact=True).check()
+    await immer_kaestchen(seite).check()
+    await kein_beleg_knopf(seite).click()
+    await expect(seite.locator("#regelZeilen .zeile")).to_have_count(1)
+    for _ in range(8):
+        await seite.keyboard.press("ArrowDown")
+    await expect(seite.locator("#regelZeilen .zeile.gewaehlt")).to_have_count(0)
+    await expect(zahlung_zeilen(seite).nth(1)).to_have_class(re.compile(r"\bgewaehlt\b"))
+
+
+async def test_155_ac9_schmal_gruppe_regeln_ohne_seitliches_rollen(anhaenge_seite):
+    seite = await anhaenge_seite([], groesse=HANDY, zahlungen=zahlungen_regel())
+    await zahlung_zeilen(seite).nth(0).click()
+    await seite.locator("#zahlung").get_by_role("radio", name="Bankgebühr", exact=True).check()
+    await immer_kaestchen(seite).check()
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    await kein_beleg_knopf(seite).click()
+    await expect(seite.get_by_text("Kein Beleg nötig: Beispielbank AG", exact=True)).to_be_visible()
+    await expect(seite.locator("#regelZeilen .zeile")).to_have_count(1)
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    aufheben = seite.locator("#regelZeilen").get_by_role("button", name="Aufheben", exact=True)
+    assert (await aufheben.bounding_box())["height"] >= 44
+    await aufheben.click()
+    await expect(seite.locator("#regelKopf")).to_be_hidden()
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+    assert [a for a in seite.anfragen if not a.startswith(seite.adresse + "/")] == []
+
+
+async def test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_regel())
+    await seite.locator("#zahlung").get_by_role("radio", name="Bankgebühr", exact=True).check()
+    await immer_kaestchen(seite).check()
+    await kein_beleg_knopf(seite).click()
+    await expect(seite.locator("#regelZeilen .zeile")).to_have_count(1)
+    await seite.route("**/api/regeln/*/aufheben", lambda r: r.fulfill(status=409, content_type="application/json",
+                                                                       body='{"fehler": "lauf"}'))
+    await seite.locator("#regelZeilen").get_by_role("button", name="Aufheben", exact=True).click()
+    await expect(seite.locator("#regelZeilen .zeile")).to_have_count(1)
+    assert regel_zeilen(seite) == [("BEISPIELBANKAG", "Bankgebühr")]
