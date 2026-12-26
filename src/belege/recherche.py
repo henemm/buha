@@ -13,13 +13,13 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from . import kurse as kurse_mod
-from . import relevanz, vorlage, zuordnung
+from . import manifest, relevanz, vorlage, zuordnung
 from .auslesen import Angaben, lies
 from .eingang import gmail, kern
 from .erkennung import normiert
@@ -124,22 +124,39 @@ def kandidaten_hash(ks: list[Kandidat]) -> str:
     return hashlib.sha256("\n".join(sorted(f"{k.quelle}:{k.sha256}" for k in ks)).encode()).hexdigest()
 
 
-def _gelernt(pfad: Path) -> dict:
-    """Namensbrücke (#72) aus bestätigten Paaren, nur lesend."""
+def _lernstoff(pfad: Path) -> tuple | None:
+    """Lernstoff der Namensbrücke (#72): Bank, bestätigte Paare, Angaben; nur lesend. None ohne Tabellen oder bei
+    beschädigtem Zwischenstand (dann ohne Namensbrücke)."""
     db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
     try:
         da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         if not {"transaktion", "zuordnung", "beleg_angaben"} <= da:
-            return {}
+            return None
         bank = [{"finom_id": f, "gegenpartei": g} for f, g in db.execute("SELECT finom_id, gegenpartei FROM transaktion")]
         paare = db.execute("SELECT finom_id, sha256 FROM zuordnung WHERE regel IN ('nummer', 'nachgereicht', 'eindeutig')")
         paare, angaben = paare.fetchall(), db.execute("SELECT sha256, angaben FROM beleg_angaben").fetchall()
     finally:
         db.close()
     try:
-        return zuordnung.lerne_namen(bank, [(s, zuordnung._aus_json(j)) for s, j in angaben], paare)
+        return bank, paare, [(s, zuordnung._aus_json(j)) for s, j in angaben]
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def _lerne(stoff: tuple | None, ohne: str | None = None) -> dict:
+    """Namensbrücke aus dem Lernstoff; `ohne`: die Paare dieser Zahlung zählen nicht (Messung ohne Leck, #175)."""
+    if stoff is None:
+        return {}
+    bank, paare, angaben = stoff
+    try:
+        return zuordnung.lerne_namen(bank, angaben, [p for p in paare if p[0] != ohne])
     except (ValueError, TypeError, KeyError):  # beschädigter Zwischenstand: ohne Namensbrücke
         return {}
+
+
+def _gelernt(pfad: Path) -> dict:
+    """Namensbrücke (#72) aus bestätigten Paaren, nur lesend."""
+    return _lerne(_lernstoff(pfad))
 
 
 def _eingabe(zahlung: dict, ks: list[Kandidat], ordner: Path) -> str:
@@ -251,3 +268,131 @@ def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
     finally:
         db.close()
     return b
+
+
+# ---- #175: Messung (docs/specs/fast/recherche-messen.md, ADR-0029), nur lesend ----------------------------------------
+
+MINDEST = 10  # richtige Funde, ab denen eine Schwelle gilt
+BODEN_SICHER = 60  # Deckel ohne Betragstreffer höchstens 39, mit nahem zweiten höchstens 59: „sicher“ erst ab 60
+GRUPPEN = {"nummer": "Regel-Paare", "eindeutig": "Regel-Paare", "manuell": "von Hand", "nachgereicht": "von Hand"}
+
+
+@dataclass
+class Messung:
+    zaehler: dict = field(default_factory=dict)  # (gruppe, art) -> Anzahl, nur das Modell
+    modell: list = field(default_factory=list)  # je Fund (sicherheit, "richtig" | "falsch" | "g", pruefungen)
+    regel: list = field(default_factory=list)
+
+    def zaehle(self, gruppe: str, art: str) -> None:
+        self.zaehler[(gruppe, art)] = self.zaehler.get((gruppe, art), 0) + 1
+
+
+def _paare(pfad: Path, anzahl: int) -> list[tuple[dict, str, str]]:
+    """Bestätigte Ausgaben mit genau einem Beleg, neueste zuerst: (Zahlung wie lies_offene_zahlungen, Prüfsumme, Regel)."""
+    if not pfad.exists():
+        return []
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    try:
+        if not {"transaktion", "zuordnung"} <= {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return []
+        zeilen = db.execute(
+            "SELECT t.finom_id, substr(t.datum, 1, 10) AS tag, t.betrag, t.gegenpartei, t.zweck, z.sha256, z.regel "
+            "FROM zuordnung z JOIN transaktion t ON t.finom_id = z.finom_id WHERE z.regel IN " + zuordnung._BESTAETIGT
+            + " AND (SELECT COUNT(*) FROM zuordnung x WHERE x.finom_id = z.finom_id) = 1 AND t.status = 'Completed' "
+            "AND t.waehrung = 'EUR' AND t.betrag < 0 ORDER BY tag DESC, t.finom_id LIMIT ?", (anzahl,)).fetchall()
+    finally:
+        db.close()
+    return [({"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z}, s, r) for f, d, b, g, z, s, r in zeilen]
+
+
+def _regel_wahl(zahlung: dict, ks: list[Kandidat], gelernt: dict, kurse) -> tuple | None:
+    """Nulllinie ohne Modell: der Kandidat mit eindeutig höchstem Deckel > 0; (Prüfsumme, Sicherheit, Prüfungen)."""
+    ps = [pruefe(zahlung, x.angaben, gelernt, kurse) for x in ks]
+    d = sorted((p.deckel for p in ps), reverse=True)
+    if not d or d[0] <= 0 or (len(d) > 1 and d[1] == d[0]):
+        return None
+    i = max(range(len(ps)), key=lambda n: ps[n].deckel)
+    nahe = len(d) > 1 and d[1] >= d[0] - NAHE
+    ps[i].pruefungen["zweiter_nahe"] = nahe
+    return ks[i].sha256, min(ps[i].deckel, ZWEITER) if nahe else ps[i].deckel, ps[i].pruefungen
+
+
+def _miss(m: Messung, k, z: dict, ks: list[Kandidat], wahr: str | None, gruppe: str, gelernt: dict, aufruf, kurse) -> None:
+    """Modell und Regel auf einer Kandidatenmenge; `wahr` None = Gegenprobe (jeder Fund ein Fehlgriff)."""
+    art = (lambda sha: "richtig" if sha == wahr else "falsch") if wahr else (lambda sha: "g")
+    if (r := _regel_wahl(z, ks, gelernt, kurse)) is not None:
+        m.regel.append((r[1], art(r[0]), r[2]))
+    zeile = _frage(k, z, ks, gelernt, aufruf, kurse) if ks else {"ausgang": "nicht_gefunden"}  # leer: kein Modellaufruf
+    if zeile is None or zeile["ausgang"] != "fund":
+        m.zaehle(gruppe, "fehler" if zeile is None else "nicht_gefunden")
+        return
+    m.modell.append((zeile["sicherheit"], art(zeile["sha256"]), json.loads(zeile["pruefungen"])))
+    m.zaehle(gruppe, "fehlgriff" if wahr is None else art(zeile["sha256"]))
+
+
+def messen(k, service, *, anzahl: int = 40, aufruf=None) -> Messung:
+    """Recherche an bestätigten Paaren messen (Gruppe P) und gegenprobieren ohne den wahren Beleg und seine Mail (G).
+    Schreibt nichts, unabhängig von [recherche] aktiv. Namensbrücke je Paar ohne genau dieses Paar."""
+    pfad, m = k.zustand_pfad.parent / "bewegungen.sqlite", Messung()
+    if not (paare := _paare(pfad, anzahl)):
+        return m
+    stoff, kurse = _lernstoff(pfad), kurse_mod.lies(k.zustand_pfad.parent / kurse_mod.DATEI)
+    merkliste = vorlage.mit_stand(kern.lade_zustand(k.zustand_pfad), vorlage.OFFEN)
+    mails = {e.sha256: e.quell_id.split("/")[0] for e in manifest.lese_index(k.index_pfad) if e.quelle == "gmail" and e.quell_id}
+    for z, sha, regel in paare:
+        gruppe, gelernt = GRUPPEN[regel], _lerne(stoff, ohne=z["finom_id"])
+        try:
+            ks = kandidaten(z, gelernt, service, merkliste, k.regeln)
+        except Exception as ex:  # Gmail-Abfrage gescheitert: nur die Art
+            _fehler(f"Postfach nicht erreichbar ({type(ex).__name__})")
+            m.zaehle(gruppe, "fehler")
+            continue
+        if any(x.sha256 == sha for x in ks):
+            m.zaehle(gruppe, "wahr_unter_kandidaten")
+        _miss(m, k, z, ks, sha, gruppe, gelernt, aufruf, kurse)
+        rest = [x for x in ks if x.sha256 != sha and not (sha in mails and x.fund.mail_id == mails[sha])]
+        _miss(m, k, z, rest, None, "G", gelernt, aufruf, kurse)
+    return m
+
+
+def schwellen(ergebnisse: list[tuple[int, bool]]) -> tuple[int | None, int | None]:
+    """(sicher, mittel) auf den Bandgrenzen 0, 10 … 90; Fehlgriff = nicht richtig (falsch in P oder Fund in G)."""
+    def ab(g):
+        r = sum(1 for s, ok in ergebnisse if ok and s >= g)
+        return r, sum(1 for s, ok in ergebnisse if not ok and s >= g)
+    sicher = next((g for g in range(BODEN_SICHER, 100, 10) if ab(g)[1] == 0 and ab(g)[0] >= MINDEST), None)
+    mittel = next((g for g in range(0, sicher if sicher is not None else 100, 10)
+                   if ab(g)[0] >= MINDEST and 10 * ab(g)[0] >= 9 * sum(ab(g))), None)
+    return sicher, mittel
+
+
+def _band(liste: list, unten: int, art: str) -> int:
+    return sum(1 for s, a, _ in liste if a == art and min(s // 10, 9) * 10 == unten)
+
+
+def bericht(m: Messung) -> list[str]:
+    """Nur Zahlen: Gruppen, Bänder, Prüfungen, Schwellen, Vergleich; nie Namen, Beträge oder Kennungen."""
+    z = lambda g, a: m.zaehler.get((g, a), 0)  # noqa: E731
+    zeilen = [f"P {g}: richtig {z(g, 'richtig')}, falsch {z(g, 'falsch')}, nicht gefunden {z(g, 'nicht_gefunden')}, "
+              f"Fehler {z(g, 'fehler')}, wahrer Beleg unter Kandidaten {z(g, 'wahr_unter_kandidaten')}"
+              for g in ("Regel-Paare", "von Hand")]
+    zeilen.append(f"Gegenprobe (G): Fehlgriff {z('G', 'fehlgriff')}, nicht gefunden {z('G', 'nicht_gefunden')}, "
+                  f"Fehler {z('G', 'fehler')}")
+    zeilen.append("Band: Modell richtig/falsch/Fehlgriff G | Regel richtig/falsch/Fehlgriff G")
+    for u in range(0, 100, 10):
+        werte = [_band(liste, u, a) for liste in (m.modell, m.regel) for a in ("richtig", "falsch", "g")]
+        zeilen.append(f"{u}–{u + 9 if u < 90 else 100}: Modell {werte[0]}/{werte[1]}/{werte[2]} | "
+                      f"Regel {werte[3]}/{werte[4]}/{werte[5]}")
+    for name in [*PUNKTE, "zweiter_nahe"]:
+        ja = [sum(1 for _, a, p in m.modell if (a == "richtig") == richtig and p.get(name)) for richtig in (True, False)]
+        zeilen.append(f"Prüfung {name} (Modell): bei richtigen {ja[0]}, bei Fehlgriffen {ja[1]}")
+    richtige = {}
+    for weg, liste in (("Modell", m.modell), ("Regel", m.regel)):
+        sicher, mittel = schwellen([(s, a == "richtig") for s, a, _ in liste])
+        zeilen.append(f"Schwellen {weg}: sicher {'–' if sicher is None else sicher}, mittel {'–' if mittel is None else mittel}")
+        richtige[weg] = 0 if sicher is None else sum(1 for s, a, _ in liste if a == "richtig" and s >= sicher)
+        richtige[weg + "_schwelle"] = sicher
+    urteil = ("Regel gleich gut oder besser" if richtige["Modell_schwelle"] is None or richtige["Regel"] >= richtige["Modell"]
+              else "Modell vorn")
+    zeilen.append(f"Vergleich (richtige ab „sicher“): Modell {richtige['Modell']}, Regel {richtige['Regel']}: {urteil}")
+    return [*zeilen, "Nichts geändert."]

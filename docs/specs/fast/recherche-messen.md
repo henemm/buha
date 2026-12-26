@@ -1,0 +1,54 @@
+# Mini-Spec: Belegrecherche messen und Schwellen „sicher“ und „mittel“ ableiten (#175)
+
+Teil von Epic #152, Folgeschritt 1b der Spec `docs/specs/eingang/beleg-recherche.md` (#173, ADR-0029). Fast Track: die Messung liest nur und ändert nichts. Pflicht vor jedem Einschalten der Recherche (#178); #173 wird erst danach geschlossen.
+
+## Ziel
+
+`belege recherche --messen` misst auf dem Server, wie oft die Recherche aus #173 den richtigen Beleg wählt und wie oft sie danebengreift, und schlägt daraus `schwelle_sicher` und `schwelle_mittel` vor. Gemessen wird genau der heutige Stand der Kandidatenquellen (Postfach und Merkliste); Archiv-Index und DATEV (#176) bleiben außerhalb.
+
+## Festlegungen
+
+- **Gruppe P (bekannte Paare):** Zahlungen aus `zuordnung` mit `regel IN zuordnung.BESTAETIGT` und genau einem Beleg (Sammel- und Teilzahlungen mit mehreren Belegen entfallen), nur Ausgaben (`betrag < 0`, erledigt, EUR), neueste zuerst, höchstens `--anzahl` (Vorgabe 40). Die Zahlung wird mit denselben Feldern wie `lies_offene_zahlungen` gebildet und so recherchiert, als hätte sie keinen Beleg (`recherche.kandidaten` filtert Zugeordnetes ohnehin nicht). Getrennt ausgewiesen: Regel-Paare (`nummer`, `eindeutig`) und von Hand (`manuell`, `nachgereicht`), dem ehrlichen Maß, weil die Regeln diese Fälle nicht lösten.
+- **Ergebnis je Paar in P:** Fund mit der wahren Prüfsumme = richtig; Fund mit anderer Prüfsumme = falsch (Fehlgriff); `kandidat: null` = nicht gefunden; ungültige Antwort, Zeitgrenze, Exit-Code ≠ 0 = Fehler (nur gezählt). Zusätzlich gezählt: wie oft der wahre Beleg überhaupt unter den Kandidaten war (Maß der Suche). Auch ohne wahren Beleg unter den Kandidaten wird gefragt; ein Fund ist dann falsch.
+- **Namensbrücke ohne Leck:** Für jedes Paar wird die Namensbrücke (`lerne_namen`) aus allen bestätigten Paaren außer genau diesem gebildet. `_gelernt` wird dazu in Lernstoff lesen und Lernen geteilt, Verhalten von `belege recherche` bleibt gleich.
+- **Gruppe G (Gegenprobe):** dieselben Zahlungen, die Kandidatenmenge ohne die wahre Prüfsumme und ohne jeden Kandidaten aus der Mail des wahren Belegs (Mail-Kennung aus dem Archiv-Index, `quell_id.split("/")[0]` bei Quelle `gmail`; sonst nur die Prüfsumme). Jeder Fund in G ist ein Fehlgriff. Bleibt kein Kandidat, zählt das als „nicht gefunden“ ohne Modellaufruf. Höchstens zwei Modellaufrufe je Zahlung (P und G), über `claude -p` (Abo) wie `belege recherche` (`recherche._frage`).
+- **Regel-Spalte (Nulllinie, ohne Modell):** Auf denselben Kandidatenmengen wählt die Regel den Kandidaten mit dem höchsten Deckel (`recherche.pruefe`), nur wenn er eindeutig höchster und größer 0 ist, sonst keinen; Sicherheit = Deckel samt Kappung „zweiter nahe“ (höchstens 59). Gleiche Auswertung wie das Modell.
+- **Ausgabe:** nur Zahlen, nie Namen, Beträge, Betreffe, Dateinamen oder Kennungen. Je Gruppe (P Regel-Paare, P von Hand, G) die Summen; je Sicherheitsband (0–9, 10–19 … 90–100) für Modell und Regel: richtig, falsch, Fehlgriff in G; je feste Prüfung, wie oft sie bei richtigen Funden und bei Fehlgriffen des Modells zutraf (Grundlage, um die Deckel-Startwerte zu beurteilen); die vorgeschlagenen Schwellen für Modell und Regel; der Vergleich; Schlusszeile „Nichts geändert.“.
+- **Schwellenregel (je Weg, auf den Bandgrenzen 0, 10 … 90):** Fehlgriff = falsch in P oder Fund in G. `schwelle_sicher` = niedrigste Bandgrenze ab 60, ab der kein Fehlgriff liegt und mindestens 10 richtige Funde (`MINDEST`); der Boden 60 folgt aus den Deckeln von #173 (ohne Betragstreffer höchstens 39, zweiter Kandidat nahe höchstens 59): „sicher“ gibt es nur mit Betragstreffer und ohne nahen zweiten Kandidaten. `schwelle_mittel` = niedrigste Bandgrenze unter `schwelle_sicher` (ohne `schwelle_sicher`: unter 100), ab der die Präzision richtig / (richtig + Fehlgriffe) mindestens 90 % beträgt bei mindestens 10 richtigen Funden. Ist eine Bedingung nirgends erfüllt, bleibt die Schwelle leer („–“).
+- **Vergleich (Regeln vor Modell):** Die Ausgabe nennt, wie viele richtige Funde Modell und Regel je ab ihrer Schwelle „sicher“ haben, und den Gewinner. Hat die Regel mindestens so viele (oder das Modell keine Schwelle), lautet die Zeile „Regel gleich gut oder besser“: dann werden keine Schwellen eingetragen, und vor #178 kommt ein Folge-Issue zum Zuschnitt.
+- **Nichts wird geschrieben:** `bewegungen.sqlite` nur lesend (`mode=ro`), keine Tabelle `recherche` angelegt, kein Zustand, keine Merkliste, kein Archiv. Läuft unabhängig von `[recherche] aktiv`.
+- **Ergebnis auf dem Server, nicht im Issue:** Die Projektregel (CLAUDE.md, ADR-0016) verbietet Auszählungen und Messwerte aus dem eigenen Bestand im öffentlichen Repo; sie geht dem Issue-Text („Zahlen im Issue“) vor. Die Ausgabe wird auf dem Server in `~/backups/recherche-messung-<JJJJ-MM-TT>.txt` abgelegt; ins Issue kommt nur das Urteil in Worten (Schwellen eingetragen oder leer, Modell oder Regel vorn, Folge-Issues).
+- **Deckel-Startwerte:** Sie bleiben in diesem Schritt unverändert. Zeigt die Ausgabe je Prüfung, dass eine Prüfung bei Fehlgriffen so oft zutrifft wie bei richtigen Funden, folgt ein eigenes Issue mit neuer Messung.
+- Keine echten Belegdaten in Code, Tests, Doku oder Issues; nur erfundene.
+
+## Acceptance Criteria
+
+- **AC-1:** Given zwei erfundene bestätigte Paare (Regel `nummer` mit „Musterhandel GmbH“, 119,00 EUR, und Regel `manuell` mit „Beispielwerk AG“, 59,50 EUR) mit ihren Rechnungsmails im `FakeGmail` und ein gemocktes `claude -p`, das jeweils den wahren Beleg mit 90 wählt / When `recherche.messen` läuft / Then zählt Gruppe P je ein richtig bei „Regel-Paare“ und bei „von Hand“, jeweils im Band von min(90, Deckel), und „wahrer Beleg unter Kandidaten“ 2.
+- **AC-2:** Given ein Paar, dessen Mail auch eine zweite erfundene Rechnung über denselben Betrag enthält, und das Modell wählt in P die zweite / When gemessen wird / Then zählt es als falsch (Fehlgriff) in seinem Band, nicht als richtig.
+- **AC-3:** Given ein Paar und das Modell wählt in der Gegenprobe einen übrig gebliebenen Kandidaten / When gemessen wird / Then zählt das als Fehlgriff in G, und die dem Modell vorgelegte Menge in G enthält weder die wahre Prüfsumme noch einen Kandidaten aus der Mail des wahren Belegs; bleibt nach dem Entfernen kein Kandidat, gibt es in G keinen Modellaufruf und die Zahlung zählt als „nicht gefunden“.
+- **AC-4:** Given der Aussteller eines Paars ist nur über die Namensbrücke aus genau diesem Paar bekannt / When gemessen wird / Then trifft die Prüfung „aussteller“ für dieses Paar nicht zu (Namensbrücke ohne das gemessene Paar); stammt derselbe Name aus einem zweiten Paar, trifft sie zu.
+- **AC-5:** Given Antworten des Modells ohne JSON, mit Kandidat außerhalb der Menge oder Exit-Code 1 / When gemessen wird / Then zählen sie als Fehler, die Messung läuft mit der nächsten Zahlung weiter und endet mit Exit-Code 0.
+- **AC-6:** Given Kandidaten, deren höchster Deckel eindeutig ist, und ein Fall mit zwei gleich hohen Deckeln / When die Regel-Spalte gebildet wird / Then wählt die Regel im ersten Fall den Kandidaten mit Sicherheit = Deckel (mit Kappung 59 bei nahem zweiten) und im zweiten Fall keinen.
+- **AC-7:** Given erfundene Ergebnislisten / When `recherche.schwellen` sie auswertet / Then gilt: kein Fehlgriff ab 80 und 12 richtige ab 80, aber ein Fehlgriff bei 75 ergibt `sicher = 80`; ein Fehlgriff bei 95 ergibt `sicher` leer; nur 9 richtige ergeben `sicher` leer; ohne jeden Fehlgriff ergibt sich nie ein Wert unter 60; `mittel` ist die niedrigste Bandgrenze unter `sicher` mit Präzision ≥ 90 % bei mindestens 10 richtigen, sonst leer; Fehlgriffe aus G zählen in beide Regeln.
+- **AC-8:** Given ein Messlauf über die CLI (`belege recherche --messen --anzahl 2`) mit `[recherche] aktiv = false`, erfundenem Absender „Muster Versand“ und Betreff „Rechnung RE-2026-0042“ / When die Ausgabe geprüft wird / Then läuft die Messung trotz Schalter aus, die Ausgabe enthält Gruppen-, Band-, Prüfungs-, Schwellen- und Vergleichszeilen und „Nichts geändert.“, aber weder Absender, Betreff, Dateiname, Betrag, Gegenpartei noch Kennungen.
+- **AC-9:** Given ein Messlauf mit Funden, Fehlgriffen und Fehlern / When danach `bewegungen.sqlite`, Zustandsdatei, Index und Archiv verglichen werden / Then sind sie byte-gleich unverändert und es gibt keine Tabelle `recherche`.
+- **AC-10:** Given 3 bestätigte Ausgaben-Paare, ein Eingang, eine Sammelzahlung mit zwei Belegen und ein Paar mit Regel `name` / When mit `--anzahl 2` gemessen wird / Then werden genau die 2 neuesten bestätigten Ausgaben-Paare mit genau einem Beleg gemessen.
+- **AC-11:** Given die Ergebnisse, bei denen die Regel ab ihrer Schwelle mindestens so viele richtige Funde hat wie das Modell / When die Vergleichszeile ausgegeben wird / Then lautet sie „Regel gleich gut oder besser“; hat das Modell mehr, nennt sie das Modell (nachgelagert für den echten Lauf: Ergebnis auf dem Server).
+- **AC-12 (nachgelagert):** Given der Hauptstand ist auf dem Server / When `belege recherche --messen` dort läuft / Then liegt die Ausgabe in `~/backups/recherche-messung-<Datum>.txt`, die Schwellen stehen nach der Schwellenregel und dem Vergleich in der Server-Konfiguration `[recherche]` (oder bleiben begründet leer), `[recherche] aktiv` bleibt `false`, und das Issue nennt nur das Urteil in Worten.
+
+## Was darf sich nicht ändern
+
+- `belege recherche` ohne `--messen` verhält sich wie bisher (Tests aus #173 bleiben grün); `zuordnung.py`, `dienst.py`, Web-App, Konnektor und `taeglicher-lauf.sh` bleiben unberührt.
+- Archiv unveränderbar (GoBD), `zuordnung` unverändert; keine Probeläufe gegen das echte Archiv, die etwas schreiben.
+
+## Scope
+
+App-Code: `src/belege/recherche.py` (Paare lesen, Lernstoff ohne Paar, Gegenprobe-Menge, Regel-Wahl, Bänder, Schwellen, `messen`; rund +85), `src/belege/cli.py` (`--messen`, `--anzahl`, Ausgabe nur Zahlen; rund +35). Rund 120 Zeilen, zwei Dateien. Doku: ADR-0029 um Messverfahren und Schwellenregel ergänzen, README-Befehlszeile. Keine neuen Abhängigkeiten, Berechtigungen oder Tabellen. Nicht dabei: Einschalten im täglichen Lauf (#178), Anzeige (#177), DATEV als Quelle (#176), Änderung der Deckel-Startwerte.
+
+## Definition of Done
+
+AC-1 bis AC-11 durch Tests belegt, betroffene Tests (`test_recherche`, `test_relevanz`, `test_gmail`, `test_zuordnung`, `test_cli`) und `.venv/bin/pytest` grün, ADR-0029 und README ergänzt; nach dem Ausliefern AC-12 auf dem Server belegt, Urteil in Worten im Issue, dann #173 und #175 geschlossen.
+
+## Test Plan
+
+Rot zuerst in `tests/test_recherche.py` mit den vorhandenen Helfern (`rechnung`, `rechnungsmail`, `FakeGmail`, `FakeClaude`/`claude_antwort`, `_kein_echtes_claude`): AC-1 bis AC-7, AC-9 bis AC-11 über `recherche.messen` und `recherche.schwellen`; AC-8 über `cli_lauf` mit `--messen`. Echter `claude` und echtes Gmail werden nie aufgerufen. Dann umsetzen bis grün, Gesamtlauf.
