@@ -5017,3 +5017,18 @@ async def test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt(anhaenge_seite)
     await seite.locator("#regelZeilen").get_by_role("button", name="Aufheben", exact=True).click()
     await expect(seite.locator("#regelZeilen .zeile")).to_have_count(1)
     assert regel_zeilen(seite) == [("BEISPIELBANKAG", "Bankgebühr")]
+
+
+# ==== #182 Übergabe-Ansicht rollt am Handy nicht seitlich ==============================================================
+
+@pytest.mark.parametrize("breite", [320, 390])
+async def test_182_uebergabe_rollt_am_handy_nicht_seitlich(paket_seite, breite):
+    """Bei Handybreite bleibt die Seite „Übergabe“ samt Knopfzeile und Hinweis innerhalb des Bildschirms."""
+    seite = await paket_seite()
+    await seite.set_viewport_size({"width": breite, "height": 844})
+    await expect(_tun(seite).get_by_text(PAKET_HINWEIS, exact=True)).to_be_visible()
+    breiter = await seite.evaluate("""() => [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5)
+        .map(e => e.tagName + '#' + e.id + '.' + e.className)""")
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN), breiter
+    hinweis = await seite.locator("#paketHinweis").bounding_box()
+    assert hinweis["x"] + hinweis["width"] <= breite + 0.5, hinweis
