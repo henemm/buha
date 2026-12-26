@@ -1,0 +1,13 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1004 items / 987 deselected / 17 selected
+
+tests/test_recherche.py ..                                               [ 11%]
+tests/test_dienst.py ..........                                          [ 70%]
+tests/test_oberflaeche.py .....                                          [100%]
+
+====================== 17 passed, 987 deselected in 3.05s ======================
