@@ -3650,3 +3650,103 @@ async def test_155_unlesbare_datenbank_regeln_leer(zahlungen_client):
     c.m.bewegungen.write_bytes(b"das ist keine Datenbank, sondern Text" * 50)
     daten = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
     assert daten["regeln"] == []
+
+
+# ==== #171: Offener Anhang „Gehört zu einer Zahlung?“ (AC-2, AC-4) ==================================================
+# Jeder Eintrag in `stapel` trägt `zahlungen`: die Vorschläge nach `zuordnung.zahlungsvorschlaege`, je Zahlung
+# {finom_id, gegenpartei, zweck, betrag, datum, gruende, tage}. Zuordnen über den bestehenden Weg aus #167.
+
+ZAHLUNG_FELDER_171 = {"finom_id", "gegenpartei", "zweck", "betrag", "datum", "gruende", "tage"}
+
+
+def _als_mail_171(c, name):
+    """Macht aus dem Eintrag der Merkliste eine offene Mail ohne Anhang (wie #167)."""
+    zustand = c.m.zustand()
+    zustand["anhaenge"][c.m.sha(name)]["teil_id"] = "mail"
+    with open(c.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+        json.dump(zustand, f, indent=2, ensure_ascii=False)
+
+
+async def _aufgaben_171(c):
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    return await antwort.json()
+
+
+async def test_171_ac2_stapel_traegt_passende_zahlungen_ohne_vergebene_und_ohne_kennungen(zahlungen_client):
+    from belege import zuordnung
+
+    # GIVEN ein offener Anhang (119,00 €), eine offene Mail (49,90 €), ein unpassender Anhang, ein weggelassener, und
+    # Zahlungen ohne Beleg; dazu gleich hohe Zahlungen, die zugeordnet, „Kein Beleg nötig“ oder DATEV-gedeckt sind
+    c = await zahlungen_client(
+        [_z167(), _z167("Z-MAIL", datum="2026-12-04", betrag=-4990, gegen="Beispiel Versand", zweck="Auftrag"),
+         _z167("Z-ALT", datum="2026-12-05", zweck="x"), _z167("Z-KEIN", datum="2026-12-06", zweck="x"),
+         _z167("Z-DATEV", datum="2026-12-07", zweck="x")],
+        anhaenge=[_a167("rechnung.pdf"), _a167("mail.pdf"), _a167("fremd.pdf"), _a167("weg.pdf", stand="weglassen")],
+        zugeordnet=("Z-ALT",))
+    _angaben_167(c, "rechnung.pdf", 11900)
+    _angaben_167(c, "mail.pdf", 4990)
+    _angaben_167(c, "fremd.pdf", 7, aussteller="Fremde Firma AG")
+    _angaben_167(c, "weg.pdf", 11900)
+    _als_mail_171(c, "mail.pdf")
+    assert (await c.post_an("/api/zahlungen/Z-KEIN/kein-beleg", json={"grund": "bankgebuehr"})).status == 200
+    zuordnung.Speicher(c.m.bewegungen).decke([("Z-DATEV", "S-datev-erfunden", 11900, "datev")], "2026-12-08T05:17:00+00:00")
+    # WHEN /api/aufgaben gelesen wird
+    daten = await _aufgaben_171(c)
+    stapel = {s["dateiname"]: s for s in daten["stapel"]}
+    offen = {z["finom_id"]: z for z in daten["zahlungen"]}
+    # THEN trägt jeder Eintrag `zahlungen` mit genau den passenden offenen Zahlungen und nur den festgelegten Feldern
+    assert set(stapel) == {"rechnung.pdf", "mail.pdf", "fremd.pdf"}  # der weggelassene taucht nicht auf
+    assert all("zahlungen" in s for s in daten["stapel"])
+    assert set(offen) == {"Z1", "Z-MAIL"}  # dieselben offenen Zahlungen wie in `zahlungen`
+    assert [(x["finom_id"], x["gruende"], x["tage"]) for x in stapel["rechnung.pdf"]["zahlungen"]] == [("Z1", ["betrag"], 8)]
+    assert [(x["finom_id"], x["gruende"], x["tage"]) for x in stapel["mail.pdf"]["zahlungen"]] == [("Z-MAIL", ["betrag"], 2)]
+    assert stapel["fremd.pdf"]["zahlungen"] == []
+    x = stapel["rechnung.pdf"]["zahlungen"][0]
+    assert set(x) == ZAHLUNG_FELDER_171
+    assert (x["gegenpartei"], x["zweck"], x["betrag"], x["datum"]) == (
+        "Beispiel Werkstatt GmbH", "Rechnung RE-2026-118", offen["Z1"]["betrag"], offen["Z1"]["datum"])
+    # THEN zugeordnete, „Kein Beleg nötig“ und DATEV-gedeckte Zahlungen fehlen, Pfade und Mail-Kennungen bleiben draußen
+    text = json.dumps(daten["stapel"])
+    for fid in ("Z-ALT", "Z-KEIN", "Z-DATEV"):
+        assert fid not in text, fid
+    assert "m-rechnung.pdf" not in text and "m-mail.pdf" not in text and "mail_id" not in text and "teil_id" not in text
+    assert str(c.m.konfig.archiv_pfad) not in text and str(c.m.konfig.index_pfad) not in text and "dokumente/" not in text
+    assert str(c.m.bewegungen) not in text and "iban" not in text
+
+
+async def test_171_ac4_zuordnen_aus_dem_stapel_ueber_den_bestehenden_weg(zahlungen_client):
+    from belege import archiv
+
+    # GIVEN ein offener Anhang und eine offene Mail, beide 119,00 €, und zwei gleich hohe Zahlungen ohne Beleg
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", gegen="Beispiel Versand", zweck="Auftrag")],
+                               anhaenge=[_a167("rechnung.pdf"), _a167("mail.pdf")])
+    _angaben_167(c, "rechnung.pdf", 11900)
+    _angaben_167(c, "mail.pdf", 11900)
+    _als_mail_171(c, "mail.pdf")
+    sha_a, sha_m = c.m.sha("rechnung.pdf"), c.m.sha("mail.pdf")
+    original_a, original_m = c.m.anhaenge["rechnung.pdf"]["daten"], c.m.anhaenge["mail.pdf"]["daten"]
+    stapel = {s["sha256"]: s for s in (await _aufgaben_171(c))["stapel"]}
+    assert [z["finom_id"] for z in stapel[sha_a]["zahlungen"]] == ["Z2", "Z1"]  # gleiche Punkte: kleinerer Abstand zuerst
+    # WHEN der Anhang über den bestehenden Weg der Zahlung Z1 zugeordnet wird
+    antwort = await _zuordnen(c, "Z1", sha_a)
+    # THEN liegt er unverändert im Archiv, die Zeile hat Regel „manuell“, Anhang und Zahlung verschwinden aus den Listen
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"ok": True, "sha256": sha_a, "dateiname": "rechnung.pdf"}
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(sha_a)) == original_a
+    assert _zuordnung_zeilen(c) == [("Z1", sha_a, 11900, "manuell")]
+    daten = await _aufgaben_171(c)
+    assert [s["sha256"] for s in daten["stapel"]] == [sha_m]
+    assert [z["finom_id"] for z in daten["stapel"][0]["zahlungen"]] == ["Z2"]
+    assert [z["finom_id"] for z in daten["zahlungen"]] == ["Z2"]
+    # WHEN die Mail der schon vergebenen Zahlung zugeordnet werden soll, THEN abgewiesen, nichts geschrieben
+    vorher = _stand_167(c)
+    assert (await _zuordnen(c, "Z1", sha_m)).status == 404
+    assert _stand_167(c) == vorher
+    # WHEN die Mail ihrer vorgeschlagenen Zahlung zugeordnet wird, THEN liegt sie unverändert im Archiv
+    antwort = await _zuordnen(c, daten["stapel"][0]["zahlungen"][0]["finom_id"], sha_m)
+    assert antwort.status == 200, await antwort.text()
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(sha_m)) == original_m
+    assert _zuordnung_zeilen(c) == [("Z1", sha_a, 11900, "manuell"), ("Z2", sha_m, 11900, "manuell")]
+    daten = await _aufgaben_171(c)
+    assert daten["stapel"] == [] and daten["zahlungen"] == []

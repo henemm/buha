@@ -5032,3 +5032,165 @@ async def test_182_uebergabe_rollt_am_handy_nicht_seitlich(paket_seite, breite):
     assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN), breiter
     hinweis = await seite.locator("#paketHinweis").bounding_box()
     assert hinweis["x"] + hinweis["width"] <= breite + 0.5, hinweis
+# ==== #171: Offener Anhang „Gehört zu einer Zahlung?“ (AC-3 bis AC-5, Desktop) ======================================
+# Annahme der Markup-Kennungen (Linie #165, Stile der Vorschlagszeilen aus #167 wiederverwendet): Kasten
+# `#anhang .vorschlaege` in der gemeinsamen Ansicht offener Anhänge und Mails, je Zahlung eine Zeile `.vorschlag` mit
+# „Ansehen“ (wählt die Zahlung) und einem Knopf „Zuordnen“. Daten wie #167: Z-AUS (−4,90 €, vor 30 Tagen) passt im
+# Betrag zum Anhang (Belegdatum vor 31 Tagen) und zur Mail (vor 33 Tagen); Z-EIN passt zu nichts, der Vertrag zu nichts.
+
+HINWEIS_171 = "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung."
+
+
+def zahlung_kasten_171(seite):
+    return seite.locator("#anhang .vorschlaege")
+
+
+def zahlung_vorschlag_171(seite, text):
+    return zahlung_kasten_171(seite).locator(".vorschlag").filter(has_text=text)
+
+
+def zuordnen_knoepfe_171(seite):
+    return zahlung_kasten_171(seite).get_by_role("button", name="Zuordnen", exact=True)
+
+
+def _archiviert_171(seite, name):
+    from belege import archiv
+
+    return archiv.LokalesArchiv(seite.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(seite.m.sha(name)))
+
+
+async def test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren_sonst_archivieren(anhaenge_seite):
+    # GIVEN ein offener Anhang und eine offene Mail mit passender Zahlung, ein Anhang ohne passende Zahlung
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf", "vertrag-2027.pdf"),
+                                 zahlungen=zahlungen_167(), vorher=vorbereiten_167(mail=True))
+    # WHEN der Anhang gewählt ist (der neueste ist es schon)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    kasten = zahlung_kasten_171(seite)
+    # THEN steht der Kasten mit Titel, Untertitel, Hinweis und einer Zeile je passender Zahlung
+    await expect(kasten.get_by_text("Gehört zu einer Zahlung?", exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Zahlungen ohne Beleg, die zu diesem Anhang passen.", exact=True)).to_be_visible()
+    await expect(kasten.get_by_text(HINWEIS_171, exact=True)).to_be_visible()
+    await expect(kasten.locator(".vorschlag")).to_have_count(1)
+    zeile = zahlung_vorschlag_171(seite, "Beispielbank AG")
+    await expect(zeile.get_by_text("Beispielbank AG", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text("Zahlung", exact=True)).to_be_visible()
+    await expect(zeile).to_contain_text("Kontoführung November")
+    await expect(zeile.get_by_text("Betrag gleich", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text("1 Tag später", exact=True)).to_be_visible()
+    await expect(zeile).to_contain_text("4,90 €")
+    await expect(zeile).to_contain_text(lang(tag_vor(30)))
+    await expect(zeile.get_by_text("Ansehen", exact=True)).to_be_visible()
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+    await expect(zuordnen_knoepfe_171(seite)).to_be_enabled()
+    # THEN heißt der Knopf „Ohne Zahlung archivieren“, „Weglassen“ bleibt; der Kasten steht über den Knöpfen
+    await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_visible()
+    await expect(knopf(seite, "Archivieren")).to_have_count(0)
+    await expect(knopf(seite, "Weglassen")).to_be_visible()
+    oben, unten = await kasten.bounding_box(), await knopf(seite, "Ohne Zahlung archivieren").bounding_box()
+    assert oben["y"] + oben["height"] <= unten["y"]
+    # WHEN die offene Mail gewählt wird, THEN derselbe Kasten mit ihrer Zahlung
+    await anhang_zeile(seite, "Ihre Reiseunterlagen").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    await expect(kasten.locator(".vorschlag")).to_have_count(1)
+    await expect(zahlung_vorschlag_171(seite, "Beispielbank AG").get_by_text("3 Tage später", exact=True)).to_be_visible()
+    await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_visible()
+    # WHEN ein Anhang ohne passende Zahlung gewählt wird, THEN fehlt der Kasten und der Knopf heißt „Archivieren“
+    await anhang_zeile(seite, "Vertrag und Konditionen 2027").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Software Ltd.")
+    await expect(kasten).to_have_count(0)
+    await expect(seite.get_by_text("Gehört zu einer Zahlung?", exact=True)).to_have_count(0)
+    await expect(knopf(seite, "Archivieren")).to_be_visible()
+    await expect(knopf(seite, "Ohne Zahlung archivieren")).to_have_count(0)
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+
+
+@pytest.mark.parametrize("name,betreff", [("scan-auftrag-118.pdf", "Ihr Auftrag 2026-118"),
+                                          ("reiseunterlagen.pdf", "Ihre Reiseunterlagen")])
+async def test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden(anhaenge_seite, name, betreff):
+    # GIVEN der Kasten bei einem offenen Anhang bzw. einer offenen Mail
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167(),
+                                 vorher=vorbereiten_167(mail=True))
+    await anhang_zeile(seite, betreff).click()
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+    original, sha = seite.m.anhaenge[name]["daten"], seite.m.sha(name)
+    # WHEN „Zuordnen“ geklickt wird
+    await zuordnen_knoepfe_171(seite).click()
+    # THEN verschwinden Anhang und Zahlung, die Leiste meldet es, die Datei liegt unverändert im Archiv
+    await expect(seite.get_by_text(f"Beleg zugeordnet: {name}", exact=True)).to_be_visible()
+    await expect(anhang_zeile(seite, betreff)).to_have_count(0)
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(zahlung_zeilen(seite).filter(has_text="Beispielbank AG")).to_have_count(0)
+    assert zuordnung_zeilen(seite) == [("Z-AUS", "manuell")]
+    assert [e.sha256 for e in seite.m.index()] == [sha] and _archiviert_171(seite, name) == original
+    assert sha not in seite.m.zustand().get("anhaenge", {})
+
+
+async def test_171_ac4_abweisung_satz_im_kasten_anhang_bleibt_gewaehlt_knoepfe_waehrend_anfrage_gesperrt(anhaenge_seite):
+    from conftest import zahlung
+
+    frei = asyncio.Event()
+
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+
+        async def abweisen(route):
+            await frei.wait()
+            await route.fulfill(status=409, content_type="application/json", body=json.dumps({"fehler": "vergeben"}))
+
+        await seite.route("**/api/zahlungen/*/zuordnen", abweisen)
+
+    # GIVEN der Kasten bei einem offenen Anhang mit zwei passenden Zahlungen
+    zahlungen = zahlungen_167() + [zahlung("Z-AUS2", tag_vor(36), -490, "Erfundene Kasse", "Barzahlung")]
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen,
+                                 vorher=vorher)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(2)
+    # WHEN „Zuordnen“ geklickt wird, THEN sind während der Anfrage alle „Zuordnen“-Knöpfe gesperrt
+    await zahlung_vorschlag_171(seite, "Beispielbank AG").get_by_role("button", name="Zuordnen", exact=True).click()
+    for i in range(2):
+        await expect(zuordnen_knoepfe_171(seite).nth(i)).to_be_disabled()
+    frei.set()
+    # THEN steht bei Abweisung der Satz im Kasten, der Anhang bleibt gewählt, nichts wird geschrieben
+    await expect(zahlung_kasten_171(seite).get_by_text("Dieser Beleg gehört schon zu einer anderen Zahlung.",
+                                                        exact=True)).to_be_visible()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_class(re.compile(r"\bgewaehlt\b"))
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+    await expect(zuordnen_knoepfe_171(seite).first).to_be_enabled()
+    assert zuordnung_zeilen(seite) == [] and seite.m.index() == [] and seite.m.archiv_dateien() == []
+
+
+async def test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_bisher_mit_rueckfrage(anhaenge_seite):
+    # GIVEN der Kasten beim offenen Anhang
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167(),
+                                 vorher=vorbereiten_167(mail=True))
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+    # WHEN „Ansehen“ bei der Zahlung geklickt wird, THEN ist sie in der Liste gewählt und ihre Ansicht zeigt sie
+    await zahlung_vorschlag_171(seite, "Beispielbank AG").get_by_text("Ansehen", exact=True).click()
+    await expect(zahlung_zeilen(seite).filter(has_text="Beispielbank AG")).to_have_class(re.compile(r"\bgewaehlt\b"))
+    await expect(seite.locator("#zahlung")).to_be_visible()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(seite.locator("#anhang")).to_be_hidden()
+    assert len(seite.context.pages) == 1  # kein neues Fenster
+    # WHEN der Anhang wieder gewählt und „a“ gedrückt wird, THEN die Rückfrage wie bisher; nichts ist archiviert
+    await anhang_zeile(seite, "Ihr Auftrag 2026-118").click()
+    await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_visible()
+    await seite.keyboard.press("a")
+    await expect(seite.get_by_text("Wirklich archivieren?", exact=True)).to_be_visible()
+    await expect(knopf(seite, "Ja, archivieren")).to_be_visible()
+    await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_hidden()
+    assert seite.m.index() == [] and seite.m.archiv_dateien() == []
+    # WHEN „Ja, archivieren“, THEN archiviert wie bisher, ohne Zuordnung
+    await knopf(seite, "Ja, archivieren").click()
+    await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
+    assert [e.dateiname for e in seite.m.index()] == ["scan-auftrag-118.pdf"] and zuordnung_zeilen(seite) == []
+    # WHEN bei der Mail (Kasten steht) „Ohne Zahlung archivieren“ geklickt wird, THEN archiviert wie „Archivieren“
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    await expect(zahlung_kasten_171(seite)).to_have_count(1)
+    await knopf(seite, "Ohne Zahlung archivieren").click()
+    await expect(seite.get_by_text("Archiviert: reiseunterlagen.pdf")).to_be_visible()
+    assert sorted(e.dateiname for e in seite.m.index()) == ["reiseunterlagen.pdf", "scan-auftrag-118.pdf"]
+    assert zuordnung_zeilen(seite) == []
+    await expect(zahlung_zeilen(seite)).to_have_count(2)

@@ -1,0 +1,240 @@
+FFFFFFFFFFFFF                                                            [100%]
+=================================== FAILURES ===================================
+_ test_171_ac1_zahlungsvorschlaege_reihenfolge_hoechstens_drei_gleich_wie_vorschlaege _
+tests/test_zuordnung.py:1390: in test_171_ac1_zahlungsvorschlaege_reihenfolge_hoechstens_drei_gleich_wie_vorschlaege
+    v = zuordnung.zahlungsvorschlaege(kandidat, zahlungen, {})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'zahlungsvorschlaege'
+_ test_171_ac2_stapel_traegt_passende_zahlungen_ohne_vergebene_und_ohne_kennungen _
+tests/test_dienst.py:3700: in test_171_ac2_stapel_traegt_passende_zahlungen_ohne_vergebene_und_ohne_kennungen
+    assert all("zahlungen" in s for s in daten["stapel"])
+E   assert False
+E    +  where False = all(<generator object test_171_ac2_stapel_traegt_passende_zahlungen_ohne_vergebene_und_ohne_kennungen.<locals>.<genexpr> at 0x10bf71a40>)
+________ test_171_ac4_zuordnen_aus_dem_stapel_ueber_den_bestehenden_weg ________
+tests/test_dienst.py:3730: in test_171_ac4_zuordnen_aus_dem_stapel_ueber_den_bestehenden_weg
+    assert [z["finom_id"] for z in stapel[sha_a]["zahlungen"]] == ["Z2", "Z1"]  # gleiche Punkte: kleinerer Abstand zuerst
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'zahlungen'
+_ test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren_sonst_archivieren[chromium] _
+tests/test_oberflaeche.py:5056: in test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren_sonst_archivieren
+    await expect(kasten.get_by_text("Gehört zu einer Zahlung?", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#anhang .vorschlaege").get_by_text("Gehört zu einer Zahlung?", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_text("Gehört zu einer Zahlung?", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 5":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 3 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - text: Zahlungen ohne Beleg 2 Zahlungen
+E     - button "Beispielbank AG Kontoführung November 26.11. −4,90 €":
+E       - text: Beispielbank AG Kontoführung November
+E       - time: 26.11.
+E       - text: −4,90 €
+E     - button "Muster Kunde GmbH Rechnung 77 16.11. +2.500,00 €":
+E       - text: Muster Kunde GmbH Rechnung 77
+E       - time: 16.11.
+E       - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Betreff
+E     - definition: Ihr Auftrag 2026-118
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren_sonst_archivieren[webkit] _
+tests/test_oberflaeche.py:5056: in test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren_sonst_archivieren
+    await expect(kasten.get_by_text("Gehört zu einer Zahlung?", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#anhang .vorschlaege").get_by_text("Gehört zu einer Zahlung?", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_text("Gehört zu einer Zahlung?", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 5":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 3 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E       - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E       - time: 09.12.
+E     - text: Zahlungen ohne Beleg 2 Zahlungen
+E     - button "Beispielbank AG Kontoführung November 26.11. −4,90 €":
+E       - text: Beispielbank AG Kontoführung November
+E       - time: 26.11.
+E       - text: −4,90 €
+E     - button "Muster Kunde GmbH Rechnung 77 16.11. +2.500,00 €":
+E       - text: Muster Kunde GmbH Rechnung 77
+E       - time: 16.11.
+E       - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Betreff
+E     - definition: Ihr Auftrag 2026-118
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden[chromium-scan-auftrag-118.pdf-Ihr Auftrag 2026-118] _
+tests/test_oberflaeche.py:5100: in test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True)
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden[chromium-reiseunterlagen.pdf-Ihre Reiseunterlagen] _
+tests/test_oberflaeche.py:5100: in test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True)
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden[webkit-scan-auftrag-118.pdf-Ihr Auftrag 2026-118] _
+tests/test_oberflaeche.py:5100: in test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True)
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden[webkit-reiseunterlagen.pdf-Ihre Reiseunterlagen] _
+tests/test_oberflaeche.py:5100: in test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True)
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_171_ac4_abweisung_satz_im_kasten_anhang_bleibt_gewaehlt_knoepfe_waehrend_anfrage_gesperrt[chromium] _
+tests/test_oberflaeche.py:5134: in test_171_ac4_abweisung_satz_im_kasten_anhang_bleibt_gewaehlt_knoepfe_waehrend_anfrage_gesperrt
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(2)
+E   AssertionError: Locator expected to have count '2'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True)
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_171_ac4_abweisung_satz_im_kasten_anhang_bleibt_gewaehlt_knoepfe_waehrend_anfrage_gesperrt[webkit] _
+tests/test_oberflaeche.py:5134: in test_171_ac4_abweisung_satz_im_kasten_anhang_bleibt_gewaehlt_knoepfe_waehrend_anfrage_gesperrt
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(2)
+E   AssertionError: Locator expected to have count '2'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True)
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_bisher_mit_rueckfrage[chromium] _
+tests/test_oberflaeche.py:5155: in test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_bisher_mit_rueckfrage
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True)
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_bisher_mit_rueckfrage[webkit] _
+tests/test_oberflaeche.py:5155: in test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_bisher_mit_rueckfrage
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhang .vorschlaege").get_by_role("button", name="Zuordnen", exact=True)
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_171_ac1_zahlungsvorschlaege_reihenfolge_hoechstens_drei_gleich_wie_vorschlaege
+FAILED tests/test_dienst.py::test_171_ac2_stapel_traegt_passende_zahlungen_ohne_vergebene_und_ohne_kennungen
+FAILED tests/test_dienst.py::test_171_ac4_zuordnen_aus_dem_stapel_ueber_den_bestehenden_weg
+FAILED tests/test_oberflaeche.py::test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren_sonst_archivieren[chromium]
+FAILED tests/test_oberflaeche.py::test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren_sonst_archivieren[webkit]
+FAILED tests/test_oberflaeche.py::test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden[chromium-scan-auftrag-118.pdf-Ihr Auftrag 2026-118]
+FAILED tests/test_oberflaeche.py::test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden[chromium-reiseunterlagen.pdf-Ihre Reiseunterlagen]
+FAILED tests/test_oberflaeche.py::test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden[webkit-scan-auftrag-118.pdf-Ihr Auftrag 2026-118]
+FAILED tests/test_oberflaeche.py::test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_verschwinden[webkit-reiseunterlagen.pdf-Ihre Reiseunterlagen]
+FAILED tests/test_oberflaeche.py::test_171_ac4_abweisung_satz_im_kasten_anhang_bleibt_gewaehlt_knoepfe_waehrend_anfrage_gesperrt[chromium]
+FAILED tests/test_oberflaeche.py::test_171_ac4_abweisung_satz_im_kasten_anhang_bleibt_gewaehlt_knoepfe_waehrend_anfrage_gesperrt[webkit]
+FAILED tests/test_oberflaeche.py::test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_bisher_mit_rueckfrage[chromium]
+FAILED tests/test_oberflaeche.py::test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_bisher_mit_rueckfrage[webkit]
+13 failed, 1003 deselected in 56.87s
