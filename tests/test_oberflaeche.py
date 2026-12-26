@@ -4832,7 +4832,7 @@ async def test_167_ac8_ohne_vorschlaege_fehlt_der_kasten(anhaenge_seite):
 async def test_167_ac9_zuordnen_zahlung_und_anhang_verschwinden_leiste_datei_im_archiv(anhaenge_seite):
     # GIVEN ein offener Anhang als Vorschlag zur ersten Zahlung
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorbereiten_167())
-    await expect(anhang_zeile(seite, "scan-auftrag-118.pdf")).to_have_count(1)
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(1)
     await zahlung_zeilen(seite).nth(0).click()
     sha = seite.m.sha("scan-auftrag-118.pdf")
     # WHEN „Zuordnen“ geklickt wird
@@ -4840,7 +4840,7 @@ async def test_167_ac9_zuordnen_zahlung_und_anhang_verschwinden_leiste_datei_im_
     # THEN verschwindet die Zahlung, die nächste ist gewählt, der Anhang ist aus „Offene Anhänge“ weg, die Leiste meldet es
     await expect(zahlung_zeilen(seite)).to_have_count(1)
     await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
-    await expect(anhang_zeile(seite, "scan-auftrag-118.pdf")).to_have_count(0)
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
     await expect(seite.get_by_text("Beleg zugeordnet: scan-auftrag-118.pdf", exact=True)).to_be_visible()
     assert zuordnung_zeilen(seite) == [("Z-AUS", "manuell")]
     assert [e.sha256 for e in seite.m.index()] == [sha] and sha not in seite.m.zustand().get("anhaenge", {})

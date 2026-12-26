@@ -141,7 +141,19 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "pruefen.hw.konto.steuer": "Konto und Steuer oben eingetragen: {konto}, {steuer}.",
         "pruefen.hw.konto": "Konto oben eingetragen: {konto}. Die Steuer bleibt, wie sie war.",
         "pruefen.hw.keins": "Dazu finde ich kein Konto – bitte oben wählen.",
-        "pruefen.hw.mehrere": "Das passt zu mehreren Konten – bitte oben wählen."}
+        "pruefen.hw.mehrere": "Das passt zu mehreren Konten – bitte oben wählen.",
+        # #167: Beleg mit einem Klick zuordnen (Wortlaut aus der Spec)
+        "zuordnen.titel": "Passt einer dieser Belege?", "zuordnen.untertitel": "Vorschläge nach Betrag, Datum und Absender.",
+        "zuordnen.quelle.anhang": "Offener Anhang", "zuordnen.quelle.mail": "Mail ohne Anhang",
+        "zuordnen.quelle.beleg": "Im Archiv", "zuordnen.grund.betrag": "Betrag gleich",
+        "zuordnen.grund.nummer": "Nummer im Zweck", "zuordnen.grund.name": "Absender passt",
+        "zuordnen.tage.gleich": "Am selben Tag", "zuordnen.tage.spaeter.eins": "1 Tag später",
+        "zuordnen.tage.spaeter.viele": "{n} Tage später", "zuordnen.tage.frueher.eins": "1 Tag früher",
+        "zuordnen.tage.frueher.viele": "{n} Tage früher", "zuordnen.ansehen": "Ansehen", "zuordnen.knopf": "Zuordnen",
+        "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
+        "zuordnen.erledigt": "Beleg zugeordnet: {name}",
+        "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
+        "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -1382,7 +1394,8 @@ async def test_84_ac3_mit_ab_die_offenen_mit_festen_feldern_stapel_wie_bisher(za
     assert antwort.status == 200 and antwort.headers["Cache-Control"] == "no-store"
     daten = await antwort.json()
     assert daten["zahlungen"] == [{"finom_id": "Z1", "datum": "2026-11-30", "betrag": -490,
-                                   "gegenpartei": "Beispielbank AG", "zweck": "Kontoführung November"}]
+                                   "gegenpartei": "Beispielbank AG", "zweck": "Kontoführung November",
+                                   "vorschlaege": []}]  # #167: jede Zahlung trägt ihre Vorschläge
     assert [s["dateiname"] for s in daten["stapel"]] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf", "vertrag-2027.pdf"]
     assert "DE00" not in json.dumps(daten)  # keine IBAN, kein roh
 
@@ -3124,7 +3137,7 @@ def _z167(fid="Z1", **kw):
     return zahlung(kw.pop("fid", fid), kw.pop("datum", d), kw.pop("betrag", b), kw.pop("gegen", g), kw.pop("zweck", z))
 
 
-def _a167(name, datum="2026-12-02", von="Beispiel Bahn <service@bahn.beispiel>", stand="offen"):
+def _a167(name, datum="2026-12-02", von="Erfundene Bahn <service@bahn.beispiel>", stand="offen"):
     from conftest import anhang, pdf
 
     return anhang(name, von=von, betreff="Betreff " + name, datum=datum, grund="Scan ohne lesbaren Text", stand=stand,
@@ -3210,7 +3223,7 @@ async def test_167_ac2_vorschlaege_reihenfolge_hoechstens_drei_nur_passende(zahl
     assert v[2]["gruende"] == ["betrag"]
     assert [x["quelle"] for x in v] == ["anhang", "anhang", "beleg"]
     assert [x["tage"] for x in v] == [8, 2, 1]
-    assert v[0]["titel"] == "Beispiel Bahn" and v[1]["titel"] == "Beispiel Werkstatt GmbH"  # Aussteller, sonst Absender
+    assert v[0]["titel"] == "Erfundene Bahn" and v[1]["titel"] == "Beispiel Werkstatt GmbH"  # Aussteller, sonst Absender
     assert v[0]["dateiname"] == "nummer.pdf" and v[0]["betreff"] == "Betreff nummer.pdf" and v[0]["betrag"] == 500
     assert v[2]["dateiname"] == "im-archiv.pdf" and v[2]["datum"] == "2026-12-09" and v[2]["betrag"] == 11900
     assert zahlungen["Z2"]["vorschlaege"] == []  # jede Zahlung trägt das Feld
@@ -3300,6 +3313,17 @@ async def test_167_ac5_zahlung_nicht_offen_oder_kein_beleg_noetig_404(zahlungen_
         assert (await _zuordnen(c, fid, sha)).status == 404, fid
     assert _stand_167(c) == vorher
     assert (await _zuordnen(c, "Z1", sha)).status == 200  # die offene Zahlung dagegen nimmt den Beleg
+
+
+async def test_167_ac5_datev_gedeckter_beleg_404_nichts_geschrieben(zahlungen_client):
+    # GIVEN ein archivierter Beleg, der durch den DATEV-Bestand gedeckt ist (kein Kandidat laut Spec)
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    sha = _beleg_167(c, "archiv-datev", "datev.pdf", 11900, gedeckt_an="Z-DATEV")
+    vorher = _stand_167(c)
+    # WHEN zugeordnet, THEN 404 und nichts geschrieben
+    assert (await _zuordnen(c, "Z1", sha)).status == 404
+    assert _stand_167(c) == vorher and _zuordnung_zeilen(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
 
 
 @pytest.mark.parametrize("koerper", [{"sha256": "nicht-hex"}, {"sha256": "A" * 63}, {"sha256": 5}, {}, ["x"]])
