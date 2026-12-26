@@ -81,6 +81,7 @@ TEXTE = {
     "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
     "anhang.grund": "Warum offen",
     "anhang.archivieren": "Archivieren",
+    "anhang.ohne_zahlung": "Ohne Zahlung archivieren",  # #171: solange der Kasten Zahlungen vorschlägt
     "anhang.weglassen": "Weglassen",
     "anhang.hinweis": "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder.",
     "anhang.weggelassen": "Weggelassen: {datei}",
@@ -214,6 +215,10 @@ TEXTE = {
     "suche.leer": "Nichts gefunden.",
     "suche.fehler": "Die Suche hat nicht geklappt. Bitte versuche es noch einmal.",
     "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr.",
+    "zuordnen.zahlung.titel": "Gehört zu einer Zahlung?",  # #171: Kasten beim offenen Anhang
+    "zuordnen.zahlung.untertitel": "Zahlungen ohne Beleg, die zu diesem Anhang passen.",
+    "zuordnen.zahlung.marke": "Zahlung",
+    "zuordnen.zahlung.hinweis": "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.",
     # #22: Buchungen prüfen (Gruppe, Prüfansicht, Sicherheitsstufe, Zoom)
     "buchungen.titel": "Buchungen zum Prüfen",
     "buchungen.anzahl.viele": "{n} Buchungen",

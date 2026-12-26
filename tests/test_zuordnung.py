@@ -1365,6 +1365,52 @@ def test_155_ac10_alte_datenbank_ohne_tabelle_verhaelt_sich_wie_bisher_und_nicht
     assert zuordnung.lies_regeln(tmp_path / "gibt-es-nicht.sqlite") == []
     assert not (tmp_path / "gibt-es-nicht.sqlite").exists()
 
+
+# ==== #171: Offener Anhang „Gehört zu einer Zahlung?“ (AC-1: dieselbe Regel, andere Richtung) =========================
+# Zahlungen in der Form von `lies_offene_zahlungen` (datum JJJJ-MM-TT); Rückgabe je Zahlung
+# {finom_id, gegenpartei, zweck, betrag, datum, gruende, tage}, `tage` = Zahltag − Belegdatum.
+
+def z171(fid, datum, betrag, gegen, zweck=""):
+    return {"finom_id": fid, "datum": datum, "betrag": betrag, "gegenpartei": gegen, "zweck": zweck}
+
+
+def test_171_ac1_zahlungsvorschlaege_reihenfolge_hoechstens_drei_gleich_wie_vorschlaege():
+    # GIVEN ein offener Anhang (Beleg vom 01.12., 119,00 €, RE-2026-118, Beispiel Werkstatt GmbH) und Zahlungen ohne Beleg:
+    # Nummer im Zweck, gleicher Betrag, passender Name (zweimal), unpassend, Name außerhalb des Zeitfensters
+    kandidat = k167("A", datum="2026-12-01", betrag=11900, nummer="RE-2026-118", aussteller="Beispiel Werkstatt GmbH")
+    zahlungen = [
+        z171("ZM2", "2026-12-09", -800, "Beispiel Werkstatt GmbH"),                     # Name, 8 Tage
+        z171("ZX", "2026-12-02", -900, "Fremde Firma AG", "Miete"),                     # unpassend
+        z171("ZM1", "2026-12-03", -700, "Beispiel Werkstatt GmbH"),                     # Name, 2 Tage
+        z171("ZY", "2026-03-01", -600, "Beispiel Werkstatt GmbH"),                      # Name, aber außerhalb VOR_WEIT
+        z171("ZB", "2026-12-05", -11900, "Erfundene Zahlstelle"),                       # Betrag
+        z171("ZN", "2026-12-20", -500, "Andere Bank AG", "Rechnung RE-2026-118"),       # Nummer, anderer Betrag
+    ]
+    # WHEN
+    v = zuordnung.zahlungsvorschlaege(kandidat, zahlungen, {})
+    # THEN höchstens drei, Nummer vor Betrag vor Name (bei Name kleinerer Abstand zuerst), nur die festgelegten Felder
+    assert [x["finom_id"] for x in v] == ["ZN", "ZB", "ZM1"]
+    assert [x["gruende"] for x in v] == [["nummer"], ["betrag"], ["name"]]
+    assert [x["tage"] for x in v] == [19, 4, 2]
+    zn = next(z for z in zahlungen if z["finom_id"] == "ZN")
+    assert v[0] == {"finom_id": "ZN", "gegenpartei": "Andere Bank AG", "zweck": "Rechnung RE-2026-118", "betrag": zn["betrag"],
+                    "datum": zn["datum"], "gruende": ["nummer"], "tage": 19}
+    # THEN genau die Zahlungen, die `vorschlaege` für diesen Anhang ebenfalls vorschlagen würde (gleiche Gründe, gleiche Tage)
+    umgekehrt = {z["finom_id"]: zuordnung.vorschlaege(z, [kandidat], {}) for z in zahlungen}
+    positiv = {fid for fid, w in umgekehrt.items() if w}
+    assert positiv == {"ZN", "ZB", "ZM1", "ZM2"}  # die vierte fällt nur an der Obergrenze heraus
+    for x in v:
+        assert [(w["sha256"], w["gruende"], w["tage"]) for w in umgekehrt[x["finom_id"]]] == [("A", x["gruende"], x["tage"])]
+    # THEN gelernte Namen zählen wie in `vorschlaege`, leere Eingabe gibt nichts
+    gelernt = {zuordnung.normiert("Erfundene Zahlstelle"): {"beispiel werkstatt gmbh"}}
+    ohne_betrag = k167("G", datum="2026-12-01", aussteller="Beispiel Werkstatt GmbH")
+    nur_zahlstelle = [z171("ZG", "2026-12-04", -100, "Erfundene Zahlstelle")]
+    assert [(x["finom_id"], x["gruende"]) for x in zuordnung.zahlungsvorschlaege(ohne_betrag, nur_zahlstelle, gelernt)] == [
+        ("ZG", ["name"])]
+    assert zuordnung.zahlungsvorschlaege(ohne_betrag, nur_zahlstelle, {}) == []
+    assert zuordnung.zahlungsvorschlaege(kandidat, [], {}) == []
+
+
 # ==== #170: Suche „Andere Anhänge, Mails und Belege durchsuchen“ (AC-1) =============================================
 # `zuordnung.suche(zahlung, kandidaten, frage, ausser)`: Kandidaten wie bei den Vorschlägen, dazu `von` (Absenderadresse
 # oder None); `ausser` = Prüfsummen, die fehlen sollen. Ergebnis: Liste der Vorschlags-Felder, `gruende` leer.

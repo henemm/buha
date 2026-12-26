@@ -466,6 +466,7 @@ function anhangZeigen(a) {
   $('#anhang').hidden = !a;
   anhangMeldung();
   frageZeigen(false);
+  zahlungenZeigen(a);
   if (!a) return;
   $('#anhangTitel').textContent = absender(a);
   $('#anhangBetreff').textContent = a.betreff || '';
@@ -633,6 +634,38 @@ function trefferZeigen(p) {
   if (suche.treffer?.length === 0) liste.append(el('p', 'suche-leer', T['suche.leer']));
   if (suche.fehler) liste.append(Object.assign(el('p', 'meldung', T['suche.fehler']), { role: 'alert' }));
 }
+/** #171: Kasten mit passenden offenen Zahlungen über den Knöpfen; mit ihm heißt der Knopf anders, ohne ihn wie bisher. */
+function zahlungenZeigen(a, meldung) {
+  document.querySelector('#anhang .vorschlaege')?.remove();
+  const liste = (a?.zahlungen ?? []).filter(v => zahlungen.some(z => z.finom_id === v.finom_id)), name = $('#archivieren span');
+  name.dataset.t = liste.length ? 'anhang.ohne_zahlung' : 'anhang.archivieren';
+  name.textContent = T[name.dataset.t];
+  if (!liste.length) return;
+  const kasten = el('div', 'kasten vorschlaege'), zeilen = el('div', 'vorschlagzeilen');
+  kasten.append(el('h3', null, T['zuordnen.zahlung.titel']), el('p', 'dsub', T['zuordnen.zahlung.untertitel']), zeilen);
+  for (const v of liste) {
+    const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
+    txt.append(el('b', null, zahlungName(v)), el('span', 'herkunft', T['zuordnen.zahlung.marke']), el('span', null, v.zweck || ''), marken);
+    for (const g of v.gruende) marken.append(el('i', 'marke', T['zuordnen.grund.' + g]));
+    if (v.tage != null) marken.append(el('i', 'marke leise', tageText(v.tage)));
+    const ansehen = el('button', 'verweis', T['zuordnen.ansehen']), knopf = el('button', 'btn', T['zuordnen.knopf']);
+    [ansehen.type, knopf.type, ansehen.disabled, knopf.disabled] = ['button', 'button', zuordnenLaeuft, zuordnenLaeuft];
+    ansehen.addEventListener('click', () => zahlungAnsehen(v.finom_id));
+    knopf.addEventListener('click', () => zuordnen(v, a, true));
+    rechts.append(el('span', 'betrag', geld(v.betrag)), el('time', null, tag(v.datum) + v.datum.slice(0, 4)), ansehen, knopf);
+    z.append(txt, rechts);
+    zeilen.append(z);
+  }
+  const m = el('div', 'meldung', meldung ? T[meldung] : null);
+  [m.role, m.hidden] = ['alert', !meldung];
+  kasten.append(m, el('p', 'hinweis', T['zuordnen.zahlung.hinweis']));
+  $('#entscheiden').before(kasten);
+}
+/** #171: „Ansehen“ wählt die Zahlung in der Liste. */
+function zahlungAnsehen(finomId) {
+  const z = $('#zahlungZeilen').children[zahlungen.findIndex(x => x.finom_id === finomId)];
+  if (z) zeileWaehlen(z, finomId);
+}
 // ---- Belegquelle (#158, Entwurf A): Kasten zwischen Nachreichen und dem Grund ohne Beleg ---------------------------
 let quelleLaeuft = false;
 const QUELLE_FEHLER = { adresse: 'belegquelle.fehler.adresse', 'zu-viele': 'belegquelle.fehler.zu_viele' };
@@ -680,16 +713,17 @@ async function quelleAendern(p, adresse, aktion) {
 }
 const ZUORDNEN_FEHLER = { vergeben: 'zuordnen.fehler.vergeben', weg: 'zuordnen.fehler.weg', archiv: 'belege.fehler.archiv',
   postfach: 'anhang.fehler.postfach' };
-/** Zuordnen: bei Erfolg verschwinden Zahlung und offener Anhang, die nächste Zahlung ist gewählt; sonst steht der Satz im Kasten. */
-async function zuordnen(p, v) {
+/** Zuordnen: bei Erfolg verschwinden Zahlung und offener Anhang, die nächste Zahlung (#171: vom Anhang aus der nächste
+ * Anhang) ist gewählt; sonst steht der Satz im Kasten. */
+async function zuordnen(p, v, vomAnhang = false) {
   if (zuordnenLaeuft) return;
   zuordnenLaeuft = true;
-  for (const k of document.querySelectorAll('#zahlung .vorschlag button')) k.disabled = true;
+  for (const k of document.querySelectorAll('.vorschlaege .vorschlag button')) k.disabled = true;
   const nr = ladung;
   const [status, fehler] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256 });
   zuordnenLaeuft = false;
   if (status === 401) return anmeldungZeigen();
-  const i = zahlungen.findIndex(x => x.finom_id === p.finom_id);
+  const i = zahlungen.findIndex(x => x.finom_id === p.finom_id), j = stapel.findIndex(a => a.sha256 === v.sha256);
   if (status === 200) {
     stapel = stapel.filter(a => a.sha256 !== v.sha256);
     for (const z of zahlungen) z.vorschlaege = (z.vorschlaege ?? []).filter(x => x.sha256 !== v.sha256);
@@ -697,8 +731,9 @@ async function zuordnen(p, v) {
   }
   if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
   if (status === 404) return aufgabenLaden();
-  if (status !== 200) return vorschlaegeZeigen(p, ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler));
-  offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
+  const meldung = ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
+  if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung);
+  offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
   leisteNachgereicht(v.dateiname, 'zuordnen.erledigt');
 }
