@@ -5105,6 +5105,205 @@ async def test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt(anhaenge_seite)
     assert regel_zeilen(seite) == [("BEISPIELBANKAG", "Bankgebühr")]
 
 
+# ==== #158: Kasten „Woher kommt der Beleg?“ im Zahlungskasten (docs/specs/fast/belegquelle-je-gegenpartei.md) ========
+# Kasten `#zahlung .belegquelle`, je Adresse eine Zeile `.quellzeile`.
+
+GELERNT_158 = "rechnung@muster-hosting.example"
+EIGEN_158 = "buchhaltung@muster-hosting.example"
+PLATZHALTER_158 = "Weitere Absenderadresse, z. B. rechnung@firma.de"
+HINWEIS_158 = ("Gilt für alle Zahlungen an Muster Hosting GmbH. Eine neue Adresse wird beim nächsten täglichen Lauf "
+               "durchsucht.")
+
+
+def zahlungen_158():
+    """Offen: Muster Hosting (gelernte Quelle über H0), Lieferant ohne Paar, PayPal, ohne Namen; H0 wird gepaart."""
+    from conftest import zahlung
+
+    return [zahlung("H1", tag_vor(30), -11900, "Muster Hosting GmbH", "Hosting November"),
+            zahlung("N1", tag_vor(35), -2500, "Muster Neu GmbH", "Erste Rechnung"),
+            zahlung("P1", tag_vor(40), -3000, "PayPal Europe S.a.r.l.", "Kauf"),
+            zahlung("L1", tag_vor(45), -100, None, ""),
+            zahlung("H0", tag_vor(60), -11900, "Muster Hosting GmbH", "Hosting Oktober")]
+
+
+def gelernt_158():
+    """`vorher` für `anhaenge_seite`: H0 ist mit einem Beleg aus einer Mail von GELERNT_158 gepaart (wie der Lauf)."""
+    async def vorher(seite):
+        from belege import manifest, zuordnung
+
+        zuordnung.Speicher(seite.m.bewegungen).speichere({}, [("H0", "S-H0", -11900, "name")], "2026-01-02T05:17:00+00:00")
+        manifest.anhaengen(seite.m.konfig.index_pfad, manifest.Eintrag(
+            sha256="S-H0", groesse=1, mime="application/pdf", format="pdf", dateiname="hosting-oktober.pdf",
+            quelle="gmail", quell_id=None, empfangen_am=None, aufgenommen_am="2026-01-02T05:17:00+00:00",
+            quell_info={"von": f"Muster Hosting <{GELERNT_158}>"}))
+    return vorher
+
+
+def quell_kasten(seite):
+    return seite.locator("#zahlung .belegquelle")
+
+
+def quell_zeilen(seite):
+    return quell_kasten(seite).locator(".quellzeile")
+
+
+def quell_feld(seite):
+    return quell_kasten(seite).get_by_placeholder(PLATZHALTER_158, exact=True)
+
+
+def hinzufuegen_knopf(seite):
+    return quell_kasten(seite).get_by_role("button", name="Hinzufügen", exact=True)
+
+
+def belegquelle_zeilen(seite):
+    import sqlite3
+
+    db = sqlite3.connect(seite.m.bewegungen)
+    try:
+        return db.execute("SELECT schluessel, adresse, art FROM belegquelle ORDER BY 1, 2").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+def aufgaben_abrufe(seite):
+    return len([a for a in seite.anfragen if a.split("?")[0].endswith("/api/aufgaben")])
+
+
+async def test_158_ac8_kasten_wortlaut_hinzufuegen_entfernen_auswahl_bleibt_und_neuladen_gleich(anhaenge_seite):
+    # GIVEN eine offene Zahlung an Muster Hosting mit gelernter Adresse
+    seite = await anhaenge_seite([], zahlungen=zahlungen_158(), vorher=gelernt_158())
+    # WHEN der Betreiber die Zahlung wählt
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,00 €")
+    kasten = quell_kasten(seite)
+    # THEN zeigt der Kasten den Wortlaut der Spec
+    await expect(kasten.get_by_text("Woher kommt der Beleg?", exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Hier sucht das Programm jeden Tag nach Belegen von Muster Hosting GmbH.",
+                                    exact=True)).to_be_visible()
+    await expect(quell_zeilen(seite)).to_have_count(1)
+    gelernt = quell_zeilen(seite).filter(has_text=GELERNT_158)
+    await expect(gelernt.get_by_text(GELERNT_158, exact=True)).to_be_visible()
+    await expect(gelernt.get_by_text("gelernt", exact=True)).to_be_visible()
+    await expect(gelernt.get_by_role("button", name="Entfernen", exact=True)).to_be_visible()
+    await expect(quell_feld(seite)).to_be_visible()
+    await expect(hinzufuegen_knopf(seite)).to_be_visible()
+    await expect(kasten.get_by_text(HINWEIS_158, exact=True)).to_be_visible()
+    # Der Kasten steht zwischen „Beleg nachreichen“ und „Kein Beleg nötig?“.
+    oben = await nachreichen_kasten(seite).bounding_box()
+    mitte = await kasten.bounding_box()
+    unten = await seite.locator("#zahlung").get_by_text("Kein Beleg nötig?", exact=True).bounding_box()
+    assert oben["y"] + oben["height"] <= mitte["y"] and mitte["y"] + mitte["height"] <= unten["y"]
+    abrufe = aufgaben_abrufe(seite)
+    # WHEN er eine Adresse mit der Eingabetaste hinzufügt
+    await quell_feld(seite).fill(EIGEN_158)
+    await quell_feld(seite).press("Enter")
+    # THEN steht sie mit Marke „von dir“ in der Liste
+    await expect(quell_zeilen(seite)).to_have_count(2)
+    await expect(quell_zeilen(seite).filter(has_text=EIGEN_158).get_by_text("von dir", exact=True)).to_be_visible()
+    # WHEN er die gelernte entfernt
+    await gelernt.get_by_role("button", name="Entfernen", exact=True).click()
+    # THEN steht nur noch die neue Adresse mit „von dir“ da
+    await expect(quell_zeilen(seite)).to_have_count(1)
+    await expect(quell_zeilen(seite).get_by_text(EIGEN_158, exact=True)).to_be_visible()
+    await expect(quell_zeilen(seite).get_by_text("von dir", exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("gelernt", exact=True)).to_have_count(0)
+    # und die Zahlung bleibt ausgewählt, ohne dass die Liste neu geladen wurde
+    await expect(zahlung_zeilen(seite).nth(0)).to_have_class(re.compile(r"\bgewaehlt\b"))
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,00 €")
+    assert aufgaben_abrufe(seite) == abrufe
+    assert belegquelle_zeilen(seite) == [("MUSTERHOSTINGGMBH", EIGEN_158, "hinzu"), ("MUSTERHOSTINGGMBH", GELERNT_158, "aus")]
+    # WHEN die Seite neu geladen wird, THEN ist der Stand derselbe
+    await seite.reload()
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,00 €")
+    await expect(quell_zeilen(seite)).to_have_count(1)
+    await expect(quell_zeilen(seite).get_by_text(EIGEN_158, exact=True)).to_be_visible()
+    await expect(quell_zeilen(seite).get_by_text("von dir", exact=True)).to_be_visible()
+    assert [a for a in seite.anfragen if not a.startswith(seite.adresse + "/")] == []
+
+
+async def test_158_ac8_ohne_bekannte_adresse_eigener_satz_dann_hinzufuegen_per_knopf(anhaenge_seite):
+    # GIVEN eine offene Zahlung an einen Lieferanten ohne bisheriges Paar
+    seite = await anhaenge_seite([], zahlungen=zahlungen_158(), vorher=gelernt_158())
+    # WHEN der Betreiber sie wählt
+    await zahlung_zeilen(seite).nth(1).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−25,00 €")
+    kasten = quell_kasten(seite)
+    # THEN steht der Satz ohne Adresse, keine Zeile, das Feld ist da
+    await expect(kasten.get_by_text("Noch ist keine Absenderadresse für Muster Neu GmbH bekannt.", exact=True)).to_be_visible()
+    await expect(quell_zeilen(seite)).to_have_count(0)
+    await expect(quell_feld(seite)).to_be_visible()
+    # WHEN er eine Adresse per Knopf hinzufügt
+    await quell_feld(seite).fill("rechnung@muster-neu.example")
+    await hinzufuegen_knopf(seite).click()
+    # THEN steht sie mit „von dir“ da und der Satz mit Adressen
+    await expect(quell_zeilen(seite)).to_have_count(1)
+    await expect(quell_zeilen(seite).get_by_text("von dir", exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Hier sucht das Programm jeden Tag nach Belegen von Muster Neu GmbH.",
+                                    exact=True)).to_be_visible()
+    await expect(zahlung_zeilen(seite).nth(1)).to_have_class(re.compile(r"\bgewaehlt\b"))
+    assert belegquelle_zeilen(seite) == [("MUSTERNEUGMBH", "rechnung@muster-neu.example", "hinzu")]
+
+
+async def test_158_ac9_ungueltige_eingabe_fehler_am_feld_liste_unveraendert(anhaenge_seite):
+    # GIVEN die gewählte Zahlung an Muster Hosting mit gelernter Adresse
+    seite = await anhaenge_seite([], zahlungen=zahlungen_158(), vorher=gelernt_158())
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(quell_zeilen(seite)).to_have_count(1)
+    # WHEN der Betreiber eine ungültige Eingabe macht und „Hinzufügen“ drückt
+    await quell_feld(seite).fill("rechnung")
+    await hinzufuegen_knopf(seite).click()
+    # THEN erscheint der Fehler am Feld, und die Liste bleibt unverändert
+    meldung = quell_kasten(seite).get_by_text("Das ist keine vollständige E-Mail-Adresse.", exact=True)
+    await expect(meldung).to_be_visible()
+    await expect(quell_zeilen(seite)).to_have_count(1)
+    await expect(quell_zeilen(seite).get_by_text(GELERNT_158, exact=True)).to_be_visible()
+    await expect(zahlung_zeilen(seite).nth(0)).to_have_class(re.compile(r"\bgewaehlt\b"))
+    assert belegquelle_zeilen(seite) == []
+
+
+@pytest.mark.parametrize("status,fehler,satz", [(400, "zu-viele", "Mehr als zehn Adressen gehen nicht."),
+                                                (409, "lauf", LAUF), (503, "datenbank", DATENBANK)])
+async def test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert(anhaenge_seite, status, fehler, satz):
+    # GIVEN der Dienst weist das Hinzufügen ab
+    async def vorher(seite):
+        await gelernt_158()(seite)
+        await seite.route("**/api/zahlungen/*/quelle", lambda r: r.fulfill(
+            status=status, content_type="application/json", body=json.dumps({"fehler": fehler})))
+
+    seite = await anhaenge_seite([], zahlungen=zahlungen_158(), vorher=vorher)
+    await zahlung_zeilen(seite).nth(0).click()
+    # WHEN der Betreiber eine gültige Adresse hinzufügt
+    await quell_feld(seite).fill(EIGEN_158)
+    await hinzufuegen_knopf(seite).click()
+    # THEN steht der Satz im Kasten, die Liste und die Auswahl bleiben
+    await expect(quell_kasten(seite).get_by_text(satz, exact=True)).to_be_visible()
+    await expect(quell_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,00 €")
+    assert belegquelle_zeilen(seite) == []
+
+
+async def test_158_ac10_kein_kasten_bei_zahlungsdienst_oder_ohne_namen(anhaenge_seite):
+    # GIVEN offene Zahlungen an Muster Hosting, PayPal und ohne Namen
+    seite = await anhaenge_seite([], zahlungen=zahlungen_158(), vorher=gelernt_158())
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(quell_kasten(seite)).to_have_count(1)
+    # WHEN der Betreiber die Zahlung an PayPal wählt, THEN gibt es keinen Kasten
+    await zahlung_zeilen(seite).nth(2).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−30,00 €")
+    await expect(quell_kasten(seite)).to_have_count(0)
+    await expect(seite.get_by_text("Woher kommt der Beleg?", exact=True)).to_have_count(0)
+    # WHEN er die Zahlung ohne Namen wählt, THEN auch nicht
+    await zahlung_zeilen(seite).nth(3).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−1,00 €")
+    await expect(quell_kasten(seite)).to_have_count(0)
+    await expect(seite.get_by_text("Woher kommt der Beleg?", exact=True)).to_have_count(0)
+    # „Beleg nachreichen“ bleibt
+    await expect(nachreichen_kasten(seite).get_by_text("Beleg nachreichen", exact=True)).to_be_visible()
+
+
 # ==== #182 Übergabe-Ansicht rollt am Handy nicht seitlich ==============================================================
 
 @pytest.mark.parametrize("breite", [320, 390])

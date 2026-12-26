@@ -331,7 +331,8 @@ ohne Herunter- und Hochladen.
   unverändert (GoBD). Antworten: 400 `kennung`, 404 (Zahlung nicht mehr offen, Beleg unbekannt oder durch DATEV
   gedeckt), 409 `vergeben`, 503 `merkliste`/`archiv`; Anmeldung, Herkunftsprüfung und `nur-lesen` wie bei den anderen
   POST-Wegen.
-- **Lernen:** `manuell` steht in `BESTAETIGT`; #72 lernt daraus Namen, #158 kann die Belegquelle je Lieferant auswerten.
+- **Lernen:** `manuell` steht in `BESTAETIGT`; #72 lernt daraus Namen; die Belegquelle je Gegenpartei (Absenderadressen) leitet `eingang/nachsuche.py` beim Lesen aus den gespeicherten Paaren ab (ADR-0026).
+- **Belegquelle (#158, ADR-0028):** Jede offene Zahlung mit Gegenpartei (kein Zahlungsdienst) trägt `quellen`, ihre wirksame Quelle (abgeleitet ∪ hinzu − aus). `POST /api/zahlungen/<finom_id>/quelle` mit `{"adresse", "art"}` (`hinzu` oder `aus`) schreibt nur die Änderung des Betreibers in die Tabelle `belegquelle` (`bewegungen.sqlite`); Schlüssel und Name kommen aus der offenen Zahlung, nie aus dem Körper. Antwort `{quellen: […]}`; Fehler 400 `ohne-namen`/`zu-viele`, 404 (Zahlung nicht mehr offen). Die Änderung wirkt beim nächsten `belege nachsuchen`. Oberfläche: Kasten „Woher kommt der Beleg?“ in `app.js`, Wortlaute in `texte_de.py`.
 - **Suche (#170):** `GET /api/zahlungen/<finom_id>/suche?q=<Text>` (nur lesend, auch in der Abnahme-Instanz). Sie
   durchsucht dieselben Kandidaten wie die Vorschläge (`dienst._kandidaten`), keine Gmail-Abfrage (anders als
   `belege.eingang.nachsuche`, #159; mitgenutzt wird nur `erkennung.normiert`). `zuordnung.suche`: feste Regeln, jedes Wort

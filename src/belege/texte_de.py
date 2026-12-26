@@ -179,6 +179,17 @@ TEXTE = {
     "nachreichen.fehler.format": "Diese Datei passt nicht. Erlaubt sind PDF, Fotos und E-Rechnungen.",
     "nachreichen.fehler.gross": "Die Datei ist größer als 20 MB.",
     "nachreichen.fehler.vergeben": "Diese Datei gehört schon zu einer anderen Zahlung.",
+    # #158: Woher kommt der Beleg? (Entwurf A, ADR-0028)
+    "belegquelle.titel": "Woher kommt der Beleg?",
+    "belegquelle.satz": "Hier sucht das Programm jeden Tag nach Belegen von {name}.",
+    "belegquelle.leer": "Noch ist keine Absenderadresse für {name} bekannt.",
+    "belegquelle.gelernt": "gelernt", "belegquelle.eigen": "von dir", "belegquelle.entfernen": "Entfernen",
+    "belegquelle.platzhalter": "Weitere Absenderadresse, z. B. rechnung@firma.de",
+    "belegquelle.hinzufuegen": "Hinzufügen",
+    "belegquelle.hinweis": "Gilt für alle Zahlungen an {name}. Eine neue Adresse wird beim nächsten täglichen Lauf "
+                           "durchsucht.",
+    "belegquelle.fehler.adresse": "Das ist keine vollständige E-Mail-Adresse.",
+    "belegquelle.fehler.zu_viele": "Mehr als zehn Adressen gehen nicht.",
     # #167: Beleg mit einem Klick zuordnen (Entwurf A, ADR-0025)
     "zuordnen.titel": "Passt einer dieser Belege?",
     "zuordnen.untertitel": "Vorschläge nach Betrag, Datum und Absender.",

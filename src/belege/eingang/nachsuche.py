@@ -12,10 +12,14 @@ from email.utils import parseaddr
 from pathlib import Path
 
 from ..erkennung import normiert
-from ..zuordnung import NACH, VOR, WARTEN, ZAHLUNGSDIENSTE
+from ..zuordnung import NACH, PROGRAMM, VOR, WARTEN, ZAHLUNGSDIENSTE
 
 ZUSTAND = "nachsuche"  # zustand.json: je finom_id die schon durchsuchten Adressen
 OHNE = "-in:sent -in:drafts -in:spam -in:trash"
+# #158 (ADR-0028): nur Änderungen des Betreibers; die gelernte Quelle bleibt eine Ableitung beim Lesen
+BELEGQUELLE = ("CREATE TABLE IF NOT EXISTS belegquelle (schluessel TEXT NOT NULL, adresse TEXT NOT NULL, art TEXT NOT NULL, "
+               "name TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL, PRIMARY KEY (schluessel, adresse))")
+EIGENE_MAX = 10  # eigene Adressen je Gegenpartei
 
 
 def lies_paare(pfad: Path) -> tuple[list[tuple[str, str]], list[dict]]:
@@ -51,12 +55,67 @@ def quellen(paare, transaktionen: list[dict], index) -> dict[str, set[str]]:
     return ergebnis
 
 
-def mit_quelle(offene: list[dict], bekannt: dict[str, set[str]]) -> list[tuple[dict, list[str]]]:
+def lies_aenderungen(pfad: Path) -> list[tuple[str, str, str]]:
+    """#158: (schluessel, adresse, art) aus Tabelle `belegquelle`; nur lesend, ohne Datei oder Tabelle leer."""
+    if not pfad.exists():
+        return []
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    try:
+        if "belegquelle" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return []
+        return db.execute("SELECT schluessel, adresse, art FROM belegquelle").fetchall()
+    finally:
+        db.close()
+
+
+def wirksame_quellen(pfad: Path, index) -> dict[str, dict[str, str]]:
+    """#158: je normierter Gegenpartei {adresse: "gelernt" | "eigen"} = abgeleitet ∪ hinzu − aus; nur lesend."""
+    ergebnis = {s: dict.fromkeys(a, "gelernt") for s, a in quellen(*lies_paare(pfad), index).items()}
+    for schluessel, adresse, art in lies_aenderungen(pfad):
+        je = ergebnis.setdefault(schluessel, {})
+        if art == "hinzu":
+            je.setdefault(adresse, "eigen")
+        else:
+            je.pop(adresse, None)
+    return {s: je for s, je in ergebnis.items() if je}
+
+
+def quelle_aendern(pfad: Path, *, name: str, adresse: str, art: str, jetzt: str) -> None:
+    """#158: speichert eine Änderung des Betreibers (art "hinzu" | "aus"); eine neue Änderung derselben Adresse ersetzt
+    die alte. Mehr als EIGENE_MAX eigene Adressen: `ValueError("zu-viele")`, nichts geschrieben. Belegt der Lauf die
+    Datenbank länger als WARTEN Sekunden, kommt `sqlite3.OperationalError`."""
+    schluessel = normiert(name)
+    db = sqlite3.connect(pfad, isolation_level=None, timeout=WARTEN)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(BELEGQUELLE)
+        eigene = db.execute("SELECT COUNT(*) FROM belegquelle WHERE schluessel = ? AND art = 'hinzu' AND adresse != ?",
+                            (schluessel, adresse)).fetchone()[0]
+        if art == "hinzu" and eigene >= EIGENE_MAX:
+            raise ValueError("zu-viele")  # die Verbindung schließt, nichts ist geschrieben
+        db.execute("INSERT OR REPLACE INTO belegquelle (schluessel, adresse, art, name, zeitpunkt, programm) "
+                   "VALUES (?, ?, ?, ?, ?, ?)", (schluessel, adresse, art, name, jetzt, PROGRAMM))
+        db.execute("COMMIT")
+    finally:
+        db.close()
+
+
+def als_liste(wirksam: dict[str, dict[str, str]], partei: str) -> list[dict]:
+    """#158: die wirksame Quelle einer Gegenpartei als [{adresse, art}], nach Adresse sortiert."""
+    return [{"adresse": a, "art": art} for a, art in sorted(wirksam.get(normiert(partei), {}).items())]
+
+
+def mit_namen(partei: str) -> bool:
+    """Eine Gegenpartei, die eine Belegquelle haben kann: nicht leer und kein Zahlungsdienst."""
+    return bool(normiert(partei)) and not any(d in partei.lower() for d in ZAHLUNGSDIENSTE)
+
+
+def mit_quelle(offene: list[dict], bekannt: dict) -> list[tuple[dict, list[str]]]:
     """(Zahlung, Adressen) für offene Zahlungen mit bekannter Quelle; leere Gegenpartei und Zahlungsdienste nie."""
     ergebnis = []
     for t in offene:
         partei = t.get("gegenpartei") or ""
-        if not normiert(partei) or any(d in partei.lower() for d in ZAHLUNGSDIENSTE):
+        if not mit_namen(partei):
             continue
         if adressen := sorted(bekannt.get(normiert(partei), ())):
             ergebnis.append((t, adressen))
