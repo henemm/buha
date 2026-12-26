@@ -858,6 +858,28 @@ async def test_32_ac12_html_ohne_link_skript_und_bild(d):
         assert texte_de.TEXTE[schluessel] in html, schluessel
 
 
+# ---- #174 AC-3: gestaltete Fassung in der grünen Palette (ADR-0024) ----------------------------------------------
+
+async def test_174_ac3_mail_nur_in_der_gruenen_palette(d):
+    mail, code = await _mail_aus_datei(d)
+    farben = []  # (Element, Eigenschaft, Farbe) in der Reihenfolge der Mail
+    for element, stil in re.findall(r'<(\w+)[^>]*? style="([^"]*)"', mail["html"]):
+        for angabe in stil.split(";"):
+            eigenschaft, _, wert = angabe.partition(":")
+            if eigenschaft in ("color", "background", "border"):
+                farben.append((element, eigenschaft, wert.split()[-1]))
+    assert farben == [
+        ("body", "background", "#F2F4F0"), ("body", "color", "#1A2521"),
+        ("div", "background", "#FFFFFF"), ("div", "border", "#D3D9D0"),
+        ("h1", "color", "#1A2521"),
+        ("div", "background", "#E8EBE5"), ("div", "border", "#D3D9D0"),  # Kasten um den Code
+        ("span", "color", "#1F6F5B"),  # der Code
+        ("p", "color", "#4C5752"), ("strong", "color", "#1A2521")]
+    # auch außerhalb der geprüften Angaben keine andere Farbe
+    assert set(re.findall(r"#[0-9A-Fa-f]{3,8}\b", mail["html"].replace(code, ""))) == {f for _, _, f in farben}
+    assert "rgb" not in mail["html"]
+
+
 # ---- AC-14: Wortlaute nur im Katalog -----------------------------------------------------------------------------
 
 NEUE_SCHLUESSEL = ("mail.code.betreff", "mail.code.titel", "mail.code.code", "mail.code.hinweis",

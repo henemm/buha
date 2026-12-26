@@ -1142,7 +1142,7 @@ async def manifest_datei(anfrage: web.Request) -> web.Response:
     name = texte_de.TEXTE["app.name"]
     inhalt = {
         "id": "/", "scope": "/", "start_url": "/", "display": "standalone", "lang": "de", "name": name, "short_name": name,
-        "background_color": "#F2F3F5", "theme_color": "#F2F3F5",
+        "background_color": "#F2F4F0", "theme_color": "#F2F4F0",
         "icons": [{"src": "/app/" + datei, "sizes": groesse, "type": "image/png", "purpose": zweck} for datei, groesse, zweck in _SYMBOLE],
     }
     return web.json_response(inhalt, content_type="application/manifest+json", headers=_KEIN_CACHE)
