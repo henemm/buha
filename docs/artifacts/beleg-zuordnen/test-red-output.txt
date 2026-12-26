@@ -1,0 +1,112 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFF                                            [100%]
+=================================== FAILURES ===================================
+E   AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_zuordnung.py:1067: AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_zuordnung.py:1077: AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_zuordnung.py:1097: AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_zuordnung.py:1103: AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_zuordnung.py:1112: AttributeError: module 'belege.zuordnung' has no attribute 'vorschlaege'
+E   TypeError: Speicher.nachreichen() got an unexpected keyword argument 'regel'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_zuordnung.py:1119: TypeError: Speicher.nachreichen() got an unexpected keyword argument 'regel'
+E   TypeError: aktualisiere() takes 3 positional arguments but 4 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_vorlage.py:222: TypeError: aktualisiere() takes 3 positional arguments but 4 were given
+E   TypeError: aktualisiere() takes 3 positional arguments but 4 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_vorlage.py:238: TypeError: aktualisiere() takes 3 positional arguments but 4 were given
+E   TypeError: aktualisiere() takes 3 positional arguments but 4 were given
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_vorlage.py:254: TypeError: aktualisiere() takes 3 positional arguments but 4 were given
+E   AssertionError: assert False
+     +  where False = isinstance(None, <class 'belege.erkennung.Regeln'>)
+     +    where <class 'belege.erkennung.Regeln'> = erkennung.Regeln
+------------------------------ Captured log call -------------------------------
+WARNING  pypdf._reader:_utils.py:597 EOF marker not found
+WARNING  belege.relevanz:relevanz.py:84 Relevanzprüfung: Modell nicht erreichbar (FileNotFoundError)
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_vorlage.py:273: AssertionError: assert False
+E   KeyError: 'vorschlaege'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3205: KeyError: 'vorschlaege'
+E   assert ('vorschlaege' in '{"stapel": [{"sha256": "2eecbe3d4d08fae4bd7a2f0640aac5f169b1721d0898189c72f856700194db3f", "grund": "Scan ohne lesbar... "Rechnung RE-2026-118"}], "buchungen": [], "auswahl": {"lieferanten": [], "konten": [], "steuer": []}, "gebucht": []}')
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3224: assert ('vorschlaege' in '{"stapel": [{"sha256": "2eecbe3d4d08fae4bd7a2f0640aac5f169b1721d0898189c72f856700194db3f", "grund": "Scan ohne lesbar... "Rechnung RE-2026-118"}], "buchungen": [], "auswahl": {"lieferanten": [], "konten": [], "steuer": []}, "gebucht": []}')
+E   KeyError: 'vorschlaege'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3236: KeyError: 'vorschlaege'
+E   KeyError: 'vorschlaege'
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3247: KeyError: 'vorschlaege'
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:63077/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3265: AssertionError: 404: Not Found
+E   AssertionError: assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:63079/api/zahlungen/Z2/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3275: AssertionError: assert 404 == 200
+E   AssertionError: assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:63081/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3290: AssertionError: assert 404 == 200
+E   AssertionError: assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:63083/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3302: AssertionError: assert 404 == 200
+E   AssertionError: assert 404 == 400
+     +  where 404 = <ClientResponse(http://127.0.0.1:63085/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3310: AssertionError: assert 404 == 400
+E   AssertionError: assert 404 == 400
+     +  where 404 = <ClientResponse(http://127.0.0.1:63087/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3310: AssertionError: assert 404 == 400
+E   AssertionError: assert 404 == 400
+     +  where 404 = <ClientResponse(http://127.0.0.1:63089/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3310: AssertionError: assert 404 == 400
+E   AssertionError: assert 404 == 400
+     +  where 404 = <ClientResponse(http://127.0.0.1:63091/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3310: AssertionError: assert 404 == 400
+E   AssertionError: assert 404 == 400
+     +  where 404 = <ClientResponse(http://127.0.0.1:63093/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3310: AssertionError: assert 404 == 400
+E   AssertionError: assert (404 == 403)
+     +  where 404 = <ClientResponse(http://127.0.0.1:63095/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3319: AssertionError: assert (404 == 403)
+E   AssertionError: assert (404 == 409)
+     +  where 404 = <ClientResponse(http://127.0.0.1:63097/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3332: AssertionError: assert (404 == 409)
+E   AssertionError: assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:63099/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:37 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3346: AssertionError: assert 404 == 200
+E   AssertionError: assert (404 == 503)
+     +  where 404 = <ClientResponse(http://127.0.0.1:63101/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:38 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3356: AssertionError: assert (404 == 503)
+E   AssertionError: assert (404 == 410)
+     +  where 404 = <ClientResponse(http://127.0.0.1:63103/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:38 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3369: AssertionError: assert (404 == 410)
+E   AssertionError: assert (404 == 503)
+     +  where 404 = <ClientResponse(http://127.0.0.1:63105/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 16:01:38 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/issue-167-zuordnen/tests/test_dienst.py:3381: AssertionError: assert (404 == 503)
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_167_ac2_reihenfolge_nummer_vor_betrag_vor_name_hoechstens_drei
+FAILED tests/test_zuordnung.py::test_167_ac2_felder_titel_aus_aussteller_sonst_absender
+FAILED tests/test_zuordnung.py::test_167_ac2_name_nur_im_fenster_betrag_oder_nummer_auch_ausserhalb
+FAILED tests/test_zuordnung.py::test_167_ac2_gelernter_name_zaehlt_und_leere_eingabe_gibt_nichts
+FAILED tests/test_zuordnung.py::test_167_ac2_gleiche_punkte_dann_abstand_dann_pruefsumme
+FAILED tests/test_zuordnung.py::test_167_ac7_nachreichen_regel_manuell_und_bestaetigte_enthaelt_das_paar
+FAILED tests/test_vorlage.py::test_167_ac1_offener_anhang_traegt_angaben_betrag_in_cent_datum_aussteller_nummer
+FAILED tests/test_vorlage.py::test_167_ac1_unlesbare_datei_hat_keine_angaben_und_der_lauf_geht_weiter
+FAILED tests/test_vorlage.py::test_167_ac1_beim_wiederfinden_bekommt_ein_eintrag_ohne_angaben_sie_nachtraeglich
+FAILED tests/test_vorlage.py::test_167_ac1_lauf_uebergibt_die_regeln_an_die_merkliste
+FAILED tests/test_dienst.py::test_167_ac2_vorschlaege_reihenfolge_hoechstens_drei_nur_passende
+FAILED tests/test_dienst.py::test_167_ac2_vorschlaege_ohne_pfade_und_mail_kennungen
+FAILED tests/test_dienst.py::test_167_ac2_mail_ohne_anhang_ist_quelle_mail - ...
+FAILED tests/test_dienst.py::test_167_ac3_offener_anhang_unveraendert_ins_archiv_zeile_manuell_eintrag_gestrichen
+FAILED tests/test_dienst.py::test_167_ac4_archivierter_beleg_nur_eine_zeile_archiv_und_index_unveraendert
+FAILED tests/test_dienst.py::test_167_ac5_datei_schon_einer_anderen_zahlung_409_vergeben_nichts_geschrieben
+FAILED tests/test_dienst.py::test_167_ac5_unbekannte_pruefsumme_und_weggelassener_anhang_404
+FAILED tests/test_dienst.py::test_167_ac5_zahlung_nicht_offen_oder_kein_beleg_noetig_404
+FAILED tests/test_dienst.py::test_167_ac5_falsche_kennung_400[koerper0] - Ass...
+FAILED tests/test_dienst.py::test_167_ac5_falsche_kennung_400[koerper1] - Ass...
+FAILED tests/test_dienst.py::test_167_ac5_falsche_kennung_400[koerper2] - Ass...
+FAILED tests/test_dienst.py::test_167_ac5_falsche_kennung_400[koerper3] - Ass...
+FAILED tests/test_dienst.py::test_167_ac5_falsche_kennung_400[koerper4] - Ass...
+FAILED tests/test_dienst.py::test_167_ac5_nur_lesen_403_nichts_geschrieben - ...
+FAILED tests/test_dienst.py::test_167_ac5_sperre_des_laufs_409_lauf_dann_geht_es
+FAILED tests/test_dienst.py::test_167_ac5_fremde_herkunft_403_ohne_anmeldung_401
+FAILED tests/test_dienst.py::test_167_ac6_archiv_scheitert_503_archiv_keine_zeile_eintrag_bleibt_offen
+FAILED tests/test_dienst.py::test_167_ac6_anhang_nicht_mehr_im_postfach_410_weg_keine_zeile
+FAILED tests/test_dienst.py::test_167_ac6_postfach_nicht_erreichbar_503_postfach_keine_zeile
+29 failed, 425 deselected in 1.71s
