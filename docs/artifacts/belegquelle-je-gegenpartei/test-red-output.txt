@@ -1,0 +1,725 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF..FFFFFFFFFFFFFFFFF               [100%]
+=================================== FAILURES ===================================
+_______ test_158_ac1_ohne_aenderung_ist_die_wirksame_quelle_die_gelernte _______
+tests/test_nachsuche.py:266: in test_158_ac1_ohne_aenderung_ist_die_wirksame_quelle_die_gelernte
+    wirksam = nachsuche.wirksame_quellen(db, manifest.lese_index(index))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.eingang.nachsuche' has no attribute 'wirksame_quellen'
+_____________ test_158_ac1_ohne_datenbank_leer_und_nichts_angelegt _____________
+tests/test_nachsuche.py:276: in test_158_ac1_ohne_datenbank_leer_und_nichts_angelegt
+    wirksam = nachsuche.wirksame_quellen(pfad, [])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.eingang.nachsuche' has no attribute 'wirksame_quellen'
+_______ test_158_ac2_hinzu_und_aus_bleiben_auch_nach_einem_weiteren_paar _______
+tests/test_nachsuche.py:284: in test_158_ac2_hinzu_und_aus_bleiben_auch_nach_einem_weiteren_paar
+    nachsuche.quelle_aendern(db, name=MUSTER, adresse=EIGEN_158, art="hinzu", jetzt="2026-03-12T10:00:00+00:00")
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.eingang.nachsuche' has no attribute 'quelle_aendern'
+_ test_158_ac2_erneutes_hinzufuegen_hebt_das_entfernen_auf_neue_aenderung_ersetzt_die_alte _
+tests/test_nachsuche.py:304: in test_158_ac2_erneutes_hinzufuegen_hebt_das_entfernen_auf_neue_aenderung_ersetzt_die_alte
+    nachsuche.quelle_aendern(db, name=MUSTER, adresse=GELERNT_158, art="aus", jetzt="2026-03-12T10:00:00+00:00")
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.eingang.nachsuche' has no attribute 'quelle_aendern'
+_____ test_158_ac2_eigene_adresse_bei_zwei_gegenparteien_zaehlt_fuer_beide _____
+tests/test_nachsuche.py:318: in test_158_ac2_eigene_adresse_bei_zwei_gegenparteien_zaehlt_fuer_beide
+    nachsuche.quelle_aendern(db, name=name, adresse=gruppe, art="hinzu", jetzt="2026-03-12T10:00:00+00:00")
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.eingang.nachsuche' has no attribute 'quelle_aendern'
+_ test_158_ac7_ausserhalb_des_fensters_nur_mit_neuer_nie_mit_entfernter_adresse _
+tests/test_nachsuche.py:330: in test_158_ac7_ausserhalb_des_fensters_nur_mit_neuer_nie_mit_entfernter_adresse
+    nachsuche.quelle_aendern(bestand.db, name=HOSTING, adresse=NEUE_ADRESSE, art="hinzu", jetzt="2026-03-18T10:00:00+00:00")
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.eingang.nachsuche' has no attribute 'quelle_aendern'
+----------------------------- Captured stdout call -----------------------------
+1 offene Zahlungen, 1 mit bekannter Quelle, 1 durchsucht, 2 Mails, 1 neu archiviert, 1 offen vorgemerkt
+_______________ test_158_ac7_im_fenster_nur_die_wirksame_quelle ________________
+tests/test_nachsuche.py:349: in test_158_ac7_im_fenster_nur_die_wirksame_quelle
+    nachsuche.quelle_aendern(bestand.db, name=HOSTING, adresse=NEUE_ADRESSE, art="hinzu", jetzt="2026-03-11T10:00:00+00:00")
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.eingang.nachsuche' has no attribute 'quelle_aendern'
+_____ test_158_ac7_lieferant_ohne_paar_mit_eigener_adresse_wird_durchsucht _____
+tests/test_nachsuche.py:362: in test_158_ac7_lieferant_ohne_paar_mit_eigener_adresse_wird_durchsucht
+    nachsuche.quelle_aendern(bestand.db, name="Muster Neu GmbH", adresse="rechnung@muster-neu.example", art="hinzu",
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.eingang.nachsuche' has no attribute 'quelle_aendern'
+_______________ test_158_neue_wortlaute_im_katalog_und_nur_dort ________________
+tests/test_dienst.py:3678: in test_158_neue_wortlaute_im_katalog_und_nur_dort
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_158} == NEUE_WORTLAUTE_158
+E   AssertionError: assert {'belegquelle...t': None, ...} == {'belegquelle...gelernt', ...}
+E     
+E     Differing items:
+E     {'belegquelle.entfernen': None} != {'belegquelle.entfernen': 'Entfernen'}
+E     {'belegquelle.gelernt': None} != {'belegquelle.gelernt': 'gelernt'}
+E     {'belegquelle.eigen': None} != {'belegquelle.eigen': 'von dir'}
+E     {'belegquelle.titel': None} != {'belegquelle.titel': 'Woher kommt der Beleg?'}
+E     {'belegquelle.hinzufuegen': None} != {'belegquelle.hinzufuegen': 'Hinzufügen'}...
+E     
+E     ...Full output truncated, use '-vv' to show
+__ test_158_ac3_aufgaben_tragen_quellen_ausser_ohne_namen_und_zahlungsdienst ___
+tests/test_dienst.py:3754: in test_158_ac3_aufgaben_tragen_quellen_ausser_ohne_namen_und_zahlungsdienst
+    assert quellen == {"H1": [{"adresse": GELERNT_158, "art": "gelernt"}], "N1": [], "P1": "fehlt", "L1": "fehlt"}
+E   AssertionError: assert {'H1': 'fehlt...'L1': 'fehlt'} == {'H1': [{'adr...'L1': 'fehlt'}
+E     
+E     Omitting 2 identical items, use -vv to show
+E     Differing items:
+E     {'H1': 'fehlt'} != {'H1': [{'adresse': 'rechnung@muster-hosting.example', 'art': 'gelernt'}]}
+E     {'N1': 'fehlt'} != {'N1': []}
+E     Use -v to get more diff
+____ test_158_ac4_hinzu_getrimmt_klein_schluessel_und_name_aus_der_zahlung _____
+tests/test_dienst.py:3765: in test_158_ac4_hinzu_getrimmt_klein_schluessel_und_name_aus_der_zahlung
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: 404: Not Found
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61150/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+________________ test_158_ac4_entfernen_und_wieder_hinzufuegen _________________
+tests/test_dienst.py:3782: in test_158_ac4_entfernen_und_wieder_hinzufuegen
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: 404: Not Found
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61152/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_____________________ test_158_ac5_grenze_254_zeichen_geht _____________________
+tests/test_dienst.py:3807: in test_158_ac5_grenze_254_zeichen_geht
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: 404: Not Found
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61154/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_______ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[rechnung] _______
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61156/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[@firma.example] ____
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61158/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+______ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[rechnung@] _______
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61160/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[a b@firma.example] ___
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61162/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x@firma.example) OR (y@z.example] _
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61164/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x@firma.example OR y@z.example] _
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61166/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[rechnung@firma] ____
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61168/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[firma.example] _____
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61170/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x(y@firma.example] ___
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61172/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x"y@firma.example] ___
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61174/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x,y@firma.example] ___
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61176/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x:y@firma.example] ___
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61178/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[a@b@firma.example] ___
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61180/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:28 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+___________ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[] ___________
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61182/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_________ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[   ] __________
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61184/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+______ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[adresse15] _______
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61186/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__________ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[42] __________
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61188/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_________ test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[None] _________
+tests/test_dienst.py:3823: in test_158_ac5_ungueltige_adresse_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61190/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_______ test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[loeschen] ________
+tests/test_dienst.py:3832: in test_158_ac5_unbekannte_aktion_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "aktion"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61192/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_________ test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[HINZU] _________
+tests/test_dienst.py:3832: in test_158_ac5_unbekannte_aktion_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "aktion"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61194/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__________ test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[aus] __________
+tests/test_dienst.py:3832: in test_158_ac5_unbekannte_aktion_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "aktion"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61196/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+___________ test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[] ____________
+tests/test_dienst.py:3832: in test_158_ac5_unbekannte_aktion_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "aktion"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61198/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_________ test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[None] __________
+tests/test_dienst.py:3832: in test_158_ac5_unbekannte_aktion_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "aktion"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61200/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+___________ test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[1] ___________
+tests/test_dienst.py:3832: in test_158_ac5_unbekannte_aktion_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "aktion"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61202/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_158_ac5_zahlungsdienst_oder_ohne_namen_400_nichts_gespeichert[P1] ____
+tests/test_dienst.py:3842: in test_158_ac5_zahlungsdienst_oder_ohne_namen_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "ohne-namen"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61204/api/zahlungen/P1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_158_ac5_zahlungsdienst_oder_ohne_namen_400_nichts_gespeichert[L1] ____
+tests/test_dienst.py:3842: in test_158_ac5_zahlungsdienst_oder_ohne_namen_400_nichts_gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "ohne-namen"}
+E   AssertionError: assert (404 == 400)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61206/api/zahlungen/L1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+________________ test_158_ac6_nur_lesen_403_nichts_geschrieben _________________
+tests/test_dienst.py:3862: in test_158_ac6_nur_lesen_403_nichts_geschrieben
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+E   AssertionError: assert (404 == 403)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61212/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_______ test_158_ac6_sperre_des_taeglichen_laufs_409_nichts_geschrieben ________
+tests/test_dienst.py:3877: in test_158_ac6_sperre_des_taeglichen_laufs_409_nichts_geschrieben
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+E   AssertionError: assert (404 == 409)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61214/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+______ test_158_ac6_mehr_als_zehn_eigene_adressen_400_nichts_gespeichert _______
+tests/test_dienst.py:3888: in test_158_ac6_mehr_als_zehn_eigene_adressen_400_nichts_gespeichert
+    assert (await _quelle_158(c, "H1", f"rechnung{i}@muster-hosting.example")).status == 200, i
+E   AssertionError: 0
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:61216/api/zahlungen/H1/quelle) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'te... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 19:39:29 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_158_ac8_kasten_wortlaut_hinzufuegen_entfernen_auswahl_bleibt_und_neuladen_gleich[chromium] _
+tests/test_oberflaeche.py:5096: in test_158_ac8_kasten_wortlaut_hinzufuegen_entfernen_auswahl_bleibt_und_neuladen_gleich
+    await expect(kasten.get_by_text("Woher kommt der Beleg?", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#zahlung .belegquelle").get_by_text("Woher kommt der Beleg?", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung .belegquelle").get_by_text("Woher kommt der Beleg?", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 4":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - text: Zahlungen ohne Beleg 4 Zahlungen
+E     - button "Muster Hosting GmbH Hosting November 26.11. −119,00 €":
+E       - text: Muster Hosting GmbH Hosting November
+E       - time: 26.11.
+E       - text: −119,00 €
+E     - button "Muster Neu GmbH Erste Rechnung 21.11. −25,00 €":
+E       - text: Muster Neu GmbH Erste Rechnung
+E       - time: 21.11.
+E       - text: −25,00 €
+E     - button "PayPal Europe S.a.r.l. Kauf 16.11. −30,00 €":
+E       - text: PayPal Europe S.a.r.l. Kauf
+E       - time: 16.11.
+E       - text: −30,00 €
+E     - button "Ohne Namen 11.11. −1,00 €":
+E       - text: Ohne Namen
+E       - time: 11.11.
+E       - text: −1,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−119,00 €" [level=2]
+E     - paragraph: Muster Hosting GmbH · 26.11.2026
+E     - term: Empfänger
+E     - definition: Muster Hosting GmbH
+E     - term: Verwendungszweck
+E     - definition: Hosting November
+E     - term: Bezahlt am
+E     - definition: 26.11.2026
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Muster Hosting GmbH merken"
+E     - text: Für alle Zahlungen an Muster Hosting GmbH merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_158_ac8_kasten_wortlaut_hinzufuegen_entfernen_auswahl_bleibt_und_neuladen_gleich[webkit] _
+tests/test_oberflaeche.py:5096: in test_158_ac8_kasten_wortlaut_hinzufuegen_entfernen_auswahl_bleibt_und_neuladen_gleich
+    await expect(kasten.get_by_text("Woher kommt der Beleg?", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#zahlung .belegquelle").get_by_text("Woher kommt der Beleg?", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung .belegquelle").get_by_text("Woher kommt der Beleg?", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 4":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - text: Zahlungen ohne Beleg 4 Zahlungen
+E     - button "Muster Hosting GmbH Hosting November 26.11. −119,00 €":
+E       - text: Muster Hosting GmbH Hosting November
+E       - time: 26.11.
+E       - text: −119,00 €
+E     - button "Muster Neu GmbH Erste Rechnung 21.11. −25,00 €":
+E       - text: Muster Neu GmbH Erste Rechnung
+E       - time: 21.11.
+E       - text: −25,00 €
+E     - button "PayPal Europe S.a.r.l. Kauf 16.11. −30,00 €":
+E       - text: PayPal Europe S.a.r.l. Kauf
+E       - time: 16.11.
+E       - text: −30,00 €
+E     - button "Ohne Namen 11.11. −1,00 €":
+E       - text: Ohne Namen
+E       - time: 11.11.
+E       - text: −1,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−119,00 €" [level=2]
+E     - paragraph: Muster Hosting GmbH · 26.11.2026
+E     - term: Empfänger
+E     - definition: Muster Hosting GmbH
+E     - term: Verwendungszweck
+E     - definition: Hosting November
+E     - term: Bezahlt am
+E     - definition: 26.11.2026
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Muster Hosting GmbH merken"
+E     - text: Für alle Zahlungen an Muster Hosting GmbH merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_158_ac8_ohne_bekannte_adresse_eigener_satz_dann_hinzufuegen_per_knopf[chromium] _
+tests/test_oberflaeche.py:5149: in test_158_ac8_ohne_bekannte_adresse_eigener_satz_dann_hinzufuegen_per_knopf
+    await expect(kasten.get_by_text("Noch ist keine Absenderadresse für Muster Neu GmbH bekannt.", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#zahlung .belegquelle").get_by_text("Noch ist keine Absenderadresse für Muster Neu GmbH bekannt.", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung .belegquelle").get_by_text("Noch ist keine Absenderadresse für Muster Neu GmbH bekannt.", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 4":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - text: Zahlungen ohne Beleg 4 Zahlungen
+E     - button "Muster Hosting GmbH Hosting November 26.11. −119,00 €":
+E       - text: Muster Hosting GmbH Hosting November
+E       - time: 26.11.
+E       - text: −119,00 €
+E     - button "Muster Neu GmbH Erste Rechnung 21.11. −25,00 €":
+E       - text: Muster Neu GmbH Erste Rechnung
+E       - time: 21.11.
+E       - text: −25,00 €
+E     - button "PayPal Europe S.a.r.l. Kauf 16.11. −30,00 €":
+E       - text: PayPal Europe S.a.r.l. Kauf
+E       - time: 16.11.
+E       - text: −30,00 €
+E     - button "Ohne Namen 11.11. −1,00 €":
+E       - text: Ohne Namen
+E       - time: 11.11.
+E       - text: −1,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−25,00 €" [level=2]
+E     - paragraph: Muster Neu GmbH · 21.11.2026
+E     - term: Empfänger
+E     - definition: Muster Neu GmbH
+E     - term: Verwendungszweck
+E     - definition: Erste Rechnung
+E     - term: Bezahlt am
+E     - definition: 21.11.2026
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Muster Neu GmbH merken"
+E     - text: Für alle Zahlungen an Muster Neu GmbH merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_158_ac8_ohne_bekannte_adresse_eigener_satz_dann_hinzufuegen_per_knopf[webkit] _
+tests/test_oberflaeche.py:5149: in test_158_ac8_ohne_bekannte_adresse_eigener_satz_dann_hinzufuegen_per_knopf
+    await expect(kasten.get_by_text("Noch ist keine Absenderadresse für Muster Neu GmbH bekannt.", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#zahlung .belegquelle").get_by_text("Noch ist keine Absenderadresse für Muster Neu GmbH bekannt.", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung .belegquelle").get_by_text("Noch ist keine Absenderadresse für Muster Neu GmbH bekannt.", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 4":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - text: Zahlungen ohne Beleg 4 Zahlungen
+E     - button "Muster Hosting GmbH Hosting November 26.11. −119,00 €":
+E       - text: Muster Hosting GmbH Hosting November
+E       - time: 26.11.
+E       - text: −119,00 €
+E     - button "Muster Neu GmbH Erste Rechnung 21.11. −25,00 €":
+E       - text: Muster Neu GmbH Erste Rechnung
+E       - time: 21.11.
+E       - text: −25,00 €
+E     - button "PayPal Europe S.a.r.l. Kauf 16.11. −30,00 €":
+E       - text: PayPal Europe S.a.r.l. Kauf
+E       - time: 16.11.
+E       - text: −30,00 €
+E     - button "Ohne Namen 11.11. −1,00 €":
+E       - text: Ohne Namen
+E       - time: 11.11.
+E       - text: −1,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−25,00 €" [level=2]
+E     - paragraph: Muster Neu GmbH · 21.11.2026
+E     - term: Empfänger
+E     - definition: Muster Neu GmbH
+E     - term: Verwendungszweck
+E     - definition: Erste Rechnung
+E     - term: Bezahlt am
+E     - definition: 21.11.2026
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Muster Neu GmbH merken"
+E     - text: Für alle Zahlungen an Muster Neu GmbH merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_158_ac9_ungueltige_eingabe_fehler_am_feld_liste_unveraendert[chromium] __
+tests/test_oberflaeche.py:5168: in test_158_ac9_ungueltige_eingabe_fehler_am_feld_liste_unveraendert
+    await expect(quell_zeilen(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlung .belegquelle").locator(".quellzeile") with timeout 5000ms
+E     - waiting for locator("#zahlung .belegquelle").locator(".quellzeile")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+__ test_158_ac9_ungueltige_eingabe_fehler_am_feld_liste_unveraendert[webkit] ___
+tests/test_oberflaeche.py:5168: in test_158_ac9_ungueltige_eingabe_fehler_am_feld_liste_unveraendert
+    await expect(quell_zeilen(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlung .belegquelle").locator(".quellzeile") with timeout 5000ms
+E     - waiting for locator("#zahlung .belegquelle").locator(".quellzeile")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[chromium-400-zu-viele-Mehr als zehn Adressen gehen nicht.] _
+tests/test_oberflaeche.py:5193: in test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert
+    await quell_feld(seite).fill(EIGEN_158)
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung .belegquelle").get_by_placeholder("Weitere Absenderadresse, z. B. rechnung@firma.de", exact=True)
+_ test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[chromium-409-lauf-Der t\xe4gliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.] _
+tests/test_oberflaeche.py:5193: in test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert
+    await quell_feld(seite).fill(EIGEN_158)
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung .belegquelle").get_by_placeholder("Weitere Absenderadresse, z. B. rechnung@firma.de", exact=True)
+_ test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[chromium-503-datenbank-Die Bankums\xe4tze sind gerade nicht erreichbar. Versuche es sp\xe4ter noch einmal.] _
+tests/test_oberflaeche.py:5193: in test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert
+    await quell_feld(seite).fill(EIGEN_158)
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung .belegquelle").get_by_placeholder("Weitere Absenderadresse, z. B. rechnung@firma.de", exact=True)
+_ test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[webkit-400-zu-viele-Mehr als zehn Adressen gehen nicht.] _
+tests/test_oberflaeche.py:5193: in test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert
+    await quell_feld(seite).fill(EIGEN_158)
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung .belegquelle").get_by_placeholder("Weitere Absenderadresse, z. B. rechnung@firma.de", exact=True)
+_ test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[webkit-409-lauf-Der t\xe4gliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.] _
+tests/test_oberflaeche.py:5193: in test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert
+    await quell_feld(seite).fill(EIGEN_158)
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung .belegquelle").get_by_placeholder("Weitere Absenderadresse, z. B. rechnung@firma.de", exact=True)
+_ test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[webkit-503-datenbank-Die Bankums\xe4tze sind gerade nicht erreichbar. Versuche es sp\xe4ter noch einmal.] _
+tests/test_oberflaeche.py:5193: in test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert
+    await quell_feld(seite).fill(EIGEN_158)
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung .belegquelle").get_by_placeholder("Weitere Absenderadresse, z. B. rechnung@firma.de", exact=True)
+____ test_158_ac10_kein_kasten_bei_zahlungsdienst_oder_ohne_namen[chromium] ____
+tests/test_oberflaeche.py:5206: in test_158_ac10_kein_kasten_bei_zahlungsdienst_oder_ohne_namen
+    await expect(quell_kasten(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlung .belegquelle") with timeout 5000ms
+E     - waiting for locator("#zahlung .belegquelle")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_____ test_158_ac10_kein_kasten_bei_zahlungsdienst_oder_ohne_namen[webkit] _____
+tests/test_oberflaeche.py:5206: in test_158_ac10_kein_kasten_bei_zahlungsdienst_oder_ohne_namen
+    await expect(quell_kasten(seite)).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlung .belegquelle") with timeout 5000ms
+E     - waiting for locator("#zahlung .belegquelle")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+=========================== short test summary info ============================
+FAILED tests/test_nachsuche.py::test_158_ac1_ohne_aenderung_ist_die_wirksame_quelle_die_gelernte
+FAILED tests/test_nachsuche.py::test_158_ac1_ohne_datenbank_leer_und_nichts_angelegt
+FAILED tests/test_nachsuche.py::test_158_ac2_hinzu_und_aus_bleiben_auch_nach_einem_weiteren_paar
+FAILED tests/test_nachsuche.py::test_158_ac2_erneutes_hinzufuegen_hebt_das_entfernen_auf_neue_aenderung_ersetzt_die_alte
+FAILED tests/test_nachsuche.py::test_158_ac2_eigene_adresse_bei_zwei_gegenparteien_zaehlt_fuer_beide
+FAILED tests/test_nachsuche.py::test_158_ac7_ausserhalb_des_fensters_nur_mit_neuer_nie_mit_entfernter_adresse
+FAILED tests/test_nachsuche.py::test_158_ac7_im_fenster_nur_die_wirksame_quelle
+FAILED tests/test_nachsuche.py::test_158_ac7_lieferant_ohne_paar_mit_eigener_adresse_wird_durchsucht
+FAILED tests/test_dienst.py::test_158_neue_wortlaute_im_katalog_und_nur_dort
+FAILED tests/test_dienst.py::test_158_ac3_aufgaben_tragen_quellen_ausser_ohne_namen_und_zahlungsdienst
+FAILED tests/test_dienst.py::test_158_ac4_hinzu_getrimmt_klein_schluessel_und_name_aus_der_zahlung
+FAILED tests/test_dienst.py::test_158_ac4_entfernen_und_wieder_hinzufuegen - ...
+FAILED tests/test_dienst.py::test_158_ac5_grenze_254_zeichen_geht - Assertion...
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[rechnung]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[@firma.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[rechnung@]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[a b@firma.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x@firma.example) OR (y@z.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x@firma.example OR y@z.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[rechnung@firma]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[firma.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x(y@firma.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x"y@firma.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x,y@firma.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[x:y@firma.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[a@b@firma.example]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[   ]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[adresse15]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[42]
+FAILED tests/test_dienst.py::test_158_ac5_ungueltige_adresse_400_nichts_gespeichert[None]
+FAILED tests/test_dienst.py::test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[loeschen]
+FAILED tests/test_dienst.py::test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[HINZU]
+FAILED tests/test_dienst.py::test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[aus]
+FAILED tests/test_dienst.py::test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[]
+FAILED tests/test_dienst.py::test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[None]
+FAILED tests/test_dienst.py::test_158_ac5_unbekannte_aktion_400_nichts_gespeichert[1]
+FAILED tests/test_dienst.py::test_158_ac5_zahlungsdienst_oder_ohne_namen_400_nichts_gespeichert[P1]
+FAILED tests/test_dienst.py::test_158_ac5_zahlungsdienst_oder_ohne_namen_400_nichts_gespeichert[L1]
+FAILED tests/test_dienst.py::test_158_ac6_nur_lesen_403_nichts_geschrieben - ...
+FAILED tests/test_dienst.py::test_158_ac6_sperre_des_taeglichen_laufs_409_nichts_geschrieben
+FAILED tests/test_dienst.py::test_158_ac6_mehr_als_zehn_eigene_adressen_400_nichts_gespeichert
+FAILED tests/test_oberflaeche.py::test_158_ac8_kasten_wortlaut_hinzufuegen_entfernen_auswahl_bleibt_und_neuladen_gleich[chromium]
+FAILED tests/test_oberflaeche.py::test_158_ac8_kasten_wortlaut_hinzufuegen_entfernen_auswahl_bleibt_und_neuladen_gleich[webkit]
+FAILED tests/test_oberflaeche.py::test_158_ac8_ohne_bekannte_adresse_eigener_satz_dann_hinzufuegen_per_knopf[chromium]
+FAILED tests/test_oberflaeche.py::test_158_ac8_ohne_bekannte_adresse_eigener_satz_dann_hinzufuegen_per_knopf[webkit]
+FAILED tests/test_oberflaeche.py::test_158_ac9_ungueltige_eingabe_fehler_am_feld_liste_unveraendert[chromium]
+FAILED tests/test_oberflaeche.py::test_158_ac9_ungueltige_eingabe_fehler_am_feld_liste_unveraendert[webkit]
+FAILED tests/test_oberflaeche.py::test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[chromium-400-zu-viele-Mehr als zehn Adressen gehen nicht.]
+FAILED tests/test_oberflaeche.py::test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[chromium-409-lauf-Der t\xe4gliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.]
+FAILED tests/test_oberflaeche.py::test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[chromium-503-datenbank-Die Bankums\xe4tze sind gerade nicht erreichbar. Versuche es sp\xe4ter noch einmal.]
+FAILED tests/test_oberflaeche.py::test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[webkit-400-zu-viele-Mehr als zehn Adressen gehen nicht.]
+FAILED tests/test_oberflaeche.py::test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[webkit-409-lauf-Der t\xe4gliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.]
+FAILED tests/test_oberflaeche.py::test_158_ac9_abweisung_des_dienstes_satz_im_kasten_liste_unveraendert[webkit-503-datenbank-Die Bankums\xe4tze sind gerade nicht erreichbar. Versuche es sp\xe4ter noch einmal.]
+FAILED tests/test_oberflaeche.py::test_158_ac10_kein_kasten_bei_zahlungsdienst_oder_ohne_namen[chromium]
+FAILED tests/test_oberflaeche.py::test_158_ac10_kein_kasten_bei_zahlungsdienst_oder_ohne_namen[webkit]
+56 failed, 2 passed, 894 deselected in 230.18s (0:03:50)
