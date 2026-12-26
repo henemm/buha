@@ -1,0 +1,170 @@
+FFFFFF.FFF                                                               [100%]
+=================================== FAILURES ===================================
+______ test_153_ac1_sucht_ab_vortag_des_startdatums[letzter-lauf-juenger] ______
+tests/test_cli.py:924: in test_153_ac1_sucht_ab_vortag_des_startdatums
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:530: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1911: in parse_args
+    self.error(msg % ' '.join(argv))
+/usr/lib/python3.12/argparse.py:2677: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/usr/lib/python3.12/argparse.py:2664: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen}
+              ...
+belege: error: unrecognized arguments: --rueckwirkend
+______ test_153_ac1_sucht_ab_vortag_des_startdatums[letzter-lauf-aelter] _______
+tests/test_cli.py:924: in test_153_ac1_sucht_ab_vortag_des_startdatums
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:530: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1911: in parse_args
+    self.error(msg % ' '.join(argv))
+/usr/lib/python3.12/argparse.py:2677: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/usr/lib/python3.12/argparse.py:2664: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen}
+              ...
+belege: error: unrecognized arguments: --rueckwirkend
+_________ test_153_ac1_sucht_ab_vortag_des_startdatums[noch-kein-lauf] _________
+tests/test_cli.py:924: in test_153_ac1_sucht_ab_vortag_des_startdatums
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:530: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1911: in parse_args
+    self.error(msg % ' '.join(argv))
+/usr/lib/python3.12/argparse.py:2677: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/usr/lib/python3.12/argparse.py:2664: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen}
+              ...
+belege: error: unrecognized arguments: --rueckwirkend
+_____________ test_153_ac2_wiederholter_nachlauf_verdoppelt_nichts _____________
+tests/test_cli.py:942: in test_153_ac2_wiederholter_nachlauf_verdoppelt_nichts
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:530: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1911: in parse_args
+    self.error(msg % ' '.join(argv))
+/usr/lib/python3.12/argparse.py:2677: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/usr/lib/python3.12/argparse.py:2664: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stdout call -----------------------------
+Suche: label:Belege has:attachment after:2027/01/12
+3 Mails, 1 neu archiviert, 0 schon vorhanden
+  neu   2d27448d8898  pdf                        rechnung.pdf
+2 Anhänge offen, nicht archiviert – mit `belege entscheiden` festlegen:
+  - d6a5eb8a44d7  2027-01-01  offen.pdf  [Scan ohne lesbaren Text]  von: rechnung@lieferant.example
+  - d057eabdf7aa  2027-01-01  weg.pdf  [Scan ohne lesbaren Text]  von: rechnung@lieferant.example
+  weggelassen  d057eabdf7aa  2027-01-01  weg.pdf  [Scan ohne lesbaren Text]  von: rechnung@lieferant.example
+1 Anhänge offen, nicht archiviert – mit `belege entscheiden` festlegen:
+  - d6a5eb8a44d7  2027-01-01  offen.pdf  [Scan ohne lesbaren Text]  von: rechnung@lieferant.example
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen}
+              ...
+belege: error: unrecognized arguments: --rueckwirkend
+______________ test_153_ac3_abbruch_ohne_zugriff[ohne-startdatum] ______________
+tests/test_cli.py:980: in test_153_ac3_abbruch_ohne_zugriff
+    assert "unrecognized arguments" not in fehler
+E   AssertionError: assert 'unrecognized arguments' not in 'usage: bele...eckwirkend\n'
+E     
+E     'unrecognized arguments' is contained here:
+E       e: error: unrecognized arguments: --rueckwirkend
+_________________ test_153_ac3_abbruch_ohne_zugriff[mit-seit] __________________
+tests/test_cli.py:980: in test_153_ac3_abbruch_ohne_zugriff
+    assert "unrecognized arguments" not in fehler
+E   AssertionError: assert 'unrecognized arguments' not in 'usage: bele...eckwirkend\n'
+E     
+E     'unrecognized arguments' is contained here:
+E       e: error: unrecognized arguments: --rueckwirkend
+__ test_153_ac4_nachlauf_setzt_stand_auf_seinen_beginn[nach-taeglichem-lauf] ___
+tests/test_cli.py:1003: in test_153_ac4_nachlauf_setzt_stand_auf_seinen_beginn
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:530: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1911: in parse_args
+    self.error(msg % ' '.join(argv))
+/usr/lib/python3.12/argparse.py:2677: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/usr/lib/python3.12/argparse.py:2664: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen}
+              ...
+belege: error: unrecognized arguments: --rueckwirkend
+_____ test_153_ac4_nachlauf_setzt_stand_auf_seinen_beginn[noch-kein-lauf] ______
+tests/test_cli.py:1003: in test_153_ac4_nachlauf_setzt_stand_auf_seinen_beginn
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:530: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1911: in parse_args
+    self.error(msg % ' '.join(argv))
+/usr/lib/python3.12/argparse.py:2677: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/usr/lib/python3.12/argparse.py:2664: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen}
+              ...
+belege: error: unrecognized arguments: --rueckwirkend
+_____________ test_153_ac6_beleg_ins_archiv_unklarer_anhang_offen ______________
+tests/test_cli.py:1018: in test_153_ac6_beleg_ins_archiv_unklarer_anhang_offen
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:530: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1911: in parse_args
+    self.error(msg % ' '.join(argv))
+/usr/lib/python3.12/argparse.py:2677: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/usr/lib/python3.12/argparse.py:2664: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen}
+              ...
+belege: error: unrecognized arguments: --rueckwirkend
+=========================== short test summary info ============================
+FAILED tests/test_cli.py::test_153_ac1_sucht_ab_vortag_des_startdatums[letzter-lauf-juenger]
+FAILED tests/test_cli.py::test_153_ac1_sucht_ab_vortag_des_startdatums[letzter-lauf-aelter]
+FAILED tests/test_cli.py::test_153_ac1_sucht_ab_vortag_des_startdatums[noch-kein-lauf]
+FAILED tests/test_cli.py::test_153_ac2_wiederholter_nachlauf_verdoppelt_nichts
+FAILED tests/test_cli.py::test_153_ac3_abbruch_ohne_zugriff[ohne-startdatum]
+FAILED tests/test_cli.py::test_153_ac3_abbruch_ohne_zugriff[mit-seit] - Asser...
+FAILED tests/test_cli.py::test_153_ac4_nachlauf_setzt_stand_auf_seinen_beginn[nach-taeglichem-lauf]
+FAILED tests/test_cli.py::test_153_ac4_nachlauf_setzt_stand_auf_seinen_beginn[noch-kein-lauf]
+FAILED tests/test_cli.py::test_153_ac6_beleg_ins_archiv_unklarer_anhang_offen
+9 failed, 1 passed, 40 deselected in 1.03s

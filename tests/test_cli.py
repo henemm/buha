@@ -958,7 +958,8 @@ def test_153_ac2_wiederholter_nachlauf_verdoppelt_nichts(tmp_path, monkeypatch):
 @pytest.mark.parametrize("config, zusatz, stichworte", [
     (CONFIG, [], ["[zuordnung]", "ab"]),
     (CONFIG + AB_153, ["--seit", "2026-12-01"], ["--seit", "--rueckwirkend"]),
-], ids=["ohne-startdatum", "mit-seit"])
+    (CONFIG + AB_153, ["--seit", ""], ["--seit", "--rueckwirkend"]),
+], ids=["ohne-startdatum", "mit-seit", "mit-leerem-seit"])
 def test_153_ac3_abbruch_ohne_zugriff(tmp_path, monkeypatch, capsys, config, zusatz, stichworte):
     from belege import cli
 

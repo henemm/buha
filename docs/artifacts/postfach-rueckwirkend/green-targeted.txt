@@ -1,0 +1,28 @@
+....................................................................     [100%]
+=============================== warnings summary ===============================
+tests/test_cli.py::test_bar_9_ac3_kontieren_markiert_barbeleg_eines_lieferanten
+tests/test_cli.py::test_bar_9_ac3_kontieren_markiert_barbeleg_eines_lieferanten
+tests/test_cli.py::test_bar_9_ac4_zurueckgenommene_markierung_bleibt_zurueckgenommen
+tests/test_cli.py::test_bar_9_ac4_zurueckgenommene_markierung_bleibt_zurueckgenommen
+tests/test_cli.py::test_bar_9_ac5_entschiedener_barbeleg_bleibt_unberuehrt
+tests/test_cli.py::test_bar_9_ac6_beleg_ohne_barhinweis_bleibt_aufwand_an_kreditor
+tests/test_cli.py::test_bar_9_ac8_debitor_beleg_mit_barhinweis_wird_nicht_markiert
+tests/test_cli.py::test_bar_9_ac9_alte_datenbank_ohne_tabelle_bezahlung
+tests/test_cli.py::test_bar_9_ac9_alte_datenbank_ohne_tabelle_bezahlung
+  /home/hem/henemm-buchfuhrung/.claude/worktrees/tingly-brewing-simon/src/belege/buchungen.py:261: DeprecationWarning: Binding 1 ('?1') is a named parameter, but you supplied a sequence which requires nameless (qmark) placeholders. Starting with Python 3.14 an sqlite3.ProgrammingError will be raised.
+    db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
+
+tests/test_cli.py::test_bar_9_ac3_kontieren_markiert_barbeleg_eines_lieferanten
+tests/test_cli.py::test_bar_9_ac3_kontieren_markiert_barbeleg_eines_lieferanten
+tests/test_cli.py::test_bar_9_ac4_zurueckgenommene_markierung_bleibt_zurueckgenommen
+tests/test_cli.py::test_bar_9_ac4_zurueckgenommene_markierung_bleibt_zurueckgenommen
+tests/test_cli.py::test_bar_9_ac5_entschiedener_barbeleg_bleibt_unberuehrt
+tests/test_cli.py::test_bar_9_ac6_beleg_ohne_barhinweis_bleibt_aufwand_an_kreditor
+tests/test_cli.py::test_bar_9_ac8_debitor_beleg_mit_barhinweis_wird_nicht_markiert
+tests/test_cli.py::test_bar_9_ac9_alte_datenbank_ohne_tabelle_bezahlung
+tests/test_cli.py::test_bar_9_ac9_alte_datenbank_ohne_tabelle_bezahlung
+  /home/hem/henemm-buchfuhrung/.claude/worktrees/tingly-brewing-simon/src/belege/buchungen.py:261: DeprecationWarning: Binding 2 ('?2') is a named parameter, but you supplied a sequence which requires nameless (qmark) placeholders. Starting with Python 3.14 an sqlite3.ProgrammingError will be raised.
+    db.executemany("INSERT INTO bezahlung (sha256, privat, zeitpunkt) SELECT ?1, 1, ?2 WHERE NOT EXISTS "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+68 passed, 18 warnings in 2.97s

@@ -188,6 +188,14 @@ ganze Archiv. Offene Anhänge legt es nicht mehr in einem GitHub-Issue ab; sie s
 vollständig gelungenen Lauf erneuert es `~/backups/belege-lauf.success`. Ist dieser Stempel älter
 als 26 Stunden, sollte das Server-Monitoring (außerhalb dieses Repos) warnen.
 
+**Postfach rückwirkend lesen.** Der tägliche Lauf sucht nur seit dem letzten Lauf. Sollen auch ältere Mails ab dem
+Startdatum `[zuordnung] ab` ins Archiv, führt man einmal von Hand
+`.venv/bin/belege gmail --rueckwirkend --ohne-browser` aus (auf dem Server mit gesetztem
+`GOOGLE_APPLICATION_CREDENTIALS` wie im Cron-Eintrag). Gesucht wird ab dem Tag davor, weil Gmail
+Tage nach US-Zeit zählt; Mails von diesem Tag kommen mit. Der Befehl darf beliebig oft laufen: Nichts wird doppelt
+abgelegt, und weggelassene Anhänge bleiben weggelassen. Unklare Anhänge stehen danach in BuHa unter „Aufgaben“. Ohne
+Startdatum oder zusammen mit `--seit` bricht er ab, ohne etwas zu ändern.
+
 Die Web-App läuft als Systemdienst; Einrichtung, Neustart, nginx, Sicherung und Ausfallwarnung:
 [docs/betrieb.md](betrieb.md).
 

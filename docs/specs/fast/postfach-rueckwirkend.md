@@ -15,7 +15,7 @@ Kein zweiter Erkennungs- oder Archivweg.
 - **AC-3:** Given `[zuordnung] ab` fehlt oder `--seit` wird zusätzlich angegeben / When der Nachlauf startet / Then bricht er mit verständlicher Meldung ab, ohne Gmail oder Archiv anzufassen.
 - **AC-4:** Given der tägliche Lauf ohne die neue Angabe / When er läuft / Then sucht er wie bisher seit dem letzten Lauf mit Überlappung; der Nachlauf verschiebt den Stand nur vorwärts auf seinen Beginn.
 - **AC-6:** Given erfundene Mails mit erkennbarem Beleg und mit unklarem Anhang / When der Nachlauf läuft / Then liegt der Beleg im Archiv und der unklare Anhang unter den offenen Anhängen.
-- **AC-5:** (nachgelagert) Given der ausgelieferte Stand auf dem Server / When der Nachlauf einmal ausgeführt wird / Then endet er erfolgreich; Ergebnis steht qualitativ (ohne Zahlen) als Kommentar an #153.
+- **AC-5 (nachgelagert):** Given der ausgelieferte Stand auf dem Server / When der Nachlauf einmal ausgeführt wird / Then endet er erfolgreich; Ergebnis steht qualitativ (ohne Zahlen) als Kommentar an #153.
 
 ## Was darf sich nicht ändern
 - Nichts im Archiv wird geändert oder gelöscht; Gmail wird nur gelesen.
