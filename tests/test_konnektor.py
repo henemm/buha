@@ -775,3 +775,27 @@ async def test_97_ac10_anweisung_nennt_neue_werkzeuge(mcp_client):
                  "Lieferant, Datum, Betrag, Vorschlag und die geplante Entscheidung",
                  "gilt ab jetzt für alle Belege dieses Lieferanten", "nicht zurücknehmen", "gelöscht wird nichts"):
         assert teil in anweisung, teil
+
+
+
+# ==== #163: automatisch weggelassene Anhänge (docs/specs/eingang/unklare-anhaenge-relevanz.md), AC-11 ==============
+
+REISE_BEGRUENDUNG = "Private Reiseunterlagen ohne Bezug zur Buchhaltung."
+
+
+async def test_relevanz_ac11_weggelassene_anhaenge_mit_begruendung_und_zurueckholen(mcp_client):
+    from conftest import automatisch_weggelassen
+
+    c = await mcp_client()
+    automatisch_weggelassen(c.m, "reiseunterlagen.pdf", REISE_BEGRUENDUNG)
+    bahn, verein = c.m.sha("reiseunterlagen.pdf"), c.m.sha("newsletter-dezember.pdf")
+    zeilen = (await c.ruf("weggelassene_anhaenge")).split("\n")
+    assert zeilen[0] == "2 weggelassene Anhänge"
+    (automatisch,) = [z for z in zeilen if ANHANG_BAHN in z]
+    assert "Automatisch weggelassen: " + REISE_BEGRUENDUNG in automatisch and automatisch.endswith(f"Kennung {bahn[:12]}")
+    assert f"• {ANHANG_VEREIN} · Kennung {verein[:12]}" in zeilen  # vom Menschen weggelassen: wie bisher
+    text = await c.ruf("anhang_zurueckholen", {"kennung": bahn[:12]})
+    assert text.startswith("Zurückgeholt: ")
+    e = c.m.zustand()["anhaenge"][bahn]
+    assert e["stand"] == "offen" and e["relevanz_geprueft"] and "entschieden_am" not in e  # die Marke bleibt
+    assert "reiseunterlagen.pdf" in await c.ruf("offene_anhaenge")

@@ -342,3 +342,122 @@ def test_154_config_suche_mail(tmp_path):
     assert config.lade(pfad).gmail_suche_mail == ""  # leer = aus
     pfad.write_text('[gmail]\nsuche_mail = "-has:attachment Beleg"\n', encoding="utf-8")
     assert config.lade(pfad).gmail_suche_mail == "-has:attachment Beleg"
+
+
+
+# ==== #163: Unklare Anhänge von Claude auf Relevanz prüfen lassen (docs/specs/eingang/unklare-anhaenge-relevanz.md) ===
+# Erfundene Mails; `claude -p` ist immer eine Attrappe (conftest.FakeClaude). Schnittstelle: siehe tests/test_relevanz.py.
+
+def _gruss_163(betreff="Weihnachtsgrüße", dateiname="IMG_1.jpg", daten=None, von="Tante Erna <erna@familie.example>"):
+    from conftest import GRUSS_JPG
+
+    m = nachricht(betreff, [{"partId": "1", "mimeType": "image/jpeg", "filename": dateiname,
+                             "body": {"data": b64(GRUSS_JPG if daten is None else daten)}}])
+    m["payload"]["headers"][0]["value"] = von
+    return m
+
+
+def _lauf_163(service, archiv, tmp_path, **kw):
+    lauf = dict(suche="label:Belege", seit=date(2026, 12, 20), endungen=["pdf", "jpg", "png"], min_bildgroesse_kb=30,
+                index_pfad=tmp_path / "m.jsonl", regeln=Regeln())
+    lauf.update(kw)
+    return gmail.importiere(service, archiv, **lauf)
+
+
+def test_relevanz_ac1_grussfoto_wird_automatisch_weggelassen(tmp_path):
+    from conftest import GRUSS_BEGRUENDUNG, GRUSS_JPG, FakeClaude, claude_antwort
+
+    from belege import relevanz, vorlage
+
+    claude = FakeClaude(claude_antwort("sicher_irrelevant", GRUSS_BEGRUENDUNG))
+    service, archiv = FakeGmail({"m1": _gruss_163()}, {}), LokalesArchiv(tmp_path / "archiv")
+    b = _lauf_163(service, archiv, tmp_path, relevanz=relevanz.Stufe(aufruf=claude))
+    h = gmail.sha256(GRUSS_JPG)
+    assert [(f.dateiname, g) for f, g in b.unklar] == [("IMG_1.jpg", "Bild, Text nicht lesbar")]
+    assert b.relevanz[h].urteil == relevanz.SICHER_IRRELEVANT and b.relevanz[h].begruendung == GRUSS_BEGRUENDUNG
+    assert len(claude.aufrufe) == 1 and list(claude.aufrufe[0].dateien.values()) == [GRUSS_JPG]  # das Foto liest Claude
+    zustand = {}
+    vorlage.aktualisiere(zustand, b, archiv)
+    e = zustand["anhaenge"][h]
+    assert (e["stand"], e["automatisch"], e["modell_grund"]) == (vorlage.WEGLASSEN, True, GRUSS_BEGRUENDUNG)
+    assert e["entschieden_am"] and e["relevanz_geprueft"]
+    assert not b.neu and list(archiv.liste("")) == [] and not (tmp_path / "m.jsonl").exists()  # nichts im Archiv
+
+
+def test_relevanz_ac4_beleg_und_kein_beleg_fragen_das_modell_nicht(tmp_path):
+    from conftest import FakeClaude, claude_antwort, text_pdf
+
+    from belege import relevanz
+
+    rechnung = text_pdf(["Muster Druck GmbH", "Erfundene Straße 4, 12345 Musterstadt", "Rechnungsnummer: ERF-163",
+                         "Rechnungsdatum: 02.01.2027", "1 Leistung 42,00 €", "MwSt 19 %", "Gesamtbetrag 42,00 €"])
+    signatur = b"\x89PNG\r\n\x1a\n" + b"\x00" * (40 * 1024)
+
+    def postfach():
+        return FakeGmail({
+            "m1": nachricht("Ihre Rechnung ERF-163", [{"partId": "1", "mimeType": "application/pdf", "filename": "ERF-163.pdf",
+                                                      "body": {"data": b64(rechnung)}}]),
+            "m2": nachricht("Kurze Rückfrage", [{"partId": "1", "mimeType": "image/png", "filename": "image001.png",
+                                                 "body": {"data": b64(signatur)}}]),
+        }, {})
+
+    ohne = _lauf_163(postfach(), LokalesArchiv(tmp_path / "a1"), tmp_path, index_pfad=None)
+    claude = FakeClaude(claude_antwort("sicher_irrelevant", "Darf nie gefragt werden."))
+    mit = _lauf_163(postfach(), LokalesArchiv(tmp_path / "a2"), tmp_path, index_pfad=None,
+                    relevanz=relevanz.Stufe(aufruf=claude))
+    assert claude.aufrufe == [] and mit.relevanz == {}
+    assert [e.dateiname for e in mit.neu] == [e.dateiname for e in ohne.neu] == ["ERF-163.pdf"]  # BELEG
+    assert mit.kein_beleg == ohne.kein_beleg == {gmail.sha256(signatur)}  # KEIN_BELEG
+    assert mit.uebersprungen == ohne.uebersprungen and mit.unklar == ohne.unklar == []
+
+
+def test_relevanz_ac5_ohne_relevanz_bleibt_der_unklare_fund_offen(tmp_path):
+    from conftest import GRUSS_JPG
+
+    from belege import vorlage
+
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    b = _lauf_163(FakeGmail({"m1": _gruss_163()}, {}), archiv, tmp_path)  # kein `relevanz`: wie vor #163
+    assert b.relevanz == {}
+    zustand = {}
+    vorlage.aktualisiere(zustand, b, archiv)
+    assert zustand["anhaenge"][gmail.sha256(GRUSS_JPG)] == {
+        "stand": "offen", "grund": "Bild, Text nicht lesbar", "dateiname": "IMG_1.jpg", "datum": "2027-01-01",
+        "von": "Tante Erna <erna@familie.example>", "betreff": "Weihnachtsgrüße", "mail_id": "m1", "teil_id": "1"}
+
+
+def test_relevanz_ac9_mail_nicht_mehr_im_postfach_bleibt_offen_ohne_marke(tmp_path, monkeypatch, capsys):
+    from conftest import GRUSS_JPG, FakeClaude, Merkliste, anhang, gruss_anhang, vorschlag_anhang
+
+    from belege import cli, relevanz
+
+    m = Merkliste(tmp_path / "m", [
+        gruss_anhang(mail_id="m-weg"),
+        anhang("IMG_2.jpg", von="Tante Erna <erna@familie.example>", betreff="Noch mehr Grüße", datum="2026-12-25",
+               grund="Bild, Text nicht lesbar", daten=GRUSS_JPG + b"2", mail_id="m-anders"),
+        vorschlag_anhang()])
+    weg, anders = m.sha("IMG_1.jpg"), m.sha("IMG_2.jpg")
+    del m.service.nachrichten["m-weg"]  # im Postfach gelöscht (Gmail: 404)
+    m.verschwinden("IMG_2.jpg")  # Mail noch da, der Anhang nicht mehr
+    claude = FakeClaude()
+    monkeypatch.setattr(relevanz, "rufe", claude)
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: m.service)
+    assert cli.main(["--config", m.config_pfad, "relevanz"]) == 0  # kein Fehlerabbruch
+    anhaenge = m.zustand()["anhaenge"]
+    for h in (weg, anders):
+        assert anhaenge[h]["stand"] == "offen" and "relevanz_geprueft" not in anhaenge[h]
+    assert anhaenge[m.sha("rechnungsvorschlag.pdf")]["relevanz_geprueft"]  # der Rest wird beurteilt
+    assert len(claude.aufrufe) == 1
+    assert "Traceback" not in capsys.readouterr().err
+
+
+def test_relevanz_config_vorgaben_und_schalter(tmp_path):
+    from belege import config
+
+    pfad = tmp_path / "config.toml"
+    pfad.write_text('[archiv]\ntyp = "lokal"\n', encoding="utf-8")
+    k = config.lade(pfad)  # ohne Abschnitt: aktiv, mit den Vorgaben der Spec
+    assert (k.relevanz_aktiv, k.relevanz_modell, k.relevanz_zeitgrenze, k.relevanz_max_je_lauf) == (True, "sonnet", 120, 40)
+    pfad.write_text('[relevanz]\naktiv = false\nmodell = "haiku"\nzeitgrenze = 30\nmax_je_lauf = 5\n', encoding="utf-8")
+    k = config.lade(pfad)
+    assert (k.relevanz_aktiv, k.relevanz_modell, k.relevanz_zeitgrenze, k.relevanz_max_je_lauf) == (False, "haiku", 30, 5)
