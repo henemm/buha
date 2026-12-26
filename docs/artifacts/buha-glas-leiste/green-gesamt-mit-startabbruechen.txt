@@ -1,0 +1,98 @@
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 23%]
+...............................................s...........E............ [ 31%]
+...........................................................E............ [ 39%]
+........................................................................ [ 46%]
+........................................................................ [ 54%]
+........................................................................ [ 62%]
+........................................................................ [ 70%]
+........................................................................ [ 78%]
+........................................................................ [ 85%]
+........................................................................ [ 93%]
+.........................................................                [100%]
+==================================== ERRORS ====================================
+_ ERROR at setup of test_85_ac9_weitere_abweisungen_nennen_den_grund[webkit-gross-413-Die Datei ist gr\xf6\xdfer als 20 MB.] _
+
+request = <SubRequest 'browser' for <Coroutine test_85_ac9_weitere_abweisungen_nennen_den_grund[webkit-gross-413-Die Datei ist gr\xf6\xdfer als 20 MB.]>>
+
+    @pytest.fixture(params=["chromium", "webkit"])
+    async def browser(request):
+        async with async_playwright() as p:
+>           b = await getattr(p, request.param).launch()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_oberflaeche.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:4263: in launch
+    await self._impl_obj.launch(
+.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/playwright/_impl/browser_type.py:166: in launch
+    await self._channel.launch(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+awaitable = <Future finished exception=TimeoutError('Timeout 180000ms exceeded.\nCall log:\n  - <launching> /Users/hem/Library/Caches/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window\n  - <launched> pid=41385\n')>
+mapper = <function BrowserTypeChannel.launch.<locals>.<lambda> at 0x10c3f6560>
+
+    async def _mapped(awaitable: Awaitable[Any], mapper: Callable[[Any], Any]) -> Any:
+        # Python: the result of a channel call, mapped by the generated channel method.
+>       return mapper(await awaitable)
+                      ^^^^^^^^^^^^^^^
+E       playwright._impl._errors.TimeoutError: BrowserType.launch: Timeout 180000ms exceeded.
+E       Call log:
+E         - <launching> /Users/hem/Library/Caches/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window
+E         - <launched> pid=41385
+
+.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:410: TimeoutError
+_ ERROR at setup of test_7b_ac8_tastatur_name_und_keine_ueberlaeufe[webkit-groesse0-hell] _
+
+request = <SubRequest 'browser_22' for <Coroutine test_7b_ac8_tastatur_name_und_keine_ueberlaeufe[webkit-groesse0-hell]>>
+
+    @pytest.fixture(params=["chromium", "webkit"])
+    async def browser_22(request):
+        """Wie `browser`, Chromium aber im neuen Kopflos-Modus (channel „chromium“): nur der zeigt PDFs eingebettet an.
+        WebKit von Playwright hat keinen PDF-Betrachter (lädt sie herunter); dort belegt ein Bildbeleg die Darstellung."""
+        async with async_playwright() as p:
+>           b = await (p.chromium.launch(channel="chromium") if request.param == "chromium" else p.webkit.launch())
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_oberflaeche.py:2161: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:4263: in launch
+    await self._impl_obj.launch(
+.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/playwright/_impl/browser_type.py:166: in launch
+    await self._channel.launch(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+awaitable = <Future finished exception=TimeoutError('Timeout 180000ms exceeded.\nCall log:\n  - <launching> /Users/hem/Library/Caches/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window\n  - <launched> pid=58004\n')>
+mapper = <function BrowserTypeChannel.launch.<locals>.<lambda> at 0x10c8c1f30>
+
+    async def _mapped(awaitable: Awaitable[Any], mapper: Callable[[Any], Any]) -> Any:
+        # Python: the result of a channel call, mapped by the generated channel method.
+>       return mapper(await awaitable)
+                      ^^^^^^^^^^^^^^^
+E       playwright._impl._errors.TimeoutError: BrowserType.launch: Timeout 180000ms exceeded.
+E       Call log:
+E         - <launching> /Users/hem/Library/Caches/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window
+E         - <launched> pid=58004
+
+.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:410: TimeoutError
+=========================== short test summary info ============================
+ERROR tests/test_oberflaeche.py::test_85_ac9_weitere_abweisungen_nennen_den_grund[webkit-gross-413-Die Datei ist gr\xf6\xdfer als 20 MB.]
+ERROR tests/test_oberflaeche.py::test_7b_ac8_tastatur_name_und_keine_ueberlaeufe[webkit-groesse0-hell]
+918 passed, 1 skipped, 2 errors in 926.15s (0:15:26)
