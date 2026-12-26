@@ -786,7 +786,7 @@ async def zahlung_zurueck(anfrage: web.Request) -> web.Response:
     return _json({"ok": True})
 
 
-_REGEL_SCHLUESSEL = re.compile(r"[^\W_]+")
+_REGEL_SCHLUESSEL = re.compile(r"[^\s/\x00-\x1f]{1,1000}")  # Schlüssel kommt aus normiert(); ob es ihn gibt, zeigt das Löschen
 
 
 async def regel_aufheben(anfrage: web.Request) -> web.Response:

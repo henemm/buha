@@ -3534,7 +3534,7 @@ async def test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einze
     assert (await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")).status == 404
 
 
-@pytest.mark.parametrize("name", ["Müller & Söhne GmbH", "Beispiel " * 15, "Straße Ä-Ö"])
+@pytest.mark.parametrize("name", ["Müller & Söhne GmbH", "Beispiel " * 15, "Straße Ä-Ö", "Bẖ Test", "ΐ Hellas"])
 async def test_155_ac6_regel_mit_umlaut_oder_langem_namen_ist_aufhebbar(zahlungen_client, name):
     from conftest import zahlung
 
