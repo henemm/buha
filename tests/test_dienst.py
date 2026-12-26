@@ -160,7 +160,10 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "anhang.ohne_zahlung": "Ohne Zahlung archivieren", "zuordnen.zahlung.titel": "Gehört zu einer Zahlung?",
         "zuordnen.zahlung.untertitel": "Zahlungen ohne Beleg, die zu diesem Anhang passen.",
         "zuordnen.zahlung.marke": "Zahlung",
-        "zuordnen.zahlung.hinweis": "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung."}
+        "zuordnen.zahlung.hinweis": "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.",
+        # #170: Suche (Wortlaut aus der Spec)
+        "suche.platzhalter": "Andere Anhänge, Mails und Belege durchsuchen", "suche.leer": "Nichts gefunden.",
+        "suche.fehler": "Die Suche hat nicht geklappt. Bitte versuche es noch einmal."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -3656,6 +3659,68 @@ async def test_155_unlesbare_datenbank_regeln_leer(zahlungen_client):
     c.m.bewegungen.write_bytes(b"das ist keine Datenbank, sondern Text" * 50)
     daten = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
     assert daten["regeln"] == []
+
+# ==== #170: Suche „Andere Anhänge, Mails und Belege durchsuchen“ (AC-2, AC-3) ===============================
+
+async def _suche_170(c, q, fid="Z1", **kw):
+    return await c.get(f"/api/zahlungen/{fid}/suche", params={"q": q} if q is not None else None, headers=c.kopf, **kw)
+
+
+async def test_170_ac2_suche_nur_passende_nicht_vorgeschlagene_ohne_pfade(zahlungen_client):
+    # GIVEN eine Zahlung mit einem Vorschlag und weiteren Kandidaten (Anhang, Mail, Beleg, weggelassen, zugeordnet, DATEV)
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("vorschlag.pdf"), _a167("anhang.pdf", datum="2026-12-05"),
+                                                    _a167("mail.pdf", datum="2026-12-06"), _a167("fremd.pdf"),
+                                                    _a167("weg.pdf", stand="weglassen")])
+    _angaben_167(c, "vorschlag.pdf", 11900)
+    zustand = c.m.zustand()
+    zustand["anhaenge"][c.m.sha("mail.pdf")]["teil_id"] = "mail"
+    with open(c.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+        json.dump(zustand, f)
+    im_archiv = _beleg_167(c, "archiv-erfunden", "im-archiv.pdf", 500, datum="2026-12-08", aussteller="Erfundene Bahn")
+    _beleg_167(c, "archiv-vergeben", "vergeben.pdf", 500, aussteller="Erfundene Bahn", zugeordnet_an="Z-ALT")
+    _beleg_167(c, "archiv-datev", "datev.pdf", 500, aussteller="Erfundene Bahn", gedeckt_an="Z-DATEV")
+    assert [x["sha256"] for x in (await _zahlungen(c))[0]["vorschlaege"]] == [c.m.sha("vorschlag.pdf")]
+    vorher = _stand_167(c)
+    # WHEN nach „bahn“ gesucht wird (Absender der Anhänge, Aussteller im Archiv)
+    antwort = await _suche_170(c, "bahn")
+    # THEN nur die Treffer, die kein Vorschlag sind und noch frei (Reihenfolge: Abstand zum Zahltag 10.12.)
+    assert antwort.status == 200, await antwort.text()
+    treffer = (await antwort.json())["treffer"]
+    assert [x["sha256"] for x in treffer] == [im_archiv, c.m.sha("mail.pdf"), c.m.sha("anhang.pdf"), c.m.sha("fremd.pdf")]
+    assert [x["quelle"] for x in treffer] == ["beleg", "mail", "anhang", "anhang"]
+    assert all(set(x) == VORSCHLAG_FELDER_167 and x["gruende"] == [] for x in treffer)
+    assert treffer[2]["titel"] == "Erfundene Bahn" and treffer[2]["dateiname"] == "anhang.pdf" and treffer[2]["tage"] == 5
+    text = json.dumps(treffer)
+    assert str(c.m.konfig.archiv_pfad) not in text and "mail_id" not in text and "teil_id" not in text
+    # AND die Suche schreibt nichts
+    assert _stand_167(c) == vorher
+    # AND nach Betrag, Dateiname und ohne Treffer
+    assert [x["sha256"] for x in (await (await _suche_170(c, "im-archiv.pdf")).json())["treffer"]] == [im_archiv]
+    assert (await (await _suche_170(c, "gibtesnicht")).json()) == {"treffer": []}
+
+
+async def test_170_ac2_suche_in_der_abnahme_instanz_erlaubt(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("anhang.pdf")], BUHA_NUR_LESEN="1")
+    antwort = await _suche_170(c, "bahn")
+    assert antwort.status == 200 and len((await antwort.json())["treffer"]) == 1
+
+
+@pytest.mark.parametrize("fid,q,status", [("Z1", None, 400), ("Z1", "x" * 101, 400), ("UNBEKANNT", "bahn", 404)])
+async def test_170_ac3_abweisungen_und_nichts_geschrieben(zahlungen_client, fid, q, status):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("anhang.pdf")])
+    vorher = _stand_167(c)
+    antwort = await _suche_170(c, q, fid=fid)
+    assert antwort.status == status
+    if status == 400:
+        assert await antwort.json() == {"fehler": "suche"}
+    assert _stand_167(c) == vorher
+
+
+async def test_170_ac3_zugeordnete_zahlung_ist_nicht_offen_404(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("anhang.pdf")])
+    _angaben_167(c, "anhang.pdf", 11900)
+    assert (await _zuordnen(c, "Z1", c.m.sha("anhang.pdf"))).status == 200
+    assert (await _suche_170(c, "bahn")).status == 404
 
 
 # ==== #171: Offener Anhang „Gehört zu einer Zahlung?“ (AC-2, AC-4) ===========================================

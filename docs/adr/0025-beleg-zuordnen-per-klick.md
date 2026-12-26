@@ -23,4 +23,8 @@ Nur „Beleg nachreichen“ (Nulllinie): funktioniert, kostet aber Herunter- und
 
 ## Folgen
 
-Zahlungen ohne Beleg lassen sich mit einem Klick erledigen, wenn der Beleg schon im System liegt. Merklisten-Einträge tragen künftig Angaben. Suche über alle Belege (#170) und das Zuordnen vom offenen Anhang aus (#171) folgen als eigene Schritte; das Lösen einer Zuordnung ist nicht vorgesehen.
+Zahlungen ohne Beleg lassen sich mit einem Klick erledigen, wenn der Beleg schon im System liegt. Merklisten-Einträge tragen künftig Angaben. Das Zuordnen vom offenen Anhang aus (#171) folgt als eigener Schritt; das Lösen einer Zuordnung ist nicht vorgesehen.
+
+## Ergänzung 2026-12-26: Suche über die übrigen Kandidaten (#170)
+
+Findet BuHa keinen oder den falschen Vorschlag, durchsucht ein Suchfeld unter den Vorschlägen die übrigen Kandidaten (`GET /api/zahlungen/{id}/suche?q=…`, Spec `docs/specs/fast/andere-anhaenge-suche.md`). Feste Regeln, kein Modell: jedes Wort der Frage muss in Absender, Betreff, Dateiname, Aussteller oder Rechnungsnummer vorkommen oder dem Betrag in Cent gleichen. Eine Frage unter 2 Zeichen ergibt keine Treffer, damit ein einzelner Buchstabe nicht fast alles trifft. Durchsucht wird nur, was BuHa schon hat, keine Gmail-Abfrage pro Tastendruck (die tägliche Nachsuche aus #159 bleibt getrennt). Die Suche schreibt nichts; zugeordnet wird über denselben Weg `zuordnen` mit Regel `manuell`.

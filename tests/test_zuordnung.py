@@ -1409,3 +1409,63 @@ def test_171_ac1_zahlungsvorschlaege_reihenfolge_hoechstens_drei_gleich_wie_vors
         ("ZG", ["name"])]
     assert zuordnung.zahlungsvorschlaege(ohne_betrag, nur_zahlstelle, {}) == []
     assert zuordnung.zahlungsvorschlaege(kandidat, [], {}) == []
+
+
+# ==== #170: Suche „Andere Anhänge, Mails und Belege durchsuchen“ (AC-1) =============================================
+# `zuordnung.suche(zahlung, kandidaten, frage, ausser)`: Kandidaten wie bei den Vorschlägen, dazu `von` (Absenderadresse
+# oder None); `ausser` = Prüfsummen, die fehlen sollen. Ergebnis: Liste der Vorschlags-Felder, `gruende` leer.
+
+def k170(sha, von=None, **kw):
+    return {**k167(sha, **kw), "von": von}
+
+
+def _suche(frage, kandidaten, ausser=()):
+    return [x["sha256"] for x in zuordnung.suche(Z167, kandidaten, frage, set(ausser))]
+
+
+def test_170_ac1_woerter_und_in_absender_adresse_betreff_dateiname_aussteller_nummer():
+    kandidaten = [k170("A", absender="Erfundene Bahn", von="service@bahn.beispiel"),
+                  k170("B", aussteller="Beispiel Werkstatt GmbH", nummer="RE-2026-118"),
+                  k170("C", absender="Anderer Absender", von="info@anders.beispiel")]
+    assert _suche("bahn", kandidaten) == ["A"]                      # Absendername
+    assert _suche("service@bahn", kandidaten) == ["A"]              # Absenderadresse
+    assert _suche("anders.beispiel", kandidaten) == ["C"]
+    assert _suche("Betreff B", kandidaten) == ["B"]                 # Betreff, beide Wörter
+    assert _suche("b.pdf", kandidaten) == ["B"]                     # Dateiname
+    assert _suche("werkstatt", kandidaten) == ["B"]                 # Aussteller
+    assert _suche("RE-2026-118", kandidaten) == ["B"]               # Nummer
+    assert _suche("bahn werkstatt", kandidaten) == []               # UND: alle Wörter müssen passen
+
+
+def test_170_ac1_gross_klein_und_satzzeichen_egal():
+    kandidaten = [k170("A", aussteller="Beispiel Werkstatt GmbH")]
+    assert _suche("BEISPIEL-WERKSTATT, gmbh!", kandidaten) == ["A"]
+
+
+def test_170_ac1_betrag_in_cent_gleich():
+    kandidaten = [k170("A", betrag=11900), k170("B", betrag=11950), k170("C", betrag=None)]
+    assert _suche("119", kandidaten) == ["A"]
+    assert _suche("119,00", kandidaten) == ["A"]
+    assert _suche("119.5", kandidaten) == ["B"]
+    assert _suche("1190", kandidaten) == []
+
+
+def test_170_ac1_zu_kurz_leer_und_ausser_fehlt():
+    kandidaten = [k170("A", absender="Erfundene Bahn"), k170("B", absender="Erfundene Bahn")]
+    assert _suche("", kandidaten) == [] and _suche("   ", kandidaten) == [] and _suche("e", kandidaten) == []
+    assert _suche("bahn", kandidaten, ausser={"A"}) == ["B"]
+
+
+def test_170_ac1_sortiert_nach_abstand_dann_pruefsumme_hoechstens_zehn_felder_wie_vorschlaege():
+    kandidaten = [k170("c", datum="2026-12-05", absender="Bahn"), k170("b", datum="2026-12-05", absender="Bahn"),
+                  k170("a", datum="2026-12-09", absender="Bahn"), k170("ohne", datum="", absender="Bahn")]
+    assert _suche("bahn", kandidaten) == ["a", "b", "c", "ohne"]  # ohne lesbares Datum zuletzt
+    viele = [k170(f"k{i:02d}", datum="2026-12-01", absender="Bahn") for i in range(15)]
+    assert _suche("bahn", viele) == [f"k{i:02d}" for i in range(10)]
+    v = zuordnung.suche(Z167, [k170("A", absender="Bahn", betrag=5, datum="2026-12-01")], "bahn", set())[0]
+    assert v == {"sha256": "A", "quelle": "anhang", "titel": "Bahn", "betreff": "Betreff A", "dateiname": "A.pdf",
+                 "datum": "2026-12-01", "betrag": 5, "gruende": [], "tage": 9}
+
+
+def test_170_ac1_kandidat_ohne_von_und_kaputtes_datum_kein_fehler():
+    assert _suche("bahn", [k167("A", absender="Bahn"), k170("B", absender="Bahn", datum="kaputt")]) == ["A", "B"]

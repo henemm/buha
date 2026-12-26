@@ -362,6 +362,7 @@ async def app_texte(anfrage: web.Request) -> web.Response:
 _STAPEL_FELDER = ("grund", "dateiname", "datum", "von", "betreff")
 _BERLIN = ZoneInfo("Europe/Berlin")
 _ZAHLUNG_KENNUNG = re.compile(r"[A-Za-z0-9_-]{1,100}")
+SUCHE_LAENGE = 100  # #170: längere Fragen an …/suche: 400
 _GRUENDE = {"bankgebuehr": "zahlung.grund.bankgebuehr", "umbuchung": "zahlung.grund.umbuchung",
             "finanzamt": "zahlung.grund.finanzamt", "privat": "zahlung.grund.privat"}  # Schlüssel -> Wortlaut im Katalog; „anderer“ nimmt den freien Text
 
@@ -440,7 +441,8 @@ def _kandidaten(k, zustand: dict) -> tuple[list[dict], dict]:
         name, adresse = parseaddr(a.get("von") or "")
         liste.append({"sha256": h, "quelle": "mail" if a.get("teil_id") == "mail" else "anhang", "betreff": a.get("betreff"),
                       "dateiname": a.get("dateiname"), "datum": g.get("datum") or a.get("datum"), "betrag": g.get("betrag"),
-                      "nummer": g.get("nummer"), "aussteller": g.get("aussteller"), "absender": name or adresse or None})
+                      "nummer": g.get("nummer"), "aussteller": g.get("aussteller"), "absender": name or adresse or None,
+                      "von": adresse or None})
     try:
         frei, gelernt = zuordnung.lies_freie_belege(_bewegungen(k))
         index = manifest.lese_index(k.index_pfad) if frei else []
@@ -451,7 +453,7 @@ def _kandidaten(k, zustand: dict) -> tuple[list[dict], dict]:
             liste.append({"sha256": e.sha256, "quelle": "beleg", "betreff": e.quell_info.get("betreff"),
                           "dateiname": e.dateiname, "datum": (b.datum or b.leistungsdatum or e.empfangen_am or "")[:10],
                           "betrag": int(abs(b.brutto) * 100) if b.brutto is not None and b.waehrung == "EUR" else None,
-                          "nummer": b.rechnungsnummer, "aussteller": b.aussteller, "absender": None})
+                          "nummer": b.rechnungsnummer, "aussteller": b.aussteller, "absender": None, "von": None})
     return liste, gelernt
 
 
@@ -464,6 +466,31 @@ def _vorschlaege(k, zahlungen: list[dict], zustand: dict, stapel: list[dict]) ->
     offen = {c["sha256"]: c for c in kandidaten if c["quelle"] != "beleg"}
     for s in stapel:
         s["zahlungen"] = zuordnung.zahlungsvorschlaege(offen[s["sha256"]], zahlungen, gelernt) if s["sha256"] in offen else []
+
+
+async def zahlung_suche(anfrage: web.Request) -> web.Response:
+    """GET …/suche?q= (#170): Kandidaten wie bei den Vorschlägen zur Frage, ohne die Vorschläge; nur lesend, daher auch in
+    der Abnahme-Instanz. Nur für Zahlungen, die gerade offen sind (sonst 404); `q` fehlt oder zu lang: 400 „suche“."""
+    f, k = anfrage.match_info["finom_id"], anfrage.app[KONFIG]
+    if k is None or not _ZAHLUNG_KENNUNG.fullmatch(f):
+        raise web.HTTPNotFound()
+    q = anfrage.query.get("q")
+    if q is None or len(q) > SUCHE_LAENGE:
+        return _json({"fehler": "suche"}, 400)
+    zahlung = next((z for z in await asyncio.to_thread(_offene_zahlungen, anfrage) if z["finom_id"] == f), None)
+    if zahlung is None:
+        raise web.HTTPNotFound()
+    try:
+        zustand = await asyncio.to_thread(_merkliste, k)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    return _json({"treffer": await asyncio.to_thread(_suche, k, zahlung, zustand, q)})
+
+
+def _suche(k, zahlung: dict, zustand: dict, q: str) -> list[dict]:
+    kandidaten, gelernt = _kandidaten(k, zustand)
+    ausser = {v["sha256"] for v in zuordnung.vorschlaege(zahlung, kandidaten, gelernt)}
+    return zuordnung.suche(zahlung, kandidaten, q, ausser)
 
 
 def _wirksam(k) -> dict:
@@ -1316,6 +1343,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/regeln/{schluessel}/aufheben", regel_aufheben)
     app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
     app.router.add_post("/api/zahlungen/{finom_id}/zuordnen", zahlung_zuordnen)
+    app.router.add_get("/api/zahlungen/{finom_id}/suche", zahlung_suche)
     app.router.add_post("/api/zahlungen/{finom_id}/quelle", zahlung_quelle)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/privat", buchung_privat)
