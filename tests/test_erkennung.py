@@ -172,3 +172,73 @@ def test_bar_9_ac1_barbeleg(text):
 ])
 def test_bar_9_ac2_kein_barbeleg(text):
     assert e.bar_bezahlt(text) is False
+
+
+# ==== #154: Rechnung im Mailtext (docs/specs/fast/mailtext-belege.md) ============================================
+# Alle Mails erfunden. beurteile_mail(betreff, text, regeln, bekannt, *, massenmail=False) -> Urteil
+
+MAIL_RECHNUNG = ("Ihre Rechnung Nr. 12345",
+                 "Guten Tag,\nvielen Dank für Ihren Einkauf bei der Lieferant AG.\n"
+                 "Rechnungsnummer 12345\nBetrag 19,99 €\nMuster GmbH\n")
+MAIL_WERBUNG = ("Rechnung", "Nur diese Woche: 20 % Rabatt auf alles!\nJetzt bestellen ab 9,99 €.\n"
+                            "Newsletter abbestellen: https://lieferant.example/abmelden\n")
+MAIL_LINK = ("Ihre Rechnung steht bereit",
+             "Guten Tag,\nIhre Rechnung für Januar steht in Ihrem Kundenkonto bereit:\n"
+             "https://portal.lieferant.example/rechnungen/abc123\nViele Grüße\nIhre Lieferant AG\n")
+MAIL_VERSAND = ("Ihre Bestellung ist unterwegs",
+                "Guten Tag,\nIhre Bestellung wurde heute versandt.\nDie Rechnung erhalten Sie mit der Lieferung.\n")
+PDF_12345 = "Lieferant AG\nMuster GmbH\nRechnungsnummer: 12345\nSumme 19,99 €"
+
+
+def mail_urteil(betreff, text, bekannt=None, massenmail=False):
+    u = e.beurteile_mail(betreff, text, REGELN, bekannt or e.Bekannt(), massenmail=massenmail)
+    return u.art, u.grund
+
+
+def _pdf_bekannt():
+    bekannt = e.Bekannt()
+    e.merke(bekannt, PDF_12345, REGELN)  # dieselbe Rechnung kam schon als PDF
+    return bekannt
+
+
+def test_154_ac1_rechnung_im_mailtext_ist_beleg():
+    assert mail_urteil(*MAIL_RECHNUNG)[0] == e.BELEG
+
+
+def test_154_ac2_massenmail_mit_belegwort_ist_unklar():
+    art, grund = mail_urteil(*MAIL_WERBUNG, massenmail=True)
+    assert art == e.UNKLAR and grund
+
+
+def test_154_ac3_rechnung_nur_per_link():
+    assert mail_urteil(*MAIL_LINK) == (e.UNKLAR, "Rechnung per Link, nicht geladen")
+
+
+def test_154_ac4_belegwort_nur_im_text_ohne_nummer_und_betrag():
+    assert mail_urteil(*MAIL_VERSAND)[0] == e.KEIN_BELEG
+
+
+def test_154_ac5_rechnungsnummer_schon_als_pdf_bekannt():
+    assert mail_urteil(*MAIL_RECHNUNG, bekannt=_pdf_bekannt())[0] == e.KEIN_BELEG
+
+
+def test_154_festlegungen_werbewort_privat_fremder_empfaenger():
+    betreff, text = MAIL_RECHNUNG
+    assert mail_urteil(betreff, text + "Unser Angebot: 10 % Rabatt auf Ihre nächste Bestellung\n")[0] != e.BELEG
+    assert mail_urteil(betreff, text + "Bezahlt mit Visa •••• 1234\n")[0] == e.KEIN_BELEG  # privat bezahlt
+    fremd = text.replace("Muster GmbH", "Rechnung an: Andere GmbH")
+    assert mail_urteil(betreff, fremd)[0] == e.UNKLAR
+
+
+def test_154_ac11_messsatz_ohne_fehlentscheidung():
+    """Regel-Spalte des erfundenen Messsatzes: jedes Urteil muss stimmen."""
+    messsatz = [
+        (MAIL_RECHNUNG, {}, e.BELEG),
+        (MAIL_WERBUNG, {"massenmail": True}, e.UNKLAR),
+        (MAIL_LINK, {}, e.UNKLAR),
+        (MAIL_VERSAND, {}, e.KEIN_BELEG),
+        (MAIL_RECHNUNG, {"bekannt": _pdf_bekannt()}, e.KEIN_BELEG),
+    ]
+    falsch = [(mail[0], soll, art) for mail, kw, soll in messsatz
+              if (art := mail_urteil(*mail, **kw)[0]) != soll]
+    assert falsch == []

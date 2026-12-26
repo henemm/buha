@@ -1,8 +1,10 @@
 import base64
 from datetime import date
+from email.message import EmailMessage
 
-from belege.archiv import LokalesArchiv
+from belege.archiv import LokalesArchiv, dokument_schluessel
 from belege.eingang import gmail
+from belege.erkennung import Regeln
 
 
 def b64(daten: bytes) -> str:
@@ -21,10 +23,11 @@ class Ausfuehrbar:
 class FakeGmail:
     """Bildet die paar Aufrufe der Gmail-API nach, die das Programm nutzt."""
 
-    def __init__(self, nachrichten: dict, anhaenge: dict, seitengroesse: int = 1):
+    def __init__(self, nachrichten: dict, anhaenge: dict, seitengroesse: int = 1, rohmails: dict | None = None):
         self.nachrichten = nachrichten
         self.anhaenge_daten = anhaenge
         self.seitengroesse = seitengroesse
+        self.rohmails = rohmails or {}  # #154: Mail-Kennung → ganze Mail (format="raw")
         self.suchen = []
 
     def users(self):
@@ -39,6 +42,11 @@ class FakeGmail:
     def list(self, userId, q, pageToken=None):
         self.suchen.append(q)
         ids = sorted(self.nachrichten)
+        # #154: wie Gmail nur die Mails mit bzw. ohne Anhang, wenn die Suche danach fragt
+        if "-has:attachment" in q:
+            ids = [i for i in ids if not _hat_anhang(self.nachrichten[i].get("payload", {}))]
+        elif "has:attachment" in q:
+            ids = [i for i in ids if _hat_anhang(self.nachrichten[i].get("payload", {}))]
         start = int(pageToken or 0)
         teil = ids[start : start + self.seitengroesse]
         antwort = {"messages": [{"id": i} for i in teil]}
@@ -49,7 +57,21 @@ class FakeGmail:
     def get(self, userId, id, format=None, messageId=None):
         if messageId is not None:  # attachments().get
             return Ausfuehrbar({"data": b64(self.anhaenge_daten[(messageId, id)])})
+        if id not in self.nachrichten:  # gelöschte Mail: Gmail antwortet mit 404
+            import httplib2
+            from googleapiclient.errors import HttpError
+
+            raise HttpError(httplib2.Response({"status": 404}), b"Mail nicht gefunden")
+        if format == "raw":
+            return Ausfuehrbar({"id": id, "internalDate": self.nachrichten[id]["internalDate"],
+                                "raw": b64(self.rohmails[id])})
         return Ausfuehrbar(self.nachrichten[id])
+
+
+def _hat_anhang(teil: dict) -> bool:
+    if teil.get("filename"):
+        return True
+    return any(_hat_anhang(t) for t in teil.get("parts", []) or [])
 
 
 def nachricht(betreff, teile, ms="1798761600000"):
@@ -179,3 +201,142 @@ def test_schliesst_an():
     assert gmail.schliesst_an(stand, date(2027, 1, 7))
     assert not gmail.schliesst_an(stand, date(2027, 1, 8))
     assert gmail.schliesst_an({}, date(2026, 1, 1))
+
+
+# ==== #154: Rechnung im Mailtext (docs/specs/fast/mailtext-belege.md) ============================================
+# Alle Mails erfunden.
+
+REGELN_154 = Regeln(empfaenger=["Muster GmbH"], private_karten=["1234"])
+SUCHE_MAIL = "-has:attachment (Rechnung OR Invoice)"
+BELEG_BETREFF = "Ihre Rechnung Nr. 12345"
+BELEG_TEXT = ("Guten Tag,\nvielen Dank für Ihren Einkauf bei der Lieferant AG.\n"
+              "Rechnungsnummer 12345\nRechnungsdatum 15.01.2027\nGesamtbetrag 19,99 €\nMuster GmbH\n")
+LINK_BETREFF = "Ihre Rechnung steht bereit"
+LINK_TEXT = ("Guten Tag,\nIhre Rechnung für Januar steht in Ihrem Kundenkonto bereit:\n"
+             "https://portal.lieferant.example/rechnungen/abc123\nViele Grüße\nIhre Lieferant AG\n")
+
+
+def eml(betreff: str, text: str, *, html: bool = False, kopf: dict | None = None,
+        datum: str = "Fri, 1 Jan 2027 10:00:00 +0100") -> bytes:
+    """Eine erfundene Mail ohne Anhang in Rohform (.eml), wie Gmail sie mit format="raw" liefert."""
+    m = EmailMessage()
+    m["From"] = "rechnung@lieferant.example"
+    m["To"] = "buchhaltung@muster.example"
+    m["Subject"] = betreff
+    m["Date"] = datum
+    m["Message-ID"] = "<154-1@lieferant.example>"
+    for name, wert in (kopf or {}).items():
+        m[name] = wert
+    if html:
+        absaetze = "".join(f"<p>{z}</p>" for z in text.splitlines())
+        m.set_content(f"<html><body>{absaetze}</body></html>", subtype="html")
+    else:
+        m.set_content(text)
+    return m.as_bytes()
+
+
+def mail_ohne_anhang(betreff: str, text: str, kopf: dict | None = None, ms: str = "1798761600000") -> dict:
+    """Dieselbe Mail im Format "full" der Gmail-API: nur ein Textteil, kein Anhang."""
+    kopfzeilen = [
+        {"name": "From", "value": "rechnung@lieferant.example"},
+        {"name": "To", "value": "buchhaltung@muster.example"},
+        {"name": "Subject", "value": betreff},
+        {"name": "Date", "value": "Fri, 1 Jan 2027 10:00:00 +0100"},
+    ] + [{"name": k, "value": v} for k, v in (kopf or {}).items()]
+    return {
+        "internalDate": ms,
+        "payload": {"partId": "", "mimeType": "text/plain", "filename": "", "headers": kopfzeilen,
+                    "body": {"data": b64(text.encode())}},
+    }
+
+
+def postfach_154(**mails) -> FakeGmail:
+    """mails: Kennung → (Betreff, Text[, Kopfzeilen])."""
+    nachrichten, roh = {}, {}
+    for mid, (betreff, text, *kopf) in mails.items():
+        k = kopf[0] if kopf else None
+        nachrichten[mid] = mail_ohne_anhang(betreff, text, k)
+        roh[mid] = eml(betreff, text, kopf=k)
+    return FakeGmail(nachrichten, {}, rohmails=roh)
+
+
+def _lauf_154(service, archiv, tmp_path, **kw):
+    lauf = dict(suche="label:Belege has:attachment", seit=date(2026, 12, 29), endungen=["pdf"],
+                min_bildgroesse_kb=30, index_pfad=tmp_path / "m.jsonl", regeln=REGELN_154)
+    lauf.update(kw)
+    return gmail.importiere(service, archiv, **lauf)
+
+
+def test_154_ac6_beleg_mail_wird_als_eml_archiviert(tmp_path):
+    service = postfach_154(m1=(BELEG_BETREFF, BELEG_TEXT))
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    b = _lauf_154(service, archiv, tmp_path, suche_mail=SUCHE_MAIL)
+    assert f"{SUCHE_MAIL} after:2026/12/29" in service.suchen  # Zeitraum wie bei `suche` (#153)
+    assert len(b.neu) == 1
+    e = b.neu[0]
+    assert e.quelle == "gmail" and e.quell_id == "m1/mail"
+    assert e.dateiname.startswith("Mail_") and e.dateiname.endswith(".eml")
+    assert archiv.lese(dokument_schluessel(e.sha256)) == service.rohmails["m1"]  # die ganze Mail als Original
+
+
+def test_154_ac7_zweiter_lauf_legt_keinen_zweiten_beleg_an(tmp_path):
+    service = postfach_154(m1=(BELEG_BETREFF, BELEG_TEXT))
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    _lauf_154(service, archiv, tmp_path, suche_mail=SUCHE_MAIL)
+    vorher = sorted(archiv.liste(""))
+    b = _lauf_154(service, archiv, tmp_path, suche_mail=SUCHE_MAIL)
+    assert not b.neu
+    assert [e.quell_id for e in b.doppelt] == ["m1/mail"]
+    assert sorted(archiv.liste("")) == vorher
+
+
+def test_154_ac8_ohne_suche_mail_bleibt_alles_wie_bisher(tmp_path, einfaches_pdf):
+    def postfach():
+        service = postfach_154(m2=(BELEG_BETREFF, BELEG_TEXT))
+        service.nachrichten["m1"] = nachricht("Rechnung als PDF", [
+            {"partId": "1", "mimeType": "application/pdf", "filename": "r.pdf", "body": {"data": b64(einfaches_pdf)}},
+        ])
+        return service
+
+    ergebnisse = []
+    for kw in ({}, {"suche_mail": ""}):
+        service = postfach()
+        archiv = LokalesArchiv(tmp_path / f"archiv{len(ergebnisse)}")
+        b = _lauf_154(service, archiv, tmp_path, regeln=None, index_pfad=None, **kw)
+        assert service.suchen == ["label:Belege has:attachment after:2026/12/29"]  # kein zweiter Suchlauf
+        assert [e.dateiname for e in b.neu] == ["r.pdf"]
+        assert not archiv.existiert(dokument_schluessel(gmail.sha256(service.rohmails["m2"])))
+        ergebnisse.append((b.mails, [e.quell_id for e in b.neu], b.ohne_anhang, b.unklar))
+    assert ergebnisse[0] == ergebnisse[1]
+
+
+def test_154_ac9_vorgemerkte_mail_erneut_holen(tmp_path):
+    service = postfach_154(m1=(LINK_BETREFF, LINK_TEXT))
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    b = _lauf_154(service, archiv, tmp_path, suche_mail=SUCHE_MAIL)
+    assert not b.neu and list(archiv.liste("")) == []  # unklar: nicht archiviert, nur vorgemerkt
+    assert [(f.mail_id, f.teil_id, g) for f, g in b.unklar] == [("m1", "mail", "Rechnung per Link, nicht geladen")]
+    fund = b.unklar[0][0]
+    assert fund.daten == service.rohmails["m1"] and fund.dateiname.endswith(".eml")
+
+    h = gmail.sha256(fund.daten)
+    wieder = gmail.hole(service, "m1", h)  # kein Anhang zum Hash, also die Mail selbst
+    assert wieder is not None
+    assert wieder.daten == service.rohmails["m1"] and wieder.teil_id == "mail"
+    assert gmail.hole(service, "m1", "0" * 64) is None  # anderer Hash: nichts
+    del service.nachrichten["m1"]  # im Postfach gelöscht
+    assert gmail.hole(service, "m1", h) is None
+
+
+def test_154_config_suche_mail(tmp_path):
+    from belege import config
+
+    pfad = tmp_path / "config.toml"
+    pfad.write_text('[archiv]\ntyp = "lokal"\n', encoding="utf-8")
+    assert config.lade(pfad).gmail_suche_mail == (
+        "-has:attachment -in:sent -in:drafts -in:spam -in:trash"
+        " (Rechnung OR Invoice OR Beleg OR Quittung OR Receipt OR Gutschrift)")
+    pfad.write_text('[gmail]\nsuche_mail = ""\n', encoding="utf-8")
+    assert config.lade(pfad).gmail_suche_mail == ""  # leer = aus
+    pfad.write_text('[gmail]\nsuche_mail = "-has:attachment Beleg"\n', encoding="utf-8")
+    assert config.lade(pfad).gmail_suche_mail == "-has:attachment Beleg"

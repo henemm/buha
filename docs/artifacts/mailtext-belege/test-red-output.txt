@@ -1,0 +1,125 @@
+....................................................................FFFF [ 28%]
+FFF......FFFFF.......................................................... [ 56%]
+........................................................................ [ 85%]
+...................................FF                                    [100%]
+=================================== FAILURES ===================================
+_________________ test_154_ac1_rechnung_im_mailtext_ist_beleg __________________
+tests/test_erkennung.py:205: in test_154_ac1_rechnung_im_mailtext_ist_beleg
+    assert mail_urteil(*MAIL_RECHNUNG)[0] == e.BELEG
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_erkennung.py:194: in mail_urteil
+    u = e.beurteile_mail(betreff, text, REGELN, bekannt or e.Bekannt(), massenmail=massenmail)
+        ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'beurteile_mail'
+_______________ test_154_ac2_massenmail_mit_belegwort_ist_unklar _______________
+tests/test_erkennung.py:209: in test_154_ac2_massenmail_mit_belegwort_ist_unklar
+    art, grund = mail_urteil(*MAIL_WERBUNG, massenmail=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_erkennung.py:194: in mail_urteil
+    u = e.beurteile_mail(betreff, text, REGELN, bekannt or e.Bekannt(), massenmail=massenmail)
+        ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'beurteile_mail'
+______________________ test_154_ac3_rechnung_nur_per_link ______________________
+tests/test_erkennung.py:214: in test_154_ac3_rechnung_nur_per_link
+    assert mail_urteil(*MAIL_LINK) == (e.UNKLAR, "Rechnung per Link, nicht geladen")
+           ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_erkennung.py:194: in mail_urteil
+    u = e.beurteile_mail(betreff, text, REGELN, bekannt or e.Bekannt(), massenmail=massenmail)
+        ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'beurteile_mail'
+__________ test_154_ac4_belegwort_nur_im_text_ohne_nummer_und_betrag ___________
+tests/test_erkennung.py:218: in test_154_ac4_belegwort_nur_im_text_ohne_nummer_und_betrag
+    assert mail_urteil(*MAIL_VERSAND)[0] == e.KEIN_BELEG
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_erkennung.py:194: in mail_urteil
+    u = e.beurteile_mail(betreff, text, REGELN, bekannt or e.Bekannt(), massenmail=massenmail)
+        ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'beurteile_mail'
+______________ test_154_ac5_rechnungsnummer_schon_als_pdf_bekannt ______________
+tests/test_erkennung.py:222: in test_154_ac5_rechnungsnummer_schon_als_pdf_bekannt
+    assert mail_urteil(*MAIL_RECHNUNG, bekannt=_pdf_bekannt())[0] == e.KEIN_BELEG
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_erkennung.py:194: in mail_urteil
+    u = e.beurteile_mail(betreff, text, REGELN, bekannt or e.Bekannt(), massenmail=massenmail)
+        ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'beurteile_mail'
+__________ test_154_festlegungen_werbewort_privat_fremder_empfaenger ___________
+tests/test_erkennung.py:227: in test_154_festlegungen_werbewort_privat_fremder_empfaenger
+    assert mail_urteil(betreff, text + "Unser Angebot: 10 % Rabatt auf Ihre nächste Bestellung\n")[0] != e.BELEG
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_erkennung.py:194: in mail_urteil
+    u = e.beurteile_mail(betreff, text, REGELN, bekannt or e.Bekannt(), massenmail=massenmail)
+        ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'beurteile_mail'
+_________________ test_154_ac11_messsatz_ohne_fehlentscheidung _________________
+tests/test_erkennung.py:243: in test_154_ac11_messsatz_ohne_fehlentscheidung
+    if (art := mail_urteil(*mail, **kw)[0]) != soll]
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_erkennung.py:194: in mail_urteil
+    u = e.beurteile_mail(betreff, text, REGELN, bekannt or e.Bekannt(), massenmail=massenmail)
+        ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'beurteile_mail'
+_______________ test_154_ac6_beleg_mail_wird_als_eml_archiviert ________________
+tests/test_gmail.py:273: in test_154_ac6_beleg_mail_wird_als_eml_archiviert
+    b = _lauf_154(service, archiv, tmp_path, suche_mail=SUCHE_MAIL)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_gmail.py:267: in _lauf_154
+    return gmail.importiere(service, archiv, **lauf)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: importiere() got an unexpected keyword argument 'suche_mail'
+____________ test_154_ac7_zweiter_lauf_legt_keinen_zweiten_beleg_an ____________
+tests/test_gmail.py:285: in test_154_ac7_zweiter_lauf_legt_keinen_zweiten_beleg_an
+    _lauf_154(service, archiv, tmp_path, suche_mail=SUCHE_MAIL)
+tests/test_gmail.py:267: in _lauf_154
+    return gmail.importiere(service, archiv, **lauf)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: importiere() got an unexpected keyword argument 'suche_mail'
+_____________ test_154_ac8_ohne_suche_mail_bleibt_alles_wie_bisher _____________
+tests/test_gmail.py:305: in test_154_ac8_ohne_suche_mail_bleibt_alles_wie_bisher
+    b = _lauf_154(service, archiv, tmp_path, regeln=None, index_pfad=None, **kw)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_gmail.py:267: in _lauf_154
+    return gmail.importiere(service, archiv, **lauf)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: importiere() got an unexpected keyword argument 'suche_mail'
+__________________ test_154_ac9_vorgemerkte_mail_erneut_holen __________________
+tests/test_gmail.py:316: in test_154_ac9_vorgemerkte_mail_erneut_holen
+    b = _lauf_154(service, archiv, tmp_path, suche_mail=SUCHE_MAIL)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_gmail.py:267: in _lauf_154
+    return gmail.importiere(service, archiv, **lauf)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: importiere() got an unexpected keyword argument 'suche_mail'
+__________________________ test_154_config_suche_mail __________________________
+tests/test_gmail.py:336: in test_154_config_suche_mail
+    assert config.lade(pfad).gmail_suche_mail == (
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'Konfiguration' object has no attribute 'gmail_suche_mail'. Did you mean: 'gmail_suche'?
+____________ test_154_ac10_betrag_und_datum_aus_dem_mailtext[False] ____________
+tests/test_auslesen.py:857: in test_154_ac10_betrag_und_datum_aus_dem_mailtext
+    assert a.brutto == Decimal("19.99")
+E   AssertionError: assert None == Decimal('19.99')
+E    +  where None = Angaben(quelle='keine', art=None, rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller=None, aussteller_a...er=None, brutto=None, waehrung=None, steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).brutto
+E    +  and   Decimal('19.99') = Decimal('19.99')
+____________ test_154_ac10_betrag_und_datum_aus_dem_mailtext[True] _____________
+tests/test_auslesen.py:857: in test_154_ac10_betrag_und_datum_aus_dem_mailtext
+    assert a.brutto == Decimal("19.99")
+E   AssertionError: assert None == Decimal('19.99')
+E    +  where None = Angaben(quelle='keine', art=None, rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller=None, aussteller_a...er=None, brutto=None, waehrung=None, steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).brutto
+E    +  and   Decimal('19.99') = Decimal('19.99')
+=========================== short test summary info ============================
+FAILED tests/test_erkennung.py::test_154_ac1_rechnung_im_mailtext_ist_beleg
+FAILED tests/test_erkennung.py::test_154_ac2_massenmail_mit_belegwort_ist_unklar
+FAILED tests/test_erkennung.py::test_154_ac3_rechnung_nur_per_link - Attribut...
+FAILED tests/test_erkennung.py::test_154_ac4_belegwort_nur_im_text_ohne_nummer_und_betrag
+FAILED tests/test_erkennung.py::test_154_ac5_rechnungsnummer_schon_als_pdf_bekannt
+FAILED tests/test_erkennung.py::test_154_festlegungen_werbewort_privat_fremder_empfaenger
+FAILED tests/test_erkennung.py::test_154_ac11_messsatz_ohne_fehlentscheidung
+FAILED tests/test_gmail.py::test_154_ac6_beleg_mail_wird_als_eml_archiviert
+FAILED tests/test_gmail.py::test_154_ac7_zweiter_lauf_legt_keinen_zweiten_beleg_an
+FAILED tests/test_gmail.py::test_154_ac8_ohne_suche_mail_bleibt_alles_wie_bisher
+FAILED tests/test_gmail.py::test_154_ac9_vorgemerkte_mail_erneut_holen - Type...
+FAILED tests/test_gmail.py::test_154_config_suche_mail - AttributeError: 'Kon...
+FAILED tests/test_auslesen.py::test_154_ac10_betrag_und_datum_aus_dem_mailtext[False]
+FAILED tests/test_auslesen.py::test_154_ac10_betrag_und_datum_aus_dem_mailtext[True]
+14 failed, 239 passed in 0.70s
