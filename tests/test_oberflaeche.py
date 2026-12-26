@@ -4814,20 +4814,106 @@ async def test_167_ac8_kasten_mit_herkunft_marken_ansehen_zuordnen_ueber_nachrei
     assert oben["y"] + oben["height"] <= unten["y"]
 
 
-async def test_167_ac8_ohne_vorschlaege_fehlt_der_kasten(anhaenge_seite):
-    # GIVEN Z-AUS hat Vorschläge, Z-EIN (Eingang, anderer Betrag und Name) keine
+async def test_167_ac8_ohne_vorschlaege_ohne_zeilen_mit_suchfeld(anhaenge_seite):
+    # GIVEN Z-AUS hat Vorschläge, Z-EIN (Eingang, anderer Betrag und Name) keine (#170: der Kasten steht trotzdem)
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(),
                                  vorher=vorbereiten_167())
     await zahlung_zeilen(seite).nth(0).click()
     await expect(vorschlaege_kasten(seite)).to_have_count(1)
+    await expect(vorschlaege_kasten(seite).locator(".vorschlag")).to_have_count(1)
     # WHEN die zweite Zahlung gewählt wird
     await zahlung_zeilen(seite).nth(1).click()
     await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
-    # THEN fehlt der Kasten, „Beleg nachreichen“ bleibt
-    await expect(vorschlaege_kasten(seite)).to_have_count(0)
-    await expect(seite.get_by_text("Passt einer dieser Belege?", exact=True)).to_have_count(0)
+    # THEN steht der Kasten ohne Zeilen, mit Suchfeld; „Beleg nachreichen“ bleibt
+    await expect(vorschlaege_kasten(seite)).to_have_count(1)
+    await expect(vorschlaege_kasten(seite).locator(".vorschlag")).to_have_count(0)
+    await expect(suchfeld_170(seite)).to_be_visible()
     await expect(nachreichen_kasten(seite).get_by_text("Beleg nachreichen", exact=True)).to_be_visible()
 
+# ==== #170: Suche „Andere Anhänge, Mails und Belege durchsuchen“ (AC-4 bis AC-6) ====================================
+
+def suchfeld_170(seite):
+    return vorschlaege_kasten(seite).get_by_placeholder("Andere Anhänge, Mails und Belege durchsuchen", exact=True)
+
+
+def suche_zeile(seite, text):
+    return vorschlaege_kasten(seite).locator(".suche-treffer .vorschlag").filter(has_text=text)
+
+
+async def test_170_ac4_ac5_suchfeld_unter_den_vorschlaegen_treffer_und_nichts_gefunden(anhaenge_seite):
+    # GIVEN eine Zahlung ohne Vorschläge (die Anhänge tragen keine Angaben) und zwei offene Anhänge
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167())
+    await zahlung_zeilen(seite).nth(0).click()
+    # THEN steht der Kasten mit Suchfeld, ohne Zeilen
+    await expect(vorschlaege_kasten(seite).get_by_text("Passt einer dieser Belege?", exact=True)).to_be_visible()
+    await expect(suchfeld_170(seite)).to_be_visible()
+    await expect(vorschlaege_kasten(seite).locator(".vorschlag")).to_have_count(0)
+    # WHEN ein Absender eingetippt wird
+    await suchfeld_170(seite).fill("werkstatt")
+    # THEN erscheint der Treffer mit Herkunft, Datum, „Ansehen“ und „Zuordnen“
+    zeile = suche_zeile(seite, "scan-auftrag-118.pdf")
+    await expect(zeile).to_have_count(1)
+    await expect(suche_zeile(seite, "reiseunterlagen.pdf")).to_have_count(0)
+    await expect(zeile.get_by_text("Offener Anhang", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text("Beispiel Werkstatt GmbH", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text("Ansehen", exact=True)).to_be_visible()
+    await expect(zeile.get_by_role("button", name="Zuordnen", exact=True)).to_be_visible()
+    # WHEN nichts passt
+    await suchfeld_170(seite).fill("gibtesnicht")
+    await expect(vorschlaege_kasten(seite).get_by_text("Nichts gefunden.", exact=True)).to_be_visible()
+    await expect(vorschlaege_kasten(seite).locator(".suche-treffer .vorschlag")).to_have_count(0)
+
+
+async def test_170_ac5_suchfehler_als_satz_im_kasten(anhaenge_seite):
+    async def vorher(seite):
+        await seite.route("**/api/zahlungen/*/suche*", lambda r: r.fulfill(
+            status=500, content_type="application/json", body=json.dumps({"fehler": "intern"})))
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
+    await zahlung_zeilen(seite).nth(0).click()
+    await suchfeld_170(seite).fill("werkstatt")
+    await expect(vorschlaege_kasten(seite).get_by_text("Die Suche hat nicht geklappt. Bitte versuche es noch einmal.",
+                                                       exact=True)).to_be_visible()
+
+
+async def test_170_ac5_alte_antworten_werden_verworfen(anhaenge_seite):
+    # GIVEN die Antwort auf „werkstatt“ kommt spät, die auf „bahn“ früh
+    async def vorher(seite):
+        async def verzoegert(route):
+            if "q=werkstatt" in route.request.url:
+                await asyncio.sleep(1.5)
+            await route.continue_()
+
+        await seite.route("**/api/zahlungen/*/suche*", verzoegert)
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167(),
+                                 vorher=vorher)
+    await zahlung_zeilen(seite).nth(0).click()
+    await suchfeld_170(seite).fill("werkstatt")
+    await seite.wait_for_timeout(600)  # über die Wartezeit hinaus: die erste Anfrage läuft
+    await suchfeld_170(seite).fill("bahn")
+    await expect(suche_zeile(seite, "reiseunterlagen.pdf")).to_have_count(1)
+    await seite.wait_for_timeout(2000)
+    # THEN bleibt der Stand der letzten Frage
+    await expect(suche_zeile(seite, "scan-auftrag-118.pdf")).to_have_count(0)
+    await expect(suche_zeile(seite, "reiseunterlagen.pdf")).to_have_count(1)
+
+
+async def test_170_ac6_zuordnen_ueber_treffer_zahlung_und_anhang_verschwinden(anhaenge_seite):
+    # GIVEN ein Suchtreffer (offener Anhang)
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167())
+    await zahlung_zeilen(seite).nth(0).click()
+    sha = seite.m.sha("scan-auftrag-118.pdf")
+    await suchfeld_170(seite).fill("werkstatt")
+    # WHEN „Zuordnen“ geklickt wird
+    await suche_zeile(seite, "scan-auftrag-118.pdf").get_by_role("button", name="Zuordnen", exact=True).click()
+    # THEN verschwinden Zahlung und Anhang, die Leiste meldet es, die Datei liegt im Archiv, eine Zeile „manuell“
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
+    await expect(seite.get_by_text("Beleg zugeordnet: scan-auftrag-118.pdf", exact=True)).to_be_visible()
+    assert zuordnung_zeilen(seite) == [("Z-AUS", "manuell")]
+    assert [e.sha256 for e in seite.m.index()] == [sha] and sha not in seite.m.zustand().get("anhaenge", {})
 
 async def test_167_ac9_zuordnen_zahlung_und_anhang_verschwinden_leiste_datei_im_archiv(anhaenge_seite):
     # GIVEN ein offener Anhang als Vorschlag zur ersten Zahlung

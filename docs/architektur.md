@@ -333,8 +333,17 @@ ohne Herunter- und Hochladen.
   POST-Wegen.
 - **Lernen:** `manuell` steht in `BESTAETIGT`; #72 lernt daraus Namen; die Belegquelle je Gegenpartei (Absenderadressen) leitet `eingang/nachsuche.py` beim Lesen aus den gespeicherten Paaren ab (ADR-0026).
 - **Belegquelle (#158, ADR-0028):** Jede offene Zahlung mit Gegenpartei (kein Zahlungsdienst) trägt `quellen`, ihre wirksame Quelle (abgeleitet ∪ hinzu − aus). `POST /api/zahlungen/<finom_id>/quelle` mit `{"adresse", "art"}` (`hinzu` oder `aus`) schreibt nur die Änderung des Betreibers in die Tabelle `belegquelle` (`bewegungen.sqlite`); Schlüssel und Name kommen aus der offenen Zahlung, nie aus dem Körper. Antwort `{quellen: […]}`; Fehler 400 `ohne-namen`/`zu-viele`, 404 (Zahlung nicht mehr offen). Die Änderung wirkt beim nächsten `belege nachsuchen`. Oberfläche: Kasten „Woher kommt der Beleg?“ in `app.js`, Wortlaute in `texte_de.py`.
-- **Oberfläche:** Vorschläge je Zahlung in `app.js`/`app.css`/`vorlage.py`, Wortlaute in `texte_de.py`. Nicht dabei:
-  Suche über alle Belege (#170), Zuordnen vom offenen Anhang aus (#171), Lösen einer Zuordnung.
+- **Suche (#170):** `GET /api/zahlungen/<finom_id>/suche?q=<Text>` (nur lesend, auch in der Abnahme-Instanz). Sie
+  durchsucht dieselben Kandidaten wie die Vorschläge (`dienst._kandidaten`), keine Gmail-Abfrage (anders als
+  `belege.eingang.nachsuche`, #159; mitgenutzt wird nur `erkennung.normiert`). `zuordnung.suche`: feste Regeln, jedes Wort
+  der Frage muss passen (UND) in Absendername, Absenderadresse, Betreff, Dateiname, Aussteller oder Rechnungsnummer
+  (ohne Groß-/Kleinschreibung und Satzzeichen) oder als Betrag dem Betrag in Cent gleichen; Fragen unter 2 Zeichen ohne
+  Treffer; die drei Vorschläge fehlen; sortiert nach Abstand in Tagen, dann Prüfsumme; höchstens 10. Antwort
+  `{"treffer": [...]}` mit den Feldern der Vorschläge, 404 (Zahlung nicht offen), 400 `suche` (`q` fehlt oder über 100
+  Zeichen). Zugeordnet wird über denselben Weg `zuordnen`; es gibt keinen zweiten Schreibweg.
+- **Oberfläche:** Vorschläge und Suchfeld je Zahlung in `app.js`/`app.css`/`vorlage.py` (der Kasten steht auch ohne
+  Vorschläge; Treffer nach 300 ms Tippause, Antworten alter Fragen werden verworfen), Wortlaute in `texte_de.py`. Nicht
+  dabei: Zuordnen vom offenen Anhang aus (#171), Lösen einer Zuordnung.
 
 ### Buchungsvorschläge (#96)
 

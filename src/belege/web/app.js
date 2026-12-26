@@ -561,31 +561,77 @@ async function keinBeleg() {
 let zuordnenLaeuft = false;
 const tageText = n => T[n === 0 ? 'zuordnen.tage.gleich' : 'zuordnen.tage.' + (n > 0 ? 'spaeter' : 'frueher')
   + (Math.abs(n) === 1 ? '.eins' : '.viele')].replace('{n}', Math.abs(n));
-/** Der Kasten steht nur, wenn die Zahlung Vorschläge hat; je Zeile Titel, Herkunft, Marken, Betrag, Datum, Ansehen, Zuordnen. */
+/** Der Kasten steht bei jeder Zahlung (#170): Vorschläge (falls es welche gibt), darunter das Suchfeld mit den Treffern. */
 function vorschlaegeZeigen(p, meldung) {
   document.querySelector('#zahlung .vorschlaege')?.remove();
-  if (!p?.vorschlaege?.length) return;
+  if (!p) return;
   const kasten = el('div', 'kasten vorschlaege'), zeilen = el('div', 'vorschlagzeilen');
-  kasten.append(el('h3', null, T['zuordnen.titel']), el('p', 'dsub', T['zuordnen.untertitel']), zeilen);
-  for (const v of p.vorschlaege) {
-    const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
-    txt.append(el('b', null, v.titel || v.dateiname), el('span', 'herkunft', T['zuordnen.quelle.' + v.quelle]),
-      el('span', null, [v.betreff, v.dateiname].filter(Boolean).join(' · ')), marken);
-    for (const g of v.gruende) marken.append(el('i', 'marke', T['zuordnen.grund.' + g]));
-    if (v.tage != null) marken.append(el('i', 'marke leise', tageText(v.tage)));
-    const ansehen = el('a', 'verweis', T['zuordnen.ansehen']), knopf = el('button', 'btn', T['zuordnen.knopf']);
-    ansehen.href = (v.quelle === 'beleg' ? '/api/belege/' : '/api/aufgaben/') + v.sha256 + '/datei';
-    [ansehen.target, ansehen.rel, knopf.type, knopf.disabled] = ['_blank', 'noopener', 'button', zuordnenLaeuft];
-    knopf.addEventListener('click', () => zuordnen(p, v));
-    rechts.append(el('span', 'betrag', v.betrag != null ? fGeld.format(v.betrag / 100) + ' €' : ''),
-      el('time', null, v.datum ? tag(v.datum) + v.datum.slice(0, 4) : ''), ansehen, knopf);
-    z.append(txt, rechts);
-    zeilen.append(z);
-  }
+  kasten.append(el('h3', null, T['zuordnen.titel']));
+  if (p.vorschlaege?.length) kasten.append(el('p', 'dsub', T['zuordnen.untertitel']));
+  kasten.append(zeilen);
+  for (const v of p.vorschlaege ?? []) zeilen.append(vorschlagZeile(p, v));
+  kasten.append(...sucheFeld(p));
   const m = el('div', 'meldung', meldung ? T[meldung] : null);
   [m.role, m.hidden] = ['alert', !meldung];
   kasten.append(m, el('p', 'hinweis', T['zuordnen.hinweis']));
   $('#zahlung .nachreichen').before(kasten);
+  trefferZeigen(p);
+}
+/** Je Zeile Titel, Herkunft, Marken, Betrag, Datum, Ansehen, Zuordnen (Vorschlag oder Suchtreffer). */
+function vorschlagZeile(p, v) {
+  const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
+  txt.append(el('b', null, v.titel || v.dateiname), el('span', 'herkunft', T['zuordnen.quelle.' + v.quelle]),
+    el('span', null, [v.betreff, v.dateiname].filter(Boolean).join(' · ')), marken);
+  for (const g of v.gruende) marken.append(el('i', 'marke', T['zuordnen.grund.' + g]));
+  if (v.tage != null) marken.append(el('i', 'marke leise', tageText(v.tage)));
+  const ansehen = el('a', 'verweis', T['zuordnen.ansehen']), knopf = el('button', 'btn', T['zuordnen.knopf']);
+  ansehen.href = (v.quelle === 'beleg' ? '/api/belege/' : '/api/aufgaben/') + v.sha256 + '/datei';
+  [ansehen.target, ansehen.rel, knopf.type, knopf.disabled] = ['_blank', 'noopener', 'button', zuordnenLaeuft];
+  knopf.addEventListener('click', () => zuordnen(p, v));
+  rechts.append(el('span', 'betrag', v.betrag != null ? fGeld.format(v.betrag / 100) + ' €' : ''),
+    el('time', null, v.datum ? tag(v.datum) + v.datum.slice(0, 4) : ''), ansehen, knopf);
+  z.append(txt, rechts);
+  return z;
+}
+// ---- Suche (#170): andere Anhänge, Mails und Belege; Stand je Zahlung, Antworten alter Fragen werden verworfen -------
+let suche = { fuer: null, frage: '', treffer: null, fehler: false, nr: 0 }, sucheUhr = null;
+function sucheFeld(p) {
+  if (suche.fuer !== p.finom_id) {
+    clearTimeout(sucheUhr);
+    suche = { fuer: p.finom_id, frage: '', treffer: null, fehler: false, nr: suche.nr + 1 };
+  }
+  const feld = el('input', 'feld suchfeld');
+  [feld.type, feld.placeholder, feld.value, feld.maxLength] = ['search', T['suche.platzhalter'], suche.frage, 100];
+  feld.setAttribute('aria-label', T['suche.platzhalter']);
+  feld.addEventListener('input', () => {
+    suche.frage = feld.value;
+    const nr = ++suche.nr;
+    clearTimeout(sucheUhr);
+    sucheUhr = setTimeout(() => suchen(p, nr), 300);
+  });
+  return [feld, el('div', 'suche-treffer')];
+}
+async function suchen(p, nr) {
+  const frage = suche.frage.trim();
+  let treffer = null, fehler = false;
+  if (frage.length >= 2) {
+    try {
+      const antwort = await fetch(zahlungPfad(p, 'suche') + '?q=' + encodeURIComponent(frage));
+      if (antwort.status === 401) return nr === suche.nr && anmeldungZeigen();
+      if (antwort.ok) treffer = (await antwort.json()).treffer;
+      else fehler = true;
+    } catch { fehler = true; }
+  }
+  if (nr !== suche.nr || suche.fuer !== p.finom_id) return; // die Frage oder die Zahlung hat sich inzwischen geändert
+  Object.assign(suche, { treffer, fehler });
+  trefferZeigen(p);
+}
+function trefferZeigen(p) {
+  const liste = document.querySelector('#zahlung .suche-treffer');
+  if (!liste) return;
+  liste.replaceChildren(...(suche.treffer ?? []).map(v => vorschlagZeile(p, v)));
+  if (suche.treffer?.length === 0) liste.append(el('p', 'suche-leer', T['suche.leer']));
+  if (suche.fehler) liste.append(Object.assign(el('p', 'meldung', T['suche.fehler']), { role: 'alert' }));
 }
 // ---- Belegquelle (#158, Entwurf A): Kasten zwischen Nachreichen und dem Grund ohne Beleg ---------------------------
 let quelleLaeuft = false;

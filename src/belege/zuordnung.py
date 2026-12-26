@@ -12,6 +12,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from collections import Counter
 from itertools import combinations
@@ -33,6 +34,9 @@ WEIT_VOR, WEIT_NACH = 60, 365  # #168: weites Fenster, in dem kein zweiter Beleg
 NACH_FREMD = 10  # #145: Fremdwährung wird am Belegtag per Karte gezahlt; 60 Tage machten Monatsabos mehrdeutig
 KURS = {"USD": (Decimal("0.80"), Decimal("1.05"))}  # #145: Kursband in Euro je Einheit
 MIN_NUMMER = 4
+SUCHE_MAX = 10  # #170: höchstens so viele Suchtreffer
+_SUCHFELDER = ("absender", "von", "betreff", "dateiname", "aussteller", "nummer")
+_SUCHBETRAG = re.compile(r"(\d+)(?:[.,](\d{1,2}))?")  # 119, 119,00, 119.5
 ZAHLUNGSDIENSTE = ("paypal", "klarna", "stripe", "sumup", "mollie", "adyen", "payone", "amazon pay", "apple pay", "google pay")  # #73
 MONAT_ABSTAND = 20  # #69: Konkurrenten liegen mindestens so viele Tage auseinander (andere Monatsrechnung), sonst bleibt es mehrdeutig
 MAX_KANDIDATEN, MAX_SAMMEL = 12, 6  # Sammelzahlung (#140): höchstens 12 Belege je Aussteller, 2 bis 6 je Lösung
@@ -162,11 +166,42 @@ def vorschlaege(t: dict, kandidaten: list[dict], gelernt: dict[str, set[str]]) -
              and (_nennt_name(woerter, name) or name.lower() in bekannt))) if ja]
         if gruende:
             punkte = sum({"nummer": 4, "betrag": 2, "name": 1}[g] for g in gruende)
-            treffer.append(((-punkte, abs(tage) if tage is not None else 10 ** 6, k["sha256"]), {
-                "sha256": k["sha256"], "quelle": k["quelle"], "titel": name, "betreff": k.get("betreff"),
-                "dateiname": k.get("dateiname"), "datum": k.get("datum"), "betrag": k.get("betrag"), "gruende": gruende,
-                "tage": tage}))
+            treffer.append(((-punkte, abs(tage) if tage is not None else 10 ** 6, k["sha256"]), _vorschlag(k, gruende, tage)))
     return [v for _, v in sorted(treffer, key=lambda x: x[0])[:3]]
+
+
+def _vorschlag(k: dict, gruende: list[str], tage: int | None) -> dict:
+    """#167: die Felder eines Vorschlags (auch eines Suchtreffers, #170), ohne Pfade und Mail-Kennungen."""
+    return {"sha256": k["sha256"], "quelle": k["quelle"], "titel": k.get("aussteller") or k.get("absender"),
+            "betreff": k.get("betreff"), "dateiname": k.get("dateiname"), "datum": k.get("datum"),
+            "betrag": k.get("betrag"), "gruende": gruende, "tage": tage}
+
+
+def _passt(wort: str, k: dict) -> bool:
+    """#170: das Wort (normiert) steht in einem Suchfeld des Kandidaten, oder es ist ein Betrag gleich dem des Kandidaten
+    in Cent. Ein Wort aus einem Zeichen zählt nur als ganzes Wort, sonst passte jeder Kandidat mit diesem Buchstaben."""
+    kern, texte = normiert(wort), [str(k.get(f) or "") for f in _SUCHFELDER]
+    if len(kern) == 1:
+        im_text = any(kern in {normiert(x) for x in re.split(r"[\W_]+", text)} for text in texte)
+    else:
+        im_text = any(kern in normiert(text) for text in texte)
+    m = _SUCHBETRAG.fullmatch(wort)
+    return im_text or (m is not None and k.get("betrag") == int(m[1]) * 100 + int((m[2] or "0").ljust(2, "0")))
+
+
+def suche(t: dict, kandidaten: list[dict], frage: str, ausser: set[str]) -> list[dict]:
+    """#170: Kandidaten zur Frage nach festen Regeln: jedes Wort muss passen (`_passt`); Fragen unter 2 Zeichen ergeben
+    nichts, Kandidaten aus `ausser` (die Vorschläge) fehlen. Reihenfolge: Abstand in Tagen (ohne Datum zuletzt), dann
+    Prüfsumme; höchstens `SUCHE_MAX`. Felder wie bei den Vorschlägen, `gruende` leer."""
+    woerter = [w for w in frage.split() if normiert(w)]
+    if len(frage.strip()) < 2 or not woerter:
+        return []
+    treffer = []
+    for k in kandidaten:
+        if k["sha256"] not in ausser and all(_passt(w, k) for w in woerter):
+            tage = _abstand(t, k)
+            treffer.append(((tage is None, abs(tage or 0), k["sha256"]), _vorschlag(k, [], tage)))
+    return [v for _, v in sorted(treffer, key=lambda x: x[0])[:SUCHE_MAX]]
 
 
 def _abstand(t: dict, k: dict) -> int | None:
