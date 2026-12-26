@@ -21,6 +21,7 @@ main() {
     timeout 10m "$BELEGE" finom  # Kontobewegungen; Exit-Code 4: Finom neu verbinden
     timeout 15m "$BELEGE" zuordnen  # Zahlung ↔ Beleg, nur eindeutige Paare
     timeout 15m "$BELEGE" kontieren  # Buchungsvorschläge (Lieferant, Konto, Steuer) für BuHa
+    timeout 90m "$BELEGE" relevanz --ohne-browser  # #163: offene Anhänge von Claude prüfen; Modellfehler: Exit 0
     if [ "$(date +%d)" = "01" ]; then
         timeout 45m "$BELEGE" pruefen
     fi

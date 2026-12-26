@@ -409,9 +409,13 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     stapel = [{"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}}
               for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()]
     stapel.sort(key=lambda s: (s["datum"] or "", s["sha256"]), reverse=True)
+    weggelassen = sorted(({"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}, "modell_grund": a.get("modell_grund")}
+                          for h, a in vorlage.mit_stand(zustand, vorlage.WEGLASSEN).items()),
+                         key=lambda s: (s["datum"] or "", s["sha256"]), reverse=True)  # #163: mit Begründung des Modells
     offen, auswahl, gebucht = await asyncio.to_thread(_offene_buchungen, k)
     datev = await asyncio.to_thread(_datev_gedeckt, anfrage)
-    return _json({"stapel": stapel, "zahlungen": await asyncio.to_thread(_offene_zahlungen, anfrage), "buchungen": offen,
+    return _json({"stapel": stapel, "weggelassen": weggelassen,
+                  "zahlungen": await asyncio.to_thread(_offene_zahlungen, anfrage), "buchungen": offen,
                   "auswahl": auswahl, "gebucht": gebucht, **({"datev": datev} if datev else {})})
 
 

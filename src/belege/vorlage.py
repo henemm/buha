@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from . import relevanz
 from .archiv import Archiv, meta_schluessel
 from .eingang.gmail import Bericht, Fund, hole, nimm_fund
 from .eingang.kern import jetzt_utc, sha256
@@ -47,6 +48,19 @@ def aktualisiere(zustand: dict, bericht: Bericht, archiv: Archiv) -> None:
         _merke(zustand, fund, grund)
     for fund in bericht.vorgesehen:
         _merke(zustand, fund, "im Probelauf als Beleg erkannt")
+    for h, urteil in bericht.relevanz.items():
+        if h in liste(zustand):
+            uebernimm(liste(zustand)[h], urteil)
+
+
+def uebernimm(eintrag: dict, urteil: relevanz.Urteil) -> None:
+    """#163: Ein gelesenes Urteil setzt die Marke `relevanz_geprueft`; „sicher_irrelevant“ lässt automatisch weg. Was
+    schon eine Marke trägt (auch Zurückgeholtes) oder nicht offen ist, bleibt, wie es ist; ein Fehler setzt keine Marke."""
+    if not urteil.gelesen or eintrag.get("relevanz_geprueft") or eintrag["stand"] != OFFEN:
+        return
+    eintrag["relevanz_geprueft"] = jetzt = jetzt_utc()
+    if urteil.urteil == relevanz.SICHER_IRRELEVANT:
+        eintrag.update(stand=WEGLASSEN, automatisch=True, modell_grund=urteil.begruendung, entschieden_am=jetzt)
 
 
 def finde(zustand: dict, praefix: str) -> str:
@@ -64,10 +78,13 @@ def lasse_weg(zustand: dict, h: str) -> None:
 
 
 def zurueck(zustand: dict, h: str) -> None:
-    """Hebt das Weglassen auf: der Anhang ist wieder offen."""
+    """Hebt das Weglassen auf: der Anhang ist wieder offen. Die Marke `relevanz_geprueft` bleibt oder wird gesetzt (#163):
+    Zurückgeholtes beurteilt das Modell nie wieder."""
     eintrag = liste(zustand)[h]
     eintrag["stand"] = OFFEN
-    eintrag.pop("entschieden_am", None)
+    eintrag.setdefault("relevanz_geprueft", jetzt_utc())
+    for schluessel in ("entschieden_am", "automatisch", "modell_grund"):
+        eintrag.pop(schluessel, None)
 
 
 class ArchivFehler(Exception):

@@ -159,3 +159,31 @@ def test_relevanz_ac11_automatisch_weggelassen_zurueckholen_marke_bleibt(tmp_pat
     assert e["stand"] == vorlage.OFFEN and "entschieden_am" not in e and e["relevanz_geprueft"]  # die Marke bleibt
     vorlage.aktualisiere(zustand, bericht, archiv)  # dasselbe Urteil noch einmal: der Zurückgeholte bleibt offen
     assert zustand["anhaenge"][h]["stand"] == vorlage.OFFEN
+
+
+def test_relevanz_f001_von_hand_weggelassen_zurueckgeholt_fragt_nie(umgebung, monkeypatch):
+    """Adversary F001: Was der Mensch selbst weggelassen und wieder zurückgeholt hat, beurteilt das Modell nie."""
+    from conftest import GRUSS_BEGRUENDUNG, FakeClaude, claude_antwort
+
+    from belege import relevanz, vorlage
+
+    h = cli.kern.sha256(SCAN)
+    assert umgebung("gmail")[0] == 0  # Modell nicht erreichbar (conftest): offen, ohne Marke
+    assert "relevanz_geprueft" not in umgebung.zustand()["anhaenge"][h]
+    assert umgebung("entscheiden", "--weglassen", umgebung.kurz(SCAN))[0] == 0  # der Mensch lässt weg
+    zustand = umgebung.zustand()
+    vorlage.zurueck(zustand, h)  # und holt zurück (Web-App, Konnektor)
+    cli.kern.speichere_zustand(umgebung.pfad, zustand)
+
+    e = umgebung.zustand()["anhaenge"][h]
+    assert e["stand"] == vorlage.OFFEN and e["relevanz_geprueft"]
+    vorlage.uebernimm(e, relevanz.Urteil(relevanz.SICHER_IRRELEVANT, GRUSS_BEGRUENDUNG, True))
+    assert e["stand"] == vorlage.OFFEN and not e.get("automatisch")
+
+    claude = FakeClaude(claude_antwort("sicher_irrelevant", GRUSS_BEGRUENDUNG))
+    monkeypatch.setattr(relevanz, "rufe", claude)
+    assert umgebung("relevanz")[0] == 0
+    assert umgebung("gmail")[0] == 0
+    assert claude.aufrufe == []  # keiner der beiden fragt das Modell
+    e = umgebung.zustand()["anhaenge"][h]
+    assert e["stand"] == vorlage.OFFEN and e["relevanz_geprueft"] and not e.get("automatisch")

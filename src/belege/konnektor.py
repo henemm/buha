@@ -169,6 +169,8 @@ def _liste(stand: str, art: str):
         zeilen = [t(f"aus.{art}.eins") if len(treffer) == 1 else t(f"aus.{art}.viele", n=len(treffer))]
         for h, an in treffer:
             grund = t("aus.grund", grund=an.get("grund")) if stand == vorlage.OFFEN else ""
+            if stand == vorlage.WEGLASSEN and an.get("automatisch") and an.get("modell_grund"):  # #163
+                grund = texte_de.TEXTE["weggelassen.automatisch"].format(grund=an["modell_grund"])
             zeilen.append(_zeile((*_anhang_teile(an), grund, t("aus.kennung", k=h[:vorlage.KURZ]))))
         return "\n".join(zeilen)
     return ausfuehren
