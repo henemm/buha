@@ -65,3 +65,7 @@ Erfundene Daten in `tests/test_zuordnung.py` (AC-1 bis AC-7), `tests/test_cli.py
 
 ## Definition of Done
 Tests zuerst rot, dann grün; ausgeliefert; Messung am Server-Bestand belegt; Kommentar an #168, Meldung an den Leitstand.
+
+## Klarstellungen
+- Als Konkurrent im weiten Fenster zählt jeder freie Beleg mit gleichem Betrag und passender Art, auch in Fremdwährung; nur das Paar selbst muss in EUR sein. Lieber offen als falsch.
+- Belege und Zahlungen, die schon nach den bisherigen Regeln (auch in diesem Lauf) vergeben sind, zählen nicht als Konkurrenten („freier Beleg“, „offene Zahlung“).

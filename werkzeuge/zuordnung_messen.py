@@ -5,7 +5,8 @@ Aufruf: .venv/bin/python werkzeuge/zuordnung_messen.py KONTOBLATT.csv FINOM.csv 
 Wahrheit: Finom-Zeile → Zahlung im Kontoblatt (Personenkonto an Bank 18xx, Betrag gleich, höchstens 3 Tage, eindeutig)
 → Rechnung desselben Kontos mit gleichem Belegfeld 1 → Beleg wie in auslesen_messen. Gemessen werden nur Zahlungen im
 gebuchten Zeitraum (früheste bis späteste Bankzahlung im Kontoblatt). falsch: anderer Beleg als die Wahrheit;
-ungeprüft: zugeordnet, aber ohne Wahrheit. Genauigkeit = richtig / (richtig + falsch), streng zusätzlich mit ungeprüft.
+ungeprüft: zugeordnet, aber ohne Wahrheit. Eine andere Datei derselben Rechnung (wie `_einzeln`, #103) zählt als
+richtig (#168). Genauigkeit = richtig / (richtig + falsch), streng zusätzlich mit ungeprüft.
 Sammelzahlung (#140): zur Bankzeile passt keine einzelne Rechnung desselben Kontos mit gleicher Nummer und gleichem Betrag,
 aber genau eine Kombination aus 2 bis 6 Rechnungen desselben Kontos (höchstens 90 Tage vor bis zum Zahltag) mit Belegen
 im ZIP, paarweise verschiedenen Rechnungsnummern und nur Belegen in EUR; richtig: zugeordnete Menge gleich dieser Menge.
@@ -24,7 +25,7 @@ from auslesen_messen import _belege, zuordnen
 from belege import config
 from belege.erkennung import Regeln, normiert
 from belege.kontierung import KOPF, _betrag, lies_kontoblatt
-from belege.zuordnung import MAX_SAMMEL, ordne_sammel_zu, ordne_teil_zu, ordne_zu
+from belege.zuordnung import MAX_SAMMEL, _einzeln, ordne_sammel_zu, ordne_teil_zu, ordne_zu
 
 TAGE = 3
 SAMMEL_TAGE = 90
@@ -155,11 +156,13 @@ def messe(blatt: Path, finom: list[Path], archiv: Path, regeln: Regeln, details:
     eins, menge = _drei_schritte(zahlungen, [(n, a) for n, a, _ in belege])
     ist = {f: s for f, s, _, _ in eins}
     quelle = {n: a.quelle for n, a, _ in belege}
+    angaben = {n: a for n, a, _ in belege}
+    gleich = lambda x, y: x == y or len(_einzeln([(x, angaben[x]), (y, angaben[y])], set())) == 1  # #168: dieselbe Rechnung
     zaehler = Counter()
     for t in zahlungen:
         fid, s = t["finom_id"], ist.get(t["finom_id"])
         urteil = (None if s is None and fid not in soll else "offen" if s is None else "ungeprüft" if fid not in soll
-                  else "richtig" if soll[fid] == s else "falsch")
+                  else "richtig" if gleich(soll[fid], s) else "falsch")
         for q in ("gesamt", quelle.get(s or soll.get(fid))):
             zaehler[(q, "wahrheit")] += fid in soll
             if urteil:

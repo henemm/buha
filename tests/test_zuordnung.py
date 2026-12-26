@@ -1036,3 +1036,88 @@ def test_156_ac5_ohne_tabelle_zaehlt_null_und_legt_nichts_an(tmp_path):
         assert "datev_deckung" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     finally:
         db.close()
+
+
+# ---- #168: Regel „eindeutig“ bei abweichendem Namen (Spec docs/specs/fast/zuordnung-namensbruecke.md) ----------------
+# Erfunden: Konto „Bahn Vertrieb GmbH“, Rechnung „Ostwind Fernverkehr AG“ (kein gemeinsames Namenswort, kein Zahlungsdienst).
+# Zahltag 10.04.2026; das Belegdatum liegt 0 bis 3 Tage davor.
+
+def _z168(fid="T1", zweck="Lastschrift", **k):
+    return t(fid, gegen="Bahn Vertrieb GmbH", zweck=zweck, **k)
+
+
+def _b168(sha="B1", datum="2026-04-09", **k):
+    return b(sha, datum=datum, aussteller="Ostwind Fernverkehr AG", **k)
+
+
+def test_168_ac1_einziger_beleg_gleichen_betrags_wird_eindeutig_zugeordnet():
+    assert ordne_zu([_z168()], [_b168()], set()) == [("T1", "B1", 11900, "eindeutig")]
+    assert ordne_zu([_z168()], [_b168(datum="2026-04-10")], set()) == [("T1", "B1", 11900, "eindeutig")]  # am Zahltag
+    assert ordne_zu([_z168()], [_b168(datum="2026-04-07")], set()) == [("T1", "B1", 11900, "eindeutig")]  # 3 Tage davor
+
+
+def test_168_ac2_zweiter_beleg_gleichen_betrags_im_weiten_fenster_bleibt_offen():
+    for datum in ("2025-06-14", "2026-05-10", "2025-04-10", "2026-06-09"):  # 300 davor, 30 danach, Grenzen 365 und 60
+        zweiter = b("B2", datum=datum, aussteller="Andere Firma AG")
+        assert ordne_zu([_z168()], [_b168(), zweiter], set()) == [], datum
+
+
+def test_168_ac2_beleg_ausserhalb_des_weiten_fensters_stoert_nicht():
+    for datum in ("2025-04-09", "2026-06-10"):  # 366 Tage davor, 61 Tage danach
+        zweiter = b("B2", datum=datum, aussteller="Andere Firma AG")
+        assert ordne_zu([_z168()], [_b168(), zweiter], set()) == [("T1", "B1", 11900, "eindeutig")], datum
+
+
+def test_168_ac3_zweite_offene_zahlung_gleichen_betrags_im_weiten_fenster_beide_offen():
+    for datum in ("2026-08-10T09:00:00+00:00", "2026-03-01T09:00:00+00:00"):  # 123 Tage nach, 39 Tage vor dem Beleg
+        zweite = t("T2", datum=datum, gegen="Anderes Konto Nord", zweck="Lastschrift")
+        assert ordne_zu([_z168(), zweite], [_b168()], set()) == [], datum
+
+
+def test_168_ac4_fenster_waehrung_und_art_ohne_paar():
+    assert ordne_zu([_z168()], [_b168(datum="2026-04-05")], set()) == []  # 5 Tage davor
+    assert ordne_zu([_z168()], [_b168(datum="2026-04-11")], set()) == []  # 1 Tag danach
+    assert ordne_zu([_z168()], [_b168(waehrung="USD")], set()) == []  # Beleg in USD (im Kursband)
+    assert ordne_zu([_z168()], [_b168(waehrung="GBP")], set()) == []
+    assert ordne_zu([_z168(waehrung="USD")], [_b168()], set()) == []  # Zahlung nicht in EUR
+    assert ordne_zu([_z168()], [_b168(art="gutschrift")], set()) == []  # Gutschrift zu einer Ausgabe
+    assert ordne_zu([_z168()], [_b168(brutto="119.01")], set()) == []  # Betrag nicht exakt
+
+
+def test_168_ac4_eingang_mit_gutschrift_ist_erlaubt():
+    """Gegenprobe zur Art: ein Eingang passt wie in `_regel` auch zu einer Gutschrift."""
+    assert ordne_zu([_z168(betrag=11900)], [_b168(art="gutschrift")], set()) == [("T1", "B1", 11900, "eindeutig")]
+
+
+def test_168_ac5_zwei_dateien_derselben_rechnung_ein_paar_mit_kleinster_kennung():
+    zwei = [_b168(s, nummer="FV-2026-0042") for s in ("B1b", "B1a")]
+    assert ordne_zu([_z168()], zwei, set()) == [("T1", "B1a", 11900, "eindeutig")]
+    ohne = [_b168(s) for s in ("X1", "X2")]  # ohne Nummer zwei Belege: mehrdeutig
+    assert ordne_zu([_z168()], ohne, set()) == []
+
+
+def test_168_ac6_bisherige_regeln_bleiben_unveraendert():
+    assert ordne_zu([t("T1")], [b("B1", datum="2026-04-09")], set()) == [("T1", "B1", 11900, "name")]
+    mit_nummer = _z168(zweck="Rechnung FV20260042")
+    assert ordne_zu([mit_nummer], [_b168(nummer="FV-2026-0042")], set()) == [("T1", "B1", 11900, "nummer")]
+    dienst = t("T1", gegen="PayPal *FAHRKARTE", zweck="Kauf")
+    assert ordne_zu([dienst], [_b168()], set()) == [("T1", "B1", 11900, "zahlungsdienst")]
+    spaet = t("T1", datum="2026-05-02T09:00:00+00:00")
+    assert ordne_zu([spaet], [b("B1", datum="2026-06-10")], set()) == [("T1", "B1", 11900, "frueh")]
+    # Zahlung mit Namenstreffer (5 Tage) behält ihren Beleg; ein fremder Beleg gleichen Betrags am Vortag bleibt frei
+    belege = [b("B1", datum="2026-04-05"), _b168("B2")]
+    assert ordne_zu([t("T1")], belege, set()) == [("T1", "B1", 11900, "name")]
+    assert ordne_zu([t("T1")], belege[::-1], set()) == [("T1", "B1", 11900, "name")]
+
+
+def test_168_ac7_bruecke_lernt_aus_eindeutig(tmp_path):
+    """Früher „eindeutig“ gepaart: „Abo App“ ↔ „Beispiel Software GmbH“; im April trägt die Brücke den Namen, obwohl ein
+    zweiter Beleg gleichen Betrags eines anderen Ausstellers im weiten Fenster liegt."""
+    sp = zuordnung.Speicher(tmp_path / "z.sqlite")
+    sp.speichere({}, [("T0", "B0", 11900, "eindeutig"), ("T9", "B9", 100, "name")], "2026-03-12T05:17:00+00:00")
+    assert sorted(sp.bestaetigte()) == [("T0", "B0")]
+    maerz = t("T0", gegen="Abo App", zweck="", datum="2026-03-10T09:00:00+00:00")
+    april = t("T1", gegen="Abo App", zweck="", datum="2026-04-10T09:00:00+00:00")
+    belege = [b("B0", datum="2026-03-09"), b("B1", datum="2026-04-09"), b("B2", datum="2026-04-05", aussteller="Andere Firma AG")]
+    assert ordne_zu([maerz, april], belege, {"T0", "B0"}) == []  # ohne Brücke: zwei Belege im weiten Fenster
+    assert ordne_zu([maerz, april], belege, {"T0", "B0"}, bestaetigt=sp.bestaetigte()) == [("T1", "B1", 11900, "name")]
