@@ -325,7 +325,7 @@ function anhaengeZeigen() {
   regelListe();
   auswahlZeigen();
 }
-/** #155: Regeln „Kein Beleg nötig“ je Gegenpartei; keine Aufgabe, keine Pfeiltasten-Zeile, jede mit „Aufheben“. */
+/** #155: Regeln je Gegenpartei (ohne Beleg); keine Aufgabe, keine Pfeiltasten-Zeile, jede mit „Aufheben“. */
 const regelDatum = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
 function regelListe() {
   $('#regelGruppe').hidden = !regeln.length;
