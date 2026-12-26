@@ -1102,6 +1102,53 @@ def test_156_ac5_ohne_bestand_wie_bisher(tmp_path, capsys):
 
 
 
+# ---- #168: Regel „eindeutig“ auch für die DATEV-Deckung (AC-8, Spec docs/specs/fast/zuordnung-namensbruecke.md) -------
+# Erfunden: Konto „Bahn Vertrieb GmbH“, Bestandsdatei „Ostwind Fernverkehr AG“ einen Tag vor dem Zahltag (10.04.2026).
+
+
+def _mit_bestand_168(tmp_path, konkurrenz: bool = False) -> list[str]:
+    from conftest import text_pdf
+
+    cfg = _zuordnen_bestand(tmp_path)
+    with (tmp_path / "config.toml").open("a", encoding="utf-8") as f:
+        f.write('[erkennung]\nbestand = "bestand"\n')
+    ordner = tmp_path / "bestand" / "2026"
+    ordner.mkdir(parents=True)
+    (ordner / "fahrt.pdf").write_bytes(text_pdf(["Ostwind Fernverkehr AG", "Erfundene Straße 4, 12345 Musterstadt",
+                                                 "Rechnungsdatum: 09.04.2026", "1 Fahrkarte 64,00 €", "MwSt 19 %",
+                                                 "Gesamtbetrag 64,00 €"]))
+    if konkurrenz:  # Archiv-Beleg gleichen Betrags, 40 Tage vor dem Zahltag (im weiten Fenster)
+        eingang = tmp_path / "eingang-168"
+        eingang.mkdir()
+        (eingang / "andere.pdf").write_bytes(text_pdf(["Andere Firma AG", "Erfundene Straße 5, 12345 Musterstadt",
+                                                       "Rechnungsdatum: 01.03.2026", "1 Ware 64,00 €", "MwSt 19 %",
+                                                       "Gesamtbetrag 64,00 €"]))
+        assert main(cfg + ["ordner", str(eingang)]) == 0
+    bewegungen.Speicher(tmp_path / "bewegungen.sqlite").speichere([
+        _bewegung("T6", 64.0, "Outgoing", "Completed", "Bahn Vertrieb GmbH")], "2026-04-11T05:17:00+00:00")
+    return cfg
+
+
+def test_168_ac8_eindeutige_bestandsdatei_deckt_die_zahlung(tmp_path, capsys):
+    cfg = _mit_bestand_168(tmp_path)
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert _deckung(tmp_path) == [("T6", 6400, "eindeutig")]
+    assert ("T1", 11900, "name") in _paare(tmp_path) and all(p[0] != "T6" for p in _paare(tmp_path))
+
+
+def test_168_ac8_konkurrierender_archiv_beleg_laesst_die_zahlung_offen(tmp_path, capsys):
+    from belege import zuordnung
+
+    cfg = _mit_bestand_168(tmp_path, konkurrenz=True)
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert _deckung(tmp_path) == [] and all(p[0] != "T6" for p in _paare(tmp_path))
+    offen = [z["finom_id"] for z in zuordnung.lies_offene_zahlungen(tmp_path / "bewegungen.sqlite", "2026-01-01", "2026-12-31")]
+    assert "T6" in offen
+
+
+
 # ==== #163: belege relevanz und --messen (docs/specs/eingang/unklare-anhaenge-relevanz.md), AC-5, 7, 8, 12, 13 =====
 # Erfundene Merkliste und Gmail-Attrappe (conftest.Merkliste); `claude -p` ist immer eine Attrappe (conftest.FakeClaude).
 

@@ -26,6 +26,8 @@ from .kontierung import namenswoerter
 PROGRAMM = f"belege {__version__}"
 VOR_WEIT = 60  # #75: Rechnung erst nach der Zahlung ausgestellt; nur mit Namenstreffer und genau einem Kandidaten
 VOR, NACH = 7, 60  # Zahltag frühestens 7 Tage vor, spätestens 60 Tage nach dem Belegdatum
+EINDEUTIG_NACH = 3  # #168: Regel „eindeutig“: Zahltag 0 bis 3 Tage nach dem Belegdatum
+WEIT_VOR, WEIT_NACH = 60, 365  # #168: weites Fenster, in dem kein zweiter Beleg bzw. keine zweite Zahlung gleichen Betrags liegt
 NACH_FREMD = 10  # #145: Fremdwährung wird am Belegtag per Karte gezahlt; 60 Tage machten Monatsabos mehrdeutig
 KURS = {"USD": (Decimal("0.80"), Decimal("1.05"))}  # #145: Kursband in Euro je Einheit
 MIN_NUMMER = 4
@@ -121,9 +123,25 @@ def _nennt_nummer(t: dict, nummer: str) -> bool:
 
 def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str], bestaetigt=()) -> list[tuple]:
     """Neue Paare (finom_id, sha256, betrag in Cent, regel): nur wenn Zahlung und Beleg je genau einen Kandidaten haben.
-    #72: Banknamen lernt sie aus `bestaetigt` und den Nummern-Paaren dieses Laufs."""
+    #72: Banknamen lernt sie aus `bestaetigt` und den Nummern-Paaren dieses Laufs. #168: danach die Regel „eindeutig“."""
     erste = _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, bestaetigt))
-    return _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, [*bestaetigt, *(p[:2] for p in erste if p[3] == "nummer")]))
+    paare = _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, [*bestaetigt, *(p[:2] for p in erste if p[3] == "nummer")]))
+    return sorted(paare + _eindeutig(transaktionen, belege, vergeben | {x for p in paare for x in p[:2]}))
+
+
+def _eindeutig(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str]) -> list[tuple]:
+    """#168: Paar ohne Namen oder Nummer für noch offene Zahlungen und freie Belege: beide in EUR, Betrag exakt, Art passt,
+    Zahltag 0 bis EINDEUTIG_NACH Tage nach dem Belegdatum, und im weiten Fenster (Belegdatum WEIT_VOR Tage nach bis WEIT_NACH
+    Tage vor dem Zahltag) hat die Zahlung nur diesen Beleg gleichen Betrags und passender Art, der Beleg nur diese Zahlung."""
+    offen = [t for t in zahlungen(transaktionen) if t["finom_id"] not in vergeben and t.get("datum") and t["betrag"]]
+    frei = [(s, a) for s, a in _einzeln(belege, vergeben) if s not in vergeben and a.brutto and (a.datum or a.leistungsdatum)]
+    weit = [(t, s, a, tage) for t in offen for s, a in frei
+            if abs(a.brutto) * 100 == abs(t["betrag"]) and a.art in (("rechnung",) if t["betrag"] < 0 else ("rechnung", "gutschrift"))
+            and -WEIT_VOR <= (tage := (_tag(t["datum"]) - _tag(a.datum or a.leistungsdatum)).days) <= WEIT_NACH]
+    je_zahlung = Counter(k[0]["finom_id"] for k in weit)
+    je_beleg = Counter(k[1] for k in weit)
+    return [(t["finom_id"], s, abs(t["betrag"]), "eindeutig") for t, s, a, tage in weit
+            if a.waehrung == "EUR" and 0 <= tage <= EINDEUTIG_NACH and je_zahlung[t["finom_id"]] == 1 and je_beleg[s] == 1]
 
 
 def ordne_datev_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], bestand: list[tuple[str, Angaben]],
@@ -444,7 +462,7 @@ class Speicher:
         db = self._verbinde()
         try:
             return [(z[0], z[1]) for z in db.execute(
-                "SELECT finom_id, sha256 FROM zuordnung WHERE regel IN ('nummer', 'nachgereicht')")]
+                "SELECT finom_id, sha256 FROM zuordnung WHERE regel IN ('nummer', 'nachgereicht', 'eindeutig')")]
         finally:
             db.close()
 

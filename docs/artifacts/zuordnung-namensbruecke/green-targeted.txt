@@ -1,0 +1,15 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-168-namensabweichung
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 170 items
+
+tests/test_zuordnung.py ................................................ [ 28%]
+......................................................                   [ 60%]
+tests/test_cli.py ...................................................... [ 91%]
+......                                                                   [ 95%]
+tests/test_zuordnung_messen.py ........                                  [100%]
+
+============================= 170 passed in 1.60s ==============================
