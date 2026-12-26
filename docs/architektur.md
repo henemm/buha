@@ -312,7 +312,7 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
 - Oberfläche: Kasten „Beleg nachreichen“ in der Zahlungsansicht (`index.html`, `app.js`, `app.css`), Wortlaute unter
   `nachreichen.…` in `texte_de.py`. Nicht dabei: Hochladen ohne Zahlung, Lösen einer Zuordnung, Claude-Werkzeug dazu.
 
-### Beleg per Klick zuordnen (#167, ADR-0024)
+### Beleg per Klick zuordnen (#167, ADR-0025)
 
 Liegt der Beleg zu einer Zahlung ohne Beleg schon im System, ordnet man ihn in der Zahlungsansicht mit einem Klick zu,
 ohne Herunter- und Hochladen.

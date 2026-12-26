@@ -174,7 +174,7 @@ TEXTE = {
     "nachreichen.fehler.format": "Diese Datei passt nicht. Erlaubt sind PDF, Fotos und E-Rechnungen.",
     "nachreichen.fehler.gross": "Die Datei ist größer als 20 MB.",
     "nachreichen.fehler.vergeben": "Diese Datei gehört schon zu einer anderen Zahlung.",
-    # #167: Beleg mit einem Klick zuordnen (Entwurf A, ADR-0024)
+    # #167: Beleg mit einem Klick zuordnen (Entwurf A, ADR-0025)
     "zuordnen.titel": "Passt einer dieser Belege?",
     "zuordnen.untertitel": "Vorschläge nach Betrag, Datum und Absender.",
     "zuordnen.quelle.anhang": "Offener Anhang",

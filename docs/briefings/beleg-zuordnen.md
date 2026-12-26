@@ -30,7 +30,7 @@ Automatische Tests mit erfundenen Daten und lokalem Archiv decken Vorschläge, Z
 
 ## Kritische Anmerkungen
 
-- Das Issue selbst war nicht lesbar; geprüft wurde nur gegen Spec und ADR-0024, nicht gegen den Ticket-Wortlaut.
+- Das Issue selbst war nicht lesbar; geprüft wurde nur gegen Spec und ADR-0025, nicht gegen den Ticket-Wortlaut.
 - Suche (#170) und Zuordnen vom offenen Anhang aus (#171) sind bewusst ausgelagert; heute nur Vorschläge, keine freie Suche.
 
 ## Freigabe-Frage
