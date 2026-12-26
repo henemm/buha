@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
-from . import bewegungen, buchungen, zuordnung
+from . import bewegungen, buchungen, recherche, zuordnung
 from .eingang import gmail, kern, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
@@ -234,6 +234,18 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
         finally:
             kern.speichere_zustand(k.zustand_pfad, zustand)
     print(_relevanz_bericht(urteile, fehlt))
+    return 0
+
+
+def cmd_recherche(args, k: config.Konfiguration) -> int:
+    """#173: Belegrecherche durch Claude für offene Ausgaben; Funde nur in der Tabelle recherche, Bericht nur Zahlen."""
+    if not k.recherche_aktiv:
+        print("Recherche abgeschaltet ([recherche] aktiv = false). Nichts geändert.")
+        return 0
+    service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
+    b = recherche.lauf(k, service, heute=date.today())
+    print(f"Recherche: {b.funde} Funde, {b.nicht_gefunden} nicht gefunden, {b.fehler} Fehler (nächster Lauf fragt erneut), "
+          f"{b.unveraendert} unverändert")
     return 0
 
 
@@ -611,6 +623,11 @@ def baue_parser() -> argparse.ArgumentParser:
     s.add_argument("--messen", action="store_true", help="nur messen und Zählungen ausgeben, nichts ändern")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
     s.set_defaults(func=cmd_relevanz, schreibend=True)
+
+    s = sub.add_parser("recherche", help="offene Ausgaben ohne Beleg von Claude (claude -p) unter gesammelten Kandidaten "
+                                          "recherchieren lassen; Funde nur als Vorschlag gespeichert")
+    s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
+    s.set_defaults(func=cmd_recherche, schreibend=True)
 
     s = sub.add_parser("finom", help="Kontobewegungen von Finom holen (nur lesend)")
     s.set_defaults(func=cmd_finom, schreibend=True)

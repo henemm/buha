@@ -1,4 +1,7 @@
 import base64
+import email
+import email.policy
+import re
 from datetime import date
 from email.message import EmailMessage
 
@@ -41,7 +44,7 @@ class FakeGmail:
 
     def list(self, userId, q, pageToken=None):
         self.suchen.append(q)
-        ids = sorted(self.nachrichten)
+        ids = self._treffer(q)
         # #154: wie Gmail nur die Mails mit bzw. ohne Anhang, wenn die Suche danach fragt
         if "-has:attachment" in q:
             ids = [i for i in ids if not _hat_anhang(self.nachrichten[i].get("payload", {}))]
@@ -68,6 +71,38 @@ class FakeGmail:
                 antwort["raw"] = b64(self.rohmails[id])
             return Ausfuehrbar(antwort)
         return Ausfuehrbar(self.nachrichten[id])
+
+
+    def _treffer(self, q) -> list:
+        return sorted(self.nachrichten)
+
+
+class SuchGmail(FakeGmail):
+    """#173: wie Gmail nur die Mails, auf die die Suche passt. Gesucht wird in Absender, Betreff, Anhängen (als Text) und
+    der Rohform; Begriffe in Anführungszeichen müssen alle vorkommen (ohne Groß- und Kleinschreibung), `OR` trennt
+    Alternativen. Zeitangaben (after:, before:) prüft die Attrappe nicht. Eine Suche ohne Begriff in Anführungszeichen
+    trifft nichts."""
+
+    def _treffer(self, q) -> list:
+        alternativen = [re.findall(r'"([^"]+)"', teil) for teil in re.split(r"\s+OR\s+|[{}]", q)]
+        alternativen = [a for a in alternativen if a]
+        return [i for i in sorted(self.nachrichten)
+                if any(all(b.lower() in self._text(i) for b in a) for a in alternativen)]
+
+    def _text(self, mid) -> str:
+        n = self.nachrichten[mid]
+        teile = [h.get("value") or "" for h in n.get("payload", {}).get("headers", [])]
+
+        def daten(teil):
+            if teil.get("body", {}).get("data"):
+                teile.append(gmail._b64(teil["body"]["data"]).decode("latin-1"))
+            for t in teil.get("parts", []) or []:
+                daten(t)
+        daten(n.get("payload", {}))
+        if mid in self.rohmails:
+            mail = email.message_from_bytes(self.rohmails[mid], policy=email.policy.default)
+            teile.append((mail.get_body(("plain", "html")) or mail).get_content())
+        return "\n".join(teile).lower()
 
 
 def _hat_anhang(teil: dict) -> bool:
@@ -461,3 +496,52 @@ def test_relevanz_config_vorgaben_und_schalter(tmp_path):
     pfad.write_text('[relevanz]\naktiv = false\nmodell = "haiku"\nzeitgrenze = 30\nmax_je_lauf = 5\n', encoding="utf-8")
     k = config.lade(pfad)
     assert (k.relevanz_aktiv, k.relevanz_modell, k.relevanz_zeitgrenze, k.relevanz_max_je_lauf) == (False, "haiku", 30, 5)
+
+
+# ==== #173: Suche je Zahlung für die Belegrecherche (docs/specs/eingang/beleg-recherche.md, AC-15) ===================
+# `gmail.suche_funde(service, suchen, hoechstens=20) -> list[Fund]`: je Treffer der Suchen die Anhänge und die Mail
+# selbst (teil_id "mail", wenn es ihre Rohform gibt), jede Mail nur einmal; nimmt nichts ins Archiv auf.
+
+
+def _mail_173(von: str, betreff: str, zeilen: list[str], dateiname: str = "beleg.pdf") -> dict:
+    from conftest import text_pdf
+
+    m = nachricht(betreff, [{"partId": "1", "mimeType": "application/pdf", "filename": dateiname,
+                             "body": {"data": b64(text_pdf(zeilen))}}])
+    m["payload"]["headers"][0]["value"] = von
+    return m
+
+
+def test_173_ac15_suche_je_zahlung_findet_name_und_betrag_nicht_die_dritte(tmp_path):
+    from belege import recherche
+    from conftest import zahlung
+
+    service = SuchGmail({
+        "m-name": _mail_173("Musterhandel GmbH <rechnung@musterhandel.example>", "Ihre Bestellung",
+                            ["Musterhandel GmbH", "Danke für Ihre Bestellung"]),
+        "m-betrag": _mail_173("Versand Beispiel <info@versand.example>", "Beleg Dezember",
+                              ["Versand Beispiel", "Gesamtbetrag 119,00 EUR"]),
+        "m-fremd": _mail_173("Newsletter Beispiel <news@news.example>", "Neuigkeiten", ["Neues aus dem Shop"]),
+    }, {})
+    z = zahlung("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "RE-2026-0042")
+    suchen = recherche.abfragen({**z, "datum": "2026-12-15"}, {})
+    funde = gmail.suche_funde(service, suchen)
+    assert {f.mail_id for f in funde} == {"m-name", "m-betrag"}
+    assert all(f.teil_id == "1" for f in funde)  # ohne Rohform nur die Anhänge, jede Mail einmal
+    assert len(funde) == 2
+    assert service.suchen and all("after:" in q and "before:" in q for q in service.suchen)
+    assert not (tmp_path / "archiv").exists()  # nichts aufgenommen
+
+
+def test_173_ac15_mail_ohne_anhang_als_fund_mit_teil_mail():
+    nachrichten = {"m1": mail_ohne_anhang("Ihre Rechnung", "Musterhandel GmbH\nRechnung RE-2026-0042")}
+    service = SuchGmail(nachrichten, {}, rohmails={"m1": eml("Ihre Rechnung", "Musterhandel GmbH\nRechnung RE-2026-0042")})
+    (f,) = gmail.suche_funde(service, ['"RE-2026-0042"', '"Musterhandel GmbH"'])  # zwei Suchen, ein Fund
+    assert (f.mail_id, f.teil_id) == ("m1", gmail.MAIL_TEIL) and "RE-2026-0042" in f.text
+
+
+def test_173_ac15_hoechstens_begrenzt_die_mails():
+    nachrichten = {f"m{i}": _mail_173("Musterhandel GmbH <r@musterhandel.example>", f"Beleg {i}", [f"Beleg {i}"])
+                   for i in range(5)}
+    funde = gmail.suche_funde(SuchGmail(nachrichten, {}), ['"Musterhandel GmbH"'], hoechstens=3)
+    assert len({f.mail_id for f in funde}) == 3
