@@ -242,7 +242,12 @@ def cmd_recherche(args, k: config.Konfiguration) -> int:
     #175: `--messen` misst an bestätigten Paaren, unabhängig vom Schalter, und ändert nichts."""
     if args.messen:
         service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
-        print("\n".join(recherche.bericht(recherche.messen(k, service, anzahl=args.anzahl))))
+        text = "\n".join(recherche.bericht(recherche.messen(k, service, anzahl=args.anzahl)))
+        print(text)
+        if args.ablage:
+            ziel = Path(args.ablage).expanduser()
+            ziel.mkdir(parents=True, exist_ok=True)
+            (ziel / f"recherche-messung-{date.today().isoformat()}.txt").write_text(text + "\n", encoding="utf-8")
         return 0
     if not k.recherche_aktiv:
         print("Recherche abgeschaltet ([recherche] aktiv = false). Nichts geändert.")
@@ -634,6 +639,7 @@ def baue_parser() -> argparse.ArgumentParser:
     s.add_argument("--messen", action="store_true", help="an bestätigten Paaren messen und Schwellen vorschlagen; "
                                                          "nur Zahlen, nichts ändern")
     s.add_argument("--anzahl", type=int, default=40, help="höchstens so viele Paare messen (Vorgabe 40)")
+    s.add_argument("--ablage", help="mit --messen: Ausgabe zusätzlich in <Ordner>/recherche-messung-<Datum>.txt ablegen")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
     s.set_defaults(func=cmd_recherche, schreibend=True)
 
