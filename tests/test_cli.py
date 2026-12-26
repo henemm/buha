@@ -1032,3 +1032,70 @@ def test_153_ac6_beleg_ins_archiv_unklarer_anhang_offen(tmp_path, monkeypatch, c
     merkliste = _zustand_153(tmp_path)["anhaenge"]
     assert {h: (a["stand"], a["dateiname"]) for h, a in merkliste.items()} == {_sha_153(unklar): ("offen", "unklar.pdf")}
     assert "1 Anhänge offen" in capsys.readouterr().out
+
+
+# ---- #156: belege zuordnen mit DATEV-Bestand (AC-1, AC-2, AC-5, AC-6) ------------------------------------------------
+
+
+def _mit_datev_bestand(tmp_path) -> list[str]:
+    from conftest import text_pdf
+
+    cfg = _zuordnen_bestand(tmp_path)
+    with (tmp_path / "config.toml").open("a", encoding="utf-8") as f:
+        f.write('[erkennung]\nbestand = "bestand"\n')
+    ordner = tmp_path / "bestand" / "2026"
+    ordner.mkdir(parents=True)
+    (ordner / "hosting.pdf").write_bytes(text_pdf(["Beispiel Hosting GmbH", "Erfundene Straße 3, 12345 Musterstadt",
+                                                   "Rechnungsdatum: 06.04.2026", "1 Server 23,80 €", "MwSt 19 %",
+                                                   "Gesamtbetrag 23,80 €"]))
+    (ordner / "software-kopie.pdf").write_bytes(text_pdf(["Beispiel Software GmbH", "Erfundene Straße 1, 12345 Musterstadt",
+                                                          "Rechnungsdatum: 03.04.2026", "1 Lizenz (Kopie) 119,00 €",
+                                                          "MwSt 19 %", "Gesamtbetrag 119,00 €"]))
+    bewegungen.Speicher(tmp_path / "bewegungen.sqlite").speichere([
+        _bewegung("T4", 23.8, "Outgoing", "Completed", "Beispiel Hosting GmbH"),
+        _bewegung("T5", 77.0, "Outgoing", "Completed", "Niemand Bekanntes")], "2026-04-11T05:17:00+00:00")
+    return cfg
+
+
+def _deckung(tmp_path) -> list:
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    try:
+        return db.execute("SELECT finom_id, betrag, regel FROM datev_deckung ORDER BY finom_id").fetchall()
+    finally:
+        db.close()
+
+
+def _bestand_stand(tmp_path) -> dict:
+    return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in (tmp_path / "bestand").rglob("*") if p.is_file()}
+
+
+def test_156_ac1_ac2_ac6_zuordnen_mit_bestand_zweimal(tmp_path, capsys):
+    from belege import zuordnung
+
+    cfg = _mit_datev_bestand(tmp_path)
+    capsys.readouterr()
+    vorher, bestand_vorher = _stand(tmp_path), _bestand_stand(tmp_path)
+    assert main(cfg + ["zuordnen"]) == 0
+    aus = capsys.readouterr().out
+    assert "1 bei DATEV gedeckt (1 neu)" in aus and "2 offen" in aus  # T3 (Eingang) und T5
+    assert _paare(tmp_path) == [("T1", 11900, "name")]  # Archiv-Zuordnung unverändert, Kopie im Bestand bleibt außen vor
+    assert _deckung(tmp_path) == [("T4", 2380, "name")]
+    offen = [z["finom_id"] for z in zuordnung.lies_offene_zahlungen(tmp_path / "bewegungen.sqlite", "2026-01-01", "2026-12-31")]
+    assert offen == ["T3", "T5"]
+    assert main(cfg + ["zuordnen"]) == 0
+    aus = capsys.readouterr().out
+    assert "1 bei DATEV gedeckt (0 neu)" in aus and "0 neu zugeordnet" in aus
+    assert _deckung(tmp_path) == [("T4", 2380, "name")] and _paare(tmp_path) == [("T1", 11900, "name")]
+    assert _stand(tmp_path) == vorher and _bestand_stand(tmp_path) == bestand_vorher
+
+
+def test_156_ac5_ohne_bestand_wie_bisher(tmp_path, capsys):
+    cfg = _zuordnen_bestand(tmp_path)
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert AUSGABE.fullmatch(capsys.readouterr().out)
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    try:
+        assert "datev_deckung" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        db.close()

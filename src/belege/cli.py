@@ -124,12 +124,26 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     sammel = zuordnung.ordne_sammel_zu(transaktionen, belege, vergeben)  # #140
     vergeben |= {x for p in sammel for x in p[:2]}
     paare += sammel + zuordnung.ordne_teil_zu(transaktionen, belege, vergeben, speicher.teilbetraege())
-    speicher.speichere(neu, paare, kern.jetzt_utc())
+    try:  # #156: Belege im DATEV-Bestand decken die danach noch offenen Zahlungen; nichts davon kommt ins Archiv
+        bestand = zuordnung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
+    except OSError as ex:  # nur die Art, nie Pfade
+        print(f"Bestandsordner nicht lesbar ({type(ex).__name__}, [erkennung] bestand); nichts gespeichert", file=sys.stderr)
+        return 1
+    jetzt = kern.jetzt_utc()
+    speicher.speichere(neu, paare, jetzt)
     geprueft = zuordnung.zahlungen(transaktionen)
     zugeordnet = {f for f, _ in alte} | {p[0] for p in paare}
-    offen = sum(t["finom_id"] not in zugeordnet for t in geprueft)
+    gedeckt, datev = [], set()
+    if bestand is not None:
+        frei = vergeben | {x for p in paare for x in p[:2]} | speicher.datev_vergeben()
+        gedeckt = zuordnung.ordne_datev_zu(transaktionen, belege, bestand, frei, speicher.bestaetigte())
+        speicher.decke(gedeckt, jetzt)
+        datev = {t["finom_id"] for t in geprueft} & {f for f, _ in speicher.gedeckte()} - zugeordnet
+    offen = sum(t["finom_id"] not in zugeordnet | datev for t in geprueft)
     print(f"{len(geprueft)} Zahlungen geprüft, {len(paare)} neu zugeordnet, {len(alte) + len(paare)} insgesamt zugeordnet, "
           f"{offen} offen")
+    if bestand is not None:
+        print(f"{len(datev)} bei DATEV gedeckt ({len(gedeckt)} neu)")
     return 0
 
 
