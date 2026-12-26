@@ -149,24 +149,43 @@ def vorschlaege(t: dict, kandidaten: list[dict], gelernt: dict[str, set[str]]) -
     """#167: höchstens drei Vorschläge zur Zahlung `t` nach festen Regeln: Betrag gleich (EUR, Cent), Rechnungsnummer im
     Zweck, Name (Aussteller, sonst Absender) bei Gegenpartei oder Zweck bzw. gelernt (#72), dieser nur im Zeitfenster.
     Reihenfolge: Punkte (nummer 4, betrag 2, name 1), dann Abstand in Tagen, dann Prüfsumme."""
-    woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
-    bekannt = gelernt.get(normiert(t.get("gegenpartei") or ""), ())
     treffer = []
     for k in kandidaten:
-        tage = _abstand(t, k)
-        name = k.get("aussteller") or k.get("absender")
-        gruende = [g for g, ja in (
-            ("nummer", _nennt_nummer(t, normiert(k.get("nummer") or ""))),
-            ("betrag", k.get("betrag") is not None and k["betrag"] == abs(t["betrag"])),
-            ("name", bool(name) and tage is not None and -VOR_WEIT <= tage <= NACH
-             and (_nennt_name(woerter, name) or name.lower() in bekannt))) if ja]
-        if gruende:
-            punkte = sum({"nummer": 4, "betrag": 2, "name": 1}[g] for g in gruende)
-            treffer.append(((-punkte, abs(tage) if tage is not None else 10 ** 6, k["sha256"]), {
-                "sha256": k["sha256"], "quelle": k["quelle"], "titel": name, "betreff": k.get("betreff"),
-                "dateiname": k.get("dateiname"), "datum": k.get("datum"), "betrag": k.get("betrag"), "gruende": gruende,
-                "tage": tage}))
+        if (b := _bewerte(t, k, gelernt))[0]:
+            gruende, tage, rang = b
+            treffer.append(((*rang, k["sha256"]), {
+                "sha256": k["sha256"], "quelle": k["quelle"], "titel": k.get("aussteller") or k.get("absender"),
+                "betreff": k.get("betreff"), "dateiname": k.get("dateiname"), "datum": k.get("datum"),
+                "betrag": k.get("betrag"), "gruende": gruende, "tage": tage}))
     return [v for _, v in sorted(treffer, key=lambda x: x[0])[:3]]
+
+
+def zahlungsvorschlaege(kandidat: dict, zahlungen: list[dict], gelernt: dict[str, set[str]]) -> list[dict]:
+    """#171: Umkehrung von `vorschlaege` mit derselben Bewertung: höchstens drei Zahlungen zum Beleg `kandidat`.
+    Reihenfolge: Punkte, dann Abstand in Tagen, dann finom_id; `tage` = Zahltag − Belegdatum."""
+    treffer = []
+    for z in zahlungen:
+        if (b := _bewerte(z, kandidat, gelernt))[0]:
+            gruende, tage, rang = b
+            treffer.append(((*rang, z["finom_id"]), {
+                "finom_id": z["finom_id"], "gegenpartei": z.get("gegenpartei"), "zweck": z.get("zweck"),
+                "betrag": z["betrag"], "datum": z.get("datum"), "gruende": gruende, "tage": tage}))
+    return [v for _, v in sorted(treffer, key=lambda x: x[0])[:3]]
+
+
+def _bewerte(t: dict, k: dict, gelernt: dict[str, set[str]]) -> tuple[list[str], int | None, tuple[int, int]]:
+    """#167/#171: Gründe (nummer, betrag, name), Abstand in Tagen und Rang (−Punkte, |Abstand|) für Zahlung `t` und
+    Beleg `k`. Name nur im Zeitfenster, auch gelernt (#72)."""
+    tage = _abstand(t, k)
+    name = k.get("aussteller") or k.get("absender")
+    gruende = [g for g, ja in (
+        ("nummer", _nennt_nummer(t, normiert(k.get("nummer") or ""))),
+        ("betrag", k.get("betrag") is not None and k["betrag"] == abs(t["betrag"])),
+        ("name", bool(name) and tage is not None and -VOR_WEIT <= tage <= NACH and (
+            _nennt_name(namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4), name)
+            or name.lower() in gelernt.get(normiert(t.get("gegenpartei") or ""), ())))) if ja]
+    punkte = sum({"nummer": 4, "betrag": 2, "name": 1}[g] for g in gruende)
+    return gruende, tage, (-punkte, abs(tage) if tage is not None else 10 ** 6)
 
 
 def _abstand(t: dict, k: dict) -> int | None:

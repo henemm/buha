@@ -424,7 +424,7 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     offen, auswahl, gebucht = await asyncio.to_thread(_offene_buchungen, k)
     datev = await asyncio.to_thread(_datev_gedeckt, anfrage)
     zahlungen = await asyncio.to_thread(_offene_zahlungen, anfrage)
-    await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand)
+    await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand, stapel)
     return _json({"stapel": stapel, "weggelassen": weggelassen, "zahlungen": zahlungen, "buchungen": offen,
                   "auswahl": auswahl, "gebucht": gebucht, "regeln": await asyncio.to_thread(_regeln, k),
                   **({"datev": datev} if datev else {})})
@@ -454,11 +454,15 @@ def _kandidaten(k, zustand: dict) -> tuple[list[dict], dict]:
     return liste, gelernt
 
 
-def _vorschlaege(k, zahlungen: list[dict], zustand: dict) -> None:
-    """#167: jede Zahlung trägt `vorschlaege` (höchstens drei, siehe `zuordnung.vorschlaege`)."""
+def _vorschlaege(k, zahlungen: list[dict], zustand: dict, stapel: list[dict]) -> None:
+    """#167: jede Zahlung trägt `vorschlaege` (höchstens drei, siehe `zuordnung.vorschlaege`); #171: jeder Eintrag im
+    Stapel trägt `zahlungen` (die Umkehrung, `zuordnung.zahlungsvorschlaege`)."""
     kandidaten, gelernt = _kandidaten(k, zustand) if zahlungen else ([], {})
     for z in zahlungen:
         z["vorschlaege"] = zuordnung.vorschlaege(z, kandidaten, gelernt)
+    offen = {c["sha256"]: c for c in kandidaten if c["quelle"] != "beleg"}
+    for s in stapel:
+        s["zahlungen"] = zuordnung.zahlungsvorschlaege(offen[s["sha256"]], zahlungen, gelernt) if s["sha256"] in offen else []
 
 
 def _uebergabe_daten(anfrage: web.Request) -> dict:

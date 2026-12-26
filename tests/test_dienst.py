@@ -155,7 +155,11 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
         "zuordnen.erledigt": "Beleg zugeordnet: {name}",
         "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
-        "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr."}
+        "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr.",
+        "anhang.ohne_zahlung": "Ohne Zahlung archivieren", "zuordnen.zahlung.titel": "Gehört zu einer Zahlung?",
+        "zuordnen.zahlung.untertitel": "Zahlungen ohne Beleg, die zu diesem Anhang passen.",
+        "zuordnen.zahlung.marke": "Zahlung",
+        "zuordnen.zahlung.hinweis": "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -663,10 +667,11 @@ async def test_13_ac1_stapel_nur_offene_neueste_zuerst_mit_festgelegten_feldern(
     assert antwort.status == 200 and antwort.headers["Cache-Control"] == "no-store"
     stapel = (await antwort.json())["stapel"]
     assert [s["dateiname"] for s in stapel] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf"]
-    assert all(set(s) == STAPEL_FELDER for s in stapel)  # keine mail_id, teil_id, Pfade
+    assert all(set(s) == STAPEL_FELDER | {"zahlungen"} for s in stapel)  # keine mail_id, teil_id, Pfade
     assert stapel[0] == {"sha256": c.m.sha("scan-auftrag-118.pdf"), "grund": "Scan ohne lesbaren Text",
                          "dateiname": "scan-auftrag-118.pdf", "datum": "2026-12-18",
-                         "von": "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>", "betreff": "Ihr Auftrag 2026-118"}
+                         "von": "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>", "betreff": "Ihr Auftrag 2026-118",
+                         "zahlungen": []}
     assert c.m.verbindungen == 0  # das Postfach wird erst beim Ansehen oder Archivieren gebraucht
 
 
