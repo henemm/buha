@@ -30,4 +30,5 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0022](0022-rechnung-im-mailtext.md) | Rechnung im Mailtext wird nach Regeln als Mail archiviert | 2026-12-26 |
 | [0023](0023-relevanz-unklarer-anhaenge-durch-claude.md) | Unklare Anhänge prüft Claude auf Relevanz, nur „sicher irrelevant“ wird weggelassen | 2026-12-26 |
 | [0024](0024-gestaltungslinie-wie-andere-pwas.md) | Gestaltungslinie wie die anderen PWAs (Farben, Glas-Leiste unten) | 2026-12-26 |
+| [0025](0025-beleg-zuordnen-per-klick.md) | Beleg per Klick einer Zahlung zuordnen, Vorschläge nach festen Regeln | 2026-12-26 |
 | [0026](0026-gezielte-nachsuche-je-zahlung.md) | Gezielte Postfachsuche je offener Zahlung, Belegquelle aus den Paaren abgeleitet | 2026-12-26 |

@@ -408,6 +408,7 @@ function zahlungZeigen(p) {
   $('#zahlungText').value = '';
   grundPruefen();
   if (p?.finom_id !== dateiFuer) dateiSetzen(null, p?.finom_id); // Wechsel der Zahlung leert die Wahl (#85)
+  vorschlaegeZeigen(p);
   if (!p) return;
   const name = zahlungName(p), voll = tag(p.datum) + p.datum.slice(0, 4);
   $('#zahlungTitel').textContent = geld(p.betrag);
@@ -513,6 +514,60 @@ async function keinBeleg() {
   anhaengeZeigen();
   leisteZahlung(p);
 }
+// ---- Zuordnen (#167, Entwurf A): bis zu drei Vorschläge über dem Nachreichen --------------------------------------
+let zuordnenLaeuft = false;
+const tageText = n => T[n === 0 ? 'zuordnen.tage.gleich' : 'zuordnen.tage.' + (n > 0 ? 'spaeter' : 'frueher')
+  + (Math.abs(n) === 1 ? '.eins' : '.viele')].replace('{n}', Math.abs(n));
+/** Der Kasten steht nur, wenn die Zahlung Vorschläge hat; je Zeile Titel, Herkunft, Marken, Betrag, Datum, Ansehen, Zuordnen. */
+function vorschlaegeZeigen(p, meldung) {
+  document.querySelector('#zahlung .vorschlaege')?.remove();
+  if (!p?.vorschlaege?.length) return;
+  const kasten = el('div', 'kasten vorschlaege'), zeilen = el('div', 'vorschlagzeilen');
+  kasten.append(el('h3', null, T['zuordnen.titel']), el('p', 'dsub', T['zuordnen.untertitel']), zeilen);
+  for (const v of p.vorschlaege) {
+    const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
+    txt.append(el('b', null, v.titel || v.dateiname), el('span', 'herkunft', T['zuordnen.quelle.' + v.quelle]),
+      el('span', null, [v.betreff, v.dateiname].filter(Boolean).join(' · ')), marken);
+    for (const g of v.gruende) marken.append(el('i', 'marke', T['zuordnen.grund.' + g]));
+    if (v.tage != null) marken.append(el('i', 'marke leise', tageText(v.tage)));
+    const ansehen = el('a', 'verweis', T['zuordnen.ansehen']), knopf = el('button', 'btn', T['zuordnen.knopf']);
+    ansehen.href = (v.quelle === 'beleg' ? '/api/belege/' : '/api/aufgaben/') + v.sha256 + '/datei';
+    [ansehen.target, ansehen.rel, knopf.type, knopf.disabled] = ['_blank', 'noopener', 'button', zuordnenLaeuft];
+    knopf.addEventListener('click', () => zuordnen(p, v));
+    rechts.append(el('span', 'betrag', v.betrag != null ? fGeld.format(v.betrag / 100) + ' €' : ''),
+      el('time', null, v.datum ? tag(v.datum) + v.datum.slice(0, 4) : ''), ansehen, knopf);
+    z.append(txt, rechts);
+    zeilen.append(z);
+  }
+  const m = el('div', 'meldung', meldung ? T[meldung] : null);
+  [m.role, m.hidden] = ['alert', !meldung];
+  kasten.append(m, el('p', 'hinweis', T['zuordnen.hinweis']));
+  $('#zahlung .nachreichen').before(kasten);
+}
+const ZUORDNEN_FEHLER = { vergeben: 'zuordnen.fehler.vergeben', weg: 'zuordnen.fehler.weg', archiv: 'belege.fehler.archiv',
+  postfach: 'anhang.fehler.postfach' };
+/** Zuordnen: bei Erfolg verschwinden Zahlung und offener Anhang, die nächste Zahlung ist gewählt; sonst steht der Satz im Kasten. */
+async function zuordnen(p, v) {
+  if (zuordnenLaeuft) return;
+  zuordnenLaeuft = true;
+  for (const k of document.querySelectorAll('#zahlung .vorschlag button')) k.disabled = true;
+  const nr = ladung;
+  const [status, fehler] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256 });
+  zuordnenLaeuft = false;
+  if (status === 401) return anmeldungZeigen();
+  const i = zahlungen.findIndex(x => x.finom_id === p.finom_id);
+  if (status === 200) {
+    stapel = stapel.filter(a => a.sha256 !== v.sha256);
+    for (const z of zahlungen) z.vorschlaege = (z.vorschlaege ?? []).filter(x => x.sha256 !== v.sha256);
+    if (i >= 0) zahlungen.splice(i, 1);
+  }
+  if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
+  if (status === 404) return aufgabenLaden();
+  if (status !== 200) return vorschlaegeZeigen(p, ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler));
+  offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
+  anhaengeZeigen();
+  leisteNachgereicht(v.dateiname, 'zuordnen.erledigt');
+}
 // ---- Nachreichen (#85, Entwurf A): Datei wählen, prüfen, ablegen ------ -------------------------------------------
 const NACHREICHEN_MAX = 20 * 1024 * 1024;
 let datei = null, dateiFuer = null, ablegenLaeuft = false;
@@ -533,10 +588,10 @@ function dateiSetzen(d, fuer = dateiFuer) {
   $('#dateiName').textContent = d.name;
   $('#dateiArt').textContent = ((d.name.match(/\.([^.]+)$/)?.[1] ?? '').toUpperCase() || '?') + ' · ' + groesse(d.size);
 }
-function leisteNachgereicht(name) {
+function leisteNachgereicht(name, schluessel = 'nachreichen.erledigt') {
   clearTimeout(leisteUhr);
   zuletzt = null;
-  $('#leisteText').textContent = T['nachreichen.erledigt'].replace('{name}', () => name);
+  $('#leisteText').textContent = T[schluessel].replace('{name}', () => name);
   $('#leisteMeldung').hidden = $('#rueckgaengig').hidden = true;
   $('#leiste').hidden = false;
   leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);

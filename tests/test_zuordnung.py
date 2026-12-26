@@ -1121,3 +1121,116 @@ def test_168_ac7_bruecke_lernt_aus_eindeutig(tmp_path):
     belege = [b("B0", datum="2026-03-09"), b("B1", datum="2026-04-09"), b("B2", datum="2026-04-05", aussteller="Andere Firma AG")]
     assert ordne_zu([maerz, april], belege, {"T0", "B0"}) == []  # ohne Brücke: zwei Belege im weiten Fenster
     assert ordne_zu([maerz, april], belege, {"T0", "B0"}, bestaetigt=sp.bestaetigte()) == [("T1", "B1", 11900, "name")]
+
+# ==== #167: Beleg mit einem Klick zuordnen (Vorschlagsregel AC-2, regel/bestaetigte AC-7) ===========================
+# Kandidat (Schnittstelle der Vorschlagsregel): {sha256, quelle ("anhang" | "mail" | "beleg"), betreff, dateiname,
+# datum (Belegdatum, sonst Eingangsdatum, JJJJ-MM-TT), betrag (Cent, Brutto, positiv; None: unbekannt), nummer
+# (Rechnungsnummer unnormiert oder None), aussteller (oder None), absender (Name des Absenders oder None)}.
+# Ergebnis je Vorschlag: {sha256, quelle, titel, betreff, dateiname, datum, betrag, gruende, tage}.
+
+def k167(sha, datum="2026-12-01", betrag=None, nummer=None, aussteller=None, absender=None, quelle="anhang"):
+    return {"sha256": sha, "quelle": quelle, "betreff": "Betreff " + sha, "dateiname": sha + ".pdf", "datum": datum,
+            "betrag": betrag, "nummer": nummer, "aussteller": aussteller, "absender": absender}
+
+
+Z167 = t("Z1", betrag=-11900, datum="2026-12-10T09:00:00+00:00", gegen="Beispiel Werkstatt GmbH",
+         zweck="Rechnung RE-2026-118")
+
+
+def test_167_ac2_reihenfolge_nummer_vor_betrag_vor_name_hoechstens_drei():
+    # GIVEN vier passende Kandidaten (Name x2, Betrag, Nummer) und zwei unpassende
+    kandidaten = [
+        k167("N2", datum="2026-12-08", aussteller="Beispiel Werkstatt GmbH"),            # Name, 2 Tage
+        k167("N1", datum="2026-12-09", aussteller="Beispiel Werkstatt GmbH"),            # Name, 1 Tag
+        k167("B", datum="2026-11-20", betrag=11900),                                      # Betrag
+        k167("NR", datum="2026-11-01", betrag=500, nummer="RE-2026-118"),                 # Nummer, anderer Betrag
+        k167("X", datum="2026-12-09", betrag=500, aussteller="Fremde Firma AG"),          # unpassend
+        k167("Y", datum="2026-03-01", aussteller="Beispiel Werkstatt GmbH"),              # Name, aber über NACH Tage her
+    ]
+    # WHEN
+    v = zuordnung.vorschlaege(Z167, kandidaten, {})
+    # THEN höchstens drei, Nummer vor Betrag vor Name (bei Name: kleinerer Abstand zuerst); unpassende fehlen
+    assert [x["sha256"] for x in v] == ["NR", "B", "N1"]
+    assert [x["gruende"] for x in v] == [["nummer"], ["betrag"], ["name"]]
+    assert [x["tage"] for x in v] == [39, 20, 1]
+
+
+def test_167_ac2_felder_titel_aus_aussteller_sonst_absender():
+    kandidaten = [k167("A", betrag=11900, aussteller="Beispiel Werkstatt GmbH", quelle="beleg"),
+                  k167("M", betrag=11900, absender="Erfundener Absender", quelle="mail")]
+    v = {x["sha256"]: x for x in zuordnung.vorschlaege(Z167, kandidaten, {})}
+    assert v["A"] == {"sha256": "A", "quelle": "beleg", "titel": "Beispiel Werkstatt GmbH", "betreff": "Betreff A",
+                      "dateiname": "A.pdf", "datum": "2026-12-01", "betrag": 11900, "gruende": v["A"]["gruende"],
+                      "tage": 9}
+    assert sorted(v["A"]["gruende"]) == ["betrag", "name"]
+    assert v["M"]["titel"] == "Erfundener Absender" and v["M"]["quelle"] == "mail" and v["M"]["gruende"] == ["betrag"]
+
+
+def test_167_ac2_name_nur_im_fenster_betrag_oder_nummer_auch_ausserhalb():
+    # Zahltag 2026-12-10: Name noch NACH Tage nach dem Belegdatum ist erlaubt, einen Tag mehr nicht;
+    # VOR_WEIT Tage vor dem Belegdatum ist erlaubt, einen Tag mehr nicht.
+    from datetime import date, timedelta
+
+    zahltag = date(2026, 12, 10)
+    name = "Beispiel Werkstatt GmbH"
+    kandidaten = [k167("NACH-OK", datum=(zahltag - timedelta(days=zuordnung.NACH)).isoformat(), aussteller=name),
+                  k167("NACH-ZU", datum=(zahltag - timedelta(days=zuordnung.NACH + 1)).isoformat(), aussteller=name),
+                  k167("VOR-OK", datum=(zahltag + timedelta(days=zuordnung.VOR_WEIT)).isoformat(), aussteller=name),
+                  k167("VOR-ZU", datum=(zahltag + timedelta(days=zuordnung.VOR_WEIT + 1)).isoformat(), aussteller=name),
+                  k167("BETRAG-FERN", datum="2020-01-01", betrag=11900)]
+    gruende = {x["sha256"] for x in zuordnung.vorschlaege(Z167, kandidaten, {})}
+    assert gruende == {"NACH-OK", "VOR-OK", "BETRAG-FERN"}
+
+
+def test_167_ac2_gelernter_name_zaehlt_und_leere_eingabe_gibt_nichts():
+    gelernt = {zuordnung.normiert("Beispiel Werkstatt GmbH"): {"anderer name ag"}}
+    v = zuordnung.vorschlaege(Z167, [k167("G", aussteller="Anderer Name AG")], gelernt)
+    assert [(x["sha256"], x["gruende"]) for x in v] == [("G", ["name"])]
+    assert zuordnung.vorschlaege(Z167, [k167("G", aussteller="Anderer Name AG")], {}) == []
+    assert zuordnung.vorschlaege(Z167, [], {}) == []
+
+
+def test_167_ac2_gleiche_punkte_dann_abstand_dann_pruefsumme():
+    kandidaten = [k167("c", datum="2026-12-05", betrag=11900), k167("b", datum="2026-12-05", betrag=11900),
+                  k167("a", datum="2026-12-09", betrag=11900)]
+    assert [x["sha256"] for x in zuordnung.vorschlaege(Z167, kandidaten, {})] == ["a", "b", "c"]
+
+
+def test_167_ac7_nachreichen_regel_manuell_und_bestaetigte_enthaelt_das_paar(tmp_path):
+    # GIVEN eine Zuordnung mit Regel "manuell" neben einer "nachgereicht" und einer "name"
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    s.speichere({}, [("Z0", "S0", 1, "name")], "2026-12-01T05:17:00+00:00")
+    assert s.nachreichen("Z1", "S1", 4990, "2026-12-23T08:00:00+00:00", regel="manuell") is True
+    assert s.nachreichen("Z2", "S2", 100, "2026-12-23T08:00:00+00:00") is True
+    # THEN die Zeile trägt die Regel, die Vorgabe bleibt "nachgereicht", und #72 lernt aus dem Paar
+    assert _zeilen(s.pfad) == [("Z0", "S0", 1, "name", "2026-12-01T05:17:00+00:00"),
+                               ("Z1", "S1", 4990, "manuell", "2026-12-23T08:00:00+00:00"),
+                               ("Z2", "S2", 100, "nachgereicht", "2026-12-23T08:00:00+00:00")]
+    assert ("Z1", "S1") in s.bestaetigte() and ("Z2", "S2") in s.bestaetigte() and ("Z0", "S0") not in s.bestaetigte()
+
+
+def test_167_ac2_kaputtes_datum_kein_fehler():
+    # GIVEN Kandidaten mit nicht lesbarem Datum: der Betrag zählt weiter, der Name nicht (kein Zeitfenster ohne Datum)
+    kandidaten = [k167("B", datum="03.12.2026", betrag=11900), k167("N", datum="kaputt", aussteller="Beispiel Werkstatt GmbH")]
+    v = zuordnung.vorschlaege(Z167, kandidaten, {})
+    assert [(x["sha256"], x["gruende"], x["tage"]) for x in v] == [("B", ["betrag"], None)]
+
+
+def test_167_ac2_gelernter_name_aus_eindeutig_paar(tmp_path):
+    # GIVEN ein bestätigtes Paar mit Regel "eindeutig" (#168): Bankname ↔ Aussteller
+    import sqlite3
+    from decimal import Decimal
+
+    from belege.auslesen import Angaben
+
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    db = sqlite3.connect(s.pfad)
+    db.execute("CREATE TABLE transaktion (finom_id TEXT PRIMARY KEY, gegenpartei TEXT)")
+    db.execute("INSERT INTO transaktion VALUES ('Z1', 'Beispiel Bank Name')")
+    db.commit()
+    db.close()
+    s.speichere({"S1": Angaben(quelle="text", art="rechnung", brutto=Decimal("10"), aussteller="Erfundener Aussteller AG",
+                               waehrung="EUR")}, [("Z1", "S1", 1000, "eindeutig")], "2026-12-01T05:17:00+00:00")
+    # WHEN / THEN lernt lies_freie_belege den Namen daraus
+    _, gelernt = zuordnung.lies_freie_belege(s.pfad)
+    assert gelernt == {zuordnung.normiert("Beispiel Bank Name"): {"erfundener aussteller ag"}}

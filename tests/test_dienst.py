@@ -141,7 +141,19 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "pruefen.hw.konto.steuer": "Konto und Steuer oben eingetragen: {konto}, {steuer}.",
         "pruefen.hw.konto": "Konto oben eingetragen: {konto}. Die Steuer bleibt, wie sie war.",
         "pruefen.hw.keins": "Dazu finde ich kein Konto – bitte oben wählen.",
-        "pruefen.hw.mehrere": "Das passt zu mehreren Konten – bitte oben wählen."}
+        "pruefen.hw.mehrere": "Das passt zu mehreren Konten – bitte oben wählen.",
+        # #167: Beleg mit einem Klick zuordnen (Wortlaut aus der Spec)
+        "zuordnen.titel": "Passt einer dieser Belege?", "zuordnen.untertitel": "Vorschläge nach Betrag, Datum und Absender.",
+        "zuordnen.quelle.anhang": "Offener Anhang", "zuordnen.quelle.mail": "Mail ohne Anhang",
+        "zuordnen.quelle.beleg": "Im Archiv", "zuordnen.grund.betrag": "Betrag gleich",
+        "zuordnen.grund.nummer": "Nummer im Zweck", "zuordnen.grund.name": "Absender passt",
+        "zuordnen.tage.gleich": "Am selben Tag", "zuordnen.tage.spaeter.eins": "1 Tag später",
+        "zuordnen.tage.spaeter.viele": "{n} Tage später", "zuordnen.tage.frueher.eins": "1 Tag früher",
+        "zuordnen.tage.frueher.viele": "{n} Tage früher", "zuordnen.ansehen": "Ansehen", "zuordnen.knopf": "Zuordnen",
+        "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
+        "zuordnen.erledigt": "Beleg zugeordnet: {name}",
+        "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
+        "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -1382,7 +1394,8 @@ async def test_84_ac3_mit_ab_die_offenen_mit_festen_feldern_stapel_wie_bisher(za
     assert antwort.status == 200 and antwort.headers["Cache-Control"] == "no-store"
     daten = await antwort.json()
     assert daten["zahlungen"] == [{"finom_id": "Z1", "datum": "2026-11-30", "betrag": -490,
-                                   "gegenpartei": "Beispielbank AG", "zweck": "Kontoführung November"}]
+                                   "gegenpartei": "Beispielbank AG", "zweck": "Kontoführung November",
+                                   "vorschlaege": []}]  # #167: jede Zahlung trägt ihre Vorschläge
     assert [s["dateiname"] for s in daten["stapel"]] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf", "vertrag-2027.pdf"]
     assert "DE00" not in json.dumps(daten)  # keine IBAN, kein roh
 
@@ -3106,3 +3119,288 @@ def test_relevanz_ac11_wortlaut_im_katalog_und_in_der_app():
     quelle = (WEB / "app.js").read_text(encoding="utf-8")
     assert all(k in quelle for k in NEUE_WORTLAUTE_163) and "modell_grund" in quelle
     assert not _enthaelt_wortlaut(quelle, "Automatisch weggelassen")
+
+
+# ==== #167: Beleg mit einem Klick zuordnen (AC-2 bis AC-6) ==========================================================
+# Z1 wird am 10.12. mit 119,00 € an "Beispiel Werkstatt GmbH" gezahlt (Zweck nennt RE-2026-118). Die Angaben der offenen
+# Anhänge stehen im Eintrag der Merkliste (`angaben`, Betrag in Cent), die der archivierten Belege im Zwischenstand
+# `beleg_angaben` der Datenbank; beides legen die Hilfen hier an, die Tests prüfen nur, was der Dienst daraus macht.
+
+ZAHLUNG_167 = ("Z1", "2026-12-10", -11900, "Beispiel Werkstatt GmbH", "Rechnung RE-2026-118")
+VORSCHLAG_FELDER_167 = {"sha256", "quelle", "titel", "betreff", "dateiname", "datum", "betrag", "gruende", "tage"}
+
+
+def _z167(fid="Z1", **kw):
+    from conftest import zahlung
+
+    f, d, b, g, z = ZAHLUNG_167
+    return zahlung(kw.pop("fid", fid), kw.pop("datum", d), kw.pop("betrag", b), kw.pop("gegen", g), kw.pop("zweck", z))
+
+
+def _a167(name, datum="2026-12-02", von="Erfundene Bahn <service@bahn.beispiel>", stand="offen"):
+    from conftest import anhang, pdf
+
+    return anhang(name, von=von, betreff="Betreff " + name, datum=datum, grund="Scan ohne lesbaren Text", stand=stand,
+                  daten=pdf(text="Erfundener Anhang " + name))
+
+
+def _angaben_167(c, name, betrag, datum="2026-12-02", aussteller=None, nummer=None):
+    """Trägt `angaben` im Eintrag der Merkliste ein (wie es der tägliche Lauf tut)."""
+    zustand = c.m.zustand()
+    zustand["anhaenge"][c.m.sha(name)]["angaben"] = {"betrag": betrag, "datum": datum, "aussteller": aussteller,
+                                                     "nummer": nummer}
+    with open(c.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+        json.dump(zustand, f, indent=2, ensure_ascii=False)
+
+
+def _beleg_167(c, text, name, betrag, datum="2026-12-02", aussteller=None, nummer=None, zugeordnet_an=None, gedeckt_an=None):
+    """Ein archivierter Beleg (Archiv, Index, Zwischenstand `beleg_angaben`); optional schon einer Zahlung zugeordnet
+    oder durch den DATEV-Bestand gedeckt. Gibt die Prüfsumme zurück."""
+    import hashlib
+    from decimal import Decimal
+
+    from belege import archiv, manifest, zuordnung
+    from belege.auslesen import Angaben
+    from conftest import pdf
+
+    daten = pdf(text=text)
+    sha = hashlib.sha256(daten).hexdigest()
+    archiv.LokalesArchiv(c.m.konfig.archiv_pfad).schreibe_neu(archiv.dokument_schluessel(sha), daten, "application/pdf")
+    manifest.anhaengen(c.m.konfig.index_pfad, manifest.Eintrag(
+        sha256=sha, groesse=len(daten), mime="application/pdf", format="pdf", dateiname=name, quelle="gmail",
+        quell_id="beispiel-" + sha[:8], empfangen_am=datum + "T08:00:00+00:00", aufgenommen_am=datum + "T09:00:00+00:00",
+        quell_info={"von": "Beispiel Absender <a@beispiel.example>", "betreff": "Betreff " + name}, erkennung={"profil": "erfunden"}))
+    s = zuordnung.Speicher(c.m.bewegungen)
+    s.speichere({sha: Angaben(quelle="text", art="rechnung", brutto=Decimal(betrag) / 100, datum=datum, aussteller=aussteller,
+                              rechnungsnummer=nummer, waehrung="EUR")},
+                [(zugeordnet_an, sha, betrag, "name")] if zugeordnet_an else [], "2026-12-03T05:17:00+00:00")
+    if gedeckt_an:
+        s.decke([(gedeckt_an, sha, betrag, "datev")], "2026-12-03T05:17:00+00:00")
+    return sha
+
+
+def _dateien_167(c):
+    """Alle Bytes unter dem Archiv-Ordner und der Index, zum Vergleichen vorher/nachher."""
+    import os
+
+    wurzel = str(c.m.konfig.archiv_pfad)
+    inhalt = {os.path.join(d, n): open(os.path.join(d, n), "rb").read() for d, _, ns in os.walk(wurzel) for n in ns}
+    index = c.m.konfig.index_pfad
+    return inhalt, index.read_bytes() if index.exists() else None
+
+
+def _zuordnen(c, fid, sha, **kw):
+    kopf = {**c.kopf, "Origin": c.basis, **kw.pop("kopf", {})}
+    return c.post(f"/api/zahlungen/{fid}/zuordnen", json=kw.pop("koerper", {"sha256": sha}), headers=kopf, **kw)
+
+
+def _stand_167(c):
+    return _stand(c), c.m.zustand_roh(), _dateien_167(c)
+
+
+async def test_167_ac2_vorschlaege_reihenfolge_hoechstens_drei_nur_passende(zahlungen_client):
+    # GIVEN eine offene Zahlung und Kandidaten: Nummer, Betrag+Name, Betrag (Archiv), Betrag (alt, fern), unpassende,
+    # weggelassene, schon zugeordnete und DATEV-gedeckte
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-100, gegen="Andere Bank", zweck="x")],
+                               anhaenge=[_a167("nummer.pdf"), _a167("name.pdf", von="Beispiel Werkstatt GmbH <a@w.beispiel>"),
+                                         _a167("fern.pdf", datum="2026-10-01"), _a167("fremd.pdf"),
+                                         _a167("weg.pdf", stand="weglassen")])
+    _angaben_167(c, "nummer.pdf", 500, nummer="RE-2026-118")
+    _angaben_167(c, "name.pdf", 11900, datum="2026-12-08", aussteller="Beispiel Werkstatt GmbH")
+    _angaben_167(c, "fern.pdf", 11900, datum="2026-10-01")
+    _angaben_167(c, "fremd.pdf", 7, aussteller="Fremde Firma AG")
+    _angaben_167(c, "weg.pdf", 11900)
+    im_archiv = _beleg_167(c, "archiv-passt", "im-archiv.pdf", 11900, datum="2026-12-09")
+    _beleg_167(c, "archiv-vergeben", "vergeben.pdf", 11900, zugeordnet_an="Z-ALT")
+    _beleg_167(c, "archiv-datev", "datev.pdf", 11900, gedeckt_an="Z-DATEV")
+    # WHEN /api/aufgaben gelesen wird
+    zahlungen = {z["finom_id"]: z for z in await _zahlungen(c)}
+    v = zahlungen["Z1"]["vorschlaege"]
+    # THEN höchstens drei, Nummer vor Betrag vor Name (Betrag+Name vor Betrag), nur die festgelegten Felder
+    assert [x["sha256"] for x in v] == [c.m.sha("nummer.pdf"), c.m.sha("name.pdf"), im_archiv]
+    assert all(set(x) == VORSCHLAG_FELDER_167 for x in v)
+    assert [x["gruende"] for x in v][0] == ["nummer"] and sorted(v[1]["gruende"]) == ["betrag", "name"]
+    assert v[2]["gruende"] == ["betrag"]
+    assert [x["quelle"] for x in v] == ["anhang", "anhang", "beleg"]
+    assert [x["tage"] for x in v] == [8, 2, 1]
+    assert v[0]["titel"] == "Erfundene Bahn" and v[1]["titel"] == "Beispiel Werkstatt GmbH"  # Aussteller, sonst Absender
+    assert v[0]["dateiname"] == "nummer.pdf" and v[0]["betreff"] == "Betreff nummer.pdf" and v[0]["betrag"] == 500
+    assert v[2]["dateiname"] == "im-archiv.pdf" and v[2]["datum"] == "2026-12-09" and v[2]["betrag"] == 11900
+    assert zahlungen["Z2"]["vorschlaege"] == []  # jede Zahlung trägt das Feld
+
+
+async def test_167_ac2_vorschlaege_ohne_pfade_und_mail_kennungen(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("nummer.pdf")])
+    _angaben_167(c, "nummer.pdf", 11900)
+    _beleg_167(c, "archiv-passt", "im-archiv.pdf", 11900)
+    text = await (await c.get("/api/aufgaben", headers=c.kopf)).text()
+    assert "vorschlaege" in text and '"gruende"' in text
+    assert "m-nummer.pdf" not in text and "mail_id" not in text and "teil_id" not in text  # keine Mail-Kennungen
+    assert str(c.m.konfig.archiv_pfad) not in text and str(c.m.konfig.index_pfad) not in text and "dokumente/" not in text
+
+
+async def test_167_ac2_mail_ohne_anhang_ist_quelle_mail(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("mail.pdf")])
+    _angaben_167(c, "mail.pdf", 11900)
+    zustand = c.m.zustand()
+    zustand["anhaenge"][c.m.sha("mail.pdf")]["teil_id"] = "mail"
+    with open(c.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+        json.dump(zustand, f)
+    v = (await _zahlungen(c))[0]["vorschlaege"]
+    assert [(x["sha256"], x["quelle"]) for x in v] == [(c.m.sha("mail.pdf"), "mail")]
+
+
+async def test_167_ac3_offener_anhang_unveraendert_ins_archiv_zeile_manuell_eintrag_gestrichen(zahlungen_client):
+    from belege import archiv
+
+    # GIVEN ein offener Anhang als Vorschlag
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-100)], anhaenge=[_a167("rechnung.pdf")])
+    _angaben_167(c, "rechnung.pdf", 11900)
+    sha, original = c.m.sha("rechnung.pdf"), c.m.anhaenge["rechnung.pdf"]["daten"]
+    assert [x["sha256"] for x in (await _zahlungen(c))[0]["vorschlaege"]] == [sha]
+    # WHEN zugeordnet
+    antwort = await _zuordnen(c, "Z1", sha)
+    # THEN
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"ok": True, "sha256": sha, "dateiname": "rechnung.pdf"}
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(sha)) == original  # gleiche SHA-256
+    assert [e.sha256 for e in c.m.index()] == [sha]
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 11900, "manuell")]
+    assert sha not in c.m.zustand().get("anhaenge", {})
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def test_167_ac4_archivierter_beleg_nur_eine_zeile_archiv_und_index_unveraendert(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    sha = _beleg_167(c, "archiv-passt", "im-archiv.pdf", 11900, datum="2026-12-09")
+    vorher_dateien = _dateien_167(c)
+    antwort = await _zuordnen(c, "Z1", sha)
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"ok": True, "sha256": sha, "dateiname": "im-archiv.pdf"}
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 11900, "manuell")]
+    assert _dateien_167(c) == vorher_dateien  # Byte für Byte
+    assert await _zahlungen(c) == []
+
+
+async def test_167_ac5_datei_schon_einer_anderen_zahlung_409_vergeben_nichts_geschrieben(zahlungen_client):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-5)], anhaenge=[])
+    sha = _beleg_167(c, "archiv-passt", "im-archiv.pdf", 11900)
+    assert (await _zuordnen(c, "Z2", sha)).status == 200
+    vorher = _stand_167(c)
+    antwort = await _zuordnen(c, "Z1", sha)
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "vergeben"}
+    assert _stand_167(c) == vorher and [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+
+
+async def test_167_ac5_unbekannte_pruefsumme_und_weggelassener_anhang_404(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("weg.pdf", stand="weglassen")])
+    _angaben_167(c, "weg.pdf", 11900)
+    vorher = _stand_167(c)
+    assert (await _zuordnen(c, "Z1", "0" * 64)).status == 404
+    assert (await _zuordnen(c, "Z1", c.m.sha("weg.pdf"))).status == 404
+    assert _stand_167(c) == vorher
+    sha = _beleg_167(c, "archiv-passt", "im-archiv.pdf", 11900)  # der Weg selbst ist da: ein vorhandener Beleg geht
+    assert (await _zuordnen(c, "Z1", sha)).status == 200
+
+
+async def test_167_ac5_zahlung_nicht_offen_oder_kein_beleg_noetig_404(zahlungen_client):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-5), _z167("Z3", datum="2026-12-08", betrag=-6)],
+                               anhaenge=[], zugeordnet=("Z2",))
+    sha = _beleg_167(c, "archiv-passt", "im-archiv.pdf", 11900)
+    assert (await c.post_an("/api/zahlungen/Z3/kein-beleg", json={"grund": "bankgebuehr"})).status == 200
+    vorher = _stand_167(c)
+    for fid in ("Z2", "Z3", "GIBTS-NICHT"):  # zugeordnet, „Kein Beleg nötig“, unbekannt
+        assert (await _zuordnen(c, fid, sha)).status == 404, fid
+    assert _stand_167(c) == vorher
+    assert (await _zuordnen(c, "Z1", sha)).status == 200  # die offene Zahlung dagegen nimmt den Beleg
+
+
+async def test_167_ac5_datev_gedeckter_beleg_404_nichts_geschrieben(zahlungen_client):
+    # GIVEN ein archivierter Beleg, der durch den DATEV-Bestand gedeckt ist (kein Kandidat laut Spec)
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    sha = _beleg_167(c, "archiv-datev", "datev.pdf", 11900, gedeckt_an="Z-DATEV")
+    vorher = _stand_167(c)
+    # WHEN zugeordnet, THEN 404 und nichts geschrieben
+    assert (await _zuordnen(c, "Z1", sha)).status == 404
+    assert _stand_167(c) == vorher and _zuordnung_zeilen(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+
+
+@pytest.mark.parametrize("koerper", [{"sha256": "nicht-hex"}, {"sha256": "A" * 63}, {"sha256": 5}, {}, ["x"]])
+async def test_167_ac5_falsche_kennung_400(zahlungen_client, koerper):
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    vorher = _stand_167(c)
+    antwort = await _zuordnen(c, "Z1", None, koerper=koerper)
+    assert antwort.status == 400
+    assert _stand_167(c) == vorher
+
+
+async def test_167_ac5_nur_lesen_403_nichts_geschrieben(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("rechnung.pdf")], BUHA_NUR_LESEN="1")
+    _angaben_167(c, "rechnung.pdf", 11900)
+    vorher = _stand_167(c)
+    antwort = await _zuordnen(c, "Z1", c.m.sha("rechnung.pdf"))
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert _stand_167(c) == vorher
+
+
+async def test_167_ac5_sperre_des_laufs_409_lauf_dann_geht_es(zahlungen_client):
+    import fcntl
+
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("rechnung.pdf")])
+    _angaben_167(c, "rechnung.pdf", 11900)
+    sha, vorher = c.m.sha("rechnung.pdf"), _stand_167(c)
+    with open(c.m.sperre, "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        antwort = await _zuordnen(c, "Z1", sha)
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+        assert _stand_167(c) == vorher
+    assert (await _zuordnen(c, "Z1", sha)).status == 200
+
+
+async def test_167_ac5_fremde_herkunft_403_ohne_anmeldung_401(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    sha = _beleg_167(c, "archiv-passt", "im-archiv.pdf", 11900)
+    vorher = _stand_167(c)
+    assert (await _zuordnen(c, "Z1", sha, kopf={"Origin": "https://boese.example"})).status == 403
+    c.session.cookie_jar.clear()
+    antwort = await c.post("/api/zahlungen/Z1/zuordnen", json={"sha256": sha}, headers={"Origin": c.basis})
+    assert antwort.status == 401
+    assert _stand_167(c) == vorher
+    assert (await _zuordnen(c, "Z1", sha, kopf={"Cookie": c.kopf["Cookie"]})).status == 200  # der Weg selbst ist da
+
+
+async def test_167_ac6_archiv_scheitert_503_archiv_keine_zeile_eintrag_bleibt_offen(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("rechnung.pdf")])
+    _angaben_167(c, "rechnung.pdf", 11900)
+    sha = c.m.sha("rechnung.pdf")
+    with open(c.m.konfig.archiv_pfad, "w") as f:  # an der Stelle des Archiv-Ordners liegt eine Datei
+        f.write("kein Ordner")
+    antwort = await _zuordnen(c, "Z1", sha)
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+    assert _zuordnung_zeilen(c) == [] and c.m.index() == []
+    assert c.m.zustand()["anhaenge"][sha]["stand"] == "offen"
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+
+
+async def test_167_ac6_anhang_nicht_mehr_im_postfach_410_weg_keine_zeile(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("rechnung.pdf")])
+    _angaben_167(c, "rechnung.pdf", 11900)
+    sha = c.m.sha("rechnung.pdf")
+    c.m.verschwinden("rechnung.pdf")
+    vorher = _stand_167(c)
+    antwort = await _zuordnen(c, "Z1", sha)
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+    assert _stand_167(c) == vorher and _zuordnung_zeilen(c) == []
+    assert c.m.zustand()["anhaenge"][sha]["stand"] == "offen"
+
+
+async def test_167_ac6_postfach_nicht_erreichbar_503_postfach_keine_zeile(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("rechnung.pdf")])
+    _angaben_167(c, "rechnung.pdf", 11900)
+    sha = c.m.sha("rechnung.pdf")
+    c.m.kaputt = True
+    vorher = _stand_167(c)
+    antwort = await _zuordnen(c, "Z1", sha)
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "postfach"}
+    assert _stand_167(c) == vorher and _zuordnung_zeilen(c) == []

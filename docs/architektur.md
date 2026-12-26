@@ -312,6 +312,29 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
 - Oberfläche: Kasten „Beleg nachreichen“ in der Zahlungsansicht (`index.html`, `app.js`, `app.css`), Wortlaute unter
   `nachreichen.…` in `texte_de.py`. Nicht dabei: Hochladen ohne Zahlung, Lösen einer Zuordnung, Claude-Werkzeug dazu.
 
+### Beleg per Klick zuordnen (#167, ADR-0025)
+
+Liegt der Beleg zu einer Zahlung ohne Beleg schon im System, ordnet man ihn in der Zahlungsansicht mit einem Klick zu,
+ohne Herunter- und Hochladen.
+
+- **Vorschläge nach festen Regeln, kein Modell:** `zuordnung.vorschlaege` (Aufruf in `dienst._vorschlaege`; jede Zahlung
+  der Aufgabenliste trägt `vorschlaege`). Merkmale: Betrag exakt gleich (EUR, 2 Punkte), Rechnungsnummer im
+  Verwendungszweck (4), Aussteller oder Absender in Gegenpartei oder Zweck, auch gelernte Namen (#72; 1), jeweils mit
+  Zeitfenster. Sortiert nach Punkten, dann Abstand in Tagen, dann Prüfsumme; höchstens drei.
+- **Kandidaten:** offene Anhänge, offene Mails ohne Anhang und archivierte Belege, die weder einer Zahlung zugeordnet
+  noch durch DATEV gedeckt sind. Weggelassene Anhänge nie. Der tägliche Lauf legt beim Merken und Wiederfinden Betrag,
+  Datum, Aussteller und Nummer im Merklisten-Eintrag ab; scheitert das Auslesen, läuft er weiter.
+- **Zuordnen:** `POST /api/zahlungen/<finom_id>/zuordnen` mit Körper `{"sha256": …}` (`dienst.py`, Sperre
+  `daten/lauf.lock`). Ein offener Anhang oder eine Mail kommt unverändert aus dem Postfach ins Archiv (wie bei
+  „Beleg nachreichen“, in derselben Schreib-Transaktion; die Merkliste wird erst nach dem Commit gespeichert); ein
+  archivierter Beleg bekommt nur die neue Zeile in `zuordnung` mit Regel `manuell`. Archiv und bestehende Zeilen bleiben
+  unverändert (GoBD). Antworten: 400 `kennung`, 404 (Zahlung nicht mehr offen, Beleg unbekannt oder durch DATEV
+  gedeckt), 409 `vergeben`, 503 `merkliste`/`archiv`; Anmeldung, Herkunftsprüfung und `nur-lesen` wie bei den anderen
+  POST-Wegen.
+- **Lernen:** `manuell` steht in `BESTAETIGT`; #72 lernt daraus Namen, #158 kann die Belegquelle je Lieferant auswerten.
+- **Oberfläche:** Vorschläge je Zahlung in `app.js`/`app.css`/`vorlage.py`, Wortlaute in `texte_de.py`. Nicht dabei:
+  Suche über alle Belege (#170), Zuordnen vom offenen Anhang aus (#171), Lösen einer Zuordnung.
+
 ### Buchungsvorschläge (#96)
 
 `belege kontieren` (`src/belege/kontierung.py`, Speicher `src/belege/buchungen.py`) läuft im täglichen Lauf nach
@@ -500,7 +523,7 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 | `dokument` | sha256, quelle, quell_id, empfangen_am, mime (= Archiv-Metadaten) |
 | `beleg` | id, dokument_sha, art, partner, rechnungsnr, datum, leistungszeitraum, Beträge je Steuersatz, währung, extraktion (xml/ki/manuell), geprüft |
 | `transaktion` | finom_id, datum (UTC), betrag (Cent, ausgehend negativ), waehrung, richtung, status, gegenpartei, iban, zweck, kategorie, roh (JSON), erstmals, zuletzt; seit #18 in `daten/bewegungen.sqlite` |
-| `zuordnung` | finom_id, sha256, betrag (Cent), regel (`name`/`nummer`, seit #168 auch `eindeutig`, seit #85 auch `nachgereicht`, seit #140 `sammel-nummer`/`sammel-name`/`teil`, dann mehrere Zeilen je Zahlung bzw. Beleg; Euro je Beleg = `SUM(betrag)`), zeitpunkt, programm; Schlüssel finom_id + sha256, nur Einfügen; seit #19 in `daten/bewegungen.sqlite` |
+| `zuordnung` | finom_id, sha256, betrag (Cent), regel (`name`/`nummer`, seit #168 auch `eindeutig`, seit #85 auch `nachgereicht`, seit #167 `manuell`, seit #140 `sammel-nummer`/`sammel-name`/`teil`, dann mehrere Zeilen je Zahlung bzw. Beleg; Euro je Beleg = `SUM(betrag)`), zeitpunkt, programm; Schlüssel finom_id + sha256, nur Einfügen; seit #19 in `daten/bewegungen.sqlite` |
 | `beleg_angaben` | sha256, angaben (JSON aus `auslesen.lies`), programm; Zwischenstand, jederzeit neu erzeugbar, kein Beleg; seit #19 in `daten/bewegungen.sqlite` |
 | `vorschlag` | sha256, konto, gegenkonto, schluessel, saetze, stufe, stufe_grund, gruende (JSON, technisch), betrag (Cent), datum, rechnungsnummer, dateiname, format, zeitpunkt, programm; offene werden je Lauf ersetzt; seit #96 in `daten/buchungen.sqlite` |
 | `entscheidung` | sha256, art (`bestaetigt`/`geaendert`), konto, gegenkonto, schluessel, zeitpunkt; nur Einfügen; seit #96 in `daten/buchungen.sqlite` |

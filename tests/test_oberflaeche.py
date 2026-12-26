@@ -4727,3 +4727,159 @@ async def test_165_ac6_nichts_wird_von_der_leiste_verdeckt(anhaenge_seite, groes
         k = await seite.locator(kasten).bounding_box()
         assert k["y"] + k["height"] <= nav["y"], kasten
     assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+
+# ==== #167: Beleg mit einem Klick zuordnen (AC-8, AC-9) ============================================================
+# Annahme der Markup-Kennungen (wie `.nachreichen`): Kasten `#zahlung .vorschlaege`, je Vorschlag eine Zeile `.vorschlag`
+# mit einem „Zuordnen“-Knopf und einem Verweis „Ansehen“ (href auf die Datei).
+
+def vorschlaege_kasten(seite):
+    return seite.locator("#zahlung .vorschlaege")
+
+
+def vorschlag_zeile(seite, text):
+    return vorschlaege_kasten(seite).locator(".vorschlag").filter(has_text=text)
+
+
+def zuordnen_knoepfe(seite):
+    return vorschlaege_kasten(seite).get_by_role("button", name="Zuordnen", exact=True)
+
+
+def zahlungen_167():
+    from conftest import zahlung
+
+    return [zahlung("Z-AUS", tag_vor(30), -490, "Beispielbank AG", "Kontoführung November"),
+            zahlung("Z-EIN", tag_vor(40), 250000, "Muster Kunde GmbH", "Rechnung 77")]
+
+
+def vorbereiten_167(*, mail=False, archiv=False):
+    """`vorher` für `anhaenge_seite`: trägt die Angaben der offenen Anhänge ein (wie der tägliche Lauf) und legt auf
+    Wunsch einen archivierten Beleg an. Alle Beträge 4,90 €, passend zu Z-AUS."""
+    async def vorher(seite):
+        import types
+
+        from test_dienst import _beleg_167
+
+        zustand = seite.m.zustand()
+        for name, datum in (("scan-auftrag-118.pdf", tag_vor(31)), ("reiseunterlagen.pdf", tag_vor(33))):
+            if name in seite.m.anhaenge:
+                zustand["anhaenge"][seite.m.sha(name)]["angaben"] = {"betrag": 490, "datum": datum, "aussteller": None,
+                                                                     "nummer": None}
+        if mail:
+            zustand["anhaenge"][seite.m.sha("reiseunterlagen.pdf")]["teil_id"] = "mail"
+        with open(seite.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+            json.dump(zustand, f)
+        if archiv:
+            _beleg_167(types.SimpleNamespace(m=seite.m), "archiviert-167", "im-archiv-167.pdf", 490, datum=tag_vor(30),
+                       aussteller="Muster Aussteller GmbH")
+    return vorher
+
+
+def _standard_167(*namen):
+    return [a for a in __import__("conftest").anhaenge_standard() if a["dateiname"] in namen]
+
+
+async def test_167_ac8_kasten_mit_herkunft_marken_ansehen_zuordnen_ueber_nachreichen(anhaenge_seite):
+    # GIVEN eine Zahlung mit drei Vorschlägen: offener Anhang, Mail ohne Anhang, archivierter Beleg
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167(),
+                                 vorher=vorbereiten_167(mail=True, archiv=True))
+    await zahlung_zeilen(seite).nth(0).click()
+    # WHEN die Zahlung gewählt ist (die neueste ist es schon), THEN steht der Kasten
+    kasten = vorschlaege_kasten(seite)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(kasten.get_by_text("Passt einer dieser Belege?", exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Vorschläge nach Betrag, Datum und Absender.", exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
+                                    exact=True)).to_be_visible()
+    await expect(kasten.locator(".vorschlag")).to_have_count(3)
+    await expect(zuordnen_knoepfe(seite)).to_have_count(3)
+    anhang, mail, im_archiv = (vorschlag_zeile(seite, t) for t in ("scan-auftrag-118.pdf", "reiseunterlagen.pdf",
+                                                                    "im-archiv-167.pdf"))
+    await expect(anhang.get_by_text("Offener Anhang", exact=True)).to_be_visible()
+    await expect(anhang.get_by_text("Beispiel Werkstatt GmbH", exact=True)).to_be_visible()  # Absender, es gibt keinen Aussteller
+    await expect(anhang.get_by_text("Betrag gleich", exact=True)).to_be_visible()
+    await expect(anhang.get_by_text("1 Tag später", exact=True)).to_be_visible()
+    await expect(anhang).to_contain_text("4,90 €")
+    await expect(mail.get_by_text("Mail ohne Anhang", exact=True)).to_be_visible()
+    await expect(mail.get_by_text("3 Tage später", exact=True)).to_be_visible()
+    await expect(im_archiv.get_by_text("Im Archiv", exact=True)).to_be_visible()
+    await expect(im_archiv.get_by_text("Muster Aussteller GmbH", exact=True)).to_be_visible()
+    await expect(im_archiv.get_by_text("Am selben Tag", exact=True)).to_be_visible()
+    # „Ansehen“ zeigt auf die Datei: Anhang und Mail aus dem Postfach, der Beleg aus dem Archiv
+    sha_a, sha_m = seite.m.sha("scan-auftrag-118.pdf"), seite.m.sha("reiseunterlagen.pdf")
+    assert (await anhang.get_by_text("Ansehen", exact=True).get_attribute("href")).endswith(f"/api/aufgaben/{sha_a}/datei")
+    assert (await mail.get_by_text("Ansehen", exact=True).get_attribute("href")).endswith(f"/api/aufgaben/{sha_m}/datei")
+    assert "/api/belege/" in await im_archiv.get_by_text("Ansehen", exact=True).get_attribute("href")
+    # Der Kasten steht über „Beleg nachreichen“.
+    oben, unten = await kasten.bounding_box(), await nachreichen_kasten(seite).bounding_box()
+    assert oben["y"] + oben["height"] <= unten["y"]
+
+
+async def test_167_ac8_ohne_vorschlaege_fehlt_der_kasten(anhaenge_seite):
+    # GIVEN Z-AUS hat Vorschläge, Z-EIN (Eingang, anderer Betrag und Name) keine
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(),
+                                 vorher=vorbereiten_167())
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(vorschlaege_kasten(seite)).to_have_count(1)
+    # WHEN die zweite Zahlung gewählt wird
+    await zahlung_zeilen(seite).nth(1).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    # THEN fehlt der Kasten, „Beleg nachreichen“ bleibt
+    await expect(vorschlaege_kasten(seite)).to_have_count(0)
+    await expect(seite.get_by_text("Passt einer dieser Belege?", exact=True)).to_have_count(0)
+    await expect(nachreichen_kasten(seite).get_by_text("Beleg nachreichen", exact=True)).to_be_visible()
+
+
+async def test_167_ac9_zuordnen_zahlung_und_anhang_verschwinden_leiste_datei_im_archiv(anhaenge_seite):
+    # GIVEN ein offener Anhang als Vorschlag zur ersten Zahlung
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorbereiten_167())
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(1)
+    await zahlung_zeilen(seite).nth(0).click()
+    sha = seite.m.sha("scan-auftrag-118.pdf")
+    # WHEN „Zuordnen“ geklickt wird
+    await zuordnen_knoepfe(seite).click()
+    # THEN verschwindet die Zahlung, die nächste ist gewählt, der Anhang ist aus „Offene Anhänge“ weg, die Leiste meldet es
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
+    await expect(seite.get_by_text("Beleg zugeordnet: scan-auftrag-118.pdf", exact=True)).to_be_visible()
+    assert zuordnung_zeilen(seite) == [("Z-AUS", "manuell")]
+    assert [e.sha256 for e in seite.m.index()] == [sha] and sha not in seite.m.zustand().get("anhaenge", {})
+
+
+@pytest.mark.parametrize("fehler,status,satz", [
+    ("vergeben", 409, "Dieser Beleg gehört schon zu einer anderen Zahlung."),
+    ("weg", 410, "Den Anhang gibt es im Postfach nicht mehr."),
+    ("lauf", 409, LAUF)])
+async def test_167_ac9_abweisung_satz_im_kasten_zahlung_bleibt_gewaehlt(anhaenge_seite, fehler, status, satz):
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        await seite.route("**/api/zahlungen/*/zuordnen", lambda r: r.fulfill(
+            status=status, content_type="application/json", body=json.dumps({"fehler": fehler})))
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
+    await zahlung_zeilen(seite).nth(0).click()
+    await zuordnen_knoepfe(seite).click()
+    await expect(vorschlaege_kasten(seite).get_by_text(satz, exact=True)).to_be_visible()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(zuordnen_knoepfe(seite)).to_be_enabled()
+    assert zuordnung_zeilen(seite) == []
+
+
+async def test_167_ac9_waehrend_der_anfrage_sind_alle_zuordnen_knoepfe_gesperrt(anhaenge_seite):
+    async def vorher(seite):
+        await vorbereiten_167(archiv=True)(seite)
+
+        async def langsam(route):
+            await asyncio.sleep(1.0)
+            await route.continue_()
+
+        await seite.route("**/api/zahlungen/*/zuordnen", langsam)
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(zuordnen_knoepfe(seite)).to_have_count(2)
+    await vorschlag_zeile(seite, "scan-auftrag-118.pdf").get_by_role("button", name="Zuordnen", exact=True).click()
+    for i in range(2):
+        await expect(zuordnen_knoepfe(seite).nth(i)).to_be_disabled()
+    await expect(zahlung_zeilen(seite)).to_have_count(1, timeout=8000)
