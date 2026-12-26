@@ -198,6 +198,10 @@ TEXTE = {
     "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
     "zuordnen.erledigt": "Beleg zugeordnet: {name}",
     "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
+    # #170: andere Anhänge, Mails und Belege durchsuchen (Entwurf A aus #167)
+    "suche.platzhalter": "Andere Anhänge, Mails und Belege durchsuchen",
+    "suche.leer": "Nichts gefunden.",
+    "suche.fehler": "Die Suche hat nicht geklappt. Bitte versuche es noch einmal.",
     "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr.",
     # #22: Buchungen prüfen (Gruppe, Prüfansicht, Sicherheitsstufe, Zoom)
     "buchungen.titel": "Buchungen zum Prüfen",

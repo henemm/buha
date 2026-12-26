@@ -155,7 +155,10 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
         "zuordnen.erledigt": "Beleg zugeordnet: {name}",
         "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
-        "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr."}
+        "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr.",
+        # #170: Suche (Wortlaut aus der Spec)
+        "suche.platzhalter": "Andere Anhänge, Mails und Belege durchsuchen", "suche.leer": "Nichts gefunden.",
+        "suche.fehler": "Die Suche hat nicht geklappt. Bitte versuche es noch einmal."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 

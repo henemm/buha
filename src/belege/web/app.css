@@ -203,6 +203,8 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .ablage svg{width:28px;height:28px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ablage span{color:var(--muted);font-size:.875rem;margin-bottom:8px}
 .vorschlaege .dsub{margin:0 0 6px}
+.vorschlaege .suchfeld{margin:10px 0 0}  /* #170: Suche unter den Vorschlägen */
+.suche-treffer .suche-leer{color:var(--muted);font-size:.875rem;margin:10px 2px 0}
 .vorschlag{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
 .vorschlag:last-of-type{border-bottom:0}
 .vorschlag .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
