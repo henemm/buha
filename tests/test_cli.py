@@ -863,3 +863,165 @@ def test_65_kontieren_kennt_den_firmennamen(tmp_path, datev, person):
         db.close()
     assert [(n, s, json.loads(g)) for n, s, g, _ in zeilen] == [("firma.pdf", "401", []), ("person.pdf", *person)]
     assert [z[3] for z in zeilen] == ["wahrscheinlich", "unsicher" if person[1] else "wahrscheinlich"]
+
+
+# ---- #153: belege gmail --rueckwirkend (AC-1 bis AC-4, AC-6) -------------------------------------------------------
+
+AB_153 = '[zuordnung]\nab = "2027-01-01"\n'
+SUCHE_153 = "label:Belege has:attachment after:"
+BEGINN_153, SPAETER_153 = "2027-01-20T05:17:00+00:00", "2027-01-20T05:42:00+00:00"
+
+
+def _postfach_153(tmp_path, monkeypatch, anhaenge: dict, letzter_lauf: str | None = None, config: str = CONFIG + AB_153):
+    """Erfundenes Postfach (je Anhang eine Mail) und Stand des letzten Laufs. Die Uhr steht auf BEGINN_153 und
+    springt mit der ersten Suche auf SPAETER_153: so ist Beginn und Ende des Laufs zu unterscheiden."""
+    from belege import cli
+    from test_gmail import FakeGmail, b64, nachricht
+
+    def mail(name: str, daten: bytes) -> dict:
+        return nachricht(f"Mail mit {name}", [{"partId": "1", "mimeType": "application/pdf", "filename": name,
+                                               "body": {"data": b64(daten)}}])
+
+    uhr = {"jetzt": BEGINN_153}
+
+    class Postfach(FakeGmail):
+        def list(self, userId, q, pageToken=None):
+            uhr["jetzt"] = SPAETER_153
+            return super().list(userId, q, pageToken)
+
+    (tmp_path / "config.toml").write_text(config, encoding="utf-8")
+    zustand = {"gmail_letzter_lauf": letzter_lauf} if letzter_lauf else {}
+    (tmp_path / "zustand.json").write_text(json.dumps(zustand), encoding="utf-8")
+    service = Postfach({f"m-{n}": mail(n, d) for n, d in anhaenge.items()}, {})
+    service.lege_ein = lambda name, daten: service.nachrichten.update({f"m-{name}": mail(name, daten)})
+    monkeypatch.setattr(cli.kern, "jetzt_utc", lambda: uhr["jetzt"])
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: service)
+    return ["--config", str(tmp_path / "config.toml")], service
+
+
+def _zustand_153(tmp_path) -> dict:
+    return json.loads((tmp_path / "zustand.json").read_text(encoding="utf-8"))
+
+
+def _sha_153(daten: bytes) -> str:
+    return hashlib.sha256(daten).hexdigest()
+
+
+def _scan_153(kennung: str) -> bytes:
+    """PDF fast ohne Text: für die Erkennung ein unklarer Anhang."""
+    from conftest import text_pdf
+
+    return text_pdf([kennung])
+
+
+@pytest.mark.parametrize("letzter_lauf", ["2027-01-15T05:17:00+00:00", "2026-11-15T05:17:00+00:00", None],
+                         ids=["letzter-lauf-juenger", "letzter-lauf-aelter", "noch-kein-lauf"])
+def test_153_ac1_sucht_ab_vortag_des_startdatums(tmp_path, monkeypatch, letzter_lauf):
+    # GIVEN [zuordnung] ab = 2027-01-01 und ein beliebiger Stand des letzten Laufs
+    cfg, service = _postfach_153(tmp_path, monkeypatch, {"rechnung.pdf": _rechnung_pdf(
+        "Muster Druck", "ERF-1", "02.01.2027", "42,00")}, letzter_lauf)
+    # WHEN der Nachlauf läuft
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+    # THEN sucht Gmail ab dem Vortag (hier über den Jahreswechsel)
+    assert set(service.suchen) == {SUCHE_153 + "2026/12/31"}
+
+
+def test_153_ac2_wiederholter_nachlauf_verdoppelt_nichts(tmp_path, monkeypatch):
+    # GIVEN nach einem täglichen Lauf ist ein Anhang archiviert, einer weggelassen, einer offen
+    rechnung = _rechnung_pdf("Muster Druck", "ERF-1", "02.01.2027", "42,00")
+    weg, offen = _scan_153("Scan A"), _scan_153("Scan B")
+    cfg, service = _postfach_153(tmp_path, monkeypatch, {"rechnung.pdf": rechnung, "weg.pdf": weg, "offen.pdf": offen},
+                                 "2027-01-15T05:17:00+00:00")
+    assert main(cfg + ["gmail"]) == 0
+    assert main(cfg + ["entscheiden", "--weglassen", _sha_153(weg)[:12]]) == 0
+    archiv_vorher, merkliste_vorher = _stand(tmp_path), _zustand_153(tmp_path)["anhaenge"]
+    assert {h: a["stand"] for h, a in merkliste_vorher.items()} == {_sha_153(weg): "weglassen", _sha_153(offen): "offen"}
+    assert [e.sha256 for e in manifest.lese_index(tmp_path / "manifest.jsonl")] == [_sha_153(rechnung)]
+
+    # WHEN der Nachlauf läuft, THEN bleibt alles, wie es war
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+    assert _stand(tmp_path) == archiv_vorher
+    assert _zustand_153(tmp_path)["anhaenge"] == merkliste_vorher
+
+    # WHEN er noch zweimal läuft und dabei beim ersten Mal einen bisher verpassten Beleg findet
+    verpasst = _rechnung_pdf("Beispiel Software", "ERF-2", "03.01.2027", "119,00")
+    service.lege_ein("verpasst.pdf", verpasst)
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+    archiv_mit_verpasstem = _stand(tmp_path)
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+    # THEN kommt nur dieser eine Beleg genau einmal hinzu, die Entscheidungen bleiben
+    assert _stand(tmp_path) == archiv_mit_verpasstem
+    assert [e.sha256 for e in manifest.lese_index(tmp_path / "manifest.jsonl")] == [_sha_153(rechnung), _sha_153(verpasst)]
+    assert _zustand_153(tmp_path)["anhaenge"] == merkliste_vorher
+
+
+@pytest.mark.parametrize("config, zusatz, stichworte", [
+    (CONFIG, [], ["[zuordnung]", "ab"]),
+    (CONFIG + AB_153, ["--seit", "2026-12-01"], ["--seit", "--rueckwirkend"]),
+    (CONFIG + AB_153, ["--seit", ""], ["--seit", "--rueckwirkend"]),
+], ids=["ohne-startdatum", "mit-seit", "mit-leerem-seit"])
+def test_153_ac3_abbruch_ohne_zugriff(tmp_path, monkeypatch, capsys, config, zusatz, stichworte):
+    from belege import cli
+
+    # GIVEN [zuordnung] ab fehlt, oder --seit steht zusätzlich da
+    cfg, service = _postfach_153(tmp_path, monkeypatch, {"rechnung.pdf": _rechnung_pdf(
+        "Muster Druck", "ERF-1", "02.01.2027", "42,00")}, "2027-01-15T05:17:00+00:00", config)
+    zustand_vorher, zugriffe = (tmp_path / "zustand.json").read_bytes(), []
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: zugriffe.append("gmail") or service)
+    oeffne = cli.archiv_mod.oeffne
+    monkeypatch.setattr(cli.archiv_mod, "oeffne", lambda k: zugriffe.append("archiv") or oeffne(k))
+    # WHEN der Nachlauf startet (Abbruch als Rückgabewert oder durch die Befehlszeilenprüfung)
+    try:
+        rc = main(cfg + ["gmail", "--rueckwirkend", *zusatz])
+    except SystemExit as ex:
+        rc = ex.code
+    # THEN bricht er mit verständlicher Meldung ab, ohne Gmail, Archiv oder Stand anzufassen
+    fehler = capsys.readouterr().err
+    assert rc == 2
+    assert "unrecognized arguments" not in fehler
+    meldung = fehler.strip().splitlines()[-1]
+    assert all(s in meldung for s in stichworte), meldung
+    assert zugriffe == [] and service.suchen == []
+    assert (tmp_path / "zustand.json").read_bytes() == zustand_vorher
+    assert not (tmp_path / "manifest.jsonl").exists()
+
+
+def test_153_ac4_ohne_schalter_sucht_wie_bisher(tmp_path, monkeypatch):
+    # GIVEN [zuordnung] ab ist gesetzt und der letzte Lauf war am 15.01.2027
+    cfg, service = _postfach_153(tmp_path, monkeypatch, {"offen.pdf": _scan_153("Scan A")}, "2027-01-15T05:17:00+00:00")
+    # WHEN der tägliche Lauf ohne die neue Angabe läuft
+    assert main(cfg + ["gmail", "--ohne-browser"]) == 0
+    # THEN sucht er seit dem letzten Lauf mit drei Tagen Überlappung und setzt den Stand auf seinen Beginn
+    assert set(service.suchen) == {SUCHE_153 + "2027/01/12"}
+    assert _zustand_153(tmp_path)["gmail_letzter_lauf"] == BEGINN_153
+
+
+@pytest.mark.parametrize("letzter_lauf", ["2027-01-15T05:17:00+00:00", None], ids=["nach-taeglichem-lauf", "noch-kein-lauf"])
+def test_153_ac4_nachlauf_setzt_stand_auf_seinen_beginn(tmp_path, monkeypatch, letzter_lauf):
+    # GIVEN ein Stand des letzten Laufs vor dem Nachlauf (oder noch keiner)
+    cfg, service = _postfach_153(tmp_path, monkeypatch, {"offen.pdf": _scan_153("Scan A")}, letzter_lauf)
+    # WHEN der Nachlauf läuft
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+    # THEN steht der Stand auf dessen Beginn, nicht auf dem Suchbeginn und nicht auf dem Ende
+    assert _zustand_153(tmp_path)["gmail_letzter_lauf"] == BEGINN_153
+    # und der nächste tägliche Lauf sucht wieder nur mit Überlappung
+    service.suchen.clear()
+    assert main(cfg + ["gmail"]) == 0
+    assert set(service.suchen) == {SUCHE_153 + "2027/01/17"}
+
+
+def test_153_ac6_beleg_ins_archiv_unklarer_anhang_offen(tmp_path, monkeypatch, capsys):
+    # GIVEN erfundene Mails: eine mit erkennbarem Beleg, eine mit unklarem Anhang
+    rechnung, unklar = _rechnung_pdf("Muster Druck", "ERF-1", "02.01.2027", "42,00"), _scan_153("Scan A")
+    cfg, _ = _postfach_153(tmp_path, monkeypatch, {"rechnung.pdf": rechnung, "unklar.pdf": unklar},
+                           "2027-01-15T05:17:00+00:00")
+    # WHEN der Nachlauf läuft
+    assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
+    # THEN liegt der Beleg unverändert im Archiv und im Index, der unklare Anhang nur unter den offenen
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    assert archiv.lese(dokument_schluessel(_sha_153(rechnung))) == rechnung
+    assert not archiv.existiert(dokument_schluessel(_sha_153(unklar)))
+    assert [(e.sha256, e.quelle) for e in manifest.lese_index(tmp_path / "manifest.jsonl")] == [(_sha_153(rechnung), "gmail")]
+    merkliste = _zustand_153(tmp_path)["anhaenge"]
+    assert {h: (a["stand"], a["dateiname"]) for h, a in merkliste.items()} == {_sha_153(unklar): ("offen", "unklar.pdf")}
+    assert "1 Anhänge offen" in capsys.readouterr().out

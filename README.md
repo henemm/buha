@@ -36,7 +36,7 @@ Für den Betrieb mit Gmail und Google Cloud Storage siehe [docs/einrichtung.md](
 
 | Befehl | Was er tut |
 |---|---|
-| `belege gmail [--seit JJJJ-MM-TT] [--trocken]` | holt Anhänge aller Mails, die zur Gmail-Suche passen (nur lesend) |
+| `belege gmail [--seit JJJJ-MM-TT \| --rueckwirkend] [--trocken]` | holt Anhänge aller Mails, die zur Gmail-Suche passen (nur lesend); `--rueckwirkend` sucht noch einmal ab dem Tag vor `[zuordnung] ab` ([wann](docs/einrichtung.md#6-täglicher-lauf)) |
 | `belege entscheiden [--nimm …] [--weglassen …]` | Notweg zu BuHa „Aufgaben“: offene Anhänge auflisten, archivieren oder weglassen |
 | `belege ordner PFAD` / `belege datei DATEI…` | archiviert Scans, Portal-Downloads, Finom-Exporte |
 | `belege format DATEI…` | erkennt ZUGFeRD/Factur-X/XRechnung und das Profil; archiviert nichts |

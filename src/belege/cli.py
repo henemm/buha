@@ -9,7 +9,7 @@ import os
 import sqlite3
 import sys
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from . import archiv as archiv_mod
@@ -29,10 +29,17 @@ def _kurz(e: manifest.Eintrag) -> str:
 
 
 def cmd_gmail(args, k: config.Konfiguration) -> int:
+    if args.rueckwirkend and (args.seit is not None or not k.zuordnung_ab):
+        print("Fehler: " + ("--rueckwirkend und --seit gehen nicht zusammen" if args.seit is not None else
+                            "--rueckwirkend braucht ein Startdatum, in config.toml fehlt [zuordnung] ab")
+              + ". Nichts geändert.", file=sys.stderr)
+        return 2
     archiv = archiv_mod.oeffne(k)
     service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
     zustand = kern.lade_zustand(k.zustand_pfad)
     seit = date.fromisoformat(args.seit) if args.seit else gmail.startdatum(zustand)
+    if args.rueckwirkend:  # Vortag als Puffer: Gmail rechnet `after:` ab Mitternacht US-Pazifikzeit (#153)
+        seit = date.fromisoformat(k.zuordnung_ab) - timedelta(days=1)
     bestand = erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
     lauf_beginn = kern.jetzt_utc()
     print(f"Suche: {gmail.suche_mit_zeitraum(k.gmail_suche, seit)}")
@@ -452,6 +459,8 @@ def baue_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("gmail", help="Belege aus Gmail holen")
     s.add_argument("--seit", help="ab Datum JJJJ-MM-TT suchen (Standard: seit letztem Lauf)")
+    s.add_argument("--rueckwirkend", action="store_true",
+                   help="ab dem Tag vor [zuordnung] ab suchen, auch wenn der letzte Lauf jünger ist (nicht mit --seit)")
     s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
     s.set_defaults(func=cmd_gmail, schreibend=True)
