@@ -196,6 +196,22 @@ def hole(service, mail_id: str, pruefsumme: str) -> Fund | None:
     return treffer
 
 
+def suche_funde(service, suchen: list[str], hoechstens: int = 20) -> list[Fund]:
+    """#173: Funde zu den Treffern der Suchen, jede Mail einmal, höchstens `hoechstens` Mails: ihre Anhänge, ohne Anhang die
+    Mail selbst (teil_id MAIL_TEIL, wenn es ihre Rohform gibt). Nur lesend, nimmt nichts auf."""
+    ids: dict[str, None] = {}
+    for suche in suchen:
+        for mid in _nachrichten_ids(service, suche):
+            if len(ids) >= hoechstens:
+                break
+            ids[mid] = None
+    funde = []
+    for mid in ids:
+        anhaenge = _funde(service, mid)[2]
+        funde += anhaenge or [f for f in [_mail_fund(service, mid)] if f is not None]
+    return funde
+
+
 def importiere(
     service,
     archiv: Archiv,
