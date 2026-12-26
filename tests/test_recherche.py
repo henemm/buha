@@ -25,6 +25,7 @@ import socket
 import sqlite3
 import subprocess
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from decimal import Decimal
 
 import pytest
@@ -782,6 +783,27 @@ def test_messen_ac8_cli_trotz_schalter_aus_nur_zahlen(fall, monkeypatch, caplog,
               "Beispielwerk", "Z-A", "Z-B", hashlib.sha256(a["belege"][0][0]).hexdigest()[:12])
     for teil in privat:
         assert teil not in gemeldet, teil
+
+
+def test_messen_ablage_schreibt_datei_nur_mit_option(fall, monkeypatch, capsys, tmp_path):
+    a = paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer")
+    m = messbestand(fall, [a])
+    ordner = tmp_path / "ablage"
+    code, _ = cli_messen(m, monkeypatch, FakeClaude(modell(1, 90)), "--anzahl", "1", "--ablage", str(ordner))
+    assert code == 0
+    dateien = list(ordner.iterdir())
+    assert len(dateien) == 1 and dateien[0].name == f"recherche-messung-{date.today().isoformat()}.txt"
+    inhalt = dateien[0].read_text(encoding="utf-8")
+    assert inhalt == capsys.readouterr().out
+    assert inhalt.strip().splitlines()[-1] == "Nichts geändert."
+    assert "Musterhandel" not in inhalt and "Z-A" not in inhalt
+
+
+def test_messen_ohne_ablage_schreibt_keine_datei(fall, monkeypatch, tmp_path):
+    m = messbestand(fall, [paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer")])
+    vorher = set(Path(m.config_pfad).parent.rglob("recherche-messung-*"))
+    cli_messen(m, monkeypatch, FakeClaude(modell(1, 90)), "--anzahl", "1")
+    assert set(Path(m.config_pfad).parent.rglob("recherche-messung-*")) == vorher == set()
 
 
 def test_messen_ac9_nichts_wird_geschrieben(fall):
