@@ -1,0 +1,112 @@
+F.F..FF.FF.F.                                                            [100%]
+=================================== FAILURES ===================================
+____ test_168_ac1_einziger_beleg_gleichen_betrags_wird_eindeutig_zugeordnet ____
+
+    def test_168_ac1_einziger_beleg_gleichen_betrags_wird_eindeutig_zugeordnet():
+>       assert ordne_zu([_z168()], [_b168()], set()) == [("T1", "B1", 11900, "eindeutig")]
+E       AssertionError: assert [] == [('T1', 'B1',... 'eindeutig')]
+E         
+E         Right contains one more item: ('T1', 'B1', 11900, 'eindeutig')
+E         Use -v to get more diff
+
+tests/test_zuordnung.py:1054: AssertionError
+________ test_168_ac2_beleg_ausserhalb_des_weiten_fensters_stoert_nicht ________
+
+    def test_168_ac2_beleg_ausserhalb_des_weiten_fensters_stoert_nicht():
+        for datum in ("2025-04-09", "2026-06-10"):  # 366 Tage davor, 61 Tage danach
+            zweiter = b("B2", datum=datum, aussteller="Andere Firma AG")
+>           assert ordne_zu([_z168()], [_b168(), zweiter], set()) == [("T1", "B1", 11900, "eindeutig")], datum
+E           AssertionError: 2025-04-09
+E           assert [] == [('T1', 'B1',... 'eindeutig')]
+E             
+E             Right contains one more item: ('T1', 'B1', 11900, 'eindeutig')
+E             Use -v to get more diff
+
+tests/test_zuordnung.py:1068: AssertionError
+_______________ test_168_ac4_eingang_mit_gutschrift_ist_erlaubt ________________
+
+    def test_168_ac4_eingang_mit_gutschrift_ist_erlaubt():
+        """Gegenprobe zur Art: ein Eingang passt wie in `_regel` auch zu einer Gutschrift."""
+>       assert ordne_zu([_z168(betrag=11900)], [_b168(art="gutschrift")], set()) == [("T1", "B1", 11900, "eindeutig")]
+E       AssertionError: assert [] == [('T1', 'B1',... 'eindeutig')]
+E         
+E         Right contains one more item: ('T1', 'B1', 11900, 'eindeutig')
+E         Use -v to get more diff
+
+tests/test_zuordnung.py:1089: AssertionError
+_ test_168_ac5_zwei_dateien_derselben_rechnung_ein_paar_mit_kleinster_kennung __
+
+    def test_168_ac5_zwei_dateien_derselben_rechnung_ein_paar_mit_kleinster_kennung():
+        zwei = [_b168(s, nummer="FV-2026-0042") for s in ("B1b", "B1a")]
+>       assert ordne_zu([_z168()], zwei, set()) == [("T1", "B1a", 11900, "eindeutig")]
+E       AssertionError: assert [] == [('T1', 'B1a'... 'eindeutig')]
+E         
+E         Right contains one more item: ('T1', 'B1a', 11900, 'eindeutig')
+E         Use -v to get more diff
+
+tests/test_zuordnung.py:1094: AssertionError
+___________________ test_168_ac7_bruecke_lernt_aus_eindeutig ___________________
+
+tmp_path = PosixPath('/private/var/folders/9n/w5wl_q1x7j17v9y0b5nw6vj80000gn/T/pytest-of-hem/pytest-17/test_168_ac7_bruecke_lernt_aus0')
+
+    def test_168_ac7_bruecke_lernt_aus_eindeutig(tmp_path):
+        """Früher „eindeutig“ gepaart: „Abo App“ ↔ „Beispiel Software GmbH“; im April trägt die Brücke den Namen, obwohl ein
+        zweiter Beleg gleichen Betrags eines anderen Ausstellers im weiten Fenster liegt."""
+        sp = zuordnung.Speicher(tmp_path / "z.sqlite")
+        sp.speichere({}, [("T0", "B0", 11900, "eindeutig"), ("T9", "B9", 100, "name")], "2026-03-12T05:17:00+00:00")
+>       assert sorted(sp.bestaetigte()) == [("T0", "B0")]
+E       AssertionError: assert [] == [('T0', 'B0')]
+E         
+E         Right contains one more item: ('T0', 'B0')
+E         Use -v to get more diff
+
+tests/test_zuordnung.py:1118: AssertionError
+___________ test_168_ac8_eindeutige_bestandsdatei_deckt_die_zahlung ____________
+
+tmp_path = PosixPath('/private/var/folders/9n/w5wl_q1x7j17v9y0b5nw6vj80000gn/T/pytest-of-hem/pytest-17/test_168_ac8_eindeutige_bestan0')
+capsys = <_pytest.capture.CaptureFixture object at 0x109535a90>
+
+    def test_168_ac8_eindeutige_bestandsdatei_deckt_die_zahlung(tmp_path, capsys):
+        cfg = _mit_bestand_168(tmp_path)
+        capsys.readouterr()
+        assert main(cfg + ["zuordnen"]) == 0
+>       assert _deckung(tmp_path) == [("T6", 6400, "eindeutig")]
+E       AssertionError: assert [] == [('T6', 6400, 'eindeutig')]
+E         
+E         Right contains one more item: ('T6', 6400, 'eindeutig')
+E         Use -v to get more diff
+
+tests/test_cli.py:1136: AssertionError
+----------------------------- Captured stdout call -----------------------------
+3 Zahlungen geprüft, 1 neu zugeordnet, 1 insgesamt zugeordnet, 2 offen
+0 bei DATEV gedeckt (0 neu)
+_______ test_168_ac9_zweite_datei_derselben_rechnung_zaehlt_als_richtig ________
+
+tmp_path = PosixPath('/private/var/folders/9n/w5wl_q1x7j17v9y0b5nw6vj80000gn/T/pytest-of-hem/pytest-17/test_168_ac9_zweite_datei_ders0')
+
+    def test_168_ac9_zweite_datei_derselben_rechnung_zaehlt_als_richtig(tmp_path):
+        # GIVEN zwei gleiche Dateien der Rechnung ERF-1001; die Wahrheit trifft die zuerst gelesene Datei (…-2), die Zuordnung
+        #       wählt die kleinste Kennung (…-1, #103)
+        # WHEN werkzeuge/zuordnung_messen.py misst
+        # THEN zählt das Paar als richtig, nicht als falsch
+        blatt, finom = _blatt_alpha(tmp_path)
+        archiv = tmp_path / "belege.zip"
+        pdf = beleg("Alpha Wartung", "ERF-1001", "05.03.2026", "119,00")
+        with zipfile.ZipFile(archiv, "w") as z:
+            z.writestr("alpha-geheim-2.pdf", pdf)
+            z.writestr("alpha-geheim-1.pdf", pdf)
+        gesamt = _gesamt(messe(blatt, finom, archiv))
+>       assert "richtig 1," in gesamt and "falsch 0," in gesamt, gesamt
+E       AssertionError: Gesamt: richtig 0, falsch 1, ungeprüft 0, offen 0, Genauigkeit 0,0 %, Genauigkeit streng 0,0 %, Abdeckung 0,0 %
+E       assert ('richtig 1,' in 'Gesamt: richtig 0, falsch 1, ungeprüft 0, offen 0, Genauigkeit 0,0 %, Genauigkeit streng 0,0 %, Abdeckung 0,0 %')
+
+tests/test_zuordnung_messen.py:198: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_168_ac1_einziger_beleg_gleichen_betrags_wird_eindeutig_zugeordnet
+FAILED tests/test_zuordnung.py::test_168_ac2_beleg_ausserhalb_des_weiten_fensters_stoert_nicht
+FAILED tests/test_zuordnung.py::test_168_ac4_eingang_mit_gutschrift_ist_erlaubt
+FAILED tests/test_zuordnung.py::test_168_ac5_zwei_dateien_derselben_rechnung_ein_paar_mit_kleinster_kennung
+FAILED tests/test_zuordnung.py::test_168_ac7_bruecke_lernt_aus_eindeutig - As...
+FAILED tests/test_cli.py::test_168_ac8_eindeutige_bestandsdatei_deckt_die_zahlung
+FAILED tests/test_zuordnung_messen.py::test_168_ac9_zweite_datei_derselben_rechnung_zaehlt_als_richtig
+7 failed, 6 passed, 157 deselected in 0.57s

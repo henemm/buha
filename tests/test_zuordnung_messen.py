@@ -164,3 +164,54 @@ def test_140_ac11_beleg_in_fremdwaehrung_ist_keine_sammelzahlung(tmp_path):
     sammel = [z for z in aus.splitlines() if z.startswith("Sammelzahlung:")]
     assert sammel == ["Sammelzahlung: Wahrheit 0, richtig 0, falsch 0, offen 0"], aus
     _form_bleibt(aus)
+
+
+# ---- #168: doppelte Dateien derselben Rechnung zählen als richtig (AC-9, Spec docs/specs/fast/zuordnung-namensbruecke.md) -
+
+
+def _gesamt(aus: str) -> str:
+    return next(z for z in aus.splitlines() if z.startswith("Gesamt"))
+
+
+def _blatt_alpha(tmp_path) -> tuple[Path, Path]:
+    blatt = tmp_path / "kontoblatt.csv"
+    zeilen = ["Kontoblatt erfunden;;;;;;;;;", KOPF,
+              "70001;Alpha Wartung;05.03.2026;401;6495;Wartung;Alpha;ERF-1001;;119,00",
+              "70001;Alpha Wartung;21.03.2026;;1840;Bank;Zahlung;ERF-1001;119,00;"]
+    blatt.write_bytes(("\n".join(zeilen) + "\n").encode("utf-8-sig"))
+    finom = finom_csv(tmp_path / "finom.csv", [["21.03.2026 10:15:00", "Alpha Wartung GmbH", "Rechnung", "-119.00"]])
+    return blatt, finom
+
+
+def test_168_ac9_zweite_datei_derselben_rechnung_zaehlt_als_richtig(tmp_path):
+    # GIVEN zwei gleiche Dateien der Rechnung ERF-1001; die Wahrheit trifft die zuerst gelesene Datei (…-2), die Zuordnung
+    #       wählt die kleinste Kennung (…-1, #103)
+    # WHEN werkzeuge/zuordnung_messen.py misst
+    # THEN zählt das Paar als richtig, nicht als falsch
+    blatt, finom = _blatt_alpha(tmp_path)
+    archiv = tmp_path / "belege.zip"
+    pdf = beleg("Alpha Wartung", "ERF-1001", "05.03.2026", "119,00")
+    with zipfile.ZipFile(archiv, "w") as z:
+        z.writestr("alpha-geheim-2.pdf", pdf)
+        z.writestr("alpha-geheim-1.pdf", pdf)
+    gesamt = _gesamt(messe(blatt, finom, archiv))
+    assert "richtig 1," in gesamt and "falsch 0," in gesamt, gesamt
+
+
+def _ohne_nummer(datum: str) -> bytes:
+    return text_pdf(["Alpha Wartung GmbH", "Erfundene Straße 3, 12345 Musterstadt", "USt-IdNr.: DE123456789",
+                     f"Rechnungsdatum: {datum}", "1 Wartung Anlage 119,00 €", "MwSt 19 %", "Gesamtbetrag 119,00 €"])
+
+
+def test_168_ac9_verschiedene_rechnungen_ohne_nummer_bleiben_falsch(tmp_path):
+    # GIVEN zwei Rechnungen ohne Rechnungsnummer: die Wahrheit trifft die vom 05.03. (gleiches Datum wie im Kontoblatt),
+    #       die Zuordnung wählt die vom 25.03. (näher am Zahltag 21.03.)
+    # WHEN werkzeuge/zuordnung_messen.py misst
+    # THEN bleibt das Paar falsch
+    blatt, finom = _blatt_alpha(tmp_path)
+    archiv = tmp_path / "belege.zip"
+    with zipfile.ZipFile(archiv, "w") as z:
+        z.writestr("alpha-geheim-1.pdf", _ohne_nummer("05.03.2026"))
+        z.writestr("alpha-geheim-2.pdf", _ohne_nummer("25.03.2026"))
+    gesamt = _gesamt(messe(blatt, finom, archiv))
+    assert "richtig 0," in gesamt and "falsch 1," in gesamt, gesamt

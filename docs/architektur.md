@@ -269,6 +269,15 @@ den passenden Beleg aus dem Archiv zu, aber nur, wenn das Paar eindeutig ist; al
    nennt (`_grund` = `nummer`, Betrag kleiner als Brutto, Beleg frei oder nur mit Regel `teil` vergeben). Bisherige
    Teile (`Speicher.teilbetraege`) plus alle neuen dieses Laufs höchstens Brutto → alle neuen mit Regel `teil` und dem
    Zahlbetrag, sonst keiner.
+6. Regel `eindeutig` (#168, in `ordne_zu` nach den übrigen 1:1-Regeln, nur für danach noch offene Zahlungen und freie
+   Belege): Zahlung und Beleg in EUR, Betrag exakt, Belegart wie oben, Zahltag 0 bis 3 Tage nach dem Belegdatum, auch bei
+   abweichendem Namen. Sie gilt nur, wenn die Zahlung im weiten Fenster (Belegdatum 60 Tage nach bis 365 Tage vor dem
+   Zahltag) genau diesen einen freien Beleg gleichen Betrags und passender Art hat und der Beleg dort genau diese eine
+   offene Zahlung (Konkurrenten zählen auch in Fremdwährung); Dateien derselben Rechnung gelten wie bei `_einzeln` als
+   einer. Die Paare dieser Regel liefert `Speicher.bestaetigte()` zusätzlich der Namensbrücke (#72), sodass spätere
+   Zahlungen desselben Kontonamens per Regel `name` zugeordnet werden. Die DATEV-Deckung nutzt `ordne_zu` und damit auch
+   diese Regel. `zuordnung_messen.py` wertet ein Paar als richtig, wenn der Beleg dieselbe Rechnung ist wie die Wahrheit
+   (wie `_einzeln`, nie ohne Rechnungsnummer).
 
 Jeder Schritt bekommt die schon vergebenen Zahlungen und Belege (alte Zeilen und die der vorigen Schritte); alle neuen
 Zeilen kommen in einer Transaktion.
@@ -485,7 +494,7 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 | `dokument` | sha256, quelle, quell_id, empfangen_am, mime (= Archiv-Metadaten) |
 | `beleg` | id, dokument_sha, art, partner, rechnungsnr, datum, leistungszeitraum, Beträge je Steuersatz, währung, extraktion (xml/ki/manuell), geprüft |
 | `transaktion` | finom_id, datum (UTC), betrag (Cent, ausgehend negativ), waehrung, richtung, status, gegenpartei, iban, zweck, kategorie, roh (JSON), erstmals, zuletzt; seit #18 in `daten/bewegungen.sqlite` |
-| `zuordnung` | finom_id, sha256, betrag (Cent), regel (`name`/`nummer`, seit #85 auch `nachgereicht`, seit #140 `sammel-nummer`/`sammel-name`/`teil`, dann mehrere Zeilen je Zahlung bzw. Beleg; Euro je Beleg = `SUM(betrag)`), zeitpunkt, programm; Schlüssel finom_id + sha256, nur Einfügen; seit #19 in `daten/bewegungen.sqlite` |
+| `zuordnung` | finom_id, sha256, betrag (Cent), regel (`name`/`nummer`, seit #168 auch `eindeutig`, seit #85 auch `nachgereicht`, seit #140 `sammel-nummer`/`sammel-name`/`teil`, dann mehrere Zeilen je Zahlung bzw. Beleg; Euro je Beleg = `SUM(betrag)`), zeitpunkt, programm; Schlüssel finom_id + sha256, nur Einfügen; seit #19 in `daten/bewegungen.sqlite` |
 | `beleg_angaben` | sha256, angaben (JSON aus `auslesen.lies`), programm; Zwischenstand, jederzeit neu erzeugbar, kein Beleg; seit #19 in `daten/bewegungen.sqlite` |
 | `vorschlag` | sha256, konto, gegenkonto, schluessel, saetze, stufe, stufe_grund, gruende (JSON, technisch), betrag (Cent), datum, rechnungsnummer, dateiname, format, zeitpunkt, programm; offene werden je Lauf ersetzt; seit #96 in `daten/buchungen.sqlite` |
 | `entscheidung` | sha256, art (`bestaetigt`/`geaendert`), konto, gegenkonto, schluessel, zeitpunkt; nur Einfügen; seit #96 in `daten/buchungen.sqlite` |
