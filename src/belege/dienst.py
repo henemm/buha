@@ -375,16 +375,31 @@ def _offene_zahlungen(anfrage: web.Request) -> list[dict]:
     k = anfrage.app[KONFIG]
     if k is None or not k.zuordnung_ab:
         return []
-    bis = (datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date() - timedelta(days=7)).isoformat()
     try:
-        return zuordnung.lies_offene_zahlungen(_bewegungen(k), k.zuordnung_ab, bis)
+        return zuordnung.lies_offene_zahlungen(_bewegungen(k), k.zuordnung_ab, _bis_zahlungen(anfrage))
     except (sqlite3.Error, OSError):
         return []
 
 
+def _bis_zahlungen(anfrage: web.Request) -> str:
+    return (datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date() - timedelta(days=7)).isoformat()
+
+
+def _datev_gedeckt(anfrage: web.Request) -> int:
+    """#156: Zahlungen im selben Zeitraum wie `_offene_zahlungen`, deren Beleg im DATEV-Bestand liegt; Fehler ergeben 0."""
+    k = anfrage.app[KONFIG]
+    if k is None or not k.zuordnung_ab:
+        return 0
+    try:
+        return zuordnung.zaehle_datev(_bewegungen(k), k.zuordnung_ab, _bis_zahlungen(anfrage))
+    except (sqlite3.Error, OSError):
+        return 0
+
+
 async def aufgaben(anfrage: web.Request) -> web.Response:
     """Die offenen Anhänge der Merkliste, neueste zuerst; nur die festgelegten Felder (keine Mail-Kennungen, keine Pfade).
-    Dazu `zahlungen` (#84): Zahlungen ohne Beleg, unabhängig von der Merkliste."""
+    Dazu `zahlungen` (#84): Zahlungen ohne Beleg, unabhängig von der Merkliste; `datev` (#156): Zahl der Zahlungen mit
+    Beleg im DATEV-Bestand, nur wenn es welche gibt."""
     if (k := anfrage.app[KONFIG]) is None:
         return _json({"stapel": [], "zahlungen": []})
     try:
@@ -395,8 +410,9 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
               for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()]
     stapel.sort(key=lambda s: (s["datum"] or "", s["sha256"]), reverse=True)
     offen, auswahl, gebucht = await asyncio.to_thread(_offene_buchungen, k)
+    datev = await asyncio.to_thread(_datev_gedeckt, anfrage)
     return _json({"stapel": stapel, "zahlungen": await asyncio.to_thread(_offene_zahlungen, anfrage), "buchungen": offen,
-                  "auswahl": auswahl, "gebucht": gebucht})
+                  "auswahl": auswahl, "gebucht": gebucht, **({"datev": datev} if datev else {})})
 
 
 def _uebergabe_daten(anfrage: web.Request) -> dict:

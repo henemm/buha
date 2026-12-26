@@ -2,10 +2,12 @@
 
 Die Tabelle `transaktion`, Archiv und Manifest werden nur gelesen. `zuordnung` wird nur ergänzt, `beleg_angaben` ist ein
 jederzeit neu erzeugbarer Zwischenstand von `auslesen.lies`. `ohne_beleg` (#84) hält Zahlungen, für die „Kein Beleg nötig“
-gewählt wurde, mit Grund und Zeitpunkt.
+gewählt wurde, mit Grund und Zeitpunkt. `datev_deckung` (#156) hält Zahlungen, deren Beleg im DATEV-Bestand liegt
+(nie im Archiv); sie wird erst beim ersten Eintrag angelegt.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -17,8 +19,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from . import __version__
-from .auslesen import Angaben, Teil
-from .erkennung import normiert
+from .auslesen import Angaben, Teil, lies
+from .erkennung import Regeln, normiert
 from .kontierung import namenswoerter
 
 PROGRAMM = f"belege {__version__}"
@@ -36,6 +38,8 @@ TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha25
             "CREATE TABLE IF NOT EXISTS beleg_angaben (sha256 TEXT PRIMARY KEY, angaben TEXT NOT NULL, programm TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS ohne_beleg (finom_id TEXT PRIMARY KEY, grund TEXT NOT NULL, zeitpunkt TEXT NOT NULL, "
             "programm TEXT NOT NULL)")
+DECKUNG = ("CREATE TABLE IF NOT EXISTS datev_deckung (finom_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE, "
+           "betrag INTEGER NOT NULL, regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
 
 
 def zahlungen(transaktionen: list[dict]) -> list[dict]:
@@ -55,7 +59,7 @@ def lies_offene_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
         if "transaktion" not in da:
             return []
         ohne = "".join(f" AND NOT EXISTS (SELECT 1 FROM {t} x WHERE x.finom_id = t.finom_id)"
-                       for t in ("zuordnung", "ohne_beleg") if t in da)
+                       for t in ("zuordnung", "ohne_beleg", "datev_deckung") if t in da)
         zeilen = db.execute(
             "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck FROM transaktion t "
             "WHERE status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 AND tag BETWEEN ? AND ?" + ohne
@@ -120,6 +124,45 @@ def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], verge
     #72: Banknamen lernt sie aus `bestaetigt` und den Nummern-Paaren dieses Laufs."""
     erste = _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, bestaetigt))
     return _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, [*bestaetigt, *(p[:2] for p in erste if p[3] == "nummer")]))
+
+
+def ordne_datev_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], bestand: list[tuple[str, Angaben]],
+                   vergeben: set[str], bestaetigt=()) -> list[tuple]:
+    """#156: Paare (finom_id, sha256, betrag in Cent, regel) mit Bestandsdateien nach denselben Regeln wie `ordne_zu`.
+    Archiv-Belege konkurrieren mit (mehrdeutig bleibt offen), bilden hier aber nie ein Paar."""
+    eigene = {s for s, _ in bestand} - {s for s, _ in belege}
+    return [p for p in ordne_zu(transaktionen, [*belege, *bestand], vergeben, bestaetigt) if p[1] in eigene]
+
+
+def lies_bestand(ordner: Path, regeln: Regeln) -> list[tuple[str, Angaben]]:
+    """#156: (sha256, Angaben) je Datei im DATEV-Bestand, nur lesend; fehlt der Ordner: FileNotFoundError."""
+    if not ordner.is_dir():
+        raise FileNotFoundError("Bestandsordner fehlt")
+    aus: dict[str, Angaben] = {}
+    for pfad in sorted(p for p in ordner.rglob("*") if p.is_file() and not p.name.startswith(".")):
+        daten = pfad.read_bytes()
+        sha = hashlib.sha256(daten).hexdigest()
+        if sha not in aus:
+            aus[sha] = lies(daten, pfad.name, regeln)
+    return list(aus.items())
+
+
+def zaehle_datev(pfad: Path, ab: str, bis: str) -> int:
+    """#156: Zahlungen wie `lies_offene_zahlungen`, deren Beleg im DATEV-Bestand liegt. Nur lesend, legt nichts an."""
+    if not pfad.exists():
+        return 0
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    try:
+        da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if {"transaktion", "datev_deckung"} - da:
+            return 0
+        ohne = "".join(f" AND NOT EXISTS (SELECT 1 FROM {t} x WHERE x.finom_id = t.finom_id)"
+                       for t in ("zuordnung", "ohne_beleg") if t in da)
+        return db.execute(
+            "SELECT count(*) FROM transaktion t JOIN datev_deckung d ON d.finom_id = t.finom_id WHERE t.status = 'Completed' "
+            "AND t.waehrung = 'EUR' AND t.betrag != 0 AND substr(t.datum, 1, 10) BETWEEN ? AND ?" + ohne, (ab, bis)).fetchone()[0]
+    finally:
+        db.close()
 
 
 def _einzeln(belege: list[tuple[str, Angaben]], vergeben: set[str]) -> list[tuple[str, Angaben]]:
@@ -426,6 +469,37 @@ class Speicher:
                                                    "HAVING SUM(regel != 'teil') = 0")}
         finally:
             db.close()
+
+    def decke(self, paare: list[tuple], jetzt: str) -> None:
+        """#156: Deckungen durch den DATEV-Bestand einfügen; schon gedeckte Zahlungen oder Dateien bleiben, wie sie sind."""
+        db = self._verbinde()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(DECKUNG)
+            db.executemany("INSERT OR IGNORE INTO datev_deckung (finom_id, sha256, betrag, regel, zeitpunkt, programm) "
+                           "VALUES (?, ?, ?, ?, ?, ?)", [(*p, jetzt, PROGRAMM) for p in paare])
+            db.execute("COMMIT")
+        finally:
+            db.close()
+
+    def gedeckte(self) -> list[tuple[str, str]]:
+        """#156: (finom_id, sha256) aus `datev_deckung`; ohne Tabelle leer."""
+        db = self._verbinde()
+        try:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'datev_deckung'").fetchone():
+                return []
+            return [(z[0], z[1]) for z in db.execute("SELECT finom_id, sha256 FROM datev_deckung")]
+        finally:
+            db.close()
+
+    def datev_vergeben(self) -> set[str]:
+        """#156: was für die Deckung nicht mehr frei ist: gedeckte Zahlungen und Dateien, „Kein Beleg nötig“."""
+        db = self._verbinde()
+        try:
+            ohne = {z[0] for z in db.execute("SELECT finom_id FROM ohne_beleg")}
+        finally:
+            db.close()
+        return ohne | {x for p in self.gedeckte() for x in p}
 
     def offene_zahlungen(self, ab: str, bis: str) -> list[dict]:
         return lies_offene_zahlungen(self.pfad, ab, bis)

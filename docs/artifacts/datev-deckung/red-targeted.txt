@@ -1,0 +1,46 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 541 items / 530 deselected / 11 selected
+
+tests/test_zuordnung.py FFFFFF                                           [ 54%]
+tests/test_cli.py F.                                                     [ 72%]
+tests/test_dienst.py FF                                                  [ 90%]
+tests/test_uebergaben.py F                                               [100%]
+
+=================================== FAILURES ===================================
+E   AttributeError: module 'belege.zuordnung' has no attribute 'ordne_datev_zu'. Did you mean '.ordne_sammel_zu' instead of '.ordne_datev_zu'?
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_zuordnung.py:982: AttributeError: module 'belege.zuordnung' has no attribute 'ordne_datev_zu'. Did you mean '.ordne_sammel_zu' instead of '.ordne_datev_zu'?
+E   AttributeError: module 'belege.zuordnung' has no attribute 'ordne_datev_zu'. Did you mean '.ordne_sammel_zu' instead of '.ordne_datev_zu'?
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_zuordnung.py:987: AttributeError: module 'belege.zuordnung' has no attribute 'ordne_datev_zu'. Did you mean '.ordne_sammel_zu' instead of '.ordne_datev_zu'?
+E   AttributeError: module 'belege.zuordnung' has no attribute 'zaehle_datev'
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_zuordnung.py:999: AttributeError: module 'belege.zuordnung' has no attribute 'zaehle_datev'
+E   AttributeError: 'Speicher' object has no attribute 'datev_vergeben'
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_zuordnung.py:1010: AttributeError: 'Speicher' object has no attribute 'datev_vergeben'
+E   AttributeError: 'Speicher' object has no attribute 'decke'
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_zuordnung.py:1025: AttributeError: 'Speicher' object has no attribute 'decke'
+E   AttributeError: module 'belege.zuordnung' has no attribute 'zaehle_datev'
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_zuordnung.py:1031: AttributeError: module 'belege.zuordnung' has no attribute 'zaehle_datev'
+E   AssertionError: assert ('1 bei DATEV gedeckt (1 neu)' in '4 Zahlungen geprüft, 1 neu zugeordnet, 1 insgesamt zugeordnet, 3 offen\n')
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_cli.py:1073: AssertionError: assert ('1 bei DATEV gedeckt (1 neu)' in '4 Zahlungen geprüft, 1 neu zugeordnet, 1 insgesamt zugeordnet, 3 offen\n')
+E   AttributeError: 'Speicher' object has no attribute 'decke'
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_dienst.py:3056: AttributeError: 'Speicher' object has no attribute 'decke'
+E   KeyError: 'zahlungen.datev.viele'
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_dienst.py:3064: KeyError: 'zahlungen.datev.viele'
+E   AttributeError: 'Speicher' object has no attribute 'decke'
+/Users/hem/Developer/buha/.claude/worktrees/logical-hatching-graham/tests/test_uebergaben.py:1268: AttributeError: 'Speicher' object has no attribute 'decke'
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_156_ac1_bestandsdatei_deckt_offene_zahlung
+FAILED tests/test_zuordnung.py::test_156_ac2_archiv_hat_vorrang_und_mehrdeutig_bleibt_offen
+FAILED tests/test_zuordnung.py::test_156_ac1_ac4_deckung_verbirgt_die_zahlung_und_zaehlt
+FAILED tests/test_zuordnung.py::test_156_ac6_zweites_decken_ohne_doppelte_eintraege_und_vergeben
+FAILED tests/test_zuordnung.py::test_156_ac2_gedeckte_zahlung_mit_spaeterem_archiv_beleg_zaehlt_nicht_doppelt
+FAILED tests/test_zuordnung.py::test_156_ac5_ohne_tabelle_zaehlt_null_und_legt_nichts_an
+FAILED tests/test_cli.py::test_156_ac1_ac2_ac6_zuordnen_mit_bestand_zweimal
+FAILED tests/test_dienst.py::test_156_ac3_gedeckte_zahlungen_als_eigene_zeile
+FAILED tests/test_dienst.py::test_156_ac3_wortlaut_im_katalog_und_in_der_app
+FAILED tests/test_uebergaben.py::test_156_ac4_gedeckte_zahlung_zaehlt_nicht_als_offen
+================= 10 failed, 1 passed, 530 deselected in 1.28s =================

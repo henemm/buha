@@ -137,6 +137,8 @@ TEXTE = {
     "zahlungen.titel": "Zahlungen ohne Beleg",
     "zahlungen.anzahl.eins": "1 Zahlung",
     "zahlungen.anzahl.viele": "{n} Zahlungen",
+    "zahlungen.datev.eins": "1 weitere liegt bei DATEV",  # #156
+    "zahlungen.datev.viele": "{n} weitere liegen bei DATEV",
     "zahlung.titel": "Zahlung ohne Beleg",
     "zahlung.ohne.namen": "Ohne Namen",
     "zahlung.empfaenger": "Empfänger",

@@ -120,7 +120,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "anmeldung.code.andere": "Andere Adresse",
         "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
         **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
-        **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16,
+        **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16, **NEUE_WORTLAUTE_156,
         # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
         "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
         "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
@@ -3038,3 +3038,32 @@ async def test_8_ac4_gegenkonto_teile_ohne_steuer_400(buchungen_client):
     antwort = await c.entscheiden(sha, lieferant=70101, konto=4920, teile=KONTO_TEILE_8)
     assert antwort.status == 400 and await antwort.json() == {"fehler": "werte"}
     assert _entscheidungen(c) == []
+
+
+# ---- #156: Zahlungen mit Beleg im DATEV-Bestand (AC-3) -----------------------------------------------------------------
+
+NEUE_WORTLAUTE_156 = {"zahlungen.datev.eins": "1 weitere liegt bei DATEV", "zahlungen.datev.viele": "{n} weitere liegen bei DATEV"}
+
+
+async def test_156_ac3_gedeckte_zahlungen_als_eigene_zeile(zahlungen_client):
+    from conftest import zahlung
+
+    from belege import zuordnung
+
+    c = await zahlungen_client([zahlung("Z1", "2026-11-30", -490, "Beispielbank AG", "Kontoführung November"),
+                                zahlung("Z2", "2026-11-28", -2380, "Beispiel Hosting GmbH", "Server"),
+                                zahlung("Z3", "2026-11-27", -1190, "Beispiel Hosting GmbH", "Server")])
+    vorher = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
+    assert "datev" not in vorher and [z["finom_id"] for z in vorher["zahlungen"]] == ["Z1", "Z2", "Z3"]
+    zuordnung.Speicher(c.m.bewegungen).decke([("Z2", "D2", 2380, "name"), ("Z3", "D3", 1190, "name")],
+                                             "2026-12-01T05:17:00+00:00")
+    daten = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
+    assert [z["finom_id"] for z in daten["zahlungen"]] == ["Z1"] and daten["datev"] == 2
+    assert set(daten) == set(vorher) | {"datev"}
+
+
+def test_156_ac3_wortlaut_im_katalog_und_in_der_app():
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_156} == NEUE_WORTLAUTE_156
+    quelle = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "zahlungen.datev.viele" in quelle and "antwort.datev" in quelle
+    assert not _enthaelt_wortlaut(quelle, "weitere liegen bei DATEV")

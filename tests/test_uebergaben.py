@@ -1255,3 +1255,16 @@ def test_140_kursdifferenzkonto_aus_der_config(tmp_path):
     assert config.lade(tmp_path / "ohne.toml").datev.kursdifferenzkonto is None
     vorlage = (Path(__file__).parent.parent / "config.example.toml").read_text(encoding="utf-8")
     assert "kursdifferenzkonto" in vorlage
+
+
+
+def test_156_ac4_gedeckte_zahlung_zaehlt_nicht_als_offen(tmp_path):
+    """#156 AC-4: GIVEN die offene Zahlung Z-OFFEN liegt mit Beleg im DATEV-Bestand WHEN die Übersicht zählt
+    THEN zählt sie nicht unter offen.zahlungen."""
+    from conftest import uebersicht_bestand
+
+    k, _ = uebersicht_bestand(tmp_path)
+    assert _uebersicht(k)["offen"]["zahlungen"] == 1
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").decke([("Z-OFFEN", "D-OFFEN", 2000, "name")],
+                                                            "2026-12-22T08:00:00+00:00")
+    assert _uebersicht(k)["offen"]["zahlungen"] == 0

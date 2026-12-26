@@ -117,7 +117,7 @@ async function aufgabenLaden(waehle = null) {
     eintragLoeschen();
     if (weiter()) return;
     ansicht(true, 'aufgaben.titel');
-    [stapel, zahlungen, offen, stapelDa] = [antwort.stapel, antwort.zahlungen ?? [], waehle, true];
+    [stapel, zahlungen, offen, stapelDa, datev] = [antwort.stapel, antwort.zahlungen ?? [], waehle, true, antwort.datev ?? 0];
     [buchungen, auswahl, gebucht, gebuchtAlle] = [antwort.buchungen ?? [], antwort.auswahl ?? auswahl, antwort.gebucht ?? [], false];
     anhaengeZeigen();
   } catch (fehler) {
@@ -285,10 +285,11 @@ async function belegeLaden() {
 }
 
 // ---- Anhänge der Merkliste (#13): Liste, Anhang, archivieren oder weglassen; nichts davon wird auf dem Gerät gespeichert ----
-let stapel = [], zahlungen = [], stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
+let stapel = [], zahlungen = [], datev = 0, stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
 const tag = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 const anhAnzahl = n => (n === 1 ? T['anhaenge.anzahl.eins'] : T['anhaenge.anzahl.viele'].replace('{n}', n));
 const zahlAnzahl = n => (n === 1 ? T['zahlungen.anzahl.eins'] : T['zahlungen.anzahl.viele'].replace('{n}', n));
+const datevZeile = n => (n === 1 ? T['zahlungen.datev.eins'] : T['zahlungen.datev.viele'].replace('{n}', n)); // #156
 const fGeld = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const geld = cent => (cent < 0 ? '−' : '+') + fGeld.format(Math.abs(cent) / 100) + ' €';
 const zahlungName = z => z.gegenpartei || T['zahlung.ohne.namen'];
@@ -302,16 +303,22 @@ function anhaengeZeigen() {
   const n = offenGesamt();
   zahlSetzen(n);
   buchungenListe();
-  $('#leer').hidden = n > 0 || gebucht.length > 0;
-  $('#anhaenge').hidden = !n && !gebucht.length;
-  document.body.classList.toggle('zeige-anhaenge', n > 0 || gebucht.length > 0);
+  const da = n > 0 || gebucht.length > 0 || datev > 0;
+  $('#leer').hidden = da;
+  $('#anhaenge').hidden = !da;
+  document.body.classList.toggle('zeige-anhaenge', da);
   if (![...stapel.map(a => a.sha256), ...zahlungen.map(z => z.finom_id)].includes(offen)) offen = stapel[0]?.sha256 ?? zahlungen[0]?.finom_id ?? null;
   $('#anhangGruppe').hidden = !stapel.length;
-  $('#zahlungGruppe').hidden = !zahlungen.length;
+  $('#zahlungGruppe').hidden = !zahlungen.length && !datev;
   $('#anhangAnzahl').textContent = anhAnzahl(stapel.length);
   $('#zahlungAnzahl').textContent = zahlAnzahl(zahlungen.length);
   $('#anhangZeilen').replaceChildren(...stapel.map(anhangZeile));
   $('#zahlungZeilen').replaceChildren(...zahlungen.map(zahlungZeile));
+  let d = $('#datevZeile'); // #156: gedeckte Zahlungen nur als Zahl, ohne Auswahl
+  if (!d) $('#zahlungZeilen').after(d = el('p', 'hinweis'));
+  d.id = 'datevZeile';
+  d.textContent = datev ? datevZeile(datev) : '';
+  d.hidden = !datev;
   auswahlZeigen();
 }
 /** Rechts steht der gewählte Anhang oder die gewählte Zahlung. */

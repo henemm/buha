@@ -973,3 +973,66 @@ def test_116_bankname_zusammengeschrieben_trifft_aussteller_mit_leerzeichen():
 def test_116_anderer_name_bleibt_ohne_treffer():
     z = t("T1", gegen="EXAMPLEPAY.COM")
     assert ordne_zu([z], [b("B1", aussteller="Beispiel Handel GmbH")], set()) == []
+
+
+# ---- #156: Zahlungen mit Beleg im DATEV-Bestand (Spec docs/specs/fast/datev-deckung.md) ----------------------------
+
+
+def test_156_ac1_bestandsdatei_deckt_offene_zahlung():
+    assert zuordnung.ordne_datev_zu([t("Z1")], [], [b("D1")], set()) == [("Z1", "D1", 11900, "name")]
+
+
+def test_156_ac2_archiv_hat_vorrang_und_mehrdeutig_bleibt_offen():
+    # Zahlung mit Archiv-Beleg (vergeben) bekommt keine Deckung
+    assert zuordnung.ordne_datev_zu([t("Z1")], [b("A1")], [b("D1")], {"Z1", "A1"}) == []
+    # eine Bestandsdatei, zwei gleich passende Zahlungen: keine Mehrfachzuordnung, beide offen
+    assert zuordnung.ordne_datev_zu([t("Z1"), t("Z2")], [], [b("D1")], set()) == []
+    # freier Archiv-Beleg passt genauso: nicht eindeutig, nie ein Paar mit dem Archiv-Beleg
+    assert zuordnung.ordne_datev_zu([t("Z1")], [b("A1")], [b("D1")], set()) == []
+    # schon vergebene Bestandsdatei zählt nicht
+    assert zuordnung.ordne_datev_zu([t("Z1")], [], [b("D1")], {"D1"}) == []
+
+
+def test_156_ac1_ac4_deckung_verbirgt_die_zahlung_und_zaehlt(tmp_path):
+    pfad = _zahlungen_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    assert zuordnung.zaehle_datev(pfad, "2026-10-01", "2026-12-31") == 0
+    s.decke([("Z-NEU", "D-NEU", 490, "name")], "2026-12-01T05:17:00+00:00")
+    offen = [z["finom_id"] for z in zuordnung.lies_offene_zahlungen(pfad, "2026-10-01", "2026-12-31")]
+    assert "Z-NEU" not in offen and "Z-ALT" in offen
+    assert zuordnung.zaehle_datev(pfad, "2026-10-01", "2026-12-31") == 1
+    assert zuordnung.zaehle_datev(pfad, "2026-12-01", "2026-12-31") == 0  # nur im Zeitraum
+
+
+def test_156_ac6_zweites_decken_ohne_doppelte_eintraege_und_vergeben(tmp_path):
+    pfad = _zahlungen_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    assert s.datev_vergeben() == set()
+    s.decke([("Z-NEU", "D-NEU", 490, "name")], "2026-12-01T05:17:00+00:00")
+    s.decke([("Z-NEU", "D-NEU", 490, "name"), ("Z-ALT", "D-NEU", 250000, "name")], "2026-12-02T05:17:00+00:00")
+    db = sqlite3.connect(pfad)
+    try:
+        assert db.execute("SELECT finom_id, sha256 FROM datev_deckung").fetchall() == [("Z-NEU", "D-NEU")]
+    finally:
+        db.close()
+    s.kein_beleg("Z-ALT", "Bankgebühr", "2026-12-02T05:17:00+00:00")
+    assert s.datev_vergeben() == {"Z-NEU", "D-NEU", "Z-ALT"}
+
+
+def test_156_ac2_gedeckte_zahlung_mit_spaeterem_archiv_beleg_zaehlt_nicht_doppelt(tmp_path):
+    pfad = _zahlungen_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    s.decke([("Z-ZUGEORDNET", "D-X", 11900, "name")], "2026-12-01T05:17:00+00:00")
+    assert zuordnung.zaehle_datev(pfad, "2026-10-01", "2026-12-31") == 0
+
+
+def test_156_ac5_ohne_tabelle_zaehlt_null_und_legt_nichts_an(tmp_path):
+    pfad = _zahlungen_db(tmp_path)
+    assert zuordnung.zaehle_datev(pfad, "2026-01-01", "2026-12-31") == 0
+    assert zuordnung.zaehle_datev(tmp_path / "fehlt.sqlite", "2026-01-01", "2026-12-31") == 0
+    assert not (tmp_path / "fehlt.sqlite").exists()
+    db = sqlite3.connect(pfad)
+    try:
+        assert "datev_deckung" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        db.close()
