@@ -118,6 +118,7 @@ async function aufgabenLaden(waehle = null) {
     if (weiter()) return;
     ansicht(true, 'aufgaben.titel');
     [stapel, zahlungen, offen, stapelDa, datev] = [antwort.stapel, antwort.zahlungen ?? [], waehle, true, antwort.datev ?? 0];
+    regeln = antwort.regeln ?? [];
     weggelassen = antwort.weggelassen ?? [];
     [buchungen, auswahl, gebucht, gebuchtAlle] = [antwort.buchungen ?? [], antwort.auswahl ?? auswahl, antwort.gebucht ?? [], false];
     anhaengeZeigen();
@@ -286,7 +287,7 @@ async function belegeLaden() {
 }
 
 // ---- Anhänge der Merkliste (#13): Liste, Anhang, archivieren oder weglassen; nichts davon wird auf dem Gerät gespeichert ----
-let stapel = [], weggelassen = [], zahlungen = [], datev = 0, stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
+let stapel = [], weggelassen = [], zahlungen = [], regeln = [], datev = 0, stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
 const tag = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 const anhAnzahl = n => (n === 1 ? T['anhaenge.anzahl.eins'] : T['anhaenge.anzahl.viele'].replace('{n}', n));
 const zahlAnzahl = n => (n === 1 ? T['zahlungen.anzahl.eins'] : T['zahlungen.anzahl.viele'].replace('{n}', n));
@@ -304,7 +305,7 @@ function anhaengeZeigen() {
   const n = offenGesamt();
   zahlSetzen(n);
   buchungenListe();
-  const da = n > 0 || gebucht.length > 0 || datev > 0;
+  const da = n > 0 || gebucht.length > 0 || datev > 0 || regeln.length > 0;
   $('#leer').hidden = da;
   $('#anhaenge').hidden = !da;
   document.body.classList.toggle('zeige-anhaenge', da);
@@ -321,7 +322,37 @@ function anhaengeZeigen() {
   d.textContent = datev ? datevZeile(datev) : '';
   d.hidden = !datev;
   weggelassenListe();
+  regelListe();
   auswahlZeigen();
+}
+/** #155: Regeln „Kein Beleg nötig“ je Gegenpartei; keine Aufgabe, keine Pfeiltasten-Zeile, jede mit „Aufheben“. */
+const regelDatum = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
+function regelListe() {
+  $('#regelGruppe').hidden = !regeln.length;
+  $('#regelKopf span').textContent = regeln.length === 1 ? T['regeln.anzahl.eins'] : T['regeln.anzahl.viele'].replace('{n}', regeln.length);
+  $('#regelMeldung').hidden = true;
+  $('#regelZeilen').replaceChildren(...regeln.map(regelZeile));
+}
+function regelZeile(r) {
+  const z = el('div', 'zeile'), txt = el('span', 'txt'), knopf = el('button', 'btn quiet', T['regeln.aufheben']);
+  txt.append(el('b', 'name', r.name), el('span', 'sub', T['regeln.seit'].replace('{grund}', () => r.grund).replace('{datum}', regelDatum(r.zeitpunkt))));
+  knopf.type = 'button';
+  knopf.addEventListener('click', () => regelAufheben(r, knopf));
+  z.append(txt, knopf);
+  return z;
+}
+async function regelAufheben(r, knopf) {
+  knopf.disabled = true;
+  $('#regelMeldung').hidden = true;
+  const [status, fehler] = await postSenden('/api/regeln/' + encodeURIComponent(r.schluessel) + '/aufheben');
+  if (status === 401) return anmeldungZeigen();
+  if (status !== 200 && status !== 404) {
+    knopf.disabled = false;
+    $('#regelMeldung').textContent = T[zahlungFehler(status, fehler)];
+    $('#regelMeldung').hidden = false;
+    return;
+  }
+  aufgabenLaden();
 }
 /** #163: Weggelassene, die automatisch weggelassenen mit der Begründung von Claude; „Zurückholen“ macht sie wieder offen. */
 function weggelassenListe() {
@@ -401,11 +432,20 @@ function grundPruefen() {
   $('#zahlungText').hidden = g !== 'anderer';
   $('#keinBeleg').disabled = zahlungLaeuft || !g || (g === 'anderer' && !$('#zahlungText').value.trim());
 }
+/** #155: Kästchen „Für alle Zahlungen an {Name} merken“, nie vorgewählt, nur bei Zahlungen mit Namen. */
+function immerZeigen(p) {
+  const name = p?.gegenpartei && /[\p{L}\p{N}]/u.test(p.gegenpartei) ? p.gegenpartei : null;
+  $('#immer').checked = false;
+  $('#immerZeile').hidden = !name;
+  $('#immerText').textContent = name ? T['zahlung.immer'].replace('{name}', () => name) : '';
+  $('#immerHinweis').hidden = true;
+}
 function zahlungZeigen(p) {
   $('#zahlung').hidden = !p;
   zahlungMeldung();
   for (const r of document.querySelectorAll('#zahlungWahl input')) r.checked = false; // kein Grund ist vorgewählt
   $('#zahlungText').value = '';
+  immerZeigen(p);
   grundPruefen();
   if (p?.finom_id !== dateiFuer) dateiSetzen(null, p?.finom_id); // Wechsel der Zahlung leert die Wahl (#85)
   vorschlaegeZeigen(p);
@@ -480,9 +520,9 @@ async function entscheiden(weg) {
   anhaengeZeigen();
   leisteZeigen(weg === 'weglassen' ? 'anhang.weggelassen' : 'anhang.archiviert', a);
 }
-function leisteZahlung(p) {
+function leisteZahlung(p, immer = false) {
   clearTimeout(leisteUhr);
-  zuletzt = { zahlung: p };
+  zuletzt = { zahlung: p, immer };
   $('#leisteText').textContent = T['zahlung.erledigt'].replace('{name}', () => zahlungName(p));
   $('#leisteMeldung').hidden = true;
   $('#rueckgaengig').hidden = false;
@@ -497,7 +537,8 @@ async function keinBeleg() {
   grundPruefen();
   zahlungMeldung();
   const nr = ladung;
-  const [status, fehler] = await postSenden(zahlungPfad(p, 'kein-beleg'), { grund, text: $('#zahlungText').value });
+  const immer = !$('#immerZeile').hidden && $('#immer').checked;
+  const [status, fehler] = await postSenden(zahlungPfad(p, 'kein-beleg'), { grund, text: $('#zahlungText').value, ...(immer ? { immer } : {}) });
   zahlungLaeuft = false;
   grundPruefen();
   if (status === 401) return anmeldungZeigen();
@@ -512,7 +553,8 @@ async function keinBeleg() {
   zahlungen.splice(i, 1);
   offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
-  leisteZahlung(p);
+  if (immer) await aufgabenLaden(offen); // #155: andere Zahlungen der Gegenpartei fallen weg, die neue Regel steht in der Gruppe
+  leisteZahlung(p, immer);
 }
 // ---- Zuordnen (#167, Entwurf A): bis zu drei Vorschläge über dem Nachreichen --------------------------------------
 let zuordnenLaeuft = false;
@@ -647,7 +689,7 @@ async function rueckgaengig() {
   anhangMeldung();
   zahlungMeldung();
   $('#leisteMeldung').hidden = true;
-  const [status, fehler] = a.zahlung ? await postSenden(zahlungPfad(a.zahlung, 'zurueck')) : await anhangSenden(a.sha256, 'zurueck');
+  const [status, fehler] = a.zahlung ? await postSenden(zahlungPfad(a.zahlung, 'zurueck'), a.immer ? { immer: true } : undefined) : await anhangSenden(a.sha256, 'zurueck');
   if (status === 401) return anmeldungZeigen();
   if (nr !== ladung) return; // beim nächsten Öffnen der Aufgaben kommt der Stand frisch vom Dienst
   if (status !== 200 && status !== 404) {
@@ -665,6 +707,7 @@ $('#zahlungNochmal').addEventListener('click', () => nochmal?.());
 $('#zahlungZurueck').addEventListener('click', () => document.body.classList.remove('beleg-offen'));
 for (const feld of ['#zahlungWahl', '#zahlungText']) $(feld).addEventListener('input', grundPruefen);
 $('#keinBeleg').addEventListener('click', keinBeleg);
+$('#immer').addEventListener('change', () => { $('#immerHinweis').hidden = !$('#immer').checked; });
 $('#anhangZurueck').addEventListener('click', () => document.body.classList.remove('beleg-offen'));
 
 // ---- Buchungen prüfen (#22, ADR-0012): Gruppe in der Liste, Prüfansicht mit Beleg links, Vorschlag rechts -----------

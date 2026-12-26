@@ -158,6 +158,11 @@ TEXTE = {
     "zahlung.grund.privat": "Privat (Gesellschafter)",  # #7: Paket bucht gegen das Verrechnungskonto
     "zahlung.grund.anderer": "Anderer Grund",
     "zahlung.grund.platzhalter": "Grund in ein paar Worten",
+    "zahlung.immer": "Für alle Zahlungen an {name} merken",
+    "zahlung.immer.hinweis": "Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
+                             "Du kannst die Regel unten in der Liste aufheben.",
+    "regeln.titel": "Regeln: Kein Beleg nötig", "regeln.anzahl.eins": "1 Regel", "regeln.anzahl.viele": "{n} Regeln",
+    "regeln.seit": "{grund} · seit {datum}", "regeln.aufheben": "Aufheben",
     "zahlung.kein.beleg": "Kein Beleg nötig",
     "zahlung.kein.beleg.hinweis": "Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.",
     "zahlung.erledigt": "Kein Beleg nötig: {name}",

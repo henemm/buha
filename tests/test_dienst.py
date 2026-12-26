@@ -3454,7 +3454,7 @@ def _regeln_db(c):
         db.close()
 
 
-async def _regeln(c):
+async def _regeln_antwort(c):
     antwort = await c.get("/api/aufgaben", headers=c.kopf)
     assert antwort.status == 200, await antwort.text()
     return (await antwort.json())["regeln"]
@@ -3471,13 +3471,13 @@ def _zahlungen_155():
 
 async def test_155_ac1_immer_schreibt_einzeleintrag_und_regel_und_verbirgt_alle_der_gegenpartei(zahlungen_client):
     c = await zahlungen_client(_zahlungen_155())
-    assert await _regeln(c) == []
+    assert await _regeln_antwort(c) == []
     antwort = await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
     assert antwort.status == 200 and await antwort.json() == {"ok": True}
     assert [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D"]
     assert [e[0] for e in _ohne_beleg(c)] == ["A"]
     assert _regeln_db(c) == [("FINANZAMTBEISPIELSTADT", "Finanzamt Beispielstadt", "Zahlung ans Finanzamt", _regeln_db(c)[0][3])]
-    regeln = await _regeln(c)
+    regeln = await _regeln_antwort(c)
     assert len(regeln) == 1 and set(regeln[0]) == {"schluessel", "name", "grund", "zeitpunkt"}
     assert (regeln[0]["schluessel"], regeln[0]["name"], regeln[0]["grund"]) == (
         "FINANZAMTBEISPIELSTADT", "Finanzamt Beispielstadt", "Zahlung ans Finanzamt")
@@ -3489,14 +3489,14 @@ async def test_155_ac1_name_kommt_vom_server_nicht_aus_dem_koerper(zahlungen_cli
     antwort = await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True,
                                                                     "name": "Beispielbank AG", "schluessel": "X"})
     assert antwort.status == 200
-    assert [r["schluessel"] for r in await _regeln(c)] == ["FINANZAMTBEISPIELSTADT"]
+    assert [r["schluessel"] for r in await _regeln_antwort(c)] == ["FINANZAMTBEISPIELSTADT"]
 
 
 async def test_155_ac1_ohne_immer_bleibt_es_bei_der_einzelnen_zahlung(zahlungen_client):
     c = await zahlungen_client(_zahlungen_155())
     assert (await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt"})).status == 200
     assert [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D", "B"]
-    assert await _regeln(c) == [] and _regeln_db(c) == []
+    assert await _regeln_antwort(c) == [] and _regeln_db(c) == []
 
 
 async def test_155_ac5_ohne_namen_400_und_nichts_geschrieben(zahlungen_client):
@@ -3519,7 +3519,7 @@ async def test_155_ac1_zweite_regel_fuer_dieselbe_gegenpartei_aendert_die_erste_
     await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
     antwort = await c.post_an("/api/zahlungen/B/kein-beleg", json={"grund": "privat", "immer": True})
     assert antwort.status == 200
-    assert [(r["grund"]) for r in await _regeln(c)] == ["Zahlung ans Finanzamt"]
+    assert [(r["grund"]) for r in await _regeln_antwort(c)] == ["Zahlung ans Finanzamt"]
 
 
 async def test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einzeleintrag_bleibt(zahlungen_client):
@@ -3527,7 +3527,7 @@ async def test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einze
     await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
     antwort = await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")
     assert antwort.status == 200 and await antwort.json() == {"ok": True}
-    assert await _regeln(c) == [] and _regeln_db(c) == []
+    assert await _regeln_antwort(c) == [] and _regeln_db(c) == []
     assert [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D", "B"]  # A bleibt als Einzeleintrag weg
     assert [e[0] for e in _ohne_beleg(c)] == ["A"]
     assert (await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")).status == 404
@@ -3543,10 +3543,10 @@ async def test_155_ac7_zurueck_mit_immer_nimmt_beides_ohne_immer_bleibt_die_rege
     c = await zahlungen_client(_zahlungen_155())
     await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
     assert (await c.post_an("/api/zahlungen/A/zurueck")).status == 200
-    assert len(await _regeln(c)) == 1 and [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D"]
+    assert len(await _regeln_antwort(c)) == 1 and [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D"]
     await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt"})
     assert (await c.post_an("/api/zahlungen/A/zurueck", json={"immer": True})).status == 200
-    assert await _regeln(c) == [] and _ohne_beleg(c) == []
+    assert await _regeln_antwort(c) == [] and _ohne_beleg(c) == []
     assert [z["finom_id"] for z in await _zahlungen(c)] == ["A", "C", "D", "B"]
 
 
@@ -3554,7 +3554,7 @@ async def test_155_regeln_neueste_zuerst(zahlungen_client):
     c = await zahlungen_client(_zahlungen_155())
     await c.post_an("/api/zahlungen/C/kein-beleg", json={"grund": "bankgebuehr", "immer": True})
     await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
-    assert [r["name"] for r in await _regeln(c)] == ["Finanzamt Beispielstadt", "Beispielbank AG"]
+    assert [r["name"] for r in await _regeln_antwort(c)] == ["Finanzamt Beispielstadt", "Beispielbank AG"]
 
 
 async def test_155_ac8_fremde_herkunft_ohne_anmeldung_und_nur_lesen_schreiben_nichts(zahlungen_client):
@@ -3605,7 +3605,7 @@ async def test_155_ac10_alte_datenbank_ohne_regeltabelle_liefert_leere_regeln_un
     db.execute("DROP TABLE IF EXISTS ohne_beleg_regel")
     db.commit()
     db.close()
-    assert await _regeln(c) == []
+    assert await _regeln_antwort(c) == []
     db = sqlite3.connect(c.m.bewegungen)
     assert "ohne_beleg_regel" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     db.close()

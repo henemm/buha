@@ -2,7 +2,8 @@
 
 Die Tabelle `transaktion`, Archiv und Manifest werden nur gelesen. `zuordnung` wird nur ergänzt, `beleg_angaben` ist ein
 jederzeit neu erzeugbarer Zwischenstand von `auslesen.lies`. `ohne_beleg` (#84) hält Zahlungen, für die „Kein Beleg nötig“
-gewählt wurde, mit Grund und Zeitpunkt. `datev_deckung` (#156) hält Zahlungen, deren Beleg im DATEV-Bestand liegt
+gewählt wurde, mit Grund und Zeitpunkt; `ohne_beleg_regel` (#155) hält die Regel „für alle Zahlungen dieser Gegenpartei“,
+die erst beim Lesen wirkt (nichts wird in `ohne_beleg` kopiert). `datev_deckung` (#156) hält Zahlungen, deren Beleg im DATEV-Bestand liegt
 (nie im Archiv); sie wird erst beim ersten Eintrag angelegt.
 """
 from __future__ import annotations
@@ -42,7 +43,9 @@ TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha25
             "regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL, PRIMARY KEY (finom_id, sha256))",
             "CREATE TABLE IF NOT EXISTS beleg_angaben (sha256 TEXT PRIMARY KEY, angaben TEXT NOT NULL, programm TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS ohne_beleg (finom_id TEXT PRIMARY KEY, grund TEXT NOT NULL, zeitpunkt TEXT NOT NULL, "
-            "programm TEXT NOT NULL)")
+            "programm TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS ohne_beleg_regel (schluessel TEXT PRIMARY KEY, name TEXT NOT NULL, grund TEXT NOT NULL, "
+            "zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
 DECKUNG = ("CREATE TABLE IF NOT EXISTS datev_deckung (finom_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE, "
            "betrag INTEGER NOT NULL, regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
 
@@ -52,9 +55,9 @@ def zahlungen(transaktionen: list[dict]) -> list[dict]:
     return [t for t in transaktionen if t.get("status") == "Completed" and t.get("waehrung") == "EUR"]
 
 
-def lies_offene_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
+def lies_offene_zahlungen(pfad: Path, ab: str, bis: str, regeln: bool = True) -> list[dict]:
     """Zahlungen ohne Beleg (#84): erledigt, EUR, Betrag ≠ 0, Datum von `ab` bis `bis` (JJJJ-MM-TT, beide eingeschlossen),
-    weder zugeordnet noch „Kein Beleg nötig“; neueste zuerst. Nur lesend: fehlt die Datei oder `transaktion`, ist die Liste
+    weder zugeordnet noch „Kein Beleg nötig“ (einzeln, und mit `regeln` auch nicht durch eine Regel je Gegenpartei, #155); neueste zuerst. Nur lesend: fehlt die Datei oder `transaktion`, ist die Liste
     leer, und nichts wird angelegt (auch nicht in der Abnahme-Instanz)."""
     if not pfad.exists():
         return []
@@ -65,13 +68,30 @@ def lies_offene_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
             return []
         ohne = "".join(f" AND NOT EXISTS (SELECT 1 FROM {t} x WHERE x.finom_id = t.finom_id)"
                        for t in ("zuordnung", "ohne_beleg", "datev_deckung") if t in da)
+        schluessel = {r[0] for r in db.execute("SELECT schluessel FROM ohne_beleg_regel")} if regeln and "ohne_beleg_regel" in da else set()
         zeilen = db.execute(
             "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck FROM transaktion t "
             "WHERE status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 AND tag BETWEEN ? AND ?" + ohne
             + " ORDER BY tag DESC, finom_id", (ab, bis)).fetchall()
     finally:
         db.close()
-    return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z} for f, d, b, g, z in zeilen]
+    return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z} for f, d, b, g, z in zeilen
+            if not (schluessel and normiert(g or "") in schluessel)]  # #155: Regel je Gegenpartei, nur beim Lesen
+
+
+def lies_regeln(pfad: Path) -> list[dict]:
+    """#155: Regeln „Kein Beleg nötig“ je Gegenpartei, neueste zuerst. Nur lesend: ohne Datei oder Tabelle leer."""
+    if not pfad.exists():
+        return []
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    try:
+        if "ohne_beleg_regel" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return []
+        zeilen = db.execute("SELECT schluessel, name, grund, zeitpunkt FROM ohne_beleg_regel "
+                            "ORDER BY zeitpunkt DESC, rowid DESC").fetchall()
+    finally:
+        db.close()
+    return [dict(zip(("schluessel", "name", "grund", "zeitpunkt"), z)) for z in zeilen]
 
 
 def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None, frueh: bool = False) -> str | None:
@@ -450,12 +470,25 @@ def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
         return []
     db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
     try:
-        if {"transaktion", "ohne_beleg"} - {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+        da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if {"transaktion", "ohne_beleg"} - da:
             return []
         zeilen = db.execute(
             "SELECT t.finom_id, substr(t.datum, 1, 10) AS tag, t.betrag, t.gegenpartei, t.zweck, o.grund, o.zeitpunkt "
             "FROM ohne_beleg o JOIN transaktion t ON t.finom_id = o.finom_id WHERE tag BETWEEN ? AND ? "
             "ORDER BY tag, t.finom_id", (str(von), str(bis))).fetchall()
+        regeln = {r[0]: (r[1], r[2]) for r in db.execute("SELECT schluessel, grund, zeitpunkt FROM ohne_beleg_regel")} \
+            if "ohne_beleg_regel" in da else {}
+        if regeln:  # #155: Zahlungen der Regel ohne Beleg, Einzeleintrag gilt vor der Regel
+            frei = "".join(f" AND NOT EXISTS (SELECT 1 FROM {t} x WHERE x.finom_id = t.finom_id)"
+                           for t in ("zuordnung", "ohne_beleg", "datev_deckung") if t in da)
+            for f, tag, b, g, z in db.execute(
+                    "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck FROM transaktion t "
+                    "WHERE status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 AND tag BETWEEN ? AND ?" + frei,
+                    (str(von), str(bis))).fetchall():
+                if (r := regeln.get(normiert(g or ""))) is not None:
+                    zeilen.append((f, tag, b, g, z, r[0], r[1]))
+            zeilen.sort(key=lambda z: (z[1], z[0]))
     finally:
         db.close()
     return [dict(zip(("finom_id", "datum", "betrag", "gegenpartei", "zweck", "grund", "zeitpunkt"), z)) for z in zeilen]
@@ -488,6 +521,11 @@ def lies_freie_belege(pfad: Path) -> tuple[dict[str, Angaben], dict[str, set[str
             if (a := _aus_json(text)).aussteller and normiert(gegen or ""):
                 gelernt.setdefault(normiert(gegen), set()).add(a.aussteller.lower())
     return frei, gelernt
+
+
+def _gegenpartei(db: sqlite3.Connection, finom_id: str) -> str:
+    z = db.execute("SELECT gegenpartei FROM transaktion WHERE finom_id = ?", (finom_id,)).fetchone()
+    return (z[0] or "").strip() if z else ""
 
 
 class Speicher:
@@ -586,16 +624,39 @@ class Speicher:
     def offene_zahlungen(self, ab: str, bis: str) -> list[dict]:
         return lies_offene_zahlungen(self.pfad, ab, bis)
 
-    def kein_beleg(self, finom_id: str, grund: str, jetzt: str) -> bool:
-        """Trägt „Kein Beleg nötig“ ein; False, wenn die Zahlung schon eingetragen ist oder der Lauf ihr inzwischen
+    def regeln(self) -> list[dict]:
+        """#155: die Regeln je Gegenpartei, neueste zuerst."""
+        return lies_regeln(self.pfad)
+
+    def regel_aufheben(self, schluessel: str) -> bool:
+        """#155: löscht die Regel; Einzeleinträge bleiben. False, wenn es keine gab."""
+        db = self._verbinde()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            weg = db.execute("DELETE FROM ohne_beleg_regel WHERE schluessel = ?", (schluessel,)).rowcount == 1
+            db.execute("COMMIT")
+        finally:
+            db.close()
+        return weg
+
+    def kein_beleg(self, finom_id: str, grund: str, jetzt: str, immer: bool = False) -> bool:
+        """Trägt „Kein Beleg nötig“ ein; mit `immer` (#155) zusätzlich die Regel für die Gegenpartei dieser Zahlung (Name aus
+        der Datenbank; ohne Namen `ValueError("ohne-namen")`, nichts geschrieben; eine vorhandene Regel bleibt); False, wenn die Zahlung schon eingetragen ist oder der Lauf ihr inzwischen
         einen Beleg zugeordnet hat (#99, im selben Schreibvorgang geprüft). Belegt der Lauf die Datenbank länger als
         WARTEN Sekunden, kommt `sqlite3.OperationalError`."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
+            if immer:
+                name = _gegenpartei(db, finom_id)
+                if not normiert(name):
+                    raise ValueError("ohne-namen")  # die Verbindung schließt, nichts ist geschrieben
             neu = db.execute("INSERT OR IGNORE INTO ohne_beleg (finom_id, grund, zeitpunkt, programm) SELECT ?, ?, ?, ? "
                              "WHERE NOT EXISTS (SELECT 1 FROM zuordnung WHERE finom_id = ?)",
                              (finom_id, grund, jetzt, PROGRAMM, finom_id)).rowcount == 1
+            if immer and neu:
+                db.execute("INSERT OR IGNORE INTO ohne_beleg_regel (schluessel, name, grund, zeitpunkt, programm) "
+                           "VALUES (?, ?, ?, ?, ?)", (normiert(name), name, grund, jetzt, PROGRAMM))
             db.execute("COMMIT")
         finally:
             db.close()
@@ -633,12 +694,15 @@ class Speicher:
             db.close()
         return neu
 
-    def zurueck(self, finom_id: str) -> bool:
-        """Nimmt „Kein Beleg nötig“ zurück; False, wenn nichts eingetragen war."""
+    def zurueck(self, finom_id: str, immer: bool = False) -> bool:
+        """Nimmt „Kein Beleg nötig“ zurück, mit `immer` (#155) auch die Regel dieser Gegenpartei; False, wenn nichts
+        eingetragen war."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
             weg = db.execute("DELETE FROM ohne_beleg WHERE finom_id = ?", (finom_id,)).rowcount == 1
+            if immer and weg:
+                db.execute("DELETE FROM ohne_beleg_regel WHERE schluessel = ?", (normiert(_gegenpartei(db, finom_id)),))
             db.execute("COMMIT")
         finally:
             db.close()
