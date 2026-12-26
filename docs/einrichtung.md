@@ -214,6 +214,12 @@ Tage nach US-Zeit zählt; Mails von diesem Tag kommen mit. Der Befehl darf belie
 abgelegt, und weggelassene Anhänge bleiben weggelassen. Unklare Anhänge stehen danach in BuHa unter „Aufgaben“. Ohne
 Startdatum oder zusammen mit `--seit` bricht er ab, ohne etwas zu ändern.
 
+**Gezielte Nachsuche.** Nach `belege finom` und vor `belege zuordnen` ruft der Lauf `belege nachsuchen --ohne-browser`
+auf (höchstens 30 Minuten). Er sucht je offener Zahlung bei den Absendern, von denen die Belege dieser Gegenpartei bisher
+kamen, im Zeitfenster um den Zahltag und ohne Label-Filter, damit auch nicht gekennzeichnete Rechnungen bekannter
+Lieferanten ins Archiv kommen. Er braucht `[zuordnung] ab` (sonst nur ein Hinweis) und keine weitere Einstellung; ist
+Gmail nicht erreichbar oder die Anmeldung abgelaufen, gibt es wie bei `belege gmail` keinen Erfolgsstempel (ADR-0026).
+
 Die Web-App läuft als Systemdienst; Einrichtung, Neustart, nginx, Sicherung und Ausfallwarnung:
 [docs/betrieb.md](betrieb.md).
 
