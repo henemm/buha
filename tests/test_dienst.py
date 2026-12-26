@@ -123,6 +123,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
         **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
         **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16, **NEUE_WORTLAUTE_156, **NEUE_WORTLAUTE_163, **NEUE_WORTLAUTE_155,
+        **NEUE_WORTLAUTE_158,  # #158: Kasten „Woher kommt der Beleg?“
         # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
         "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
         "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
@@ -1419,7 +1420,7 @@ async def test_84_ac3_mit_ab_die_offenen_mit_festen_feldern_stapel_wie_bisher(za
     daten = await antwort.json()
     assert daten["zahlungen"] == [{"finom_id": "Z1", "datum": "2026-11-30", "betrag": -490,
                                    "gegenpartei": "Beispielbank AG", "zweck": "Kontoführung November",
-                                   "vorschlaege": []}]  # #167: jede Zahlung trägt ihre Vorschläge
+                                   "vorschlaege": [], "quellen": []}]  # #167: Vorschläge, #158: Belegquelle
     assert [s["dateiname"] for s in daten["stapel"]] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf", "vertrag-2027.pdf"]
     assert "DE00" not in json.dumps(daten)  # keine IBAN, kein roh
 
@@ -3650,3 +3651,245 @@ async def test_155_unlesbare_datenbank_regeln_leer(zahlungen_client):
     c.m.bewegungen.write_bytes(b"das ist keine Datenbank, sondern Text" * 50)
     daten = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
     assert daten["regeln"] == []
+
+
+# ==== #158: Belegquelle je Gegenpartei sichtbar und änderbar (docs/specs/fast/belegquelle-je-gegenpartei.md) =========
+# GET /api/aufgaben: je offener Zahlung `quellen: [{adresse, art}]` (art „gelernt“ | „eigen“, nach Adresse sortiert);
+# ohne Gegenpartei oder bei einem Zahlungsdienst fehlt das Feld. POST /api/zahlungen/{finom_id}/quelle mit
+# {adresse, aktion: "hinzu" | "entfernen"} -> 200 {quellen: […]}; Tabelle `belegquelle` in bewegungen.sqlite.
+
+NEUE_WORTLAUTE_158 = {
+    "belegquelle.titel": "Woher kommt der Beleg?",
+    "belegquelle.satz": "Hier sucht das Programm jeden Tag nach Belegen von {name}.",
+    "belegquelle.leer": "Noch ist keine Absenderadresse für {name} bekannt.",
+    "belegquelle.gelernt": "gelernt", "belegquelle.eigen": "von dir", "belegquelle.entfernen": "Entfernen",
+    "belegquelle.platzhalter": "Weitere Absenderadresse, z. B. rechnung@firma.de",
+    "belegquelle.hinzufuegen": "Hinzufügen",
+    "belegquelle.hinweis": "Gilt für alle Zahlungen an {name}. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.",
+    "belegquelle.fehler.adresse": "Das ist keine vollständige E-Mail-Adresse.",
+    "belegquelle.fehler.zu_viele": "Mehr als zehn Adressen gehen nicht."}
+
+GELERNT_158 = "rechnung@muster-hosting.example"
+SCHLUESSEL_158 = "MUSTERHOSTINGGMBH"
+
+
+def test_158_neue_wortlaute_im_katalog_und_nur_dort():
+    # GIVEN der Wortlaut der Spec / WHEN Katalog und Quelltexte gelesen werden / THEN steht er nur im Katalog
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_158} == NEUE_WORTLAUTE_158
+    for datei in WEB.glob("*.*"):
+        if datei.suffix in (".png", ".woff2"):
+            continue
+        quelle = datei.read_text(encoding="utf-8")
+        for schluessel, wort in NEUE_WORTLAUTE_158.items():
+            stamm = wort.split(" {")[0] if wort.endswith("}") else wort
+            assert not _enthaelt_wortlaut(quelle, stamm), (datei.name, schluessel)
+    for datei in WEB.parent.rglob("*.py"):
+        if datei.name != "texte_de.py":
+            quelle = datei.read_text(encoding="utf-8")
+            for schluessel, wort in NEUE_WORTLAUTE_158.items():
+                if " " in wort:
+                    assert not any(q + wort + q in quelle for q in "'\""), (datei.name, schluessel)
+
+
+def _zahlungen_158():
+    from conftest import zahlung
+
+    return [zahlung("H0", "2026-10-30", -11900, "Muster Hosting GmbH", "Hosting Oktober"),  # schon gepaart (gelernt)
+            zahlung("H1", "2026-11-30", -11900, "Muster Hosting GmbH", "Hosting November"),
+            zahlung("N1", "2026-11-29", -2500, "Muster Neu GmbH", "Erste Rechnung"),  # Lieferant ohne bisheriges Paar
+            zahlung("P1", "2026-11-28", -3000, "PayPal Europe S.a.r.l.", "Kauf"),
+            zahlung("L1", "2026-11-27", -100, None, "")]
+
+
+async def _client_158(zahlungen_client, **umgebung):
+    """Offen: H1, N1, P1, L1. H0 ist mit einem Beleg aus einer Mail von GELERNT_158 gepaart (gelernte Quelle)."""
+    from belege import manifest
+
+    c = await zahlungen_client(_zahlungen_158(), zugeordnet=("H0",), **umgebung)
+    manifest.anhaengen(c.m.konfig.index_pfad, manifest.Eintrag(
+        sha256="S-H0", groesse=1, mime="application/pdf", format="pdf", dateiname="hosting-oktober.pdf", quelle="gmail",
+        quell_id=None, empfangen_am=None, aufgenommen_am="2026-10-31T05:17:00+00:00",
+        quell_info={"von": f"Muster Hosting <{GELERNT_158}>"}))
+    return c
+
+
+def _belegquelle_158(c, mit_zeit=False):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        felder = "schluessel, adresse, art, name" + (", zeitpunkt, programm" if mit_zeit else "")
+        return db.execute(f"SELECT {felder} FROM belegquelle ORDER BY 1, 2").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+def _tabellen_158(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        db.close()
+
+
+async def _quellen_158(c):
+    """finom_id -> Feld `quellen` der offenen Zahlung, „fehlt“ ohne Feld."""
+    return {z["finom_id"]: z.get("quellen", "fehlt") for z in await _zahlungen(c)}
+
+
+def _quelle_158(c, fid, adresse, aktion="hinzu", **mehr):
+    return c.post_an(f"/api/zahlungen/{fid}/quelle", json={"adresse": adresse, "aktion": aktion, **mehr})
+
+
+async def test_158_ac3_aufgaben_tragen_quellen_ausser_ohne_namen_und_zahlungsdienst(zahlungen_client):
+    # GIVEN offene Zahlungen an Muster Hosting (gelernte Quelle), einen Lieferanten ohne Paar, PayPal und ohne Namen
+    c = await _client_158(zahlungen_client)
+    # WHEN GET /api/aufgaben abgerufen wird
+    quellen = await _quellen_158(c)
+    # THEN trägt jede Zahlung mit Namen `quellen` (ohne Paar leer), PayPal und ohne Namen tragen kein Feld
+    assert quellen == {"H1": [{"adresse": GELERNT_158, "art": "gelernt"}], "N1": [], "P1": "fehlt", "L1": "fehlt"}
+    assert "belegquelle" not in _tabellen_158(c)  # Lesen legt nichts an
+
+
+async def test_158_ac4_hinzu_getrimmt_klein_schluessel_und_name_aus_der_zahlung(zahlungen_client):
+    # GIVEN eine offene Zahlung an Muster Hosting
+    c = await _client_158(zahlungen_client)
+    # WHEN eine Adresse mit Leerzeichen und Großbuchstaben hinzugefügt wird, der Körper nennt eine andere Gegenpartei
+    antwort = await _quelle_158(c, "H1", " Rechnung@Beispiel-Telefon.example ", schluessel="MUSTERNEUGMBH",
+                                name="Muster Neu GmbH")
+    # THEN 200 mit dem neuen Stand, nach Adresse sortiert
+    assert antwort.status == 200, await antwort.text()
+    neu = [{"adresse": "rechnung@beispiel-telefon.example", "art": "eigen"}, {"adresse": GELERNT_158, "art": "gelernt"}]
+    assert await antwort.json() == {"quellen": neu}
+    # und die Tabelle enthält den Schlüssel der Gegenpartei aus der Zahlung, nicht aus dem Körper
+    zeilen = _belegquelle_158(c, mit_zeit=True)
+    assert [z[:4] for z in zeilen] == [(SCHLUESSEL_158, "rechnung@beispiel-telefon.example", "hinzu", "Muster Hosting GmbH")]
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\+00:00|Z)", zeilen[0][4]) and zeilen[0][5]
+    quellen = await _quellen_158(c)
+    assert quellen["H1"] == neu and quellen["N1"] == []
+
+
+async def test_158_ac4_entfernen_und_wieder_hinzufuegen(zahlungen_client):
+    # GIVEN eine offene Zahlung mit gelernter Adresse
+    c = await _client_158(zahlungen_client)
+    # WHEN der Betreiber die gelernte Adresse entfernt
+    antwort = await _quelle_158(c, "H1", GELERNT_158, "entfernen")
+    # THEN ist sie weg und als „aus“ gespeichert
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"quellen": []}
+    assert (await _quellen_158(c))["H1"] == []
+    assert _belegquelle_158(c) == [(SCHLUESSEL_158, GELERNT_158, "aus", "Muster Hosting GmbH")]
+    # WHEN eine eigene Adresse hinzugefügt und wieder entfernt wird
+    eigen = "buchhaltung@muster-hosting.example"
+    assert await (await _quelle_158(c, "H1", eigen)).json() == {"quellen": [{"adresse": eigen, "art": "eigen"}]}
+    assert await (await _quelle_158(c, "H1", eigen, "entfernen")).json() == {"quellen": []}
+    # WHEN die gelernte Adresse erneut hinzugefügt wird, THEN ist sie wieder da
+    antwort = await _quelle_158(c, "H1", GELERNT_158)
+    assert antwort.status == 200 and [q["adresse"] for q in (await antwort.json())["quellen"]] == [GELERNT_158]
+
+
+def _lang_158(laenge):
+    """Eine sonst gültige Adresse mit genau `laenge` Zeichen (lange Domain, jedes Label unter 64 Zeichen)."""
+    mitte = laenge - len("rechnung@") - len(".example") - 3
+    return "rechnung@" + ".".join(["b" * 58, "c" * 58, "d" * 58, "e" * (mitte - 174)]) + ".example"
+
+
+async def test_158_ac5_grenze_254_zeichen_geht(zahlungen_client):
+    # GIVEN eine Adresse mit genau 254 Zeichen / WHEN sie hinzugefügt wird / THEN 200
+    c = await _client_158(zahlungen_client)
+    adresse = _lang_158(254)
+    assert len(adresse) == 254
+    antwort = await _quelle_158(c, "H1", adresse)
+    assert antwort.status == 200, await antwort.text()
+    assert adresse in [q["adresse"] for q in (await antwort.json())["quellen"]]
+
+
+@pytest.mark.parametrize("adresse", ["rechnung", "@firma.example", "rechnung@", "a b@firma.example",
+                                     "x@firma.example) OR (y@z.example", "x@firma.example OR y@z.example",
+                                     "rechnung@firma", "firma.example", "x(y@firma.example", 'x"y@firma.example',
+                                     "x,y@firma.example", "x:y@firma.example", "a@b@firma.example", "", "   ",
+                                     _lang_158(255), 42, None])
+async def test_158_ac5_ungueltige_adresse_400_nichts_gespeichert(zahlungen_client, adresse):
+    # GIVEN eine offene Zahlung
+    c = await _client_158(zahlungen_client)
+    vorher = await _quellen_158(c)
+    # WHEN eine ungültige Adresse gesendet wird
+    antwort = await _quelle_158(c, "H1", adresse)
+    # THEN 400 „adresse“ und nichts gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "adresse"}
+    assert _belegquelle_158(c) == [] and await _quellen_158(c) == vorher
+
+
+@pytest.mark.parametrize("aktion", ["loeschen", "HINZU", "aus", "", None, 1])
+async def test_158_ac5_unbekannte_aktion_400_nichts_gespeichert(zahlungen_client, aktion):
+    # GIVEN eine offene Zahlung / WHEN eine unbekannte Aktion gesendet wird / THEN 400 „aktion“, nichts gespeichert
+    c = await _client_158(zahlungen_client)
+    antwort = await _quelle_158(c, "H1", "rechnung@beispiel-telefon.example", aktion)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "aktion"}
+    assert _belegquelle_158(c) == []
+
+
+@pytest.mark.parametrize("fid", ["P1", "L1"])
+async def test_158_ac5_zahlungsdienst_oder_ohne_namen_400_nichts_gespeichert(zahlungen_client, fid):
+    # GIVEN eine offene Zahlung an PayPal oder ohne Gegenpartei / WHEN eine Adresse hinzugefügt wird
+    c = await _client_158(zahlungen_client)
+    antwort = await _quelle_158(c, fid, "rechnung@beispiel-telefon.example")
+    # THEN 400 „ohne-namen“, nichts gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "ohne-namen"}
+    assert _belegquelle_158(c) == []
+
+
+@pytest.mark.parametrize("fid", ["H0", "GIBTSNICHT"])
+async def test_158_ac6_nicht_offene_zahlung_404_nichts_gespeichert(zahlungen_client, fid):
+    # GIVEN eine schon gepaarte oder unbekannte Zahlung / WHEN eine Adresse hinzugefügt wird / THEN 404, nichts gespeichert
+    c = await _client_158(zahlungen_client)
+    antwort = await _quelle_158(c, fid, "rechnung@beispiel-telefon.example")
+    assert antwort.status == 404
+    assert _belegquelle_158(c) == []
+
+
+async def test_158_ac6_nur_lesen_403_nichts_geschrieben(zahlungen_client):
+    # GIVEN die Abnahme-Instanz
+    c = await _client_158(zahlungen_client, BUHA_NUR_LESEN="1")
+    vorher = c.m.bewegungen.read_bytes()
+    # WHEN eine Adresse hinzugefügt wird
+    antwort = await _quelle_158(c, "H1", "rechnung@beispiel-telefon.example")
+    # THEN 403 „nur-lesen“, die Datenbank ist unverändert
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert c.m.bewegungen.read_bytes() == vorher and "belegquelle" not in _tabellen_158(c)
+
+
+async def test_158_ac6_sperre_des_taeglichen_laufs_409_nichts_geschrieben(zahlungen_client):
+    import sqlite3
+
+    # GIVEN der Lauf hält die Datenbank
+    c = await _client_158(zahlungen_client)
+    halten = sqlite3.connect(c.m.bewegungen, timeout=0)
+    halten.execute("BEGIN IMMEDIATE")
+    try:
+        # WHEN eine Adresse hinzugefügt wird
+        antwort = await _quelle_158(c, "H1", "rechnung@beispiel-telefon.example")
+        # THEN 409 „lauf“
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    finally:
+        halten.rollback()
+        halten.close()
+    assert _belegquelle_158(c) == []
+
+
+async def test_158_ac6_mehr_als_zehn_eigene_adressen_400_nichts_gespeichert(zahlungen_client):
+    # GIVEN schon zehn eigene Adressen (die gelernte zählt nicht mit)
+    c = await _client_158(zahlungen_client)
+    for i in range(10):
+        assert (await _quelle_158(c, "H1", f"rechnung{i}@muster-hosting.example")).status == 200, i
+    vorher = _belegquelle_158(c)
+    # WHEN eine elfte hinzugefügt wird
+    antwort = await _quelle_158(c, "H1", "rechnung10@muster-hosting.example")
+    # THEN 400 „zu-viele“, nichts gespeichert
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "zu-viele"}
+    assert _belegquelle_158(c) == vorher and len(vorher) == 10
+    assert len((await _quellen_158(c))["H1"]) == 11

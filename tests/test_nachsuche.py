@@ -213,3 +213,159 @@ def test_ac11_protokoll_nur_zahlen(bestand, capsys):
         "N offene Zahlungen, N mit bekannter Quelle, N durchsucht, N Mails, N neu archiviert, N offen vorgemerkt"]
     assert "1 offene Zahlungen, 1 mit bekannter Quelle, 1 durchsucht" in text
     assert "1 neu archiviert, 1 offen vorgemerkt" in text
+
+
+# ==== #158: Belegquelle je Gegenpartei sichtbar und änderbar (docs/specs/fast/belegquelle-je-gegenpartei.md) =========
+# Schnittstelle in nachsuche.py:
+#   wirksame_quellen(pfad, index) -> {schluessel: {adresse: "gelernt" | "eigen"}}  (abgeleitet ∪ hinzu − aus, nur lesend)
+#   quelle_aendern(pfad, *, name, adresse, art, jetzt)  art "hinzu" | "aus"; Schlüssel = normiert(name), Tabelle belegquelle
+
+MUSTER = "Muster Hosting GmbH"
+MUSTER_SCHLUESSEL = "MUSTERHOSTINGGMBH"
+GELERNT_158 = "rechnung@muster-hosting.example"
+EIGEN_158 = "buchhaltung@muster-hosting.example"
+
+
+def _bestand_158(tmp_path):
+    """Zwei bestätigte Paare: frühere Zahlungen an Muster Hosting, Belege aus Mails von GELERNT_158; eine offene Zahlung."""
+    db, index = tmp_path / "bewegungen.sqlite", tmp_path / "manifest.jsonl"
+    bewegungen.Speicher(db).speichere([_zahlung("M0", "2026-01-10", MUSTER), _zahlung("M00", "2026-02-10", MUSTER),
+                                       _zahlung("M1", "2026-03-10", MUSTER)], "2026-03-11T05:17:00+00:00")
+    zuordnung.Speicher(db).speichere({}, [("M0", "m-alt1", -11900, "name"), ("M00", "m-alt2", -11900, "name")],
+                                     "2026-03-11T05:17:00+00:00")
+    for sha in ("m-alt1", "m-alt2"):
+        manifest.anhaengen(index, _eintrag(sha, von=f"Muster Hosting <{GELERNT_158}>"))
+    return db, index
+
+
+def _tabellen(db) -> set[str]:
+    import sqlite3
+
+    verbindung = sqlite3.connect(db)
+    try:
+        return {z[0] for z in verbindung.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        verbindung.close()
+
+
+def _belegquelle(db) -> list[tuple]:
+    import sqlite3
+
+    verbindung = sqlite3.connect(db)
+    try:
+        return verbindung.execute("SELECT schluessel, adresse, art, name, zeitpunkt, programm FROM belegquelle "
+                                  "ORDER BY schluessel, adresse").fetchall()
+    finally:
+        verbindung.close()
+
+
+def test_158_ac1_ohne_aenderung_ist_die_wirksame_quelle_die_gelernte(tmp_path):
+    # GIVEN erfundene Paare, nach denen GELERNT_158 die Quelle von Muster Hosting ist, und keine Änderung des Betreibers
+    db, index = _bestand_158(tmp_path)
+    # WHEN die wirksame Quelle gelesen wird
+    wirksam = nachsuche.wirksame_quellen(db, manifest.lese_index(index))
+    # THEN enthält sie genau diese Adresse mit Art „gelernt“, und das Lesen legt keine Tabelle an
+    assert wirksam == {MUSTER_SCHLUESSEL: {GELERNT_158: "gelernt"}}
+    assert "belegquelle" not in _tabellen(db)
+
+
+def test_158_ac1_ohne_datenbank_leer_und_nichts_angelegt(tmp_path):
+    # GIVEN keine Datenbank
+    pfad = tmp_path / "fehlt.sqlite"
+    # WHEN die wirksame Quelle gelesen wird
+    wirksam = nachsuche.wirksame_quellen(pfad, [])
+    # THEN ist sie leer, und es entsteht keine Datei
+    assert wirksam == {} and not pfad.exists()
+
+
+def test_158_ac2_hinzu_und_aus_bleiben_auch_nach_einem_weiteren_paar(tmp_path):
+    # GIVEN der Betreiber hat EIGEN_158 hinzugefügt und die gelernte Adresse entfernt
+    db, index = _bestand_158(tmp_path)
+    nachsuche.quelle_aendern(db, name=MUSTER, adresse=EIGEN_158, art="hinzu", jetzt="2026-03-12T10:00:00+00:00")
+    nachsuche.quelle_aendern(db, name=MUSTER, adresse=GELERNT_158, art="aus", jetzt="2026-03-12T10:01:00+00:00")
+    # WHEN die wirksame Quelle gelesen wird
+    # THEN enthält sie nur EIGEN_158 mit Art „eigen“
+    assert nachsuche.wirksame_quellen(db, manifest.lese_index(index)) == {MUSTER_SCHLUESSEL: {EIGEN_158: "eigen"}}
+    # WHEN ein weiteres Paar die gelernte Adresse bestätigt
+    zuordnung.Speicher(db).speichere({}, [("M1", "m-neu", -11900, "name")], "2026-03-13T05:17:00+00:00")
+    manifest.anhaengen(index, _eintrag("m-neu", von=GELERNT_158))
+    # THEN bleibt die gelernte Adresse entfernt
+    assert nachsuche.wirksame_quellen(db, manifest.lese_index(index)) == {MUSTER_SCHLUESSEL: {EIGEN_158: "eigen"}}
+    # und gespeichert sind nur die beiden Änderungen des Betreibers, mit Name, Zeitpunkt und Programm
+    zeilen = _belegquelle(db)
+    assert [z[:5] for z in zeilen] == [(MUSTER_SCHLUESSEL, EIGEN_158, "hinzu", MUSTER, "2026-03-12T10:00:00+00:00"),
+                                       (MUSTER_SCHLUESSEL, GELERNT_158, "aus", MUSTER, "2026-03-12T10:01:00+00:00")]
+    assert all(z[5] for z in zeilen)
+
+
+def test_158_ac2_erneutes_hinzufuegen_hebt_das_entfernen_auf_neue_aenderung_ersetzt_die_alte(tmp_path):
+    # GIVEN die gelernte Adresse ist entfernt
+    db, index = _bestand_158(tmp_path)
+    nachsuche.quelle_aendern(db, name=MUSTER, adresse=GELERNT_158, art="aus", jetzt="2026-03-12T10:00:00+00:00")
+    assert nachsuche.wirksame_quellen(db, manifest.lese_index(index)).get(MUSTER_SCHLUESSEL, {}) == {}
+    # WHEN der Betreiber sie wieder hinzufügt
+    nachsuche.quelle_aendern(db, name=MUSTER, adresse=GELERNT_158, art="hinzu", jetzt="2026-03-12T10:05:00+00:00")
+    # THEN ist sie wieder wirksam, und es gibt nur eine Zeile für diese Adresse
+    assert set(nachsuche.wirksame_quellen(db, manifest.lese_index(index))[MUSTER_SCHLUESSEL]) == {GELERNT_158}
+    assert [z[:3] for z in _belegquelle(db)] == [(MUSTER_SCHLUESSEL, GELERNT_158, "hinzu")]
+
+
+def test_158_ac2_eigene_adresse_bei_zwei_gegenparteien_zaehlt_fuer_beide(tmp_path):
+    # GIVEN der Betreiber trägt dieselbe Adresse bei zwei Gegenparteien ein (die Regel der Ableitung gilt hier nicht)
+    db, index = _bestand_158(tmp_path)
+    gruppe = "rechnungen@muster-gruppe.example"
+    for name in (MUSTER, "Muster Druck GmbH"):
+        nachsuche.quelle_aendern(db, name=name, adresse=gruppe, art="hinzu", jetzt="2026-03-12T10:00:00+00:00")
+    # WHEN die wirksame Quelle gelesen wird
+    wirksam = nachsuche.wirksame_quellen(db, manifest.lese_index(index))
+    # THEN gilt sie für beide
+    assert wirksam == {MUSTER_SCHLUESSEL: {GELERNT_158: "gelernt", gruppe: "eigen"}, "MUSTERDRUCKGMBH": {gruppe: "eigen"}}
+
+
+def test_158_ac7_ausserhalb_des_fensters_nur_mit_neuer_nie_mit_entfernter_adresse(bestand):
+    # GIVEN ein erster Lauf hat die offene Zahlung T1 bei der gelernten Adresse durchsucht
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    assert bestand.zustand()["nachsuche"] == {"T1": [ADRESSE]}
+    # und der Betreiber fügt eine Adresse hinzu und entfernt die gelernte
+    nachsuche.quelle_aendern(bestand.db, name=HOSTING, adresse=NEUE_ADRESSE, art="hinzu", jetzt="2026-03-18T10:00:00+00:00")
+    nachsuche.quelle_aendern(bestand.db, name=HOSTING, adresse=ADRESSE, art="aus", jetzt="2026-03-18T10:01:00+00:00")
+    # WHEN belege nachsuchen außerhalb des 8-Tage-Fensters läuft
+    bestand.uhr["heute"] = "2026-03-19"
+    bestand.service.suchen.clear()
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    # THEN fragt das Fake-Postfach genau mit der neuen Adresse und nie mit der entfernten
+    assert bestand.service.suchen
+    assert all(q.startswith(f"from:({NEUE_ADRESSE}) ") for q in bestand.service.suchen), bestand.service.suchen
+    assert not any(ADRESSE in q for q in bestand.service.suchen)
+    assert bestand.zustand()["nachsuche"] == {"T1": sorted([ADRESSE, NEUE_ADRESSE])}
+    # und beim nächsten Lauf ist auch die neue Adresse schon durchsucht
+    bestand.service.suchen.clear()
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    assert bestand.service.suchen == []
+
+
+def test_158_ac7_im_fenster_nur_die_wirksame_quelle(bestand):
+    # GIVEN der Betreiber hat vor dem ersten Lauf eine Adresse hinzugefügt und die gelernte entfernt
+    nachsuche.quelle_aendern(bestand.db, name=HOSTING, adresse=NEUE_ADRESSE, art="hinzu", jetzt="2026-03-11T10:00:00+00:00")
+    nachsuche.quelle_aendern(bestand.db, name=HOSTING, adresse=ADRESSE, art="aus", jetzt="2026-03-11T10:01:00+00:00")
+    # WHEN belege nachsuchen im Fenster läuft
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    # THEN nur mit der neuen Adresse
+    assert bestand.service.suchen
+    assert all(q.startswith(f"from:({NEUE_ADRESSE}) ") for q in bestand.service.suchen), bestand.service.suchen
+    assert bestand.zustand()["nachsuche"] == {"T1": [NEUE_ADRESSE]}
+
+
+def test_158_ac7_lieferant_ohne_paar_mit_eigener_adresse_wird_durchsucht(bestand, capsys):
+    # GIVEN eine offene Zahlung an einen Lieferanten ohne bisheriges Paar, für den der Betreiber eine Adresse eingetragen hat
+    bewegungen.Speicher(bestand.db).speichere([_zahlung("U1", "2026-03-09", "Muster Neu GmbH")], "2026-03-11T05:17:00+00:00")
+    nachsuche.quelle_aendern(bestand.db, name="Muster Neu GmbH", adresse="rechnung@muster-neu.example", art="hinzu",
+                             jetzt="2026-03-11T10:00:00+00:00")
+    capsys.readouterr()
+    # WHEN belege nachsuchen läuft
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    # THEN wird auch bei dieser Adresse gesucht, das Protokoll bleibt nur Zahlen
+    assert any(q.startswith("from:(rechnung@muster-neu.example) ") for q in bestand.service.suchen)
+    text = capsys.readouterr().out
+    assert "2 offene Zahlungen, 2 mit bekannter Quelle, 2 durchsucht" in text
+    assert "muster-neu" not in text.lower() and "Muster Neu" not in text
