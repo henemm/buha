@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#F2F3F5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2F4F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111614" media="(prefers-color-scheme: dark)">
 <!-- Name der installierten App: iOS liest ihn vor dem Laden der Texte; ein Test hält ihn gleich mit app.name. -->
 <meta name="apple-mobile-web-app-title" content="BuHa">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,7 +25,11 @@
     <svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><rect x="4" y="4" width="48" height="48" rx="14" fill="var(--accent)"/><path d="M17 13h22v31l-3.7-3.2-3.6 3.2-3.7-3.2-3.7 3.2-3.6-3.2L17 44z" fill="var(--on-accent)"/><path d="M22.5 27l4.2 4.2 7.3-8" fill="none" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="name" data-t="app.name"></span>
     <h1 id="titel" data-t="aufgaben.titel"></h1>
-    <nav id="nav" hidden><a id="navAufgaben" href="/" data-t="aufgaben.titel"></a><a id="navBelege" href="/#belege" data-t="nav.belege"></a><a id="navUebergabe" href="/#uebergabe" data-t="nav.uebergabe"></a></nav>
+    <nav id="nav" hidden>
+      <a id="navAufgaben" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h11"/></svg><span data-t="aufgaben.titel"></span></a>
+      <a id="navBelege" href="/#belege"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span data-t="nav.belege"></span></a>
+      <a id="navUebergabe" href="/#uebergabe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l4 4 4-4M8 17V7a3 3 0 013-3h9"/><path d="M14 20h6"/></svg><span data-t="nav.uebergabe"></span></a>
+    </nav>
     <button type="button" id="tasten" class="tk" data-tk="tasten.knopf" hidden></button>
     <button type="button" id="abmelden" class="abmelden" data-t="aufgaben.abmelden" hidden></button>
   </header>
