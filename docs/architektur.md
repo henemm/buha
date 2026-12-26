@@ -474,6 +474,12 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   Beides liest nur und schreibt nichts; `werkzeuge/auslesen_messen.py` misst die Regeln gegen ein DATEV-Kontoblatt.
   Die Rechnungsnummer aus Text-PDFs liest auch Nummern mit `/`- oder `-`-Gruppen, ein als Steuerzeichen
   gespeicherter Bindestrich zählt als `-`, und unter einem Tabellenkopf gilt die Spalte darunter (#111).
+  Datum und Aussteller aus Text-PDFs (#169): Ein zweideutiges Schrägstrich-Datum (`03/04/2026`) gilt auf Euro-Belegen
+  als Tag/Monat, bei `$`/USD als Monat/Tag; ein eindeutiges Schrägstrich-Datum im Text entscheidet (das löst für
+  Euro-Belege die Regel „bleibt leer“ aus #59 ab). Ein Monatsname ohne Punkt hinter dem Tag (`05 März 2026`) wird erkannt.
+  Der Aussteller wird hinter der Rechtsform gekürzt (zusammengesetzte wie `GmbH & Co. KG` bleiben ganz), weitere
+  Rechtsformen sind bekannt (Großschrift, `DAC`, `SASU`, `S.à r.l.`); Frage-, Web-, Mail-, Kennungs- und englische
+  Hinweiszeilen gelten nicht als Aussteller.
   Messungen der Trefferquoten in #69 und #111.
 - **Buchungsvorschläge nach festen Regeln (#21).** `kontierung.py` lernt zur Laufzeit aus einem DATEV-Kontoblatt
   je Personenkonto Gegenkonten und Steuerschlüssel (nur im Speicher, keine Lieferantennamen im Code) und schlägt

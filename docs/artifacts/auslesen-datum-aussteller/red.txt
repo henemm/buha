@@ -1,6 +1,6 @@
 ============================= test session starts ==============================
 platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
-rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller
+rootdir: .
 configfile: pyproject.toml
 plugins: aiohttp-1.1.1, asyncio-1.5.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
@@ -14,104 +14,104 @@ tests/test_auslesen.py ............FF................................... [ 25%]
 E   AssertionError: assert None == '2025-12-05'
      +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Beispiel Lad...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).datum
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Beispiel Lad...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _schraeg('Rechnungsdatum: 5/12/2025')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:221: AssertionError: assert None == '2025-12-05'
+tests/test_auslesen.py:221: AssertionError: assert None == '2025-12-05'
 E   AssertionError: assert None == '2026-04-03'
      +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Beispiel Lad...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).datum
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Beispiel Lad...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _schraeg('Date 03/04/2026')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:221: AssertionError: assert None == '2026-04-03'
+tests/test_auslesen.py:221: AssertionError: assert None == '2026-04-03'
 E   AssertionError: assert None == '2026-04-03'
      +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Muster GmbH'...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).datum
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Muster GmbH'...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Muster GmbH', 'Date 03/04/2026', 'Summe brutto 10,00 EUR')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:868: AssertionError: assert None == '2026-04-03'
+tests/test_auslesen.py:868: AssertionError: assert None == '2026-04-03'
 E   AssertionError: assert None == '2026-03-04'
      +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Beispiel Inc...o=Decimal('10.00'), waehrung='USD', steuersaetze=[], hinweis='13b', hinweis_vermutet=True, steuer_fremd=None, teile=[]).datum
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Beispiel Inc...o=Decimal('10.00'), waehrung='USD', steuersaetze=[], hinweis='13b', hinweis_vermutet=True, steuer_fremd=None, teile=[]) = _beleg169('Beispiel Inc.', 'Date 03/04/2026', 'Total $10.00')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:874: AssertionError: assert None == '2026-03-04'
+tests/test_auslesen.py:874: AssertionError: assert None == '2026-03-04'
 E   AssertionError: assert None == '2026-03-04'
      +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Beispiel Inc...o=Decimal('10.00'), waehrung='USD', steuersaetze=[], hinweis='13b', hinweis_vermutet=True, steuer_fremd=None, teile=[]).datum
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Beispiel Inc...o=Decimal('10.00'), waehrung='USD', steuersaetze=[], hinweis='13b', hinweis_vermutet=True, steuer_fremd=None, teile=[]) = _beleg169('Beispiel Inc.', 'Date 03/04/2026', 'Total 10.00 USD')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:874: AssertionError: assert None == '2026-03-04'
+tests/test_auslesen.py:874: AssertionError: assert None == '2026-03-04'
 E   AssertionError: assert None == '2026-03-05'
      +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Muster GmbH'...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).datum
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Muster GmbH'...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Muster GmbH', 'Rechnungsdatum', '05 März 2026', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:889: AssertionError: assert None == '2026-03-05'
+tests/test_auslesen.py:889: AssertionError: assert None == '2026-03-05'
 E   AssertionError: assert None == '2026-05-05'
      +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Muster GmbH'...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).datum
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Muster GmbH'...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Muster GmbH', 'Rechnungsdatum', '5 Mai 2026', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:889: AssertionError: assert None == '2026-05-05'
+tests/test_auslesen.py:889: AssertionError: assert None == '2026-05-05'
 E   AssertionError: assert None == '2026-01-12'
      +  where None = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Muster GmbH'...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).datum
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum=None, leistungsdatum=None, aussteller='Muster GmbH'...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Muster GmbH', 'Rechnungsdatum', '12 Jan 2026', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:889: AssertionError: assert None == '2026-01-12'
+tests/test_auslesen.py:889: AssertionError: assert None == '2026-01-12'
 E   AssertionError: assert 'Muster GmbH ...: +49 000 000' == 'Muster GmbH'
       
       - Muster GmbH
       + Muster GmbH  Geschäftsführer: Erika Muster T: +49 000 000
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:899: AssertionError: assert 'Muster GmbH ...: +49 000 000' == 'Muster GmbH'
+tests/test_auslesen.py:899: AssertionError: assert 'Muster GmbH ...: +49 000 000' == 'Muster GmbH'
 E   AssertionError: assert 'Muster AG - ...1 - 12345 Ort' == 'Muster AG'
       
       - Muster AG
       + Muster AG - Hauptstr. 1 - 12345 Ort
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:899: AssertionError: assert 'Muster AG - ...1 - 12345 Ort' == 'Muster AG'
+tests/test_auslesen.py:899: AssertionError: assert 'Muster AG - ...1 - 12345 Ort' == 'Muster AG'
 E   AssertionError: assert 'Muster GmbH ...- Musterweg 1' == 'Muster GmbH & Co. KG'
       
       - Muster GmbH & Co. KG
       + Muster GmbH & Co. KG - Musterweg 1
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:899: AssertionError: assert 'Muster GmbH ...- Musterweg 1' == 'Muster GmbH & Co. KG'
+tests/test_auslesen.py:899: AssertionError: assert 'Muster GmbH ...- Musterweg 1' == 'Muster GmbH & Co. KG'
 E   AssertionError: assert 'Beispiel, PB...xample Street' == 'Beispiel, PBC'
       
       - Beispiel, PBC
       + Beispiel, PBC 1 Example Street
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:899: AssertionError: assert 'Beispiel, PB...xample Street' == 'Beispiel, PBC'
+tests/test_auslesen.py:899: AssertionError: assert 'Beispiel, PB...xample Street' == 'Beispiel, PBC'
 E   AssertionError: assert 'Une question...l.example/faq' == 'BEISPIEL AI PTE. LTD.'
       
       - BEISPIEL AI PTE. LTD.
       + Une question ? Consultez notre FAQ : https://beispiel.example/faq
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'BEISPIEL AI PTE. LTD.'
+tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'BEISPIEL AI PTE. LTD.'
 E   AssertionError: assert 'Une question...l.example/faq' == 'Beispiel DAC'
       
       - Beispiel DAC
       + Une question ? Consultez notre FAQ : https://beispiel.example/faq
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'Beispiel DAC'
+tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'Beispiel DAC'
 E   AssertionError: assert 'Une question...l.example/faq' == 'Beispiel Neo, SASU'
       
       - Beispiel Neo, SASU
       + Une question ? Consultez notre FAQ : https://beispiel.example/faq
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'Beispiel Neo, SASU'
+tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'Beispiel Neo, SASU'
 E   AssertionError: assert 'Une question...l.example/faq' == 'Beispiel EU S.à r.l.'
       
       - Beispiel EU S.à r.l.
       + Une question ? Consultez notre FAQ : https://beispiel.example/faq
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'Beispiel EU S.à r.l.'
+tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'Beispiel EU S.à r.l.'
 E   AssertionError: assert 'Une question...l.example/faq' == 'Beispiel Holdings LIMITED'
       
       - Beispiel Holdings LIMITED
       + Une question ? Consultez notre FAQ : https://beispiel.example/faq
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'Beispiel Holdings LIMITED'
+tests/test_auslesen.py:912: AssertionError: assert 'Une question...l.example/faq' == 'Beispiel Holdings LIMITED'
 E   AssertionError: assert 'Une question ? Consultez notre FAQ' is None
      +  where 'Une question ? Consultez notre FAQ' = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Une ...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).aussteller
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Une ...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Une question ? Consultez notre FAQ', 'Beispielweg 1', 'Date 2026-02-02', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:924: AssertionError: assert 'Une question ? Consultez notre FAQ' is None
+tests/test_auslesen.py:924: AssertionError: assert 'Une question ? Consultez notre FAQ' is None
 E   AssertionError: assert 'Mehr unter https://beispiel.example' is None
      +  where 'Mehr unter https://beispiel.example' = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Mehr...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).aussteller
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Mehr...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Mehr unter https://beispiel.example', 'Beispielweg 1', 'Date 2026-02-02', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:924: AssertionError: assert 'Mehr unter https://beispiel.example' is None
+tests/test_auslesen.py:924: AssertionError: assert 'Mehr unter https://beispiel.example' is None
 E   AssertionError: assert 'www.beispiel.example' is None
      +  where 'www.beispiel.example' = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='www....to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).aussteller
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='www....to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('www.beispiel.example', 'Beispielweg 1', 'Date 2026-02-02', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:924: AssertionError: assert 'www.beispiel.example' is None
+tests/test_auslesen.py:924: AssertionError: assert 'www.beispiel.example' is None
 E   AssertionError: assert 'Kontakt: hilfe@beispiel.example' is None
      +  where 'Kontakt: hilfe@beispiel.example' = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Kont...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).aussteller
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Kont...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Kontakt: hilfe@beispiel.example', 'Beispielweg 1', 'Date 2026-02-02', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:924: AssertionError: assert 'Kontakt: hilfe@beispiel.example' is None
+tests/test_auslesen.py:924: AssertionError: assert 'Kontakt: hilfe@beispiel.example' is None
 E   AssertionError: assert 'Ladepunkt-ID: 1234567' is None
      +  where 'Ladepunkt-ID: 1234567' = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Lade...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).aussteller
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Lade...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Ladepunkt-ID: 1234567', 'Beispielweg 1', 'Date 2026-02-02', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:924: AssertionError: assert 'Ladepunkt-ID: 1234567' is None
+tests/test_auslesen.py:924: AssertionError: assert 'Ladepunkt-ID: 1234567' is None
 E   AssertionError: assert 'Invoice for transport as outlined in Article 1 on the system' is None
      +  where 'Invoice for transport as outlined in Article 1 on the system' = Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Invo...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]).aussteller
      +    where Angaben(quelle='text', art='rechnung', rechnungsnummer=None, datum='2026-02-02', leistungsdatum=None, aussteller='Invo...to=Decimal('10.00'), waehrung='EUR', steuersaetze=[], hinweis=None, hinweis_vermutet=None, steuer_fremd=None, teile=[]) = _beleg169('Invoice for transport as outlined in Article 1 on the system', 'Beispielweg 1', 'Date 2026-02-02', 'Gesamt 10,00 €')
-/Users/hem/Developer/buha/.claude/worktrees/issue-169-belegdatum-aussteller/tests/test_auslesen.py:924: AssertionError: assert 'Invoice for transport as outlined in Article 1 on the system' is None
+tests/test_auslesen.py:924: AssertionError: assert 'Invoice for transport as outlined in Article 1 on the system' is None
 =========================== short test summary info ============================
 FAILED tests/test_auslesen.py::test_59_datum_schraeg[Rechnungsdatum: 5/12/2025-2025-12-05]
 FAILED tests/test_auslesen.py::test_59_datum_schraeg[Date 03/04/2026-2026-04-03]
