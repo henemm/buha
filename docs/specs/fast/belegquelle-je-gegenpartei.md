@@ -99,3 +99,7 @@ Lauf von test_nachsuche, test_dienst, test_oberflaeche, test_cli, test_zuordnung
 
 Alle AC belegt, betroffene Tests grün, Ablauf im lokalen Dienst mit erfundenen Daten als Nutzer durchgespielt (Adresse
 hinzufügen und entfernen, Neuladen), ausgeliefert, auf dem Server eingeschaltet, Lauf einmal erfolgreich, Kommentar an #158.
+
+## Changelog
+
+- 2026-12-26: Die ADR dieser Spec heißt nach dem Merge von #155 **ADR-0028** (Nummer 0027 hat „Kein Beleg nötig als Regel je Gegenpartei“); Inhalt unverändert.

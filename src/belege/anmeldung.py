@@ -179,18 +179,18 @@ def mail_html(code: str) -> str:
     return (
         '<!doctype html><html lang="de"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1"></head>'
-        f'<body style="margin:0;padding:0;background:#F2F3F5;color:#1A2030;{schrift}">'
+        f'<body style="margin:0;padding:0;background:#F2F4F0;color:#1A2521;{schrift}">'
         '<div style="padding:24px 12px">'
-        '<div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #D3D7DE;border-radius:12px;'
+        '<div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #D3D9D0;border-radius:12px;'
         'padding:24px 20px;text-align:center">'
-        f'<h1 style="margin:0 0 18px;font-size:20px;line-height:1.3;color:#1A2030">{t["mail.code.titel"]}</h1>'
-        '<div style="display:inline-block;margin:0 0 18px;padding:14px 18px;background:#EEF2F8;'
-        'border:1px solid #C9D3E3;border-radius:10px">'
-        '<span style="font-size:32px;line-height:1;font-weight:700;letter-spacing:6px;color:#27508C;'
+        f'<h1 style="margin:0 0 18px;font-size:20px;line-height:1.3;color:#1A2521">{t["mail.code.titel"]}</h1>'
+        '<div style="display:inline-block;margin:0 0 18px;padding:14px 18px;background:#E8EBE5;'
+        'border:1px solid #D3D9D0;border-radius:10px">'
+        '<span style="font-size:32px;line-height:1;font-weight:700;letter-spacing:6px;color:#1F6F5B;'
         f"font-family:ui-monospace,Menlo,Consolas,monospace\">{html.escape(code)}</span></div>"
         f'<p style="margin:0 0 14px;font-size:15px;line-height:1.5">{t["mail.code.hinweis"]}</p>'
-        '<p style="margin:0;font-size:13.5px;line-height:1.5;color:#4B5362">'
-        f'<strong style="font-weight:700;color:#1A2030">{t["mail.code.nicht.titel"]}</strong> {t["mail.code.nicht.satz"]}</p>'
+        '<p style="margin:0;font-size:13.5px;line-height:1.5;color:#4C5752">'
+        f'<strong style="font-weight:700;color:#1A2521">{t["mail.code.nicht.titel"]}</strong> {t["mail.code.nicht.satz"]}</p>'
         '</div></div></body></html>')
 
 

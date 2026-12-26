@@ -1,0 +1,486 @@
+FFFFFFFFFFFFFFF.FF....FF..F..FFFFFF..FFFFFFFF                            [100%]
+=================================== FAILURES ===================================
+_ test_155_ac1_regel_trifft_jede_zahlung_der_gegenpartei_ohne_beleg_andere_bleiben _
+tests/test_zuordnung.py:1001: in test_155_ac1_regel_trifft_jede_zahlung_der_gegenpartei_ohne_beleg_andere_bleiben
+    assert s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True) is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+____________ test_155_ac1_es_wird_nichts_in_einzeleintraege_kopiert ____________
+tests/test_zuordnung.py:1011: in test_155_ac1_es_wird_nichts_in_einzeleintraege_kopiert
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+____ test_155_ac2_spaetere_zahlung_derselben_gegenpartei_ist_keine_aufgabe _____
+tests/test_zuordnung.py:1023: in test_155_ac2_spaetere_zahlung_derselben_gegenpartei_ist_keine_aufgabe
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+___ test_155_ac3_zugeordneter_beleg_gilt_vor_der_regel_auch_in_der_uebergabe ___
+tests/test_zuordnung.py:1037: in test_155_ac3_zugeordneter_beleg_gilt_vor_der_regel_auch_in_der_uebergabe
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+_____ test_155_ac4_uebergabe_liest_regelzahlungen_mit_grund_ohne_doppelung _____
+tests/test_zuordnung.py:1046: in test_155_ac4_uebergabe_liest_regelzahlungen_mit_grund_ohne_doppelung
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+__________ test_155_ac5_ohne_namen_keine_regel_und_nichts_geschrieben __________
+tests/test_zuordnung.py:1063: in test_155_ac5_ohne_namen_keine_regel_und_nichts_geschrieben
+    s.kein_beleg("R-LEER", "Bankgebühr", "2026-12-26T08:00:00+00:00", immer=True)
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+__ test_155_ac1_erste_regel_gewinnt_und_zweiter_einzeleintrag_aendert_nichts ___
+tests/test_zuordnung.py:1069: in test_155_ac1_erste_regel_gewinnt_und_zweiter_einzeleintrag_aendert_nichts
+    assert s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True) is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+_____ test_155_ac6_aufheben_loescht_nur_die_regel_einzeleintraege_bleiben ______
+tests/test_zuordnung.py:1076: in test_155_ac6_aufheben_loescht_nur_die_regel_einzeleintraege_bleiben
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+_ test_155_ac7_zurueck_mit_immer_nimmt_einzeleintrag_und_regel_ohne_immer_nur_den_eintrag _
+tests/test_zuordnung.py:1085: in test_155_ac7_zurueck_mit_immer_nimmt_einzeleintrag_und_regel_ohne_immer_nur_den_eintrag
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+E   TypeError: Speicher.kein_beleg() got an unexpected keyword argument 'immer'
+_ test_155_ac10_alte_datenbank_ohne_tabelle_verhaelt_sich_wie_bisher_und_nichts_wird_angelegt _
+tests/test_zuordnung.py:1100: in test_155_ac10_alte_datenbank_ohne_tabelle_verhaelt_sich_wie_bisher_und_nichts_wird_angelegt
+    assert zuordnung.lies_regeln(pfad) == []
+           ^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_regeln'
+______________________ test_155_neue_wortlaute_im_katalog ______________________
+tests/test_dienst.py:3054: in test_155_neue_wortlaute_im_katalog
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_155} == NEUE_WORTLAUTE_155
+E   AssertionError: assert {'zahlung.imm...s': None, ...} == {'zahlung.imm...1 Regel', ...}
+E     
+E     Differing items:
+E     {'regeln.anzahl.eins': None} != {'regeln.anzahl.eins': '1 Regel'}
+E     {'zahlung.immer.hinweis': None} != {'zahlung.immer.hinweis': 'Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. Du kannst die Regel unten in der Liste aufheben.'}
+E     {'regeln.aufheben': None} != {'regeln.aufheben': 'Aufheben'}
+E     {'regeln.titel': None} != {'regeln.titel': 'Regeln: Kein Beleg nötig'}
+E     {'regeln.anzahl.viele': None} != {'regeln.anzahl.viele': '{n} Regeln'}...
+E     
+E     ...Full output truncated, use '-vv' to show
+_ test_155_ac1_immer_schreibt_einzeleintrag_und_regel_und_verbirgt_alle_der_gegenpartei _
+tests/test_dienst.py:3086: in test_155_ac1_immer_schreibt_einzeleintrag_und_regel_und_verbirgt_alle_der_gegenpartei
+    assert await _regeln(c) == []
+           ^^^^^^^^^^^^^^^^
+tests/test_dienst.py:3072: in _regeln
+    return (await antwort.json())["regeln"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'regeln'
+___________ test_155_ac1_name_kommt_vom_server_nicht_aus_dem_koerper ___________
+tests/test_dienst.py:3104: in test_155_ac1_name_kommt_vom_server_nicht_aus_dem_koerper
+    assert [r["schluessel"] for r in await _regeln(c)] == ["FINANZAMTBEISPIELSTADT"]
+                                     ^^^^^^^^^^^^^^^^
+tests/test_dienst.py:3072: in _regeln
+    return (await antwort.json())["regeln"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'regeln'
+_________ test_155_ac1_ohne_immer_bleibt_es_bei_der_einzelnen_zahlung __________
+tests/test_dienst.py:3111: in test_155_ac1_ohne_immer_bleibt_es_bei_der_einzelnen_zahlung
+    assert await _regeln(c) == [] and _regeln_db(c) == []
+           ^^^^^^^^^^^^^^^^
+tests/test_dienst.py:3072: in _regeln
+    return (await antwort.json())["regeln"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'regeln'
+______________ test_155_ac5_ohne_namen_400_und_nichts_geschrieben ______________
+tests/test_dienst.py:3117: in test_155_ac5_ohne_namen_400_und_nichts_geschrieben
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "ohne-namen"}
+E   AssertionError: assert (200 == 400)
+E    +  where 200 = <ClientResponse(http://127.0.0.1:51228/api/zahlungen/D/kein-beleg) [200 OK]>\n<CIMultiDictProxy('Cache-Control': 'no-st...rset=utf-8', 'Content-Length': '12', 'Date': 'Sat, 26 Dec 2026 18:26:11 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_155_ac1_zweite_regel_fuer_dieselbe_gegenpartei_aendert_die_erste_nicht __
+tests/test_dienst.py:3134: in test_155_ac1_zweite_regel_fuer_dieselbe_gegenpartei_aendert_die_erste_nicht
+    assert [(r["grund"]) for r in await _regeln(c)] == ["Zahlung ans Finanzamt"]
+                                  ^^^^^^^^^^^^^^^^
+tests/test_dienst.py:3072: in _regeln
+    return (await antwort.json())["regeln"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'regeln'
+_ test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einzeleintrag_bleibt _
+tests/test_dienst.py:3141: in test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einzeleintrag_bleibt
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+E   AssertionError: assert (404 == 200)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:51235/api/regeln/FINANZAMTBEISPIELSTADT/aufheben) [404 Not Found]>\n<CIMultiDictProxy(... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 18:26:11 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+___ test_155_ac7_zurueck_mit_immer_nimmt_beides_ohne_immer_bleibt_die_regel ____
+tests/test_dienst.py:3158: in test_155_ac7_zurueck_mit_immer_nimmt_beides_ohne_immer_bleibt_die_regel
+    assert len(await _regeln(c)) == 1 and [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D"]
+               ^^^^^^^^^^^^^^^^
+tests/test_dienst.py:3072: in _regeln
+    return (await antwort.json())["regeln"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'regeln'
+________________________ test_155_regeln_neueste_zuerst ________________________
+tests/test_dienst.py:3169: in test_155_regeln_neueste_zuerst
+    assert [r["name"] for r in await _regeln(c)] == ["Finanzamt Beispielstadt", "Beispielbank AG"]
+                               ^^^^^^^^^^^^^^^^
+tests/test_dienst.py:3072: in _regeln
+    return (await antwort.json())["regeln"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'regeln'
+_ test_155_ac8_nur_lesen_403_und_nichts_geschrieben[/api/regeln/FINANZAMTBEISPIELSTADT/aufheben-None] _
+tests/test_dienst.py:3193: in test_155_ac8_nur_lesen_403_und_nichts_geschrieben
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+E   AssertionError: assert (404 == 403)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:51254/api/regeln/FINANZAMTBEISPIELSTADT/aufheben) [404 Not Found]>\n<CIMultiDictProxy(... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 18:26:11 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_155_ac10_alte_datenbank_ohne_regeltabelle_liefert_leere_regeln_und_legt_nichts_an _
+tests/test_dienst.py:3220: in test_155_ac10_alte_datenbank_ohne_regeltabelle_liefert_leere_regeln_und_legt_nichts_an
+    assert await _regeln(c) == []
+           ^^^^^^^^^^^^^^^^
+tests/test_dienst.py:3072: in _regeln
+    return (await antwort.json())["regeln"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'regeln'
+___________________ test_155_unlesbare_datenbank_regeln_leer ___________________
+tests/test_dienst.py:3230: in test_155_unlesbare_datenbank_regeln_leer
+    assert daten["regeln"] == []
+           ^^^^^^^^^^^^^^^
+E   KeyError: 'regeln'
+_ test_155_ac9_kaestchen_merkt_regel_gruppe_zeigt_sie_und_aufheben_holt_zahlungen_zurueck[chromium] _
+tests/test_oberflaeche.py:4591: in test_155_ac9_kaestchen_merkt_regel_gruppe_zeigt_sie_und_aufheben_holt_zahlungen_zurueck
+    await expect(immer_kaestchen(seite)).not_to_be_checked()  # nicht vorgewählt
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected not to be checked
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "not_to_be_checked" locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 4":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - text: Zahlungen ohne Beleg 4 Zahlungen
+E     - button "Beispielbank AG Kontoführung November 26.11. −4,90 €":
+E       - text: Beispielbank AG Kontoführung November
+E       - time: 26.11.
+E       - text: −4,90 €
+E     - button "BEISPIELBANK AG Kontoführung Oktober 16.11. −4,90 €":
+E       - text: BEISPIELBANK AG Kontoführung Oktober
+E       - time: 16.11.
+E       - text: −4,90 €
+E     - button "Beispiel Kunde GmbH Rechnung 77 06.11. +2.500,00 €":
+E       - text: Beispiel Kunde GmbH Rechnung 77
+E       - time: 06.11.
+E       - text: +2.500,00 €
+E     - button "Ohne Namen 27.10. −1,00 €":
+E       - text: Ohne Namen
+E       - time: 27.10.
+E       - text: −1,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 26.11.2026
+E     - term: Empfänger
+E     - definition: Beispielbank AG
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - term: Bezahlt am
+E     - definition: 26.11.2026
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_155_ac9_kaestchen_merkt_regel_gruppe_zeigt_sie_und_aufheben_holt_zahlungen_zurueck[webkit] _
+tests/test_oberflaeche.py:4591: in test_155_ac9_kaestchen_merkt_regel_gruppe_zeigt_sie_und_aufheben_holt_zahlungen_zurueck
+    await expect(immer_kaestchen(seite)).not_to_be_checked()  # nicht vorgewählt
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected not to be checked
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "not_to_be_checked" locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 4":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - text: Zahlungen ohne Beleg 4 Zahlungen
+E     - button "Beispielbank AG Kontoführung November 26.11. −4,90 €":
+E       - text: Beispielbank AG Kontoführung November
+E       - time: 26.11.
+E       - text: −4,90 €
+E     - button "BEISPIELBANK AG Kontoführung Oktober 16.11. −4,90 €":
+E       - text: BEISPIELBANK AG Kontoführung Oktober
+E       - time: 16.11.
+E       - text: −4,90 €
+E     - button "Beispiel Kunde GmbH Rechnung 77 06.11. +2.500,00 €":
+E       - text: Beispiel Kunde GmbH Rechnung 77
+E       - time: 06.11.
+E       - text: +2.500,00 €
+E     - button "Ohne Namen 27.10. −1,00 €":
+E       - text: Ohne Namen
+E       - time: 27.10.
+E       - text: −1,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 26.11.2026
+E     - term: Empfänger
+E     - definition: Beispielbank AG
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - term: Bezahlt am
+E     - definition: 26.11.2026
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+__ test_155_ac7_rueckgaengig_nimmt_einzeleintrag_und_regel_zurueck[chromium] ___
+tests/test_oberflaeche.py:4624: in test_155_ac7_rueckgaengig_nimmt_einzeleintrag_und_regel_zurueck
+    await immer_kaestchen(seite).check()
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11077: in check
+    await self._impl_obj.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:199: in check
+    return await self._frame.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:1117: in check
+    await self._channel.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.check: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+___ test_155_ac7_rueckgaengig_nimmt_einzeleintrag_und_regel_zurueck[webkit] ____
+tests/test_oberflaeche.py:4624: in test_155_ac7_rueckgaengig_nimmt_einzeleintrag_und_regel_zurueck
+    await immer_kaestchen(seite).check()
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11077: in check
+    await self._impl_obj.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:199: in check
+    return await self._frame.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:1117: in check
+    await self._channel.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.check: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+________ test_155_ac5_ohne_namen_gibt_es_das_kaestchen_nicht[chromium] _________
+tests/test_oberflaeche.py:4648: in test_155_ac5_ohne_namen_gibt_es_das_kaestchen_nicht
+    await expect(seite.locator("#zahlung").get_by_role("checkbox")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlung").get_by_role("checkbox") with timeout 5000ms
+E     - waiting for locator("#zahlung").get_by_role("checkbox")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_________ test_155_ac5_ohne_namen_gibt_es_das_kaestchen_nicht[webkit] __________
+tests/test_oberflaeche.py:4648: in test_155_ac5_ohne_namen_gibt_es_das_kaestchen_nicht
+    await expect(seite.locator("#zahlung").get_by_role("checkbox")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlung").get_by_role("checkbox") with timeout 5000ms
+E     - waiting for locator("#zahlung").get_by_role("checkbox")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_______ test_155_ac9_regel_gruppe_ist_keine_pfeiltasten_zeile[chromium] ________
+tests/test_oberflaeche.py:4654: in test_155_ac9_regel_gruppe_ist_keine_pfeiltasten_zeile
+    await immer_kaestchen(seite).check()
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11077: in check
+    await self._impl_obj.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:199: in check
+    return await self._frame.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:1117: in check
+    await self._channel.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.check: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+________ test_155_ac9_regel_gruppe_ist_keine_pfeiltasten_zeile[webkit] _________
+tests/test_oberflaeche.py:4654: in test_155_ac9_regel_gruppe_ist_keine_pfeiltasten_zeile
+    await immer_kaestchen(seite).check()
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11077: in check
+    await self._impl_obj.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:199: in check
+    return await self._frame.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:1117: in check
+    await self._channel.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.check: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+______ test_155_ac9_schmal_gruppe_regeln_ohne_seitliches_rollen[chromium] ______
+tests/test_oberflaeche.py:4667: in test_155_ac9_schmal_gruppe_regeln_ohne_seitliches_rollen
+    await immer_kaestchen(seite).check()
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11077: in check
+    await self._impl_obj.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:199: in check
+    return await self._frame.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:1117: in check
+    await self._channel.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.check: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+_______ test_155_ac9_schmal_gruppe_regeln_ohne_seitliches_rollen[webkit] _______
+tests/test_oberflaeche.py:4667: in test_155_ac9_schmal_gruppe_regeln_ohne_seitliches_rollen
+    await immer_kaestchen(seite).check()
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11077: in check
+    await self._impl_obj.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:199: in check
+    return await self._frame.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:1117: in check
+    await self._channel.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.check: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+_______ test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt[chromium] _______
+tests/test_oberflaeche.py:4684: in test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt
+    await immer_kaestchen(seite).check()
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11077: in check
+    await self._impl_obj.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:199: in check
+    return await self._frame.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:1117: in check
+    await self._channel.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.check: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+________ test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt[webkit] ________
+tests/test_oberflaeche.py:4684: in test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt
+    await immer_kaestchen(seite).check()
+../../../.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py:11077: in check
+    await self._impl_obj.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/locator.py:199: in check
+    return await self._frame.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/frame.py:1117: in check
+    await self._channel.check(
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.check: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#zahlung").get_by_role("checkbox", name="Für alle Zahlungen an Beispielbank AG merken", exact=True)
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_155_ac1_regel_trifft_jede_zahlung_der_gegenpartei_ohne_beleg_andere_bleiben
+FAILED tests/test_zuordnung.py::test_155_ac1_es_wird_nichts_in_einzeleintraege_kopiert
+FAILED tests/test_zuordnung.py::test_155_ac2_spaetere_zahlung_derselben_gegenpartei_ist_keine_aufgabe
+FAILED tests/test_zuordnung.py::test_155_ac3_zugeordneter_beleg_gilt_vor_der_regel_auch_in_der_uebergabe
+FAILED tests/test_zuordnung.py::test_155_ac4_uebergabe_liest_regelzahlungen_mit_grund_ohne_doppelung
+FAILED tests/test_zuordnung.py::test_155_ac5_ohne_namen_keine_regel_und_nichts_geschrieben
+FAILED tests/test_zuordnung.py::test_155_ac1_erste_regel_gewinnt_und_zweiter_einzeleintrag_aendert_nichts
+FAILED tests/test_zuordnung.py::test_155_ac6_aufheben_loescht_nur_die_regel_einzeleintraege_bleiben
+FAILED tests/test_zuordnung.py::test_155_ac7_zurueck_mit_immer_nimmt_einzeleintrag_und_regel_ohne_immer_nur_den_eintrag
+FAILED tests/test_zuordnung.py::test_155_ac10_alte_datenbank_ohne_tabelle_verhaelt_sich_wie_bisher_und_nichts_wird_angelegt
+FAILED tests/test_dienst.py::test_155_neue_wortlaute_im_katalog - AssertionEr...
+FAILED tests/test_dienst.py::test_155_ac1_immer_schreibt_einzeleintrag_und_regel_und_verbirgt_alle_der_gegenpartei
+FAILED tests/test_dienst.py::test_155_ac1_name_kommt_vom_server_nicht_aus_dem_koerper
+FAILED tests/test_dienst.py::test_155_ac1_ohne_immer_bleibt_es_bei_der_einzelnen_zahlung
+FAILED tests/test_dienst.py::test_155_ac5_ohne_namen_400_und_nichts_geschrieben
+FAILED tests/test_dienst.py::test_155_ac1_zweite_regel_fuer_dieselbe_gegenpartei_aendert_die_erste_nicht
+FAILED tests/test_dienst.py::test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einzeleintrag_bleibt
+FAILED tests/test_dienst.py::test_155_ac7_zurueck_mit_immer_nimmt_beides_ohne_immer_bleibt_die_regel
+FAILED tests/test_dienst.py::test_155_regeln_neueste_zuerst - KeyError: 'regeln'
+FAILED tests/test_dienst.py::test_155_ac8_nur_lesen_403_und_nichts_geschrieben[/api/regeln/FINANZAMTBEISPIELSTADT/aufheben-None]
+FAILED tests/test_dienst.py::test_155_ac10_alte_datenbank_ohne_regeltabelle_liefert_leere_regeln_und_legt_nichts_an
+FAILED tests/test_dienst.py::test_155_unlesbare_datenbank_regeln_leer - KeyEr...
+FAILED tests/test_oberflaeche.py::test_155_ac9_kaestchen_merkt_regel_gruppe_zeigt_sie_und_aufheben_holt_zahlungen_zurueck[chromium]
+FAILED tests/test_oberflaeche.py::test_155_ac9_kaestchen_merkt_regel_gruppe_zeigt_sie_und_aufheben_holt_zahlungen_zurueck[webkit]
+FAILED tests/test_oberflaeche.py::test_155_ac7_rueckgaengig_nimmt_einzeleintrag_und_regel_zurueck[chromium]
+FAILED tests/test_oberflaeche.py::test_155_ac7_rueckgaengig_nimmt_einzeleintrag_und_regel_zurueck[webkit]
+FAILED tests/test_oberflaeche.py::test_155_ac5_ohne_namen_gibt_es_das_kaestchen_nicht[chromium]
+FAILED tests/test_oberflaeche.py::test_155_ac5_ohne_namen_gibt_es_das_kaestchen_nicht[webkit]
+FAILED tests/test_oberflaeche.py::test_155_ac9_regel_gruppe_ist_keine_pfeiltasten_zeile[chromium]
+FAILED tests/test_oberflaeche.py::test_155_ac9_regel_gruppe_ist_keine_pfeiltasten_zeile[webkit]
+FAILED tests/test_oberflaeche.py::test_155_ac9_schmal_gruppe_regeln_ohne_seitliches_rollen[chromium]
+FAILED tests/test_oberflaeche.py::test_155_ac9_schmal_gruppe_regeln_ohne_seitliches_rollen[webkit]
+FAILED tests/test_oberflaeche.py::test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt[chromium]
+FAILED tests/test_oberflaeche.py::test_155_aufheben_fehler_lauf_409_meldung_regel_bleibt[webkit]
+34 failed, 11 passed, 859 deselected in 270.62s (0:04:30)

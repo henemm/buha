@@ -370,14 +370,22 @@ def _bewegungen(k):
     return k.zustand_pfad.parent / "bewegungen.sqlite"
 
 
-def _offene_zahlungen(anfrage: web.Request) -> list[dict]:
+def _offene_zahlungen(anfrage: web.Request, regeln: bool = True) -> list[dict]:
     """Zahlungen ohne Beleg (#84): erst ab `[zuordnung] ab`, nur Zahlungen, die mindestens 7 Tage alt sind (Europe/Berlin).
     Nur lesend; eine unlesbare Datenbank ergibt eine leere Liste (die Anhänge bleiben davon unberührt)."""
     k = anfrage.app[KONFIG]
     if k is None or not k.zuordnung_ab:
         return []
     try:
-        return zuordnung.lies_offene_zahlungen(_bewegungen(k), k.zuordnung_ab, _bis_zahlungen(anfrage))
+        return zuordnung.lies_offene_zahlungen(_bewegungen(k), k.zuordnung_ab, _bis_zahlungen(anfrage), regeln)
+    except (sqlite3.Error, OSError):
+        return []
+
+
+def _regeln(k) -> list[dict]:
+    """#155: Regeln „Kein Beleg nötig“ je Gegenpartei, Zeitpunkt als Datum; eine unlesbare Datenbank ergibt keine."""
+    try:
+        return [{**r, "zeitpunkt": r["zeitpunkt"][:10]} for r in zuordnung.lies_regeln(_bewegungen(k))]
     except (sqlite3.Error, OSError):
         return []
 
@@ -418,7 +426,8 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     zahlungen = await asyncio.to_thread(_offene_zahlungen, anfrage)
     await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand)
     return _json({"stapel": stapel, "weggelassen": weggelassen, "zahlungen": zahlungen, "buchungen": offen,
-                  "auswahl": auswahl, "gebucht": gebucht, **({"datev": datev} if datev else {})})
+                  "auswahl": auswahl, "gebucht": gebucht, "regeln": await asyncio.to_thread(_regeln, k),
+                  **({"datev": datev} if datev else {})})
 
 
 def _kandidaten(k, zustand: dict) -> tuple[list[dict], dict]:
@@ -731,6 +740,15 @@ def _zahlung_schreiben(anfrage: web.Request, aktion) -> bool:
         raise _Abbruch(503, "datenbank") from ex
 
 
+async def _immer(anfrage: web.Request) -> bool:
+    """#155: `"immer": true` im Körper (ohne Körper oder bei anderem Inhalt: False)."""
+    try:
+        daten = json.loads(await anfrage.read() or "{}")  # read() hält den Körper vor, auch nach `json()`
+    except ValueError:
+        return False
+    return isinstance(daten, dict) and daten.get("immer") is True
+
+
 async def zahlung_kein_beleg(anfrage: web.Request) -> web.Response:
     """POST …/kein-beleg: Grund wählen, nur für Zahlungen, die gerade offen sind."""
     f = await _zahlung_kennung(anfrage)
@@ -740,13 +758,16 @@ async def zahlung_kein_beleg(anfrage: web.Request) -> web.Response:
         grund = None
     if grund is None:
         return _json({"fehler": "grund"}, 400)
-    if f not in {z["finom_id"] for z in await asyncio.to_thread(_offene_zahlungen, anfrage)}:
-        raise web.HTTPNotFound()
+    immer = await _immer(anfrage)
+    if f not in {z["finom_id"] for z in await asyncio.to_thread(_offene_zahlungen, anfrage, False)}:
+        raise web.HTTPNotFound()  # Regeln zählen hier nicht: auch eine von der Regel verborgene Zahlung bekommt ihren Eintrag
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     try:
-        neu = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.kein_beleg(f, grund, jetzt))
+        neu = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.kein_beleg(f, grund, jetzt, immer))
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
+    except ValueError as fehler:
+        return _json({"fehler": str(fehler) if str(fehler) == "name-zu-lang" else "ohne-namen"}, 400)
     if not neu:
         raise web.HTTPNotFound()
     return _json({"ok": True})
@@ -755,8 +776,28 @@ async def zahlung_kein_beleg(anfrage: web.Request) -> web.Response:
 async def zahlung_zurueck(anfrage: web.Request) -> web.Response:
     """POST …/zurueck: „Kein Beleg nötig“ zurücknehmen; gibt es keinen Eintrag: 404."""
     f = await _zahlung_kennung(anfrage)
+    immer = await _immer(anfrage)
     try:
-        weg = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.zurueck(f))
+        weg = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.zurueck(f, immer))
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    if not weg:
+        raise web.HTTPNotFound()
+    return _json({"ok": True})
+
+
+_REGEL_SCHLUESSEL = re.compile(r"[^\s/\x00-\x1f]{1,%d}" % zuordnung.REGEL_SCHLUESSEL_MAX)  # Schlüssel kommt aus normiert(); ob es ihn gibt, zeigt das Löschen
+
+
+async def regel_aufheben(anfrage: web.Request) -> web.Response:
+    """#155 POST /api/regeln/{schluessel}/aufheben: löscht die Regel, Einzeleinträge bleiben; unbekannt: 404."""
+    schluessel = anfrage.match_info["schluessel"]
+    if anfrage.app[KONFIG] is None or not _REGEL_SCHLUESSEL.fullmatch(schluessel):
+        raise web.HTTPNotFound()
+    if anfrage.app[ANMELDUNG].e.nur_lesen:
+        raise web.HTTPForbidden(text=json.dumps({"fehler": "nur-lesen"}), content_type="application/json")
+    try:
+        weg = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.regel_aufheben(schluessel))
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     if not weg:
@@ -1142,7 +1183,7 @@ async def manifest_datei(anfrage: web.Request) -> web.Response:
     name = texte_de.TEXTE["app.name"]
     inhalt = {
         "id": "/", "scope": "/", "start_url": "/", "display": "standalone", "lang": "de", "name": name, "short_name": name,
-        "background_color": "#F2F3F5", "theme_color": "#F2F3F5",
+        "background_color": "#F2F4F0", "theme_color": "#F2F4F0",
         "icons": [{"src": "/app/" + datei, "sizes": groesse, "type": "image/png", "purpose": zweck} for datei, groesse, zweck in _SYMBOLE],
     }
     return web.json_response(inhalt, content_type="application/manifest+json", headers=_KEIN_CACHE)
@@ -1203,6 +1244,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/aufgaben/{sha256}/{weg:archivieren|weglassen|zurueck}", aufgabe_entscheiden)
     app.router.add_post("/api/zahlungen/{finom_id}/kein-beleg", zahlung_kein_beleg)
     app.router.add_post("/api/zahlungen/{finom_id}/zurueck", zahlung_zurueck)
+    app.router.add_post("/api/regeln/{schluessel}/aufheben", regel_aufheben)
     app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
     app.router.add_post("/api/zahlungen/{finom_id}/zuordnen", zahlung_zuordnen)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)

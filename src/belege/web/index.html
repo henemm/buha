@@ -99,6 +99,11 @@
           <div id="gebuchtZeilen" class="gruppe"></div>
           <button type="button" id="gebuchtAlle" class="alle" hidden></button>
         </div>
+        <div id="regelGruppe" hidden>
+          <div id="regelKopf" class="zkopf"><b data-t="regeln.titel"></b><span></span></div>
+          <div id="regelZeilen" class="gruppe"></div>
+          <div id="regelMeldung" class="meldung" role="alert" hidden></div>
+        </div>
         <p class="listhinweis" data-tk="liste.hinweis"></p>
       </div>
       <div id="anhang" class="detail">
@@ -147,6 +152,8 @@
             <label><input type="radio" name="grund" data-grund="anderer"><span data-t="zahlung.grund.anderer"></span></label>
           </div>
           <input id="zahlungText" class="feld" type="text" maxlength="200" autocomplete="off" data-tp="zahlung.grund.platzhalter" hidden>
+          <label id="immerZeile" class="immer" hidden><input type="checkbox" id="immer"><span id="immerText"></span></label>
+          <p id="immerHinweis" class="hinweis" data-t="zahlung.immer.hinweis" hidden></p>
           <div id="zahlungMeldung" class="meldung" role="alert" hidden><span id="zahlungMeldungText"></span><button type="button" id="zahlungNochmal" class="verweis" data-t="fehler.nochmal" hidden></button></div>
           <div class="knoepfe"><button type="button" id="keinBeleg" class="btn primaer" data-t="zahlung.kein.beleg" disabled></button></div>
           <p class="hinweis" data-t="zahlung.kein.beleg.hinweis"></p>

@@ -1,4 +1,4 @@
-# ADR-0027: Belegquelle je Gegenpartei: gelernt beim Lesen, gespeichert nur Änderungen des Betreibers
+# ADR-0028: Belegquelle je Gegenpartei: gelernt beim Lesen, gespeichert nur Änderungen des Betreibers
 
 - **Status:** gilt
 - **Datum:** 2026-12-26
