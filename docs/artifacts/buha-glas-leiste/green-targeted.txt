@@ -1,0 +1,3 @@
+# Gezielter Lauf #165: 918 bestanden, 1 übersprungen; 2 WebKit-Fälle brachen beim Browserstart ab (Timeout launch, Rechnerlast), Volllog: green-gesamt-mit-startabbruechen.txt. Nachlauf beider Tests:
+............                                                             [100%]
+12 passed in 10.35s

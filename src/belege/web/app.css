@@ -12,17 +12,21 @@
   unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 :root{
-  --bg:#F2F3F5; --surface:#FFFFFF; --col:#E7E9ED; --ink:#1A2030; --muted:#4B5362; --line:#D3D7DE;
-  --accent:#27508C; --on-accent:#FFFFFF; --warn:#C2412D; --ok:#1F6B45;
+  --bg:#F2F4F0; --surface:#FFFFFF; --col:#E8EBE5; --ink:#1A2521; --muted:#4C5752; --line:#D3D9D0;
+  --accent:#1F6F5B; --on-accent:#FFFFFF; --warn:#C2412D; --ok:#1F6B45;
   --f-display:"Bricolage Grotesque","Figtree",system-ui,sans-serif; --f-text:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --shadow:0 1px 2px rgba(20,25,40,.06),0 6px 16px -8px rgba(20,25,40,.18);
+  --shadow:0 1px 2px rgba(20,30,25,.06),0 6px 16px -8px rgba(20,30,25,.18);
+  /* #165, ADR-0024: Glas-Leiste wie Paula, Inbox und Frieda */
+  --glas:color-mix(in srgb,var(--surface) 58%,transparent); --glas-rand:color-mix(in srgb,var(--ink) 10%,transparent);
+  --glas-schatten:0 0 0 1px var(--glas-rand),inset 0 1px 0 color-mix(in srgb,#fff 40%,transparent),0 10px 30px rgba(20,30,25,.18);
+  --leiste-h:64px; --ueber-leiste:calc(20px + var(--leiste-h) + 12px + env(safe-area-inset-bottom,0px));
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#111318; --surface:#1C2028; --col:#161A21; --ink:#E9ECF2; --muted:#98A1B0; --line:#2A303B;
-  --accent:#8FB4F5; --on-accent:#0F131A; --warn:#F2735F; --ok:#6FD6A0; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; } }
+  --bg:#111614; --surface:#1D2523; --col:#171D1B; --ink:#E9EEEB; --muted:#98A49F; --line:#2B3532;
+  --accent:#62C7AB; --on-accent:#0F1513; --warn:#F2735F; --ok:#6FD6A0; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; } }
 :root[data-theme="dark"]{
-  --bg:#111318; --surface:#1C2028; --col:#161A21; --ink:#E9ECF2; --muted:#98A1B0; --line:#2A303B;
-  --accent:#8FB4F5; --on-accent:#0F131A; --warn:#F2735F; --ok:#6FD6A0; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; }
+  --bg:#111614; --surface:#1D2523; --col:#171D1B; --ink:#E9EEEB; --muted:#98A49F; --line:#2B3532;
+  --accent:#62C7AB; --on-accent:#0F1513; --warn:#F2735F; --ok:#6FD6A0; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; }
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -30,11 +34,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 0.9375rem/1.4 var(-
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .page{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px 90px;max-width:720px;margin:0 auto}
+.mit-leiste .page{padding-bottom:calc(var(--ueber-leiste) + 44px)}
 
-/* Kopfzeile */
-.top{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);display:flex;align-items:center;gap:10px;padding-block:6px}
-.top .mark{width:32px;height:32px;flex:none}
-.top h1{font:700 1.3125rem/1.1 var(--f-display);margin:0;letter-spacing:-.01em}
+/* Kopf (#165, ADR-0024): Marke und Name klein links, rechts die Werkzeuge, darunter der große Titel (iOS Large Title) */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:calc(22px + env(safe-area-inset-top,0px)) 0 6px}
+.top .mark{width:30px;height:30px;flex:none}
+.top .name{margin-right:auto;font:700 1.0625rem/1 var(--f-display)}
+.top h1{order:5;flex-basis:100%;font:700 2.125rem/1.1 var(--f-display);margin:14px 0 0;letter-spacing:-.02em}
 
 /* Leerer Zustand und Fehlerzeile */
 .leer{margin-top:120px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:0 28px}
@@ -42,7 +48,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .leer .ring svg{width:40px;height:40px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .leer strong{font:700 1.5rem/1.15 var(--f-display);letter-spacing:-.01em;margin-top:8px}
 .leer span{color:var(--muted)}
-.abmelden{margin-left:auto;border:0;background:none;color:var(--accent);font-weight:600;min-height:44px;padding:0 4px}
+.abmelden{border:0;background:var(--surface);box-shadow:var(--shadow);border-radius:99px;color:var(--accent);font-weight:600;min-height:44px;padding:0 14px}
 #fehler button{min-height:44px;padding:0 20px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:600}
 
 /* Anmeldung: Feld und Knopf oben unter der Kopfzeile (bleiben bei offener Tastatur sichtbar) */
@@ -64,15 +70,22 @@ button{font:inherit;color:inherit;cursor:pointer}
 .neu{position:fixed;inset:auto 0 calc(20px + env(safe-area-inset-bottom,0px)) 0;margin:0 auto;width:fit-content;max-width:min(calc(100% - 32px),26rem);z-index:7;display:flex;flex-direction:column;gap:6px;background:var(--surface);color:var(--ink);border-radius:16px;padding:12px 12px 12px 16px;box-shadow:0 8px 24px -6px rgba(0,0,0,.4)}
 .neu p{margin:0;color:var(--muted)}
 .neu-zeile{display:flex;justify-content:flex-end;gap:10px}
+.mit-leiste .neu,.mit-leiste .leiste{bottom:var(--ueber-leiste)}
 
 
-/* Belege (#12, Entwurf A): Seitenleiste ab 900 px, darunter die drei Einträge oben; Liste und Beleg nebeneinander */
-.top{flex-wrap:wrap}
-.top .name{display:none}
-.top nav{order:9;flex-basis:100%;display:flex;gap:4px}
-.top nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;font-weight:600;color:var(--muted);text-decoration:none}
-.top nav a[aria-current="page"],.zeile.gewaehlt{background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
-.top nav a[aria-current="page"]{color:var(--accent)}
+/* Bereiche als Glas-Leiste unten mittig (#165, ADR-0024): Symbol über dem Wort, gewählter Bereich als Pille im Akzent */
+.top nav{position:fixed;z-index:8;inset:auto 0 calc(20px + env(safe-area-inset-bottom,0px)) 0;margin:0 auto;height:var(--leiste-h);
+  width:min(460px,calc(100% - 28px));display:flex;gap:4px;padding:5px;border-radius:32px;background:var(--glas);
+  -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:var(--glas-schatten)}
+.top nav a{position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;
+  padding:0 6px;border-radius:27px;font-size:.75rem;font-weight:600;color:var(--muted);text-decoration:none}
+.top nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.top nav a[aria-current="page"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);font-weight:700}
+.top nav .zahl{position:absolute;top:4px;left:calc(50% + 6px);margin:0;font-size:.6875rem;min-width:18px;padding:0 5px}
+.mit-leiste::after{content:"";position:fixed;z-index:5;inset:auto 0 0 0;height:120px;pointer-events:none;
+  background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--bg) 75%,transparent))}
+/* Belege (#12, Entwurf A): Liste und Beleg nebeneinander */
+.zeile.gewaehlt{background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
 .suche{display:flex;align-items:center;gap:8px;min-height:44px;margin:6px 0 4px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--muted)}
 .suche input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:1rem;color:var(--ink);min-height:42px;outline:0}
 .suche input::placeholder{color:var(--muted);opacity:1}
@@ -115,14 +128,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   .beleg-offen .belege .detail{display:block}
   .beleg-offen #belegListe,.beleg-offen #anhangListe{display:none}
 }
-@media (min-width:900px) and (max-width:1179px){ .mit-leiste .page{margin-left:236px} }
 @media (min-width:900px){
-  .mit-leiste .top::before{content:"";position:fixed;inset:0 auto 0 0;width:220px;background:var(--surface);border-right:1px solid var(--line)}
-  .mit-leiste .top .mark{position:fixed;left:14px;top:22px;width:36px;height:36px}
-  .mit-leiste .top .name{display:block;position:fixed;left:60px;top:30px;font:700 1.25rem/1 var(--f-display)}
-  .mit-leiste .top nav{position:fixed;left:14px;top:80px;width:192px;flex-direction:column;gap:2px}
-  .mit-leiste .abmelden{position:fixed;left:14px;bottom:22px;margin:0;padding:0 12px}
-  .zeige-belege .page,.zeige-anhaenge .page{max-width:none;margin:0 0 0 220px;padding:14px 20px 40px}
+  .zeige-belege .page,.zeige-anhaenge .page,.zeige-pruefen .page{max-width:1180px;padding-left:32px;padding-right:32px}
   .belege{display:grid;grid-template-columns:minmax(0,440px) minmax(0,640px);gap:0 40px;align-items:start}
   .zurueck{display:none}
 }
@@ -145,7 +152,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .kuerzel kbd{margin-right:4px;color:var(--ink);background:var(--col);border-color:var(--line)}
 .ohne-buchstaben kbd.buchstabe{display:none}
 .listhinweis{margin:12px 4px;color:var(--muted);font-size:.8125rem}
-.tk{border:0;background:none;color:var(--muted);font-weight:600;min-height:44px;padding:0 12px;display:flex;align-items:center;gap:8px}
+.tk{border:0;background:var(--surface);box-shadow:var(--shadow);border-radius:99px;color:var(--muted);font-weight:600;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px}
 .frage{margin-top:18px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px;border-left:3px solid var(--warn)}
 .frage b{display:block;font:700 1.0625rem/1.2 var(--f-display)}
 .frage > span{color:var(--muted)}
@@ -165,7 +172,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .knipser:checked{background:var(--accent)}
 .knipser:checked::after{left:19px}
 @media (max-width:899px){ .page kbd,.tk,.listhinweis{display:none} }
-@media (min-width:900px){ .mit-leiste .tk{position:fixed;left:14px;bottom:72px} }
+@media not all and (hover:hover) and (pointer:fine){ .tk{display:none} } /* #165: Knopf nur mit Maus oder Trackpad */
 
 /* Offene Zahlungen (#84, Entwurf A): zweite Gruppe in der Liste, Auswahlknöpfe im Detail */
 .detail[hidden]{display:none!important}
@@ -236,6 +243,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .zoom{display:flex;align-items:center;gap:6px}
 #zoomWert{min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
 .b-flaeche{height:calc(100vh - 210px);min-height:320px;overflow:auto;background:var(--col);border-radius:14px}
+@media (min-width:900px){ .mit-leiste .b-flaeche{height:calc(100vh - 266px - var(--ueber-leiste))} } /* #165: endet über der Glas-Leiste */
 .vorschau{display:block;border:0;width:100%;height:100%;background:#fff}
 img.vorschau{height:auto}
 .b-flaeche .angaben{margin:0 14px 14px}
@@ -300,7 +308,6 @@ select.feld{appearance:auto;margin:0}
 .seite-rechts h2.gross{font:700 2.25rem/1.15 var(--f-display);margin:4px 0 2px;overflow-wrap:anywhere}
 .btn.voll{display:flex;width:100%;justify-content:center;margin-top:12px}
 @media (max-width:899px){ .pbody{grid-template-columns:minmax(0,1fr)} .b-flaeche{height:60vh} }
-@media (min-width:900px){ .zeige-pruefen .page{max-width:none;margin:0 0 0 220px;padding:14px 20px 40px} }
 
 /* Übergabe ans Steuerbüro (#109, Entwurf A): Reiter je Quartal, zwei Kästen nebeneinander, unter 720 px untereinander */
 #uebergabe .einl{margin:6px 4px 16px;max-width:70ch}
