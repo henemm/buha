@@ -1234,3 +1234,133 @@ def test_167_ac2_gelernter_name_aus_eindeutig_paar(tmp_path):
     # WHEN / THEN lernt lies_freie_belege den Namen daraus
     _, gelernt = zuordnung.lies_freie_belege(s.pfad)
     assert gelernt == {zuordnung.normiert("Beispiel Bank Name"): {"erfundener aussteller ag"}}
+
+# ==== #155: „Kein Beleg nötig“ als Regel je Gegenpartei ==============================================================
+
+def _regel_db(tmp_path):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [
+        zahlung("R-1", "2026-11-30", -10000, "Finanzamt Beispielstadt", "Vorauszahlung"),
+        zahlung("R-2", "2026-11-15", -20000, "FINANZAMT  BEISPIELSTADT", "Vorauszahlung Vorquartal"),
+        zahlung("R-BELEG", "2026-11-10", -30000, "Finanzamt Beispielstadt", "mit Beleg"),
+        zahlung("R-ANDERE", "2026-11-20", -490, "Beispielbank AG", "Kontoführung"),
+        zahlung("R-LEER", "2026-11-21", -100, None, ""),
+    ], ("R-BELEG",))
+    return pfad
+
+
+def _offen(s):
+    return [z["finom_id"] for z in s.offene_zahlungen("2026-01-01", "2026-12-31")]
+
+
+def test_155_ac1_regel_trifft_jede_zahlung_der_gegenpartei_ohne_beleg_andere_bleiben(tmp_path):
+    s = zuordnung.Speicher(_regel_db(tmp_path))
+    assert _offen(s) == ["R-1", "R-LEER", "R-ANDERE", "R-2"]
+    assert s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True) is True
+    assert _offen(s) == ["R-LEER", "R-ANDERE"]  # R-2 derselben normierten Gegenpartei fällt mit weg
+    regeln = s.regeln()
+    assert regeln == [{"schluessel": "FINANZAMTBEISPIELSTADT", "name": "Finanzamt Beispielstadt",
+                       "grund": "Zahlung ans Finanzamt", "zeitpunkt": "2026-12-26T08:00:00+00:00"}]
+
+
+def test_155_ac1_es_wird_nichts_in_einzeleintraege_kopiert(tmp_path):
+    pfad = _regel_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+    db = sqlite3.connect(pfad)
+    assert [z[0] for z in db.execute("SELECT finom_id FROM ohne_beleg")] == ["R-1"]
+    assert db.execute("SELECT count(*) FROM zuordnung").fetchone() == (1,)
+    db.close()
+
+
+def test_155_ac2_spaetere_zahlung_derselben_gegenpartei_ist_keine_aufgabe(tmp_path):
+    from conftest import zahlung
+
+    pfad = _regel_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+    db = sqlite3.connect(pfad)
+    z = zahlung("R-SPAET", "2026-12-20", -5000, "Finanzamt Beispielstadt", "Vorauszahlung Dezember")
+    db.execute("INSERT INTO transaktion (finom_id, datum, betrag, waehrung, richtung, status, gegenpartei, iban, zweck, roh, "
+               "erstmals, zuletzt) VALUES (?, ?, ?, 'EUR', 'Outgoing', 'Completed', ?, ?, ?, '{}', 'x', 'x')",
+               (z["finom_id"], z["datum"], z["betrag"], z["gegenpartei"], z["iban"], z["zweck"]))
+    db.commit()
+    db.close()
+    assert "R-SPAET" not in _offen(s) and "R-ANDERE" in _offen(s)
+
+
+def test_155_ac3_zugeordneter_beleg_gilt_vor_der_regel_auch_in_der_uebergabe(tmp_path):
+    pfad = _regel_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+    ohne = zuordnung.lies_ohne_beleg(pfad, "2026-11-01", "2026-11-30")
+    assert "R-BELEG" not in [z["finom_id"] for z in ohne]
+    assert "R-BELEG" not in _offen(s)  # hat einen Beleg, steht ohnehin nicht unter den offenen
+
+
+def test_155_ac4_uebergabe_liest_regelzahlungen_mit_grund_ohne_doppelung(tmp_path):
+    pfad = _regel_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+    ohne = zuordnung.lies_ohne_beleg(pfad, "2026-11-01", "2026-11-30")
+    assert [(z["finom_id"], z["grund"]) for z in ohne] == [("R-2", "Zahlung ans Finanzamt"),
+                                                           ("R-1", "Zahlung ans Finanzamt")]
+    # vorhandener Einzeleintrag gilt, keine Doppelung
+    s.kein_beleg("R-2", "Anderer Grund", "2026-12-27T08:00:00+00:00")
+    ohne = zuordnung.lies_ohne_beleg(pfad, "2026-11-01", "2026-11-30")
+    assert [(z["finom_id"], z["grund"]) for z in ohne] == [("R-2", "Anderer Grund"), ("R-1", "Zahlung ans Finanzamt")]
+    assert zuordnung.lies_ohne_beleg(pfad, "2026-12-01", "2026-12-31") == []
+
+
+def test_155_ac5_ohne_namen_keine_regel_und_nichts_geschrieben(tmp_path):
+    import pytest
+
+    pfad = _regel_db(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    with pytest.raises(ValueError, match="ohne-namen"):
+        s.kein_beleg("R-LEER", "Bankgebühr", "2026-12-26T08:00:00+00:00", immer=True)
+    assert s.regeln() == [] and "R-LEER" in _offen(s)
+
+
+def test_155_ac1_erste_regel_gewinnt_und_zweiter_einzeleintrag_aendert_nichts(tmp_path):
+    s = zuordnung.Speicher(_regel_db(tmp_path))
+    assert s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True) is True
+    assert s.kein_beleg("R-2", "Anderer Grund", "2026-12-26T09:00:00+00:00", immer=True) is True
+    assert [(r["name"], r["grund"]) for r in s.regeln()] == [("Finanzamt Beispielstadt", "Zahlung ans Finanzamt")]
+
+
+def test_155_ac6_aufheben_loescht_nur_die_regel_einzeleintraege_bleiben(tmp_path):
+    s = zuordnung.Speicher(_regel_db(tmp_path))
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+    assert s.regel_aufheben("FINANZAMTBEISPIELSTADT") is True
+    assert s.regel_aufheben("FINANZAMTBEISPIELSTADT") is False
+    assert s.regeln() == []
+    assert _offen(s) == ["R-LEER", "R-ANDERE", "R-2"]  # R-1 bleibt als Einzeleintrag weg
+
+
+def test_155_ac7_zurueck_mit_immer_nimmt_einzeleintrag_und_regel_ohne_immer_nur_den_eintrag(tmp_path):
+    s = zuordnung.Speicher(_regel_db(tmp_path))
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
+    assert s.zurueck("R-1") is True
+    assert len(s.regeln()) == 1 and _offen(s) == ["R-LEER", "R-ANDERE"]
+    s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00")
+    assert s.zurueck("R-1", immer=True) is True
+    assert s.regeln() == [] and _offen(s) == ["R-1", "R-LEER", "R-ANDERE", "R-2"]
+
+
+def test_155_ac10_alte_datenbank_ohne_tabelle_verhaelt_sich_wie_bisher_und_nichts_wird_angelegt(tmp_path):
+    pfad = _regel_db(tmp_path)
+    db = sqlite3.connect(pfad)
+    db.execute("DROP TABLE IF EXISTS ohne_beleg_regel")
+    db.commit()
+    db.close()
+    vorher = pfad.read_bytes()
+    assert zuordnung.lies_regeln(pfad) == []
+    assert [z["finom_id"] for z in zuordnung.lies_offene_zahlungen(pfad, "2026-01-01", "2026-12-31")] == [
+        "R-1", "R-LEER", "R-ANDERE", "R-2"]
+    assert zuordnung.lies_ohne_beleg(pfad, "2026-01-01", "2026-12-31") == []
+    assert pfad.read_bytes() == vorher
+    assert zuordnung.lies_regeln(tmp_path / "gibt-es-nicht.sqlite") == []
+    assert not (tmp_path / "gibt-es-nicht.sqlite").exists()

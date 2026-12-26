@@ -32,3 +32,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0024](0024-gestaltungslinie-wie-andere-pwas.md) | Gestaltungslinie wie die anderen PWAs (Farben, Glas-Leiste unten) | 2026-12-26 |
 | [0025](0025-beleg-zuordnen-per-klick.md) | Beleg per Klick einer Zahlung zuordnen, Vorschläge nach festen Regeln | 2026-12-26 |
 | [0026](0026-gezielte-nachsuche-je-zahlung.md) | Gezielte Postfachsuche je offener Zahlung, Belegquelle aus den Paaren abgeleitet | 2026-12-26 |
+| [0027](0027-kein-beleg-noetig-als-regel-je-gegenpartei.md) | „Kein Beleg nötig“ als Regel je Gegenpartei, wirksam beim Lesen | 2026-12-26 |

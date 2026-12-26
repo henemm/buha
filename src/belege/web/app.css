@@ -179,7 +179,10 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .zkopf{display:flex;align-items:baseline;justify-content:space-between;margin:18px 4px 6px}
 .zkopf b{font:700 1.0625rem/1.2 var(--f-display)}
 .zkopf span{color:var(--muted);font-size:.875rem}
-#zahlungZeilen .txt b,#zahlungZeilen .txt span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#zahlungZeilen .txt b,#zahlungZeilen .txt span,#regelZeilen .txt b,#regelZeilen .txt span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.immer{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:12px}
+.immer input{width:20px;height:20px;flex:none}
+#regelZeilen .btn{flex:none}
 .sym.geld{background:color-mix(in srgb,var(--warn) 12%,var(--surface));color:var(--warn)}
 .betrag{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dsub{overflow-wrap:anywhere}
