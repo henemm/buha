@@ -15,7 +15,7 @@ from pathlib import Path
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
 from . import bewegungen, buchungen, zuordnung
-from .eingang import gmail, kern, ordner
+from .eingang import gmail, kern, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
 from .pruefung import pruefe
@@ -85,6 +85,51 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         zustand["gmail_letzter_lauf"] = lauf_beginn
     kern.speichere_zustand(k.zustand_pfad, zustand)
     return 0
+
+
+def cmd_nachsuchen(args, k: config.Konfiguration) -> int:
+    """#159: je offener Zahlung bei den bisherigen Absendern ihrer Gegenpartei suchen; Gmail und bewegungen.sqlite nur
+    lesend, Protokoll nur Zahlen (nie Absender, Betreff, Beträge oder Gegenparteien)."""
+    if not k.zuordnung_ab:
+        print("Ohne [zuordnung] ab in config.toml gibt es keine offenen Zahlungen; nichts durchsucht.")
+        return 0
+    zustand, db = kern.lade_zustand(k.zustand_pfad), k.zustand_pfad.parent / "bewegungen.sqlite"
+    heute = date.fromisoformat(kern.jetzt_utc()[:10])
+    offene = zuordnung.lies_offene_zahlungen(db, k.zuordnung_ab, heute.isoformat())
+    bekannt = nachsuche.mit_quelle(offene, nachsuche.quellen(*nachsuche.lies_paare(db), manifest.lese_index(k.index_pfad)))
+    plan = nachsuche.plane(bekannt, zustand.get(nachsuche.ZUSTAND, {}), heute)
+    try:
+        berichte = _durchsuche(args, k, zustand, plan) if plan else []
+    except Exception as ex:  # nur die Art: Fehlertexte von Gmail enthalten die Suche samt Absender
+        print(f"Nachsuche gescheitert ({type(ex).__name__}); Zustand nicht gespeichert", file=sys.stderr)
+        return 1
+    neu, unklar = {e.sha256 for b in berichte for e in b.neu}, {kern.sha256(f.daten) for b in berichte for f, _ in b.unklar}
+    print(f"{len(offene)} offene Zahlungen, {len(bekannt)} mit bekannter Quelle, {len(plan)} durchsucht, "
+          f"{sum(b.mails for b in berichte)} Mails, {len(neu)} neu archiviert, {len(unklar)} offen vorgemerkt")
+    if args.trocken:
+        print(f"Probelauf: {len({kern.sha256(f.daten) for b in berichte for f in b.vorgesehen})} Anhänge würden archiviert")
+        return 0
+    zustand[nachsuche.ZUSTAND] = nachsuche.vermerke(zustand.get(nachsuche.ZUSTAND, {}), offene, plan)
+    kern.speichere_zustand(k.zustand_pfad, zustand)
+    return 0
+
+
+def _durchsuche(args, k: config.Konfiguration, zustand: dict, plan: list) -> list[gmail.Bericht]:
+    """Je geplanter Zahlung ein Lauf wie `belege gmail` mit fertiger Suche; ohne Probelauf in die Merkliste übernommen."""
+    archiv = archiv_mod.oeffne(k)
+    service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
+    bestand = erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
+    weglassen, berichte = vorlage.mit_stand(zustand, vorlage.WEGLASSEN), []
+    for t, adressen in plan:
+        suche = nachsuche.suche(adressen, t)
+        b = gmail.importiere(service, archiv, suche=f"{suche} has:attachment", seit=None, endungen=k.endungen,
+                             min_bildgroesse_kb=k.min_bildgroesse_kb, index_pfad=k.index_pfad, trocken=args.trocken,
+                             regeln=k.regeln, bestand=bestand, weglassen=weglassen,
+                             suche_mail=f"{suche} -has:attachment" if k.gmail_suche_mail else "")
+        if not args.trocken:
+            vorlage.aktualisiere(zustand, b, archiv)
+        berichte.append(b)
+    return berichte
 
 
 def cmd_finom(args, k: config.Konfiguration) -> int:
@@ -554,6 +599,12 @@ def baue_parser() -> argparse.ArgumentParser:
     s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
     s.set_defaults(func=cmd_gmail, schreibend=True)
+
+    s = sub.add_parser("nachsuchen", help="je offener Zahlung bei den bisherigen Absendern ihrer Gegenpartei im Zeitfenster "
+                                           "um den Zahltag suchen und Funde wie `gmail` aufnehmen (#159)")
+    s.add_argument("--trocken", action="store_true", help="nur zählen, nichts archivieren, keinen Zustand speichern")
+    s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
+    s.set_defaults(func=cmd_nachsuchen, schreibend=True)
 
     s = sub.add_parser("relevanz", help="offene Anhänge ohne Prüfung von Claude (claude -p) auf Relevanz prüfen lassen; "
                                          "nur „sicher irrelevant“ wird automatisch weggelassen")

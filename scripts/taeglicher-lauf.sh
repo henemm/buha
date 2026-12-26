@@ -19,6 +19,7 @@ main() {
     # Zeitgrenze: ohne gültige Anmeldung würde das Programm sonst endlos auf den Browser warten.
     timeout 45m "$BELEGE" gmail --ohne-browser
     timeout 10m "$BELEGE" finom  # Kontobewegungen; Exit-Code 4: Finom neu verbinden
+    timeout 30m "$BELEGE" nachsuchen --ohne-browser  # #159: je offener Zahlung bei den bekannten Absendern suchen
     timeout 15m "$BELEGE" zuordnen  # Zahlung ↔ Beleg, nur eindeutige Paare
     timeout 15m "$BELEGE" kontieren  # Buchungsvorschläge (Lieferant, Konto, Steuer) für BuHa
     timeout 90m "$BELEGE" relevanz --ohne-browser  # #163: offene Anhänge von Claude prüfen; Modellfehler: Exit 0

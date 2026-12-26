@@ -104,7 +104,7 @@ def test_zuordnen_fehler_stempelt_nicht(lauf):
     rc, log, stempel = lauf(SCHEITERT="zuordnen")
     assert rc == 1 and not stempel
     aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
-    assert aufrufe[:3] == ["belege gmail", "belege finom", "belege zuordnen"]
+    assert aufrufe[:4] == ["belege gmail", "belege finom", "belege nachsuchen", "belege zuordnen"]  # #159
 
 
 def test_zuordnen_nach_finom_mit_timeout_15m(lauf):
@@ -112,3 +112,18 @@ def test_zuordnen_nach_finom_mit_timeout_15m(lauf):
     assert rc == 0 and stempel
     assert "timeout 15m belege zuordnen" in log
     assert log.index("belege finom") < log.index("belege zuordnen")
+
+
+# ---- #159 AC-10: gezielte Nachsuche im Lauf ----------------------------------------------------------------------
+
+def test_159_ac10_nachsuchen_zwischen_finom_und_zuordnen(lauf):
+    rc, log, stempel = lauf()
+    assert rc == 0 and stempel
+    assert "timeout 30m belege nachsuchen" in log
+    assert log.index("belege finom") < log.index("belege nachsuchen") < log.index("belege zuordnen")
+
+
+def test_159_ac10_nachsuchen_fehler_stempelt_nicht(lauf):
+    rc, log, stempel = lauf(SCHEITERT="nachsuchen")
+    assert rc != 0 and not stempel
+    assert "belege zuordnen" not in log
