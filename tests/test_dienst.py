@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import struct
+import urllib.parse
 import zlib
 from html.parser import HTMLParser
 
@@ -3533,7 +3534,20 @@ async def test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einze
     assert (await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")).status == 404
 
 
-@pytest.mark.parametrize("schluessel", ["UNBEKANNT", "mit-bindestrich", "x" * 101, "%2e%2e"])
+@pytest.mark.parametrize("name", ["Müller & Söhne GmbH", "Beispiel " * 15, "Straße Ä-Ö"])
+async def test_155_ac6_regel_mit_umlaut_oder_langem_namen_ist_aufhebbar(zahlungen_client, name):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("A", "2026-11-30", -10000, name, "Rechnung")])
+    assert (await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})).status == 200
+    regeln = await _regeln_antwort(c)
+    assert len(regeln) == 1 and await _zahlungen(c) == []
+    antwort = await c.post_an("/api/regeln/" + urllib.parse.quote(regeln[0]["schluessel"]) + "/aufheben")
+    assert antwort.status == 200 and await _regeln_antwort(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == []  # Einzeleintrag bleibt
+
+
+@pytest.mark.parametrize("schluessel", ["UNBEKANNT", "mit-bindestrich", "MIT%20LEERZEICHEN", "%2e%2e"])
 async def test_155_ac6_unbekannter_oder_ungueltiger_schluessel_404(zahlungen_client, schluessel):
     c = await zahlungen_client(_zahlungen_155())
     assert (await c.post_an(f"/api/regeln/{schluessel}/aufheben")).status == 404

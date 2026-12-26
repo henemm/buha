@@ -786,7 +786,7 @@ async def zahlung_zurueck(anfrage: web.Request) -> web.Response:
     return _json({"ok": True})
 
 
-_REGEL_SCHLUESSEL = re.compile(r"[A-Za-z0-9]{1,100}")
+_REGEL_SCHLUESSEL = re.compile(r"[^\W_]+")
 
 
 async def regel_aufheben(anfrage: web.Request) -> web.Response:
