@@ -945,3 +945,310 @@ def test_messen_bericht_endet_mit_nichts_geaendert():
 
     zeilen = recherche.bericht(recherche.Messung())
     assert zeilen[-1] == "Nichts geändert."
+
+
+# ==== #176: DATEV-Belege ohne Zahlung als Kandidatenquelle (docs/specs/eingang/beleg-recherche-datev.md) ===============
+#
+# Schnittstelle (belege.recherche), Signaturen laut Spec nicht festgelegt, hier gewählt:
+# - `datev_bestand(k, frei=()) -> list`: Rest des Bestandsordners `k.bestand` (Elemente mit `.dateiname`, `.daten`,
+#   `.sha256`, `.angaben`); `frei`: Prüfsummen, deren Deckung in `datev_deckung` nicht zählt (Messung). Fehlt der Ordner
+#   oder ist er nicht lesbar: OSError (der Lauf zählt das als einen Fehler und geht ohne DATEV weiter).
+# - `kandidaten(zahlung, gelernt, service, merkliste, regeln, datev=())`: `datev` ist das Ergebnis von `datev_bestand`.
+# - `MAX_DATEV = 4`; Quelle "datev"; naechster_schritt "Beleg liegt bei DATEV"; Messgruppe "DATEV".
+# Nur erfundene Daten.
+
+DATEV_SCHRITT = "Beleg liegt bei DATEV"
+DATEV_PRIVAT = ("muster-rechnung-0042", "119", "Musterhandel", "RE-2026-0042")
+
+
+def bestand_anlegen(m, dateien: dict, name: str = "datev-bestand") -> Path:
+    """Erfundener Bestandsordner neben der Konfiguration; `k.bestand` zeigt darauf."""
+    ordner = Path(m.config_pfad).parent / name
+    ordner.mkdir(parents=True, exist_ok=True)
+    for n, daten in dateien.items():
+        (ordner / n).parent.mkdir(parents=True, exist_ok=True)
+        (ordner / n).write_bytes(daten)
+    m.konfig.bestand = ordner
+    return ordner
+
+
+def bestand_roh(ordner: Path) -> dict:
+    return {p.relative_to(ordner).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(ordner.rglob("*")) if p.is_file()}
+
+
+def datev_ks(m, z=None, *, merkliste=None, gelernt=None, **kw) -> list:
+    """Kandidaten wie im Lauf: Bestand einmal lesen, dann `kandidaten(..., datev=...)`."""
+    from belege import recherche
+
+    bestand = recherche.datev_bestand(m.konfig)
+    return recherche.kandidaten(offen(z or zahlung_a()), gelernt or {}, m.service, merkliste or {}, m.konfig.regeln,
+                                datev=bestand, **kw)
+
+
+def mit_bestand_in_config(m, ordner: Path) -> None:
+    with open(m.config_pfad, "a", encoding="utf-8") as f:
+        f.write(f'[erkennung]\nbestand = "{ordner}"\n')
+
+
+def test_datev_ac1_fund_aus_bestand_quelle_datev_sicherheit_min_modell_deckel(fall):
+    m = fall([zahlung_a()])
+    bestand_anlegen(m, {"muster-rechnung-0042.pdf": RECHNUNG_119})
+    claude = FakeClaude(waehle("Quelle: datev", 90))
+    b = lauf(m, claude)
+    (z,) = zeilen(m)
+    assert (z["finom_id"], z["ausgang"], z["quelle"]) == ("Z-A", "fund", "datev")
+    assert z["sha256"] == hashlib.sha256(RECHNUNG_119).hexdigest()
+    assert not z["mail_id"] and not z["teil_id"]
+    assert z["naechster_schritt"] == DATEV_SCHRITT  # das Programm überschreibt die Antwort des Modells ("zuordnen")
+    assert z["deckel"] == 85 and z["sicherheit"] == min(90, z["deckel"])
+    assert len(claude.aufrufe) == 1 and b.funde == 1 and b.fehler == 0
+
+
+def test_datev_ac2_betrag_weicht_ab_hoechstens_39_auch_bei_modell_95(fall):
+    m = fall([zahlung_a()])
+    bestand_anlegen(m, {"abweichend.pdf": RECHNUNG_99})
+    lauf(m, FakeClaude(waehle("Quelle: datev", 95)))
+    (z,) = zeilen(m)
+    assert z["ausgang"] == "fund" and z["quelle"] == "datev" and z["modell_wert"] == 95
+    assert z["deckel"] <= 39 and z["sicherheit"] <= 39
+
+
+def test_datev_ac3_vergebene_dateien_sind_kein_kandidat_und_werden_nicht_gelesen(fall, monkeypatch):
+    from belege import manifest, recherche, zuordnung
+
+    andere = [zahlung("Z-X", "2026-12-10", -2500, "Unbekannt Shop", ""), zahlung("Z-Y", "2026-12-11", -2600, "Unbekannt Shop", "")]
+    m = fall([zahlung_a(), *andere])
+    dateien = {n: rechnung(zusatz=[n]) for n in ("zugeordnet", "gedeckt", "archiviert", "frei")}
+    shas = {n: hashlib.sha256(d).hexdigest() for n, d in dateien.items()}
+    bestand_anlegen(m, {f"{n}.pdf": d for n, d in dateien.items()})
+    zuordnung.Speicher(m.bewegungen).speichere({}, [("Z-X", shas["zugeordnet"], 11900, "name")], ZEIT)
+    zuordnung.Speicher(m.bewegungen).decke([("Z-Y", shas["gedeckt"], 11900, "datev")], ZEIT)
+    d = dateien["archiviert"]
+    manifest.anhaengen(m.konfig.index_pfad, manifest.Eintrag(
+        sha256=shas["archiviert"], groesse=len(d), mime="application/pdf", format="pdf", dateiname="archiviert.pdf",
+        quelle="gmail", quell_id="m-alt/1", empfangen_am=None, aufgenommen_am=ZEIT))
+    gelesen = []
+    echt = recherche.lies
+    monkeypatch.setattr(recherche, "lies", lambda daten, name, regeln=None: gelesen.append(name) or echt(daten, name, regeln))
+    assert [x.sha256 for x in datev_ks(m)] == [shas["frei"]]
+    assert gelesen == ["frei.pdf"]  # für die übrigen wird lies nicht aufgerufen
+
+
+def test_datev_ac4_gleiche_datei_im_postfach_zaehlt_nur_dort(fall):
+    m = fall([zahlung_a()], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
+    bestand_anlegen(m, {"muster-rechnung-0042.pdf": RECHNUNG_119})
+    ks = datev_ks(m)
+    assert [(k.quelle, k.sha256) for k in ks] == [("postfach", hashlib.sha256(RECHNUNG_119).hexdigest())]
+
+
+def test_datev_ac5_hoechstens_vier_hinter_dem_postfach_mit_hoechstem_deckel(fall):
+    from belege import recherche
+
+    vielfalt = {  # Deckel: 85, 70, 75, 60, 65, 50 (immer mit Betragstreffer)
+        "d1": rechnung(zusatz=["d1"]),
+        "d2": rechnung(nummer="RE-2026-0099", zusatz=["d2"]),
+        "d3": rechnung(datum="14.01.2026", zusatz=["d3"]),
+        "d4": rechnung(nummer="RE-2026-0099", datum="14.01.2026", zusatz=["d4"]),
+        "d5": rechnung(aussteller="Andere Firma AG", zusatz=["d5"]),
+        "d6": rechnung(aussteller="Andere Firma AG", nummer="RE-2026-0099", zusatz=["d6"]),
+    }
+    m = fall([zahlung_a()], {"m-post": rechnungsmail("Ihre Rechnung RE-2026-0042", rechnung(zusatz=["Post"]))})
+    bestand_anlegen(m, {f"{n}.pdf": d for n, d in vielfalt.items()})
+    ks = datev_ks(m)
+    assert recherche.MAX_DATEV == 4
+    assert [k.quelle for k in ks] == ["postfach", "datev", "datev", "datev", "datev"]
+    erwartet = [hashlib.sha256(vielfalt[n]).hexdigest() for n in ("d1", "d3", "d2", "d5")]  # Deckel 85, 75, 70, 65
+    assert [k.sha256 for k in ks[1:]] == erwartet
+
+
+def test_datev_ac6_nur_tagesabstand_und_unlesbare_dateien_sind_kein_kandidat(fall):
+    m = fall([zahlung_a()])
+    nur_tag = rechnung("50,00", "42,02", "7,98", "XY-1", aussteller="Andere Firma AG")
+    bestand_anlegen(m, {"nur-tag.pdf": nur_tag, "scan.pdf": b"%PDF-kaputt \x00\x01 kein lesbarer Inhalt"})
+    assert datev_ks(m) == []
+
+
+def test_datev_ac7_nur_datev_kandidat_fragt_das_modell(fall):
+    m = fall([zahlung_a()])
+    bestand_anlegen(m, {"r.pdf": RECHNUNG_119})
+    claude = FakeClaude(modell(None, 10, "Kein Kandidat passt.", LIEFERANT_SCHRITT))
+    b = lauf(m, claude)
+    assert len(claude.aufrufe) == 1 and b.nicht_gefunden == 1
+
+
+def test_datev_ac7_ohne_kandidaten_bleibt_es_bei_nicht_gefunden_ohne_aufruf(fall):
+    m = fall([zahlung_a()])
+    bestand_anlegen(m, {"unpassend.pdf": rechnung("50,00", "42,02", "7,98", "XY-1", aussteller="Andere Firma AG",
+                                                   datum="01.03.2026")})
+    claude = FakeClaude(modell(1))
+    lauf(m, claude)
+    (z,) = zeilen(m)
+    assert claude.aufrufe == [] and z["ausgang"] == "nicht_gefunden" and z["naechster_schritt"] == LIEFERANT_SCHRITT
+
+
+def test_datev_ac8_unveraenderte_menge_nicht_neu_fragen_neue_datei_schon(fall):
+    m = fall([zahlung_a()])
+    ordner = bestand_anlegen(m, {"r.pdf": RECHNUNG_119})
+    claude = FakeClaude(waehle("Quelle: datev"))
+    lauf(m, claude)
+    b = lauf(m, claude)
+    assert len(claude.aufrufe) == 1 and len(zeilen(m)) == 1 and b.unveraendert == 1
+    (ordner / "neu.pdf").write_bytes(rechnung(zusatz=["Neu"]))
+    lauf(m, claude)
+    assert len(claude.aufrufe) == 2 and len(zeilen(m)) == 2
+
+
+def test_datev_ac8_ohne_datev_kandidaten_bleibt_der_hash_wie_vorher(fall):
+    """Zeile aus der Zeit vor #176 (Hash nur aus dem Postfach) wird mit leerem Bestandsordner nicht neu gefragt."""
+    m = fall([zahlung_a()], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
+    claude = FakeClaude(waehle("Ihre Rechnung RE-2026-0042"))
+    lauf(m, claude)  # ohne Bestand
+    bestand_anlegen(m, {"unpassend.pdf": rechnung("50,00", "42,02", "7,98", "XY-1", aussteller="Andere Firma AG",
+                                                   datum="01.03.2026")})
+    b = lauf(m, claude)
+    assert len(claude.aufrufe) == 1 and b.unveraendert == 1 and len(zeilen(m)) == 1
+
+
+def test_datev_ac9_ohne_bestand_dieselben_zeilen_exit_0(fall, monkeypatch):
+    m = fall([zahlung_a()], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
+    code, _ = cli_lauf(m, monkeypatch, FakeClaude(waehle("Ihre Rechnung RE-2026-0042")))
+    (z,) = zeilen(m)
+    assert code == 0 and (z["ausgang"], z["quelle"]) == ("fund", "postfach")
+
+
+def test_datev_ac9_fehlender_ordner_ein_fehler_lauf_geht_ohne_datev_weiter(fall, caplog):
+    caplog.set_level(logging.DEBUG)
+    m = fall([zahlung_a()], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
+    fehlt = Path(m.config_pfad).parent / "gibt-es-nicht-datev"
+    m.konfig.bestand = fehlt
+    b = lauf(m, FakeClaude(waehle("Ihre Rechnung RE-2026-0042")))
+    (z,) = zeilen(m)
+    assert (z["ausgang"], z["quelle"]) == ("fund", "postfach") and b.fehler == 1
+    assert "gibt-es-nicht-datev" not in caplog.text and str(fehlt) not in caplog.text
+
+
+def test_datev_ac9_fehlender_ordner_cli_exit_0_ohne_pfad(fall, monkeypatch, caplog, capsys):
+    caplog.set_level(logging.DEBUG)
+    m = fall([zahlung_a()], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
+    fehlt = Path(m.config_pfad).parent / "gibt-es-nicht-datev"
+    mit_bestand_in_config(m, fehlt)
+    code, _ = cli_lauf(m, monkeypatch, FakeClaude(waehle("Ihre Rechnung RE-2026-0042")))
+    aus = capsys.readouterr()
+    assert code == 0 and [z["ausgang"] for z in zeilen(m)] == ["fund"]
+    assert "gibt-es-nicht-datev" not in "\n".join([caplog.text, aus.out, aus.err])
+    assert re.search(r"Fehler\D*1|1\D*Fehler", aus.out, re.I)  # Zahl der Fehler, nicht der Pfad
+
+
+def test_datev_ac10_nur_recherche_bekommt_zeilen_bestandsordner_unveraendert(fall):
+    m = fall([zahlung_a(), zahlung("Z-B", "2026-12-10", -2500, "Unbekannt Shop", "")], anhaenge=anhaenge_standard())
+    ordner = bestand_anlegen(m, {"r.pdf": RECHNUNG_119, "unterordner/x.pdf": rechnung(zusatz=["x"])})
+    vorher, ordner_vorher = _bestand(m), bestand_roh(ordner)
+    lauf(m, FakeClaude(waehle("Quelle: datev")))
+    assert _bestand(m) == vorher and bestand_roh(ordner) == ordner_vorher
+    assert {(z["finom_id"], z["ausgang"], z["quelle"]) for z in zeilen(m)} == \
+        {("Z-A", "fund", "datev"), ("Z-B", "nicht_gefunden", None)}
+
+
+@pytest.mark.parametrize("antwort", [claude_antwort(code=1), None], ids=["fehler", "fund"])
+def test_datev_ac11_ausgabe_und_protokoll_nur_art_und_zahl(fall, monkeypatch, caplog, capsys, antwort):
+    caplog.set_level(logging.DEBUG)
+    m = fall([zahlung_a()])
+    ordner = bestand_anlegen(m, {"muster-rechnung-0042.pdf": RECHNUNG_119})
+    mit_bestand_in_config(m, ordner)
+    code, _ = cli_lauf(m, monkeypatch, FakeClaude(antwort if antwort is not None else waehle("Quelle: datev")))
+    aus = capsys.readouterr()
+    gemeldet = "\n".join([caplog.text, aus.out, aus.err])
+    assert code == 0 and re.search(r"\d", aus.out)
+    assert [z["quelle"] for z in zeilen(m)] == ([] if antwort is not None else ["datev"])
+    for teil in (*DATEV_PRIVAT, str(ordner)):
+        assert teil not in gemeldet, teil
+
+
+# ---- Messung: Gruppe "DATEV" (P und G) -----------------------------------------------------------------------------
+
+def datev_messbestand(fall, *, zusatz_dateien=(), postfach=None):
+    """Zwei erfundene Zahlungen mit Deckung in `datev_deckung`; ihre Dateien liegen im Bestand (beide passen zu beiden)."""
+    from belege import zuordnung
+
+    zahlungen = [zahlung("Z-D1", "2026-12-15", -11900, "Musterhandel GmbH", "RE-2026-0042"),
+                 zahlung("Z-D2", "2026-12-14", -11900, "Musterhandel GmbH", "RE-2026-0042")]
+    d = {"d1": rechnung(zusatz=["d1"]), "d2": rechnung(zusatz=["d2"])}
+    m = fall(zahlungen, postfach or {}, aktiv=False)
+    ordner = bestand_anlegen(m, {"d1.pdf": d["d1"], "d2.pdf": d["d2"], **dict(zusatz_dateien)})
+    s = zuordnung.Speicher(m.bewegungen)
+    s.decke([("Z-D1", hashlib.sha256(d["d1"]).hexdigest(), 11900, "datev"),
+             ("Z-D2", hashlib.sha256(d["d2"]).hexdigest(), 11900, "datev")], ZEIT)
+    return m, d, ordner
+
+
+def kandidaten_je_aufruf(eingabe_liste) -> list[int]:
+    return [len(re.findall(r"(?m)^Kandidat \d+\b", a.eingabe)) for a in eingabe_liste]
+
+
+def test_datev_messen_ac12_gruppe_datev_wahre_datei_ist_kandidat_andere_deckungen_schliessen_aus(fall):
+    m, d, _ = datev_messbestand(fall)
+    claude = FakeClaude(waehle("Quelle: datev", 90))
+    mess = messen(m, claude)
+    assert zahl(mess, "DATEV", "richtig") == 2 and zahl(mess, "DATEV", "falsch") == 0
+    assert zahl(mess, "DATEV", "wahr_unter_kandidaten") == 2
+    # nur die eigene Datei je Zahlung; die Datei der anderen ist durch deren Deckung ausgeschlossen
+    assert kandidaten_je_aufruf(claude.aufrufe) == [1, 1]
+
+
+def test_datev_messen_ac13_gegenprobe_ohne_wahre_datei_kein_aufruf_ohne_rest(fall):
+    m, d, _ = datev_messbestand(fall)
+    claude = FakeClaude(waehle("Quelle: datev", 90))
+    mess = messen(m, claude)
+    assert len(claude.aufrufe) == 2  # nur P; die Gegenprobe hat keinen Kandidaten und fragt nicht
+    assert zahl(mess, "G", "fehlgriff") == 0 and zahl(mess, "G", "nicht_gefunden") >= 2
+
+
+def test_datev_messen_ac13_gegenprobe_schliesst_gleiche_datei_aus_dem_postfach_aus_fund_ist_fehlgriff(fall):
+    from belege import zuordnung
+
+    dritte = rechnung(zusatz=["Dritte"])
+    m = fall([zahlung("Z-D1", "2026-12-15", -11900, "Musterhandel GmbH", "RE-2026-0042")],
+             {"m-gleich": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)}, aktiv=False)
+    bestand_anlegen(m, {"wahr.pdf": RECHNUNG_119, "dritte.pdf": dritte})
+    zuordnung.Speicher(m.bewegungen).decke([("Z-D1", hashlib.sha256(RECHNUNG_119).hexdigest(), 11900, "datev")], ZEIT)
+    claude = FakeClaude(waehle("Quelle: datev", 80))
+    mess = messen(m, claude)
+    assert zahl(mess, "DATEV", "wahr_unter_kandidaten") == 1  # als Postfach-Treffer oder DATEV-Datei, einmal
+    assert zahl(mess, "G", "fehlgriff") == 1
+    assert kandidaten_je_aufruf(claude.aufrufe)[-1] == 1  # Gegenprobe: nur die dritte Datei, nicht die wahre
+    assert hashlib.sha256(dritte).hexdigest() != hashlib.sha256(RECHNUNG_119).hexdigest()
+
+
+def test_datev_messen_ac14_funde_gehen_in_dieselben_baender_bericht_nennt_gruppe(fall):
+    from belege import recherche
+
+    m, _, _ = datev_messbestand(fall)
+    mess = messen(m, FakeClaude(waehle("Quelle: datev", 90)))
+    assert len(in_p(mess.modell)) == 2 and all(e[1] == "richtig" for e in in_p(mess.modell))
+    assert len(in_p(mess.regel)) == 2
+    zeilen_ = recherche.bericht(mess)
+    assert any(re.fullmatch(r"P DATEV: richtig 2, falsch 0, nicht gefunden 0, Fehler 0, wahrer Beleg unter Kandidaten 2", z)
+               for z in zeilen_)
+    assert zeilen_[-1] == "Nichts geändert."
+
+
+def test_datev_messen_ac14_cli_nur_zahlen_nichts_geschrieben(fall, monkeypatch, caplog, capsys):
+    caplog.set_level(logging.DEBUG)
+    m, _, ordner = datev_messbestand(fall)
+    mit_bestand_in_config(m, ordner)
+    vorher, ordner_vorher = _bestand(m), bestand_roh(ordner)
+    roh = {p: p.read_bytes() for p in (m.bewegungen, m.konfig.zustand_pfad)}
+    code, _ = cli_messen(m, monkeypatch, FakeClaude(waehle("Quelle: datev", 90)))
+    aus = capsys.readouterr()
+    assert code == 0 and aus.out.strip().splitlines()[-1] == "Nichts geändert."
+    assert re.search(r"DATEV: richtig 2, falsch 0", aus.out)
+    gemeldet = "\n".join([caplog.text, aus.out, aus.err])
+    for teil in ("Musterhandel", "RE-2026-0042", "Z-D1", "Z-D2", "d1.pdf", str(ordner)):
+        assert teil not in gemeldet, teil
+    assert {p: p.read_bytes() for p in roh} == roh and _bestand(m) == vorher and bestand_roh(ordner) == ordner_vorher
+    db = sqlite3.connect(m.bewegungen)
+    try:
+        assert db.execute("SELECT 1 FROM sqlite_master WHERE name = 'recherche'").fetchone() is None
+    finally:
+        db.close()

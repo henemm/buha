@@ -1,0 +1,153 @@
+...................................................................FFFFF [ 81%]
+FF.F..FFFFFFFFFF                                                         [100%]
+=================================== FAILURES ===================================
+__ test_datev_ac1_fund_aus_bestand_quelle_datev_sicherheit_min_modell_deckel ___
+tests/test_recherche.py:934: in test_datev_ac1_fund_aus_bestand_quelle_datev_sicherheit_min_modell_deckel
+    assert (z["finom_id"], z["ausgang"], z["quelle"]) == ("Z-A", "fund", "datev")
+E   AssertionError: assert ('Z-A', 'nich...funden', None) == ('Z-A', 'fund', 'datev')
+E     
+E     At index 1 diff: 'nicht_gefunden' != 'fund'
+E     Use -v to get more diff
+_______ test_datev_ac2_betrag_weicht_ab_hoechstens_39_auch_bei_modell_95 _______
+tests/test_recherche.py:947: in test_datev_ac2_betrag_weicht_ab_hoechstens_39_auch_bei_modell_95
+    assert z["ausgang"] == "fund" and z["quelle"] == "datev" and z["modell_wert"] == 95
+E   AssertionError: assert ('nicht_gefunden' == 'fund'
+E     
+E     - fund
+E     + nicht_gefunden)
+_ test_datev_ac3_vergebene_dateien_sind_kein_kandidat_und_werden_nicht_gelesen _
+tests/test_recherche.py:968: in test_datev_ac3_vergebene_dateien_sind_kein_kandidat_und_werden_nicht_gelesen
+    assert [x.sha256 for x in datev_ks(m)] == [shas["frei"]]
+                              ^^^^^^^^^^^
+tests/test_recherche.py:918: in datev_ks
+    bestand = recherche.datev_bestand(m.konfig)
+              ^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'datev_bestand'
+___________ test_datev_ac4_gleiche_datei_im_postfach_zaehlt_nur_dort ___________
+tests/test_recherche.py:975: in test_datev_ac4_gleiche_datei_im_postfach_zaehlt_nur_dort
+    ks = datev_ks(m)
+         ^^^^^^^^^^^
+tests/test_recherche.py:918: in datev_ks
+    bestand = recherche.datev_bestand(m.konfig)
+              ^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'datev_bestand'
+___ test_datev_ac5_hoechstens_vier_hinter_dem_postfach_mit_hoechstem_deckel ____
+tests/test_recherche.py:992: in test_datev_ac5_hoechstens_vier_hinter_dem_postfach_mit_hoechstem_deckel
+    ks = datev_ks(m)
+         ^^^^^^^^^^^
+tests/test_recherche.py:918: in datev_ks
+    bestand = recherche.datev_bestand(m.konfig)
+              ^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'datev_bestand'
+___ test_datev_ac6_nur_tagesabstand_und_unlesbare_dateien_sind_kein_kandidat ___
+tests/test_recherche.py:1003: in test_datev_ac6_nur_tagesabstand_und_unlesbare_dateien_sind_kein_kandidat
+    assert datev_ks(m) == []
+           ^^^^^^^^^^^
+tests/test_recherche.py:918: in datev_ks
+    bestand = recherche.datev_bestand(m.konfig)
+              ^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'datev_bestand'
+______________ test_datev_ac7_nur_datev_kandidat_fragt_das_modell ______________
+tests/test_recherche.py:1011: in test_datev_ac7_nur_datev_kandidat_fragt_das_modell
+    assert len(claude.aufrufe) == 1 and b.nicht_gefunden == 1
+E   assert (0 == 1)
+E    +  where 0 = len([])
+E    +    where [] = <conftest.FakeClaude object at 0x10c7a9250>.aufrufe
+_____ test_datev_ac8_unveraenderte_menge_nicht_neu_fragen_neue_datei_schon _____
+tests/test_recherche.py:1030: in test_datev_ac8_unveraenderte_menge_nicht_neu_fragen_neue_datei_schon
+    assert len(claude.aufrufe) == 1 and len(zeilen(m)) == 1 and b.unveraendert == 1
+E   assert (0 == 1)
+E    +  where 0 = len([])
+E    +    where [] = <conftest.FakeClaude object at 0x10c7aac30>.aufrufe
+____ test_datev_ac9_fehlender_ordner_ein_fehler_lauf_geht_ohne_datev_weiter ____
+tests/test_recherche.py:1061: in test_datev_ac9_fehlender_ordner_ein_fehler_lauf_geht_ohne_datev_weiter
+    assert (z["ausgang"], z["quelle"]) == ("fund", "postfach") and b.fehler == 1
+E   AssertionError: assert (('fund', 'postfach') == ('fund', 'postfach')
+E     
+E     Use -v to get more diff and 0 == 1)
+E    +  where 0 = Bericht(funde=1, nicht_gefunden=0, fehler=0, unveraendert=0).fehler
+_____________ test_datev_ac9_fehlender_ordner_cli_exit_0_ohne_pfad _____________
+tests/test_recherche.py:1074: in test_datev_ac9_fehlender_ordner_cli_exit_0_ohne_pfad
+    assert re.search(r"Fehler\D*1|1\D*Fehler", aus.out, re.I)  # Zahl der Fehler, nicht der Pfad
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert None
+E    +  where None = <function search at 0x10520b100>('Fehler\\D*1|1\\D*Fehler', 'Recherche: 1 Funde, 0 nicht gefunden, 0 Fehler (nächster Lauf fragt erneut), 0 unverändert\n', re.IGNORECASE)
+E    +    where <function search at 0x10520b100> = re.search
+E    +    and   'Recherche: 1 Funde, 0 nicht gefunden, 0 Fehler (nächster Lauf fragt erneut), 0 unverändert\n' = CaptureResult(out='Recherche: 1 Funde, 0 nicht gefunden, 0 Fehler (nächster Lauf fragt erneut), 0 unverändert\n', err='').out
+E    +    and   re.IGNORECASE = re.I
+___ test_datev_ac10_nur_recherche_bekommt_zeilen_bestandsordner_unveraendert ___
+tests/test_recherche.py:1083: in test_datev_ac10_nur_recherche_bekommt_zeilen_bestandsordner_unveraendert
+    assert {(z["finom_id"], z["ausgang"], z["quelle"]) for z in zeilen(m)} == \
+E   AssertionError: assert {('Z-A', 'nic...unden', None)} == {('Z-A', 'fun...unden', None)}
+E     
+E     Extra items in the left set:
+E     ('Z-A', 'nicht_gefunden', None)
+E     Extra items in the right set:
+E     ('Z-A', 'fund', 'datev')
+E     Use -v to get more diff
+________ test_datev_ac11_ausgabe_und_protokoll_nur_art_und_zahl[fehler] ________
+tests/test_recherche.py:1097: in test_datev_ac11_ausgabe_und_protokoll_nur_art_und_zahl
+    assert [z["quelle"] for z in zeilen(m)] == ([] if antwort is not None else ["datev"])
+E   assert [None] == []
+E     
+E     Left contains one more item: None
+E     Use -v to get more diff
+_________ test_datev_ac11_ausgabe_und_protokoll_nur_art_und_zahl[fund] _________
+tests/test_recherche.py:1097: in test_datev_ac11_ausgabe_und_protokoll_nur_art_und_zahl
+    assert [z["quelle"] for z in zeilen(m)] == ([] if antwort is not None else ["datev"])
+E   AssertionError: assert [None] == ['datev']
+E     
+E     At index 0 diff: None != 'datev'
+E     Use -v to get more diff
+_ test_datev_messen_ac12_gruppe_datev_wahre_datei_ist_kandidat_andere_deckungen_schliessen_aus _
+tests/test_recherche.py:1127: in test_datev_messen_ac12_gruppe_datev_wahre_datei_ist_kandidat_andere_deckungen_schliessen_aus
+    assert zahl(mess, "DATEV", "richtig") == 2 and zahl(mess, "DATEV", "falsch") == 0
+E   AssertionError: assert (0 == 2)
+E    +  where 0 = zahl(Messung(zaehler={}, modell=[], regel=[]), 'DATEV', 'richtig')
+___ test_datev_messen_ac13_gegenprobe_ohne_wahre_datei_kein_aufruf_ohne_rest ___
+tests/test_recherche.py:1137: in test_datev_messen_ac13_gegenprobe_ohne_wahre_datei_kein_aufruf_ohne_rest
+    assert len(claude.aufrufe) == 2  # nur P; die Gegenprobe hat keinen Kandidaten und fragt nicht
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert 0 == 2
+E    +  where 0 = len([])
+E    +    where [] = <conftest.FakeClaude object at 0x10c7a92b0>.aufrufe
+_ test_datev_messen_ac13_gegenprobe_schliesst_gleiche_datei_aus_dem_postfach_aus_fund_ist_fehlgriff _
+tests/test_recherche.py:1151: in test_datev_messen_ac13_gegenprobe_schliesst_gleiche_datei_aus_dem_postfach_aus_fund_ist_fehlgriff
+    assert zahl(mess, "DATEV", "wahr_unter_kandidaten") == 1  # als Postfach-Treffer oder DATEV-Datei, einmal
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert 0 == 1
+E    +  where 0 = zahl(Messung(zaehler={}, modell=[], regel=[]), 'DATEV', 'wahr_unter_kandidaten')
+_ test_datev_messen_ac14_funde_gehen_in_dieselben_baender_bericht_nennt_gruppe _
+tests/test_recherche.py:1162: in test_datev_messen_ac14_funde_gehen_in_dieselben_baender_bericht_nennt_gruppe
+    assert len(in_p(mess.modell)) == 2 and all(e[1] == "richtig" for e in in_p(mess.modell))
+E   assert (0 == 2)
+E    +  where 0 = len([])
+E    +    where [] = in_p([])
+E    +      where [] = Messung(zaehler={}, modell=[], regel=[]).modell
+___________ test_datev_messen_ac14_cli_nur_zahlen_nichts_geschrieben ___________
+tests/test_recherche.py:1179: in test_datev_messen_ac14_cli_nur_zahlen_nichts_geschrieben
+    assert re.search(r"DATEV: richtig 2, falsch 0", aus.out)
+E   AssertionError: assert None
+E    +  where None = <function search at 0x10520b100>('DATEV: richtig 2, falsch 0', 'P Regel-Paare: richtig 0, falsch 0, nicht gefunden 0, Fehler 0, wahrer Beleg unter Kandidaten 0\nP von Hand: richtig ...her –, mittel –\nVergleich (richtige ab „sicher“): Modell 0, Regel 0: Regel gleich gut oder besser\nNichts geändert.\n')
+E    +    where <function search at 0x10520b100> = re.search
+E    +    and   'P Regel-Paare: richtig 0, falsch 0, nicht gefunden 0, Fehler 0, wahrer Beleg unter Kandidaten 0\nP von Hand: richtig ...her –, mittel –\nVergleich (richtige ab „sicher“): Modell 0, Regel 0: Regel gleich gut oder besser\nNichts geändert.\n' = CaptureResult(out='P Regel-Paare: richtig 0, falsch 0, nicht gefunden 0, Fehler 0, wahrer Beleg unter Kandidaten 0\nP ...ttel –\nVergleich (richtige ab „sicher“): Modell 0, Regel 0: Regel gleich gut oder besser\nNichts geändert.\n', err='').out
+=========================== short test summary info ============================
+FAILED tests/test_recherche.py::test_datev_ac1_fund_aus_bestand_quelle_datev_sicherheit_min_modell_deckel
+FAILED tests/test_recherche.py::test_datev_ac2_betrag_weicht_ab_hoechstens_39_auch_bei_modell_95
+FAILED tests/test_recherche.py::test_datev_ac3_vergebene_dateien_sind_kein_kandidat_und_werden_nicht_gelesen
+FAILED tests/test_recherche.py::test_datev_ac4_gleiche_datei_im_postfach_zaehlt_nur_dort
+FAILED tests/test_recherche.py::test_datev_ac5_hoechstens_vier_hinter_dem_postfach_mit_hoechstem_deckel
+FAILED tests/test_recherche.py::test_datev_ac6_nur_tagesabstand_und_unlesbare_dateien_sind_kein_kandidat
+FAILED tests/test_recherche.py::test_datev_ac7_nur_datev_kandidat_fragt_das_modell
+FAILED tests/test_recherche.py::test_datev_ac8_unveraenderte_menge_nicht_neu_fragen_neue_datei_schon
+FAILED tests/test_recherche.py::test_datev_ac9_fehlender_ordner_ein_fehler_lauf_geht_ohne_datev_weiter
+FAILED tests/test_recherche.py::test_datev_ac9_fehlender_ordner_cli_exit_0_ohne_pfad
+FAILED tests/test_recherche.py::test_datev_ac10_nur_recherche_bekommt_zeilen_bestandsordner_unveraendert
+FAILED tests/test_recherche.py::test_datev_ac11_ausgabe_und_protokoll_nur_art_und_zahl[fehler]
+FAILED tests/test_recherche.py::test_datev_ac11_ausgabe_und_protokoll_nur_art_und_zahl[fund]
+FAILED tests/test_recherche.py::test_datev_messen_ac12_gruppe_datev_wahre_datei_ist_kandidat_andere_deckungen_schliessen_aus
+FAILED tests/test_recherche.py::test_datev_messen_ac13_gegenprobe_ohne_wahre_datei_kein_aufruf_ohne_rest
+FAILED tests/test_recherche.py::test_datev_messen_ac13_gegenprobe_schliesst_gleiche_datei_aus_dem_postfach_aus_fund_ist_fehlgriff
+FAILED tests/test_recherche.py::test_datev_messen_ac14_funde_gehen_in_dieselben_baender_bericht_nennt_gruppe
+FAILED tests/test_recherche.py::test_datev_messen_ac14_cli_nur_zahlen_nichts_geschrieben
+18 failed, 70 passed in 0.71s
