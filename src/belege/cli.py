@@ -61,7 +61,7 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
         geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
     )
-    vorlage.aktualisiere(zustand, b, archiv)
+    vorlage.aktualisiere(zustand, b, archiv, k.regeln)
     print(f"{b.mails} Mails, {len(b.neu)} neu archiviert, {len(b.doppelt)} schon vorhanden")
     if b.relevanz:
         print(_relevanz_bericht(b.relevanz.values()))

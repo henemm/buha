@@ -1157,13 +1157,13 @@ def test_167_ac2_reihenfolge_nummer_vor_betrag_vor_name_hoechstens_drei():
 
 def test_167_ac2_felder_titel_aus_aussteller_sonst_absender():
     kandidaten = [k167("A", betrag=11900, aussteller="Beispiel Werkstatt GmbH", quelle="beleg"),
-                  k167("M", betrag=11900, absender="Beispiel Absender", quelle="mail")]
+                  k167("M", betrag=11900, absender="Erfundener Absender", quelle="mail")]
     v = {x["sha256"]: x for x in zuordnung.vorschlaege(Z167, kandidaten, {})}
     assert v["A"] == {"sha256": "A", "quelle": "beleg", "titel": "Beispiel Werkstatt GmbH", "betreff": "Betreff A",
                       "dateiname": "A.pdf", "datum": "2026-12-01", "betrag": 11900, "gruende": v["A"]["gruende"],
                       "tage": 9}
     assert sorted(v["A"]["gruende"]) == ["betrag", "name"]
-    assert v["M"]["titel"] == "Beispiel Absender" and v["M"]["quelle"] == "mail" and v["M"]["gruende"] == ["betrag"]
+    assert v["M"]["titel"] == "Erfundener Absender" and v["M"]["quelle"] == "mail" and v["M"]["gruende"] == ["betrag"]
 
 
 def test_167_ac2_name_nur_im_fenster_betrag_oder_nummer_auch_ausserhalb():
@@ -1207,3 +1207,30 @@ def test_167_ac7_nachreichen_regel_manuell_und_bestaetigte_enthaelt_das_paar(tmp
                                ("Z1", "S1", 4990, "manuell", "2026-12-23T08:00:00+00:00"),
                                ("Z2", "S2", 100, "nachgereicht", "2026-12-23T08:00:00+00:00")]
     assert ("Z1", "S1") in s.bestaetigte() and ("Z2", "S2") in s.bestaetigte() and ("Z0", "S0") not in s.bestaetigte()
+
+
+def test_167_ac2_kaputtes_datum_kein_fehler():
+    # GIVEN Kandidaten mit nicht lesbarem Datum: der Betrag zählt weiter, der Name nicht (kein Zeitfenster ohne Datum)
+    kandidaten = [k167("B", datum="03.12.2026", betrag=11900), k167("N", datum="kaputt", aussteller="Beispiel Werkstatt GmbH")]
+    v = zuordnung.vorschlaege(Z167, kandidaten, {})
+    assert [(x["sha256"], x["gruende"], x["tage"]) for x in v] == [("B", ["betrag"], None)]
+
+
+def test_167_ac2_gelernter_name_aus_eindeutig_paar(tmp_path):
+    # GIVEN ein bestätigtes Paar mit Regel "eindeutig" (#168): Bankname ↔ Aussteller
+    import sqlite3
+    from decimal import Decimal
+
+    from belege.auslesen import Angaben
+
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    db = sqlite3.connect(s.pfad)
+    db.execute("CREATE TABLE transaktion (finom_id TEXT PRIMARY KEY, gegenpartei TEXT)")
+    db.execute("INSERT INTO transaktion VALUES ('Z1', 'Beispiel Bank Name')")
+    db.commit()
+    db.close()
+    s.speichere({"S1": Angaben(quelle="text", art="rechnung", brutto=Decimal("10"), aussteller="Erfundener Aussteller AG",
+                               waehrung="EUR")}, [("Z1", "S1", 1000, "eindeutig")], "2026-12-01T05:17:00+00:00")
+    # WHEN / THEN lernt lies_freie_belege den Namen daraus
+    _, gelernt = zuordnung.lies_freie_belege(s.pfad)
+    assert gelernt == {zuordnung.normiert("Beispiel Bank Name"): {"erfundener aussteller ag"}}

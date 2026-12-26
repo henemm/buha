@@ -14,6 +14,7 @@ import sqlite3
 import time
 import unicodedata
 from datetime import datetime, timedelta
+from email.utils import parseaddr
 from html import escape
 from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes, urlencode
@@ -414,9 +415,41 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
                          key=lambda s: (s["datum"] or "", s["sha256"]), reverse=True)  # #163: mit Begründung des Modells
     offen, auswahl, gebucht = await asyncio.to_thread(_offene_buchungen, k)
     datev = await asyncio.to_thread(_datev_gedeckt, anfrage)
-    return _json({"stapel": stapel, "weggelassen": weggelassen,
-                  "zahlungen": await asyncio.to_thread(_offene_zahlungen, anfrage), "buchungen": offen,
+    zahlungen = await asyncio.to_thread(_offene_zahlungen, anfrage)
+    await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand)
+    return _json({"stapel": stapel, "weggelassen": weggelassen, "zahlungen": zahlungen, "buchungen": offen,
                   "auswahl": auswahl, "gebucht": gebucht, **({"datev": datev} if datev else {})})
+
+
+def _kandidaten(k, zustand: dict) -> tuple[list[dict], dict]:
+    """#167: offene Anhänge und Mails der Merkliste und archivierte Belege ohne Zahlung, mit ihren Angaben; dazu die
+    gelernten Namen. Nur lesend; Fehler beim Lesen von Index oder Datenbank ergeben keine archivierten Kandidaten."""
+    liste = []
+    for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items():
+        g = a.get("angaben") if isinstance(a.get("angaben"), dict) else {}
+        name, adresse = parseaddr(a.get("von") or "")
+        liste.append({"sha256": h, "quelle": "mail" if a.get("teil_id") == "mail" else "anhang", "betreff": a.get("betreff"),
+                      "dateiname": a.get("dateiname"), "datum": g.get("datum") or a.get("datum"), "betrag": g.get("betrag"),
+                      "nummer": g.get("nummer"), "aussteller": g.get("aussteller"), "absender": name or adresse or None})
+    try:
+        frei, gelernt = zuordnung.lies_freie_belege(_bewegungen(k))
+        index = manifest.lese_index(k.index_pfad) if frei else []
+    except (sqlite3.Error, OSError, ValueError):
+        return liste, {}
+    for e in index:
+        if (b := frei.pop(e.sha256, None)) is not None:
+            liste.append({"sha256": e.sha256, "quelle": "beleg", "betreff": e.quell_info.get("betreff"),
+                          "dateiname": e.dateiname, "datum": (b.datum or b.leistungsdatum or e.empfangen_am or "")[:10],
+                          "betrag": int(abs(b.brutto) * 100) if b.brutto is not None and b.waehrung == "EUR" else None,
+                          "nummer": b.rechnungsnummer, "aussteller": b.aussteller, "absender": None})
+    return liste, gelernt
+
+
+def _vorschlaege(k, zahlungen: list[dict], zustand: dict) -> None:
+    """#167: jede Zahlung trägt `vorschlaege` (höchstens drei, siehe `zuordnung.vorschlaege`)."""
+    kandidaten, gelernt = _kandidaten(k, zustand) if zahlungen else ([], {})
+    for z in zahlungen:
+        z["vorschlaege"] = zuordnung.vorschlaege(z, kandidaten, gelernt)
 
 
 def _uebergabe_daten(anfrage: web.Request) -> dict:
@@ -797,6 +830,53 @@ async def zahlung_beleg(anfrage: web.Request) -> web.Response:
     return _json({"ok": True, "sha256": h, "dateiname": name})
 
 
+def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str) -> str:
+    """#167, in der Sperre des Laufs: ein offener Anhang (oder eine Mail) kommt beim Zuordnen unverändert ins Archiv
+    (in derselben Schreib-Transaktion, Merkliste erst nach dem Commit gespeichert); ein archivierter Beleg ohne Zahlung
+    bekommt nur die Zeile. Gibt den Dateinamen zurück."""
+    app, k = anfrage.app, anfrage.app[KONFIG]
+    with _sperre(k):
+        zustand = _merkliste(k)
+        eintrag = vorlage.mit_stand(zustand, vorlage.OFFEN).get(h)
+        if eintrag is not None:
+            name = eintrag["dateiname"]
+            ablegen = lambda: _archivieren(app, k, zustand, h)  # noqa: E731
+        else:
+            try:
+                name = next((e.dateiname for e in manifest.lese_index(k.index_pfad) if e.sha256 == h), None)
+            except (OSError, ValueError) as ex:
+                raise _Abbruch(503, "archiv") from ex
+            if name is None or _zahlung_schreiben(anfrage, lambda s: h in {x[1] for x in s.gedeckte()}):
+                raise web.HTTPNotFound()  # #167: ein durch DATEV gedeckter Beleg ist kein Kandidat
+            ablegen = None
+        if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen, regel="manuell")):
+            raise _Abbruch(409, "vergeben")
+        if eintrag is not None:
+            kern.speichere_zustand(k.zustand_pfad, zustand)
+    return name
+
+
+async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
+    """POST …/zuordnen (#167): Körper {"sha256": …}; nur für Zahlungen, die gerade offen sind."""
+    f = await _zahlung_kennung(anfrage)
+    try:
+        daten = await anfrage.json()
+    except ValueError:
+        daten = None
+    h = daten.get("sha256") if isinstance(daten, dict) else None
+    if not isinstance(h, str) or not _KENNUNG.fullmatch(h):
+        return _json({"fehler": "kennung"}, 400)
+    zahlung = next((z for z in await asyncio.to_thread(_offene_zahlungen, anfrage) if z["finom_id"] == f), None)
+    if zahlung is None:
+        raise web.HTTPNotFound()
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    try:
+        name = await asyncio.to_thread(_zuordnen, anfrage, f, h, abs(zahlung["betrag"]), jetzt)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    return _json({"ok": True, "sha256": h, "dateiname": name})
+
+
 class _Abbruch(Exception):
     """Ein Weg der Aufgaben endet mit Status und Fehlerwort ({"fehler": …})."""
 
@@ -1124,6 +1204,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/zahlungen/{finom_id}/kein-beleg", zahlung_kein_beleg)
     app.router.add_post("/api/zahlungen/{finom_id}/zurueck", zahlung_zurueck)
     app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
+    app.router.add_post("/api/zahlungen/{finom_id}/zuordnen", zahlung_zuordnen)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/privat", buchung_privat)
     app.router.add_post("/api/buchungen/{sha256}/hinweis", buchung_hinweis)

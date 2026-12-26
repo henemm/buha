@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import relevanz
+from . import auslesen, relevanz
 from .archiv import Archiv, meta_schluessel
 from .eingang.gmail import Bericht, Fund, hole, nimm_fund
 from .eingang.kern import jetzt_utc, sha256
@@ -26,8 +26,8 @@ def mit_stand(zustand: dict, stand: str) -> dict[str, dict]:
     return {h: a for h, a in liste(zustand).items() if a["stand"] == stand}
 
 
-def _merke(zustand: dict, fund: Fund, grund: str) -> None:
-    liste(zustand).setdefault(sha256(fund.daten), {
+def _merke(zustand: dict, fund: Fund, grund: str, regeln=None) -> None:
+    eintrag = liste(zustand).setdefault(sha256(fund.daten), {
         "stand": OFFEN,
         "grund": grund,
         "dateiname": fund.dateiname,
@@ -37,17 +37,32 @@ def _merke(zustand: dict, fund: Fund, grund: str) -> None:
         "mail_id": fund.mail_id,
         "teil_id": fund.teil_id,
     })
+    if regeln is not None and "angaben" not in eintrag and eintrag["stand"] == OFFEN and (a := _angaben(fund, regeln)):
+        eintrag["angaben"] = a
 
 
-def aktualisiere(zustand: dict, bericht: Bericht, archiv: Archiv) -> None:
-    """Übernimmt das Ergebnis eines Laufs. Entscheidungen bleiben unberührt."""
+def _angaben(fund: Fund, regeln) -> dict | None:
+    """#167: Betrag (Cent, Brutto, nur EUR), Datum, Aussteller und Nummer für die Vorschläge; None, wenn nichts lesbar ist."""
+    try:
+        a = auslesen.lies(fund.daten, fund.dateiname, regeln)
+    except Exception:  # Auslesen bricht den Lauf nie ab
+        return None
+    betrag = int(abs(a.brutto) * 100) if a.brutto is not None and a.waehrung == "EUR" else None
+    if a.quelle == "keine" or not (betrag or a.datum or a.leistungsdatum or a.aussteller or a.rechnungsnummer):
+        return None
+    return {"betrag": betrag, "datum": a.datum or a.leistungsdatum, "aussteller": a.aussteller, "nummer": a.rechnungsnummer}
+
+
+def aktualisiere(zustand: dict, bericht: Bericht, archiv: Archiv, regeln=None) -> None:
+    """Übernimmt das Ergebnis eines Laufs. Entscheidungen bleiben unberührt. Mit `regeln` (#167) tragen offene Einträge
+    die ausgelesenen `angaben`."""
     for h in mit_stand(zustand, OFFEN):
         if h in bericht.kein_beleg or archiv.existiert(meta_schluessel(h)):
             del liste(zustand)[h]
     for fund, grund in bericht.unklar:
-        _merke(zustand, fund, grund)
+        _merke(zustand, fund, grund, regeln)
     for fund in bericht.vorgesehen:
-        _merke(zustand, fund, "im Probelauf als Beleg erkannt")
+        _merke(zustand, fund, "im Probelauf als Beleg erkannt", regeln)
     for h, urteil in bericht.relevanz.items():
         if h in liste(zustand):
             uebernimm(liste(zustand)[h], urteil)

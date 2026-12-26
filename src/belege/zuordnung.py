@@ -7,6 +7,7 @@ gewählt wurde, mit Grund und Zeitpunkt. `datev_deckung` (#156) hält Zahlungen,
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -34,6 +35,8 @@ MIN_NUMMER = 4
 ZAHLUNGSDIENSTE = ("paypal", "klarna", "stripe", "sumup", "mollie", "adyen", "payone", "amazon pay", "apple pay", "google pay")  # #73
 MONAT_ABSTAND = 20  # #69: Konkurrenten liegen mindestens so viele Tage auseinander (andere Monatsrechnung), sonst bleibt es mehrdeutig
 MAX_KANDIDATEN, MAX_SAMMEL = 12, 6  # Sammelzahlung (#140): höchstens 12 Belege je Aussteller, 2 bis 6 je Lösung
+BESTAETIGT = ("nummer", "nachgereicht", "eindeutig", "manuell")  # Regeln, aus denen #72 Namen lernt (#168, #167)
+_BESTAETIGT = "(" + ", ".join(f"'{r}'" for r in BESTAETIGT) + ")"
 WARTEN = 5.0  # Sekunden, die ein Schreiben auf den täglichen Lauf (belegte Datenbank) wartet
 TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha256 TEXT NOT NULL, betrag INTEGER NOT NULL, "
             "regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL, PRIMARY KEY (finom_id, sha256))",
@@ -119,6 +122,38 @@ def _nennt_name(woerter: set[str], partei: str) -> bool:
 def _nennt_nummer(t: dict, nummer: str) -> bool:
     """#71: die Rechnungsnummer (normiert) steht im Verwendungszweck oder im Feld der Gegenpartei."""
     return len(nummer) >= MIN_NUMMER and any(nummer in normiert(t.get(f) or "") for f in ("zweck", "gegenpartei"))
+
+
+def vorschlaege(t: dict, kandidaten: list[dict], gelernt: dict[str, set[str]]) -> list[dict]:
+    """#167: höchstens drei Vorschläge zur Zahlung `t` nach festen Regeln: Betrag gleich (EUR, Cent), Rechnungsnummer im
+    Zweck, Name (Aussteller, sonst Absender) bei Gegenpartei oder Zweck bzw. gelernt (#72), dieser nur im Zeitfenster.
+    Reihenfolge: Punkte (nummer 4, betrag 2, name 1), dann Abstand in Tagen, dann Prüfsumme."""
+    woerter = namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4)
+    bekannt = gelernt.get(normiert(t.get("gegenpartei") or ""), ())
+    treffer = []
+    for k in kandidaten:
+        tage = _abstand(t, k)
+        name = k.get("aussteller") or k.get("absender")
+        gruende = [g for g, ja in (
+            ("nummer", _nennt_nummer(t, normiert(k.get("nummer") or ""))),
+            ("betrag", k.get("betrag") is not None and k["betrag"] == abs(t["betrag"])),
+            ("name", bool(name) and tage is not None and -VOR_WEIT <= tage <= NACH
+             and (_nennt_name(woerter, name) or name.lower() in bekannt))) if ja]
+        if gruende:
+            punkte = sum({"nummer": 4, "betrag": 2, "name": 1}[g] for g in gruende)
+            treffer.append(((-punkte, abs(tage) if tage is not None else 10 ** 6, k["sha256"]), {
+                "sha256": k["sha256"], "quelle": k["quelle"], "titel": name, "betreff": k.get("betreff"),
+                "dateiname": k.get("dateiname"), "datum": k.get("datum"), "betrag": k.get("betrag"), "gruende": gruende,
+                "tage": tage}))
+    return [v for _, v in sorted(treffer, key=lambda x: x[0])[:3]]
+
+
+def _abstand(t: dict, k: dict) -> int | None:
+    """#167: Zahltag − Belegdatum in Tagen; ohne lesbares Datum None (dann zählt der Name nicht)."""
+    try:
+        return (_tag(t["datum"]) - _tag(k["datum"])).days
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str], bestaetigt=()) -> list[tuple]:
@@ -426,6 +461,35 @@ def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
     return [dict(zip(("finom_id", "datum", "betrag", "gegenpartei", "zweck", "grund", "zeitpunkt"), z)) for z in zeilen]
 
 
+def lies_freie_belege(pfad: Path) -> tuple[dict[str, Angaben], dict[str, set[str]]]:
+    """#167, nur lesend: Angaben (Zwischenstand) der Belege, die weder zugeordnet noch durch DATEV gedeckt sind, und die
+    gelernten Namen (#72) aus den bestätigten Paaren. Fehlt die Datei oder eine Tabelle, ist das Ergebnis leer."""
+    if not pfad.exists():
+        return {}, {}
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    try:
+        da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if not {"beleg_angaben", "zuordnung"} <= da:
+            return {}, {}
+        ohne = " AND sha256 NOT IN (SELECT sha256 FROM datev_deckung)" if "datev_deckung" in da else ""
+        zeilen = db.execute("SELECT sha256, angaben FROM beleg_angaben WHERE sha256 NOT IN (SELECT sha256 FROM zuordnung)"
+                            + ohne).fetchall()
+        paare = db.execute("SELECT t.gegenpartei, b.angaben FROM zuordnung z JOIN transaktion t ON t.finom_id = z.finom_id "
+                           "JOIN beleg_angaben b ON b.sha256 = z.sha256 WHERE z.regel IN " + _BESTAETIGT
+                           ).fetchall() if "transaktion" in da else []
+    finally:
+        db.close()
+    frei, gelernt = {}, {}
+    for sha, text in zeilen:
+        with contextlib.suppress(Exception):  # beschädigter Zwischenstand: kein Vorschlag
+            frei[sha] = _aus_json(text)
+    for gegen, text in paare:
+        with contextlib.suppress(Exception):
+            if (a := _aus_json(text)).aussteller and normiert(gegen or ""):
+                gelernt.setdefault(normiert(gegen), set()).add(a.aussteller.lower())
+    return frei, gelernt
+
+
 class Speicher:
     def __init__(self, pfad: Path):
         pfad.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -462,7 +526,7 @@ class Speicher:
         db = self._verbinde()
         try:
             return [(z[0], z[1]) for z in db.execute(
-                "SELECT finom_id, sha256 FROM zuordnung WHERE regel IN ('nummer', 'nachgereicht', 'eindeutig')")]
+                "SELECT finom_id, sha256 FROM zuordnung WHERE regel IN " + _BESTAETIGT)]
         finally:
             db.close()
 
@@ -545,8 +609,8 @@ class Speicher:
         finally:
             db.close()
 
-    def nachreichen(self, finom_id: str, sha256: str, betrag: int, jetzt: str, ablegen=None) -> bool:
-        """Ordnet einen nachgereichten Beleg zu (#85, Regel 'nachgereicht'); False, wenn die Zahlung schon zugeordnet
+    def nachreichen(self, finom_id: str, sha256: str, betrag: int, jetzt: str, ablegen=None, regel: str = "nachgereicht") -> bool:
+        """Ordnet einen nachgereichten Beleg zu (#85, Regel 'nachgereicht'; #167: 'manuell' beim Zuordnen); False, wenn die Zahlung schon zugeordnet
         oder „Kein Beleg nötig“ ist oder die Datei schon einer Zahlung gehört (im selben Schreibvorgang geprüft).
         Bestehende Zeilen werden nie geändert. `ablegen` (#113) läuft nach dem Einfügen in derselben Transaktion;
         scheitert er, wird zurückgerollt und der Fehler weitergegeben."""
@@ -554,10 +618,10 @@ class Speicher:
         try:
             db.execute("BEGIN IMMEDIATE")
             neu = db.execute("INSERT INTO zuordnung (finom_id, sha256, betrag, regel, zeitpunkt, programm) "
-                             "SELECT ?, ?, ?, 'nachgereicht', ?, ? WHERE NOT EXISTS "
+                             "SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS "
                              "(SELECT 1 FROM zuordnung WHERE finom_id = ? OR sha256 = ?) "
                              "AND NOT EXISTS (SELECT 1 FROM ohne_beleg WHERE finom_id = ?)",
-                             (finom_id, sha256, betrag, jetzt, PROGRAMM, finom_id, sha256, finom_id)).rowcount == 1
+                             (finom_id, sha256, betrag, regel, jetzt, PROGRAMM, finom_id, sha256, finom_id)).rowcount == 1
             if neu and ablegen is not None:
                 try:
                     ablegen()
