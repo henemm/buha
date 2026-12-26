@@ -88,6 +88,8 @@ Tests nur mit erfundenen Zahlungen und Namen; zuerst rot.
 - `tests/test_oberflaeche.py`: Playwright mit erfundenen Daten: Kästchen setzen, Leiste, Gruppe „Regeln“, Aufheben, Neuladen; Desktop 1280 px und 390 px (AC-9).
 - Durchlauf als Nutzer in der Web-App im Simulator-Ersatz (Browser) mit dem ausgelieferten Stand, Bilder nur hell.
 
+- Klarstellung nach dem Adversary-Dialog (zu AC-6): `{schluessel}` ist der gespeicherte Schlüssel (1–200 Zeichen, ohne Leerraum, Schrägstrich und Steuerzeichen, auch Umlaute und Sonderzeichen); Namen mit längerem Schlüssel bekommen beim Anlegen mit `immer` 400 `{"fehler": "name-zu-lang"}`, nichts wird geschrieben.
+
 ## Scope
 
 App-Code rund 150 Zeilen in fünf Dateien: `src/belege/zuordnung.py` (Tabelle, Lesen mit Regeln, `Speicher`-Methoden), `src/belege/dienst.py` (`immer`, `aufheben`, `regeln`), `src/belege/web/app.js`, `src/belege/web/index.html`, `src/belege/texte_de.py`. Dazu `docs/adr/0022-…md`, `docs/adr/README.md`, README (Aufgaben, ein Absatz). Keine neuen Abhängigkeiten, keine neuen Berechtigungen, keine neuen Konfigurationsschlüssel.

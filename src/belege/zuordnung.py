@@ -38,6 +38,7 @@ MONAT_ABSTAND = 20  # #69: Konkurrenten liegen mindestens so viele Tage auseinan
 MAX_KANDIDATEN, MAX_SAMMEL = 12, 6  # Sammelzahlung (#140): höchstens 12 Belege je Aussteller, 2 bis 6 je Lösung
 BESTAETIGT = ("nummer", "nachgereicht", "eindeutig", "manuell")  # Regeln, aus denen #72 Namen lernt (#168, #167)
 _BESTAETIGT = "(" + ", ".join(f"'{r}'" for r in BESTAETIGT) + ")"
+REGEL_SCHLUESSEL_MAX = 200  # längere Gegenparteinamen bekommen keine Regel „immer“ (Schlüssel steht in der Adresse zum Aufheben)
 WARTEN = 5.0  # Sekunden, die ein Schreiben auf den täglichen Lauf (belegte Datenbank) wartet
 TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha256 TEXT NOT NULL, betrag INTEGER NOT NULL, "
             "regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL, PRIMARY KEY (finom_id, sha256))",
@@ -651,6 +652,8 @@ class Speicher:
                 name = _gegenpartei(db, finom_id)
                 if not normiert(name):
                     raise ValueError("ohne-namen")  # die Verbindung schließt, nichts ist geschrieben
+                if len(normiert(name)) > REGEL_SCHLUESSEL_MAX:
+                    raise ValueError("name-zu-lang")  # sonst ließe sich die Regel nicht mehr per Adresse aufheben
             neu = db.execute("INSERT OR IGNORE INTO ohne_beleg (finom_id, grund, zeitpunkt, programm) SELECT ?, ?, ?, ? "
                              "WHERE NOT EXISTS (SELECT 1 FROM zuordnung WHERE finom_id = ?)",
                              (finom_id, grund, jetzt, PROGRAMM, finom_id)).rowcount == 1

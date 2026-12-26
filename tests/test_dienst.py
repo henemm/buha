@@ -3534,6 +3534,26 @@ async def test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einze
     assert (await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")).status == 404
 
 
+async def test_155_ac6_zu_langer_name_bekommt_keine_regel(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("A", "2026-11-30", -10000, "Beispiel " * 40, "Rechnung")])
+    antwort = await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "name-zu-lang"}
+    assert await _regeln_antwort(c) == [] and _ohne_beleg(c) == []
+
+
+@pytest.mark.parametrize("name", ["A" * 200, "ß" * 100])
+async def test_155_ac6_grenzname_ist_anlegbar_und_aufhebbar(zahlungen_client, name):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("A", "2026-11-30", -10000, name, "Rechnung")])
+    assert (await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})).status == 200
+    schluessel = (await _regeln_antwort(c))[0]["schluessel"]
+    assert len(schluessel) == 200
+    assert (await c.post_an("/api/regeln/" + urllib.parse.quote(schluessel) + "/aufheben")).status == 200
+
+
 @pytest.mark.parametrize("name", ["Müller & Söhne GmbH", "Beispiel " * 15, "Straße Ä-Ö", "Bẖ Test", "ΐ Hellas"])
 async def test_155_ac6_regel_mit_umlaut_oder_langem_namen_ist_aufhebbar(zahlungen_client, name):
     from conftest import zahlung

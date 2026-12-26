@@ -766,8 +766,8 @@ async def zahlung_kein_beleg(anfrage: web.Request) -> web.Response:
         neu = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.kein_beleg(f, grund, jetzt, immer))
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
-    except ValueError:
-        return _json({"fehler": "ohne-namen"}, 400)
+    except ValueError as fehler:
+        return _json({"fehler": str(fehler) if str(fehler) == "name-zu-lang" else "ohne-namen"}, 400)
     if not neu:
         raise web.HTTPNotFound()
     return _json({"ok": True})
@@ -786,7 +786,7 @@ async def zahlung_zurueck(anfrage: web.Request) -> web.Response:
     return _json({"ok": True})
 
 
-_REGEL_SCHLUESSEL = re.compile(r"[^\s/\x00-\x1f]{1,1000}")  # Schlüssel kommt aus normiert(); ob es ihn gibt, zeigt das Löschen
+_REGEL_SCHLUESSEL = re.compile(r"[^\s/\x00-\x1f]{1,%d}" % zuordnung.REGEL_SCHLUESSEL_MAX)  # Schlüssel kommt aus normiert(); ob es ihn gibt, zeigt das Löschen
 
 
 async def regel_aufheben(anfrage: web.Request) -> web.Response:
