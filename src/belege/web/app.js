@@ -449,6 +449,7 @@ function zahlungZeigen(p) {
   grundPruefen();
   if (p?.finom_id !== dateiFuer) dateiSetzen(null, p?.finom_id); // Wechsel der Zahlung leert die Wahl (#85)
   vorschlaegeZeigen(p);
+  quelleZeigen(p);
   if (!p) return;
   const name = zahlungName(p), voll = tag(p.datum) + p.datum.slice(0, 4);
   $('#zahlungTitel').textContent = geld(p.betrag);
@@ -585,6 +586,52 @@ function vorschlaegeZeigen(p, meldung) {
   [m.role, m.hidden] = ['alert', !meldung];
   kasten.append(m, el('p', 'hinweis', T['zuordnen.hinweis']));
   $('#zahlung .nachreichen').before(kasten);
+}
+// ---- Belegquelle (#158, Entwurf A): Kasten zwischen Nachreichen und dem Grund ohne Beleg ---------------------------
+let quelleLaeuft = false;
+const QUELLE_FEHLER = { adresse: 'belegquelle.fehler.adresse', 'zu-viele': 'belegquelle.fehler.zu_viele' };
+/** Der Kasten steht nur, wenn die Zahlung `quellen` trägt; je Adresse eine Zeile mit Marke und Knopf zum Entfernen. */
+function quelleZeigen(p) {
+  document.querySelector('#zahlung .belegquelle')?.remove();
+  if (!Array.isArray(p?.quellen)) return;
+  const mitName = s => T[s].replace('{name}', () => p.gegenpartei), kasten = el('div', 'kasten belegquelle');
+  kasten.append(el('h3', null, T['belegquelle.titel']),
+    el('p', 'unter', mitName(p.quellen.length ? 'belegquelle.satz' : 'belegquelle.leer')));
+  for (const q of p.quellen) {
+    const z = el('div', 'kz quellzeile'), txt = el('span'), weg = el('button', 'btn', T['belegquelle.entfernen']);
+    txt.append(el('span', null, q.adresse), ' ', el('i', 'marke', T['belegquelle.' + q.art]));
+    weg.type = 'button';
+    weg.addEventListener('click', () => quelleAendern(p, q.adresse, 'entfernen'));
+    z.append(txt, weg);
+    kasten.append(z);
+  }
+  const feld = el('input', 'feld'), knopf = el('button', 'btn', T['belegquelle.hinzufuegen']), m = el('div', 'meldung');
+  const knoepfe = el('div', 'knoepfe'), senden = () => quelleAendern(p, feld.value, 'hinzu');
+  [feld.type, feld.placeholder, feld.autocomplete, knopf.type, m.role, m.hidden] =
+    ['email', T['belegquelle.platzhalter'], 'off', 'button', 'alert', true];
+  feld.addEventListener('keydown', e => { if (NATIV[e.key] && !e.isComposing) { e.preventDefault(); senden(); } }); // Eingabetaste
+  knopf.addEventListener('click', senden);
+  knoepfe.append(knopf);
+  kasten.append(feld, m, knoepfe, el('p', 'hinweis', mitName('belegquelle.hinweis')));
+  $('#zahlung .nachreichen').after(kasten);
+}
+/** Hinzufügen oder Entfernen: der Kasten zeigt den neuen Stand aus der Antwort, die Liste wird nicht neu geladen. */
+async function quelleAendern(p, adresse, aktion) {
+  if (quelleLaeuft) return;
+  quelleLaeuft = true;
+  const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'quelle'), { adresse, aktion });
+  quelleLaeuft = false;
+  if (status === 401) return anmeldungZeigen();
+  if (status === 404) return aufgabenLaden();
+  const jetzt = zahlungen.find(x => x.finom_id === offen);
+  if (status === 200) {
+    for (const z of [p, ...zahlungen]) if (z.gegenpartei === p.gegenpartei && z.quellen) z.quellen = daten.quellen;
+    return jetzt && quelleZeigen(jetzt);
+  }
+  const m = document.querySelector('#zahlung .belegquelle .meldung');
+  if (jetzt?.finom_id !== p.finom_id || !m) return;
+  m.textContent = T[QUELLE_FEHLER[fehler] ?? zahlungFehler(status, fehler)];
+  m.hidden = false;
 }
 const ZUORDNEN_FEHLER = { vergeben: 'zuordnen.fehler.vergeben', weg: 'zuordnen.fehler.weg', archiv: 'belege.fehler.archiv',
   postfach: 'anhang.fehler.postfach' };

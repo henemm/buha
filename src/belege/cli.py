@@ -96,7 +96,7 @@ def cmd_nachsuchen(args, k: config.Konfiguration) -> int:
     zustand, db = kern.lade_zustand(k.zustand_pfad), k.zustand_pfad.parent / "bewegungen.sqlite"
     heute = date.fromisoformat(kern.jetzt_utc()[:10])
     offene = zuordnung.lies_offene_zahlungen(db, k.zuordnung_ab, heute.isoformat())
-    bekannt = nachsuche.mit_quelle(offene, nachsuche.quellen(*nachsuche.lies_paare(db), manifest.lese_index(k.index_pfad)))
+    bekannt = nachsuche.mit_quelle(offene, nachsuche.wirksame_quellen(db, manifest.lese_index(k.index_pfad)))  # #158
     plan = nachsuche.plane(bekannt, zustand.get(nachsuche.ZUSTAND, {}), heute)
     try:
         berichte = _durchsuche(args, k, zustand, plan) if plan else []
