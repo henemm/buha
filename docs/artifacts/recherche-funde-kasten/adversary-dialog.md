@@ -26,6 +26,14 @@ Code reference: src/belege/recherche.py:1
 Code reference: src/belege/texte_de.py:1
 Code reference: src/belege/web/app.js:1
 
+### Runde 2
+**Adversary:** Gezielter Neuangriff auf die Zusammenfuehrung: (a) eine Zahlung mit sicherem Fund UND Stapel-Eintrag aus #171 im selben /api/aufgaben-Aufruf, (b) Zuordnen eines Postfach-Funds nach der Zusammenfuehrung, (c) doppelte Schluessel oder Funktionen in texte_de.py und app.js.
+**Implementierer/Nachweis:** (a) Probe in einer Kopie im Scratchpad (nichts am Repo geaendert): offener Anhang mit sicherem Fund auf Z1; die Zahlung traegt den Fund als ersten Vorschlag mit `recherche` (Stufe sicher), der Stapel-Eintrag traegt `zahlungen` = [Z1] ohne `recherche`: bestanden. (b) test_177_ac8 (Zuordnen eines Postfach-Funds, eine Zeile `manuell`, Archiv unveraendert) bestanden, ebenso 177-ac11 in der Oberflaeche (15 passed). (c) Skript-Pruefung: keine doppelten Schluessel in texte_de.py, keine doppelten Funktionsnamen in app.js, `node --check app.js` ok, texte_de.py parst.
+Code reference: src/belege/dienst.py:460
+Code reference: src/belege/recherche.py:1
+Code reference: src/belege/texte_de.py:1
+Code reference: src/belege/web/app.js:1
+
 ## Herkunft der Vorbedingungen
 
 <!-- vom Prüfer auszufüllen, siehe `precondition_origins.py` -->
@@ -36,6 +44,30 @@ kein Sprachprofil konfiguriert (`precondition_origins.default_lang`)
 **VERIFIED**
 
 Alle AC mit gezielten Laeufen belegt; Zusammenspiel mit #171 ohne gemeinsame Felder, Gegenprobe-Tests gruen.
+
+## Geprüfte Dateien
+
+- sha256:cbe9efbf4e9fad69a643099b6149ec2b71b2fefbba3a406685c02f20e0763234  src/belege/dienst.py
+- sha256:5af4e552f10468e247359c557274a350fc447a8cf5b6391e9c724cd13765baaf  src/belege/recherche.py
+- sha256:78b76db4a36db11e3771e74fa49de81f66146aee947a5ffeb03eece89b763fe3  src/belege/texte_de.py
+- sha256:7df7f3059f6b765b07a9557bc51e23f7eaa1356104edd46e5099ea5ae5a43c0f  src/belege/web/app.js
+
+## Prüfbasis
+
+- base: 1276e3d6d0ae64c158fd8ff390e2be173acb804e
+- blob:17486009bd54836d3d59760a435f360b1d725aa7  src/belege/dienst.py
+- blob:817ce386ca7ec1f7f56dbbfa46af17614bebb325  src/belege/recherche.py
+- blob:8305d1f456806cc3c3b3d774df8df48cd63a8dfc  src/belege/texte_de.py
+- blob:409b9a83c90ca51647a2ce4f8668eb5330d66baa  src/belege/web/app.js
+- fp:0231413f3d8d989b41c13ce06804bfd55c06fe0a1713bc667b2b780f021e73ea  src/belege/dienst.py
+- fp:f70a270b1b34b37fe5b090b3082891904e87264747eae420c9fffec171c9c05f  src/belege/recherche.py
+- fp:a505aa5c198883585e1efccfe7a83b0cb8c10a4c896eeada588abb12d7eed5e2  src/belege/texte_de.py
+- fp:1c60f2a925a150b096c29630518dd4a70f0eb1d6ef115d40cee8a5a52d834bfd  src/belege/web/app.js
+
+## Verdict
+**VERIFIED**
+
+Nach Runde 2: Zusammenfuehrung mit #171 haelt, Fund und Stapel im selben Aufruf korrekt, keine Duplikate.
 
 ## Geprüfte Dateien
 
