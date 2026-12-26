@@ -22,6 +22,25 @@ Nach allen festen Regeln der Zuordnung (Namensbrücke, Sammel- und Teilzahlung, 
 - **Fehler:** kein JSON, fehlendes Feld, Einschätzung außerhalb 0 bis 100, fremde Kandidatennummer, Zeitgrenze, Exit-Code, `claude` fehlt, Gmail-Abfrage scheitert: keine Zeile, der Lauf geht weiter, der nächste Lauf fragt erneut. Bericht und Protokoll nennen nur Art und Zahl.
 - **Schalter:** `belege recherche`, Abschnitt `[recherche]` mit `aktiv` (ohne Abschnitt: aus), `modell`, `zeitgrenze`, `max_je_lauf`, `tage_nachlauf`, `schwelle_sicher`, `schwelle_mittel`. Der tägliche Lauf ruft die Recherche erst nach der Messung auf.
 
+## Messverfahren (#175)
+
+`belege recherche --messen [--anzahl N]` liest nur (`bewegungen.sqlite` mit `mode=ro`, keine Tabelle `recherche`, kein Zustand, keine Merkliste, kein Archiv) und läuft unabhängig von `[recherche] aktiv`.
+
+- **Gruppe P:** bestätigte Paare (`regel IN zuordnung.BESTAETIGT`) mit genau einem Beleg, nur erledigte Ausgaben in EUR, neueste zuerst, höchstens N (Vorgabe 40). Jede Zahlung wird recherchiert, als hätte sie keinen Beleg. Getrennt gezählt: Regel-Paare (`nummer`, `eindeutig`) und von Hand (`manuell`, `nachgereicht`), dem ehrlichen Maß. Fund mit der wahren Prüfsumme = richtig, mit anderer = falsch; dazu nicht gefunden, Fehler und wie oft der wahre Beleg unter den Kandidaten war.
+- **Namensbrücke ohne Leck:** je Paar aus allen bestätigten Paaren außer genau diesem.
+- **Gruppe G (Gegenprobe):** dieselben Zahlungen ohne die wahre Prüfsumme und ohne jeden Kandidaten aus der Mail des wahren Belegs (Mail-Kennung aus dem Archiv-Index). Jeder Fund ist ein Fehlgriff; ohne verbleibenden Kandidaten kein Modellaufruf.
+- **Regel-Spalte (Nulllinie ohne Modell):** auf denselben Mengen der Kandidat mit eindeutig höchstem Deckel über 0, Sicherheit = Deckel samt Kappung „zweiter nahe“.
+- **Ausgabe:** nur Zahlen je Gruppe, je Sicherheitsband (0–9 … 90–100) und je feste Prüfung; Schwellen für Modell und Regel, Vergleich, Schlusszeile „Nichts geändert.“. Die Ausgabe am echten Bestand bleibt auf dem Server (ADR-0016); ins Issue kommt nur das Urteil in Worten.
+
+## Schwellenregel (#175)
+
+Je Weg (Modell, Regel) auf den Bandgrenzen 0, 10 … 90; Fehlgriff = falsch in P oder Fund in G; `MINDEST` = 10 richtige Funde.
+
+- **`schwelle_sicher`:** niedrigste Bandgrenze ab 60, ab der kein Fehlgriff liegt und mindestens `MINDEST` richtige Funde. Der Boden 60 folgt aus den Deckeln (ohne Betragstreffer höchstens 39, mit nahem zweiten Kandidaten höchstens 59).
+- **`schwelle_mittel`:** niedrigste Bandgrenze unter `schwelle_sicher` (ohne sie: unter 100) mit Präzision richtig / (richtig + Fehlgriffe) ab 90 % bei mindestens `MINDEST` richtigen Funden.
+- Ist eine Bedingung nirgends erfüllt, bleibt die Schwelle leer.
+- **Regeln vor Modell:** Hat die Regel ab ihrer Schwelle „sicher“ mindestens so viele richtige Funde wie das Modell (oder hat das Modell keine Schwelle), lautet der Vergleich „Regel gleich gut oder besser“; dann werden keine Schwellen eingetragen, und vor dem Einschalten (#178) folgt ein Issue zum Zuschnitt. Die Deckel-Startwerte bleiben in diesem Schritt unverändert.
+
 ## Alternative
 
 Weiter alles von Hand suchen (Nulllinie): sicher, aber jede offene Zahlung kostet eine Suche. Claude mit eigenem Postfach-Werkzeug (Variante B): näher an „recherchiert selbst“, aber neuer Zugriff für das Modell, schwankende und kaum messbare Ergebnisse, höheres Risiko durch Prompt-Injektion; verworfen. Mittelwert aus Modell und Regeln statt Minimum: ließe das Modell über die Regeln heben; verworfen.

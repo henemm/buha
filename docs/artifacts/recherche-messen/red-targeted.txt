@@ -1,0 +1,117 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 65 items
+
+tests/test_recherche.py ....................................FFFFFFFFFFFF [ 73%]
+FFFFFFFFFFFFFFFFF                                                        [100%]
+
+=================================== FAILURES ===================================
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: unrecognized arguments: --messen
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2673: SystemExit: 2
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: unrecognized arguments: --messen
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2673: SystemExit: 2
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: unrecognized arguments: --messen
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2673: SystemExit: 2
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:742: AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+E   AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:742: AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+E   AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:742: AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+E   AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:742: AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+E   AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:742: AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+E   AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:742: AttributeError: module 'belege.recherche' has no attribute 'schwellen'
+E   AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:755: AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: unrecognized arguments: --messen --anzahl 2
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2673: SystemExit: 2
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'messen'
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:562: AttributeError: module 'belege.recherche' has no attribute 'messen'
+E   AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:833: AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+E   AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:833: AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+E   AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:833: AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+E   AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:833: AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+E   AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:833: AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+E   AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-175-recherche-messen/tests/test_recherche.py:858: AttributeError: module 'belege.recherche' has no attribute 'bericht'. Did you mean: 'Bericht'?
+=========================== short test summary info ============================
+FAILED tests/test_recherche.py::test_messen_ac1_richtig_je_gruppe_im_band_min_90_deckel
+FAILED tests/test_recherche.py::test_messen_ac2_zweite_rechnung_derselben_mail_ist_fehlgriff
+FAILED tests/test_recherche.py::test_messen_ac3_fund_in_gegenprobe_ist_fehlgriff_ohne_wahre_mail
+FAILED tests/test_recherche.py::test_messen_ac3_gegenprobe_ohne_kandidat_kein_aufruf_nicht_gefunden
+FAILED tests/test_recherche.py::test_messen_ac4_namensbruecke_ohne_das_gemessene_paar
+FAILED tests/test_recherche.py::test_messen_ac4_namensbruecke_aus_zweitem_paar_trifft_zu
+FAILED tests/test_recherche.py::test_messen_ac5_fehler_gezaehlt_messung_geht_weiter
+FAILED tests/test_recherche.py::test_messen_ac5_cli_endet_mit_exit_code_0[kein-json]
+FAILED tests/test_recherche.py::test_messen_ac5_cli_endet_mit_exit_code_0[kandidat-ausserhalb]
+FAILED tests/test_recherche.py::test_messen_ac5_cli_endet_mit_exit_code_0[exit-1]
+FAILED tests/test_recherche.py::test_messen_ac6_regel_hoechster_deckel_eindeutig[eindeutig]
+FAILED tests/test_recherche.py::test_messen_ac6_regel_hoechster_deckel_eindeutig[zweiter-nahe]
+FAILED tests/test_recherche.py::test_messen_ac6_regel_hoechster_deckel_eindeutig[gleichstand]
+FAILED tests/test_recherche.py::test_messen_ac7_schwellenregel[fehlgriff-75]
+FAILED tests/test_recherche.py::test_messen_ac7_schwellenregel[fehlgriff-95]
+FAILED tests/test_recherche.py::test_messen_ac7_schwellenregel[nur-9-richtige]
+FAILED tests/test_recherche.py::test_messen_ac7_schwellenregel[boden-60] - At...
+FAILED tests/test_recherche.py::test_messen_ac7_schwellenregel[nichts-ab-60]
+FAILED tests/test_recherche.py::test_messen_ac7_schwellenregel[praezision-unter-90]
+FAILED tests/test_recherche.py::test_messen_ac7_fehlgriffe_aus_g_zaehlen_in_beide_regeln
+FAILED tests/test_recherche.py::test_messen_ac8_cli_trotz_schalter_aus_nur_zahlen
+FAILED tests/test_recherche.py::test_messen_ac9_nichts_wird_geschrieben - Att...
+FAILED tests/test_recherche.py::test_messen_ac10_nur_die_neuesten_bestaetigten_ausgaben_mit_einem_beleg
+FAILED tests/test_recherche.py::test_messen_ac11_vergleichszeile[gleichstand]
+FAILED tests/test_recherche.py::test_messen_ac11_vergleichszeile[regel-mehr]
+FAILED tests/test_recherche.py::test_messen_ac11_vergleichszeile[modell-mehr]
+FAILED tests/test_recherche.py::test_messen_ac11_vergleichszeile[regel-ohne-schwelle]
+FAILED tests/test_recherche.py::test_messen_ac11_vergleichszeile[modell-ohne-schwelle]
+FAILED tests/test_recherche.py::test_messen_bericht_endet_mit_nichts_geaendert
+======================== 29 failed, 36 passed in 0.44s =========================

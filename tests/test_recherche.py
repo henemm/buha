@@ -24,7 +24,7 @@ import re
 import socket
 import sqlite3
 import subprocess
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -486,3 +486,374 @@ def test_ac17_rechnung_nur_als_link(fall, monkeypatch):
         ("fund", "m-link", "mail", LINK_SCHRITT)
     assert not any(isinstance(v, str) and ("rechnung.example.test" in v or "https://" in v) for v in z.values())
     assert netz == []
+
+
+# ==== #175: Messung (docs/specs/fast/recherche-messen.md, AC-1 bis AC-11) ============================================
+#
+# Schnittstelle (belege.recherche), zur Laufzeit nachgeschlagen:
+# - `messen(k, service, *, anzahl=40, aufruf=None) -> Messung`: nur lesend, unabhängig von `[recherche] aktiv`.
+# - `Messung(zaehler={}, modell=[], regel=[])` (alle Felder mit Vorgabe):
+#   `zaehler[(gruppe, art)] -> int`, Gruppen "Regel-Paare" (nummer, eindeutig), "von Hand" (manuell, nachgereicht), "G";
+#   Arten in P: "richtig", "falsch", "nicht_gefunden", "fehler", "wahr_unter_kandidaten"; in G: "fehlgriff",
+#   "nicht_gefunden", "fehler". Fehlende Schlüssel zählen 0.
+#   `modell` und `regel`: je Fund ein Tupel (sicherheit, art, pruefungen) mit art "richtig" | "falsch" (P) | "g" (Fund in G),
+#   pruefungen: dict der festen Prüfungen (Namen aus PUNKTE, dazu "zweiter_nahe").
+# - `schwellen(ergebnisse: list[(sicherheit, richtig: bool)]) -> (sicher, mittel)`, None = leer.
+# - `bericht(messung) -> list[str]`: nur Zahlen; nennt "Regel-Paare", "von Hand", "Gegenprobe", die Bänder "0–9" …
+#   "90–100", die Prüfungen (Namen aus PUNKTE), Zeilen "Schwellen Modell: sicher <n|–>, mittel <n|–>" und
+#   "Schwellen Regel: …", eine Zeile ab "Vergleich" mit "Regel gleich gut oder besser" oder "Modell vorn"; Schlusszeile
+#   "Nichts geändert.".
+# - CLI: `belege recherche --messen [--anzahl N]` gibt die Zeilen von `bericht` aus.
+
+ZEIT = "2026-12-20T05:17:00+00:00"
+
+
+def komma(cent: int) -> str:
+    return f"{abs(cent) / 100:.2f}".replace(".", ",")
+
+
+def beleg_fuer(cent: int, nummer: str, aussteller: str, tag: str) -> bytes:
+    """Erfundene Rechnung über den Betrag der Zahlung, datiert einen Tag vor dem Zahltag."""
+    euro = Decimal(abs(cent)) / 100
+    netto = (euro / Decimal("1.19")).quantize(Decimal("0.01"))
+    datum = (date.fromisoformat(tag) - timedelta(days=1)).strftime("%d.%m.%Y")
+    return rechnung(komma(cent), f"{netto:.2f}".replace(".", ","), f"{euro - netto:.2f}".replace(".", ","), nummer, datum,
+                    aussteller)
+
+
+def paar(fid, tag, cent, partei, regel, *, nummer="RE-2026-0042", zweck=None, aussteller=None, von=None, betreff=None,
+         dateiname="rechnung.pdf", belege=None, weitere=()) -> dict:
+    """Ein erfundenes bestätigtes Paar: Zahlung, Mail `m-<fid>` mit den Belegen (Teil 1, 2 …) und weiteren Anhängen."""
+    aussteller = aussteller or partei
+    belege = list(belege) if belege is not None else [beleg_fuer(cent, nummer, aussteller, tag)]
+    beleg_tag = (date.fromisoformat(tag) - timedelta(days=1)).isoformat()
+    mail = rechnungsmail(betreff or f"Ihre Rechnung über {komma(cent)} EUR", belege[0],
+                         von=von or f"{aussteller} <rechnung@beleg.example>", tag=beleg_tag, dateiname=dateiname)
+    namen = [dateiname]
+    for n, d in enumerate([*belege[1:], *weitere], 2):
+        mail["payload"]["parts"].append({"partId": str(n), "mimeType": "application/pdf", "filename": f"anhang-{n}.pdf",
+                                         "body": {"data": b64(d)}})
+        namen.append(f"anhang-{n}.pdf")
+    return {"zahlung": zahlung(fid, tag, cent, partei, nummer if zweck is None else zweck), "regel": regel,
+            "belege": [(d, str(i), namen[i - 1]) for i, d in enumerate(belege, 1)], "mail_id": f"m-{fid}", "mail": mail}
+
+
+def messbestand(fall, paare, *, sonst=(), mails=None, anhaenge=()):
+    """Zahlungen, Mails, Zuordnung (zuordnung.Speicher) und Archiv-Index (Quelle gmail, quell_id "<mail>/<teil>")."""
+    from belege import manifest, zuordnung
+
+    m = fall([p["zahlung"] for p in paare] + list(sonst), {**{p["mail_id"]: p["mail"] for p in paare}, **(mails or {})},
+             anhaenge=anhaenge, aktiv=False)
+    for p in paare:
+        z, belege = p["zahlung"], [(hashlib.sha256(d).hexdigest(), d, teil, name) for d, teil, name in p["belege"]]
+        zuordnung.Speicher(m.bewegungen).speichere(
+            {s: auslesen.lies(d, name, m.konfig.regeln) for s, d, _, name in belege},
+            [(z["finom_id"], s, abs(z["betrag"]) // len(belege), p["regel"]) for s, *_ in belege], ZEIT)
+        for s, d, teil, name in belege:
+            manifest.anhaengen(m.konfig.index_pfad, manifest.Eintrag(
+                sha256=s, groesse=len(d), mime="application/pdf", format="pdf", dateiname=name, quelle="gmail",
+                quell_id=f"{p['mail_id']}/{teil}", empfangen_am=None, aufgenommen_am=ZEIT))
+    return m
+
+
+def messen(m, claude, **kw):
+    from belege import recherche
+
+    return recherche.messen(m.konfig, m.service, aufruf=claude, **kw)
+
+
+def zahl(mess, gruppe: str, art: str) -> int:
+    return mess.zaehler.get((gruppe, art), 0)
+
+
+def in_p(liste) -> list:
+    return [e for e in liste if e[1] in ("richtig", "falsch")]
+
+
+def betrag_in(eingabe: str) -> str:
+    """Betrag der Zahlung aus der Eingabe ans Modell, mit Komma ("119,00")."""
+    return re.search(r"(?m)^Zahlung vom \S+: (\d+\.\d\d) EUR", eingabe).group(1).replace(".", ",")
+
+
+def waehle_wahr(einschaetzung: int = 90):
+    """Wählt den Kandidaten mit dem Betreff „Ihre Rechnung über <Betrag der Zahlung> EUR“, sonst keinen."""
+    return lambda eingabe: waehle(f"über {betrag_in(eingabe)} EUR", einschaetzung)(eingabe)
+
+
+def je_betrag(antworten: dict, sonst=None):
+    """Antwort je Betrag der Zahlung ("119,00"); Funktionen bekommen die Eingabe."""
+    def antwort(eingabe: str):
+        a = antworten.get(betrag_in(eingabe), sonst if sonst is not None else modell(None, 10, "Kein Kandidat passt.",
+                                                                                     LIEFERANT_SCHRITT))
+        return a(eingabe) if callable(a) else a
+    return antwort
+
+
+def deckel_von(m, p, daten=None, gelernt=None) -> int:
+    from belege import recherche
+
+    return recherche.pruefe(offen(p["zahlung"]), auslesen.lies(daten or p["belege"][0][0], "rechnung.pdf",
+                                                             m.konfig.regeln), gelernt).deckel
+
+
+def test_messen_ac1_richtig_je_gruppe_im_band_min_90_deckel(fall):
+    a = paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer")
+    b = paar("Z-B", "2026-12-12", -5950, "Beispielwerk AG", "manuell", nummer="BW-2026-0815", zweck="")
+    m = messbestand(fall, [a, b])
+    claude = FakeClaude(waehle("Ihre Rechnung über", 90))
+    mess = messen(m, claude)
+    assert zahl(mess, "Regel-Paare", "richtig") == 1 and zahl(mess, "von Hand", "richtig") == 1
+    assert zahl(mess, "Regel-Paare", "falsch") == 0 and zahl(mess, "von Hand", "falsch") == 0
+    assert zahl(mess, "Regel-Paare", "wahr_unter_kandidaten") + zahl(mess, "von Hand", "wahr_unter_kandidaten") == 2
+    assert sorted(s for s, _, _ in mess.modell) == sorted(min(90, deckel_von(m, p)) for p in (a, b))
+    assert {art for _, art, _ in mess.modell} == {"richtig"}
+    assert len(claude.aufrufe) == 2  # in G bleibt kein Kandidat: kein Aufruf
+
+
+def test_messen_ac2_zweite_rechnung_derselben_mail_ist_fehlgriff(fall):
+    zweite = beleg_fuer(-11900, "RE-2026-0043", "Musterhandel GmbH", "2026-12-15")
+    a = paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer", weitere=[zweite])
+    m = messbestand(fall, [a])
+    mess = messen(m, FakeClaude(waehle("Dateiname: anhang-2.pdf", 90)))
+    assert zahl(mess, "Regel-Paare", "falsch") == 1 and zahl(mess, "Regel-Paare", "richtig") == 0
+    assert zahl(mess, "Regel-Paare", "wahr_unter_kandidaten") == 1
+    ((s, art, _),) = in_p(mess.modell)
+    assert art == "falsch" and s == min(90, deckel_von(m, a, zweite))
+
+
+AGB = text_pdf(["Musterhandel GmbH", "Allgemeine Geschäftsbedingungen", "Stand 2026"])
+ANDERE = rechnung(nummer="RE-2026-0050", datum="14.11.2026")
+
+
+def test_messen_ac3_fund_in_gegenprobe_ist_fehlgriff_ohne_wahre_mail(fall):
+    a = paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer", weitere=[AGB])
+    andere = {"m-andere": rechnungsmail("Rechnung RE-2026-0050", ANDERE, tag="2026-11-14")}
+    m = messbestand(fall, [a], mails=andere)
+
+    def antwort(eingabe):
+        return waehle("Ihre Rechnung über", 90)(eingabe) if "Ihre Rechnung über" in eingabe else modell(1, 80)
+    claude = FakeClaude(antwort)
+    mess = messen(m, claude)
+    assert zahl(mess, "Regel-Paare", "richtig") == 1
+    assert zahl(mess, "G", "fehlgriff") == 1 and [art for _, art, _ in mess.modell].count("g") == 1
+    assert len(claude.aufrufe) == 2
+    (g,) = [x for x in claude.aufrufe if a["belege"][0][0] not in x.dateien.values()]
+    assert AGB not in g.dateien.values() and ANDERE in g.dateien.values()
+
+
+def test_messen_ac3_gegenprobe_ohne_kandidat_kein_aufruf_nicht_gefunden(fall):
+    m = messbestand(fall, [paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer", weitere=[AGB])])
+    claude = FakeClaude(waehle("Ihre Rechnung über", 90))
+    mess = messen(m, claude)
+    assert len(claude.aufrufe) == 1
+    assert zahl(mess, "G", "nicht_gefunden") == 1 and zahl(mess, "G", "fehlgriff") == 0
+    assert [art for _, art, _ in mess.modell] == ["richtig"]
+
+
+def test_messen_ac4_namensbruecke_ohne_das_gemessene_paar(fall):
+    a = paar("Z-A", "2026-12-15", -11900, "Kartendienst Nord", "nummer", aussteller="Musterhandel GmbH", zweck="")
+    m = messbestand(fall, [a])
+    mess = messen(m, FakeClaude(waehle_wahr()))
+    (eintrag,) = in_p(mess.modell)
+    assert eintrag[1] == "richtig" and eintrag[2]["aussteller"] is False
+    assert all(p["aussteller"] is False for _, _, p in in_p(mess.regel))
+
+
+def test_messen_ac4_namensbruecke_aus_zweitem_paar_trifft_zu(fall):
+    a = paar("Z-A", "2026-12-15", -11900, "Kartendienst Nord", "nummer", aussteller="Musterhandel GmbH", zweck="")
+    b = paar("Z-B", "2026-12-08", -9900, "Kartendienst Nord", "nummer", aussteller="Musterhandel GmbH", zweck="",
+             nummer="RE-2026-0031")
+    m = messbestand(fall, [a, b])
+    mess = messen(m, FakeClaude(waehle_wahr()))
+    richtige = [p for _, art, p in mess.modell if art == "richtig"]
+    assert len(richtige) == 2 and all(p["aussteller"] is True for p in richtige)
+
+
+def test_messen_ac5_fehler_gezaehlt_messung_geht_weiter(fall):
+    paare = [paar("Z-1", "2026-12-15", -11900, "Musterhandel GmbH", "nummer"),
+             paar("Z-2", "2026-12-12", -9900, "Beispielwerk AG", "nummer", nummer="BW-2026-0815"),
+             paar("Z-3", "2026-12-10", -5950, "Muster Versand", "nummer", nummer="MV-2026-0007"),
+             paar("Z-4", "2026-12-08", -4900, "Beispielbau KG", "nummer", nummer="BB-2026-0009")]
+    m = messbestand(fall, paare)
+    claude = FakeClaude(je_betrag({"119,00": claude_antwort(roh="Ich habe den Beleg gefunden."), "99,00": modell(7, 90),
+                                   "59,50": claude_antwort(code=1), "49,00": waehle("Ihre Rechnung über", 90)}))
+    mess = messen(m, claude)
+    assert zahl(mess, "Regel-Paare", "fehler") == 3
+    assert zahl(mess, "Regel-Paare", "richtig") == 1 and zahl(mess, "Regel-Paare", "falsch") == 0
+    assert len(claude.aufrufe) == 4
+
+
+def cli_messen(m, monkeypatch, claude, *argumente) -> tuple[int, list]:
+    """`belege recherche --messen …` über die Kommandozeile mit `[recherche] aktiv = false`."""
+    from belege import cli, relevanz
+
+    with open(m.config_pfad, "a", encoding="utf-8") as f:
+        f.write('[zuordnung]\nab = "2026-01-01"\n[recherche]\naktiv = false\ntage_nachlauf = 0\n')
+    verbindungen = []
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **kw: verbindungen.append(1) or m.service)
+    monkeypatch.setattr(relevanz, "rufe", claude)
+    return cli.main(["--config", str(m.config_pfad), "recherche", "--messen", *argumente]), verbindungen
+
+
+@pytest.mark.parametrize("antwort", [claude_antwort(roh="kein JSON"), modell(7, 90), claude_antwort(code=1)],
+                         ids=["kein-json", "kandidat-ausserhalb", "exit-1"])
+def test_messen_ac5_cli_endet_mit_exit_code_0(fall, monkeypatch, capsys, antwort):
+    m = messbestand(fall, [paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer")])
+    code, _ = cli_messen(m, monkeypatch, FakeClaude(antwort))
+    assert code == 0 and "Nichts geändert." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("weitere, nahe", [
+    (rechnung("99,00", "83,19", "15,81"), False),  # zweiter ohne Betragstreffer: höchstens 39
+    (rechnung(datum="14.01.2026", zusatz=["Kopie"]), True),  # zweiter ohne Tagesabstand: 10 unter dem besten
+    (rechnung(zusatz=["Kopie"]), None),  # zwei gleich hohe Deckel
+], ids=["eindeutig", "zweiter-nahe", "gleichstand"])
+def test_messen_ac6_regel_hoechster_deckel_eindeutig(fall, weitere, nahe):
+    from belege import recherche
+
+    a = paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer", weitere=[weitere])
+    m = messbestand(fall, [a])
+    mess = messen(m, FakeClaude(modell(None, 10, "Kein Kandidat passt.", LIEFERANT_SCHRITT)))
+    if nahe is None:
+        assert in_p(mess.regel) == []
+        return
+    ((s, art, p),) = in_p(mess.regel)
+    deckel = deckel_von(m, a)
+    assert art == "richtig" and p["zweiter_nahe"] is nahe
+    assert s == (min(deckel, recherche.ZWEITER) if nahe else deckel)
+
+
+def _ergebnisse(*gruppen) -> list:
+    """(anzahl, sicherheit, richtig) -> Liste (sicherheit, richtig)."""
+    return [(s, r) for n, s, r in gruppen for _ in range(n)]
+
+
+@pytest.mark.parametrize("ergebnisse, erwartet", [
+    (_ergebnisse((12, 85, True), (1, 75, False), (3, 25, False)), (80, 30)),
+    (_ergebnisse((12, 85, True), (1, 95, False)), (None, 0)),
+    (_ergebnisse((9, 85, True)), (None, None)),
+    (_ergebnisse((12, 45, True), (12, 95, True)), (60, 0)),
+    (_ergebnisse((20, 35, True)), (None, 0)),
+    (_ergebnisse((12, 85, True), (2, 85, False)), (None, None)),
+], ids=["fehlgriff-75", "fehlgriff-95", "nur-9-richtige", "boden-60", "nichts-ab-60", "praezision-unter-90"])
+def test_messen_ac7_schwellenregel(ergebnisse, erwartet):
+    from belege import recherche
+
+    assert recherche.schwellen(ergebnisse) == erwartet
+
+
+def _schwellen_zeile(zeilen: list[str], weg: str) -> str:
+    (z,) = [z for z in zeilen if z.startswith(f"Schwellen {weg}")]
+    return z
+
+
+def test_messen_ac7_fehlgriffe_aus_g_zaehlen_in_beide_regeln():
+    from belege import recherche
+
+    leer = dict.fromkeys([*recherche.PUNKTE, "zweiter_nahe"], False)
+    richtig = [(85, "richtig", dict(leer)) for _ in range(12)]
+    ohne = recherche.bericht(recherche.Messung(modell=list(richtig)))
+    assert "sicher 60" in _schwellen_zeile(ohne, "Modell") and "mittel 0" in _schwellen_zeile(ohne, "Modell")
+    hoch = recherche.bericht(recherche.Messung(modell=[*richtig, (90, "g", dict(leer))]))
+    assert "sicher –" in _schwellen_zeile(hoch, "Modell")
+    tief = recherche.bericht(recherche.Messung(modell=[*richtig, (50, "g", dict(leer)), (50, "g", dict(leer))]))
+    assert "sicher 60" in _schwellen_zeile(tief, "Modell") and "mittel –" in _schwellen_zeile(tief, "Modell")
+    regel = recherche.bericht(recherche.Messung(regel=[*richtig, (90, "g", dict(leer))]))
+    assert "sicher –" in _schwellen_zeile(regel, "Regel")
+
+
+def test_messen_ac8_cli_trotz_schalter_aus_nur_zahlen(fall, monkeypatch, caplog, capsys):
+    caplog.set_level(logging.DEBUG)
+    a = paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer", von="Muster Versand <versand@muster.example>",
+             betreff="Rechnung RE-2026-0042", dateiname="paket-rechnung.pdf")
+    b = paar("Z-B", "2026-12-12", -5950, "Beispielwerk AG", "manuell", nummer="BW-2026-0815", zweck="")
+    m = messbestand(fall, [a, b])
+    claude = FakeClaude(modell(1, 90))
+    code, verbindungen = cli_messen(m, monkeypatch, claude, "--anzahl", "2")
+    assert code == 0 and claude.aufrufe and verbindungen
+    aus = capsys.readouterr()
+    assert "abgeschaltet" not in aus.out
+    for teil in ("Regel-Paare", "von Hand", "Gegenprobe", "0–9", "90–100", "betrag_exakt", "Schwellen Modell",
+                 "Schwellen Regel", "Vergleich"):
+        assert teil in aus.out, teil
+    assert aus.out.strip().splitlines()[-1] == "Nichts geändert."
+    gemeldet = "\n".join([caplog.text, aus.out, aus.err])
+    privat = ("Muster Versand", "versand@muster.example", "RE-2026-0042", "paket-rechnung", "119", "Musterhandel",
+              "Beispielwerk", "Z-A", "Z-B", hashlib.sha256(a["belege"][0][0]).hexdigest()[:12])
+    for teil in privat:
+        assert teil not in gemeldet, teil
+
+
+def test_messen_ac9_nichts_wird_geschrieben(fall):
+    paare = [paar("Z-1", "2026-12-15", -11900, "Musterhandel GmbH", "nummer"),
+             paar("Z-2", "2026-12-12", -9900, "Beispielwerk AG", "manuell", nummer="BW-2026-0815"),
+             paar("Z-3", "2026-12-08", -4900, "Beispielbau KG", "nummer", nummer="BB-2026-0009")]
+    andere = {"m-andere": rechnungsmail("Angebot", rechnung(aussteller="Beispielbau KG", nummer="BB-2026-0077"),
+                                        von="Beispielbau KG <angebot@beispielbau.example>", tag="2026-11-20")}
+    m = messbestand(fall, paare, mails=andere, anhaenge=anhaenge_standard())
+
+    def antwort(eingabe):
+        if "über 99,00 EUR" in eingabe:
+            return claude_antwort(code=1)
+        return waehle_wahr()(eingabe) if f"über {betrag_in(eingabe)} EUR" in eingabe else modell(1, 80)
+    roh = {p: p.read_bytes() for p in (m.bewegungen, m.konfig.zustand_pfad, m.konfig.index_pfad)}
+    vorher = _bestand(m)
+    mess = messen(m, FakeClaude(antwort))
+    assert zahl(mess, "G", "fehlgriff") >= 1 and zahl(mess, "von Hand", "fehler") == 1
+    assert zahl(mess, "Regel-Paare", "richtig") == 2
+    assert {p: p.read_bytes() for p in roh} == roh and _bestand(m) == vorher
+    db = sqlite3.connect(m.bewegungen)
+    try:
+        assert db.execute("SELECT 1 FROM sqlite_master WHERE name = 'recherche'").fetchone() is None
+    finally:
+        db.close()
+
+
+def test_messen_ac10_nur_die_neuesten_bestaetigten_ausgaben_mit_einem_beleg(fall):
+    name = "Musterhandel GmbH"
+    paare = [paar("Z-1", "2026-12-01", -11900, name, "nummer", nummer="RE-2026-0001"),
+             paar("Z-2", "2026-12-05", -9900, name, "eindeutig", nummer="RE-2026-0002"),
+             paar("Z-3", "2026-12-10", -5950, name, "manuell", nummer="RE-2026-0003"),
+             paar("Z-EIN", "2026-12-20", 11900, name, "nummer", nummer="RE-2026-0004"),
+             paar("Z-SAMMEL", "2026-12-22", -23800, name, "nummer", nummer="RE-2026-0005",
+                  belege=[beleg_fuer(-11900, "RE-2026-0101", name, "2026-12-22"),
+                          beleg_fuer(-11900, "RE-2026-0102", name, "2026-12-22")]),
+             paar("Z-NAME", "2026-12-24", -4900, name, "name", nummer="RE-2026-0006")]
+    m = messbestand(fall, paare)
+    claude = FakeClaude(modell(None, 10, "Kein Kandidat passt.", LIEFERANT_SCHRITT))
+    mess = messen(m, claude, anzahl=2)
+    tage = {re.search(r"(?m)^Zahlung vom (\S+):", a.eingabe).group(1) for a in claude.aufrufe}
+    assert tage == {"2026-12-10", "2026-12-05"}
+    assert zahl(mess, "Regel-Paare", "nicht_gefunden") == 1 and zahl(mess, "von Hand", "nicht_gefunden") == 1
+
+
+def _vergleich(modell_liste, regel_liste) -> str:
+    from belege import recherche
+
+    (z,) = [z for z in recherche.bericht(recherche.Messung(modell=modell_liste, regel=regel_liste))
+            if z.startswith("Vergleich")]
+    return z
+
+
+def _richtige(n: int, sicherheit: int = 85) -> list:
+    from belege import recherche
+
+    return [(sicherheit, "richtig", dict.fromkeys([*recherche.PUNKTE, "zweiter_nahe"], False)) for _ in range(n)]
+
+
+@pytest.mark.parametrize("modell_n, regel_n, regel_vorn", [(12, 12, True), (12, 14, True), (12, 11, False),
+                                                           (12, 5, False), (9, 0, True)],
+                         ids=["gleichstand", "regel-mehr", "modell-mehr", "regel-ohne-schwelle", "modell-ohne-schwelle"])
+def test_messen_ac11_vergleichszeile(modell_n, regel_n, regel_vorn):
+    zeile = _vergleich(_richtige(modell_n), _richtige(regel_n))
+    if regel_vorn:
+        assert "Regel gleich gut oder besser" in zeile and "Modell vorn" not in zeile
+    else:
+        assert "Modell vorn" in zeile and "Regel gleich gut oder besser" not in zeile
+
+
+def test_messen_bericht_endet_mit_nichts_geaendert():
+    from belege import recherche
+
+    zeilen = recherche.bericht(recherche.Messung())
+    assert zeilen[-1] == "Nichts geändert."
