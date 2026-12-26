@@ -14,6 +14,8 @@ zustand = "daten/zustand.json"
 [gmail]
 # Gmail-Suchsyntax: welche Mails Belege enthalten
 suche = "label:Belege has:attachment"
+# Mails ohne Anhang, deren Rechnung im Text steht (#154, ADR-0022); leer = aus
+suche_mail = "-has:attachment -in:sent -in:drafts -in:spam -in:trash (Rechnung OR Invoice OR Beleg OR Quittung OR Receipt OR Gutschrift)"
 credentials = "credentials.json"   # OAuth-Client (Desktop-App) aus der Google Cloud Console
 token = "token.json"               # entsteht beim ersten Anmelden
 

@@ -43,6 +43,8 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
     bestand = erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
     lauf_beginn = kern.jetzt_utc()
     print(f"Suche: {gmail.suche_mit_zeitraum(k.gmail_suche, seit)}")
+    if k.gmail_suche_mail:
+        print(f"Suche nach Mails ohne Anhang: {gmail.suche_mit_zeitraum(k.gmail_suche_mail, seit)}")
     b = gmail.importiere(
         service,
         archiv,
@@ -55,6 +57,7 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         regeln=k.regeln,
         bestand=bestand,
         weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
+        suche_mail=k.gmail_suche_mail,
     )
     vorlage.aktualisiere(zustand, b, archiv)
     print(f"{b.mails} Mails, {len(b.neu)} neu archiviert, {len(b.doppelt)} schon vorhanden")

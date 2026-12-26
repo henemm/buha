@@ -869,6 +869,13 @@ def test_65_kontieren_kennt_den_firmennamen(tmp_path, datev, person):
 
 AB_153 = '[zuordnung]\nab = "2027-01-01"\n'
 SUCHE_153 = "label:Belege has:attachment after:"
+
+
+def _suchen_153(tag: str) -> set[str]:
+    """Beide Suchläufe mit demselben Zeitraum: Anhänge und (#154, Vorgabe an) Mails ohne Anhang."""
+    from belege import config
+
+    return {SUCHE_153 + tag, f"{config.SUCHE_MAIL} after:{tag}"}
 BEGINN_153, SPAETER_153 = "2027-01-20T05:17:00+00:00", "2027-01-20T05:42:00+00:00"
 
 
@@ -923,7 +930,7 @@ def test_153_ac1_sucht_ab_vortag_des_startdatums(tmp_path, monkeypatch, letzter_
     # WHEN der Nachlauf läuft
     assert main(cfg + ["gmail", "--rueckwirkend"]) == 0
     # THEN sucht Gmail ab dem Vortag (hier über den Jahreswechsel)
-    assert set(service.suchen) == {SUCHE_153 + "2026/12/31"}
+    assert set(service.suchen) == _suchen_153("2026/12/31")
 
 
 def test_153_ac2_wiederholter_nachlauf_verdoppelt_nichts(tmp_path, monkeypatch):
@@ -992,7 +999,7 @@ def test_153_ac4_ohne_schalter_sucht_wie_bisher(tmp_path, monkeypatch):
     # WHEN der tägliche Lauf ohne die neue Angabe läuft
     assert main(cfg + ["gmail", "--ohne-browser"]) == 0
     # THEN sucht er seit dem letzten Lauf mit drei Tagen Überlappung und setzt den Stand auf seinen Beginn
-    assert set(service.suchen) == {SUCHE_153 + "2027/01/12"}
+    assert set(service.suchen) == _suchen_153("2027/01/12")
     assert _zustand_153(tmp_path)["gmail_letzter_lauf"] == BEGINN_153
 
 
@@ -1007,7 +1014,7 @@ def test_153_ac4_nachlauf_setzt_stand_auf_seinen_beginn(tmp_path, monkeypatch, l
     # und der nächste tägliche Lauf sucht wieder nur mit Überlappung
     service.suchen.clear()
     assert main(cfg + ["gmail"]) == 0
-    assert set(service.suchen) == {SUCHE_153 + "2027/01/17"}
+    assert set(service.suchen) == _suchen_153("2027/01/17")
 
 
 def test_153_ac6_beleg_ins_archiv_unklarer_anhang_offen(tmp_path, monkeypatch, capsys):

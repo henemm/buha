@@ -62,9 +62,11 @@ class FakeGmail:
             from googleapiclient.errors import HttpError
 
             raise HttpError(httplib2.Response({"status": 404}), b"Mail nicht gefunden")
-        if format == "raw":
-            return Ausfuehrbar({"id": id, "internalDate": self.nachrichten[id]["internalDate"],
-                                "raw": b64(self.rohmails[id])})
+        if format == "raw":  # ohne hinterlegte Rohform: Antwort ohne "raw"
+            antwort = {"id": id, "internalDate": self.nachrichten[id]["internalDate"]}
+            if id in self.rohmails:
+                antwort["raw"] = b64(self.rohmails[id])
+            return Ausfuehrbar(antwort)
         return Ausfuehrbar(self.nachrichten[id])
 
 
