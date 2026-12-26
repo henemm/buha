@@ -1,0 +1,25 @@
+/* Entwurf #165, beiden Varianten gemeinsam: Farben, Schrift und Glas wie Paula, Inbox und Frieda (Grün statt Blau). */
+:root{--bg:#F2F4F0;--surface:#FFFFFF;--col:#E8EBE5;--ink:#1A2521;--muted:#4C5752;--line:#D3D9D0;--accent:#1F6F5B;--on-accent:#FFFFFF;
+  --glas:color-mix(in srgb,var(--surface) 58%,transparent);--glas-rand:color-mix(in srgb,var(--ink) 10%,transparent);
+  --glas-schatten:0 0 0 1px var(--glas-rand),inset 0 1px 0 color-mix(in srgb,#fff 40%,transparent),0 10px 30px rgba(20,30,25,.18);--leiste-h:64px}
+/* Seitenleiste fällt weg */
+.mit-leiste .top::before{display:none}
+.mit-leiste .top .mark,.mit-leiste .top .name,.mit-leiste .top nav,.mit-leiste .abmelden,.mit-leiste .tk{position:static}
+.zeige-belege .page,.zeige-anhaenge .page,.zeige-pruefen .page,.mit-leiste .page{margin:0 auto;max-width:1180px;padding:0 32px calc(var(--leiste-h) + 56px)}
+/* Kopf: Marke und Name klein, rechts die Werkzeuge, darunter der große Titel (iOS Large Title) */
+.top{position:static;background:none;flex-wrap:wrap;padding:22px 0 6px;gap:10px}
+.mit-leiste .top .mark{width:30px;height:30px}
+.mit-leiste .top .name{display:block;font:700 1.0625rem/1 var(--f-display)}
+.top h1{order:5;flex-basis:100%;font:700 2.125rem/1.1 var(--f-display);letter-spacing:-.02em;margin-top:14px}
+.mit-leiste .abmelden{margin-left:0}
+/* Glas-Leiste unten, über dem Inhalt */
+.mit-leiste .top nav{position:fixed;z-index:8;left:0;right:0;margin:0 auto;top:auto;bottom:calc(20px + env(safe-area-inset-bottom,0px));height:var(--leiste-h);
+  width:min(460px,calc(100% - 28px));display:flex;flex-direction:row;gap:4px;padding:5px;border-radius:32px;background:var(--glas);
+  -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:var(--glas-schatten)}
+.mit-leiste .top nav a{position:relative;flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;border-radius:27px;padding:0 6px;font-size:.75rem;font-weight:600;min-height:44px}
+.mit-leiste .top nav a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mit-leiste .top nav a[aria-current="page"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);font-weight:700}
+.mit-leiste .top nav .zahl{position:absolute;top:4px;left:calc(50% + 6px);margin:0;font-size:.6875rem;min-width:18px;padding:0 5px}
+body::after{content:"";position:fixed;z-index:7;left:0;right:0;bottom:0;height:120px;pointer-events:none;background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--bg) 75%,transparent))}
+.mit-leiste .top .name{margin-right:auto}
+@media (max-width:899px){ .mit-leiste .page{padding-left:16px;padding-right:16px} }
