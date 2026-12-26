@@ -120,7 +120,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "anmeldung.code.andere": "Andere Adresse",
         "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
         **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
-        **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16, **NEUE_WORTLAUTE_156,
+        **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16, **NEUE_WORTLAUTE_156, **NEUE_WORTLAUTE_163,
         # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
         "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
         "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
@@ -3067,3 +3067,42 @@ def test_156_ac3_wortlaut_im_katalog_und_in_der_app():
     quelle = (WEB / "app.js").read_text(encoding="utf-8")
     assert "zahlungen.datev.viele" in quelle and "antwort.datev" in quelle
     assert not _enthaelt_wortlaut(quelle, "weitere liegen bei DATEV")
+
+
+
+# ==== #163: automatisch weggelassene Anhänge in den Aufgaben (docs/specs/eingang/unklare-anhaenge-relevanz.md) ======
+# `GET /api/aufgaben` liefert dazu `weggelassen`: je weggelassenem Eintrag die Felder des Stapels und `modell_grund`
+# (Begründung des Modells; None, wenn der Mensch weggelassen hat).
+
+NEUE_WORTLAUTE_163 = {"weggelassen.titel": "Weggelassene", "weggelassen.automatisch": "Automatisch weggelassen: {grund}",
+                      "weggelassen.zurueckholen": "Zurückholen"}
+
+
+async def test_relevanz_ac11_aufgaben_liefern_weggelassene_mit_begruendung(anhaenge_client):
+    from conftest import GRUSS_BEGRUENDUNG, anhaenge_standard, automatisch_weggelassen, gruss_anhang
+
+    c = await anhaenge_client([*anhaenge_standard(), gruss_anhang(stand="weglassen")])
+    automatisch_weggelassen(c.m, "IMG_1.jpg")
+    daten = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
+    weg = {w["dateiname"]: w for w in daten["weggelassen"]}
+    assert set(weg) == {"IMG_1.jpg", "newsletter-dezember.pdf"}
+    assert all(set(w) == STAPEL_FELDER | {"modell_grund"} for w in weg.values())  # keine mail_id, teil_id, Pfade
+    assert weg["IMG_1.jpg"]["modell_grund"] == GRUSS_BEGRUENDUNG and weg["IMG_1.jpg"]["sha256"] == c.m.sha("IMG_1.jpg")
+    assert weg["newsletter-dezember.pdf"]["modell_grund"] is None
+    assert "IMG_1.jpg" not in [s["dateiname"] for s in daten["stapel"]]
+
+    sha = c.m.sha("IMG_1.jpg")
+    assert (await c.post_an(f"/api/aufgaben/{sha}/zurueck")).status == 200  # „Zurückholen“
+    e = c.m.zustand()["anhaenge"][sha]
+    assert e["stand"] == "offen" and e["relevanz_geprueft"] and "entschieden_am" not in e  # die Marke bleibt
+    daten = await (await c.get("/api/aufgaben", headers=c.kopf)).json()
+    assert "IMG_1.jpg" in [s["dateiname"] for s in daten["stapel"]]
+    assert "IMG_1.jpg" not in [w["dateiname"] for w in daten["weggelassen"]]
+    assert c.m.archiv_dateien() == []
+
+
+def test_relevanz_ac11_wortlaut_im_katalog_und_in_der_app():
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_163} == NEUE_WORTLAUTE_163
+    quelle = (WEB / "app.js").read_text(encoding="utf-8")
+    assert all(k in quelle for k in NEUE_WORTLAUTE_163) and "modell_grund" in quelle
+    assert not _enthaelt_wortlaut(quelle, "Automatisch weggelassen")

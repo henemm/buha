@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import archiv as archiv_mod
-from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, vorlage
+from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
 from . import bewegungen, buchungen, zuordnung
 from .eingang import gmail, kern, ordner
 from .eingang import finom
@@ -58,9 +58,13 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         bestand=bestand,
         weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
         suche_mail=k.gmail_suche_mail,
+        relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
+        geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
     )
     vorlage.aktualisiere(zustand, b, archiv)
     print(f"{b.mails} Mails, {len(b.neu)} neu archiviert, {len(b.doppelt)} schon vorhanden")
+    if b.relevanz:
+        print(_relevanz_bericht(b.relevanz.values()))
     for e in b.neu:
         print("  neu   " + _kurz(e))
     if args.trocken:
@@ -144,6 +148,75 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
           f"{offen} offen")
     if bestand is not None:
         print(f"{len(datev)} bei DATEV gedeckt ({len(gedeckt)} neu)")
+    return 0
+
+
+def _stufe(k: config.Konfiguration) -> relevanz.Stufe:
+    return relevanz.Stufe(modell=k.relevanz_modell, zeitgrenze=k.relevanz_zeitgrenze)
+
+
+def _relevanz_bericht(urteile, fehlt: int = 0) -> str:
+    """#163: nur Zählungen, nie Absender, Dateinamen oder Inhalte."""
+    u = list(urteile)
+    weg = sum(x.gelesen and x.urteil == relevanz.SICHER_IRRELEVANT for x in u)
+    fehler = sum(not x.gelesen for x in u)
+    return (f"Relevanzprüfung: {len(u)} vorgelegt, {weg} automatisch weggelassen, {len(u) - weg - fehler} bleiben offen, "
+            f"{fehler} ohne Antwort (nächster Lauf fragt erneut), {fehlt} im Postfach nicht mehr gefunden")
+
+
+def cmd_relevanz(args, k: config.Konfiguration) -> int:
+    """#163: Offene Anhänge ohne Marke einmal nachbeurteilen (höchstens `max_je_lauf`); `--messen` ändert nichts."""
+    if args.messen:
+        return _relevanz_messen(args, k)
+    if not k.relevanz_aktiv:
+        print("Relevanzprüfung abgeschaltet ([relevanz] aktiv = false). Nichts geändert.")
+        return 0
+    zustand = kern.lade_zustand(k.zustand_pfad)
+    offen = [(h, a) for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items() if not a.get("relevanz_geprueft")]
+    urteile, fehlt = [], 0
+    if offen:
+        service, stufe = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser), _stufe(k)
+        try:
+            for h, a in offen:
+                if len(urteile) >= k.relevanz_max_je_lauf:
+                    break
+                fund = gmail.hole(service, a["mail_id"], h)
+                if fund is None:  # nicht mehr im Postfach: bleibt offen ohne Marke
+                    fehlt += 1
+                    continue
+                urteile.append(stufe.beurteile(fund, a["grund"]))
+                vorlage.uebernimm(a, urteile[-1])
+        finally:
+            kern.speichere_zustand(k.zustand_pfad, zustand)
+    print(_relevanz_bericht(urteile, fehlt))
+    return 0
+
+
+MESS_GRUND = "von den Regeln nicht sicher erkannt"
+
+
+def _relevanz_messen(args, k: config.Konfiguration) -> int:
+    """#163, AC-13: (a) archivierte Belege aus dem Postfach, (b) vom Menschen weggelassene Anhänge; nur Zählungen."""
+    zustand, n = kern.lade_zustand(k.zustand_pfad), k.relevanz_max_je_lauf
+    archiviert = [(e.sha256, e.quell_id.split("/")[0], MESS_GRUND) for e in manifest.lese_index(k.index_pfad)
+                  if e.quelle == "gmail" and e.quell_id][-n:]
+    weggelassen = [(h, a["mail_id"], a["grund"]) for h, a in vorlage.mit_stand(zustand, vorlage.WEGLASSEN).items()
+                   if not a.get("automatisch")][-n:]
+    service, stufe = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser), _stufe(k)
+    for name, gruppe in (("a (archivierte Belege, bekannt relevant)", archiviert),
+                         ("b (vom Menschen weggelassen, bekannt irrelevant)", weggelassen)):
+        urteile, fehlt = [], 0
+        for h, mail_id, grund in gruppe:
+            fund = gmail.hole(service, mail_id, h)
+            if fund is None:
+                fehlt += 1
+                continue
+            urteile.append(stufe.beurteile(fund, grund))
+        weg = sum(u.urteil == relevanz.SICHER_IRRELEVANT for u in urteile)
+        print(f"Gruppe {name}: {len(urteile)} vorgelegt · Regel: {len(urteile)} offen · Modell: {weg} weggelassen, "
+              f"{len(urteile) - weg} offen (davon {sum(not u.gelesen for u in urteile)} ohne Antwort) · "
+              f"{fehlt} im Postfach nicht mehr gefunden")
+    print("Zielwert: Gruppe a weggelassen = 0. Nichts geändert.")
     return 0
 
 
@@ -481,6 +554,12 @@ def baue_parser() -> argparse.ArgumentParser:
     s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
     s.set_defaults(func=cmd_gmail, schreibend=True)
+
+    s = sub.add_parser("relevanz", help="offene Anhänge ohne Prüfung von Claude (claude -p) auf Relevanz prüfen lassen; "
+                                         "nur „sicher irrelevant“ wird automatisch weggelassen")
+    s.add_argument("--messen", action="store_true", help="nur messen und Zählungen ausgeben, nichts ändern")
+    s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
+    s.set_defaults(func=cmd_relevanz, schreibend=True)
 
     s = sub.add_parser("finom", help="Kontobewegungen von Finom holen (nur lesend)")
     s.set_defaults(func=cmd_finom, schreibend=True)

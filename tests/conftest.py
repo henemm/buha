@@ -696,3 +696,99 @@ def scan_png(zeilen: list[str], dpi: int = 200) -> bytes:
         b = _io.BytesIO()
         Image.open(Path(d) / "o.png").save(b, "PNG")
         return b.getvalue()
+
+
+# ==== #163: Relevanzprüfung unklarer Anhänge durch Claude (`claude -p`), immer als Attrappe ========================
+# Kein Test ruft je das echte Programm `claude` auf: ohne eigene Attrappe gilt es als fehlend. Tests setzen ihre Attrappe
+# mit `monkeypatch.setattr(relevanz, "rufe", FakeClaude(...))` oder geben sie der Stufe direkt (`Stufe(aufruf=...)`).
+
+GRUSS_BEGRUENDUNG = "Private Weihnachtsgrüße ohne Bezug zur Buchhaltung."
+MOEGLICH_BEGRUENDUNG = "Könnte ein Rechnungsvorschlag sein."
+GRUSS_JPG = b"\xff\xd8\xff\xe0" + b"\x02" * (40 * 1024)  # erfundenes Foto, größer als ein Logo (30 KB)
+
+
+@pytest.fixture(autouse=True)
+def _kein_echtes_claude(monkeypatch):
+    """Sperrt den echten Aufrufer `belege.relevanz.rufe` (Programm fehlt) und gibt ihn für den einen Test zurück, der ihn
+    mit einem erfundenen Programm prüft."""
+    try:
+        from belege import relevanz
+    except ImportError:  # vor #163 gibt es die Stufe noch nicht
+        return None
+    echt = relevanz.rufe
+
+    def fehlt(befehl, **_):
+        raise FileNotFoundError(2, "claude ist in Tests gesperrt", "claude")
+
+    monkeypatch.setattr(relevanz, "rufe", fehlt)
+    return echt
+
+
+def claude_antwort(urteil: str = "sicher_irrelevant", begruendung: str | None = GRUSS_BEGRUENDUNG, *, roh: str | None = None,
+                   code: int = 0, fehler: bool = False, ausgabe: str | None = None):
+    """Was `claude -p --output-format json` ausgibt: ein Ergebnis-Objekt, in `result` die Antwort des Modells.
+    `roh` ersetzt die Antwort des Modells, `ausgabe` die ganze Ausgabe des Programms."""
+    import subprocess
+
+    if ausgabe is None:
+        if roh is None:
+            roh = json.dumps({"urteil": urteil, "begruendung": begruendung}, ensure_ascii=False)
+        ausgabe = json.dumps({"type": "result", "subtype": "success", "is_error": fehler, "result": roh},
+                             ensure_ascii=False)
+    return subprocess.CompletedProcess(["claude"], code, stdout=ausgabe, stderr="")
+
+
+def nach_betreff(antworten: dict, sonst=None):
+    """Antwort je Stichwort in der Eingabe (z. B. dem Betreff), sonst `moeglich`."""
+    sonst = sonst if sonst is not None else claude_antwort("moeglich", MOEGLICH_BEGRUENDUNG)
+
+    def waehle(eingabe: str):
+        return next((a for stichwort, a in antworten.items() if stichwort in eingabe), sonst)
+    return waehle
+
+
+class FakeClaude:
+    """Attrappe des Aufrufers von `claude -p`: `aufruf(befehl, *, eingabe, zeitgrenze, env)` wie `relevanz.rufe`.
+    Merkt sich je Aufruf Befehl, Eingabe (stdin), Zeitgrenze, Umgebung und die Dateien im Wegwerf-Ordner (`--add-dir`)
+    im Moment des Aufrufs. `antwort`: CompletedProcess, Ausnahme (wird geworfen) oder Funktion der Eingabe."""
+
+    def __init__(self, antwort=None):
+        self.antwort = antwort if antwort is not None else claude_antwort("moeglich", MOEGLICH_BEGRUENDUNG)
+        self.aufrufe = []
+
+    def __call__(self, befehl, *, eingabe, zeitgrenze, env):
+        from pathlib import Path
+        from types import SimpleNamespace
+
+        befehl = [str(x) for x in befehl]
+        ordner = Path(befehl[befehl.index("--add-dir") + 1]) if "--add-dir" in befehl else None
+        dateien = ({p.relative_to(ordner).as_posix(): p.read_bytes() for p in ordner.rglob("*") if p.is_file()}
+                   if ordner is not None and ordner.is_dir() else None)
+        self.aufrufe.append(SimpleNamespace(befehl=befehl, eingabe=eingabe, zeitgrenze=zeitgrenze,
+                                            env=None if env is None else dict(env), ordner=ordner, dateien=dateien))
+        a = self.antwort(eingabe) if callable(self.antwort) else self.antwort
+        if isinstance(a, BaseException):
+            raise a
+        return a
+
+
+def gruss_anhang(**anders) -> dict:
+    """Erfundene private Grußmail mit Foto: für die Regeln unklar (Bild ohne lesbaren Text)."""
+    return anhang("IMG_1.jpg", von="Tante Erna <erna@familie.example>", betreff="Weihnachtsgrüße", datum="2026-12-24",
+                  grund="Bild, Text nicht lesbar", **{"daten": GRUSS_JPG, **anders})
+
+
+def vorschlag_anhang(**anders) -> dict:
+    """Erfundene Mail mit Rechnungsvorschlag: unklar, aber für die Buchhaltung möglicherweise relevant."""
+    return anhang("rechnungsvorschlag.pdf", von="Beispiel Druckerei GmbH <angebot@druckerei.beispiel>",
+                  betreff="Rechnungsvorschlag Dezember", datum="2026-12-22", grund="Belegmerkmal ohne Betrag", **anders)
+
+
+def automatisch_weggelassen(m: "Merkliste", name: str, begruendung: str = GRUSS_BEGRUENDUNG) -> None:
+    """Setzt den Anhang `name` in der Merkliste von `m` so, wie ihn die Stufe weglässt (Spec #163, Folge sicher_irrelevant)."""
+    zustand = m.zustand()
+    zustand["anhaenge"][m.sha(name)].update(stand="weglassen", automatisch=True, modell_grund=begruendung,
+                                            entschieden_am="2026-12-24T05:20:00+00:00",
+                                            relevanz_geprueft="2026-12-24T05:20:00+00:00")
+    with open(m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+        json.dump(zustand, f, indent=2, ensure_ascii=False)

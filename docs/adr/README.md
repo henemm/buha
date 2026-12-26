@@ -28,3 +28,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0020](0020-texterkennung-fuer-scans.md) | Gescannte Belege werden mit Tesseract gelesen | 2026-12-25 |
 | [0021](0021-fremdwaehrung-ezb-kurs-kursdifferenz.md) | Fremdwährung zum EZB-Referenzkurs, Differenz als Kursdifferenz-Buchung | 2026-12-25 |
 | [0022](0022-rechnung-im-mailtext.md) | Rechnung im Mailtext wird nach Regeln als Mail archiviert | 2026-12-26 |
+| [0023](0023-relevanz-unklarer-anhaenge-durch-claude.md) | Unklare Anhänge prüft Claude auf Relevanz, nur „sicher irrelevant“ wird weggelassen | 2026-12-26 |

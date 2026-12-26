@@ -111,6 +111,15 @@ und entscheidet sie mit denselben Funktionen wie der Notweg `belege entscheiden`
 - Alle Routen setzen die Anmeldung voraus (kein `@frei`); POSTs prüfen zusätzlich die Herkunft (siehe oben). Die Wortlaute
   stehen in `texte_de.py`, die Ansicht in `index.html`, `app.js` und `app.css`.
 
+**Relevanzprüfung unklarer Anhänge (#163, ADR-0023).** Die Erkennungsregeln bleiben die erste Stufe; nur ihre
+UNKLAR-Fälle legt `relevanz.py` Claude vor (`claude -p --output-format json --allowedTools Read`, Abo, Wegwerf-Ordner,
+Zeitgrenze). Antwort: `sicher_irrelevant` oder `moeglich` mit Begründung; alles andere, auch jeder Fehler, zählt als
+`moeglich`. `sicher_irrelevant` setzt in der Merkliste `stand=weglassen`, `automatisch`, `modell_grund`,
+`relevanz_geprueft`; die Ansicht zeigt „Automatisch weggelassen: …“, Zurückholen macht den Eintrag wieder offen (Marke
+bleibt, kein zweites Mal Modell). Aufruf aus `belege gmail` (neue Funde) und `belege relevanz` (Nachbeurteilung
+offener Einträge; `--messen` nur Zählungen). Schalter `[relevanz] aktiv`. Protokoll und Ausgabe nennen nie Absender,
+Dateinamen oder Inhalte.
+
 ### Buchungen prüfen (#22)
 
 Unter „Aufgaben“ steht die Gruppe der unsicheren Buchungsvorschläge aus `daten/buchungen.sqlite` (#96, nur über

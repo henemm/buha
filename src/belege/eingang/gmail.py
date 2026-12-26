@@ -88,6 +88,7 @@ class Bericht:
     unklar: list = field(default_factory=list)  # (Fund, Grund): nicht archiviert, bitte ansehen
     ohne_anhang: list = field(default_factory=list)  # (Datum, Von, Betreff)
     kein_beleg: set = field(default_factory=set)  # Prüfsummen, nach den Regeln ausgelassen
+    relevanz: dict = field(default_factory=dict)  # #163: Prüfsumme -> relevanz.Urteil zu einem unklaren Fund
 
 
 def _anhaenge(teil: dict) -> Iterator[Anhang]:
@@ -209,10 +210,13 @@ def importiere(
     bestand: erkennung.Bekannt | None = None,
     weglassen: Collection[str] = (),
     suche_mail: str = "",
+    relevanz=None,
+    geprueft: Collection[str] = (),
 ) -> Bericht:
     """Ohne `regeln` kommt jeder Anhang mit passender Endung ins Archiv, außer seine
     Prüfsumme steht in `weglassen`. Mit `suche_mail` holt ein zweiter Suchlauf Mails ohne Anhang und
-    nimmt die Mail selbst auf, wenn die Regeln sie als Beleg erkennen (#154)."""
+    nimmt die Mail selbst auf, wenn die Regeln sie als Beleg erkennen (#154). Mit `relevanz` (#163) beurteilt diese Stufe
+    jeden unklaren Fund, dessen Prüfsumme nicht in `geprueft` steht; das Urteil steht in `Bericht.relevanz`."""
     bericht = Bericht()
     kandidaten: list[Fund] = []
     for mid in _nachrichten_ids(service, suche_mit_zeitraum(suche, seit)):
@@ -238,6 +242,10 @@ def importiere(
     for fund in kandidaten:
         if sha256(fund.daten) not in weglassen:
             nimm_fund(archiv, fund, bericht, index_pfad, trocken)
+    for fund, grund in bericht.unklar if relevanz is not None else ():
+        h = sha256(fund.daten)
+        if h not in geprueft and h not in bericht.relevanz:
+            bericht.relevanz[h] = relevanz.beurteile(fund, grund)
     return bericht
 
 

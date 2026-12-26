@@ -1,0 +1,422 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                  [100%]
+=================================== FAILURES ===================================
+_____________ test_relevanz_ac1_sicher_irrelevant_mit_begruendung ______________
+tests/test_relevanz.py:66: in test_relevanz_ac1_sicher_irrelevant_mit_begruendung
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_____ test_relevanz_ac1_lauf_laesst_automatisch_weg_und_archiviert_nichts ______
+tests/test_relevanz.py:78: in test_relevanz_ac1_lauf_laesst_automatisch_weg_und_archiviert_nichts
+    b, _, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(claude_antwort("sicher_irrelevant", GRUSS_BEGRUENDUNG)))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+______________ test_relevanz_ac2_moeglich_bleibt_offen_mit_marke _______________
+tests/test_relevanz.py:88: in test_relevanz_ac2_moeglich_bleibt_offen_mit_marke
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+______ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[kein-json] ______
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[ohne-begruendung] ___
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[leere-begruendung] __
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[unbekannter-wert] ___
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[ausgabe-kein-json] __
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_____ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[zeitgrenze] ______
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_____ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[exit-code-1] _____
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[programm-fehlt] ____
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[nicht-angemeldet] ___
+tests/test_relevanz.py:117: in test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[kein-json] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[ohne-begruendung] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[leere-begruendung] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[unbekannter-wert] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[ausgabe-kein-json] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[zeitgrenze] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[exit-code-1] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[programm-fehlt] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_ test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[nicht-angemeldet] _
+tests/test_relevanz.py:127: in test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut
+    b, zustand, e, archiv = eintrag_nach_lauf(tmp_path, FakeClaude(antwort))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_relevanz.py:54: in eintrag_nach_lauf
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_____ test_relevanz_ac10_aufruf_nur_read_ohne_schluessel_ordner_danach_weg _____
+tests/test_relevanz.py:144: in test_relevanz_ac10_aufruf_nur_read_ohne_schluessel_ordner_danach_weg
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+____________ test_relevanz_ac10_modell_und_zeitgrenze_aus_der_stufe ____________
+tests/test_relevanz.py:170: in test_relevanz_ac10_modell_und_zeitgrenze_aus_der_stufe
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___ test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht[zeitgrenze] ___
+tests/test_relevanz.py:181: in test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+____ test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht[oserror] _____
+tests/test_relevanz.py:181: in test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht[exit-code-1] ___
+tests/test_relevanz.py:181: in test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht[nicht-lesbar] __
+tests/test_relevanz.py:181: in test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+______ test_relevanz_ac10_mail_ohne_anhang_nur_betreff_und_text_gekuerzt _______
+tests/test_relevanz.py:189: in test_relevanz_ac10_mail_ohne_anhang_nur_betreff_und_text_gekuerzt
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___________ test_relevanz_ac10_text_pdf_text_gekuerzt_in_der_eingabe ___________
+tests/test_relevanz.py:203: in test_relevanz_ac10_text_pdf_text_gekuerzt_in_der_eingabe
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+______________ test_relevanz_ac10_ohne_aufruf_gilt_relevanz_rufe _______________
+tests/test_relevanz.py:214: in test_relevanz_ac10_ohne_aufruf_gilt_relevanz_rufe
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___ test_relevanz_ac10_rufe_startet_das_programm_mit_eingabe_und_zeitgrenze ____
+tests/test_relevanz.py:225: in test_relevanz_ac10_rufe_startet_das_programm_mit_eingabe_und_zeitgrenze
+    assert rufe is not None
+E   assert None is not None
+____ test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[exit-code-1] _____
+tests/test_relevanz.py:257: in test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_____ test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[zeitgrenze] _____
+tests/test_relevanz.py:257: in test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___ test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[programm-fehlt] ___
+tests/test_relevanz.py:257: in test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+____ test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[nicht-lesbar] ____
+tests/test_relevanz.py:257: in test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[unbekannter-wert] __
+tests/test_relevanz.py:257: in test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___________ test_relevanz_ac1_grussfoto_wird_automatisch_weggelassen ___________
+tests/test_gmail.py:370: in test_relevanz_ac1_grussfoto_wird_automatisch_weggelassen
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+________ test_relevanz_ac4_beleg_und_kein_beleg_fragen_das_modell_nicht ________
+tests/test_gmail.py:390: in test_relevanz_ac4_beleg_und_kein_beleg_fragen_das_modell_nicht
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+________ test_relevanz_ac5_ohne_relevanz_bleibt_der_unklare_fund_offen _________
+tests/test_gmail.py:421: in test_relevanz_ac5_ohne_relevanz_bleibt_der_unklare_fund_offen
+    assert b.relevanz == {}
+           ^^^^^^^^^^
+E   AttributeError: 'Bericht' object has no attribute 'relevanz'
+____ test_relevanz_ac9_mail_nicht_mehr_im_postfach_bleibt_offen_ohne_marke _____
+tests/test_gmail.py:432: in test_relevanz_ac9_mail_nicht_mehr_im_postfach_bleibt_offen_ohne_marke
+    from belege import cli, relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__________________ test_relevanz_config_vorgaben_und_schalter __________________
+tests/test_gmail.py:460: in test_relevanz_config_vorgaben_und_schalter
+    assert (k.relevanz_aktiv, k.relevanz_modell, k.relevanz_zeitgrenze, k.relevanz_max_je_lauf) == (True, "sonnet", 120, 40)
+            ^^^^^^^^^^^^^^^^
+E   AttributeError: 'Konfiguration' object has no attribute 'relevanz_aktiv'
+___________ test_relevanz_ac6_zurueckgeholt_wird_nie_wieder_gefragt ____________
+tests/test_vorlage.py:116: in test_relevanz_ac6_zurueckgeholt_wird_nie_wieder_gefragt
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_____ test_relevanz_ac11_automatisch_weggelassen_zurueckholen_marke_bleibt _____
+tests/test_vorlage.py:140: in test_relevanz_ac11_automatisch_weggelassen_zurueckholen_marke_bleibt
+    from belege import relevanz, vorlage
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+________________ test_relevanz_ac7_offene_einmal_nachbeurteilen ________________
+tests/test_cli.py:1143: in test_relevanz_ac7_offene_einmal_nachbeurteilen
+    claude = _claude_163(monkeypatch, _gruss_oder_moeglich())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cli.py:1124: in _claude_163
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___________________ test_relevanz_ac8_hoechstens_max_je_lauf ___________________
+tests/test_cli.py:1165: in test_relevanz_ac8_hoechstens_max_je_lauf
+    claude = _claude_163(monkeypatch)  # immer „moeglich“
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cli.py:1124: in _claude_163
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+________ test_relevanz_ac5_abgeschaltet_fragt_weder_gmail_noch_relevanz ________
+tests/test_cli.py:1182: in test_relevanz_ac5_abgeschaltet_fragt_weder_gmail_noch_relevanz
+    claude = _claude_163(monkeypatch, _gruss_oder_moeglich())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cli.py:1124: in _claude_163
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+_______________ test_relevanz_ac12_bericht_ohne_private_angaben ________________
+tests/test_cli.py:1202: in test_relevanz_ac12_bericht_ohne_private_angaben
+    _claude_163(monkeypatch, subprocess.TimeoutExpired(["claude", "-p", "Familienfest_Erika.jpg"], 120, output=echo))
+tests/test_cli.py:1124: in _claude_163
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___________ test_relevanz_ac13_messen_nur_zaehlungen_aendert_nichts ____________
+tests/test_cli.py:1233: in test_relevanz_ac13_messen_nur_zaehlungen_aendert_nichts
+    claude = _claude_163(monkeypatch, nach_betreff({"privat-": irrelevant, "rechnung-3.pdf": irrelevant}))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cli.py:1124: in _claude_163
+    from belege import relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac11_weggelassene_anhaenge_mit_begruendung_und_zurueckholen ___
+tests/test_konnektor.py:795: in test_relevanz_ac11_weggelassene_anhaenge_mit_begruendung_und_zurueckholen
+    assert "Automatisch weggelassen: " + REISE_BEGRUENDUNG in automatisch and automatisch.endswith(f"Kennung {bahn[:12]}")
+E   AssertionError: assert (('Automatisch weggelassen: ' + 'Private Reiseunterlagen ohne Bezug zur Buchhaltung.') in '• 15.12.2026 · Beispiel Bahn · „Ihre Reiseunterlagen“ · reiseunterlagen.pdf · Kennung 50a9c16ca9e7')
+_______ test_relevanz_ac11_aufgaben_liefern_weggelassene_mit_begruendung _______
+tests/test_dienst.py:3087: in test_relevanz_ac11_aufgaben_liefern_weggelassene_mit_begruendung
+    weg = {w["dateiname"]: w for w in daten["weggelassen"]}
+                                      ^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'weggelassen'
+____________ test_relevanz_ac11_wortlaut_im_katalog_und_in_der_app _____________
+tests/test_dienst.py:3105: in test_relevanz_ac11_wortlaut_im_katalog_und_in_der_app
+    assert {k: texte_de.TEXTE.get(k) for k in NEUE_WORTLAUTE_163} == NEUE_WORTLAUTE_163
+E   AssertionError: assert {'weggelassen...kholen': None} == {'weggelassen...'Zurückholen'}
+E     
+E     Differing items:
+E     {'weggelassen.automatisch': None} != {'weggelassen.automatisch': 'Automatisch weggelassen: {grund}'}
+E     {'weggelassen.zurueckholen': None} != {'weggelassen.zurueckholen': 'Zurückholen'}
+E     {'weggelassen.titel': None} != {'weggelassen.titel': 'Weggelassene'}
+E     Use -v to get more diff
+_ test_relevanz_ac14_grussmail_weggelassen_rechnungsvorschlag_offen[chromium] __
+tests/test_oberflaeche.py:4572: in test_relevanz_ac14_grussmail_weggelassen_rechnungsvorschlag_offen
+    from belege import cli, relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+__ test_relevanz_ac14_grussmail_weggelassen_rechnungsvorschlag_offen[webkit] ___
+tests/test_oberflaeche.py:4572: in test_relevanz_ac14_grussmail_weggelassen_rechnungsvorschlag_offen
+    from belege import cli, relevanz
+E   ImportError: cannot import name 'relevanz' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/distributed-napping-lantern/src/belege/__init__.py)
+___________ test_relevanz_ac11_zurueckholen_in_der_web_app[chromium] ___________
+tests/test_oberflaeche.py:4603: in test_relevanz_ac11_zurueckholen_in_der_web_app
+    await expect(zeile).to_contain_text("Automatisch weggelassen: " + GRUSS_BEGRUENDUNG)
+E   AssertionError: Locator expected to contain text 'Automatisch weggelassen: Private Weihnachtsgrüße ohne Bezug zur Buchhaltung.'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_contain_text" locator("#weggelassenZeilen .zeile").filter(has_text="Weihnachtsgrüße") with timeout 5000ms
+E     - waiting for locator("#weggelassenZeilen .zeile").filter(has_text="Weihnachtsgrüße")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 1 Anhang
+E     - button "Beispiel Druckerei GmbH Rechnungsvorschlag Dezember Belegmerkmal ohne Betrag 22.12.":
+E       - text: Beispiel Druckerei GmbH Rechnungsvorschlag Dezember Belegmerkmal ohne Betrag
+E       - time: 22.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Druckerei GmbH" [level=2]
+E     - paragraph: Rechnungsvorschlag Dezember
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/6d1559a92f3f6f09dd8f1fd527d94256a17f3689a41ac121200d1392d8fc4347/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Belegmerkmal ohne Betrag
+E     - term: Eingegangen
+E     - definition: 22.12.2026
+E     - term: Von
+E     - definition: Beispiel Druckerei GmbH <angebot@druckerei.beispiel>
+E     - term: Betreff
+E     - definition: Rechnungsvorschlag Dezember
+E     - term: Datei
+E     - definition: rechnungsvorschlag.pdf
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+____________ test_relevanz_ac11_zurueckholen_in_der_web_app[webkit] ____________
+tests/test_oberflaeche.py:4603: in test_relevanz_ac11_zurueckholen_in_der_web_app
+    await expect(zeile).to_contain_text("Automatisch weggelassen: " + GRUSS_BEGRUENDUNG)
+E   AssertionError: Locator expected to contain text 'Automatisch weggelassen: Private Weihnachtsgrüße ohne Bezug zur Buchhaltung.'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_contain_text" locator("#weggelassenZeilen .zeile").filter(has_text="Weihnachtsgrüße") with timeout 5000ms
+E     - waiting for locator("#weggelassenZeilen .zeile").filter(has_text="Weihnachtsgrüße")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 1 Anhang
+E     - button "Beispiel Druckerei GmbH Rechnungsvorschlag Dezember Belegmerkmal ohne Betrag 22.12.":
+E       - text: Beispiel Druckerei GmbH Rechnungsvorschlag Dezember Belegmerkmal ohne Betrag
+E       - time: 22.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Druckerei GmbH" [level=2]
+E     - paragraph: Rechnungsvorschlag Dezember
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/6d1559a92f3f6f09dd8f1fd527d94256a17f3689a41ac121200d1392d8fc4347/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Belegmerkmal ohne Betrag
+E     - term: Eingegangen
+E     - definition: 22.12.2026
+E     - term: Von
+E     - definition: Beispiel Druckerei GmbH <angebot@druckerei.beispiel>
+E     - term: Betreff
+E     - definition: Rechnungsvorschlag Dezember
+E     - term: Datei
+E     - definition: rechnungsvorschlag.pdf
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+=========================== short test summary info ============================
+FAILED tests/test_relevanz.py::test_relevanz_ac1_sicher_irrelevant_mit_begruendung
+FAILED tests/test_relevanz.py::test_relevanz_ac1_lauf_laesst_automatisch_weg_und_archiviert_nichts
+FAILED tests/test_relevanz.py::test_relevanz_ac2_moeglich_bleibt_offen_mit_marke
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[kein-json]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[ohne-begruendung]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[leere-begruendung]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[unbekannter-wert]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[ausgabe-kein-json]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[zeitgrenze]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[exit-code-1]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[programm-fehlt]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_fehler_zaehlt_als_moeglich_ohne_marke[nicht-angemeldet]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[kein-json]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[ohne-begruendung]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[leere-begruendung]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[unbekannter-wert]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[ausgabe-kein-json]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[zeitgrenze]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[exit-code-1]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[programm-fehlt]
+FAILED tests/test_relevanz.py::test_relevanz_ac3_lauf_bricht_nicht_ab_naechster_lauf_fragt_erneut[nicht-angemeldet]
+FAILED tests/test_relevanz.py::test_relevanz_ac10_aufruf_nur_read_ohne_schluessel_ordner_danach_weg
+FAILED tests/test_relevanz.py::test_relevanz_ac10_modell_und_zeitgrenze_aus_der_stufe
+FAILED tests/test_relevanz.py::test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht[zeitgrenze]
+FAILED tests/test_relevanz.py::test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht[oserror]
+FAILED tests/test_relevanz.py::test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht[exit-code-1]
+FAILED tests/test_relevanz.py::test_relevanz_ac10_wegwerf_ordner_auch_nach_fehler_geloescht[nicht-lesbar]
+FAILED tests/test_relevanz.py::test_relevanz_ac10_mail_ohne_anhang_nur_betreff_und_text_gekuerzt
+FAILED tests/test_relevanz.py::test_relevanz_ac10_text_pdf_text_gekuerzt_in_der_eingabe
+FAILED tests/test_relevanz.py::test_relevanz_ac10_ohne_aufruf_gilt_relevanz_rufe
+FAILED tests/test_relevanz.py::test_relevanz_ac10_rufe_startet_das_programm_mit_eingabe_und_zeitgrenze
+FAILED tests/test_relevanz.py::test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[exit-code-1]
+FAILED tests/test_relevanz.py::test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[zeitgrenze]
+FAILED tests/test_relevanz.py::test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[programm-fehlt]
+FAILED tests/test_relevanz.py::test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[nicht-lesbar]
+FAILED tests/test_relevanz.py::test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt[unbekannter-wert]
+FAILED tests/test_gmail.py::test_relevanz_ac1_grussfoto_wird_automatisch_weggelassen
+FAILED tests/test_gmail.py::test_relevanz_ac4_beleg_und_kein_beleg_fragen_das_modell_nicht
+FAILED tests/test_gmail.py::test_relevanz_ac5_ohne_relevanz_bleibt_der_unklare_fund_offen
+FAILED tests/test_gmail.py::test_relevanz_ac9_mail_nicht_mehr_im_postfach_bleibt_offen_ohne_marke
+FAILED tests/test_gmail.py::test_relevanz_config_vorgaben_und_schalter - Attr...
+FAILED tests/test_vorlage.py::test_relevanz_ac6_zurueckgeholt_wird_nie_wieder_gefragt
+FAILED tests/test_vorlage.py::test_relevanz_ac11_automatisch_weggelassen_zurueckholen_marke_bleibt
+FAILED tests/test_cli.py::test_relevanz_ac7_offene_einmal_nachbeurteilen - Im...
+FAILED tests/test_cli.py::test_relevanz_ac8_hoechstens_max_je_lauf - ImportEr...
+FAILED tests/test_cli.py::test_relevanz_ac5_abgeschaltet_fragt_weder_gmail_noch_relevanz
+FAILED tests/test_cli.py::test_relevanz_ac12_bericht_ohne_private_angaben - I...
+FAILED tests/test_cli.py::test_relevanz_ac13_messen_nur_zaehlungen_aendert_nichts
+FAILED tests/test_konnektor.py::test_relevanz_ac11_weggelassene_anhaenge_mit_begruendung_und_zurueckholen
+FAILED tests/test_dienst.py::test_relevanz_ac11_aufgaben_liefern_weggelassene_mit_begruendung
+FAILED tests/test_dienst.py::test_relevanz_ac11_wortlaut_im_katalog_und_in_der_app
+FAILED tests/test_oberflaeche.py::test_relevanz_ac14_grussmail_weggelassen_rechnungsvorschlag_offen[chromium]
+FAILED tests/test_oberflaeche.py::test_relevanz_ac14_grussmail_weggelassen_rechnungsvorschlag_offen[webkit]
+FAILED tests/test_oberflaeche.py::test_relevanz_ac11_zurueckholen_in_der_web_app[chromium]
+FAILED tests/test_oberflaeche.py::test_relevanz_ac11_zurueckholen_in_der_web_app[webkit]
+55 failed, 891 deselected in 14.16s

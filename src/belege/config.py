@@ -64,6 +64,10 @@ class Konfiguration:
     zuordnung_ab: str | None = None  # JJJJ-MM-TT: ab hier zählen Zahlungen ohne Beleg (#84); ohne Eintrag keine
     kontoblatt: Path | None = None  # DATEV-Kontoblatt für die Buchungsvorschläge (#96); ohne Eintrag keine
     datev: "DatevKonfig" = None  # type: ignore[assignment]
+    relevanz_aktiv: bool = True  # #163: unklare Anhänge von Claude (`claude -p`) auf Relevanz prüfen lassen
+    relevanz_modell: str = "sonnet"
+    relevanz_zeitgrenze: int = 120  # Sekunden je Aufruf
+    relevanz_max_je_lauf: int = 40  # `belege relevanz`: so viele offene je Lauf, der Rest beim nächsten
 
     def __post_init__(self):
         if self.datev is None:
@@ -115,6 +119,11 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
             raise ValueError(f"zuordnung.ab muss ein Datum JJJJ-MM-TT sein, nicht {ab!r}") from None
     kb = roh.get("kontierung", {}).get("kontoblatt")
     k.kontoblatt = p(str(kb)) if kb else None
+    r = roh.get("relevanz", {})
+    k.relevanz_aktiv = bool(r.get("aktiv", k.relevanz_aktiv))
+    k.relevanz_modell = str(r.get("modell", k.relevanz_modell))
+    k.relevanz_zeitgrenze = int(r.get("zeitgrenze", k.relevanz_zeitgrenze))
+    k.relevanz_max_je_lauf = int(r.get("max_je_lauf", k.relevanz_max_je_lauf))
     d = roh.get("datev", {})
     k.datev = DatevKonfig(
         beraternummer=d.get("beraternummer"),

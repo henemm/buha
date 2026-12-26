@@ -1099,3 +1099,150 @@ def test_156_ac5_ohne_bestand_wie_bisher(tmp_path, capsys):
         assert "datev_deckung" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     finally:
         db.close()
+
+
+
+# ==== #163: belege relevanz und --messen (docs/specs/eingang/unklare-anhaenge-relevanz.md), AC-5, 7, 8, 12, 13 =====
+# Erfundene Merkliste und Gmail-Attrappe (conftest.Merkliste); `claude -p` ist immer eine Attrappe (conftest.FakeClaude).
+
+def _merkliste_163(tmp_path, monkeypatch, anhaenge, zusatz: str = ""):
+    from conftest import Merkliste
+
+    from belege import cli
+
+    m = Merkliste(tmp_path / "m163", anhaenge)
+    if zusatz:
+        with open(m.config_pfad, "a", encoding="utf-8") as f:
+            f.write(zusatz)
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: m.service)
+    return ["--config", m.config_pfad], m
+
+
+def _claude_163(monkeypatch, antwort=None):
+    from conftest import FakeClaude
+
+    from belege import relevanz
+
+    claude = FakeClaude(antwort)
+    monkeypatch.setattr(relevanz, "rufe", claude)
+    return claude
+
+
+def _gruss_oder_moeglich():
+    from conftest import GRUSS_BEGRUENDUNG, claude_antwort, nach_betreff
+
+    return nach_betreff({"Weihnachtsgrüße": claude_antwort("sicher_irrelevant", GRUSS_BEGRUENDUNG)})
+
+
+def test_relevanz_ac7_offene_einmal_nachbeurteilen(tmp_path, monkeypatch, capsys):
+    from conftest import GRUSS_BEGRUENDUNG, gruss_anhang, vorschlag_anhang
+
+    # GIVEN zwei offene Einträge ohne Marke, Modell und Zeitgrenze aus config.toml
+    cfg, m = _merkliste_163(tmp_path, monkeypatch, [gruss_anhang(), vorschlag_anhang()],
+                            '[relevanz]\nmodell = "haiku"\nzeitgrenze = 7\n')
+    claude = _claude_163(monkeypatch, _gruss_oder_moeglich())
+    # WHEN belege relevanz läuft
+    assert main(cfg + ["relevanz"]) == 0
+    # THEN ist die Grußmail weggelassen, der Rechnungsvorschlag offen mit Marke, das Archiv unverändert
+    anhaenge = m.zustand()["anhaenge"]
+    gruss, vorschlag = anhaenge[m.sha("IMG_1.jpg")], anhaenge[m.sha("rechnungsvorschlag.pdf")]
+    assert (gruss["stand"], gruss["automatisch"], gruss["modell_grund"]) == ("weglassen", True, GRUSS_BEGRUENDUNG)
+    assert gruss["entschieden_am"] and gruss["relevanz_geprueft"]
+    assert vorschlag["stand"] == "offen" and vorschlag["relevanz_geprueft"] and not vorschlag.get("automatisch")
+    assert m.archiv_dateien() == [] and m.index() == []
+    assert len(claude.aufrufe) == 2
+    assert all(a.zeitgrenze == 7 and a.befehl[a.befehl.index("--model") + 1] == "haiku" for a in claude.aufrufe)
+    # ein zweiter Lauf fragt nicht erneut
+    assert main(cfg + ["relevanz"]) == 0 and len(claude.aufrufe) == 2
+
+
+def test_relevanz_ac8_hoechstens_max_je_lauf(tmp_path, monkeypatch):
+    from conftest import anhang, vorschlag_anhang
+
+    scans = [anhang(f"scan-{i}.pdf", von="Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>", betreff=f"Auftrag {i}",
+                    datum=f"2026-12-1{i}", grund="Scan ohne lesbaren Text") for i in (1, 2)]
+    cfg, m = _merkliste_163(tmp_path, monkeypatch, [vorschlag_anhang(), *scans], "[relevanz]\nmax_je_lauf = 2\n")
+    claude = _claude_163(monkeypatch)  # immer „moeglich“
+
+    def markiert():
+        return sum(1 for a in m.zustand()["anhaenge"].values() if a.get("relevanz_geprueft"))
+
+    assert main(cfg + ["relevanz"]) == 0
+    assert len(claude.aufrufe) == 2 and markiert() == 2  # der dritte bleibt ohne Marke
+    assert all(a["stand"] == "offen" for a in m.zustand()["anhaenge"].values())
+    assert main(cfg + ["relevanz"]) == 0
+    assert len(claude.aufrufe) == 3 and markiert() == 3  # der Rest beim nächsten Lauf
+    assert main(cfg + ["relevanz"]) == 0 and len(claude.aufrufe) == 3
+
+
+def test_relevanz_ac5_abgeschaltet_fragt_weder_gmail_noch_relevanz(tmp_path, monkeypatch):
+    from conftest import gruss_anhang
+
+    cfg, m = _merkliste_163(tmp_path, monkeypatch, [gruss_anhang()], "[relevanz]\naktiv = false\n")
+    claude = _claude_163(monkeypatch, _gruss_oder_moeglich())
+    assert main(cfg + ["gmail"]) == 0  # findet die Grußmail erneut: unklar
+    assert main(cfg + ["relevanz"]) == 0
+    assert claude.aufrufe == []
+    e = m.zustand()["anhaenge"][m.sha("IMG_1.jpg")]
+    assert e["stand"] == "offen" and "relevanz_geprueft" not in e and "automatisch" not in e
+
+
+def test_relevanz_ac12_bericht_ohne_private_angaben(tmp_path, monkeypatch, capsys, caplog):
+    import logging
+    import subprocess
+
+    from conftest import GRUSS_JPG, anhang
+
+    caplog.set_level(logging.DEBUG)
+    privat = anhang("Familienfest_Erika.jpg", von="Erika Mustermann <erika.mustermann@privat.example>",
+                    betreff="Fotos vom Familienfest", datum="2026-12-26", grund="Bild, Text nicht lesbar",
+                    daten=GRUSS_JPG + b"INHALT-GEHEIM-4711")
+    cfg, m = _merkliste_163(tmp_path, monkeypatch, [privat])
+    echo = "Familienfest_Erika.jpg erika.mustermann@privat.example Fotos vom Familienfest INHALT-GEHEIM-4711"
+    _claude_163(monkeypatch, subprocess.TimeoutExpired(["claude", "-p", "Familienfest_Erika.jpg"], 120, output=echo))
+    assert main(cfg + ["relevanz"]) == 0  # ein Modellfehler lässt den Lauf nicht scheitern
+    aus = capsys.readouterr()
+    gemeldet = "\n".join([aus.out, aus.err, caplog.text])
+    for teil in ("Erika Mustermann", "erika.mustermann@privat.example", "Familienfest_Erika.jpg",
+                 "Fotos vom Familienfest", "INHALT-GEHEIM-4711"):
+        assert teil not in gemeldet, teil
+    assert re.search(r"\d", aus.out)  # nur Zählungen
+    e = m.zustand()["anhaenge"][m.sha("Familienfest_Erika.jpg")]
+    assert e["stand"] == "offen" and "relevanz_geprueft" not in e
+
+
+MESSEN_FIRMEN = ["Muster Druck", "Beispiel Software", "Erfundene Werkstatt", "Muster Hosting", "Beispiel Papier"]
+
+
+def test_relevanz_ac13_messen_nur_zaehlungen_aendert_nichts(tmp_path, monkeypatch, capsys):
+    from conftest import claude_antwort, nach_betreff
+
+    # GIVEN 5 erfundene Beleg-Mails im Archiv und 5 erfundene Privatmails, vom Menschen weggelassen; die Stufe ist aus
+    rechnungen = {f"rechnung-{i}.pdf": _rechnung_pdf(f, f"ERF-{i}", "02.01.2027", f"{i}9,00")
+                  for i, f in enumerate(MESSEN_FIRMEN, 1)}
+    privat = {f"privat-{i}.pdf": _scan_153(f"Privat {i}") for i in range(1, 6)}
+    cfg, _ = _postfach_153(tmp_path, monkeypatch, {**rechnungen, **privat}, "2027-01-15T05:17:00+00:00",
+                           CONFIG + "[relevanz]\naktiv = false\n")
+    assert main(cfg + ["gmail"]) == 0
+    assert len(manifest.lese_index(tmp_path / "manifest.jsonl")) == 5
+    assert main(cfg + ["entscheiden", "--weglassen", *(_sha_153(d)[:12] for d in privat.values())]) == 0
+    archiv_vorher, zustand_vorher = _stand(tmp_path), (tmp_path / "zustand.json").read_bytes()
+    capsys.readouterr()
+    # und ein Modell, das alle Privatmails und eine der Rechnungen weglassen würde
+    irrelevant = claude_antwort("sicher_irrelevant", "Ohne Bezug zur Buchhaltung.")
+    claude = _claude_163(monkeypatch, nach_betreff({"privat-": irrelevant, "rechnung-3.pdf": irrelevant}))
+    # WHEN gemessen wird
+    assert main(cfg + ["relevanz", "--messen"]) == 0
+    # THEN nur Zählungen je Gruppe und Spalte, und nichts ist geändert
+    aus = capsys.readouterr()
+    gruppe_a = re.search(r"^Gruppe a\b.*$", aus.out, re.M)
+    gruppe_b = re.search(r"^Gruppe b\b.*$", aus.out, re.M)
+    assert gruppe_a and gruppe_b, aus.out
+    assert "5 vorgelegt" in gruppe_a.group(0) and "Regel: 5 offen" in gruppe_a.group(0)
+    assert "Modell: 1 weggelassen, 4 offen" in gruppe_a.group(0)
+    assert "5 vorgelegt" in gruppe_b.group(0) and "Regel: 5 offen" in gruppe_b.group(0)
+    assert "Modell: 5 weggelassen, 0 offen" in gruppe_b.group(0)
+    for teil in ("rechnung-", "privat-", "Mail mit", "lieferant.example", *MESSEN_FIRMEN):
+        assert teil not in aus.out + aus.err, teil
+    assert len(claude.aufrufe) == 10
+    assert _stand(tmp_path) == archiv_vorher and (tmp_path / "zustand.json").read_bytes() == zustand_vorher

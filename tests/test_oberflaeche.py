@@ -4554,3 +4554,57 @@ def buchung_hw(name, **kw):
     from conftest import buchung
 
     return buchung(name, **kw)
+
+
+
+# ==== #163: Unklare Anhänge von Claude auf Relevanz prüfen lassen (docs/specs/eingang/unklare-anhaenge-relevanz.md) ===
+# Aufgaben zeigen unter den offenen Anhängen die Gruppe „Weggelassene“ (#weggelassenGruppe, Zeilen #weggelassenZeilen
+# .zeile); ein automatisch weggelassener steht dort mit „Automatisch weggelassen: <Begründung>“ und dem Knopf „Zurückholen“.
+# Nur erfundene Daten; `claude -p` ist immer eine Attrappe (conftest.FakeClaude).
+
+def weggelassen_zeile(seite, text):
+    return seite.locator("#weggelassenZeilen .zeile").filter(has_text=text)
+
+
+async def test_relevanz_ac14_grussmail_weggelassen_rechnungsvorschlag_offen(anhaenge_seite, monkeypatch):
+    from conftest import GRUSS_BEGRUENDUNG, FakeClaude, claude_antwort, gruss_anhang, nach_betreff, vorschlag_anhang
+
+    from belege import cli, relevanz
+
+    claude = FakeClaude(nach_betreff({"Weihnachtsgrüße": claude_antwort("sicher_irrelevant", GRUSS_BEGRUENDUNG)}))
+    monkeypatch.setattr(relevanz, "rufe", claude)
+
+    async def durchlauf(seite):  # vor dem Öffnen: der Lauf `belege relevanz` mit der Attrappe des Postfachs
+        monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: seite.m.service)
+        assert cli.main(["--config", seite.m.config_pfad, "relevanz"]) == 0
+
+    seite = await anhaenge_seite([gruss_anhang(), vorschlag_anhang()], vorher=durchlauf)
+    await expect(seite.locator("#anhangListe .monat b")).to_have_text("Offene Anhänge")
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    await expect(anhang_zeile(seite, "Rechnungsvorschlag Dezember")).to_have_count(1)
+    await expect(anhang_zeile(seite, "Weihnachtsgrüße")).to_have_count(0)
+    await expect(seite.locator(ZAHL)).to_have_text("1")
+    await expect(seite.locator("#weggelassenGruppe")).to_be_visible()
+    await expect(seite.locator("#weggelassenGruppe")).to_contain_text("Weggelassene")
+    zeile = weggelassen_zeile(seite, "Weihnachtsgrüße")
+    await expect(zeile).to_have_count(1)
+    await expect(zeile).to_contain_text("Automatisch weggelassen: " + GRUSS_BEGRUENDUNG)
+    assert len(claude.aufrufe) == 2 and seite.m.archiv_dateien() == []
+
+
+async def test_relevanz_ac11_zurueckholen_in_der_web_app(anhaenge_seite):
+    from conftest import GRUSS_BEGRUENDUNG, automatisch_weggelassen, gruss_anhang, vorschlag_anhang
+
+    async def vorher(seite):
+        automatisch_weggelassen(seite.m, "IMG_1.jpg")
+
+    seite = await anhaenge_seite([gruss_anhang(stand="weglassen"), vorschlag_anhang()], vorher=vorher)
+    zeile = weggelassen_zeile(seite, "Weihnachtsgrüße")
+    await expect(zeile).to_contain_text("Automatisch weggelassen: " + GRUSS_BEGRUENDUNG)
+    await expect(seite.locator(ZAHL)).to_have_text("1")
+    await zeile.get_by_role("button", name="Zurückholen", exact=True).click()
+    await expect(anhang_zeile(seite, "Weihnachtsgrüße")).to_have_count(1)
+    await expect(weggelassen_zeile(seite, "Weihnachtsgrüße")).to_have_count(0)
+    await expect(seite.locator(ZAHL)).to_have_text("2")
+    e = seite.m.zustand()["anhaenge"][seite.m.sha("IMG_1.jpg")]
+    assert e["stand"] == "offen" and e["relevanz_geprueft"] and seite.m.archiv_dateien() == []  # die Marke bleibt

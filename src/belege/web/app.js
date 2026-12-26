@@ -118,6 +118,7 @@ async function aufgabenLaden(waehle = null) {
     if (weiter()) return;
     ansicht(true, 'aufgaben.titel');
     [stapel, zahlungen, offen, stapelDa, datev] = [antwort.stapel, antwort.zahlungen ?? [], waehle, true, antwort.datev ?? 0];
+    weggelassen = antwort.weggelassen ?? [];
     [buchungen, auswahl, gebucht, gebuchtAlle] = [antwort.buchungen ?? [], antwort.auswahl ?? auswahl, antwort.gebucht ?? [], false];
     anhaengeZeigen();
   } catch (fehler) {
@@ -285,7 +286,7 @@ async function belegeLaden() {
 }
 
 // ---- Anhänge der Merkliste (#13): Liste, Anhang, archivieren oder weglassen; nichts davon wird auf dem Gerät gespeichert ----
-let stapel = [], zahlungen = [], datev = 0, stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
+let stapel = [], weggelassen = [], zahlungen = [], datev = 0, stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
 const tag = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 const anhAnzahl = n => (n === 1 ? T['anhaenge.anzahl.eins'] : T['anhaenge.anzahl.viele'].replace('{n}', n));
 const zahlAnzahl = n => (n === 1 ? T['zahlungen.anzahl.eins'] : T['zahlungen.anzahl.viele'].replace('{n}', n));
@@ -319,7 +320,33 @@ function anhaengeZeigen() {
   d.id = 'datevZeile';
   d.textContent = datev ? datevZeile(datev) : '';
   d.hidden = !datev;
+  weggelassenListe();
   auswahlZeigen();
+}
+/** #163: Weggelassene, die automatisch weggelassenen mit der Begründung von Claude; „Zurückholen“ macht sie wieder offen. */
+function weggelassenListe() {
+  $('#weggelassenGruppe').hidden = !weggelassen.length;
+  $('#weggelassenKopf b').textContent = T['weggelassen.titel'];
+  $('#weggelassenZeilen').replaceChildren(...weggelassen.map(weggelassenZeile));
+}
+function weggelassenZeile(a) {
+  const z = el('div', 'zeile'), txt = el('span', 'txt'), knopf = el('button', 'btn quiet', T['weggelassen.zurueckholen']);
+  const grund = a.modell_grund ? T['weggelassen.automatisch'].replace('{grund}', () => a.modell_grund) : a.dateiname || '';
+  txt.append(el('b', null, absender(a)), el('span', null, a.betreff || ''), el('i', 'grund', grund));
+  knopf.type = 'button';
+  knopf.addEventListener('click', () => zurueckholen(a, knopf));
+  z.append(txt, knopf);
+  return z;
+}
+async function zurueckholen(a, knopf) {
+  knopf.disabled = true;
+  const [status] = await anhangSenden(a.sha256, 'zurueck');
+  if (status === 401) return anmeldungZeigen();
+  if (status !== 200 && status !== 404) {
+    knopf.disabled = false;
+    return rueckgaengigMeldung(status === 409 ? 'anhang.fehler.lauf' : 'fehler.verbindung', status === 0);
+  }
+  aufgabenLaden(a.sha256);
 }
 /** Rechts steht der gewählte Anhang oder die gewählte Zahlung. */
 function auswahlZeigen() {

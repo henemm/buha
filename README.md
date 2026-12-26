@@ -37,6 +37,7 @@ Für den Betrieb mit Gmail und Google Cloud Storage siehe [docs/einrichtung.md](
 | Befehl | Was er tut |
 |---|---|
 | `belege gmail [--seit JJJJ-MM-TT \| --rueckwirkend] [--trocken]` | holt Anhänge aller Mails, die zur Gmail-Suche passen (nur lesend); `--rueckwirkend` sucht noch einmal ab dem Tag vor `[zuordnung] ab` ([wann](docs/einrichtung.md#6-täglicher-lauf)) |
+| `belege relevanz [--messen]` | lässt Claude (`claude -p`, Abo) offene Anhänge ohne Marke auf Relevanz für die Buchhaltung prüfen (höchstens `[relevanz] max_je_lauf` je Lauf); nur bei „sicher keine Relevanz“ wird der Anhang weggelassen (mit Begründung, zurückholbar), im Zweifel und bei jedem Fehler bleibt er offen; derselbe Schritt läuft in `belege gmail` für neue unklare Funde; `--messen` ändert nichts und gibt nur Zählungen aus (ADR-0023, #163) |
 | `belege entscheiden [--nimm …] [--weglassen …]` | Notweg zu BuHa „Aufgaben“: offene Anhänge auflisten, archivieren oder weglassen |
 | `belege ordner PFAD` / `belege datei DATEI…` | archiviert Scans, Portal-Downloads, Finom-Exporte |
 | `belege format DATEI…` | erkennt ZUGFeRD/Factur-X/XRechnung und das Profil; archiviert nichts |

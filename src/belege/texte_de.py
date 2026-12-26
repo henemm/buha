@@ -84,6 +84,10 @@ TEXTE = {
     "anhang.weglassen": "Weglassen",
     "anhang.hinweis": "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder.",
     "anhang.weggelassen": "Weggelassen: {datei}",
+    # #163: Weggelassene, auch automatisch nach dem Urteil von Claude, mit Begründung; Zurückholen macht sie wieder offen
+    "weggelassen.titel": "Weggelassene",
+    "weggelassen.automatisch": "Automatisch weggelassen: {grund}",
+    "weggelassen.zurueckholen": "Zurückholen",
     "anhang.rueckgaengig": "Rückgängig",
     "anhang.archiviert": "Archiviert: {datei}",
     "anhang.fehler.lauf": "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.",
