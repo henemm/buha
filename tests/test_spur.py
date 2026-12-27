@@ -222,10 +222,15 @@ async def test_286_ac3_spurtext_regeln(spur_seite):
       const m = await import('/app/spur.js');
       return [m.spurText('Fehler bei anna@beispiel.example in Zeile 12345'), m.spurText('Kennung ' + 'c0ffee'.repeat(4) + ' fehlt'),
               m.spurText('Abruf /x?q=geheim&b=1 scheiterte'), m.spurText('x'.repeat(500)).length, m.spurText(undefined),
-              m.spurText('Fassung 3f2a9c1e-5b7d-4e2a-9c1e-5b7d4e2a9c1e weg'), m.spurPfad('Begriff'), m.spurPfad('/api/aufgaben?q=a')];
+              m.spurText('Fassung 3f2a9c1e-5b7d-4e2a-9c1e-5b7d4e2a9c1e weg'), m.spurPfad('Begriff'), m.spurPfad('/api/aufgaben?q=a'),
+              m.spurText('Rechnung_Beispiel_GmbH.pdf fehlt'), m.spurText('Laden von /belege/Beispiel.pdf scheiterte'),
+              m.spurText('beispiel-lieferant.xml, scan.JPG und archiv.zip?x=1 weg'),
+              m.spurText('Fehler in app.js, spur.js, sw.js und viewport.js'), m.spurText('Ende. Neuer Satz')];
     }""")
     assert texte == ["Fehler bei {adresse} in Zeile {n}", "Kennung {x} fehlt", "Abruf /x scheiterte", 200, "undefined",
-                     "Fassung {x} weg", "{x}", "/api/aufgaben"]
+                     "Fassung {x} weg", "{x}", "/api/aufgaben",
+                     "{datei} fehlt", "Laden von {datei} scheiterte", "{datei}, {datei} und {datei} weg",
+                     "Fehler in app.js, spur.js, sw.js und viewport.js", "Ende. Neuer Satz"]
 
 
 # ---- AC-5: die Spur stört nie ------------------------------------------------------------------------------------

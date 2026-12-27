@@ -56,13 +56,17 @@ export function spurPfad(pfad) {
   } catch { return '{x}'; }
 }
 
-/** Meldung ohne Pfadkennungen, Abfragen, Adressen, lange Hex- und Ziffernfolgen; höchstens 200 Zeichen. */
+const EIGENE = new Set(['app.js', 'spur.js', 'sw.js', 'viewport.js']); // Dateien der App bleiben stehen (fehler: app.js:<Zeile>)
+const ohneDatei = w => EIGENE.has(w.slice(w.lastIndexOf('/') + 1)) ? w : '{datei}';
+
+/** Meldung ohne Pfadkennungen, Abfragen, Adressen, Dateinamen, lange Hex- und Ziffernfolgen; höchstens 200 Zeichen. */
 export function spurText(text) {
   try {
     return String(text).slice(0, 1000)
       .replace(/\/(?:api|app)\/[^\s?#]*/g, spurPfad)
       .replace(/\?\S*/g, '')
       .replace(/[^\s@]*@[^\s@]*/g, '{adresse}')
+      .replace(/(?:[\w.-]*\/)*[\w.-]+\.[A-Za-z0-9]{2,4}(?![\w.-])/g, ohneDatei)
       .replace(/[0-9a-f](?:-?[0-9a-f]){15,}/gi, '{x}')
       .replace(/\d{4,}/g, '{n}')
       .slice(0, 200);
