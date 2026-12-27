@@ -166,6 +166,9 @@ TEXTE = {
     "zahlung.hinweis.grund": "Im Hinweis steht „{wort}“. Vorschlag: Kein Beleg nötig – {grund}.",  # #205: Begründungen der Regel
     "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
     "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig {name} zuordnen.",
+    "anhang.regel.archivieren": "Im Hinweis steht „{wort}“. Vorschlag: Archivieren.",  # #207: Begründungen der Regel zum Anhang
+    "anhang.regel.weglassen": "Im Hinweis steht „{wort}“. Vorschlag: Weglassen.",
+    "anhang.regel.zuordnen": "Der Hinweis nennt die Zahlung an {name}. Vorschlag: Archivieren und dieser Zahlung zuordnen.",
     "zahlung.immer": "Für alle Zahlungen an {name} merken",
     "zahlung.immer.hinweis": "Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
                              "Du kannst die Regel unten in der Liste aufheben.",

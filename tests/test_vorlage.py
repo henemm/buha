@@ -271,3 +271,22 @@ def test_167_ac1_lauf_uebergibt_die_regeln_an_die_merkliste(umgebung, monkeypatc
     (a, k), = gesehen
     regeln = a[3] if len(a) > 3 else k.get("regeln")
     assert isinstance(regeln, erkennung.Regeln)
+
+
+def test_207_ac1_weglassen_mit_grund_und_zurueckholen_entfernt_ihn():
+    from belege import vorlage
+
+    # GIVEN zwei offene Anhänge
+    zustand = {"anhaenge": {h: {"stand": "offen", "grund": "unklar", "dateiname": h, "datum": "2026-12-04", "von": "x",
+                                "betreff": "y", "mail_id": "m", "teil_id": "1"} for h in ("a", "b")}}
+    a, b = zustand["anhaenge"]["a"], zustand["anhaenge"]["b"]
+    # WHEN einer mit Grund, der andere wie über den Knopf weggelassen wird
+    vorlage.lasse_weg(zustand, "a", "Privates Foto")
+    vorlage.lasse_weg(zustand, "b")
+    # THEN trägt nur der erste `weglass_grund`; `modell_grund` bleibt dem automatischen Weglassen vorbehalten
+    assert a["stand"] == b["stand"] == vorlage.WEGLASSEN and a["entschieden_am"]
+    assert a["weglass_grund"] == "Privates Foto" and a["grund"] == "unklar"
+    assert "modell_grund" not in a and "automatisch" not in a and "weglass_grund" not in b
+    # WHEN zurückgeholt THEN offen und ohne Grund
+    vorlage.zurueck(zustand, "a")
+    assert a["stand"] == vorlage.OFFEN and "weglass_grund" not in a and "entschieden_am" not in a

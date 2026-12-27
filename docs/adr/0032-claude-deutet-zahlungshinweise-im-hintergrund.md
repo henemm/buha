@@ -2,7 +2,8 @@
 
 - **Status:** gilt (`[hinweis] claude = false` bis `claude` auf dem Server angemeldet ist)
 - **Datum:** 2026-12-27
-- **Quelle:** Issue #206 (Epic #204), Spec `docs/specs/fast/hinweis-claude.md`; baut auf #205 und ADR-0023/ADR-0029 auf
+- **Quelle:** Issue #206 (Epic #204), Spec `docs/specs/fast/hinweis-claude.md`; baut auf #205 und ADR-0023/ADR-0029 auf;
+  ergänzt um offene Anhänge: Issue #207, Spec `docs/specs/fast/anhang-hinweis.md`
 - **Entscheidung von:** Betreiber (Anforderung „Hinweis zu einer Zahlung, Claude hilft“), Umsetzung Tech Lead
 
 ## Kontext
@@ -33,8 +34,22 @@ Die feste Regel aus #205 deutet nur Adressen und feste Gründe; alles andere ble
 - **Schalter** `[hinweis]`: `claude` (ohne Abschnitt: aus), `modell` („sonnet“), `zeitgrenze` (120), `abstand` (60),
   `versuche` (3).
 
+### Ergänzung: Hinweis zu einem offenen Anhang (#207)
+
+- **Derselbe Ablauf für Anhänge:** Regel vor Modell (`anhanghinweis.regel` trifft nur, wenn sie jedes Wort des Satzes
+  kennt), derselbe Aufruf (`hinweis_claude.frage`), derselbe Schalter `[hinweis]`. Ein Durchgang bearbeitet wartende
+  Zahlungen und noch offene Anhänge gemeinsam, älteste zuerst.
+- **Dieselbe Tabelle** `zahlung_hinweis`, Schlüssel `anhang:` + Prüfsumme. Der Doppelpunkt kommt in Zahlungs-Kennungen
+  nicht vor, die Wege der Zahlung weisen ihn mit 404 ab. Verworfen: eine eigene Tabelle; sie hätte Speicher, Warteschlange
+  und Prüfungen verdoppelt.
+- **Eingabe:** Angaben zum Anhang, Verlauf und höchstens zehn nummerierte Zahlungen (Vorschläge des Anhangs, dann im Text
+  genannte nach Name oder Betrag). Keine Prüfsumme, keine Zahlungs-Kennung, kein Inhalt der Datei.
+- **Feste Liste:** `archivieren`, `weglassen` (mit Grund, gespeichert als `weglass_grund`), `zuordnen` und `quelle`
+  (Nummer einer vorgelegten Zahlung; die Adresse ist immer der Absender des Anhangs) oder `rueckfrage`. Ausgeführt wird
+  erst nach Klick, über die Wege der Knöpfe; die Zahlung muss dann noch offen sein.
+
 ## Folgen
 
 - Fremde Anweisungen in Betreff, Dateiname oder Absender können höchstens eine Aktion aus der festen Liste auslösen, und
   auch die nur als Vorschlag.
-- Die sichtbare Bedienung (Antwortfeld zur Rückfrage) folgt mit #208.
+- Die sichtbare Bedienung (Antwortfeld zur Rückfrage) folgt mit #208, für Anhänge mit #215.
