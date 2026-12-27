@@ -23,6 +23,8 @@ Schnittstelle, die diese Tests festlegen:
 Nur erfundene Daten (belege@example.com, mail.example.com); kein Netz, kein Browser, `claude` nur als Attrappe.
 """
 
+from __future__ import annotations
+
 import email.policy
 import hashlib
 import imaplib
