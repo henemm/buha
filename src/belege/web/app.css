@@ -230,8 +230,12 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .wahl label{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:8px 14px;font-weight:600;min-height:44px;box-sizing:border-box}
 .wahl label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent)}
 .wahl input{accent-color:var(--accent);margin:0}
-.feld{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:0 0 6px;font:inherit;background:var(--surface);color:var(--ink);min-height:44px}
+.feld{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:0 0 6px;font:inherit;font-size:max(1rem,16px);background:var(--surface);color:var(--ink);min-height:44px}
 .feld[hidden]{display:none}
+/* #282 (PWA-09): Bei offener Tastatur (tastatur.js) bleiben Speichern und jede Knopfreihe mit primärem Knopf über ihr,
+   die Seite bekommt unten so viel Luft, wie die Tastatur hoch ist. Ohne Tastatur ändert sich nichts. */
+html.tastatur body{padding-bottom:var(--tastatur)}
+html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;bottom:calc(var(--tastatur) + 8px);z-index:4}
 .kasten .knoepfe{margin-top:10px}
 .kasten .hinweis{margin:10px 2px 0}
 /* Hinweis an Claude (#208, Entwurf A): Kopf mit Marke, Gesprächszeilen, Vorschlagskarte, Rückfrage, Schlusszeile */
