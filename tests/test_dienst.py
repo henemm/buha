@@ -6268,7 +6268,6 @@ async def test_244_ohne_ticket_repo_oder_token_gibt_es_die_aktion_nicht(zahlunge
     assert '"abrufweg"' not in claude.eingaben[0]
 
 
-<<<<<<< HEAD
 # ==== #247: Hinweis an Claude, BuHa sucht selbst (docs/specs/fast/hinweis-selbst-suchen.md, AC-1 bis AC-5, AC-7, AC-8) ===
 # Z1 wird am 10.12. mit 42,00 € an „Beispiel GmbH“ gezahlt. Der Durchgang (`dienst.hinweis_durchgang`) sammelt die
 # Kandidaten über `hinweis_suche.kandidaten` (Vorschläge, offene und weggelassene Anhänge, archivierte Belege, Postfach)
@@ -6564,7 +6563,8 @@ async def test_247_ac4_quelle_zu_viele_adressen_nichts_geschrieben_entscheidung_
     assert antwort.status == 400 and await antwort.json() == {"fehler": "zu-viele"}
     assert _belegquelle_158(c) == vorher and len(vorher) == nachsuche.EIGENE_MAX - 1
     assert _eintraege_206(c)[-1]["nr"] == nr and zahlungshinweis.stand(_eintraege_206(c)) == "vorschlag"
-=======
+
+
 # ---- #236: Versionswort ---------------------------------------------------------------------------------------------
 
 async def test_versionswort_sw_js_enthaelt_wort(client, monkeypatch):
@@ -6606,4 +6606,3 @@ def test_versionswort_kein_festes_wort_in_web():
         assert not [q for q in quellen if f"'{wort}'" in q or f'"{wort}"' in q or f"{wort}-" in q], wort
     assert texte_de.TEXTE["version.satz"] == "{wort} · BuHa lädt dabei einmal neu."
     assert texte_de.TEXTE["version.zeile"] == "So heißt die Version, die du gerade benutzt."
->>>>>>> 19c14c5 (test: RED für Versionswort (#236))

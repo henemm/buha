@@ -7267,7 +7267,6 @@ async def test_244_ticket_im_verlauf_als_claude_zeile_ohne_knoepfe(anhaenge_seit
     await expect(hinweis_kasten(seite).get_by_text("Du · 20.12. 09:05")).to_have_count(0)
 
 
-<<<<<<< HEAD
 # ---- #239: Zeitgrenze für Anfragen (Vorbild Kotoba #72) -------------------------------------------------------------
 
 @pytest.fixture
@@ -7366,7 +7365,8 @@ async def test_239_ac3_der_upload_darf_laenger_dauern_als_zehn_sekunden(haengen,
     await seite.clock.fast_forward(100000)  # nach der längeren Grenze (120 s) ist Schluss
     await expect(seite.locator("#zahlung").get_by_text("Keine Verbindung.", exact=True)).to_be_visible()
     await expect(ablegen_knopf(seite)).to_be_enabled()
-=======
+
+
 # ---- #236: Versionswort ---------------------------------------------------------------------------------------------
 
 async def test_versionswort_blatt_zeigt_laufende_fassung(buehne):
@@ -7431,4 +7431,3 @@ async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused
     await hilfe_oeffnen(seite)
     await expect(seite.locator("#version")).to_be_hidden()
     await kontext.close()
->>>>>>> 19c14c5 (test: RED für Versionswort (#236))

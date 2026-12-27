@@ -1737,8 +1737,7 @@ async function laufendesWort() {
   const wort = await helferWort(navigator.serviceWorker?.controller);
   if (wort) return wort;
   try {
-    const antwort = await fetch('/api/version', { cache: 'no-store' });
-    return antwort.ok ? (await antwort.json()).wort || null : null;
+    return (await holen('/api/version')).wort || null;
   } catch { return null; }
 }
 /** Zeile unten im Blatt; ohne Wort bleibt sie verborgen. */
