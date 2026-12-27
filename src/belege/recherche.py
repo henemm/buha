@@ -166,6 +166,20 @@ def datev_bestand(k, frei=()) -> list[DatevDatei]:
     return rest
 
 
+def bestand_datei(k, sha256: str) -> Path | None:
+    """#198: die Datei im DATEV-Bestand `k.bestand` mit dieser Prüfsumme (nur lesend, der Pfad kommt nie von außen); nicht
+    da oder Ordner nicht lesbar: None."""
+    if not k.bestand or not k.bestand.is_dir():
+        return None
+    try:
+        for pfad in sorted(p for p in k.bestand.rglob("*") if p.is_file() and not p.name.startswith(".")):
+            if kern.sha256(pfad.read_bytes()) == sha256:
+                return pfad
+    except OSError:
+        return None
+    return None
+
+
 def _datev_kandidaten(zahlung: dict, datev, gelernt: dict, kurse, ohne: set) -> list[Kandidat]:
     """Bestandsdateien mit Betrag, Nummer oder Aussteller als Treffer, höchster Deckel zuerst, höchstens MAX_DATEV."""
     treffer = []

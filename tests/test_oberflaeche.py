@@ -5685,3 +5685,78 @@ async def test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vor
     await expect(zeilen).to_have_count(0)
     await expect(zahlung_zeilen(seite)).to_have_count(2)
     assert [(z, s) for z, _, s, _ in ablehnungen_179(seite)] == [("Z-S", "sicher"), ("Z-M", "mittel")]
+
+
+# ==== #198: DATEV-Funde im Kasten (docs/specs/fast/recherche-datev-funde-kasten.md, AC-7, AC-8) ======================
+
+async def test_198_ac7_datev_funde_im_kasten_zuordnen_ist_bestaetigen(anhaenge_seite, tmp_path):
+    import sqlite3
+
+    from test_dienst import _bestand_198, _datev_datei_198, _datev_fund_198
+
+    funde = {}
+
+    async def vorher(seite):
+        seite.m.konfig.recherche_aktiv = True
+        ordner = _bestand_198(seite, tmp_path)
+        funde["sicher"], _ = _datev_datei_198(ordner, "sicher-198.pdf")
+        funde["mittel"], _ = _datev_datei_198(ordner, "mittel-198.pdf")
+        funde["schwach"], _ = _datev_datei_198(ordner, "schwach-198.pdf")
+        _datev_fund_198(seite, "Z-S", funde["sicher"], stufe="sicher", sicherheit=92, begruendung=BEGRUENDUNG_SICHER_177)
+        _datev_fund_198(seite, "Z-M", funde["mittel"], stufe="mittel", sicherheit=72, begruendung=BEGRUENDUNG_MITTEL_177)
+        _datev_fund_198(seite, "Z-W", funde["schwach"], stufe="schwach", sicherheit=35, begruendung=BEGRUENDUNG_SCHWACH_177,
+                        naechster_schritt="Beleg liegt bei DATEV")
+
+    seite = await anhaenge_seite([], zahlungen=zahlungen_177()[:3], vorher=vorher)
+    kasten, zeilen = vorschlaege_kasten(seite), vorschlaege_kasten(seite).locator(".vorschlag")
+    # WHEN der sichere Fund gewählt ist, THEN Fundort, Marke, Sicherheit, Begründung und der Hinweis zum Bestand
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(zeilen).to_have_count(1)
+    await expect(zeilen.nth(0).get_by_text("Beleg liegt bei DATEV", exact=True)).to_be_visible()
+    await expect(zeilen.nth(0).get_by_text("Sicher", exact=True)).to_be_visible()
+    await expect(zeilen.nth(0).get_by_text("Sicherheit 92 von 100", exact=True)).to_be_visible()
+    await expect(zeilen.nth(0).get_by_text(BEGRUENDUNG_SICHER_177, exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Der Beleg bleibt bei DATEV, ins Archiv kommt nichts.", exact=True)).to_be_visible()
+    # der mittlere Fund: ohne Marke „Sicher“
+    await zahlung_zeilen(seite).nth(1).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−12,34 €")
+    mittel = vorschlag_zeile(seite, "Beleg liegt bei DATEV")
+    await expect(mittel).to_have_count(1)
+    await expect(mittel.get_by_text("Sicherheit 72 von 100", exact=True)).to_be_visible()
+    await expect(mittel.get_by_text(BEGRUENDUNG_MITTEL_177, exact=True)).to_be_visible()
+    await expect(mittel.get_by_text("Sicher", exact=True)).to_have_count(0)
+    # der schwache Fund: nur der Hinweis, ohne „Zuordnen“
+    await zahlung_zeilen(seite).nth(2).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−25,00 €")
+    await expect(kasten.get_by_text(f"Mögliche Rechnung, aber zu unsicher zum Zuordnen: {BEGRUENDUNG_SCHWACH_177}",
+                                    exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Nächster Schritt: Beleg liegt bei DATEV", exact=True)).to_be_visible()
+    await expect(zeilen).to_have_count(0)
+    await expect(zuordnen_knoepfe(seite)).to_have_count(0)
+    # WHEN beim sicheren Fund „Zuordnen“ geklickt wird
+    await zahlung_zeilen(seite).nth(0).click()
+    merkliste_vorher = seite.m.zustand_roh()
+    await vorschlag_zeile(seite, "Beleg liegt bei DATEV").get_by_role("button", name="Zuordnen", exact=True).click()
+    # THEN verschwindet die Zahlung, die Leiste meldet es, nichts kommt ins Archiv oder in zuordnung
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await expect(seite.get_by_text("Zahlung bei DATEV gedeckt", exact=True)).to_be_visible()
+    db = sqlite3.connect(seite.m.bewegungen)
+    try:
+        assert db.execute("SELECT finom_id, sha256, regel FROM datev_deckung").fetchall() == [("Z-S", funde["sicher"], "manuell")]
+    finally:
+        db.close()
+    assert zuordnung_zeilen(seite) == [] and seite.m.index() == [] and seite.m.zustand_roh() == merkliste_vorher
+
+
+NEUE_WORTLAUTE_198 = ("Beleg liegt bei DATEV", "Zahlung bei DATEV gedeckt",
+                      "Der Beleg bleibt bei DATEV, ins Archiv kommt nichts.",
+                      "Den Beleg gibt es im DATEV-Bestand nicht mehr.")
+
+
+def test_198_ac8_neue_texte_im_katalog_und_kein_werkzeugwort():
+    from belege import texte_de
+
+    werte = set(texte_de.TEXTE.values())
+    assert [w for w in NEUE_WORTLAUTE_198 if w not in werte] == []
+    assert [(k, v) for k, v in texte_de.TEXTE.items() if WERKZEUGWORT.search(v)] == []

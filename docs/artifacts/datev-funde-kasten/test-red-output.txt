@@ -1,0 +1,219 @@
+FFFFFFFFF                                                                [100%]
+=================================== FAILURES ===================================
+_ test_198_ac1_sicherer_und_mittlerer_datev_fund_zeile_mit_quelle_datev_ohne_gmail _
+tests/test_dienst.py:4446: in test_198_ac1_sicherer_und_mittlerer_datev_fund_zeile_mit_quelle_datev_ohne_gmail
+    assert zeile["quelle"] == "datev"
+E   AssertionError: assert 'postfach' == 'datev'
+E     
+E     - datev
+E     + postfach
+________ test_198_ac2_schwacher_datev_fund_nur_hinweis_veraltete_fehlen ________
+tests/test_dienst.py:4487: in test_198_ac2_schwacher_datev_fund_nur_hinweis_veraltete_fehlen
+    assert z[fid]["vorschlaege"] == [] and "hinweis" not in z[fid], fid
+E   AssertionError: Z2
+E   assert ([{'sha256': '...': None, ...}] == []
+E     
+E     Left contains one more item: {'sha256': '162ac406ba9e8a31ee391614275e3d70cb3c4d366c76133a9838d557676d5576', 'quelle': 'postfach', 'titel': None, 'betreff': None, ...}
+E     Use -v to get more diff)
+_____ test_198_ac3_datei_eines_datev_funds_unveraendert_sonst_404_oder_410 _____
+tests/test_dienst.py:4512: in test_198_ac3_datei_eines_datev_funds_unveraendert_sonst_404_oder_410
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: {"fehler": "weg"}
+E   assert 410 == 200
+E    +  where 410 = <ClientResponse(http://127.0.0.1:56456/api/zahlungen/Z1/fund/c17861aca01df094af308e1963fae70722b9af92940474bd483ca9d5b...rset=utf-8', 'Content-Length': '17', 'Date': 'Sun, 27 Dec 2026 00:53:41 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_198_ac4_zuordnen_legt_genau_eine_deckung_manuell_an_sonst_nichts _____
+tests/test_dienst.py:4537: in test_198_ac4_zuordnen_legt_genau_eine_deckung_manuell_an_sonst_nichts
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: {"fehler": "weg"}
+E   assert 410 == 200
+E    +  where 410 = <ClientResponse(http://127.0.0.1:56458/api/zahlungen/Z1/zuordnen) [410 Gone]>\n<CIMultiDictProxy('Cache-Control': 'no-s...rset=utf-8', 'Content-Length': '17', 'Date': 'Sun, 27 Dec 2026 00:53:41 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_198_ac5_zuordnen_fremd_schwach_vergeben_oder_nicht_im_bestand_nichts_geaendert _
+tests/test_dienst.py:4573: in test_198_ac5_zuordnen_fremd_schwach_vergeben_oder_nicht_im_bestand_nichts_geaendert
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "bestand"}
+E   AssertionError: assert (410 == 410 and {'fehler': 'weg'} == {'fehler': 'bestand'}
+E    +  where 410 = <ClientResponse(http://127.0.0.1:56460/api/zahlungen/Z1/zuordnen) [410 Gone]>\n<CIMultiDictProxy('Cache-Control': 'no-s...rset=utf-8', 'Content-Length': '17', 'Date': 'Sun, 27 Dec 2026 00:53:41 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+E     
+E     Differing items:
+E     {'fehler': 'weg'} != {'fehler': 'bestand'}
+E     Use -v to get more diff)
+______ test_198_ac6_postfach_fund_ohne_mail_id_404_und_gmail_nie_gefragt _______
+tests/test_dienst.py:4597: in test_198_ac6_postfach_fund_ohne_mail_id_404_und_gmail_nie_gefragt
+    assert (await _fund_datei(c, "Z1", sha)).status == 404
+E   AssertionError: assert 410 == 404
+E    +  where 410 = <ClientResponse(http://127.0.0.1:56462/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11...rset=utf-8', 'Content-Length': '17', 'Date': 'Sun, 27 Dec 2026 00:53:41 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_198_ac7_datev_funde_im_kasten_zuordnen_ist_bestaetigen[chromium] _____
+tests/test_oberflaeche.py:5637: in test_198_ac7_datev_funde_im_kasten_zuordnen_ist_bestaetigen
+    await expect(zeilen.nth(0).get_by_text("Beleg liegt bei DATEV", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#zahlung .vorschlaege").locator(".vorschlag").first.get_by_text("Beleg liegt bei DATEV", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung .vorschlaege").locator(".vorschlag").first.get_by_text("Beleg liegt bei DATEV", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - text: Zahlungen ohne Beleg 3 Zahlungen
+E     - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E       - text: Beispielbank AG Kontoführung November
+E       - time: 27.11.
+E       - text: −4,90 €
+E     - button "Erfundener Laden Bestellung 4711 25.11. −12,34 €":
+E       - text: Erfundener Laden Bestellung 4711
+E       - time: 25.11.
+E       - text: −12,34 €
+E     - button "Muster Funk GmbH Kundennr 0815 23.11. −25,00 €":
+E       - text: Muster Funk GmbH Kundennr 0815
+E       - time: 23.11.
+E       - text: −25,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Empfänger
+E     - definition: Beispielbank AG
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - term: Bezahlt am
+E     - definition: 27.11.2026
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Im Postfach gefunden Betrag, Datum und Absender passen genau. Sicher Sicherheit 92 von 100
+E     - time
+E     - link "Ansehen":
+E       - /url: /api/zahlungen/Z-S/fund/9347269e4c17ab17515ade22416cc163f3202eafdfe2fdaa4093687b7ce656da/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_____ test_198_ac7_datev_funde_im_kasten_zuordnen_ist_bestaetigen[webkit] ______
+tests/test_oberflaeche.py:5637: in test_198_ac7_datev_funde_im_kasten_zuordnen_ist_bestaetigen
+    await expect(zeilen.nth(0).get_by_text("Beleg liegt bei DATEV", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#zahlung .vorschlaege").locator(".vorschlag").first.get_by_text("Beleg liegt bei DATEV", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung .vorschlaege").locator(".vorschlag").first.get_by_text("Beleg liegt bei DATEV", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - text: Zahlungen ohne Beleg 3 Zahlungen
+E     - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E       - text: Beispielbank AG Kontoführung November
+E       - time: 27.11.
+E       - text: −4,90 €
+E     - button "Erfundener Laden Bestellung 4711 25.11. −12,34 €":
+E       - text: Erfundener Laden Bestellung 4711
+E       - time: 25.11.
+E       - text: −12,34 €
+E     - button "Muster Funk GmbH Kundennr 0815 23.11. −25,00 €":
+E       - text: Muster Funk GmbH Kundennr 0815
+E       - time: 23.11.
+E       - text: −25,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Empfänger
+E     - definition: Beispielbank AG
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - term: Bezahlt am
+E     - definition: 27.11.2026
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Im Postfach gefunden Betrag, Datum und Absender passen genau. Sicher Sicherheit 92 von 100
+E     - time
+E     - link "Ansehen":
+E       - /url: /api/zahlungen/Z-S/fund/9347269e4c17ab17515ade22416cc163f3202eafdfe2fdaa4093687b7ce656da/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+___________ test_198_ac8_neue_texte_im_katalog_und_kein_werkzeugwort ___________
+tests/test_oberflaeche.py:5682: in test_198_ac8_neue_texte_im_katalog_und_kein_werkzeugwort
+    assert [w for w in NEUE_WORTLAUTE_198 if w not in werte] == []
+E   AssertionError: assert ['Beleg liegt... nicht mehr.'] == []
+E     
+E     Left contains 4 more items, first extra item: 'Beleg liegt bei DATEV'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_dienst.py::test_198_ac1_sicherer_und_mittlerer_datev_fund_zeile_mit_quelle_datev_ohne_gmail
+FAILED tests/test_dienst.py::test_198_ac2_schwacher_datev_fund_nur_hinweis_veraltete_fehlen
+FAILED tests/test_dienst.py::test_198_ac3_datei_eines_datev_funds_unveraendert_sonst_404_oder_410
+FAILED tests/test_dienst.py::test_198_ac4_zuordnen_legt_genau_eine_deckung_manuell_an_sonst_nichts
+FAILED tests/test_dienst.py::test_198_ac5_zuordnen_fremd_schwach_vergeben_oder_nicht_im_bestand_nichts_geaendert
+FAILED tests/test_dienst.py::test_198_ac6_postfach_fund_ohne_mail_id_404_und_gmail_nie_gefragt
+FAILED tests/test_oberflaeche.py::test_198_ac7_datev_funde_im_kasten_zuordnen_ist_bestaetigen[chromium]
+FAILED tests/test_oberflaeche.py::test_198_ac7_datev_funde_im_kasten_zuordnen_ist_bestaetigen[webkit]
+FAILED tests/test_oberflaeche.py::test_198_ac8_neue_texte_im_katalog_und_kein_werkzeugwort
+9 failed, 978 deselected in 12.33s

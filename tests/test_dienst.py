@@ -171,7 +171,12 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "recherche.keiner": "Die Recherche hat keinen passenden Beleg gefunden.",
         "recherche.schritt": "Nächster Schritt: {schritt}",
         # #179: Fund ablehnen
-        "recherche.ablehnen": "Ablehnen"}
+        "recherche.ablehnen": "Ablehnen",
+        # #198: DATEV-Funde im Kasten
+        "recherche.datev": "Beleg liegt bei DATEV",
+        "recherche.datev.hinweis": "Der Beleg bleibt bei DATEV, ins Archiv kommt nichts.",
+        "recherche.datev.erledigt": "Zahlung bei DATEV gedeckt",
+        "recherche.datev.fehler": "Den Beleg gibt es im DATEV-Bestand nicht mehr."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -4545,3 +4550,245 @@ async def test_179_ac4_belegte_datenbank_409_lauf_dann_geht_es(zahlungen_client,
         sperre.close()
     assert _ablehnungen_179(c) == []
     assert (await _ablehnen_179(c, "Z1", sha)).status == 200
+
+
+# ==== #198: DATEV-Funde der Belegrecherche im Kasten zeigen, ansehen und als „liegt bei DATEV“ bestätigen
+# (docs/specs/fast/recherche-datev-funde-kasten.md, AC-1..AC-6) ====
+# Ein DATEV-Fund ist eine Zeile der Tabelle `recherche` mit `quelle = datev` und ohne `mail_id`; die Datei liegt im Ordner
+# `[erkennung] bestand` (`k.bestand`). Zuordnen legt nur eine Zeile in `datev_deckung` an (Regel `manuell`).
+
+@pytest.fixture
+def gmail_spion_198(monkeypatch):
+    """Zählt die Aufrufe von `gmail.hole` (ruft das Original weiter); ein DATEV-Fund darf nie dorthin führen."""
+    from belege.eingang import gmail
+
+    aufrufe, original = [], gmail.hole
+
+    def spion(*a, **kw):
+        aufrufe.append(a)
+        return original(*a, **kw)
+
+    monkeypatch.setattr(gmail, "hole", spion)
+    return aufrufe
+
+
+def _bestand_198(c, tmp_path):
+    from pathlib import Path
+
+    ordner = Path(tmp_path) / "datev-bestand-198"
+    ordner.mkdir(exist_ok=True)
+    c.m.konfig.bestand = ordner
+    return ordner
+
+
+def _datev_datei_198(ordner, name, text=None):
+    """Eine erfundene Datei im DATEV-Bestand. Gibt (Prüfsumme, Bytes)."""
+    import hashlib
+
+    from conftest import pdf
+
+    daten = pdf(text=text or "Erfundener DATEV-Beleg " + name)
+    (ordner / name).write_bytes(daten)
+    return hashlib.sha256(daten).hexdigest(), daten
+
+
+def _datev_fund_198(c, fid, sha, **felder):
+    _recherche_177(c.m, fid, quelle="datev", sha256=sha, mail_id=None, teil_id=None, **felder)
+
+
+def _deckung_198(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return db.execute("SELECT finom_id, sha256, betrag, regel FROM datev_deckung ORDER BY 1, 2").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+def _stand_198(c, ordner):
+    """Alles, was ein Ansehen oder Bestätigen nicht anfassen darf, außer `datev_deckung`: Archiv, Index, zuordnung,
+    ohne_beleg, Merkliste und der Bestandsordner."""
+    return _stand_167(c), {p.name: p.read_bytes() for p in sorted(ordner.iterdir())}
+
+
+async def test_198_ac1_sicherer_und_mittlerer_datev_fund_zeile_mit_quelle_datev_ohne_gmail(zahlungen_client, tmp_path,
+                                                                                            gmail_spion_198):
+    # GIVEN ein mittlerer Fund (neben einem Regel-Vorschlag) und ein sicherer Fund auf zwei offene Zahlungen
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x")],
+                               anhaenge=[_a167("nummer.pdf")])
+    _angaben_167(c, "nummer.pdf", 500, nummer="RE-2026-118")
+    c.m.konfig.recherche_aktiv = True
+    ordner = _bestand_198(c, tmp_path)
+    mittel, _ = _datev_datei_198(ordner, "mittel-198.pdf")
+    sicher, _ = _datev_datei_198(ordner, "sicher-198.pdf")
+    _datev_fund_198(c, "Z1", mittel, stufe="mittel", sicherheit=72)
+    _datev_fund_198(c, "Z2", sicher, stufe="sicher", sicherheit=92)
+    # WHEN /api/aufgaben
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    text = await antwort.text()
+    z = {x["finom_id"]: x for x in json.loads(text)["zahlungen"]}
+    # THEN je eine Zeile mit Quelle datev, Stufe, Sicherheit, Begründung; mittel nach dem Regel-Vorschlag
+    assert [v["sha256"] for v in z["Z1"]["vorschlaege"]] == [c.m.sha("nummer.pdf"), mittel]
+    assert [v["sha256"] for v in z["Z2"]["vorschlaege"]] == [sicher]
+    for fid, sha, stufe, n in (("Z1", mittel, "mittel", 72), ("Z2", sicher, "sicher", 92)):
+        zeile = next(v for v in z[fid]["vorschlaege"] if v["sha256"] == sha)
+        assert zeile["quelle"] == "datev"
+        assert {k: zeile["recherche"][k] for k in ("stufe", "sicherheit", "begruendung")} == \
+            {"stufe": stufe, "sicherheit": n, "begruendung": BEGRUENDUNG_177}
+    assert "datev" not in [v["quelle"] for v in z["Z1"]["vorschlaege"][:1]]
+    assert "mail_id" not in text and "datev-bestand-198" not in text  # kein Pfad, keine Mail-Kennung
+    # und es wird nie Gmail gefragt
+    assert c.m.verbindungen == 0 and gmail_spion_198 == []
+
+
+async def test_198_ac2_schwacher_datev_fund_nur_hinweis_veraltete_fehlen(zahlungen_client, tmp_path):
+    from belege import zuordnung
+
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x"),
+                                _z167("Z3", datum="2026-12-08", betrag=-3300, gegen="Muster Funk GmbH", zweck="y"),
+                                _z167("Z4", datum="2026-12-07", betrag=-4400, gegen="Muster Versand", zweck="z")],
+                               anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    ordner = _bestand_198(c, tmp_path)
+    schwach, _ = _datev_datei_198(ordner, "schwach-198.pdf")
+    gedeckt, _ = _datev_datei_198(ordner, "gedeckt-198.pdf")
+    zugeordnet, _ = _datev_datei_198(ordner, "zugeordnet-198.pdf", text="zugeordnet-198")
+    gueltig, _ = _datev_datei_198(ordner, "gueltig-198.pdf")
+    zuordnung.Speicher(c.m.bewegungen).decke([("Z-ALT", gedeckt, 500, "datev")], "2026-12-03T05:17:00+00:00")
+    _beleg_167(c, "zugeordnet-198", "zugeordnet-198.pdf", 3300, zugeordnet_an="Z-ALT-2")
+    begruendung = "Betrag passt, der Absender fehlt."
+    _datev_fund_198(c, "Z1", schwach, stufe="schwach", sicherheit=35, begruendung=begruendung,
+                    naechster_schritt="Beleg liegt bei DATEV")
+    _datev_fund_198(c, "Z2", gedeckt)
+    _datev_fund_198(c, "Z3", zugeordnet, stufe="sicher", sicherheit=92)
+    _datev_fund_198(c, "Z4", gueltig)
+    # WHEN /api/aufgaben
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    text = await antwort.text()
+    z = {x["finom_id"]: x for x in json.loads(text)["zahlungen"]}
+    # THEN der schwache Fund ist nur ein Hinweis, ohne Zeile und ohne Prüfsumme
+    assert z["Z1"]["vorschlaege"] == []
+    assert {k: z["Z1"]["hinweis"].get(k) for k in ("stufe", "sicherheit", "begruendung", "naechster_schritt")} == \
+        {"stufe": "schwach", "sicherheit": 35, "begruendung": begruendung, "naechster_schritt": "Beleg liegt bei DATEV"}
+    assert schwach not in text
+    # THEN fehlen die Funde auf Dateien in datev_deckung und zuordnung ganz; der gültige bleibt
+    for fid in ("Z2", "Z3"):
+        assert z[fid]["vorschlaege"] == [] and "hinweis" not in z[fid], fid
+    assert [v["sha256"] for v in z["Z4"]["vorschlaege"]] == [gueltig]
+
+
+async def test_198_ac3_datei_eines_datev_funds_unveraendert_sonst_404_oder_410(zahlungen_client, tmp_path, gmail_spion_198):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x"),
+                                _z167("Z3", datum="2026-12-08", betrag=-3300, gegen="Muster Funk GmbH", zweck="y"),
+                                _z167("Z4", datum="2026-12-07", betrag=-4400, gegen="Muster Versand", zweck="z")],
+                               anhaenge=[], zugeordnet=("Z4",))
+    c.m.konfig.recherche_aktiv = True
+    ordner = _bestand_198(c, tmp_path)
+    alt, _ = _datev_datei_198(ordner, "alt-198.pdf")
+    sha, original = _datev_datei_198(ordner, "fund-198.pdf")
+    fremd, _ = _datev_datei_198(ordner, "fremd-198.pdf")
+    schwach, _ = _datev_datei_198(ordner, "schwach-198.pdf")
+    nicht_offen, _ = _datev_datei_198(ordner, "zu-198.pdf")
+    weg, _ = _datev_datei_198(ordner, "weg-198.pdf")
+    _datev_fund_198(c, "Z1", alt, zeitpunkt="2026-12-19T05:17:00+00:00")
+    _datev_fund_198(c, "Z1", sha)
+    _datev_fund_198(c, "Z2", fremd)
+    _datev_fund_198(c, "Z3", schwach, stufe="schwach", sicherheit=30)
+    _datev_fund_198(c, "Z4", nicht_offen)
+    vorher = _stand_198(c, ordner)
+    # WHEN angesehen, THEN die Datei unverändert aus dem Bestand
+    antwort = await _fund_datei(c, "Z1", sha)
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.read() == original
+    # fremde Prüfsumme, Fund einer anderen Zahlung, älterer Fund, schwacher Fund, nicht offene Zahlung: 404
+    for fid, h in (("Z1", "0" * 64), ("Z1", fremd), ("Z1", alt), ("Z3", schwach), ("Z4", nicht_offen)):
+        assert (await _fund_datei(c, fid, h)).status == 404, (fid, h)
+    assert _stand_198(c, ordner) == vorher and _deckung_198(c) == []
+    # Datei nicht mehr im Bestand: 410 bestand
+    (ordner / "weg-198.pdf").unlink()
+    _recherche_177(c.m, "Z2", quelle="datev", sha256=weg, mail_id=None, teil_id=None)
+    antwort = await _fund_datei(c, "Z2", weg)
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "bestand"}
+    # Gmail wurde nie gefragt
+    assert c.m.verbindungen == 0 and gmail_spion_198 == []
+
+
+async def test_198_ac4_zuordnen_legt_genau_eine_deckung_manuell_an_sonst_nichts(zahlungen_client, tmp_path, gmail_spion_198):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x")],
+                               anhaenge=[_a167("anderer.pdf")])
+    c.m.konfig.recherche_aktiv = True
+    ordner = _bestand_198(c, tmp_path)
+    sha, _ = _datev_datei_198(ordner, "fund-198.pdf")
+    _datev_fund_198(c, "Z1", sha)
+    vorher = _stand_198(c, ordner)
+    # WHEN bestätigt
+    antwort = await _zuordnen(c, "Z1", sha)
+    # THEN genau eine neue Zeile in datev_deckung (Regel manuell, Betrag der Zahlung), Antwort mit datev: true
+    assert antwort.status == 200, await antwort.text()
+    koerper = await antwort.json()
+    assert koerper["ok"] is True and koerper["sha256"] == sha and koerper["datev"] is True
+    assert _deckung_198(c) == [("Z1", sha, 11900, "manuell")]
+    # zuordnung, Archiv, Index, Merkliste, ohne_beleg und Bestandsordner bleiben unverändert
+    assert _stand_198(c, ordner) == vorher
+    # die Zahlung ist nicht mehr offen
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+    assert c.m.verbindungen == 0 and gmail_spion_198 == []
+
+
+async def test_198_ac5_zuordnen_fremd_schwach_vergeben_oder_nicht_im_bestand_nichts_geaendert(zahlungen_client, tmp_path,
+                                                                                               monkeypatch, gmail_spion_198):
+    from belege import zuordnung
+
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x"),
+                                _z167("Z3", datum="2026-12-08", betrag=-3300, gegen="Muster Funk GmbH", zweck="y"),
+                                _z167("Z4", datum="2026-12-07", betrag=-4400, gegen="Muster Versand", zweck="z")],
+                               anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    ordner = _bestand_198(c, tmp_path)
+    fremd, _ = _datev_datei_198(ordner, "fremd-198.pdf")
+    schwach, _ = _datev_datei_198(ordner, "schwach-198.pdf")
+    weg, _ = _datev_datei_198(ordner, "weg-198.pdf")
+    rennen, _ = _datev_datei_198(ordner, "rennen-198.pdf")
+    _datev_fund_198(c, "Z1", weg)
+    _datev_fund_198(c, "Z2", fremd)
+    _datev_fund_198(c, "Z3", schwach, stufe="schwach", sicherheit=30)
+    _datev_fund_198(c, "Z4", rennen)
+    (ordner / "weg-198.pdf").unlink()  # die Datei liegt nicht mehr im Bestand
+    vorher = _stand_198(c, ordner)
+    # fremde Prüfsumme (die eines Funds einer anderen Zahlung), schwacher Fund: 404
+    assert (await _zuordnen(c, "Z1", fremd)).status == 404
+    assert (await _zuordnen(c, "Z3", schwach)).status == 404
+    # Datei nicht mehr im Bestand: 410 bestand
+    antwort = await _zuordnen(c, "Z1", weg)
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "bestand"}
+    assert _stand_198(c, ordner) == vorher and _deckung_198(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1", "Z2", "Z3", "Z4"]
+    # die Datei wird zwischen Prüfung und Schreiben einer anderen Zahlung zugeteilt: 409 vergeben, nichts Eigenes geschrieben
+    original = zuordnung.Speicher.decke_einzeln
+
+    def mit_rennen(self, *a, **kw):
+        self.decke([("Z-ANDERE", rennen, 100, "datev")], "2026-12-20T10:00:00+00:00")
+        return original(self, *a, **kw)
+
+    monkeypatch.setattr(zuordnung.Speicher, "decke_einzeln", mit_rennen)
+    antwort = await _zuordnen(c, "Z4", rennen)
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "vergeben"}
+    assert _deckung_198(c) == [("Z-ANDERE", rennen, 100, "datev")]
+    assert gmail_spion_198 == []
+
+
+async def test_198_ac6_postfach_fund_ohne_mail_id_404_und_gmail_nie_gefragt(zahlungen_client, gmail_spion_198):
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)  # die Mail gibt es, die Zeile kennt sie aber nicht
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id=None, stufe="sicher", sicherheit=92)
+    vorher = _stand_167(c)
+    # WHEN Ansehen oder Zuordnen, THEN 404, und `gmail.hole` wird nicht aufgerufen
+    assert (await _fund_datei(c, "Z1", sha)).status == 404
+    assert (await _zuordnen(c, "Z1", sha)).status == 404
+    assert gmail_spion_198 == []
+    assert _stand_167(c) == vorher and _deckung_198(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
