@@ -1814,3 +1814,37 @@ def test_246_monatsabo_bei_datev_neuer_aussteller_limited_deckt_die_zahlung():
     zahlungen = [zahlung("Z10", "10-11"), zahlung("Z11", "11-11"), zahlung("Z12", "12-11")]  # D8, D9: Zahlung vor dem Start
     assert zuordnung.ordne_datev_zu(zahlungen, [], [*alt, ("D12", neu)], {"Z10", "D10", "Z11", "D11"}) == \
         [("Z12", "D12", 1000, "name")]
+
+
+def _serie_246(nummer, datum, aussteller, brutto="19.00", waehrung="USD"):
+    return Angaben(art="rechnung", rechnungsnummer=nummer, datum=datum, aussteller=aussteller, empfaenger="Muster",
+                   brutto=Decimal(brutto), waehrung=waehrung)
+
+
+def _zahlung_246(fid, tag, betrag=-1826, gegenpartei="SKYLARK AI"):
+    return {"finom_id": fid, "datum": f"2026-{tag}T13:00:00Z", "betrag": betrag, "waehrung": "EUR", "status": "Completed",
+            "gegenpartei": gegenpartei, "zweck": ""}
+
+
+def test_246_neuer_rechtstraeger_in_derselben_rechnungsserie_deckt_die_fremdwaehrungszahlung():
+    """Die Bank nennt die Marke, die Rechnungen seit einem Monat einen anderen Rechtsträger; die älteren Rechnungen derselben
+    Nummernserie tragen noch den Markennamen. In USD greift ohne Namen keine Regel (#137)."""
+    alt = [(f"D{m}", _serie_246(f"QWERTZUI-000{m - 5}", f"2026-{m:02d}-03", "SKYLARK AI PTE. LTD.")) for m in (7, 8)]
+    neu = [(f"D{m}", _serie_246(f"QWERTZUI-000{m - 5}", f"2026-{m:02d}-03", "BRIGHTFIELD PRIVATE LIMITED")) for m in (10, 11, 12)]
+    zahlungen = [_zahlung_246("Z10", "10-03", -1756), _zahlung_246("Z11", "11-03", -1764), _zahlung_246("Z12", "12-03")]
+    assert zuordnung.ordne_datev_zu(zahlungen, [], [*alt, *neu], set()) == \
+        [("Z10", "D10", 1756, "name"), ("Z11", "D11", 1764, "name"), ("Z12", "D12", 1826, "name")]
+
+
+def test_246_kurze_gemeinsame_vorsilbe_verbindet_keine_fremden_aussteller():
+    """„INV-…“ nutzen viele Lieferanten: nur eine lange Buchstaben-Vorsilbe (Serie eines Kontos) verbindet Aussteller."""
+    belege = [("D1", _serie_246("INV-0001", "2026-11-01", "SKYLARK AI PTE. LTD.")),
+              ("D2", _serie_246("INV-0002", "2026-12-01", "BRIGHTFIELD PRIVATE LIMITED"))]
+    assert zuordnung.ordne_datev_zu([_zahlung_246("Z12", "12-03")], [], belege, set()) == []
+
+
+def test_246_serie_ohne_namenstreffer_bleibt_offen():
+    """Verbindet die Serie nur Aussteller, deren keiner den Banknamen trägt, entsteht kein Paar."""
+    belege = [("D1", _serie_246("QWERTZUI-0001", "2026-11-03", "NORDWIND LTD.")),
+              ("D2", _serie_246("QWERTZUI-0002", "2026-12-03", "BRIGHTFIELD PRIVATE LIMITED"))]
+    assert zuordnung.ordne_datev_zu([_zahlung_246("Z12", "12-03")], [], belege, set()) == []
