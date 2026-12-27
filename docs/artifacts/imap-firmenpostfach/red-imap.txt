@@ -1,0 +1,1352 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                                       [100%]
+=================================== FAILURES ===================================
+______ test_ac1_pdf_rechnung_kommt_mit_quelle_imap_und_kennung_ins_archiv ______
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:397: in test_ac1_pdf_rechnung_kommt_mit_quelle_imap_und_kennung_ins_archiv
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+__ test_ac1_verbindung_tls_mit_zertifikatspruefung_an_host_port_und_benutzer ___
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:410: in test_ac1_verbindung_tls_mit_zertifikatspruefung_an_host_port_und_benutzer
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_______________ test_ac1_nimm_fund_schreibt_die_quelle_des_funds _______________
+tests/test_imap.py:421: in test_ac1_nimm_fund_schreibt_die_quelle_des_funds
+    fund = gmail.Fund(mail_id=f"imap:INBOX:{UV}:7", teil_id="2", dateiname="ERF-255.pdf", daten=RECHNUNG_PDF,
+E   TypeError: Fund.__init__() got an unexpected keyword argument 'quelle'
+_______________ test_ac2_zweiter_lauf_archiviert_nichts_doppelt ________________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:438: in test_ac2_zweiter_lauf_archiviert_nichts_doppelt
+    assert firma.belege("imap")[0] == 0
+           ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+___________________ test_ac2_datev_bestand_wird_ausgelassen ____________________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:451: in test_ac2_datev_bestand_wird_ausgelassen
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+______________________ test_ac2_weggelassenes_bleibt_weg _______________________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:465: in test_ac2_weggelassenes_bleibt_weg
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+___ test_ac3_unklarer_anhang_steht_offen_in_der_merkliste_mit_relevanzurteil ___
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:475: in test_ac3_unklarer_anhang_steht_offen_in_der_merkliste_mit_relevanzurteil
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_________________ test_ac3_ohne_relevanzstufe_offen_ohne_marke _________________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:490: in test_ac3_ohne_relevanzstufe_offen_ohne_marke
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_______ test_ac4_nur_mails_mit_stichwort_werden_als_ganze_mail_beurteilt _______
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:516: in test_ac4_nur_mails_mit_stichwort_werden_als_ganze_mail_beurteilt
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+______________ test_ac4_eigene_stichwoerter_aus_der_konfiguration ______________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:536: in test_ac4_eigene_stichwoerter_aus_der_konfiguration
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+__________ test_ac5_nur_examine_und_body_peek_nur_eingestellte_ordner __________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:550: in test_ac5_nur_examine_und_body_peek_nur_eingestellte_ordner
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_______________________ test_ac5_vorgabe_liest_nur_inbox _______________________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:562: in test_ac5_vorgabe_liest_nur_inbox
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_____ test_ac6_erster_lauf_alles_naechster_ab_letztem_lauf_minus_drei_tage _____
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:574: in test_ac6_erster_lauf_alles_naechster_ab_letztem_lauf_minus_drei_tage
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_______________________ test_ac6_stempel_bestimmt_since ________________________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:587: in test_ac6_stempel_bestimmt_since
+    rc, _, err = firma.belege("imap")
+                 ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_________________________ test_ac6_seit_bestimmt_since _________________________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2420: in _parse_known_args
+    positionals_end_index = consume_positionals(start_index)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:594: in test_ac6_seit_bestimmt_since
+    rc, _, err = firma.belege("imap", "--seit", "2026-12-01")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_____________ test_ac6_seit_mit_luecke_setzt_keinen_neuen_stempel ______________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2420: in _parse_known_args
+    positionals_end_index = consume_positionals(start_index)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:602: in test_ac6_seit_mit_luecke_setzt_keinen_neuen_stempel
+    rc, _, err = firma.belege("imap", "--seit", "2027-01-09")  # später als 7.1.: Lücke zum letzten Lauf
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+______ test_ac6_trocken_aendert_weder_archiv_noch_merkliste_noch_zustand _______
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2420: in _parse_known_args
+    positionals_end_index = consume_positionals(start_index)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:613: in test_ac6_trocken_aendert_weder_archiv_noch_merkliste_noch_zustand
+    rc, _, err = firma.belege("imap", "--trocken")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+___ test_ac7_ohne_abschnitt_meldet_nicht_eingerichtet_verbindet_nicht_exit_0 ___
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:627: in test_ac7_ohne_abschnitt_meldet_nicht_eingerichtet_verbindet_nicht_exit_0
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+______________ test_ac7_konfiguration_imap_abschnitt_mit_vorgaben ______________
+tests/test_imap.py:636: in test_ac7_konfiguration_imap_abschnitt_mit_vorgaben
+    assert firma.k.imap is None
+           ^^^^^^^^^^^^
+E   AttributeError: 'Konfiguration' object has no attribute 'imap'
+_ test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel[verweigert] __
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:669: in test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel
+    rc, ausgabe = _fehlerlauf(firma)
+                  ^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:662: in _fehlerlauf
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_ test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel[name-unbekannt] _
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:669: in test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel
+    rc, ausgabe = _fehlerlauf(firma)
+                  ^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:662: in _fehlerlauf
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_ test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel[zeitgrenze] __
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:669: in test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel
+    rc, ausgabe = _fehlerlauf(firma)
+                  ^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:662: in _fehlerlauf
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_ test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel[zertifikat] __
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:669: in test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel
+    rc, ausgabe = _fehlerlauf(firma)
+                  ^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:662: in _fehlerlauf
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+___ test_ac8_anmeldung_scheitert_exit_ungleich_0_ohne_passwort_ohne_stempel ____
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:679: in test_ac8_anmeldung_scheitert_exit_ungleich_0_ohne_passwort_ohne_stempel
+    rc, ausgabe = _fehlerlauf(firma)
+                  ^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:662: in _fehlerlauf
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+__________ test_ac8_abbruch_waehrend_des_abrufs_setzt_keinen_stempel ___________
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:689: in test_ac8_abbruch_waehrend_des_abrufs_setzt_keinen_stempel
+    rc, ausgabe = _fehlerlauf(firma)
+                  ^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:662: in _fehlerlauf
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+_____________ test_ac8_taeglicher_lauf_ruft_imap_direkt_nach_gmail _____________
+tests/test_imap.py:700: in test_ac8_taeglicher_lauf_ruft_imap_direkt_nach_gmail
+    assert aufrufe[:2] == ["belege gmail", "belege imap"]
+E   AssertionError: assert ['belege gmai...belege finom'] == ['belege gmai...'belege imap']
+E     
+E     At index 1 diff: 'belege finom' != 'belege imap'
+E     Use -v to get more diff
+_______ test_ac8_taeglicher_lauf_imap_fehler_setzt_keinen_erfolgsstempel _______
+tests/test_imap.py:706: in test_ac8_taeglicher_lauf_imap_fehler_setzt_keinen_erfolgsstempel
+    assert "belege imap" in log
+E   AssertionError: assert 'belege imap' in 'timeout 45m belege gmail\nbelege gmail\ntimeout 10m belege finom\nbelege finom\ntimeout 30m belege nachsuchen\nbelege...rdnen\nbelege zuordnen\ntimeout 15m belege kontieren\nbelege kontieren\ntimeout 90m belege relevanz\nbelege relevanz\n'
+___ test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[644] ___
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:721: in test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+___ test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[640] ___
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:721: in test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+___ test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[604] ___
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:721: in test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+___ test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[660] ___
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:721: in test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+__ test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[fehlt] __
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2188: in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2443: in _parse_known_args
+    stop_index = consume_positionals(start_index)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2395: in consume_positionals
+    take_action(action, args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2249: in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2775: in _get_values
+    self._check_value(action, value[0])
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2837: in _check_value
+    raise ArgumentError(action, msg % args)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+tests/test_imap.py:721: in test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab
+    rc, out, err = firma.belege("imap")
+                   ^^^^^^^^^^^^^^^^^^^^
+tests/test_imap.py:353: in belege
+    rc = cli.main(["--config", str(self.config_pfad), *argumente])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/belege/cli.py:724: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2149: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2159: in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2190: in _parse_known_args2
+    self.error(str(err))
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2958: in error
+    self.exit(2, fmt % args)
+/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py:2940: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'imap' (choose from 'gmail', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+___________ test_ac10_relevanz_holt_firmenpostfach_ueber_die_weiche ____________
+tests/test_imap.py:736: in test_ac10_relevanz_holt_firmenpostfach_ueber_die_weiche
+    imap = _imap()
+           ^^^^^^^
+tests/test_imap.py:388: in _imap
+    from belege.eingang import imap  # im Test, damit ein fehlendes Modul den Test rot macht, nicht die Sammlung
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ImportError: cannot import name 'imap' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/issue-255-imap-firmenpostfach/src/belege/eingang/__init__.py)
+_______ test_ac10_nur_gmail_eintraege_verbinden_das_firmenpostfach_nicht _______
+tests/test_imap.py:789: in test_ac10_nur_gmail_eintraege_verbinden_das_firmenpostfach_nicht
+    _imap()  # die Weiche gibt es
+    ^^^^^^^
+tests/test_imap.py:388: in _imap
+    from belege.eingang import imap  # im Test, damit ein fehlendes Modul den Test rot macht, nicht die Sammlung
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ImportError: cannot import name 'imap' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/issue-255-imap-firmenpostfach/src/belege/eingang/__init__.py)
+=========================== short test summary info ============================
+FAILED tests/test_imap.py::test_ac1_pdf_rechnung_kommt_mit_quelle_imap_und_kennung_ins_archiv
+FAILED tests/test_imap.py::test_ac1_verbindung_tls_mit_zertifikatspruefung_an_host_port_und_benutzer
+FAILED tests/test_imap.py::test_ac1_nimm_fund_schreibt_die_quelle_des_funds
+FAILED tests/test_imap.py::test_ac2_zweiter_lauf_archiviert_nichts_doppelt - ...
+FAILED tests/test_imap.py::test_ac2_datev_bestand_wird_ausgelassen - SystemEx...
+FAILED tests/test_imap.py::test_ac2_weggelassenes_bleibt_weg - SystemExit: 2
+FAILED tests/test_imap.py::test_ac3_unklarer_anhang_steht_offen_in_der_merkliste_mit_relevanzurteil
+FAILED tests/test_imap.py::test_ac3_ohne_relevanzstufe_offen_ohne_marke - Sys...
+FAILED tests/test_imap.py::test_ac4_nur_mails_mit_stichwort_werden_als_ganze_mail_beurteilt
+FAILED tests/test_imap.py::test_ac4_eigene_stichwoerter_aus_der_konfiguration
+FAILED tests/test_imap.py::test_ac5_nur_examine_und_body_peek_nur_eingestellte_ordner
+FAILED tests/test_imap.py::test_ac5_vorgabe_liest_nur_inbox - SystemExit: 2
+FAILED tests/test_imap.py::test_ac6_erster_lauf_alles_naechster_ab_letztem_lauf_minus_drei_tage
+FAILED tests/test_imap.py::test_ac6_stempel_bestimmt_since - SystemExit: 2
+FAILED tests/test_imap.py::test_ac6_seit_bestimmt_since - SystemExit: 2
+FAILED tests/test_imap.py::test_ac6_seit_mit_luecke_setzt_keinen_neuen_stempel
+FAILED tests/test_imap.py::test_ac6_trocken_aendert_weder_archiv_noch_merkliste_noch_zustand
+FAILED tests/test_imap.py::test_ac7_ohne_abschnitt_meldet_nicht_eingerichtet_verbindet_nicht_exit_0
+FAILED tests/test_imap.py::test_ac7_konfiguration_imap_abschnitt_mit_vorgaben
+FAILED tests/test_imap.py::test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel[verweigert]
+FAILED tests/test_imap.py::test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel[name-unbekannt]
+FAILED tests/test_imap.py::test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel[zeitgrenze]
+FAILED tests/test_imap.py::test_ac8_postfach_nicht_erreichbar_exit_ungleich_0_ohne_stempel[zertifikat]
+FAILED tests/test_imap.py::test_ac8_anmeldung_scheitert_exit_ungleich_0_ohne_passwort_ohne_stempel
+FAILED tests/test_imap.py::test_ac8_abbruch_waehrend_des_abrufs_setzt_keinen_stempel
+FAILED tests/test_imap.py::test_ac8_taeglicher_lauf_ruft_imap_direkt_nach_gmail
+FAILED tests/test_imap.py::test_ac8_taeglicher_lauf_imap_fehler_setzt_keinen_erfolgsstempel
+FAILED tests/test_imap.py::test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[644]
+FAILED tests/test_imap.py::test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[640]
+FAILED tests/test_imap.py::test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[604]
+FAILED tests/test_imap.py::test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[660]
+FAILED tests/test_imap.py::test_ac9_passwortdatei_offen_oder_fehlt_bricht_vor_der_anmeldung_ab[fehlt]
+FAILED tests/test_imap.py::test_ac10_relevanz_holt_firmenpostfach_ueber_die_weiche
+FAILED tests/test_imap.py::test_ac10_nur_gmail_eintraege_verbinden_das_firmenpostfach_nicht
+34 failed in 3.53s

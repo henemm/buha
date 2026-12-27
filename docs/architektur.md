@@ -119,7 +119,7 @@ Zeile erreichbar ist (#202; nur Oberfläche in `src/belege/web/`, keine Änderun
 - Jede Änderung läuft in der Sperre `daten/lauf.lock` (`flock`, dieselbe Datei wie `scripts/taeglicher-lauf.sh`);
   `zustand.json` wird darin frisch gelesen, geprüft und gespeichert. Läuft der tägliche Lauf, antwortet der Dienst mit
   409 `{"fehler": "lauf"}` und ändert nichts; die App meldet das und lässt die Ansicht stehen. Archiv-Fehler: 503 `archiv`.
-  Dieselbe Sperre nehmen die schreibenden Befehle `gmail`, `entscheiden`, `ordner`, `datei`, `index` (Abbruch mit Rückgabewert 3, nichts geändert);
+  Dieselbe Sperre nehmen die schreibenden Befehle `gmail`, `imap`, `entscheiden`, `ordner`, `datei`, `index` (Abbruch mit Rückgabewert 3, nichts geändert);
   das Skript des täglichen Laufs hält sie selbst und gibt das mit `BELEGE_SPERRE_GEHALTEN=1` an `belege` weiter (#52).
 - Mit `BUHA_NUR_LESEN=1` (Abnahme-Instanz, #62) antworten diese drei POSTs sofort mit 403 `{"fehler": "nur-lesen"}`, noch
   vor Sperre, Postfach und Archiv; alles Lesende bleibt. Siehe [betrieb.md](betrieb.md#abnahme-instanz).
@@ -605,6 +605,9 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   das Repository. `daten/manifest.jsonl` ist nur ein lokaler, neu aufbaubarer Index.
 - **Nur lesender Gmail-Zugriff.** Kein Labeln, kein Verschieben; doppelte Läufe sind wegen der
   Hash-Prüfung unschädlich. Jeder Lauf sucht ab dem letzten Lauf minus drei Tage.
+  Dasselbe gilt für das Firmenpostfach (`belege imap`, `src/belege/eingang/imap.py`, ADR-0035, #255): IMAP über TLS,
+  nur EXAMINE und BODY.PEEK[], nichts wird markiert, verschoben oder gelöscht; je Mail dieselben Regeln wie bei Gmail,
+  Belege tragen `quelle = "imap"`. Ohne Abschnitt `[imap]` ist der Schritt aus.
 - **Format wird bei der Aufnahme erkannt** (ZUGFeRD/Factur-X, XRechnung CII/UBL, Profil). Die
   Kopfdaten der Rechnung werden erst in Phase 2 ausgelesen und *nicht* in die unveränderbaren
   Metadaten geschrieben, damit ein späterer Fehler im Auslesen nicht festgeschrieben ist.
