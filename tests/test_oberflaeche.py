@@ -6053,3 +6053,432 @@ async def test_202_ac10_ohne_offene_anhaenge_ist_zahlungen_gewaehlt(anhaenge_sei
     await expect(aufgaben_reiter(seite, "Anhänge")).to_have_attribute("aria-selected", "false")
     await expect(zahlung_zeilen(seite).first).to_be_visible()
     await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+
+
+# ==== #208 Hinweis an Claude in der Aufgabenseite (docs/specs/fast/hinweis-zahlung-oberflaeche.md, Entwurf A) ========
+# Annahme der Markup-Kennungen: Kasten `#hinweisKasten` (statisch direkt nach `#zahlungAngaben`), Kopf `h3` mit Marke
+# `.hinweis-marke` (Klasse je Stand), Verlauf `ol.hinweis-verlauf` mit `li` je Eintrag (`.claude`, `.rueckfrage`,
+# `.karte`, `.leise`, Schlusszeile `.wartet`/`.ungedeutet`), Feld `#zhinweisText` (textarea), Knopf `#zhinweisSenden`, Satz
+# `.hinweis-erklaerung`, Meldung `#zhinweisMeldung`; Marke der Listenzeile `.hinweis-marke` in der Zahlungszeile.
+# `#hinweisText` ist schon das Feld der Prüfansicht (#15), darum das Präfix `zhinweis` wie bei den Texten.
+# Einträge in `zahlung_hinweis` legt der Test direkt an (Claude läuft nie: ohne `[hinweis] claude`).
+
+ZEIT_208 = "2026-12-20T08:00:00+00:00"  # deutsche Ortszeit 20.12. 09:00 (der Browser läuft in UTC)
+UHR_208 = r"\d\d\.\d\d\. \d\d:\d\d"
+ERKLAERUNG_208 = "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst."
+REGEL_208 = "Steuervorauszahlung, braucht keinen Beleg"
+REGEL_BEGR_208 = "Im Hinweis steht „Steuervorauszahlung“. Vorschlag: Kein Beleg nötig – Zahlung ans Finanzamt."
+OFFEN_208 = "Gehört zur Rechnung vom 3.12. im Postfach"
+WARTET_208 = "Claude liest den Hinweis. Du kannst weiterarbeiten, der Vorschlag erscheint hier."
+UNGEDEUTET_208 = "Claude konnte den Hinweis nicht deuten. Schreib ihn anders oder entscheide unten selbst."
+FRAGE_208 = "Welche Rechnung meinst du, die vom 3.12. oder die vom 5.12.?"
+CLAUDE_BEGR_208 = "Betrag und Datum passen zum offenen Anhang vom Vortag."
+
+
+def hinweis_kasten(seite):
+    return seite.locator("#hinweisKasten")
+
+
+def hinweis_verlauf(seite):
+    return hinweis_kasten(seite).locator("ol.hinweis-verlauf > li")
+
+
+def hinweis_feld(seite):
+    return seite.locator("#hinweisKasten #zhinweisText")
+
+
+def hinweis_knopf(seite):
+    return seite.locator("#hinweisKasten #zhinweisSenden")
+
+
+async def feld_fuellen_208(seite, text):
+    await expect(hinweis_feld(seite)).to_be_visible()
+    await hinweis_feld(seite).fill(text)
+
+
+def kasten_knopf_208(seite, name):
+    return hinweis_kasten(seite).get_by_role("button", name=name, exact=True)
+
+
+def hinweis_ablegen_208(pfad, fid, text, zeit=ZEIT_208, regel=True):
+    """Ein Hinweis wie über den Dienst (mit dem Vorschlag der Regel, falls sie trifft); gibt seine Nummer zurück."""
+    from belege import zahlungshinweis
+
+    zahlungshinweis.speichere(pfad, fid, text, zahlungshinweis.deute(text, None) if regel else None, zeit)
+    return next(e["nr"] for e in reversed(zahlungshinweis.lies(pfad)[fid]) if e["art"] in ("hinweis", "antwort"))
+
+
+def ergebnis_ablegen_208(pfad, fid, art, text, aktion=None, zeit=ZEIT_208):
+    """Ein Ergebnis von Claude (`vorschlag`, `rueckfrage`, `fehler`) zum jüngsten Eintrag ohne Fehler."""
+    from belege import zahlungshinweis
+
+    nr = next(e["nr"] for e in reversed(zahlungshinweis.lies(pfad)[fid]) if e["art"] != "fehler")
+    assert zahlungshinweis.speichere_ergebnis(pfad, fid, nr, {"art": art, "text": text, "aktion": aktion}, zeit)
+
+
+def zuordnen_aktion_208(seite, name="scan-auftrag-118.pdf"):
+    return {"aktion": "zuordnen", "sha256": seite.m.sha(name), "quelle": "anhang", "dateiname": name, "von": "claude",
+            "modell": "sonnet"}
+
+
+def hinweise_db_208(seite, fid="Z-AUS"):
+    from belege import zahlungshinweis
+
+    return zahlungshinweis.lies(seite.m.bewegungen).get(fid, [])
+
+
+async def test_208_ac1_kasten_unter_den_angaben_ohne_marke_mit_feld_und_gesperrtem_knopf(anhaenge_seite):
+    # GIVEN eine offene Zahlung ohne Hinweis, Schreibrecht
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    kasten = hinweis_kasten(seite)
+    # THEN steht der Kasten direkt nach den Angaben, vor den übrigen Kästen
+    await expect(kasten).to_be_visible()
+    await expect(seite.locator("#zahlungAngaben + #hinweisKasten")).to_have_count(1)
+    await expect(kasten.locator("h3")).to_have_text("Hinweis an Claude")
+    await expect(kasten.locator(".hinweis-marke")).to_be_hidden()
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+    await expect(zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")).to_have_count(0)
+    oben, unten = await kasten.bounding_box(), await nachreichen_kasten(seite).bounding_box()
+    assert oben["y"] + oben["height"] <= unten["y"]
+    # Feld „Hinweis an Claude …“, höchstens 500 Zeichen; Knopf „Senden“ gesperrt, solange es leer ist
+    feld, knopf_ = hinweis_feld(seite), hinweis_knopf(seite)
+    await expect(feld).to_have_js_property("tagName", "TEXTAREA")
+    await expect(feld).to_have_attribute("placeholder", "Hinweis an Claude …")
+    await expect(knopf_).to_have_text("Senden")
+    await expect(knopf_).to_be_disabled()
+    await expect(kasten.locator(".hinweis-erklaerung")).to_have_text(ERKLAERUNG_208)
+    await feld.fill("x" * 600)
+    assert len(await feld.input_value()) == 500
+    await expect(knopf_).to_be_enabled()
+    await feld.fill("")
+    await expect(knopf_).to_be_disabled()
+    # die andere Zahlung zeigt denselben leeren Kasten
+    await zahlung_zeilen(seite).nth(1).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(kasten.locator("h3")).to_have_text("Hinweis an Claude")
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+
+
+async def test_208_ac2_senden_zeigt_hinweis_und_vorschlagskarte_marke_und_leeres_feld(anhaenge_seite):
+    # GIVEN eine offene Zahlung ohne Hinweis
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await feld_fuellen_208(seite, REGEL_208)
+    abrufe = aufgaben_abrufe(seite)
+    # WHEN „Senden“
+    async with seite.expect_response("**/api/zahlungen/Z-AUS/hinweis"):
+        await hinweis_knopf(seite).click()
+    # THEN „Du · {zeit}“ mit dem Text, darunter die Karte „Vorschlag · {zeit}“ mit Begründung und Knöpfen
+    verlauf = hinweis_verlauf(seite)
+    await expect(verlauf).to_have_count(2)
+    du, karte = verlauf.nth(0), verlauf.nth(1)
+    await expect(du.get_by_text(re.compile(rf"^Du · {UHR_208}$"))).to_have_count(1)
+    await expect(du.get_by_text(REGEL_208, exact=True)).to_be_visible()
+    await expect(karte).to_have_class(re.compile(r"\bkarte\b"))
+    await expect(karte.get_by_text(re.compile(rf"^Vorschlag · {UHR_208}$"))).to_have_count(1)
+    await expect(karte.get_by_text(REGEL_BEGR_208, exact=True)).to_be_visible()
+    await expect(karte.get_by_role("button", name="Übernehmen", exact=True)).to_be_visible()
+    await expect(karte.get_by_role("button", name="Verwerfen", exact=True)).to_be_visible()
+    # Kopf und Listenzeile tragen die Marke „Vorschlag“; das Feld ist leer mit „Anderer Hinweis …“
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Vorschlag")
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_class(re.compile(r"\bvorschlag\b"))
+    marke = zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")
+    await expect(marke).to_have_text("Vorschlag")
+    await expect(marke).to_have_class(re.compile(r"\bvorschlag\b"))
+    await expect(zahlung_zeilen(seite).nth(1).locator(".hinweis-marke")).to_have_count(0)
+    await expect(hinweis_feld(seite)).to_have_value("")
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Anderer Hinweis …")
+    await expect(hinweis_knopf(seite)).to_have_text("Senden")
+    await expect(hinweis_knopf(seite)).to_be_disabled()
+    # nichts ausgeführt, die Seite ist nicht neu geladen
+    assert ohne_beleg_zeilen(seite) == []
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    assert aufgaben_abrufe(seite) == abrufe
+    assert [e["art"] for e in hinweise_db_208(seite)] == ["hinweis", "vorschlag"]
+
+
+def vorschlag_kein_beleg_208():
+    async def vorher(seite):
+        hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", REGEL_208)
+    return vorher
+
+
+async def test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf(anhaenge_seite):
+    # GIVEN ein offener Vorschlag „kein-beleg“ (aus der Aufgabenliste, mit Ortszeit)
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=vorschlag_kein_beleg_208())
+    karte = hinweis_verlauf(seite).nth(1)
+    await expect(hinweis_verlauf(seite).nth(0).get_by_text("Du · 20.12. 09:00", exact=True)).to_be_visible()
+    await expect(karte.get_by_text("Vorschlag · 20.12. 09:00", exact=True)).to_be_visible()
+    await expect(zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")).to_have_text("Vorschlag")
+    # WHEN „Übernehmen“
+    await kasten_knopf_208(seite, "Übernehmen").click()
+    # THEN wie nach „Kein Beleg nötig“: die Zeile fällt weg, die nächste ist gewählt, die Leiste meldet es
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(seite.get_by_text("Kein Beleg nötig: Beispielbank AG", exact=True)).to_be_visible()
+    assert ohne_beleg_zeilen(seite) == [("Z-AUS", "Zahlung ans Finanzamt")]
+    await expect(hinweis_verlauf(seite)).to_have_count(0)  # die nächste Zahlung hat keinen Hinweis
+
+
+async def test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=vorschlag_kein_beleg_208())
+    await expect(kasten_knopf_208(seite, "Verwerfen")).to_be_visible()
+    # WHEN „Verwerfen“
+    await kasten_knopf_208(seite, "Verwerfen").click()
+    # THEN bleibt die Zahlung; der Verlauf endet leise mit „Verworfen · {zeit}“, keine Marke, keine Knöpfe
+    verlauf = hinweis_verlauf(seite)
+    await expect(verlauf).to_have_count(3)
+    await expect(verlauf.nth(2)).to_have_class(re.compile(r"\bleise\b"))
+    await expect(verlauf.nth(2)).to_have_text(re.compile(rf"^\s*Verworfen · {UHR_208}\s*$"))
+    await expect(verlauf.nth(1)).not_to_have_class(re.compile(r"\bkarte\b"))  # der Vorschlag ist nicht mehr offen
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_have_count(0)
+    await expect(kasten_knopf_208(seite, "Verwerfen")).to_have_count(0)
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_be_hidden()
+    await expect(zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")).to_have_count(0)
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Hinweis an Claude …")
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    assert ohne_beleg_zeilen(seite) == []
+    assert hinweise_db_208(seite)[-1]["text"] == "verworfen"
+
+
+async def test_208_ac4_wartet_und_der_vorschlag_von_claude_erscheint_beim_naechsten_nachsehen(anhaenge_seite):
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        await seite.clock.install()  # die Zeit läuft weiter, das Nachsehen lässt sich vorstellen
+
+    # GIVEN eine offene Zahlung mit einem passenden offenen Anhang
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
+    await zahlung_waehlen(seite, 0)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    # WHEN ein Hinweis ohne Regeltreffer gesendet wird
+    await feld_fuellen_208(seite, OFFEN_208)
+    await hinweis_knopf(seite).click()
+    # THEN die gestrichelte Zeile, Marke „Claude liest …“ in Kopf und Liste, Feld „Weiterer Hinweis …“
+    schluss = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.wartet")
+    await expect(schluss).to_have_text(WARTET_208)
+    assert "dashed" in await schluss.evaluate("e => { const s = getComputedStyle(e); return [s.borderTopStyle, "
+                                              "s.borderRightStyle, s.borderBottomStyle, s.borderLeftStyle].join(' '); }")
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Claude liest …")
+    marke = zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")
+    await expect(marke).to_have_text("Claude liest …")
+    await expect(marke).to_have_class(re.compile(r"\bwartet\b"))
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Weiterer Hinweis …")
+    await expect(hinweis_knopf(seite)).to_have_text("Senden")
+    # WHEN der Dienst inzwischen einen Vorschlag von Claude „zuordnen“ gespeichert hat und ein Text halb geschrieben ist
+    await seite.evaluate("window.nichtNeuGeladen208 = true")
+    await feld_fuellen_208(seite, "Und außerdem")
+    ergebnis_ablegen_208(seite.m.bewegungen, "Z-AUS", "vorschlag", CLAUDE_BEGR_208, zuordnen_aktion_208(seite))
+    abrufe = aufgaben_abrufe(seite)
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_have_count(0)  # erst beim nächsten Nachsehen
+    await seite.clock.run_for(10_000)
+    # THEN erscheint er ohne Neuladen als Karte „Claude · {zeit} · Vorschlag“ mit Dateiname und „Ansehen“
+    karte = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.karte")
+    await expect(karte).to_have_count(1)
+    await expect(karte).to_have_class(re.compile(r"\bclaude\b"))
+    await expect(karte.get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True)).to_be_visible()
+    await expect(karte.get_by_text(CLAUDE_BEGR_208, exact=True)).to_be_visible()
+    await expect(karte).to_contain_text("scan-auftrag-118.pdf")
+    await expect(karte.get_by_role("link", name="Ansehen", exact=True)).to_be_visible()
+    await expect(karte.get_by_role("button", name="Übernehmen", exact=True)).to_be_visible()
+    await expect(marke).to_have_text("Vorschlag")
+    await expect(hinweis_kasten(seite).locator("li.wartet")).to_have_count(0)
+    assert aufgaben_abrufe(seite) > abrufe
+    assert await seite.evaluate("window.nichtNeuGeladen208 === true")
+    await expect(hinweis_feld(seite)).to_have_value("Und außerdem")
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+
+
+def rueckfrage_208():
+    async def vorher(seite):
+        hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", OFFEN_208, regel=False)
+        ergebnis_ablegen_208(seite.m.bewegungen, "Z-AUS", "rueckfrage", FRAGE_208, zeit="2026-12-20T08:05:00+00:00")
+    return vorher
+
+
+async def test_208_ac5_rueckfrage_orange_antworten_und_danach_claude_liest(anhaenge_seite):
+    # GIVEN der jüngste Eintrag ist eine Rückfrage von Claude
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=rueckfrage_208())
+    verlauf = hinweis_verlauf(seite)
+    frage = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.rueckfrage")
+    # THEN „Claude · {zeit} · Rückfrage“ hervorgehoben, Marke „Rückfrage“, Feld „Deine Antwort an Claude …“, Knopf „Antworten“
+    await expect(frage).to_have_count(1)
+    await expect(frage.get_by_text("Claude · 20.12. 09:05 · Rückfrage", exact=True)).to_be_visible()
+    await expect(frage.get_by_text(FRAGE_208, exact=True)).to_be_visible()
+    await expect(verlauf.nth(0).get_by_text("Du · 20.12. 09:00", exact=True)).to_be_visible()
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Rückfrage")
+    marke = zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")
+    await expect(marke).to_have_text("Rückfrage")
+    await expect(marke).to_have_class(re.compile(r"\brueckfrage\b"))
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Deine Antwort an Claude …")
+    await expect(hinweis_knopf(seite)).to_have_text("Antworten")
+    await expect(hinweis_knopf(seite)).to_be_disabled()
+    # WHEN der Betreiber antwortet
+    await feld_fuellen_208(seite, "Die vom 3.12., sie liegt im Postfach")
+    await hinweis_knopf(seite).click()
+    # THEN steht „Du · {zeit} · Antwort“ im Verlauf, der Stand ist „Claude liest …“
+    antwort = verlauf.filter(has_text="Die vom 3.12., sie liegt im Postfach")
+    await expect(antwort.get_by_text(re.compile(rf"^Du · {UHR_208} · Antwort$"))).to_have_count(1)
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Claude liest …")
+    await expect(marke).to_have_text("Claude liest …")
+    await expect(hinweis_kasten(seite).locator("li.wartet")).to_have_text(WARTET_208)
+    await expect(hinweis_feld(seite)).to_have_value("")
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Weiterer Hinweis …")
+    assert hinweise_db_208(seite)[-1]["art"] == "antwort"
+
+
+async def test_208_ac6_claude_vorschlag_zuordnen_uebernehmen_und_ansehen(anhaenge_seite):
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", OFFEN_208, regel=False)
+        ergebnis_ablegen_208(seite.m.bewegungen, "Z-AUS", "vorschlag", CLAUDE_BEGR_208, zuordnen_aktion_208(seite))
+
+    # GIVEN ein Vorschlag „zuordnen“ von Claude zum offenen Anhang
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
+    await zahlung_waehlen(seite, 0)
+    sha = seite.m.sha("scan-auftrag-118.pdf")
+    karte = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.karte")
+    await expect(karte.get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True)).to_be_visible()
+    await expect(karte).to_contain_text("scan-auftrag-118.pdf")
+    # „Ansehen“ öffnet die Datei in einem neuen Fenster über denselben Weg wie die Vorschlagsliste
+    ansehen = karte.get_by_role("link", name="Ansehen", exact=True)
+    await expect(ansehen).to_have_attribute("target", "_blank")
+    href = await ansehen.get_attribute("href")
+    assert href.endswith(f"/api/aufgaben/{sha}/datei")
+    liste = await vorschlag_zeile(seite, "scan-auftrag-118.pdf").get_by_text("Ansehen", exact=True).get_attribute("href")
+    assert href == liste
+    # WHEN „Übernehmen“ THEN zugeordnet wie über „Zuordnen“: Zeile und Anhang weg, die nächste gewählt, die Leiste meldet es
+    await karte.get_by_role("button", name="Übernehmen", exact=True).click()
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
+    await expect(seite.get_by_text("Beleg zugeordnet: scan-auftrag-118.pdf", exact=True)).to_be_visible()
+    assert zuordnung_zeilen(seite) == [("Z-AUS", "manuell")]
+    assert [e.sha256 for e in seite.m.index()] == [sha]
+    assert hinweise_db_208(seite)[-1]["text"] == "uebernommen"
+
+
+async def test_208_ac7_ungedeutet_marke_zeile_und_neuer_hinweis_moeglich(anhaenge_seite):
+    async def vorher(seite):
+        from belege import zahlungshinweis
+
+        hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", OFFEN_208, regel=False)
+        for _ in range(zahlungshinweis.VERSUCHE):
+            ergebnis_ablegen_208(seite.m.bewegungen, "Z-AUS", "fehler", "zeitgrenze")
+
+    # GIVEN Stand „ungedeutet“
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=vorher)
+    # THEN Marke „Nicht gedeutet“ und die Schlusszeile
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Nicht gedeutet")
+    marke = zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")
+    await expect(marke).to_have_text("Nicht gedeutet")
+    await expect(marke).to_have_class(re.compile(r"\bungedeutet\b"))
+    await expect(hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.ungedeutet")).to_have_text(UNGEDEUTET_208)
+    await expect(hinweis_kasten(seite).get_by_text(OFFEN_208, exact=True)).to_be_visible()
+    await expect(hinweis_kasten(seite).get_by_text("zeitgrenze")).to_have_count(0)  # Fehler stehen nicht im Verlauf
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Hinweis an Claude …")
+    await expect(hinweis_knopf(seite)).to_have_text("Senden")
+    # WHEN ein neuer Hinweis THEN gilt er (hier trifft die Regel)
+    await feld_fuellen_208(seite, REGEL_208)
+    await hinweis_knopf(seite).click()
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Vorschlag")
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
+    await expect(hinweis_kasten(seite).locator("li.ungedeutet")).to_have_count(0)
+
+
+async def test_208_ac8_html_im_hinweis_erscheint_woertlich_als_text(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    text = "Rechnung <b>fett</b> und <script>window.boese208 = 1</script> <img src=x onerror=\"window.boese208 = 2\">"
+    await feld_fuellen_208(seite, text)
+    await hinweis_knopf(seite).click()
+    await expect(hinweis_kasten(seite).get_by_text(text, exact=True)).to_be_visible()
+    verlauf = hinweis_kasten(seite).locator("ol.hinweis-verlauf")
+    await expect(verlauf.locator("b, script, img")).to_have_count(0)
+    assert await seite.evaluate("window.boese208 === undefined")
+
+
+async def test_208_ac8_lauf_belegt_die_datenbank_meldung_im_kasten_text_bleibt(anhaenge_seite, monkeypatch):
+    import sqlite3
+
+    from belege import zuordnung
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await expect(hinweis_feld(seite)).to_be_visible()
+    sperre = sqlite3.connect(seite.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")
+    try:
+        await feld_fuellen_208(seite, OFFEN_208)
+        await hinweis_knopf(seite).click()
+        await expect(hinweis_kasten(seite).locator("#zhinweisMeldung")).to_have_text(LAUF)
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    await expect(hinweis_feld(seite)).to_have_value(OFFEN_208)
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+    assert hinweise_db_208(seite) == []
+    # danach geht es: Meldung weg, Hinweis im Verlauf
+    await hinweis_knopf(seite).click()
+    await expect(hinweis_kasten(seite).get_by_text(OFFEN_208, exact=True)).to_be_visible()
+    await expect(hinweis_kasten(seite).locator("#zhinweisMeldung")).to_be_hidden()
+
+
+async def test_208_ac8_uebernehmen_mit_409_nicht_offen_laedt_die_liste_neu(anhaenge_seite):
+    # GIVEN die Seite zeigt einen offenen Vorschlag; inzwischen kam ein neuer Hinweis dazu (anderes Fenster)
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=vorschlag_kein_beleg_208())
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
+    hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", "Doch nicht, die Rechnung kommt noch", regel=False)
+    abrufe = aufgaben_abrufe(seite)
+    # WHEN „Übernehmen“ (der Dienst antwortet 409 „nicht-offen“)
+    async with seite.expect_response("**/api/zahlungen/Z-AUS/hinweis/*/uebernehmen") as r:
+        await kasten_knopf_208(seite, "Übernehmen").click()
+    assert (await r.value).status == 409
+    # THEN wird die Liste neu geladen und zeigt den aktuellen Stand
+    await expect(hinweis_kasten(seite).get_by_text("Doch nicht, die Rechnung kommt noch", exact=True)).to_be_visible()
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Claude liest …")
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_have_count(0)
+    assert aufgaben_abrufe(seite) > abrufe
+    assert ohne_beleg_zeilen(seite) == []
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+
+
+async def test_208_ac9_nur_lesen_meldung_im_kasten_und_nichts_gespeichert(anhaenge_seite, buha, monkeypatch):
+    # GIVEN die Abnahme-Instanz (BUHA_NUR_LESEN=1, jeder ändernde Weg antwortet 403)
+    echt = buha.einstellungen
+    monkeypatch.setattr(buha, "einstellungen", lambda port, **werte: echt(port, BUHA_NUR_LESEN="1", **werte))
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await expect(hinweis_kasten(seite)).to_be_visible()  # die Seite kennt das Leserecht nicht vorab
+    # WHEN „Senden“
+    await feld_fuellen_208(seite, OFFEN_208)
+    async with seite.expect_response("**/api/zahlungen/Z-AUS/hinweis") as r:
+        await hinweis_knopf(seite).click()
+    assert (await r.value).status == 403
+    # THEN die Meldung für „nur lesen“ im Kasten, der Text bleibt, nichts ist gespeichert
+    await expect(hinweis_kasten(seite).locator("#zhinweisMeldung")).to_have_text(NUR_LESEN)
+    await expect(hinweis_feld(seite)).to_have_value(OFFEN_208)
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+    assert hinweise_db_208(seite) == []
+
+
+async def test_208_ac9_ohne_hinweis_bleiben_die_uebrigen_kaesten_wie_sie_sind(anhaenge_seite):
+    # GIVEN eine Zahlung ohne Hinweis mit einem passenden offenen Anhang
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorbereiten_167())
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(1)
+    await zahlung_waehlen(seite, 0)
+    detail = seite.locator("#zahlung")
+    # THEN Vorschlagsliste, Belegquelle, Nachreichen und „Kein Beleg nötig?“ stehen wie bisher
+    await expect(vorschlaege_kasten(seite).get_by_text("Passt einer dieser Belege?", exact=True)).to_be_visible()
+    await expect(vorschlag_zeile(seite, "scan-auftrag-118.pdf")).to_have_count(1)
+    await expect(zuordnen_knoepfe(seite)).to_have_count(1)
+    await expect(quell_kasten(seite)).to_have_count(1)
+    await expect(nachreichen_kasten(seite).get_by_text("Beleg nachreichen", exact=True)).to_be_visible()
+    await expect(detail.get_by_text("Kein Beleg nötig?", exact=True)).to_be_visible()
+    await expect(detail.get_by_role("radio")).to_have_count(4)
+    await expect(kein_beleg_knopf(seite)).to_be_disabled()
+    # und darüber, direkt nach den Angaben, der leere Kasten „Hinweis an Claude“
+    await expect(seite.locator("#zahlungAngaben + #hinweisKasten")).to_have_count(1)
+    await expect(hinweis_kasten(seite).locator("h3")).to_have_text("Hinweis an Claude")
+    oben, unten = await hinweis_kasten(seite).bounding_box(), await vorschlaege_kasten(seite).bounding_box()
+    assert oben["y"] + oben["height"] <= unten["y"]
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
