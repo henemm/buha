@@ -8,20 +8,42 @@ const $ = s => document.querySelector(s);
 
 class NichtAngemeldet extends Error {}
 
+/**
+ * Zeitgrenze je Anfrage (#239, Vorbild Kotoba #72): Sie gilt für die Kopfzeilen und für den Antworttext. Eine Antwort, die
+ * beginnt und dann stockt (Tunnel, schwaches Netz), hing sonst im Lesen des Texts ohne Ende. Abbruch zählt als Netzfehler.
+ * Kurz (10 s): Listen, Entscheidungen, Suche, Prüfen; die Antwort ist klein, der Dienst antwortet in Sekundenbruchteilen.
+ * Lang (120 s): Beleg hochladen (bis 20 MB über Mobilfunk) und Übergabe erzeugen (der Dienst packt das Quartal erst).
+ */
+const GRENZE_MS = 10000, GRENZE_LANG_MS = 120000;
+class Zeitgrenze extends Error {}
+async function anfrage(pfad, optionen = {}, lesen = a => a.text(), grenze = GRENZE_MS) {
+  const abbruch = new AbortController();
+  const uhr = setTimeout(() => abbruch.abort(), grenze);
+  try {
+    const antwort = await fetch(pfad, { ...optionen, signal: abbruch.signal });
+    const daten = await lesen(antwort);
+    if (abbruch.signal.aborted) throw new Zeitgrenze(pfad); // ein `lesen`, das Fehler schluckt, darf den Abbruch nicht verbergen
+    return [antwort, daten];
+  } catch (e) {
+    throw abbruch.signal.aborted ? new Zeitgrenze(pfad) : e;
+  } finally { clearTimeout(uhr); }
+}
+const jsonOderLeer = a => a.json().catch(() => ({}));
+
 /** GET: 401 wirft NichtAngemeldet, jeder andere Status außer 2xx und ein Netzfehler einen gewöhnlichen Fehler. */
 async function holen(pfad) {
-  const antwort = await fetch(pfad);
+  const [antwort, text] = await anfrage(pfad);
   if (antwort.status === 401) throw new NichtAngemeldet(pfad);
   if (!antwort.ok) {
-    const { fehler } = await antwort.json().catch(() => ({}));
+    const { fehler } = (() => { try { return JSON.parse(text) ?? {}; } catch { return {}; } })();
     throw Object.assign(new Error(pfad + ' ' + antwort.status), { status: antwort.status, fehler });
   }
-  return antwort.json();
+  return JSON.parse(text);
 }
 
 /** POST mit JSON an die Anmeldung; gibt den Status zurück, wirft nur bei einem Netzfehler. */
 async function senden(pfad, koerper) {
-  const antwort = await fetch(pfad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(koerper) });
+  const [antwort] = await anfrage(pfad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(koerper) });
   return antwort.status;
 }
 
@@ -571,9 +593,8 @@ function leisteZeigen(schluessel, a) {
 /** POST an den Dienst (mit JSON-Körper, wenn angegeben) -> [Status, Fehlerwort]; [0, null] bei Netzfehler. */
 async function postSenden(pfad, koerper) {
   try {
-    const antwort = await fetch(pfad, koerper ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(koerper) }
-      : { method: 'POST' });
-    const daten = await antwort.json().catch(() => ({}));
+    const [antwort, daten] = await anfrage(pfad, koerper ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(koerper) }
+      : { method: 'POST' }, jsonOderLeer);
     return [antwort.status, daten.fehler, daten];
   } catch { return [0, null, {}]; }
 }
@@ -726,9 +747,9 @@ async function suchen(p, nr) {
   let treffer = null, fehler = false;
   if (frage.length >= 2) {
     try {
-      const antwort = await fetch(zahlungPfad(p, 'suche') + '?q=' + encodeURIComponent(frage));
+      const [antwort, daten] = await anfrage(zahlungPfad(p, 'suche') + '?q=' + encodeURIComponent(frage), {}, a => a.ok ? a.json() : null);
       if (antwort.status === 401) return nr === suche.nr && anmeldungZeigen();
-      if (antwort.ok) treffer = (await antwort.json()).treffer;
+      if (antwort.ok) treffer = daten.treffer;
       else fehler = true;
     } catch { fehler = true; }
   }
@@ -1075,8 +1096,9 @@ async function belegAblegen() {
   const nr = ladung;
   let status = 0, fehler = null;
   try {
-    const antwort = await fetch(zahlungPfad(p, 'beleg'), { method: 'POST', headers: { 'X-Dateiname': encodeURIComponent(d.name) }, body: d });
-    [status, fehler] = [antwort.status, (await antwort.json().catch(() => ({}))).fehler];
+    const [antwort, daten] = await anfrage(zahlungPfad(p, 'beleg'), { method: 'POST', headers: { 'X-Dateiname': encodeURIComponent(d.name) }, body: d },
+      jsonOderLeer, GRENZE_LANG_MS);
+    [status, fehler] = [antwort.status, daten.fehler];
   } catch {}
   ablegenLaeuft = $('#belegAblegen').disabled = false;
   if (status === 401) return anmeldungZeigen();
@@ -1487,7 +1509,7 @@ async function vorschauZeigen(b, nr) {
   $('#zoom').hidden = true;
   flaeche.replaceChildren();
   if (XML.includes(b.format)) return xmlZeigen(b);
-  const ok = await fetch(pfad, { method: 'HEAD' }).then(a => a.ok, () => false);
+  const ok = await anfrage(pfad, { method: 'HEAD' }).then(([a]) => a.ok, () => false);
   if (nr !== pruefNr) return;
   if (!ok) return flaeche.replaceChildren(el('p', 'nichtladen', T['pruefen.laden.fehler']));
   const v = el(b.format === 'bild' ? 'img' : 'iframe', 'vorschau');
@@ -1651,9 +1673,10 @@ async function paketErzeugen() {
   knopfSetzen();
   let status = 0, antwort = {};
   try {
-    const r = await fetch('/api/uebergaben', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quartal: q.quartal }) });
+    const [r, daten] = await anfrage('/api/uebergaben', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quartal: q.quartal }) },
+      jsonOderLeer, GRENZE_LANG_MS);
     status = r.status;
-    antwort = await r.json().catch(() => ({}));
+    antwort = daten;
   } catch {}
   erzeugen = false;
   if (status === 401) return anmeldungZeigen();
