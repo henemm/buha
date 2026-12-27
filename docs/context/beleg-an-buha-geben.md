@@ -74,7 +74,7 @@ Empfehlung (a) + (i). Kippen würde (ii), wenn der PO „wie im Lauf“ höher w
 3. Oberfläche: Knopf „Beleg geben“ in der Kopfleiste, Ziehen überall, Ergebnisblatt. app.js, index.html, app.css. ~140.
    Erst nach #251 (ändert app.js/index.html gerade).
 
-### Oberfläche (Entwurf, wartet auf PO)
+### Oberfläche (Entwurf A freigegeben, PO 27.12.2026)
 `docs/artifacts/beleg-an-buha-geben/`: heute.png, entwurf-a-ziehen.png, entwurf-a-zahlung.png, entwurf-a-faelle.png,
 alternative-b.png. Entwurf A: Schleier beim Ziehen, Ergebnis als Blatt in der Mitte je Fall. Alternative B: Ergebnis in der
 dunklen Leiste unten, keine Blätter.
