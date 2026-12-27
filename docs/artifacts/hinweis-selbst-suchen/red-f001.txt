@@ -1,0 +1,19 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+E   TypeError: quelle_aendern() got an unexpected keyword argument 'adressen'. Did you mean 'adresse'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-247-hinweis-selbst-suchen/tests/test_nachsuche.py:390: TypeError: quelle_aendern() got an unexpected keyword argument 'adressen'. Did you mean 'adresse'?
+E   TypeError: quelle_aendern() got an unexpected keyword argument 'adressen'. Did you mean 'adresse'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-247-hinweis-selbst-suchen/tests/test_nachsuche.py:398: TypeError: quelle_aendern() got an unexpected keyword argument 'adressen'. Did you mean 'adresse'?
+E   TypeError: quelle_aendern() got an unexpected keyword argument 'adressen'. Did you mean 'adresse'?
+/Users/hem/Developer/buha/.claude/worktrees/issue-247-hinweis-selbst-suchen/tests/test_nachsuche.py:407: TypeError: quelle_aendern() got an unexpected keyword argument 'adressen'. Did you mean 'adresse'?
+E   AssertionError: assert ([('BEISPIELGM...l GmbH'), ...] == [('BEISPIELGM...l GmbH'), ...]
+      
+      Left contains one more item: ('BEISPIELGMBH', 'neu0@beispiel.test', 'hinzu', 'Beispiel GmbH')
+      Use -v to get more diff)
+/Users/hem/Developer/buha/.claude/worktrees/issue-247-hinweis-selbst-suchen/tests/test_dienst.py:6509: AssertionError: assert ([('BEISPIELGM...l GmbH'), ...] == [('BEISPIELGM...l GmbH'), ...]
+=========================== short test summary info ============================
+FAILED tests/test_nachsuche.py::test_247_mehrere_adressen_zu_viele_nichts_geschrieben
+FAILED tests/test_nachsuche.py::test_247_mehrere_adressen_in_einem_schritt_bis_eigene_max
+FAILED tests/test_nachsuche.py::test_247_schon_vorhandene_adresse_zaehlt_nicht_doppelt
+FAILED tests/test_dienst.py::test_247_ac4_quelle_zu_viele_adressen_nichts_geschrieben_entscheidung_offen
+4 failed, 588 deselected in 1.33s
