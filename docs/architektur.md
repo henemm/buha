@@ -335,8 +335,9 @@ ohne Herunter- und Hochladen.
 
 - **Vorschläge nach festen Regeln, kein Modell:** `zuordnung.vorschlaege` (Aufruf in `dienst._vorschlaege`; jede Zahlung
   der Aufgabenliste trägt `vorschlaege`). Merkmale: Betrag exakt gleich (EUR, 2 Punkte), Rechnungsnummer im
-  Verwendungszweck (4), Aussteller oder Absender in Gegenpartei oder Zweck, auch gelernte Namen (#72; 1), jeweils mit
-  Zeitfenster. Sortiert nach Punkten, dann Abstand in Tagen, dann Prüfsumme; höchstens drei.
+  Verwendungszweck (4), Aussteller oder Absender in Gegenpartei oder Zweck, auch gelernte Namen (#72; 1), oder die
+  Absenderdomain am Wortanfang der Gegenpartei (#218, Grund „Absender passt“; allgemeine Mail-Anbieter und
+  Versanddienste in `zuordnung.MAILDIENSTE` und Domainnamen unter vier Zeichen zählen nicht), jeweils mit Zeitfenster. Sortiert nach Punkten, dann Abstand in Tagen, dann Prüfsumme; höchstens drei.
 - **Kandidaten:** offene Anhänge, offene Mails ohne Anhang und archivierte Belege, die weder einer Zahlung zugeordnet
   noch durch DATEV gedeckt sind. Weggelassene Anhänge nie. Der tägliche Lauf legt beim Merken und Wiederfinden Betrag,
   Datum, Aussteller und Nummer im Merklisten-Eintrag ab; scheitert das Auslesen, läuft er weiter.
