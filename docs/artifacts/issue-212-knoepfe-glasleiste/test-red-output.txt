@@ -1,0 +1,28 @@
+FF....FF                                                                 [100%]
+=================================== FAILURES ===================================
+_ test_212_ac1_knoepfe_ohne_rollen_im_sichtbaren_bereich_und_klickbar[chromium] _
+tests/test_oberflaeche.py:6106: in test_212_ac1_knoepfe_ohne_rollen_im_sichtbaren_bereich_und_klickbar
+    assert await im_detail_sichtbar_212(seite, ort), name
+E   AssertionError: Ohne Zahlung archivieren
+E   assert False
+_ test_212_ac1_knoepfe_ohne_rollen_im_sichtbaren_bereich_und_klickbar[webkit] __
+tests/test_oberflaeche.py:6106: in test_212_ac1_knoepfe_ohne_rollen_im_sichtbaren_bereich_und_klickbar
+    assert await im_detail_sichtbar_212(seite, ort), name
+E   AssertionError: Ohne Zahlung archivieren
+E   assert False
+__ test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich[chromium] ___
+tests/test_oberflaeche.py:6157: in test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich
+    assert await im_detail_sichtbar_212(seite, ort), name
+E   AssertionError: Ja, archivieren
+E   assert False
+___ test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich[webkit] ____
+tests/test_oberflaeche.py:6157: in test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich
+    assert await im_detail_sichtbar_212(seite, ort), name
+E   AssertionError: Ja, archivieren
+E   assert False
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_212_ac1_knoepfe_ohne_rollen_im_sichtbaren_bereich_und_klickbar[chromium]
+FAILED tests/test_oberflaeche.py::test_212_ac1_knoepfe_ohne_rollen_im_sichtbaren_bereich_und_klickbar[webkit]
+FAILED tests/test_oberflaeche.py::test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich[chromium]
+FAILED tests/test_oberflaeche.py::test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich[webkit]
+4 failed, 4 passed, 581 deselected in 7.52s
