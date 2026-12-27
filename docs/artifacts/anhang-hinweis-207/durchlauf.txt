@@ -1,0 +1,17 @@
+Durchlauf #207: Dienst als eigener Prozess, erfundene Anhänge und Zahlungen, Attrappen für claude und Postfach. Stand de7182e, 2026-12-27T09:42:59Z
+OK    Anmeldung
+OK    Hinweis „Privates Foto“ -> 200 vorschlag {'aktion': 'weglassen', 'grund': 'Privates Foto'} | Im Hinweis steht „Foto“. Vorschlag: Weglassen.
+OK    noch offen, Aufgabenliste trägt Stand
+OK    Übernehmen -> 200 erledigt, weggelassen mit Grund 'Privates Foto'
+OK    Zurückholen -> 200, wieder offen
+OK    Hinweis „Ist ein Beleg“: Archiv noch leer
+OK    Übernehmen -> 200: unverändert im Archiv, nicht mehr offen
+OK    Claude bisher nicht gerufen
+OK    unklarer Hinweis -> 200 wartet
+OK    Rückfrage: Zu welcher Zahlung gehört der Anhang?
+OK    Antwort -> Vorschlag zuordnen zu Muster Werkzeuge GmbH; Verlauf ['hinweis', 'rueckfrage', 'antwort', 'vorschlag']
+OK    Übernehmen -> 200 erledigt; Zahlung nicht mehr offen: ['Z2']
+OK    Hinweis zu Erledigtem -> 404
+OK    2 Aufrufe der Attrappe, ohne Prüfsumme und Kennung
+Fehler im Protokoll: []
+ERGEBNIS: ALLES OK
