@@ -23,9 +23,20 @@ def _ganz(wert, mindestens: int) -> bool:
     return isinstance(wert, int) and not isinstance(wert, bool) and mindestens <= wert <= GANZ_HOECHSTENS
 
 
+def _text(wert) -> bool:
+    """Text, den SQLite ablegen kann: als UTF-8 schreibbar (kein allein stehendes Surrogat)."""
+    if not isinstance(wert, str):
+        return False
+    try:
+        wert.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _wert_gut(wert) -> bool:
     if isinstance(wert, str):
-        return len(wert) <= TEXT_HOECHSTENS
+        return _text(wert) and len(wert) <= TEXT_HOECHSTENS
     return wert is None or isinstance(wert, bool) or _ganz(wert, -GANZ_HOECHSTENS - 1)
 
 
@@ -33,9 +44,9 @@ def _zeile_gut(z) -> bool:
     if not isinstance(z, dict) or set(z) != {"s", "t", "k", "d"} or not (_ganz(z["s"], 1) and _ganz(z["t"], 0)):
         return False
     d = z["d"]
-    if z["k"] not in ARTEN or not isinstance(d, dict) or len(d) > FELDER_HOECHSTENS:
+    if not isinstance(z["k"], str) or z["k"] not in ARTEN or not isinstance(d, dict) or len(d) > FELDER_HOECHSTENS:
         return False
-    if not all(isinstance(n, str) and _FELD.fullmatch(n) and _wert_gut(w) for n, w in d.items()):
+    if not all(_text(n) and _FELD.fullmatch(n) and _wert_gut(w) for n, w in d.items()):
         return False
     return len(_daten(d)) <= DATEN_HOECHSTENS
 
@@ -47,7 +58,7 @@ def _daten(d: dict) -> str:
 def pruefen(koerper) -> bool:
     """Feste Grenzen: Gerät 8–64 Zeichen [A-Za-z0-9-], 1–500 Zeilen {s, t, k, d}, d flach mit höchstens 8 Feldern;
     ganze Zahlen höchstens 2^63−1."""
-    if not isinstance(koerper, dict) or not isinstance(g := koerper.get("geraet"), str) or not _GERAET.fullmatch(g):
+    if not isinstance(koerper, dict) or not _text(g := koerper.get("geraet")) or not _GERAET.fullmatch(g):
         return False
     zeilen = koerper.get("zeilen")
     return isinstance(zeilen, list) and 1 <= len(zeilen) <= ZEILEN_HOECHSTENS and all(_zeile_gut(z) for z in zeilen)

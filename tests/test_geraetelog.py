@@ -66,6 +66,9 @@ def test_286_pruefen_nimmt_gueltige_zeilen():
     koerper(zeile(d={"zahl": 2 ** 63})), koerper(zeile(d={"zahl": -2 ** 63 - 1})),
     koerper(zeile(t=-1)), koerper(zeile(t=1.5)), koerper(zeile(t=None)), koerper(zeile(t=False)),
     koerper(zeile(k="unbekannt")), koerper(zeile(k=None)),
+    koerper(zeile(k=["start"])), koerper(zeile(k={"a": 1})), koerper(zeile(k=1)),  # unhashbar oder kein Text
+    koerper(zeile(d={"meldung": "\ud800"})), koerper(zeile(d={"meldung": "Beispiel \udc00 Ende"})),  # allein stehendes Surrogat
+    koerper(zeile(d={"me\ud800": 1})), koerper(geraet="beispiel-\ud800-geraet"),
     koerper(zeile(d=[])), koerper(zeile(d="text")), koerper(zeile(d={"pfad": {"tief": 1}})), koerper(zeile(d={"liste": [1]})),
     koerper(zeile(d={"meldung": "x" * 201})), koerper(zeile(d={"zahl": 1.5})), koerper(zeile(d={"Gross": 1})),
     koerper(zeile(d={"a" * 17: 1})), koerper(zeile(d={"mit-strich": 1})), koerper(zeile(d={"": 1})),
@@ -117,6 +120,17 @@ async def test_286_ac4_zu_grosse_zahl_400_statt_500(client):
     for daten in (koerper(zeile(s=2 ** 70)), koerper(zeile(t=2 ** 63)), koerper(zeile(d={"zahl": 2 ** 63}))):
         antwort = await senden(client, daten)
         assert antwort.status == 400 and await antwort.json() == {"fehler": "geraetelog"}
+    assert gespeichert(client.buha) == []
+
+
+async def test_286_ac4_unspeicherbarer_koerper_400_statt_500(client):
+    await angemeldet(client)
+    for roh in ('{"geraet": "%s", "zeilen": [{"s": 1, "t": 1, "k": "fehler", "d": {"meldung": "\\ud800"}}]}' % GERAET,
+                '{"geraet": "%s", "zeilen": [{"s": 1, "t": 1, "k": ["x"], "d": {}}]}' % GERAET,
+                '{"geraet": "%s", "zeilen": [{"s": 1, "t": 1, "k": {"a": 1}, "d": {}}]}' % GERAET):
+        antwort = await client.post("/api/geraetelog", data=roh,
+                                    headers={"Origin": client.basis, "Content-Type": "application/json"})
+        assert antwort.status == 400 and await antwort.json() == {"fehler": "geraetelog"}, roh
     assert gespeichert(client.buha) == []
 
 
