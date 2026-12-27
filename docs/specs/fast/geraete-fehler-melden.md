@@ -63,3 +63,4 @@ Tech Lead, 27.12.2026, nach der zweiten Gegenprüfung:
 Tech Lead, 27.12.2026, nach der dritten Gegenprüfung (Entscheidung: weiter, Regel robuster statt weiterer Zeichenlisten):
 
 - **Dateinamen, endgültig:** `spurText` formt den Text zuerst nach NFC um. Ein Dateiname ist jede Folge von Zeichen ohne Leerraum und ohne die Trenner `/ \ : ; , " ' < > | ? #` vor einer Endung aus 2–4 Buchstaben oder Ziffern; er wird samt davorstehendem Pfad `{datei}`. Damit sind zerlegte Umlaute, Emoji und jedes andere Schriftzeichen im Namen erfasst. Die vier eigenen Dateien und `app.js:<Zeile>` bleiben wie im Block davor.
+- **Eigene Dateien:** Ausgenommen sind alle Skripte der App unter `src/belege/web/` (Stand jetzt `app.js`, `spur.js`, `sw.js`, `viewport.js`, `tastatur.js`); ein Test hält die Liste mit den vorhandenen Dateien gleich.
