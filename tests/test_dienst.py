@@ -96,6 +96,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "app.name": "BuHa", "aufgaben.titel": "Aufgaben", "aufgaben.leer.titel": "Alles erledigt",
         "aufgaben.leer.satz": "Im Moment wartet nichts auf dich.", "fehler.verbindung": "Keine Verbindung.",
         "fehler.nochmal": "Erneut versuchen",
+        # #281: Fehlerzeile beim Laden, kein Netz oder BuHa gestört
+        "fehler.netz": "Kein Netz. BuHa versucht es von selbst wieder.",
+        "fehler.dienst": "BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.",
         # #27, AC-13: die vier Wortlaute der Karte „Neue Version verfügbar“
         "neu.titel": "Neue Version verfügbar", "neu.satz": "BuHa lädt dabei einmal neu.", "neu.spaeter": "Später",
         "neu.laden": "Aktualisieren",
