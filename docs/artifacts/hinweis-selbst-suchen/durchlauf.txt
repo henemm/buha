@@ -1,0 +1,24 @@
+Durchlauf #247: Dienst als eigener Prozess, nur über HTTP; erfundene Zahlungen, Anhang und Mail, Attrappen für claude und Postfach. Stand 1ff1d58, 2026-12-27T17:47:45Z
+OK    Anmeldung
+OK    Hinweis Z1 -> 200 wartet
+OK    Vorschlag ohne Rückfrage: vorschlag Betrag und Datum passen zur Zahlung.
+OK    Übernehmen Z1 -> 200 erledigt
+OK    nicht mehr weggelassen (nicht mehr in der Merkliste)
+OK    nicht mehr unter Weggelassen
+OK    Hinweis Z2 -> 200 wartet
+OK    Vorschlag aus dem Postfach: Betrag und Datum passen zur Zahlung.
+OK    Übernehmen Z2 -> 200 erledigt
+OK    Postfach-Datei unverändert im Archiv
+OK    zwei Adressen -> ein Vorschlag: Im Hinweis stehen die Adressen a@werkstatt.test, b@werkstatt.test. Vorschlag: Belege von diesen Adressen künftig Werkstatt KG zuordnen.
+OK    Übernehmen Z3 -> 200 erledigt
+OK    Zuordnungen: [('Z1', '6f05cee9'), ('Z2', '3a1a2aaa')]
+OK    Belegquellen: [('a@werkstatt.test', 'hinzu', 'Werkstatt KG'), ('b@werkstatt.test', 'hinzu', 'Werkstatt KG')]
+OK    offen bleibt nur Z3 (Belegquelle hinterlegt, noch kein Beleg): ['Z3']
+OK    2 Aufrufe der Attrappe (Z3 ohne Claude)
+OK    jede Eingabe mit „Gesucht wurde“
+OK    Quellen weggelassen bzw. postfach in den Kandidaten
+OK    ohne Prüfsumme und Mail-ID
+OK    Anweisung: nicht nach Absenderadressen fragen
+Warnungen/Fehler im Protokoll: []
+ERGEBNIS: ALLES OK
+GESUCHT Z2: Gesucht wurde: offene Anhänge, weggelassene Anhänge, Archiv, Postfach; Absenderadressen: buchhaltung@muster.test; Belegdatum 2026-10-15 bis 2027-02-12; Betrag 19,00 EUR
