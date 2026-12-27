@@ -18,6 +18,7 @@ main() {
     export BELEGE_SPERRE_GEHALTEN=1  # die Befehle unten nehmen die Sperre nicht noch einmal
     # Zeitgrenze: ohne gültige Anmeldung würde das Programm sonst endlos auf den Browser warten.
     timeout 45m "$BELEGE" gmail --ohne-browser
+    timeout 30m "$BELEGE" imap  # #255: Firmenpostfach, nur lesend; ohne [imap] aus (Exit 0)
     timeout 10m "$BELEGE" finom  # Kontobewegungen; Exit-Code 4: Finom neu verbinden
     timeout 30m "$BELEGE" nachsuchen --ohne-browser  # #159: je offener Zahlung bei den bekannten Absendern suchen
     timeout 15m "$BELEGE" zuordnen  # Zahlung ↔ Beleg, nur eindeutige Paare

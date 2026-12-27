@@ -8,7 +8,7 @@ from urllib.parse import quote, urlencode
 import pytest
 
 pytest.importorskip("playwright")
-from playwright.async_api import async_playwright, expect  # noqa: E402
+from playwright.async_api import expect  # noqa: E402
 
 from belege import dienst  # noqa: E402
 from conftest import ADRESSE, CLAUDE_RUECKSPRUNG, code_aus, pkce  # noqa: E402
@@ -17,14 +17,6 @@ DESKTOP = (1280, 800)
 SCHLUESSEL = "buha.rueckweg"
 GESPEICHERT = f"sessionStorage.getItem('{SCHLUESSEL}')"
 WER = "claude.ai möchte auf BuHa zugreifen."
-
-
-@pytest.fixture(params=["chromium", "webkit"])
-async def browser(request):
-    async with async_playwright() as p:
-        b = await getattr(p, request.param).launch()
-        yield b
-        await b.close()
 
 
 class Buehne:

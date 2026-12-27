@@ -238,8 +238,30 @@ kamen, im Zeitfenster um den Zahltag und ohne Label-Filter, damit auch nicht gek
 Lieferanten ins Archiv kommen. Er braucht `[zuordnung] ab` (sonst nur ein Hinweis) und keine weitere Einstellung; ist
 Gmail nicht erreichbar oder die Anmeldung abgelaufen, gibt es wie bei `belege gmail` keinen Erfolgsstempel (ADR-0026).
 
+**Firmenpostfach.** Direkt nach `belege gmail` ruft der Lauf `belege imap` auf (höchstens 30 Minuten). Ohne
+Abschnitt `[imap]` endet er mit 0 und der Lauf geht weiter; ist das Postfach nicht erreichbar, scheitert die Anmeldung
+oder ist die Passwortdatei falsch, gibt es keinen Erfolgsstempel (Einrichtung: Abschnitt 7).
+
 Die Web-App läuft als Systemdienst; Einrichtung, Neustart, nginx, Sicherung und Ausfallwarnung:
 [docs/betrieb.md](betrieb.md).
+
+## 7. Firmenpostfach (IMAP)
+
+`belege imap` liest das Postfach der Firmenadresse auf dem eigenen Mailserver, nur lesend (ADR-0035). Eingeschaltet
+wird es auf dem Server erst mit #260, damit jeder Anhang unter „Aufgaben“ auch archiviert werden kann.
+
+1. Passwort des Postfachs in eine eigene Datei neben `config.toml` legen, nur für den Eigentümer lesbar. Die Datei
+   `imap-passwort` ist in `.gitignore` eingetragen und wird nie committet:
+   ```bash
+   (umask 077; read -rs -p "Passwort: " pw && printf '%s\n' "$pw" > imap-passwort)
+   chmod 600 imap-passwort
+   ```
+2. In `config.toml` den Abschnitt `[imap]` aus `config.example.toml` übernehmen und anpassen (`host`, `benutzer`,
+   `passwort_datei`, `ordner`). Das Passwort selbst gehört nie in `config.toml`.
+3. Probelauf, ändert nichts: `.venv/bin/belege imap --trocken`.
+
+Ist die Passwortdatei für andere lesbar oder fehlt sie, bricht der Befehl vor der Anmeldung ab und nennt nur die Datei.
+Fehlermeldungen nennen nur die Art des Fehlers, nie das Passwort oder Inhalte von Mails.
 
 ### Auslieferung
 

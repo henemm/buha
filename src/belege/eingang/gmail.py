@@ -77,6 +77,7 @@ class Fund:
     info: dict
     massenmail: bool
     text: str = ""
+    quelle: str = "gmail"  # #255: "imap" für das Firmenpostfach
 
 
 @dataclass
@@ -241,16 +242,7 @@ def importiere(
     for mid in _nachrichten_ids(service, suche_mit_zeitraum(suche, seit)):
         empfangen, info, funde = _funde(service, mid)
         bericht.mails += 1
-        gefunden = False
-        for fund in funde:
-            ok, grund = soll_aufnehmen(fund.dateiname, fund.daten, endungen, min_bildgroesse_kb)
-            if ok:
-                gefunden = True
-                kandidaten.append(fund)
-            else:
-                bericht.uebersprungen.append((info["betreff"], fund.dateiname, grund))
-        if not gefunden:
-            bericht.ohne_anhang.append((empfangen[:10], info["von"], info["betreff"]))
+        kandidaten += vorpruefe(funde, empfangen, info, endungen, min_bildgroesse_kb, bericht)
 
     bekannt = bestand or erkennung.Bekannt()
     if regeln is not None:
@@ -258,6 +250,28 @@ def importiere(
     if suche_mail:
         kandidaten += _mails_ohne_anhang(service, suche_mit_zeitraum(suche_mail, seit), archiv,
                                          regeln or erkennung.Regeln(), bekannt, bericht, weglassen, linkabruf)
+    abschliesse(archiv, kandidaten, bericht, index_pfad, trocken, weglassen, relevanz, geprueft)
+    return bericht
+
+
+def vorpruefe(funde: list[Fund], empfangen: str, info: dict, endungen: list[str], min_bildgroesse_kb: int,
+              bericht: Bericht) -> list[Fund]:
+    """Endungs- und Größenprüfung der Anhänge einer Mail; ohne passenden Anhang steht die Mail in `ohne_anhang`."""
+    gut = []
+    for fund in funde:
+        ok, grund = soll_aufnehmen(fund.dateiname, fund.daten, endungen, min_bildgroesse_kb)
+        if ok:
+            gut.append(fund)
+        else:
+            bericht.uebersprungen.append((info["betreff"], fund.dateiname, grund))
+    if not gut:
+        bericht.ohne_anhang.append((empfangen[:10], info["von"], info["betreff"]))
+    return gut
+
+
+def abschliesse(archiv: Archiv, kandidaten: list[Fund], bericht: Bericht, index_pfad: Path | None, trocken: bool,
+                weglassen: Collection[str], relevanz, geprueft: Collection[str]) -> None:
+    """Nimmt die Kandidaten auf (außer Weggelassenem) und legt unklare Funde der Relevanzstufe vor (#163)."""
     for fund in kandidaten:
         if sha256(fund.daten) not in weglassen:
             nimm_fund(archiv, fund, bericht, index_pfad, trocken)
@@ -265,7 +279,6 @@ def importiere(
         h = sha256(fund.daten)
         if h not in geprueft and h not in bericht.relevanz:
             bericht.relevanz[h] = relevanz.beurteile(fund, grund)
-    return bericht
 
 
 def _belege(funde: list[Fund], archiv: Archiv, regeln, bekannt, bericht: Bericht, weglassen) -> list[Fund]:
@@ -305,28 +318,32 @@ def _mails_ohne_anhang(service, suche: str, archiv: Archiv, regeln, bekannt, ber
         if fund is None:
             continue
         bericht.mails += 1
-        h = sha256(fund.daten)
-        if h in weglassen:
-            continue
-        if archiv.existiert(meta_schluessel(h)):
-            aufnehmen.append(fund)  # zählt als „schon vorhanden“
-            continue
-        betreff = fund.info["betreff"] or ""
-        urteil = erkennung.beurteile_mail(betreff, fund.text, regeln, bekannt, massenmail=fund.massenmail)
-        if urteil.grund == erkennung.PER_LINK and linkabruf is not None:
-            link, grund = _per_link(fund, linkabruf, regeln, bekannt)
-            if link is not None:
-                aufnehmen += [link, fund]  # erst die Datei: fehlt sie nach einem Abbruch, lädt der nächste Lauf sie neu
-                continue
-            urteil = erkennung.Urteil(erkennung.UNKLAR, grund)
-        if urteil.art == erkennung.BELEG:
-            aufnehmen.append(fund)
-        elif urteil.art == erkennung.KEIN_BELEG:
-            bericht.kein_beleg.add(h)
-            bericht.uebersprungen.append((betreff, fund.dateiname, urteil.grund))
-        else:
-            bericht.unklar.append((fund, urteil.grund))
+        aufnehmen += beurteile_ohne_anhang(fund, archiv, regeln, bekannt, bericht, weglassen, linkabruf)
     return aufnehmen
+
+
+def beurteile_ohne_anhang(fund: Fund, archiv: Archiv, regeln, bekannt, bericht: Bericht, weglassen,
+                          linkabruf=None) -> list[Fund]:
+    """Beurteilt eine ganze Mail (.eml) nach Betreff und Text; gibt zurück, was aufgenommen wird (auch „schon
+    vorhanden“). Mit `linkabruf` (#235) erst die Datei hinter dem Rechnungslink, dann die Mail."""
+    h = sha256(fund.daten)
+    if h in weglassen:
+        return []
+    if archiv.existiert(meta_schluessel(h)):
+        return [fund]  # zählt als „schon vorhanden“
+    betreff = fund.info["betreff"] or ""
+    urteil = erkennung.beurteile_mail(betreff, fund.text, regeln, bekannt, massenmail=fund.massenmail)
+    if urteil.grund == erkennung.PER_LINK and linkabruf is not None:
+        link, grund = _per_link(fund, linkabruf, regeln, bekannt)
+        if link is not None:
+            return [link, fund]  # erst die Datei: fehlt sie nach einem Abbruch, lädt der nächste Lauf sie neu
+        urteil = erkennung.Urteil(erkennung.UNKLAR, grund)
+    if urteil.art == erkennung.KEIN_BELEG:
+        bericht.kein_beleg.add(h)
+        bericht.uebersprungen.append((betreff, fund.dateiname, urteil.grund))
+    elif urteil.art != erkennung.BELEG:
+        bericht.unklar.append((fund, urteil.grund))
+    return [fund] if urteil.art == erkennung.BELEG else []
 
 
 def _per_link(fund: Fund, linkabruf, regeln, bekannt) -> tuple[Fund | None, str]:
@@ -362,7 +379,7 @@ def nimm_fund(
         archiv,
         fund.daten,
         dateiname=fund.dateiname,
-        quelle="gmail",
+        quelle=fund.quelle,
         quell_id=f"{fund.mail_id}/{fund.teil_id}",
         quell_info=fund.info,
         empfangen_am=fund.empfangen,
@@ -371,16 +388,16 @@ def nimm_fund(
     (bericht.neu if erg.neu else bericht.doppelt).append(erg.eintrag)
 
 
-def startdatum(zustand: dict, ueberlappung_tage: int = 3) -> date | None:
-    """Ab wann gesucht wird: letzter Lauf minus Überlappung. Erster Lauf: alles."""
-    letzter = zustand.get("gmail_letzter_lauf")
+def startdatum(zustand: dict, ueberlappung_tage: int = 3, schluessel: str = "gmail_letzter_lauf") -> date | None:
+    """Ab wann gesucht wird: letzter Lauf minus Überlappung. Erster Lauf: alles. `schluessel`: Stempel im Zustand."""
+    letzter = zustand.get(schluessel)
     if not letzter:
         return None
     return date.fromisoformat(letzter[:10]) - timedelta(days=ueberlappung_tage)
 
 
-def schliesst_an(zustand: dict, seit: date | None) -> bool:
+def schliesst_an(zustand: dict, seit: date | None, schluessel: str = "gmail_letzter_lauf") -> bool:
     """Ob ein Lauf ab `seit` lückenlos an den letzten anschließt und als neuer Stand gelten darf.
     Beim allerersten Lauf bestimmt `seit` bewusst den Anfang."""
-    bisher = startdatum(zustand)
+    bisher = startdatum(zustand, schluessel=schluessel)
     return seit is None or bisher is None or seit <= bisher

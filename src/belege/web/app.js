@@ -319,8 +319,27 @@ function zahlSetzen(n) {
   z.textContent = n || '';
   z.hidden = !n;
 }
-function anhaengeZeigen() {
-  const n = offenGesamt();
+/** #251: Suche in den Aufgaben, nur im Browser; jedes Wort steht im Text oder ist genau der Betrag (Vorzeichen egal). */
+const sucheWorte = () => $('#aufSuche').value.toLowerCase().split(/\s+/).filter(Boolean);
+const istBetrag = (w, cent) => cent != null && /^\d+([.,]\d{1,2})?$/.test(w) && Math.round(parseFloat(w.replace(',', '.')) * 100) === Math.abs(cent);
+function suchFilter(liste, texte, cent = () => null) {
+  const worte = sucheWorte();
+  if (!worte.length) return liste;
+  return liste.filter(x => { const t = texte(x).filter(Boolean).join(' ').toLowerCase(); return worte.every(w => t.includes(w) || istBetrag(w, cent(x))); });
+}
+const anhangTexte = a => [a.von, a.betreff, a.dateiname];
+const sichtStapel = () => suchFilter(stapel, anhangTexte);
+const sichtZahlungen = () => suchFilter(zahlungen, p => [zahlungName(p), p.zweck], p => p.betrag);
+const sichtBuchungen = l => suchFilter(l, b => [lieferantName(b)], b => b.betrag);
+/** „Nichts Offenes zu …“, wenn der gewählte Reiter beim Suchbegriff keine offene Zeile hat. */
+function aufLeerZeigen() {
+  const offene = reiterWahl === 'zahlungen' ? sichtZahlungen().length + sichtBuchungen(buchungen).length : sichtStapel().length;
+  const begriff = $('#aufSuche').value.trim();
+  $('#aufLeer').hidden = !begriff || offene > 0;
+  $('#aufLeer').textContent = $('#aufLeer').hidden ? '' : T['aufgaben.suche.leer'].replace('{begriff}', () => begriff);
+}
+function anhaengeZeigen(ausSuche = false) {
+  const n = offenGesamt(), vorher = offen, sucht = sucheWorte().length > 0, aStapel = sichtStapel(), aZahlungen = sichtZahlungen();
   zahlSetzen(n);
   buchungenListe();
   const da = n > 0 || gebucht.length > 0 || datev > 0 || regeln.length + automatik.length > 0;
@@ -328,16 +347,19 @@ function anhaengeZeigen() {
   $('#anhaenge').hidden = !da;
   document.body.classList.toggle('zeige-anhaenge', da);
   const aIds = reiterKennungen('anhaenge'), zIds = reiterKennungen('zahlungen'); // #202: der Reiter folgt der Auswahl
-  if (![...aIds, ...zIds].includes(offen)) offen = (reiterWahl === 'zahlungen' ? zIds[0] : aIds[0] ?? zIds[0]) ?? null;
-  reiterSetzen(aIds.includes(offen) ? 'anhaenge' : 'zahlungen');
-  $('#reiterAnhangZahl').textContent = stapel.length;
-  $('#reiterZahlungZahl').textContent = zahlungen.length;
-  $('#anhangGruppe').hidden = !stapel.length;
-  $('#zahlungGruppe').hidden = !zahlungen.length && !datev;
-  $('#anhangAnzahl').textContent = anhAnzahl(stapel.length);
-  $('#zahlungAnzahl').textContent = zahlAnzahl(zahlungen.length);
-  $('#anhangZeilen').replaceChildren(...stapel.map(anhangZeile));
-  $('#zahlungZeilen').replaceChildren(...zahlungen.map(zahlungZeile));
+  if (sucht && reiterWahl) { // #251: die Suche wechselt den Reiter nicht; ausgeblendete Wahl: erste sichtbare Zeile
+    const ids = reiterWahl === 'zahlungen' ? zIds : aIds;
+    if (!ids.includes(offen)) offen = ids[0] ?? null;
+  } else if (![...aIds, ...zIds].includes(offen)) offen = (reiterWahl === 'zahlungen' ? zIds[0] : aIds[0] ?? zIds[0]) ?? null;
+  reiterSetzen(sucht && reiterWahl ? reiterWahl : aIds.includes(offen) ? 'anhaenge' : 'zahlungen');
+  $('#reiterAnhangZahl').textContent = aStapel.length;
+  $('#reiterZahlungZahl').textContent = aZahlungen.length;
+  $('#anhangGruppe').hidden = !aStapel.length;
+  $('#zahlungGruppe').hidden = !aZahlungen.length && !datev;
+  $('#anhangAnzahl').textContent = anhAnzahl(aStapel.length);
+  $('#zahlungAnzahl').textContent = zahlAnzahl(aZahlungen.length);
+  $('#anhangZeilen').replaceChildren(...aStapel.map(anhangZeile));
+  $('#zahlungZeilen').replaceChildren(...aZahlungen.map(zahlungZeile));
   let d = $('#datevZeile'); // #156: gedeckte Zahlungen nur als Zahl, ohne Auswahl
   if (!d) $('#zahlungZeilen').after(d = el('p', 'hinweis'));
   d.id = 'datevZeile';
@@ -345,7 +367,7 @@ function anhaengeZeigen() {
   d.hidden = !datev;
   weggelassenListe();
   regelListe();
-  auswahlZeigen();
+  if (!ausSuche || offen !== vorher) auswahlZeigen(); // beim Tippen bleibt das Detail samt Eingaben stehen
 }
 /** #155: Regeln je Gegenpartei (ohne Beleg); keine Aufgabe, keine Pfeiltasten-Zeile, jede mit „Aufheben“. */
 const regelDatum = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
@@ -390,9 +412,10 @@ async function regelSenden(pfad, knopf, gut) {
 }
 /** #163: Weggelassene, die automatisch weggelassenen mit der Begründung von Claude; „Zurückholen“ macht sie wieder offen. */
 function weggelassenListe() {
-  $('#weggelassenGruppe').hidden = !weggelassen.length;
+  const liste = suchFilter(weggelassen, anhangTexte);
+  $('#weggelassenGruppe').hidden = !liste.length;
   $('#weggelassenKopf b').textContent = T['weggelassen.titel'];
-  $('#weggelassenZeilen').replaceChildren(...weggelassen.map(weggelassenZeile));
+  $('#weggelassenZeilen').replaceChildren(...liste.map(weggelassenZeile));
 }
 function weggelassenZeile(a) {
   const z = el('div', 'zeile'), txt = el('span', 'txt'), knopf = el('button', 'btn quiet', T['weggelassen.zurueckholen']);
@@ -416,7 +439,7 @@ async function zurueckholen(a, knopf) {
 /** #202: Reiter „Anhänge“ und „Zahlungen“ über der Liste; jeder merkt sich seine gewählte Zeile. */
 let reiterWahl = null;
 const reiterMerk = {}, REITER = { anhaenge: ['#reiterAnhaenge', '#tabAnhaenge'], zahlungen: ['#reiterZahlungen', '#tabZahlungen'] };
-const reiterKennungen = r => (r === 'anhaenge' ? stapel.map(a => a.sha256) : zahlungen.map(z => z.finom_id));
+const reiterKennungen = r => (r === 'anhaenge' ? sichtStapel().map(a => a.sha256) : sichtZahlungen().map(z => z.finom_id));
 function reiterSetzen(r) {
   reiterWahl = r;
   for (const [name, [knopf, flaeche]] of Object.entries(REITER)) {
@@ -424,6 +447,7 @@ function reiterSetzen(r) {
     $(knopf).tabIndex = name === r ? 0 : -1;
     $(flaeche).hidden = name !== r;
   }
+  aufLeerZeigen();
 }
 /** Wechsel per Klick, Tab oder ← →: die gemerkte, sonst erste Zeile des Reiters ist gewählt; fokus: 'zeile' oder 'reiter'. */
 function reiterWaehlen(r, fokus = null) {
@@ -1185,19 +1209,20 @@ function buchungZeile(b, i, liste) {
   return z;
 }
 function buchungenListe() {
-  $('#buchungGruppe').hidden = !buchungen.length;
-  $('#buchungAnzahl').textContent = buchAnzahl(buchungen.length);
-  $('#buchungZeilen').replaceChildren(...buchungen.map(buchungZeile));
+  const liste = sichtBuchungen(buchungen);
+  $('#buchungGruppe').hidden = !liste.length;
+  $('#buchungAnzahl').textContent = buchAnzahl(liste.length);
+  $('#buchungZeilen').replaceChildren(...liste.map(buchungZeile));
   gebuchtListe();
 }
 /** #101: sichere und wahrscheinliche Buchungen, zuerst die neuesten 5, der Knopf darunter zeigt die ganze Gruppe. */
 function gebuchtListe() {
-  const zeigen = gebuchtAlle ? gebucht : gebucht.slice(0, 5);
-  $('#gebuchtGruppe').hidden = !gebucht.length;
-  $('#gebuchtAnzahl').textContent = buchAnzahl(gebucht.length);
-  $('#gebuchtZeilen').replaceChildren(...zeigen.map((b, i) => buchungZeile(b, i, gebucht)));
-  $('#gebuchtAlle').textContent = T['gebucht.alle'].replace('{n}', gebucht.length);
-  $('#gebuchtAlle').hidden = zeigen.length === gebucht.length;
+  const liste = sichtBuchungen(gebucht), zeigen = gebuchtAlle || sucheWorte().length ? liste : liste.slice(0, 5); // #251: Suche zeigt alle Treffer
+  $('#gebuchtGruppe').hidden = !liste.length;
+  $('#gebuchtAnzahl').textContent = buchAnzahl(liste.length);
+  $('#gebuchtZeilen').replaceChildren(...zeigen.map((b, i) => buchungZeile(b, i, liste)));
+  $('#gebuchtAlle').textContent = T['gebucht.alle'].replace('{n}', liste.length);
+  $('#gebuchtAlle').hidden = zeigen.length === liste.length;
 }
 $('#gebuchtAlle').addEventListener('click', () => { gebuchtAlle = true; gebuchtListe(); });
 function pruefenOeffnen(i, liste) {
@@ -1704,7 +1729,10 @@ function verlaufZeigen() {
 // ---- Wahl der Ansicht: steht in der Adresse (#belege, #uebergabe, ohne Zusatz die Aufgaben) -------------------------
 const aufBelegen = () => location.hash === '#belege';
 const aufUebergabe = () => location.hash === '#uebergabe';
-const seiteLaden = () => (aufBelegen() ? belegeLaden() : aufUebergabe() ? uebergabeLaden() : aufgabenLaden());
+function seiteLaden() {
+  if (aufBelegen() || aufUebergabe()) $('#aufSuche').value = ''; // #251: beim Verlassen der Aufgaben geleert
+  return aufBelegen() ? belegeLaden() : aufUebergabe() ? uebergabeLaden() : aufgabenLaden();
+}
 function gehe(ziel) {
   if (location.pathname + location.hash !== ziel) history.pushState(null, '', ziel);
   seiteLaden();
@@ -1734,6 +1762,7 @@ function wiederLaden() {
 addEventListener('online', wiederLaden);
 document.addEventListener('visibilitychange', wiederLaden);
 $('#suche').addEventListener('input', listeZeigen);
+$('#aufSuche').addEventListener('input', () => anhaengeZeigen(true));
 $('#zurueck').addEventListener('click', () => document.body.classList.remove('beleg-offen'));
 
 // ---- Neue Version ------------------------------------------------------------------------------
@@ -1857,7 +1886,7 @@ const AKTIONEN = {
   ArrowDown: l => waehlen(l, 1), j: l => waehlen(l, 1) || blaettern(1), ArrowUp: l => waehlen(l, -1), k: l => waehlen(l, -1) || blaettern(-1),
   ArrowRight: () => blaettern(1), ArrowLeft: () => blaettern(-1),
   Home: l => waehlen(l, -1e6), End: l => waehlen(l, 1e6), Enter: oeffnen, o: oeffnen,
-  '/': l => !!l && !l.anhang && ($('#suche').focus(), true),
+  '/': l => !!l && ($(l.anhang ? '#aufSuche' : '#suche').focus(), true),
   w: l => anhangDa(l) && ($('#weglassen').click(), true),
   a: l => anhangDa(l) && !$('#archivieren').disabled && frageZeigen(true),
   z: () => !$('#leiste').hidden && !$('#rueckgaengig').hidden && ($('#rueckgaengig').click(), true),
@@ -1872,7 +1901,7 @@ function tasteDrueckt(e) {
   const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (buchstabenAus && BUCHSTABEN.includes(taste)) return;
   if (e.target.closest('input, textarea, select, [contenteditable]')) {
-    if (e.target === $('#suche') && taste === 'Escape') { e.preventDefault(); if (!zeileFokus()) $('#suche').blur(); }
+    if ((e.target === $('#suche') || e.target === $('#aufSuche')) && taste === 'Escape') { e.preventDefault(); if (!zeileFokus()) e.target.blur(); }
     return;
   }
   if (!frageOffen() && !$('#anhaenge').hidden) { // #202: Tab wechselt den Reiter, ← → auf der Reiterleiste ebenso
