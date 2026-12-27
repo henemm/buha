@@ -217,6 +217,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
                                "„Übernehmen“ klickst.",
         # #236: Versionswort im Hinweis und im Tastenkürzel-Blatt
         "version.satz": "{wort} · BuHa lädt dabei einmal neu.", "version.zeile": "So heißt die Version, die du gerade benutzt.",
+        # #249: Ablehnung eines Link-Falls (Wortlaut aus der Spec)
+        "link.fehler": "Die Rechnung hinter dem Link ließ sich nicht laden: {grund}. Die Mail bleibt offen. Lade die "
+                       "Rechnung selbst herunter und reiche sie an der Zahlung nach.",
         **WORTLAUTE_219, **WORTLAUTE_251,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang; #251: Suche in Aufgaben
         **WORTLAUTE_252, **WORTLAUTE_260,  # #252: Urteil „Beleg prüfen“; #260: Herkunft „Firmenpostfach“
         **WORTLAUTE_284}  # #284: Fenster „Claude“
@@ -7186,3 +7189,133 @@ async def test_284_ac3_liste_ohne_hashes_und_adresse_aus_einstellung(client, buh
         for wert in (*hashes, erste["access_token"], erste["refresh_token"], zweite["access_token"],
                      zweite["refresh_token"]):
             assert wert not in text
+
+
+# ==== #249: Link-Fall beim Archivieren und Zuordnen nur mit der Rechnung aus dem Link (docs/specs/fast/link-fall-zuordnen.md)
+
+async def _client_249(zahlungen_client, monkeypatch, daten=None, grund=None, merken=True, anhaenge=()):
+    """Dienst mit einer offenen Zahlung Z1 und einem erfundenen Link-Fall; der Abruf ist erfunden (nie das Netz).
+    `daten` None: der Link ist nicht ladbar (`grund`); `daten` "rechnung": das erkennbare Rechnungs-PDF."""
+    import hashlib
+
+    from conftest import KUNDENPORTAL_249, RECHNUNG_249, abruf_249, link_fall, text_pdf
+
+    from belege.eingang import linkabruf
+
+    rechnung = text_pdf(RECHNUNG_249) if daten == "rechnung" else daten
+    abruf = abruf_249(rechnung, grund or KUNDENPORTAL_249)
+    monkeypatch.setattr(linkabruf, "lade", abruf)
+    c = await zahlungen_client([_z167()], anhaenge=list(anhaenge))
+    c.h, c.abruf, c.rechnung = link_fall(c.m, merken=merken), abruf, rechnung
+    c.h_pdf = hashlib.sha256(rechnung).hexdigest() if rechnung is not None else None
+    return c
+
+
+def _quellen_249(c):
+    return sorted(e.quell_id for e in c.m.index())
+
+
+async def test_249_ac1_archivieren_legt_rechnung_und_mail_ab_eintrag_gestrichen(zahlungen_client, monkeypatch):
+    from belege import archiv
+
+    from conftest import LINK_249
+
+    # GIVEN ein offener Link-Fall und ein Abruf, der ein erkennbares Rechnungs-PDF liefert
+    c = await _client_249(zahlungen_client, monkeypatch, "rechnung")
+    # WHEN „Archivieren“
+    antwort = await c.post_an(f"/api/aufgaben/{c.h}/archivieren")
+    # THEN PDF (<mail_id>/link) und Mail (<mail_id>/mail) im Archiv, Eintrag nicht mehr in der Merkliste
+    assert antwort.status == 200, await antwort.text()
+    assert _quellen_249(c) == ["m-link-249/link", "m-link-249/mail"]
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(c.h_pdf)) == c.rechnung
+    assert c.h in {e.sha256 for e in c.m.index()} and c.h not in c.m.zustand()["anhaenge"]
+    assert c.abruf.aufrufe == [LINK_249]
+
+
+async def test_249_ac2_zuordnen_ordnet_das_pdf_zu_nicht_die_mail(zahlungen_client, monkeypatch):
+    c = await _client_249(zahlungen_client, monkeypatch, "rechnung")
+    antwort = await _zuordnen(c, "Z1", c.h)
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"ok": True, "sha256": c.h_pdf, "dateiname": "Link_2027-01-01_Ihre_Quittung.pdf"}
+    assert _zuordnung_zeilen(c) == [("Z1", c.h_pdf, 11900, "manuell")]
+    assert _quellen_249(c) == ["m-link-249/link", "m-link-249/mail"] and c.h not in c.m.zustand()["anhaenge"]
+
+
+async def test_249_ac3_hinweis_vorschlag_zuordnen_uebernehmen_wie_zuordnen(zahlungen_client, monkeypatch):
+    from belege import zahlungshinweis
+
+    c = await _client_249(zahlungen_client, monkeypatch, "rechnung")
+    zahlungshinweis.speichere(c.m.bewegungen, "Z1", "Die Quittung vom Shop", {"aktion": {
+        "aktion": "zuordnen", "sha256": c.h, "quelle": "mail", "dateiname": "Mail_2027-01-01_Ihre_Quittung.eml"},
+        "begruendung": "Erfundener Vorschlag"}, JETZT_206)
+    antwort = await _entscheide_205(c, "Z1", _eintraege_206(c)[-1]["nr"], "uebernehmen")
+    assert antwort.status == 200, await antwort.text()
+    assert (await antwort.json())["stand"] == "erledigt"
+    assert _zuordnung_zeilen(c) == [("Z1", c.h_pdf, 11900, "manuell")]
+    assert _quellen_249(c) == ["m-link-249/link", "m-link-249/mail"] and c.h not in c.m.zustand()["anhaenge"]
+
+
+def _kein_beleg_pdf_249():
+    from conftest import text_pdf
+
+    return text_pdf(["Beispiel Shop GmbH", "Willkommen im Beispiel Shop, schön dass Sie da sind.",
+                     "Hier finden Sie unser ganzes Sortiment für Ihr Büro."])
+
+
+@pytest.mark.parametrize("weg", ["archivieren", "zuordnen"])
+@pytest.mark.parametrize("daten,grund,erwartet", [
+    (None, "Rechnung nur im Kundenportal", "Rechnung nur im Kundenportal"),
+    (None, "Rechnung per Link nicht erreichbar", "Rechnung per Link nicht erreichbar"),
+    ("kein-beleg", None, "Link-Datei: kein Belegmerkmal")])
+async def test_249_ac4_nicht_ladbar_422_link_mit_grund_nichts_archiviert(zahlungen_client, monkeypatch, weg, daten, grund,
+                                                                          erwartet):
+    c = await _client_249(zahlungen_client, monkeypatch, _kein_beleg_pdf_249() if daten else None, grund)
+    vorher = c.m.zustand_roh()
+    antwort = await (c.post_an(f"/api/aufgaben/{c.h}/archivieren") if weg == "archivieren" else _zuordnen(c, "Z1", c.h))
+    assert antwort.status == 422 and await antwort.json() == {"fehler": "link", "grund": erwartet}
+    assert c.m.archiv_dateien() == [] and c.m.index() == [] and _zuordnung_zeilen(c) == []
+    assert c.m.zustand_roh() == vorher and c.m.zustand()["anhaenge"][c.h]["stand"] == "offen"
+
+
+async def test_249_ac8_anhang_und_mail_ohne_link_rufen_keinen_link_ab(zahlungen_client, monkeypatch):
+    from conftest import link_fall
+
+    c = await _client_249(zahlungen_client, monkeypatch, "rechnung", anhaenge=[_a167("rechnung.pdf")])
+    sha = c.m.sha("rechnung.pdf")
+    antwort = await _zuordnen(c, "Z1", sha)
+    assert antwort.status == 200 and (await antwort.json())["sha256"] == sha
+    ohne = link_fall(c.m, "m-ohne-link-249", text="Guten Tag,\nIhre Quittung folgt per Post.\n")
+    assert (await c.post_an(f"/api/aufgaben/{ohne}/archivieren")).status == 200
+    assert c.abruf.aufrufe == [] and _zuordnung_zeilen(c) == [("Z1", sha, 11900, "manuell")]
+    assert "m-ohne-link-249/mail" in _quellen_249(c) and not [q for q in _quellen_249(c) if q.endswith("/link")]
+
+
+async def test_249_ac9_geladene_datei_gehoert_einer_anderen_zahlung_409_nichts_archiviert(zahlungen_client, monkeypatch):
+    from belege import zuordnung
+
+    c = await _client_249(zahlungen_client, monkeypatch, "rechnung")
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [("Z-ALT", c.h_pdf, 11900, "name")], "2026-12-03T05:17:00+00:00")
+    vorher = c.m.zustand_roh()
+    antwort = await _zuordnen(c, "Z1", c.h)
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "vergeben"}
+    assert c.m.archiv_dateien() == [] and c.m.zustand_roh() == vorher
+    assert _zuordnung_zeilen(c) == [("Z-ALT", c.h_pdf, 11900, "name")]
+
+
+@pytest.mark.parametrize("ladbar", [True, False])
+async def test_249_ac11_postfach_fund_eines_hinweis_vorschlags(zahlungen_client, monkeypatch, ladbar):
+    from belege import zahlungshinweis
+
+    c = await _client_249(zahlungen_client, monkeypatch, "rechnung" if ladbar else None, merken=False)
+    zahlungshinweis.speichere(c.m.bewegungen, "Z1", "Die Quittung vom Shop", {"aktion": {
+        "aktion": "zuordnen", "sha256": c.h, "quelle": "postfach", "dateiname": "Mail_2027-01-01_Ihre_Quittung.eml",
+        "mail_id": "m-link-249"}, "begruendung": "Erfundener Vorschlag"}, JETZT_206)
+    nr = _eintraege_206(c)[-1]["nr"]
+    antwort = await _entscheide_205(c, "Z1", nr, "uebernehmen")
+    if ladbar:
+        assert antwort.status == 200, await antwort.text()
+        assert _zuordnung_zeilen(c) == [("Z1", c.h_pdf, 11900, "manuell")]
+        assert _quellen_249(c) == ["m-link-249/link", "m-link-249/mail"]
+    else:
+        assert antwort.status == 422 and await antwort.json() == {"fehler": "link", "grund": "Rechnung nur im Kundenportal"}
+        assert c.m.archiv_dateien() == [] and _zuordnung_zeilen(c) == [] and _eintraege_206(c)[-1]["nr"] == nr

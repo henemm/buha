@@ -329,6 +329,25 @@ async def test_27_ac10_spaeter_blendet_aus_bis_neu_laden_oder_zurueckkehren(vers
     assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt
 
 
+async def test_241_karte_nicht_ueber_ungespeicherten_eingaben(versionen):
+    """#241 (PWA-04): Solange ein Eingabefeld ungespeicherten Text hält, erscheint die Karte nicht; danach kommt sie."""
+    seite, ausliefern = versionen
+    karte = seite.locator("#neu")
+    await seite.evaluate("""() => { const f = document.createElement('input'); f.id = 'probefeld'; f.type = 'text';
+      document.body.append(f); }""")
+    await seite.locator("#probefeld").fill("angefangener Hinweis")
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    assert await seite.evaluate("new Promise(f => { const p = () => navigator.serviceWorker.getRegistration()"
+                                ".then(r => r.waiting ? f(true) : setTimeout(p, 50)); p(); })")
+    await seite.evaluate(ZURUECK)
+    await seite.wait_for_timeout(500)
+    await expect(karte).to_be_hidden()  # die neue Fassung ist bereit, die Karte bleibt aus
+    await seite.locator("#probefeld").fill("")  # Text weg (gespeichert oder geleert)
+    await expect(karte).to_be_visible(timeout=5000)
+    await seite.locator("#probefeld").fill("wieder etwas")  # wieder angefangen: Karte geht weg
+    await expect(karte).to_be_hidden()
+
 async def test_27_ac11_unvollstaendige_fassung_wird_verworfen(versionen):
     seite, ausliefern = versionen
     alt = await seite.evaluate(FRAGE_HELFER, "laeuft")
@@ -7899,3 +7918,36 @@ async def test_282_ac5_ohne_visual_viewport_startet_die_app(pruef_seite):
     await asyncio.sleep(0.4)
     assert not await seite.evaluate("document.documentElement.classList.contains('tastatur')")
     assert fehler == []
+
+
+# ==== #249: Ablehnung eines Link-Falls zeigt den Grund (docs/specs/fast/link-fall-zuordnen.md) =====================
+
+SATZ_249 = ("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. "
+            "Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.")
+LINK_422_249 = {"status": 422, "content_type": "application/json",
+                "body": json.dumps({"fehler": "link", "grund": "Rechnung nur im Kundenportal"})}
+
+
+async def test_249_ac6_archivieren_abgelehnt_zeigt_text_samt_grund(anhaenge_seite):
+    async def vorher(seite):
+        await seite.route("**/api/aufgaben/*/archivieren", lambda r: r.fulfill(**LINK_422_249))
+
+    seite = await anhaenge_seite(vorher=vorher)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await knopf(seite, "Archivieren").click()
+    await expect(seite.locator("#anhang").get_by_text(SATZ_249, exact=True)).to_be_visible()
+    await expect(seite.locator("#anhang").get_by_text("Keine Verbindung.", exact=True)).to_have_count(0)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+
+
+async def test_249_ac6_zuordnen_abgelehnt_zeigt_text_samt_grund(anhaenge_seite):
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        await seite.route("**/api/zahlungen/*/zuordnen", lambda r: r.fulfill(**LINK_422_249))
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
+    await zahlung_waehlen(seite, 0)
+    await zuordnen_knoepfe(seite).click()
+    await expect(vorschlaege_kasten(seite).get_by_text(SATZ_249, exact=True)).to_be_visible()
+    await expect(vorschlaege_kasten(seite).get_by_text("Keine Verbindung.", exact=True)).to_have_count(0)
+    await expect(zahlung_zeilen(seite)).to_have_count(2)

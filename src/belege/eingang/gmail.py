@@ -334,7 +334,7 @@ def beurteile_ohne_anhang(fund: Fund, archiv: Archiv, regeln, bekannt, bericht: 
     betreff = fund.info["betreff"] or ""
     urteil = erkennung.beurteile_mail(betreff, fund.text, regeln, bekannt, massenmail=fund.massenmail)
     if urteil.grund == erkennung.PER_LINK and linkabruf is not None:
-        link, grund = _per_link(fund, linkabruf, regeln, bekannt)
+        link, grund = mit_link(fund, linkabruf, regeln, bekannt)
         if link is not None:
             return [link, fund]  # erst die Datei: fehlt sie nach einem Abbruch, lädt der nächste Lauf sie neu
         urteil = erkennung.Urteil(erkennung.UNKLAR, grund)
@@ -346,9 +346,9 @@ def beurteile_ohne_anhang(fund: Fund, archiv: Archiv, regeln, bekannt, bericht: 
     return [fund] if urteil.art == erkennung.BELEG else []
 
 
-def _per_link(fund: Fund, linkabruf, regeln, bekannt) -> tuple[Fund | None, str]:
+def mit_link(fund: Fund, linkabruf, regeln, bekannt) -> tuple[Fund | None, str]:
     """#235: Lädt die Rechnungslinks der Mail der Reihe nach; die erste Datei, die die Erkennung als Beleg einstuft, als
-    Fund. Sonst None und der Grund zum ersten Link."""
+    Fund. Sonst None und der Grund zum ersten Link. #249: auch beim Archivieren und Zuordnen (`vorlage.mit_rechnung`)."""
     gruende = []
     for url in erkennung.rechnungslinks(fund.text):
         ergebnis = linkabruf(url)
