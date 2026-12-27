@@ -41,3 +41,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0033](0033-web-app-baut-auf-den-erprobten-pwas-auf.md) | Die Web-App baut auf den erprobten PWAs des Betreibers auf (Paula, Frieda, Kotoba, Gregor), Abweichung nur mit Grund | 2026-12-27 |
 | [0034](0034-rechnung-per-link-laden.md) | Rechnung hinter einem Link lädt BuHa einmal lesend und archiviert sie nur nach erkannter Rechnung; baut auf [ADR-0022](0022-rechnung-im-mailtext.md) auf | 2026-12-27 |
 | [0035](0035-firmenpostfach-direkt-per-imap-nur-lesend.md) | Firmenpostfach direkt per IMAP lesen, nur lesend, mit denselben Regeln wie Gmail (Status: gilt, eingeschaltet erst mit #260) | 2026-12-27 |
+| [0036](0036-abrufweg-je-anbieter.md) | Abrufweg je Anbieter: Mail vor Schnittstelle vor Kundenbereich; Anbieterliste in [abrufwege.md](../abrufwege.md) | 2026-12-27 |

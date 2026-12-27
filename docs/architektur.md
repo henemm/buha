@@ -669,6 +669,9 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   Grund („Rechnung nur im Kundenportal“ bei Anmeldeseite oder 401/403, „Rechnung per Link nicht erreichbar“,
   „Link-Datei: <Grund der Erkennung>“); offene Einträge mit altem Grund bekommen den neuen, weggelassene bleiben
   unverändert. Der Probelauf (`--trocken`) ruft Links lesend ab.
+- **Abrufweg je Anbieter (#243, ADR-0036).** Rechnungen, die nicht von selbst ins Belegpostfach kommen, holt der erste
+  tragfähige Weg aus der Rangfolge Mail, Link in der Mail, Schnittstelle, Kundenbereich; alle Wege enden in
+  `eingang.kern.nimm_auf`. Rangfolge und Anbieterliste: [abrufwege.md](abrufwege.md).
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)
