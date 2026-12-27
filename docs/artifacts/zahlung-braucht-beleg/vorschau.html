@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>#219 Zahlung braucht Beleg – Entwurf</title>
+<style>
+  :root { --grund: #f2f3ee; --karte: #ffffff; --text: #1b2a24; --leise: #5b6660; --gruen: #1f6b55; --warn: #9a5b13; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 48px 56px; background: var(--grund); color: var(--text);
+         font: 16px/1.45 -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; width: 1800px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  .unter { color: var(--leise); margin: 0 0 28px; max-width: 1200px; }
+  .reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-bottom: 28px; }
+  .karte { background: var(--karte); border-radius: 18px; padding: 20px 22px 22px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .karte h2 { font-size: 19px; margin: 0 0 4px; }
+  .karte p { margin: 0 0 14px; color: var(--leise); font-size: 15px; }
+  .karte img { width: 100%; border-radius: 10px; border: 1px solid #e2e4dd; display: block; }
+  .marke { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; margin-left: 8px; vertical-align: 2px; }
+  .empf { background: var(--gruen); color: #fff; }
+  .heute { background: #e4e6df; color: var(--text); }
+  .erkl { display: flex; flex-direction: column; justify-content: center; }
+  .erkl ul { margin: 6px 0 0; padding-left: 20px; }
+  .erkl li { margin-bottom: 8px; }
+  .plus { color: var(--gruen); font-weight: 600; }
+  .minus { color: var(--warn); font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Offener Anhang: Braucht eine Zahlung im Konto diesen Beleg?</h1>
+<p class="unter">Heute sagt die Detailansicht nur dann etwas zu Zahlungen, wenn eine passende Zahlung gefunden wurde. Fehlt der Kasten, bleibt offen, ob gar keine Zahlung wartet oder ob sie schon einen Beleg hat. Beide Entwürfe geben immer eine Antwort. Alle Daten sind erfunden.</p>
+
+<div class="reihe">
+  <div class="karte">
+    <h2>Heute <span class="marke heute">Ist-Stand</span></h2>
+    <p>Keine passende Zahlung → kein Hinweis. Man weiß nicht, ob geprüft wurde.</p>
+    <img src="heute.png" alt="Heute">
+  </div>
+  <div class="karte erkl">
+    <h2>Was beide Entwürfe zeigen</h2>
+    <ul>
+      <li><b>Keine Zahlung wartet:</b> mit dem geprüften Zeitraum und den drei üblichen Gründen (noch nicht bezahlt, anderes Konto oder bar, gar kein Beleg).</li>
+      <li><b>Passende Zahlung hat schon einen Beleg:</b> mit Name und Datum dieser Zahlung, als Hinweis auf einen möglichen Doppelbeleg.</li>
+      <li><b>Passende Zahlungen ohne Beleg:</b> wie heute, mit Zuordnen.</li>
+      <li>Ohne abgeglichenes Konto behauptet die App nichts.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="reihe">
+  <div class="karte">
+    <h2>A · Kasten immer da – keine Zahlung wartet</h2>
+    <p>Der Kasten „Gehört zu einer Zahlung?“ steht immer unter dem Hinweis an Claude. <span class="minus">Nachteil:</span> erst nach Rollen sichtbar.</p>
+    <img src="a-keine.png" alt="Entwurf A, keine Zahlung">
+  </div>
+  <div class="karte">
+    <h2>B · Antwort in den Angaben – keine Zahlung wartet <span class="marke empf">Empfehlung</span></h2>
+    <p>Neue Zeile „Zahlung im Konto“ direkt unter „Warum offen“. <span class="plus">Vorteil:</span> ohne Rollen sichtbar, Aufbau der Seite bleibt.</p>
+    <img src="b-keine.png" alt="Entwurf B, keine Zahlung">
+  </div>
+</div>
+
+<div class="reihe">
+  <div class="karte">
+    <h2>A · Passende Zahlung ist schon belegt</h2>
+    <p>Im Kasten die Zahlung mit dem Beleg, der schon an ihr hängt.</p>
+    <img src="a-belegt.png" alt="Entwurf A, schon belegt">
+  </div>
+  <div class="karte">
+    <h2>B · Passende Zahlung ist schon belegt</h2>
+    <p>Die Zeile nennt Zahlung und Datum, farbig als möglicher Doppelbeleg.</p>
+    <img src="b-belegt.png" alt="Entwurf B, schon belegt">
+  </div>
+</div>
+</body>
+</html>
