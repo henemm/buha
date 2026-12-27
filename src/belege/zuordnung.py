@@ -29,6 +29,7 @@ from .kontierung import FIRMENBEIWOERTER, namenswoerter
 PROGRAMM = f"belege {__version__}"
 VOR_WEIT = 60  # #75: Rechnung erst nach der Zahlung ausgestellt; nur mit Namenstreffer und genau einem Kandidaten
 VOR, NACH = 7, 60  # Zahltag frühestens 7 Tage vor, spätestens 60 Tage nach dem Belegdatum
+SERIE_MIN = 8  # #246: so lange Buchstaben-Vorsilbe der Rechnungsnummer kennzeichnet die Serie eines Kontos (nicht „INV“)
 EINDEUTIG_NACH = 3  # #168: Regel „eindeutig“: Zahltag 0 bis 3 Tage nach dem Belegdatum
 WEIT_VOR, WEIT_NACH = 60, 365  # #168: weites Fenster, in dem kein zweiter Beleg bzw. keine zweite Zahlung gleichen Betrags liegt
 NACH_FREMD = 10  # #145: Fremdwährung wird am Belegtag per Karte gezahlt; 60 Tage machten Monatsabos mehrdeutig
@@ -149,7 +150,8 @@ def lies_regeln(pfad: Path) -> list[dict]:
     return [dict(zip(("schluessel", "name", "grund", "zeitpunkt"), z)) for z in zeilen]
 
 
-def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None, frueh: bool = False) -> str | None:
+def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None, frueh: bool = False,
+           serie: dict[str, set[str]] | None = None) -> str | None:
     """'nummer', 'name' oder None, wenn der Beleg kein Kandidat der Zahlung ist. EUR: Betrag exakt;
     Währung in KURS (#145): Euro-Betrag der Zahlung im Kursband, Zahltag höchstens NACH_FREMD Tage nach dem Beleg."""
     kurs = KURS.get(a.waehrung)
@@ -169,7 +171,8 @@ def _regel(t: dict, a: Angaben, gelernt: dict[str, set[str]] | None = None, frue
     gelernt = (gelernt or {}).get(normiert(t.get("gegenpartei") or ""), ())  # #72: Aussteller zum Banknamen aus bestätigten Paaren
     # #74: bei Eingängen steht der Kunde als Empfänger auf der eigenen Ausgangsrechnung
     for partei in (a.aussteller, a.empfaenger if t["betrag"] > 0 else None):
-        if partei and (_nennt_name(woerter, partei) or partei.lower() in gelernt):
+        namen = {partei, *(serie or {}).get(partei, ())} if partei else ()  # #246: frühere Aussteller derselben Serie
+        if partei and (any(_nennt_name(woerter, n) for n in namen) or partei.lower() in gelernt):
             return "frueh" if tage < -VOR else "name"
     if tage < -VOR:
         return None  # #75: das frühe Fenster gilt nur mit Namenstreffer
@@ -379,9 +382,10 @@ def _paare(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergebe
     offen = [t for t in zahlungen(transaktionen) if t["finom_id"] not in vergeben and t.get("datum") and t["betrag"]]
     frei = [(s, a) for s, a in _einzeln(belege, vergeben) if s not in vergeben and a.brutto and a.waehrung in ("EUR", *KURS)
             and (a.datum or a.leistungsdatum)]
+    serie = _serien(belege)
     # Mit frühem Fenster sind die gewohnten Kandidaten genau die mit einer anderen Regel als „frueh“.
     weit = [(t, s, r, _tag(t["datum"]), _tag(a.datum or a.leistungsdatum))
-            for t in offen for s, a in frei if (r := _regel(t, a, gelernt, True))]
+            for t in offen for s, a in frei if (r := _regel(t, a, gelernt, True, serie))]
     kandidaten = [k for k in weit if k[2] != "frueh"]
     belegt_z, belegt_b = {k[0]["finom_id"] for k in kandidaten}, {k[1] for k in kandidaten}
     # #75: frühes Fenster nur für Zahlungen und Belege ohne gewohnten Kandidaten, und nur bei genau einem Kandidaten (EUR)
@@ -397,6 +401,16 @@ def _paare(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergebe
         je_beleg.setdefault(k[1], []).append(k)
     return sorted((k[0]["finom_id"], k[1], abs(k[0]["betrag"]), k[2]) for k in kandidaten
                   if _beste(je_zahlung[k[0]["finom_id"]], k, 4) and _beste(je_beleg[k[1]], k, 3))
+
+
+def _serien(belege: list[tuple[str, Angaben]]) -> dict[str, set[str]]:
+    """#246: Aussteller → andere Aussteller mit Rechnungsnummern derselben Serie (gleiche Buchstaben-Vorsilbe ab SERIE_MIN
+    Zeichen), etwa nach dem Wechsel des Rechtsträgers bei gleichem Rechnungskonto."""
+    gruppen: dict[str, set[str]] = {}
+    for _, a in belege:
+        if a.aussteller and len(vorsilbe := re.match(r"[A-Z]*", normiert(a.rechnungsnummer or "")).group()) >= SERIE_MIN:
+            gruppen.setdefault(vorsilbe, set()).add(a.aussteller)
+    return {n: g - {n} for g in gruppen.values() if len(g) > 1 for n in g}
 
 
 def _gleichwertig(weit: list, frei: dict[str, Angaben]) -> list:

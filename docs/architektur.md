@@ -83,6 +83,13 @@ kein Skript; Texte aus dem Katalog mit `html.escape`). Mit `BUHA_MAIL_DATEI` tr�
 als `POST` mit JSON und gibt den Status zurück (200 weiter, 401 Fehler „Code“, 429 „zu viele“, sonst und bei Netzfehler
 „Keine Verbindung.“). Der Knopf „Abmelden“ steht in der Kopfzeile der Liste.
 
+**Zeitgrenze für Anfragen (#239, Muster von Kotoba #72, ADR-0033):** Jeder Abruf der Web-App läuft über `anfrage()` in `app.js`
+mit `AbortController`; die Grenze gilt auch für das Lesen des Antworttexts (eine Antwort, die beginnt und stockt, hängt sonst
+ohne Ende). Ein Abbruch zählt als Netzfehler („Keine Verbindung.“ mit „Erneut versuchen“ bzw. „Nochmal“). Kurz, 10 s: Listen,
+Entscheidungen, Suche, Prüfen, Anmeldung. Lang, 120 s: Beleg hochladen (bis 20 MB über Mobilfunk) und Übergabe erzeugen (der
+Dienst packt das Quartal erst). Downloads sind Links, kein Abruf der App. Der Service Worker (`sw.js`) hat keine Grenze: sein
+Netzabruf betrifft nur Gerüst und Texte, die erst nach dem Vorrat kommen.
+
 Zwischenspeicher: `localStorage`-Schlüssel `buha-anmeldung` mit genau `{adresse, bis}` (`bis` = Anfordern + 10 Minuten,
 Gerätuhr), nie Code oder Token. Steht beim Start oder beim Wechsel in die Anmeldung ein gültiger Eintrag da, zeigt die App
 Schritt 2 (übersteht Neuladen und das Beenden der App im Hintergrund am iPhone); abgelaufen oder unlesbar wird er
