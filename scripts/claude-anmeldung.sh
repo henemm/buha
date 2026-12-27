@@ -6,6 +6,7 @@
 set -euo pipefail
 
 UMGEBUNGSDATEI="${BUHA_ENV_DATEI:-$HOME/.config/buha/buha.env}"
+ABLAUFDATEI="${BUHA_TOKEN_ABLAUF_DATEI:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/daten/claude-token-ablauf}"
 HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ -t 0 ]; then
@@ -33,6 +34,14 @@ chmod 600 "$neu"
 mv "$neu" "$UMGEBUNGSDATEI"
 trap - EXIT
 echo "Token in $UMGEBUNGSDATEI eingetragen (Rechte 600)."
+
+# Ablaufdatum (#230): das Token gilt ein Jahr. Nur das Datum wird festgehalten, nie das Token; das Server-Monitoring
+# warnt 30 Tage vorher.
+ablauf="$(date -u -d '+365 days' +%F 2>/dev/null || date -u -v+365d +%F)"
+mkdir -p "$(dirname "$ABLAUFDATEI")"
+printf '%s\n' "$ablauf" > "$ABLAUFDATEI.neu"
+mv "$ABLAUFDATEI.neu" "$ABLAUFDATEI"
+echo "Ablaufdatum $ablauf in $ABLAUFDATEI festgehalten."
 
 if [ "${BUHA_OHNE_PRUEFUNG:-}" = "1" ]; then
   exit 0
