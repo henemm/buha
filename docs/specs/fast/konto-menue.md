@@ -80,3 +80,10 @@ Umsetzung beginnt erst, wenn #258 und #272 im Hauptstand sind; diese Spec baut a
   berücksichtigt nur sichtbare Menüpunkte; Punkte mit `hidden` (auch in einem verborgenen Vorfahren) werden
   übersprungen. #237 setzt nach dem Merge unter den Versionskopf einen Block `#versionBlock` mit eigenem Menüpunkt;
   dessen Markup gehört nicht zu #266. Gezielter Test: ein verborgener Menüpunkt wird beim Wandern übersprungen.
+- 27.12.2026, Auftrag des Leitstands (Rest aus #284, dort geschlossen): Das Menü erhält zwischen „Was ist neu“ und
+  „Abmelden“ den Menüpunkt „Claude“ (Text aus dem vorhandenen `claude.titel`, kein neuer Wortlaut), nur mit Merkmal
+  `data-oeffnet="claude"`; das Fenster `#claude` öffnet sich über den vorhandenen Auslöser aus #284 selbst, das Menü
+  schließt dabei. Nach dem Schließen des Fensters liegt der Fokus auf „Konto“ (nicht auf dem verborgenen Menüpunkt).
+  Reihenfolge der Menüpunkte damit: „Was ist neu“, „Claude“, „Abmelden“; AC-2/AC-3 gelten mit dieser Reihenfolge
+  (Pfeil runter von „Was ist neu“ führt zu „Claude“, Pfeil hoch auf dem Knopf weiter zu „Abmelden“).
+  Gezielter Test: Auswahl von „Claude“ im Menü öffnet das Fenster „Claude“; nach Esc liegt der Fokus auf „Konto“.
