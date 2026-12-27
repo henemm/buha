@@ -5760,3 +5760,72 @@ def test_198_ac8_neue_texte_im_katalog_und_kein_werkzeugwort():
     werte = set(texte_de.TEXTE.values())
     assert [w for w in NEUE_WORTLAUTE_198 if w not in werte] == []
     assert [(k, v) for k, v in texte_de.TEXTE.items() if WERKZEUGWORT.search(v)] == []
+
+
+# ==== #203: Zahlungen an Finanzbehörden als Zeile der Regelgruppe (docs/specs/fast/finanzamt-regel.md) ==============
+
+NEUE_WORTLAUTE_203 = ["Zahlungen an Finanzbehörden", "Automatisch erkannt · {n} Zahlungen", "Automatisch erkannt · 1 Zahlung",
+                      "Automatisch erkannt", "Ausschalten", "Ausgeschaltet · {n} Zahlungen stehen unter den Aufgaben",
+                      "Ausgeschaltet · 1 Zahlung steht unter den Aufgaben", "Ausgeschaltet", "Einschalten"]
+
+
+def zahlungen_203():
+    """Eine Zahlung ans Finanzamt, eine an einen Lieferanten (erfunden)."""
+    from conftest import zahlung
+
+    return [zahlung("Z-FA", tag_vor(30), -50000, "Finanzamt Musterstadt", "Umsatzsteuer Voranmeldung"),
+            zahlung("Z-LIEF", tag_vor(40), -11900, "Beispiel Software GmbH", "Rechnung 77")]
+
+
+def automatik_zeile(seite):
+    return seite.locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden")
+
+
+async def _stand_203(seite, aus: bool):
+    zeile = automatik_zeile(seite)
+    await expect(zeile).to_have_count(1)
+    await expect(zeile.locator(".name")).to_have_text("Zahlungen an Finanzbehörden")
+    if aus:
+        await expect(zeile.locator(".sub")).to_have_text("Ausgeschaltet · 1 Zahlung steht unter den Aufgaben")
+        await expect(zeile.get_by_role("button", name="Einschalten", exact=True)).to_be_visible()
+        await expect(zahlung_zeilen(seite)).to_have_count(2)
+        await expect(zahlung_zeilen(seite).filter(has_text="Finanzamt Musterstadt")).to_have_count(1)
+        await expect(seite.locator(ZAHL)).to_have_text("2")
+    else:
+        await expect(zeile.locator(".sub")).to_have_text("Automatisch erkannt · 1 Zahlung")
+        await expect(zeile.get_by_role("button", name="Ausschalten", exact=True)).to_be_visible()
+        await expect(zahlung_zeilen(seite)).to_have_count(1)
+        await expect(zahlung_zeilen(seite).first).to_contain_text("Beispiel Software GmbH")
+        await expect(seite.locator(ZAHL)).to_have_text("1")
+    await expect(seite.locator("#regelKopf")).to_be_visible()
+    await expect(seite.locator("#regelKopf")).to_contain_text("Regeln: Kein Beleg nötig")
+    await expect(seite.locator("#regelKopf span")).to_have_text("1 Regel")  # die Gruppenzahl zählt die Zeile mit
+
+
+async def test_203_ac11_nur_die_lieferantenzahlung_offen_und_regelzeile_automatisch_erkannt(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_203())
+    await _stand_203(seite, aus=False)
+    await expect(seite.locator("#zahlungKopf b")).to_have_text("Zahlungen ohne Beleg")
+    knopf = automatik_zeile(seite).get_by_role("button", name="Ausschalten", exact=True)
+    assert (await knopf.bounding_box())["height"] >= 44
+
+
+async def test_203_ac12_ausschalten_und_einschalten_mit_neuladen(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_203())
+    await _stand_203(seite, aus=False)
+    await automatik_zeile(seite).get_by_role("button", name="Ausschalten", exact=True).click()
+    await _stand_203(seite, aus=True)
+    await seite.reload()
+    await _stand_203(seite, aus=True)
+    await automatik_zeile(seite).get_by_role("button", name="Einschalten", exact=True).click()
+    await _stand_203(seite, aus=False)
+    await seite.reload()
+    await _stand_203(seite, aus=False)
+    assert [a for a in seite.anfragen if not a.startswith(seite.adresse + "/")] == []
+
+
+def test_203_wortlaute_im_katalog():
+    from belege import texte_de
+
+    werte = set(texte_de.TEXTE.values())
+    assert [w for w in NEUE_WORTLAUTE_203 if w not in werte] == []

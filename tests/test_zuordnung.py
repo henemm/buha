@@ -1244,9 +1244,9 @@ def _regel_db(tmp_path):
 
     pfad = tmp_path / "daten" / "bewegungen.sqlite"
     zahlungen_anlegen(pfad, [
-        zahlung("R-1", "2026-11-30", -10000, "Finanzamt Beispielstadt", "Vorauszahlung"),
-        zahlung("R-2", "2026-11-15", -20000, "FINANZAMT  BEISPIELSTADT", "Vorauszahlung Vorquartal"),
-        zahlung("R-BELEG", "2026-11-10", -30000, "Finanzamt Beispielstadt", "mit Beleg"),
+        zahlung("R-1", "2026-11-30", -10000, "Stadtkasse Beispielstadt", "Vorauszahlung"),
+        zahlung("R-2", "2026-11-15", -20000, "STADTKASSE  BEISPIELSTADT", "Vorauszahlung Vorquartal"),
+        zahlung("R-BELEG", "2026-11-10", -30000, "Stadtkasse Beispielstadt", "mit Beleg"),
         zahlung("R-ANDERE", "2026-11-20", -490, "Beispielbank AG", "Kontoführung"),
         zahlung("R-LEER", "2026-11-21", -100, None, ""),
     ], ("R-BELEG",))
@@ -1263,7 +1263,7 @@ def test_155_ac1_regel_trifft_jede_zahlung_der_gegenpartei_ohne_beleg_andere_ble
     assert s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True) is True
     assert _offen(s) == ["R-LEER", "R-ANDERE"]  # R-2 derselben normierten Gegenpartei fällt mit weg
     regeln = s.regeln()
-    assert regeln == [{"schluessel": "FINANZAMTBEISPIELSTADT", "name": "Finanzamt Beispielstadt",
+    assert regeln == [{"schluessel": "STADTKASSEBEISPIELSTADT", "name": "Stadtkasse Beispielstadt",
                        "grund": "Zahlung ans Finanzamt", "zeitpunkt": "2026-12-26T08:00:00+00:00"}]
 
 
@@ -1284,7 +1284,7 @@ def test_155_ac2_spaetere_zahlung_derselben_gegenpartei_ist_keine_aufgabe(tmp_pa
     s = zuordnung.Speicher(pfad)
     s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
     db = sqlite3.connect(pfad)
-    z = zahlung("R-SPAET", "2026-12-20", -5000, "Finanzamt Beispielstadt", "Vorauszahlung Dezember")
+    z = zahlung("R-SPAET", "2026-12-20", -5000, "Stadtkasse Beispielstadt", "Vorauszahlung Dezember")
     db.execute("INSERT INTO transaktion (finom_id, datum, betrag, waehrung, richtung, status, gegenpartei, iban, zweck, roh, "
                "erstmals, zuletzt) VALUES (?, ?, ?, 'EUR', 'Outgoing', 'Completed', ?, ?, ?, '{}', 'x', 'x')",
                (z["finom_id"], z["datum"], z["betrag"], z["gegenpartei"], z["iban"], z["zweck"]))
@@ -1330,14 +1330,14 @@ def test_155_ac1_erste_regel_gewinnt_und_zweiter_einzeleintrag_aendert_nichts(tm
     s = zuordnung.Speicher(_regel_db(tmp_path))
     assert s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True) is True
     assert s.kein_beleg("R-2", "Anderer Grund", "2026-12-26T09:00:00+00:00", immer=True) is True
-    assert [(r["name"], r["grund"]) for r in s.regeln()] == [("Finanzamt Beispielstadt", "Zahlung ans Finanzamt")]
+    assert [(r["name"], r["grund"]) for r in s.regeln()] == [("Stadtkasse Beispielstadt", "Zahlung ans Finanzamt")]
 
 
 def test_155_ac6_aufheben_loescht_nur_die_regel_einzeleintraege_bleiben(tmp_path):
     s = zuordnung.Speicher(_regel_db(tmp_path))
     s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
-    assert s.regel_aufheben("FINANZAMTBEISPIELSTADT") is True
-    assert s.regel_aufheben("FINANZAMTBEISPIELSTADT") is False
+    assert s.regel_aufheben("STADTKASSEBEISPIELSTADT") is True
+    assert s.regel_aufheben("STADTKASSEBEISPIELSTADT") is False
     assert s.regeln() == []
     assert _offen(s) == ["R-LEER", "R-ANDERE", "R-2"]  # R-1 bleibt als Einzeleintrag weg
 
@@ -1471,3 +1471,93 @@ def test_170_ac1_sortiert_nach_abstand_dann_pruefsumme_hoechstens_zehn_felder_wi
 
 def test_170_ac1_kandidat_ohne_von_und_kaputtes_datum_kein_fehler():
     assert _suche("bahn", [k167("A", absender="Bahn"), k170("B", absender="Bahn", datum="kaputt")]) == ["A", "B"]
+
+
+# ==== #203: Zahlungen an Finanzbehörden automatisch „Kein Beleg nötig“, wirksam beim Lesen ==========================
+
+def _finanzamt_db(tmp_path, zusatz=(), zugeordnet=("Z-BELEG",)):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [
+        zahlung("F-AUS", "2026-11-10", -50000, "Finanzamt Musterstadt", "Umsatzsteuer Voranmeldung Oktober"),
+        zahlung("F-EIN", "2026-11-12", 12000, "Finanzamt Musterstadt", "Erstattung"),
+        zahlung("S-BER", "2026-11-14", -30000, "Muster Steuerberatung GmbH", "Rechnung 12"),
+        zahlung("L-LIEF", "2026-11-16", -11900, "Beispiel Software GmbH", "Rechnung 77"),
+        zahlung("Z-BELEG", "2026-11-18", -5000, "Beispiel Hosting GmbH", "Rechnung 5"),
+        *zusatz,
+    ], zugeordnet)
+    return pfad
+
+
+def _offen_203(pfad):
+    return [z["finom_id"] for z in zuordnung.lies_offene_zahlungen(pfad, "2026-10-01", "2026-12-31")]
+
+
+def _ohne_203(pfad):
+    return [(z["finom_id"], z["grund"], z.get("regel")) for z in zuordnung.lies_ohne_beleg(pfad, "2026-10-01", "2026-12-31")]
+
+
+def _schalter_203(pfad, aus: bool):
+    """Schalter wie in der Spec festgelegt: Zeile `finanzamt` in `automatik_aus` heißt ausgeschaltet."""
+    db = sqlite3.connect(pfad)
+    db.execute("CREATE TABLE IF NOT EXISTS automatik_aus (art TEXT PRIMARY KEY, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
+    if aus:
+        db.execute("INSERT OR IGNORE INTO automatik_aus VALUES ('finanzamt', '2026-12-27T08:00:00+00:00', 'test')")
+    else:
+        db.execute("DELETE FROM automatik_aus WHERE art = 'finanzamt'")
+    db.commit()
+    db.close()
+
+
+AUTOMATISCH_203 = [("F-AUS", "Zahlung ans Finanzamt", "automatisch"), ("F-EIN", "Erstattung vom Finanzamt", "automatisch")]
+
+
+def test_203_ac4_finanzamt_zahlungen_sind_nicht_offen_andere_schon(tmp_path):
+    pfad = _finanzamt_db(tmp_path)
+    vorher = pfad.read_bytes()
+    assert _offen_203(pfad) == ["L-LIEF", "S-BER"]
+    assert pfad.read_bytes() == vorher  # nur lesend, nichts je Zahlung gespeichert
+    db = sqlite3.connect(pfad)
+    assert db.execute("SELECT count(*) FROM ohne_beleg").fetchone() == (0,)
+    assert "automatik_aus" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    db.close()
+
+
+def test_203_ac5_uebergabe_fuehrt_finanzamt_zahlungen_mit_grund_und_regel_automatisch(tmp_path):
+    pfad = _finanzamt_db(tmp_path)
+    assert _ohne_203(pfad) == AUTOMATISCH_203
+    eintrag = zuordnung.lies_ohne_beleg(pfad, "2026-10-01", "2026-12-31")[0]
+    assert {k: eintrag[k] for k in ("finom_id", "datum", "betrag", "gegenpartei", "zweck")} == {
+        "finom_id": "F-AUS", "datum": "2026-11-10", "betrag": -50000, "gegenpartei": "Finanzamt Musterstadt",
+        "zweck": "Umsatzsteuer Voranmeldung Oktober"}
+    assert "zeitpunkt" in eintrag
+    assert zuordnung.lies_ohne_beleg(pfad, "2026-12-01", "2026-12-31") == []  # nur der Zeitraum
+
+
+def test_203_ac6_beleg_deckung_und_einzeleintrag_gehen_vor(tmp_path):
+    from conftest import zahlung
+
+    pfad = _finanzamt_db(tmp_path, zusatz=[
+        zahlung("F-BELEG", "2026-11-20", -40000, "Finanzamt Musterstadt", "Lohnsteuer Oktober"),
+        zahlung("F-EINZEL", "2026-11-21", -700, "Finanzamt Musterstadt", "Säumniszuschlag"),
+        zahlung("F-DATEV", "2026-11-22", -9000, "Finanzamt Musterstadt", "Umsatzsteuer September"),
+    ], zugeordnet=("Z-BELEG", "F-BELEG"))
+    s = zuordnung.Speicher(pfad)
+    assert s.kein_beleg("F-EINZEL", "Bankgebühr", "2026-12-23T08:00:00+00:00") is True
+    s.decke([("F-DATEV", "D-DATEV", 9000, "name")], "2026-12-01T05:17:00+00:00")
+    ohne = _ohne_203(pfad)
+    assert [x for x in ohne if x[2] == "automatisch"] == AUTOMATISCH_203
+    assert ("F-EINZEL", "Bankgebühr", None) in ohne
+    assert not {"F-BELEG", "F-DATEV"} & {x[0] for x in ohne}
+    assert not {"F-BELEG", "F-EINZEL", "F-DATEV"} & set(_offen_203(pfad))
+
+
+def test_203_ac7_ausgeschaltet_stehen_sie_wieder_offen_eingeschaltet_wie_vorher(tmp_path):
+    pfad = _finanzamt_db(tmp_path)
+    _schalter_203(pfad, aus=True)
+    assert _offen_203(pfad) == ["L-LIEF", "S-BER", "F-EIN", "F-AUS"]
+    assert _ohne_203(pfad) == []
+    _schalter_203(pfad, aus=False)
+    assert _offen_203(pfad) == ["L-LIEF", "S-BER"]
+    assert _ohne_203(pfad) == AUTOMATISCH_203

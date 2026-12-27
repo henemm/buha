@@ -242,3 +242,46 @@ def test_154_ac11_messsatz_ohne_fehlentscheidung():
     falsch = [(mail[0], soll, art) for mail, kw, soll in messsatz
               if (art := mail_urteil(*mail, **kw)[0]) != soll]
     assert falsch == []
+
+
+# ==== #203: Zahlungen an Finanzbehörden (docs/specs/fast/finanzamt-regel.md) ======================================
+
+ZWECK_203 = "Steuernummer 12/345/67890 Umsatzsteuer 3. Quartal"
+
+
+@pytest.mark.parametrize("gegenpartei", [
+    "Finanzamt Musterstadt", "Finanzkasse Beispielburg", "Bundeszentralamt für Steuern", "Steuerkasse Muster",
+    "Steuerverwaltung Beispiel",
+    "FINANZAMT MUSTERSTADT", "finanzkasse beispielburg", "Bundeszentralamt fuer Steuern", "Kasse Finanzamt Beispielburg",
+])
+def test_203_ac1_name_einer_finanzbehoerde(gegenpartei):
+    assert e.finanzbehoerde(gegenpartei, "") is True
+    assert e.finanzbehoerde(gegenpartei, "Vorauszahlung") is True
+
+
+@pytest.mark.parametrize("zweck", [ZWECK_203, ZWECK_203.replace("Umsatzsteuer", "Lohnsteuer"),
+                                   "STNR 12/345/67890 USt Okt.", "St.-Nr. 123/456/78901 Körperschaftsteuer 2026",
+                                   "steuernr 12/345/67890 koerperschaftsteuer"])
+def test_203_ac2_zweck_mit_steuernummer_und_steuerart(zweck):
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is True
+
+
+@pytest.mark.parametrize("zweck", ["Steuernummer 12/345/67890 3. Quartal", "Umsatzsteuer 3. Quartal", "Lohnsteuer November",
+                                   "Steuernummer 12/34 Umsatzsteuer", ""])
+def test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht(zweck):
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is False
+
+
+@pytest.mark.parametrize("gegenpartei, zweck", [
+    ("Muster Steuerberatung GmbH", ""),
+    ("Muster Steuerberatung GmbH", "Steuernummer 12/345/67890 Umsatzsteuer"),
+    ("Steuer-Soft GmbH", ""),
+    ("Finanzierung Beispiel AG", ""),
+    ("Beispiel Lohnsteuerhilfeverein", ""),
+    ("Beispiel Lohnsteuerhilfeverein", "Steuernummer 12/345/67890 Lohnsteuer"),
+    ("Steuerkanzlei Muster", ZWECK_203),
+    ("Steuerbüro Beispielburg", ZWECK_203),
+    ("Muster Steuerberater Finanzamt-Service", ""),
+])
+def test_203_ac3_keine_finanzbehoerde(gegenpartei, zweck):
+    assert e.finanzbehoerde(gegenpartei, zweck) is False

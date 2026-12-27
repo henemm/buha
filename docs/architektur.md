@@ -369,6 +369,16 @@ ohne Herunter- und Hochladen.
   `hinweis_stand` und `hinweise`. `zuordnung.lies_ohne_beleg` liefert den übernommenen Hinweistext, die Zahlungsliste
   des Quartalspakets hat dafür nach „Grund“ die Spalte „Hinweis“. Die Oberfläche folgt mit #208. Spec:
   [docs/specs/fast/hinweis-zahlung.md](specs/fast/hinweis-zahlung.md).
+- **Zahlungen an Finanzbehörden (#203, ADR-0031):** `erkennung.finanzbehoerde(gegenpartei, zweck)` erkennt nach festen
+  Regeln (Wortliste und Muster, kein Modell) Zahlungen an und Erstattungen von Finanzbehörden; Steuerberatungen und
+  ähnliche Namen zählen nicht. Die Regel wirkt wie die Regel je Gegenpartei beim Lesen: `zuordnung.lies_offene_zahlungen`
+  lässt erkannte Zahlungen aus, `lies_ohne_beleg` führt sie mit Grund („Zahlung ans Finanzamt“ bzw. „Erstattung vom
+  Finanzamt“, Wortlaut in `texte_de.py`) und `regel: "automatisch"`; nichts wird je Zahlung gespeichert. Ein Einzeleintrag
+  oder ein zugeordneter Beleg geht vor. Gespeichert ist nur der Schalter des Betreibers: Tabelle `automatik_aus` in
+  `bewegungen.sqlite` (Zeile = ausgeschaltet). `POST /api/automatik/<art>/aus` bzw. `…/an` (`dienst.py`, nur mit
+  Schreibrecht, unbekannte Art 404); die Aufgabenliste trägt `automatik`. In der Web-App steht die Regel als Zeile in der
+  Gruppe „Regeln“ mit „Ausschalten“/„Einschalten“ (`app.js`). Spec:
+  [docs/specs/fast/finanzamt-regel.md](specs/fast/finanzamt-regel.md).
 - **Oberfläche:** Vorschläge und Suchfeld je Zahlung in `app.js`/`app.css`/`vorlage.py` (der Kasten steht auch ohne
   Vorschläge; Treffer nach 300 ms Tippause, Antworten alter Fragen werden verworfen), Wortlaute in `texte_de.py`. Nicht
   dabei: Zuordnen vom offenen Anhang aus (#171), Lösen einer Zuordnung.

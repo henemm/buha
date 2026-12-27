@@ -96,6 +96,26 @@ def normiert(text: str) -> str:
     return re.sub(r"[\W_]", "", text).upper()
 
 
+# #203: Zahlungen an und Erstattungen von Finanzbehörden (Wortliste, kein Modell); Texte vorher durch _klein()
+_BEHOERDE = re.compile(r"\b(?:finanzamt|finanzkasse|steuerverwaltung|steuerkasse|bundeszentralamt\s+fuer\s+steuern)")
+_KEINE_BEHOERDE = re.compile(r"steuerberat|steuerkanzlei|lohnsteuerhilfe|steuerbuero")
+_STEUERNUMMER = re.compile(r"\b(?:steuernummer|steuernr|st\.?-?nr|stnr)[\s.:]*[\d/]{8,}")
+_STEUERART = re.compile(r"\b(?:umsatzsteuer|lohnsteuer|koerperschaftsteuer|einkommensteuer|solidaritaetszuschlag|"
+                        r"kapitalertragsteuer|(?:ust|kst)\b)")
+
+
+def _klein(text: str) -> str:
+    return text.lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+
+
+def finanzbehoerde(gegenpartei: str, zweck: str) -> bool:
+    """#203: True für eine Finanzbehörde nach Name oder nach Steuernummer und Steuerart im Zweck; Steuerberater nie."""
+    name, zweck = _klein(gegenpartei or ""), _klein(zweck or "")
+    if _KEINE_BEHOERDE.search(name):
+        return False
+    return bool(_BEHOERDE.search(name) or (_STEUERNUMMER.search(zweck) and _STEUERART.search(zweck)))
+
+
 def pdf_text(daten: bytes) -> str:
     """Text der ersten Seiten; leer, wenn das PDF ein Scan oder nicht lesbar ist."""
     from pypdf import PdfReader
