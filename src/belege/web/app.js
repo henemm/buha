@@ -26,9 +26,13 @@ async function anfrage(pfad, optionen = {}, lesen = jsonOderLeer, grenze = GRENZ
 }
 const jsonOderLeer = a => a.json().catch(() => ({}));
 
-/** GET: 401 wirft NichtAngemeldet, jeder andere Status außer 2xx und ein Netzfehler einen gewöhnlichen Fehler. */
+/** GET: 401 wirft NichtAngemeldet, jeder andere Status außer 2xx und 304 (#280: unverändert, gibt null) und ein Netzfehler
+ * einen gewöhnlichen Fehler. `holt` zählt die laufenden Abrufe. */
+let holt = 0;
 async function holen(pfad) {
-  const [antwort, daten] = await anfrage(pfad, {}, a => a.ok ? a.json() : jsonOderLeer(a));
+  ++holt;
+  const [antwort, daten] = await anfrage(pfad, {}, a => a.ok ? a.json() : jsonOderLeer(a)).finally(() => --holt);
+  if (antwort.status === 304) return null;
   if (antwort.status === 401) throw new NichtAngemeldet(pfad);
   if (!antwort.ok) throw Object.assign(new Error(pfad + ' ' + antwort.status), { status: antwort.status, fehler: daten.fehler });
   return daten;
@@ -137,16 +141,22 @@ async function aufgabenLaden(waehle = null) {
     eintragLoeschen();
     if (weiter()) return;
     ansicht(true, 'aufgaben.titel');
-    [stapel, zahlungen, offen, stapelDa, datev] = [antwort.stapel, antwort.zahlungen ?? [], waehle, true, antwort.datev ?? 0];
-    [regeln, automatik] = [antwort.regeln ?? [], antwort.automatik ?? []];
-    weggelassen = antwort.weggelassen ?? [];
-    [buchungen, auswahl, gebucht, gebuchtAlle] = [antwort.buchungen ?? [], antwort.auswahl ?? auswahl, antwort.gebucht ?? [], false];
+    [offen, gebuchtAlle] = [waehle, false];
+    aufgabenSetzen(antwort);
     anhaengeZeigen();
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
     ladeFehler(fehler, 'aufgaben.titel');
   }
+}
+
+/** Übernimmt die Antwort von /api/aufgaben (ohne Auswahl); `stand` gilt für das stille Nachfragen (#280). */
+function aufgabenSetzen(antwort) {
+  [stapel, zahlungen, stapelDa, datev, ansichtStand] = [antwort.stapel, antwort.zahlungen ?? [], true, antwort.datev ?? 0, antwort.stand];
+  [regeln, automatik] = [antwort.regeln ?? [], antwort.automatik ?? []];
+  weggelassen = antwort.weggelassen ?? [];
+  [buchungen, auswahl, gebucht] = [antwort.buchungen ?? [], antwort.auswahl ?? auswahl, antwort.gebucht ?? []];
 }
 
 /** Ein Anmelde-Aufruf; Knöpfe gesperrt, solange er läuft. -> Status, 0 bei Netzfehler. */
@@ -280,20 +290,23 @@ function belegZeigen(b) {
   angabenSetzen('#belegHerkunft', [['beleg.quelle', T['quelle.' + b.quelle] ?? b.quelle], ['beleg.von', b.von],
     ['beleg.betreff', b.betreff], ['beleg.datei', b.dateiname + ' · ' + groesse(b.groesse)], ['beleg.art', art(b)]]);
 }
+function belegeZeigen() {
+  $('#belegeLeer').hidden = belege.length > 0;
+  $('#belege').hidden = !belege.length;
+  listeZeigen();
+}
 /** Wie die Aufgaben; 503 `archiv` heißt: das Archiv ist nicht erreichbar, andere Störungen siehe ladeFehler. Beim Öffnen ist der neueste Beleg gewählt. */
 async function belegeLaden() {
   const nr = ++ladung;
   try {
     const antwort = await holen('/api/belege');
     if (nr !== ladung) return;
-    ({ belege } = antwort);
+    [belege, ansichtStand] = [antwort.belege, antwort.stand];
     if (!stapelDa) holen('/api/aufgaben').then(a => { stapelDa = true; zahlSetzen(a.stapel.length + (a.zahlungen?.length ?? 0) + (a.buchungen?.length ?? 0)); }).catch(() => {});
     eintragLoeschen();
     ansicht(true, 'belege.titel');
     gewaehlt = null;
-    $('#belegeLeer').hidden = belege.length > 0;
-    $('#belege').hidden = !belege.length;
-    listeZeigen();
+    belegeZeigen();
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
@@ -1649,20 +1662,23 @@ function reiter(q) {
   r.addEventListener('click', () => quartalZeigen(q));
   return r;
 }
+function uebergabeZeigen(bleib) {
+  $('#reiter').replaceChildren(...uebergabe.quartale.map(reiter));
+  const finde = name => uebergabe.quartale.find(q => q.quartal === name);
+  quartalZeigen(finde(bleib) ?? finde(uebergabe.gewaehlt) ?? uebergabe.quartale.at(-1));
+  verlaufZeigen();
+  $('#uebergabe').hidden = false;
+}
 async function uebergabeLaden(bleib = null) {
   const nr = ++ladung;
   try {
     const antwort = await holen('/api/uebergabe');
     if (nr !== ladung) return;
-    uebergabe = antwort;
+    [uebergabe, ansichtStand] = [antwort, antwort.stand];
     if (!stapelDa) holen('/api/aufgaben').then(a => { stapelDa = true; zahlSetzen(a.stapel.length + (a.zahlungen?.length ?? 0) + (a.buchungen?.length ?? 0)); }).catch(() => {});
     eintragLoeschen();
     ansicht(true, 'uebergabe.titel');
-    $('#reiter').replaceChildren(...uebergabe.quartale.map(reiter));
-    const finde = name => uebergabe.quartale.find(q => q.quartal === name);
-    quartalZeigen(finde(bleib) ?? finde(uebergabe.gewaehlt) ?? uebergabe.quartale.at(-1));
-    verlaufZeigen();
-    $('#uebergabe').hidden = false;
+    uebergabeZeigen(bleib);
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
@@ -1742,6 +1758,41 @@ for (const [id, ziel] of [['#navAufgaben', '/'], ['#navBelege', '/#belege'], ['#
   $(id).addEventListener('click', e => { e.preventDefault(); gehe(ziel); });
 }
 addEventListener('popstate', seiteLaden);
+
+// ---- #280 (PWA-05): frische Daten bei Rückkehr in die App -----------------------------------------------------------
+// Bei `visibilitychange` (sichtbar), `focus` und `online` fragt die Seite still mit `?seit=<stand>`; nur bei neuem Stand
+// zeichnet sie neu, Auswahl, Detail, Quartal und Suchtext bleiben. Wer gerade arbeitet, wird nicht gestört (dann bei der
+// nächsten Rückkehr). Steht die Fehlerzeile, lädt #240 neu; deshalb hängt `frisch` vor dessen Ereignissen.
+let ansichtStand = null;
+const ungesendet = () => !$('#anhaenge').hidden && !!($('#zhinweisText').value.trim() || gewaehlterGrund()
+  || $('#zahlungText').value.trim() || datei);
+const stoeren = () => !$('#anmeldung').hidden || !$('#fehler').hidden || !$('#pruefen').hidden || holt > 0
+  || document.activeElement?.matches('input, select, textarea') || anfrageLaeuft() || zuordnenLaeuft || quelleLaeuft
+  || hinweisLaeuft || pruefLaeuft || erzeugen || ungesendet();
+async function frisch() {
+  if (document.visibilityState !== 'visible' || ansichtStand == null || stoeren()) return;
+  const pfad = aufBelegen() ? '/api/belege' : aufUebergabe() ? '/api/uebergabe' : '/api/aufgaben', nr = ladung;
+  let antwort;
+  try { antwort = await holen(pfad + '?seit=' + encodeURIComponent(ansichtStand)); } catch { return; } // still: kein Fehlerbild
+  if (!antwort || nr !== ladung || stoeren()) return; // 304, inzwischen neu geladen oder gewechselt, oder jetzt in Arbeit
+  if (aufBelegen()) {
+    const vorher = gewaehlt;
+    [belege, ansichtStand] = [antwort.belege, antwort.stand];
+    belegeZeigen();
+    if (gewaehlt !== vorher) document.body.classList.remove('beleg-offen');
+  } else if (aufUebergabe()) {
+    [uebergabe, ansichtStand] = [antwort, antwort.stand];
+    uebergabeZeigen(gezeigt?.quartal);
+  } else {
+    const vorher = offen;
+    aufgabenSetzen(antwort);
+    anhaengeZeigen();
+    if (offen !== vorher) document.body.classList.remove('beleg-offen');
+  }
+}
+addEventListener('online', frisch);
+addEventListener('focus', frisch);
+document.addEventListener('visibilitychange', frisch);
 
 // ---- #240: Verbindung kommt von selbst zurück (Vorbild Kotoba outbox.js) -------------------------------------------
 // Scheitert das Laden am Netz (kein Status: Abbruch, Zeitgrenze) oder ist BuHa gestört (#281), fragt die Seite nach 30 s

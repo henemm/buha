@@ -8253,3 +8253,389 @@ async def test_285_bed02_nach_der_eingabe_kommt_zuerst_die_neue_version(versione
         await seite.locator("#probefeld").fill("")
         await expect(karte).to_be_visible()
         await expect(neu).to_be_hidden()  # „Später“ gilt weiter
+
+
+# ---- #280: frische Daten bei Rückkehr in die App (PWA-05): still nachfragen, nur bei Änderung neu zeichnen -------------
+# Der Dienst läuft mit erfundenen Daten; geändert wird direkt in seinen Dateien (wie nach dem täglichen Lauf), bei der
+# Übergabe per Route. Rückkehr: `visibilitychange` (sichtbar), `focus` oder `online`.
+
+RUECKKEHR_280 = {"visibilitychange": "document.dispatchEvent(new Event('visibilitychange'))",
+                 "focus": "window.dispatchEvent(new Event('focus'))",
+                 "online": "window.dispatchEvent(new Event('online'))"}
+SICHT_280 = "w => Object.defineProperty(document, 'visibilityState', {value: w, configurable: true})"
+
+
+def _anhang_dazu_280(m, name="druck-280.pdf", betreff="Rechnung D-280"):
+    from test_dienst import _anhang_dazu_280 as dazu
+
+    dazu(m, name=name)
+    if betreff != "Rechnung D-280":
+        z = m.zustand()
+        next(a for a in z["anhaenge"].values() if a["dateiname"] == name)["betreff"] = betreff
+        with open(m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+            json.dump(z, f, indent=2, ensure_ascii=False)
+
+
+def _anhang_weg_280(m, name):
+    """Der Anhang ist aus der Merkliste verschwunden (etwa anderswo entschieden)."""
+    z = m.zustand()
+    del z["anhaenge"][m.sha(name)]
+    with open(m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+        json.dump(z, f, indent=2, ensure_ascii=False)
+
+
+def _abrufe_280(seite, pfad="/api/aufgaben"):
+    """Alle GET-Abrufe genau dieses Endpunkts (mit oder ohne `?seit=`); `seite.anfragen` mit oder ohne Methode davor."""
+    return [a for a in seite.anfragen if not a.startswith("POST ") and a.split(" ")[-1].split("?")[0].endswith(pfad)]
+
+
+async def _zurueck_280(seite, ereignis="visibilitychange"):
+    await seite.evaluate(RUECKKEHR_280[ereignis])
+
+
+async def _keine_nachfrage_280(seite, pfad="/api/aufgaben"):
+    """Jede Art der Rückkehr, danach fragt die Seite nicht beim Endpunkt nach."""
+    vorher = len(_abrufe_280(seite, pfad))
+    for ereignis in RUECKKEHR_280:
+        await _zurueck_280(seite, ereignis)
+    await seite.wait_for_timeout(800)
+    assert _abrufe_280(seite, pfad)[vorher:] == []
+
+
+async def _warte_280(liste, was="Nachfrage"):
+    for _ in range(100):
+        if liste:
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"{was} kam nie")
+
+
+@pytest.mark.parametrize("ereignis", ["visibilitychange", "focus", "online"])
+async def test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen(anhaenge_seite, ereignis):
+    """AC-1: GIVEN die Aufgabenliste mit drei erfundenen Anhängen ist geladen WHEN der Dienst einen neuen Anhang hat und
+    die App zurückkehrt (visibilitychange/focus/online) THEN steht er ohne Neuladen der Seite in der Liste, die Zahl in
+    der Navigation stimmt."""
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await expect(seite.locator(ZAHL)).to_have_text("3")
+    await seite.evaluate("window.ohneNeuladen280 = true")
+    _anhang_dazu_280(seite.m)
+    await _zurueck_280(seite, ereignis)
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+    await expect(anhang_zeile(seite, "Beispiel Druckerei GmbH")).to_be_visible()
+    await expect(seite.locator(ZAHL)).to_have_text("4")
+    assert await seite.evaluate("window.ohneNeuladen280 === true")
+    await expect(seite.locator("#fehler")).to_be_hidden()
+
+
+async def test_280_ac2_neuer_beleg_nach_rueckkehr(belege_seite):
+    """AC-2: GIVEN die Belegliste mit drei erfundenen Belegen WHEN ein neuer Beleg im Archiv liegt und die App
+    zurückkehrt THEN steht er ohne Neuladen in der Belegliste."""
+    from test_dienst import _beleg_dazu_280
+
+    seite = await belege_seite()
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    await seite.evaluate("window.ohneNeuladen280 = true")
+    _beleg_dazu_280(seite.bestand)
+    await _zurueck_280(seite)
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(4)
+    await expect(zeile(seite, "Beispiel Druckerei GmbH")).to_be_visible()
+    assert await seite.evaluate("window.ohneNeuladen280 === true")
+
+
+async def _umschreiben_280(seite, pfad, aendern):
+    """Route vor dem Dienst: holt die echte Antwort (ohne `seit`), ändert sie mit `aendern(daten)`, setzt `stand` über den
+    Inhalt und antwortet bei gleichem `seit` mit 304 (wie der Dienst nach #280)."""
+    import hashlib
+    import urllib.parse
+
+    async def bedienen(route):
+        url = route.request.url
+        echt = await route.fetch(url=url.split("?")[0])
+        daten = await echt.json()
+        daten.pop("stand", None)
+        aendern(daten)
+        stand = hashlib.sha256(json.dumps(daten, sort_keys=True).encode()).hexdigest()[:16]
+        if urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("seit") == [stand]:
+            await route.fulfill(status=304, headers={"Cache-Control": "no-store"}, body="")
+        else:
+            await route.fulfill(status=200, headers={"Cache-Control": "no-store"}, json={**daten, "stand": stand})
+
+    await seite.route(re.compile(re.escape(pfad) + r"(\?.*)?$"), bedienen)
+
+
+async def test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt(uebergabe_seite):
+    """AC-2: GIVEN die Übergabe mit den Quartalen 2026-4 und 2027-1, gewählt ist 2027-1 (nicht das vorgewählte)
+    WHEN sich die Zahlen von 2027-1 im Dienst ändern und die App zurückkehrt THEN zeigt sie den neuen Stand und
+    2027-1 bleibt gewählt."""
+    from conftest import JETZT_05_01_2027
+
+    aenderung = {}
+
+    def aendern(daten):
+        for q in daten["quartale"]:
+            q["kommt"].update(aenderung.get(q["quartal"], {}))
+
+    async def vorher(seite):
+        await _umschreiben_280(seite, "/api/uebergabe", aendern)
+
+    seite = await uebergabe_seite(jetzt=JETZT_05_01_2027, zusatz=[(70001, 6805, "401", 5000, "2027-01-03", "sicher")],
+                                  pfad="/#uebergabe", vorher=vorher)
+    await expect(seite.locator("#uebergabe")).to_be_visible()
+    await seite.locator("#reiter [data-q='2027-1']").click()
+    await expect(seite.locator("#reiter [data-q='2027-1']")).to_have_attribute("aria-selected", "true")
+    aenderung["2027-1"] = {"buchungen": 42}
+    await _zurueck_280(seite)
+    await expect(seite.locator("#kommtZeilen .kz b").first).to_have_text("42")
+    await expect(seite.locator("#reiter [data-q='2027-1']")).to_have_attribute("aria-selected", "true")
+    await expect(seite.locator("#reiter [data-q='2026-4']")).to_have_attribute("aria-selected", "false")
+
+
+async def test_280_ac3_unveraendert_304_und_dieselben_knoten(anhaenge_seite):
+    """AC-3: GIVEN die geladene Aufgabenliste und ihr `stand` WHEN die App ohne Änderung im Dienst zurückkehrt THEN fragt
+    sie mit `?seit=<stand>`, der Dienst antwortet 304 und die Zeilen der Liste sind dieselben DOM-Knoten."""
+    import urllib.parse
+
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    stand = await seite.evaluate("fetch('/api/aufgaben').then(r => r.json()).then(d => d.stand ?? null)")
+    assert stand, "die Antwort trägt keinen stand"
+    await seite.evaluate("document.querySelectorAll('#anhangZeilen .zeile, #anhang h2').forEach(z => z.dataset.p280 = 'alt')")
+    async with seite.expect_response(lambda r: urllib.parse.urlparse(r.url).path == "/api/aufgaben" and "seit=" in r.url,
+                                     timeout=5000) as info:
+        await _zurueck_280(seite)
+    antwort = await info.value
+    assert antwort.status == 304
+    assert urllib.parse.parse_qs(urllib.parse.urlparse(antwort.url).query)["seit"] == [stand]
+    await seite.wait_for_timeout(300)
+    assert await seite.evaluate("[...document.querySelectorAll('#anhangZeilen .zeile, #anhang h2')].map(z => z.dataset.p280)") \
+        == ["alt"] * 4
+
+
+@pytest.mark.parametrize("groesse", [HANDY, BREIT])
+async def test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben(anhaenge_seite, groesse):
+    """AC-4: GIVEN ein gewählter Anhang (nicht der erste), offene Detailansicht und Suchtext WHEN ein neuer Anhang dazukommt
+    und die App zurückkehrt THEN bleibt der Anhang gewählt, das Detail offen (auch in Handygröße), der Suchtext steht."""
+    seite = await anhaenge_seite(groesse=groesse)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await seite.locator("#aufSuche").fill("Beispiel")
+    await seite.locator("#aufSuche").blur()
+    await anhang_zeile(seite, "Beispiel Bahn").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    _anhang_dazu_280(seite.m)
+    await _zurueck_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+    await expect(anhang_zeile(seite, "Beispiel Bahn")).to_have_class(re.compile(r"\bgewaehlt\b"))
+    await expect(seite.locator("#anhang")).to_be_visible()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    await expect(seite.locator("#aufSuche")).to_have_value("Beispiel")
+    if groesse == HANDY:
+        await expect(seite.locator("body")).to_have_class(re.compile(r"\bbeleg-offen\b"))
+
+
+@pytest.mark.parametrize("groesse", [HANDY, BREIT])
+async def test_280_ac4_gewaehlte_zahlung_bleibt(anhaenge_seite, groesse):
+    """AC-4: GIVEN die ältere von zwei erfundenen Zahlungen ist gewählt WHEN eine neuere Zahlung dazukommt und die App
+    zurückkehrt THEN bleibt sie gewählt und ihr Detail offen."""
+    from conftest import zahlung
+
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel(), groesse=groesse)
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await zahlung_waehlen(seite, 1)
+    await expect(seite.locator("#zahlung")).to_contain_text("Beispiel Kunde GmbH")
+    # neuer als Z-EIN (40 Tage), aber älter als 7 Tage: jüngere Zahlungen zeigt der Dienst noch nicht
+    seite.m.zahlungen([zahlung("Z-280", tag_vor(20), -3300, "Beispiel Druckerei GmbH", "Rechnung D-280")])
+    await _zurueck_280(seite)
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+    await expect(zahlung_zeilen(seite).filter(has_text="Beispiel Kunde GmbH")).to_have_class(re.compile(r"\bgewaehlt\b"))
+    await expect(seite.locator("#zahlung")).to_be_visible()
+    await expect(seite.locator("#zahlung")).to_contain_text("Beispiel Kunde GmbH")
+    if groesse == HANDY:
+        await expect(seite.locator("body")).to_have_class(re.compile(r"\bbeleg-offen\b"))
+
+
+@pytest.mark.parametrize("groesse", [HANDY, BREIT])
+async def test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben(belege_seite, groesse):
+    """AC-4: GIVEN in den Belegen Suchtext und ein gewählter Beleg (nicht der neueste) WHEN ein neuerer Beleg dazukommt und
+    die App zurückkehrt THEN bleibt der Beleg gewählt, das Detail offen und der Suchtext steht."""
+    from test_dienst import _beleg_dazu_280
+
+    seite = await belege_seite(groesse=groesse)
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    await seite.locator("#suche").fill("Beispiel")
+    await seite.locator("#suche").blur()
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(2)
+    await zeile(seite, "Beispiel Hosting").click()
+    await expect(seite.locator("#belegTitel")).to_contain_text("Beispiel Hosting")
+    _beleg_dazu_280(seite.bestand)
+    await _zurueck_280(seite)
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    await expect(zeile(seite, "Beispiel Hosting")).to_have_class(re.compile(r"\bgewaehlt\b"))
+    await expect(seite.locator("#beleg")).to_be_visible()
+    await expect(seite.locator("#belegTitel")).to_contain_text("Beispiel Hosting")
+    await expect(seite.locator("#suche")).to_have_value("Beispiel")
+    if groesse == HANDY:
+        await expect(seite.locator("body")).to_have_class(re.compile(r"\bbeleg-offen\b"))
+
+
+async def test_280_ac4_verschwundener_anhang_schliesst_das_detail_ohne_fehler(anhaenge_seite):
+    """AC-4: GIVEN in Handygröße ist ein Anhang gewählt und sein Detail offen WHEN er im Dienst nicht mehr vorhanden ist
+    und die App zurückkehrt THEN schließt das Detail, die Liste steht ohne ihn und ohne Fehlermeldung."""
+    seite = await anhaenge_seite(groesse=HANDY)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await anhang_zeile(seite, "Beispiel Bahn").click()
+    await expect(seite.locator("body")).to_have_class(re.compile(r"\bbeleg-offen\b"))
+    _anhang_weg_280(seite.m, "reiseunterlagen.pdf")
+    await _zurueck_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    await expect(seite.locator("body")).not_to_have_class(re.compile(r"\bbeleg-offen\b"))
+    await expect(seite.locator("#anhangListe")).to_be_visible()
+    await expect(anhang_zeile(seite, "Beispiel Bahn")).to_have_count(0)
+    await expect(seite.locator("#fehler")).to_be_hidden()
+    await expect(seite.get_by_role("alert")).to_have_count(0)
+
+
+async def test_280_ac5_fokus_in_der_suche_fragt_nicht(anhaenge_seite):
+    """AC-5: GIVEN der Fokus steht in der Suche der Aufgaben WHEN die App zurückkehrt THEN keine Anfrage an
+    /api/aufgaben, das Bild bleibt; WHEN danach ohne Fokus THEN kommt der neue Stand."""
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await seite.locator("#aufSuche").focus()
+    _anhang_dazu_280(seite.m)
+    await _keine_nachfrage_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await seite.locator("#aufSuche").blur()
+    await _zurueck_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+
+
+async def test_280_ac5_fokus_im_hinweisfeld_fragt_nicht(anhaenge_seite):
+    """AC-5: GIVEN eine Zahlung ist gewählt und der Fokus steht im (leeren) Hinweisfeld WHEN die App zurückkehrt
+    THEN keine Anfrage, die Zahl bleibt; WHEN danach ohne Fokus THEN kommt der neue Stand."""
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel())
+    await zahlung_waehlen(seite, 0)
+    await expect(seite.locator(ZAHL)).to_have_text("5")
+    await hinweis_feld(seite).focus()
+    _anhang_dazu_280(seite.m)
+    await _keine_nachfrage_280(seite)
+    await expect(seite.locator(ZAHL)).to_have_text("5")
+    await hinweis_feld(seite).blur()
+    await _zurueck_280(seite)
+    await expect(seite.locator(ZAHL)).to_have_text("6")
+
+
+async def test_280_ac5_text_im_hinweisfeld_ohne_fokus_fragt_nicht(anhaenge_seite):
+    """AC-5: GIVEN im Hinweisfeld steht ungesendeter Text, der Fokus ist weg WHEN die App zurückkehrt THEN keine Anfrage,
+    der Text bleibt; WHEN das Feld danach leer ist THEN kommt der neue Stand."""
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel())
+    await zahlung_waehlen(seite, 0)
+    await expect(seite.locator(ZAHL)).to_have_text("5")
+    await hinweis_feld(seite).fill("Bitte bei der Druckerei nachfragen")
+    await hinweis_feld(seite).blur()
+    _anhang_dazu_280(seite.m)
+    await _keine_nachfrage_280(seite)
+    await expect(seite.locator(ZAHL)).to_have_text("5")
+    await expect(hinweis_feld(seite)).to_have_value("Bitte bei der Druckerei nachfragen")
+    await hinweis_feld(seite).fill("")
+    await hinweis_feld(seite).blur()
+    await _zurueck_280(seite)
+    await expect(seite.locator(ZAHL)).to_have_text("6")
+
+
+async def test_280_ac5_laufende_anfrage_fragt_nicht(anhaenge_seite):
+    """AC-5: GIVEN Archivieren läuft noch (der Dienst antwortet nicht) WHEN die App zurückkehrt THEN keine Anfrage an
+    /api/aufgaben; WHEN die Anfrage vorbei ist (Netzfehler) und die App erneut zurückkehrt THEN kommt der neue Stand."""
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    gehalten = []
+
+    async def halten(route):
+        gehalten.append(route)
+
+    await seite.route(re.compile(r"/api/aufgaben/[0-9a-f]{64}/archivieren$"), halten)
+    await knopf(seite, "Archivieren").click()
+    await _warte_280(gehalten, "Archivieren")
+    _anhang_dazu_280(seite.m)
+    await _keine_nachfrage_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await gehalten[0].abort()
+    await expect(knopf(seite, "Archivieren")).to_be_enabled()
+    await _zurueck_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+
+
+async def test_280_ac5_offene_pruefansicht_fragt_nicht(pruef_seite):
+    """AC-5: GIVEN die Prüfansicht einer Buchung ist offen WHEN die App zurückkehrt THEN keine Anfrage an /api/aufgaben,
+    die Prüfansicht bleibt; WHEN sie geschlossen ist und die App erneut zurückkehrt THEN kommt der neue Stand."""
+    seite = await pruef_seite()
+    await expect(buchung_zeilen(seite)).to_have_count(3)
+    await oeffne_pruefen(seite)
+    _anhang_dazu_280(seite.m)
+    await _keine_nachfrage_280(seite)
+    await expect(seite.locator("#pruefen")).to_be_visible()
+    await seite.locator("#pruefZurueck").click()
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    _anhang_dazu_280(seite.m, name="druck-281.pdf", betreff="Rechnung D-281")
+    await _zurueck_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    await expect(anhang_zeile(seite, "Rechnung D-281")).to_have_count(1)  # der Reiter bleibt bei den Buchungen
+
+
+async def test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen(belege_seite):
+    """AC-6: GIVEN die Belege sind offen, ein neuer Beleg liegt im Dienst, die Antwort des stillen Nachfragens hängt
+    WHEN vorher zu den Aufgaben gewechselt wird und die Antwort danach kommt THEN bleibt die Ansicht bei den Aufgaben."""
+    from test_dienst import _beleg_dazu_280
+
+    seite = await belege_seite()
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    gehalten = []
+
+    async def halten(route):
+        gehalten.append(route)
+
+    await seite.route(re.compile(r"/api/belege\?(.*&)?seit="), halten)
+    _beleg_dazu_280(seite.bestand)
+    await _zurueck_280(seite)
+    await _warte_280(gehalten)
+    await seite.locator("#nav").get_by_role("link", name="Aufgaben").click()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await gehalten[0].continue_()
+    await seite.wait_for_timeout(800)
+    await expect(seite.locator("#leer")).to_be_visible()
+    await expect(seite.locator("#belege")).to_be_hidden()
+    await expect(seite.locator("#navAufgaben")).to_have_attribute("aria-current", "page")
+
+
+async def test_280_ac6_netzfehler_beim_nachfragen_ohne_fehlerzeile(anhaenge_seite):
+    """AC-6: GIVEN die geladene Aufgabenliste WHEN das stille Nachfragen am Netz scheitert THEN keine Fehlerzeile und
+    die Liste bleibt, wie sie war."""
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    gescheitert = []
+
+    async def abbrechen(route):
+        gescheitert.append(route.request.url)
+        await route.abort()
+
+    await seite.route(re.compile(r"/api/aufgaben\?(.*&)?seit="), abbrechen)
+    _anhang_dazu_280(seite.m)
+    await _zurueck_280(seite)
+    await _warte_280(gescheitert)
+    await seite.wait_for_timeout(500)
+    await expect(seite.locator("#fehler")).to_be_hidden()
+    await expect(seite.locator("#anhaenge")).to_be_visible()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+
+
+async def test_280_ac7_im_hintergrund_keine_nachfrage(anhaenge_seite):
+    """AC-7: GIVEN die Seite ist nicht sichtbar (visibilityState hidden) WHEN visibilitychange, focus oder online kommt
+    THEN fragt sie nicht nach; WHEN sie wieder sichtbar wird THEN kommt der neue Stand."""
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    _anhang_dazu_280(seite.m)
+    await seite.evaluate(SICHT_280, "hidden")
+    await _keine_nachfrage_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await seite.evaluate(SICHT_280, "visible")
+    await _zurueck_280(seite)
+    await expect(anhang_zeilen(seite)).to_have_count(4)
