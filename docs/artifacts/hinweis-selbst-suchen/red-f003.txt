@@ -1,0 +1,5 @@
+      + ticket
+/Users/hem/Developer/buha/.claude/worktrees/issue-247-hinweis-selbst-suchen/tests/test_hinweis_claude.py:444: AssertionError: assert 'ticket' == 'fehler'
+=========================== short test summary info ============================
+FAILED tests/test_hinweis_claude.py::test_247_abrufweg_anbieter_nicht_aus_dem_absender_eines_postfach_kandidaten[postfach-fehler]
+1 failed, 1 passed, 79 deselected in 0.09s
