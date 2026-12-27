@@ -31,12 +31,12 @@ Automatische Tests belegen Anzeige, Trennen, Kopieren und Zugriffsschutz mit erf
 ## Kritische Anmerkungen
 
 - Gegen Issue #284 geprüft (Tech Lead, 27.12.2026): Anleitung mit Adresse zum Kopieren, Liste mit Datum und „Trennen“ mit Rückfrage sind abgedeckt; „Welche Werkzeuge nur lesen“ ist schon gebaut und bleibt unverändert.
-- A (Konto-Menü, Tech-Lead-Empfehlung) wartet auf Vorhaben #266; B (Kopfzeilenknopf) startet sofort, füllt aber die Kopfzeile.
+- Entschieden (Leitstand 27.12.2026, Bedienkonzept): A, Eintrag im Konto-Menü. Fenster und Logik entstehen zuerst, der Menüeintrag kommt, sobald das Konto-Menü (#266) da ist.
 
 ## Freigabe-Frage
 
-Soll der Einstieg ins Claude-Fenster ein Eintrag im Konto-Menü (A, wartet auf #266) oder ein eigener Kopfzeilenknopf (B) sein?
+Passt das Fenster „Claude“ im Konto-Menü so, wie beschrieben?
 
 ## Ampel
 
-Ampel: rot
+Ampel: grün

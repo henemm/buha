@@ -17,10 +17,10 @@ Ziel: Ein Fenster „Claude“ zeigt jede bestehende Verbindung mit Datum und de
 - **Schnittstelle (`dienst.py`), nur mit Sitzung (Middleware `schutz`, Herkunftsprüfung für POST):**
   - `GET /api/claude` → `{"verbindungen": [...], "adresse": basis + "/mcp"}` (`basis` aus der Einstellung, nie aus Host oder X-Forwarded-*).
   - `POST /api/claude/{kennung:[0-9a-f]{32}}/trennen` → `{"ok": true}`; unbekannt oder schon getrennt → 404 `{"fehler": "unbekannt"}`.
-- **Oberfläche (`index.html`, `app.js`, `app.css` nur falls nötig), Variante nach PO-Wahl:**
-  - **A (Empfehlung):** Eintrag „Claude“ im Konto-Menü aus #266 zwischen „Was ist neu“ und „Abmelden“. Setzt voraus, dass #266 im Hauptstand ist; die Umsetzung beginnt erst danach.
-  - **B:** eigener Knopf „Claude“ (Stecker-Symbol) in der Kopfzeile zwischen „Tastenkürzel“ und „Abmelden“.
-  - Beide öffnen `<dialog id="claude">` wie `#hilfe` (`showModal`, „Schließen Esc“, Fokus beim Schließen zurück an den Auslöser). Inhalt beim Öffnen frisch per `GET /api/claude`:
+- **Oberfläche (`index.html`, `app.js`, `app.css` nur falls nötig), Variante A (Leitstand 27.12.2026 nach einheitlichem Bedienkonzept, henemm-infra#1035):**
+  - Eintrag „Claude“ im Konto-Menü aus #266 zwischen „Was ist neu“ und „Abmelden“. Reihenfolge: Fenster, Logik und Schnittstelle zuerst; den Menüeintrag erst, wenn #266 im Hauptstand ist (vorher neuesten Hauptstand holen).
+  - Verworfen: B, eigener Knopf „Claude“ in der Kopfzeile (füllt die Kopfzeile, weicht vom Bedienkonzept ab).
+  - Der Eintrag öffnet `<dialog id="claude">` wie `#hilfe` (`showModal`, „Schließen Esc“, Fokus beim Schließen zurück an den Auslöser). Inhalt beim Öffnen frisch per `GET /api/claude`:
     - Unterzeile `claude.unter`.
     - Abschnitt `claude.verbindungen`: je Verbindung eine Karte „Verbunden am {datum}“ / „Zuletzt genutzt am {datum}“ (Datum TT.MM.JJJJ, Europe/Berlin) und Knopf „Trennen“. Leere Liste: `claude.keine`.
     - „Trennen“ ersetzt in der Karte die Zeile durch die Rückfrage (`claude.frage`, Knöpfe „Trennen“ in Warnfarbe und „Abbrechen“, Fokus auf „Abbrechen“). Bestätigt: `POST …/trennen`, danach Liste neu laden; Fehler als Satz `claude.fehler` in der Karte. Abbrechen stellt die Karte wieder her.
@@ -50,8 +50,7 @@ Ziel: Ein Fenster „Claude“ zeigt jede bestehende Verbindung mit Datum und de
 | `claude.schritt.5` | Zurück in Claude: fertig. Die Verbindung steht dann hier. |
 | `claude.kopieren` / `claude.kopiert` | Kopieren / Kopiert. |
 | `claude.kopieren.fehler` | Kopieren ging nicht. Markiere die Adresse und kopiere sie selbst. |
-| `zustimmung.fuss` (neu, A) | Trennen kannst du die Verbindung in BuHa unter Konto › Claude oder in claude.ai unter Einstellungen › Konnektoren. |
-| `zustimmung.fuss` (neu, B) | Trennen kannst du die Verbindung in BuHa unter „Claude“ oder in claude.ai unter Einstellungen › Konnektoren. |
+| `zustimmung.fuss` (neu) | Trennen kannst du die Verbindung in BuHa unter Konto › Claude oder in claude.ai unter Einstellungen › Konnektoren. |
 
 „Schließen“ und „Esc“ wie im Tastenkürzel-Blatt. Gegenüber dem Entwurf entfällt „Noch nicht genutzt“: Beim Verbinden wird schon ein Zugang ausgestellt, „Zuletzt genutzt“ hat also immer ein Datum.
 
@@ -62,7 +61,7 @@ Ziel: Ein Fenster „Claude“ zeigt jede bestehende Verbindung mit Datum und de
 | `src/belege/oauth.py` | `verbindungen()`, `trennen()` |
 | `src/belege/dienst.py` | zwei Routen |
 | `src/belege/texte_de.py` | Texte `claude.*`, `zustimmung.fuss` |
-| `src/belege/web/index.html` | `<dialog id="claude">`, Einstieg (A: Menüeintrag, B: Knopf) |
+| `src/belege/web/index.html` | `<dialog id="claude">`, Menüeintrag „Claude“ im Konto-Menü |
 | `src/belege/web/app.js` | Fenster füllen, Trennen mit Rückfrage, Kopieren |
 
 Rund 150 Zeilen App-Code, keine neue Abhängigkeit, keine neue Berechtigung, kein Schemawechsel. `app.css` nur, falls die vorhandenen Klassen von Dialog, Karte und Knöpfen nicht reichen (dann sechste Datei, wenige Zeilen). Nicht dabei: Namen je Verbindung (claude.ai sendet keinen), Trennen aller auf einmal in der App (bleibt Notweg auf dem Server), Änderung an den Werkzeugen und ihrem `readOnlyHint`, Handy-Gestaltung über das hinaus, was der Dialog heute schon kann.
@@ -72,10 +71,10 @@ Rund 150 Zeilen App-Code, keine neue Abhängigkeit, keine neue Berechtigung, kei
 - **AC-1:** Given zwei Familien (eine mit rotiertem Refresh-Token, eine widerrufen) und eine dritte mit abgelaufenem Refresh / When `Oauth.verbindungen()` läuft / Then genau die erste erscheint, mit `seit` = erste Ausstellung und `zuletzt` = letzte Access-Ausstellung (feste Uhr im Test).
 - **AC-2:** Given eine laufende Verbindung / When `Oauth.trennen(kennung)` / Then `True`, alle Tokens der Familie sind widerrufen, ihr Access-Token öffnet `/mcp` nicht mehr (401), ein Refresh mit ihrem Refresh-Token scheitert mit `invalid_grant`; eine andere Familie bleibt gültig. Ein zweites `trennen` derselben Kennung liefert `False`.
 - **AC-3:** Given keine Sitzung / When `GET /api/claude` oder `POST /api/claude/{kennung}/trennen` / Then 401; POST mit fremder Herkunft 403; unbekannte oder schon getrennte Kennung 404; mit Sitzung liefert GET die Liste ohne Token-Hashes und `adresse` = eingestellte Basis + `/mcp`.
-- **AC-4:** Given eine angemeldete Web-App mit einer erfundenen Verbindung / When der Nutzer den Einstieg „Claude“ wählt / Then öffnet sich das Fenster „Claude“ mit „Verbunden am …“, „Zuletzt genutzt am …“, „Trennen“, den fünf Schritten und der Adresse; Esc schließt es und der Fokus steht wieder auf dem Einstieg.
+- **AC-4:** Given eine angemeldete Web-App mit einer erfundenen Verbindung / When der Nutzer im Konto-Menü „Claude“ wählt / Then öffnet sich das Fenster „Claude“ mit „Verbunden am …“, „Zuletzt genutzt am …“, „Trennen“, den fünf Schritten und der Adresse; Esc schließt es und der Fokus steht wieder auf dem Konto-Knopf bzw. dem Menüeintrag.
 - **AC-5:** Given das offene Fenster / When der Nutzer „Trennen“ wählt / Then erscheint die Rückfrage mit dem Wortlaut `claude.frage` und dem Datum, Fokus auf „Abbrechen“; „Abbrechen“ lässt die Verbindung bestehen; „Trennen“ entfernt die Karte, und ohne weitere Verbindung steht „Noch keine Verbindung.“.
 - **AC-6:** Given das offene Fenster / When der Nutzer „Kopieren“ wählt / Then steht die Adresse in der Zwischenablage und „Kopiert.“ wird angesagt (`aria-live`).
-- **AC-7:** Given die Zustimmungsseite / Then der Fuß lautet wie `zustimmung.fuss` (neu) der gewählten Variante.
+- **AC-7:** Given die Zustimmungsseite / Then der Fuß lautet wie `zustimmung.fuss` (neu).
 - **AC-8:** Given das offene Fenster mit Rückfrage, hell und dunkel / Then sind alle Knöpfe mindestens 44 px hoch, jeder Knopf hat einen zugänglichen Namen, und ist die axe-Prüfung aus #287 im Hauptstand, besteht das Fenster sie.
 
 ## Test Plan
@@ -89,5 +88,5 @@ Rund 150 Zeilen App-Code, keine neue Abhängigkeit, keine neue Berechtigung, kei
 
 - Alle AC grün belegt, betroffene Tests grün.
 - Durchlauf als Nutzer im lokalen Dienst (Fenster öffnen, trennen, kopieren), hell, Desktop-Breite, Bildschirmfoto mit erfundenen Daten im Issue.
-- Bei Variante A erst nach Zusammenführung von #266 umgesetzt.
-- Issue #284 kommentiert (gewählte Variante, Texte wörtlich), Zusammenfassung aktualisiert.
+- Menüeintrag erst nach Zusammenführung von #266 angehängt; Fenster und Logik dürfen vorher entstehen.
+- Issue #284 kommentiert (Variante A, Texte wörtlich), Zusammenfassung aktualisiert.
