@@ -379,7 +379,7 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
 
 ### Beleg prüfen, Urteil ohne zu schreiben (#252)
 
-Schritt 1 von „Beleg an BuHa geben“ (Ablegen folgt mit #253, Oberfläche mit #254). Eine Datei ohne Vorwahl wird nach den
+Schritt 1 von „Beleg an BuHa geben“ (Ablegen mit #253, Oberfläche folgt mit #254). Eine Datei ohne Vorwahl wird nach den
 Regeln des täglichen Laufs beurteilt; es wird nichts geschrieben. Spec:
 [docs/specs/eingang/beleg-pruefen.md](specs/eingang/beleg-pruefen.md).
 
@@ -394,6 +394,23 @@ Regeln des täglichen Laufs beurteilt; es wird nichts geschrieben. Spec:
   `auslesen.lies`, `zuordnung._eindeutig`, `_gleiches_dokument`); der Leser für Zahlungen, Paare und Angaben öffnet
   `bewegungen.sqlite` nur mit `mode=ro`. Der DATEV-Bestand wird über `erkennung.bestand_zwischengespeichert` gehalten und
   nur neu gelesen, wenn sich der Ordner ändert. Wortlaute unter `pruefen.…` in `texte_de.py`.
+
+### Beleg ablegen, geprüfte Datei übernehmen (#253, ADR-0014)
+
+Schritt 2 von „Beleg an BuHa geben“ (Oberfläche folgt mit #254). Die zuvor mit `/api/beleg/pruefen` beurteilte Datei wird
+je nach Urteil abgelegt oder gemerkt. Spec: [docs/specs/fast/beleg-ablegen.md](specs/fast/beleg-ablegen.md).
+
+- `POST /api/beleg/ablegen` (`dienst.py`, Handler `beleg_ablegen`): dieselbe Datei und dieselben Grenzen wie bei `pruefen`,
+  dazu die Bestätigung im Kopf `X-Urteil` (`zahlung` mit `X-Zahlung` = Zahlungskennung, oder `ohne_zahlung`); fehlt sie
+  oder ist das Urteil keins zum Ablegen (`schon_da`, `kein_beleg`), kommt 400 `urteil`. Abnahme-Instanz: 403 `nur-lesen`;
+  503 `archiv` ohne Konfiguration, 503 `merkliste`, wenn der Merklisten-Eintrag nicht geschrieben werden kann.
+- In der Lauf-Sperre urteilt der Server noch einmal (mit allen Mitbewerbern). Weicht das Urteil von der Bestätigung ab,
+  wird nichts geschrieben: 409 `geaendert` mit dem neuen Urteil. Sonst `{"ok": true, "urteil", "sha256", "dateiname"}`,
+  bei `zahlung` zusätzlich `finom_id`.
+- `zahlung`: Datei ins Archiv, der Zahlung zugeordnet (Quelle `hochgeladen`, wie beim Nachreichen); der Merklisten-Eintrag
+  wird danach entfernt. `ohne_zahlung`: Datei unter `daten/hochgeladen/<sha256>` (neben `zustand.json`), in der
+  Merkliste als offener Anhang (`teil_id = "hochgeladen"`), danach wie jeder offene Anhang zuordenbar, ablehnbar oder
+  ablegbar; Holen und Anzeigen lesen für diese Einträge aus dem Ordner statt aus Gmail (`vorlage.hole_datei`).
 
 ### Beleg per Klick zuordnen (#167, ADR-0025)
 

@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, belegpruefung, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1352,21 +1352,28 @@ def _nachreichen_passt(k, daten: bytes, name: str) -> bool:
     return endung in k.endungen
 
 
-def _nachreichen_ablegen(anfrage: web.Request, f: str, betrag: int, daten: bytes, name: str, jetzt: str) -> None:
-    """In der Sperre des Laufs: zuordnen und in derselben Schreib-Transaktion ins Archiv (#113 F001; nur ergänzen, schon
-    da gilt als Erfolg). Scheitert das Archiv, bleibt die Zahlung offen; ist die Zuordnung abgewiesen, wird nichts abgelegt."""
+def _zuordnen_und_ablegen(anfrage: web.Request, f: str, betrag: int, daten: bytes, name: str, jetzt: str,
+                         quelle: str) -> None:
+    """Zuordnen (Regel `nachgereicht`) und in derselben Schreib-Transaktion ins Archiv (#113 F001; nur ergänzen, schon
+    da gilt als Erfolg). Scheitert das Archiv, bleibt die Zahlung offen; ist die Zuordnung abgewiesen, wird nichts abgelegt.
+    Nur in der Sperre des Laufs aufrufen."""
     k, h = anfrage.app[KONFIG], hashlib.sha256(daten).hexdigest()
 
     def ablegen():
         try:
-            kern.nimm_auf(archiv.oeffne(k), daten, dateiname=name, quelle="nachgereicht", quell_info={"finom_id": f},
+            kern.nimm_auf(archiv.oeffne(k), daten, dateiname=name, quelle=quelle, quell_info={"finom_id": f},
                           index_pfad=k.index_pfad)
         except Exception as ex:
             raise _Abbruch(503, "archiv") from ex
 
-    with _sperre(k):
-        if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen)):
-            raise _Abbruch(409, "vergeben")
+    if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen)):
+        raise _Abbruch(409, "vergeben")
+
+
+def _nachreichen_ablegen(anfrage: web.Request, f: str, betrag: int, daten: bytes, name: str, jetzt: str) -> None:
+    """In der Sperre des Laufs: zuordnen und ablegen (Quelle `nachgereicht`)."""
+    with _sperre(anfrage.app[KONFIG]):
+        _zuordnen_und_ablegen(anfrage, f, betrag, daten, name, jetzt, "nachgereicht")
 
 
 async def zahlung_beleg(anfrage: web.Request) -> web.Response:
@@ -1395,8 +1402,23 @@ async def zahlung_beleg(anfrage: web.Request) -> web.Response:
     return _json({"ok": True, "sha256": h, "dateiname": name})
 
 
-def _pruefen_urteil(k, daten: bytes, name: str, heute: str) -> dict:
-    """#252: Eingaben nur lesend sammeln (Index, DATEV-Bestand, Schnappschuss der Datenbank) und urteilen; schreibt nichts."""
+def _mitbewerber(k, index: list[manifest.Eintrag], angaben: dict) -> dict:
+    """#253 (F003 aus #252): Archivbelege ohne gespeicherte `beleg_angaben` aus dem Archiv lesen und auslesen wie der Lauf
+    in `cmd_zuordnen`; nur lesend. Das Archiv liefert ein Dokument nicht: 503 „archiv“."""
+    neu, ziel = {}, None
+    try:
+        for e in index:
+            if e.sha256 not in angaben and e.sha256 not in neu:
+                ziel = ziel or archiv.oeffne(k)
+                neu[e.sha256] = auslesen.lies(ziel.lese(archiv.dokument_schluessel(e.sha256)), e.dateiname, k.regeln)
+    except Exception as ex:
+        raise _Abbruch(503, "archiv") from ex
+    return {**angaben, **neu}
+
+
+def _pruefen_urteil(k, daten: bytes, name: str, heute: str, vollstaendig: bool = False) -> dict:
+    """#252: Eingaben nur lesend sammeln (Index, DATEV-Bestand, Schnappschuss der Datenbank) und urteilen; schreibt nichts.
+    #253: `vollstaendig` nimmt auch Archivbelege ohne gespeicherte Angaben als Mitbewerber (`_mitbewerber`)."""
     try:
         index = manifest.lese_index(k.index_pfad)
         with belegpruefung.schnappschuss(_bewegungen(k)) as db:
@@ -1404,6 +1426,8 @@ def _pruefen_urteil(k, daten: bytes, name: str, heute: str) -> dict:
             offene = zuordnung.lies_offene_zahlungen(db, k.zuordnung_ab, heute) if k.zuordnung_ab else []
     except (sqlite3.Error, OSError, ValueError) as ex:
         raise _Abbruch(503, "archiv") from ex
+    if vollstaendig:
+        angaben = _mitbewerber(k, index, angaben)
     try:
         bekannt = erkennung.bestand_zwischengespeichert(k.bestand, k.regeln) if k.bestand else erkennung.Bekannt()
     except OSError as ex:
@@ -1413,6 +1437,20 @@ def _pruefen_urteil(k, daten: bytes, name: str, heute: str) -> dict:
     return belegpruefung.urteile(daten, name, k.regeln, bekannt, hashes, angaben, zahlungen, offene, freie, vergeben)
 
 
+async def _gegebene_datei(anfrage: web.Request, k) -> tuple[bytes, str]:
+    """#252/#253: Körper = die Datei roh, Name in `X-Dateiname`; Größe, Name und Art wie beim Nachreichen."""
+    try:
+        daten = await anfrage.clone(client_max_size=NACHREICHEN_MAX + 64 * 1024).read()  # nur diese Wege
+    except web.HTTPRequestEntityTooLarge:
+        raise _Abbruch(413, "gross") from None
+    if len(daten) > NACHREICHEN_MAX:
+        raise _Abbruch(413, "gross")
+    name = _nachreichen_dateiname(anfrage)
+    if name is None or not await asyncio.to_thread(_nachreichen_passt, k, daten, name):
+        raise _Abbruch(400, "format")
+    return daten, name
+
+
 async def beleg_pruefen(anfrage: web.Request) -> web.Response:
     """POST /api/beleg/pruefen (#252): Körper = die Datei roh, Name in `X-Dateiname`; nur das Urteil, nichts wird
     geschrieben. Ohne Lauf-Sperre und auch in der Abnahme-Instanz (`nur_lesen`) erlaubt."""
@@ -1420,20 +1458,75 @@ async def beleg_pruefen(anfrage: web.Request) -> web.Response:
     if k is None:
         return _json({"fehler": "archiv"}, 503)
     try:
-        daten = await anfrage.clone(client_max_size=NACHREICHEN_MAX + 64 * 1024).read()  # nur dieser Weg
-    except web.HTTPRequestEntityTooLarge:
-        return _json({"fehler": "gross"}, 413)
-    if len(daten) > NACHREICHEN_MAX:
-        return _json({"fehler": "gross"}, 413)
-    name = _nachreichen_dateiname(anfrage)
-    if name is None or not await asyncio.to_thread(_nachreichen_passt, k, daten, name):
-        return _json({"fehler": "format"}, 400)
+        daten, name = await _gegebene_datei(anfrage, k)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
     heute = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date().isoformat()
     try:
         urteil = await asyncio.to_thread(_pruefen_urteil, k, daten, name, heute)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     return _json({**urteil, "dateiname": name})
+
+
+def _ablegen(anfrage: web.Request, daten: bytes, name: str, soll: tuple[str, str | None], heute: str,
+             jetzt: str) -> tuple[dict, bool]:
+    """#253, in der Sperre des Laufs: neu urteilen (vollständige Mitbewerber); weicht das Urteil von der Bestätigung `soll`
+    (Urteil, Zahlung) ab, wird nichts geschrieben: (Urteil, False). Sonst `zahlung` zuordnen und ablegen (Quelle
+    `hochgeladen`) bzw. `ohne_zahlung` als offenen Anhang merken: (Urteil, True)."""
+    k = anfrage.app[KONFIG]
+    with _sperre(k):
+        urteil = _pruefen_urteil(k, daten, name, heute, vollstaendig=True)
+        if (urteil["urteil"], urteil.get("finom_id")) != soll:
+            return urteil, False
+        zustand, h = _merkliste(k), urteil["sha256"]
+        if soll[0] == "zahlung":
+            _zuordnen_und_ablegen(anfrage, soll[1], abs(urteil["zahlung"]["betrag"]), daten, name, jetzt, "hochgeladen")
+            if vorlage.liste(zustand).get(h, {}).get("teil_id") == vorlage.HOCHGELADEN:  # F001: nach Erfolg wie archiviert
+                del vorlage.liste(zustand)[h]
+                kern.speichere_zustand(k.zustand_pfad, zustand)
+                with contextlib.suppress(OSError):  # nur die Kopie außerhalb des Archivs
+                    (vorlage.hochgeladen_ordner(k.zustand_pfad) / h).unlink(missing_ok=True)
+            return urteil, True
+        try:
+            vorlage.merke_hochgeladen(zustand, vorlage.hochgeladen_ordner(k.zustand_pfad), daten, name, urteil["grund"],
+                                      heute, k.regeln)
+            kern.speichere_zustand(k.zustand_pfad, zustand)
+        except OSError as ex:
+            raise _Abbruch(503, "merkliste") from ex
+    return urteil, True
+
+
+def _bestaetigung(anfrage: web.Request) -> tuple[str, str | None] | None:
+    """#253: (`X-Urteil`, bei `zahlung` die `X-Zahlung`); fehlt etwas oder ist das Urteil keins zum Ablegen: None."""
+    urteil, zahlung = anfrage.headers.get("X-Urteil", ""), anfrage.headers.get("X-Zahlung", "")
+    if urteil == "ohne_zahlung":
+        return urteil, None
+    return (urteil, zahlung) if urteil == "zahlung" and 1 <= len(zahlung) <= 200 else None
+
+
+async def beleg_ablegen(anfrage: web.Request) -> web.Response:
+    """POST /api/beleg/ablegen (#253): dieselbe Datei wie bei `pruefen`, dazu die Bestätigung `X-Urteil` (`zahlung` mit
+    `X-Zahlung` oder `ohne_zahlung`). Der Server urteilt in der Sperre neu und schreibt nur, wenn es dasselbe Urteil ist."""
+    k = anfrage.app[KONFIG]
+    if anfrage.app[ANMELDUNG].e.nur_lesen:  # Abnahme-Instanz (#62)
+        return _json({"fehler": "nur-lesen"}, 403)
+    if k is None:
+        return _json({"fehler": "archiv"}, 503)
+    jetzt = anfrage.app[ANMELDUNG].jetzt()
+    heute = datetime.fromtimestamp(jetzt, _BERLIN).date().isoformat()
+    try:
+        daten, name = await _gegebene_datei(anfrage, k)
+        if (soll := _bestaetigung(anfrage)) is None:
+            raise _Abbruch(400, "urteil")
+        utc = datetime.fromtimestamp(jetzt, ZoneInfo("UTC")).isoformat(timespec="seconds")
+        urteil, ok = await asyncio.to_thread(_ablegen, anfrage, daten, name, soll, heute, utc)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    if not ok:
+        return _json({"fehler": "geaendert", "urteil": {**urteil, "dateiname": name}}, 409)
+    return _json({"ok": True, "urteil": urteil["urteil"], "sha256": urteil["sha256"], "dateiname": name,
+                  **({"finom_id": urteil["finom_id"]} if soll[0] == "zahlung" else {})})
 
 
 def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
@@ -1662,14 +1755,25 @@ def _hole(app: web.Application, eintrag: dict, h: str) -> gmail.Fund:
     return fund
 
 
+def _hole_eintrag(app: web.Application, k, eintrag: dict, h: str) -> gmail.Fund:
+    """#253: ein hochgeladener Eintrag aus dem Ordner (`vorlage.hole_datei`, ohne Gmail), sonst aus dem Postfach."""
+    if eintrag.get("teil_id") != vorlage.HOCHGELADEN:
+        return _hole(app, eintrag, h)
+    fund = vorlage.hole_datei(eintrag, h, None, vorlage.hochgeladen_ordner(k.zustand_pfad))
+    if fund is None:
+        raise _Abbruch(410, "weg")
+    return fund
+
+
 async def aufgabe_datei(anfrage: web.Request) -> web.Response:
-    """Der offene Anhang unverändert aus dem Postfach; archiviert nichts, ändert die Merkliste nicht."""
+    """Der offene Anhang unverändert aus dem Postfach (#253: ein hochgeladener aus dem Ordner); archiviert nichts, ändert
+    die Merkliste nicht."""
     k, h = _kennung(anfrage)
     try:
         eintrag = vorlage.mit_stand(await asyncio.to_thread(_merkliste, k), vorlage.OFFEN).get(h)
         if eintrag is None:
             raise web.HTTPNotFound()
-        fund = await asyncio.to_thread(_hole, anfrage.app, eintrag, h)
+        fund = await asyncio.to_thread(_hole_eintrag, anfrage.app, k, eintrag, h)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     art = erkenne(fund.daten, eintrag["dateiname"])
@@ -1690,16 +1794,18 @@ def _sperre(k):
 
 
 def _archivieren(app: web.Application, k, zustand: dict, h: str) -> None:
-    """Wie `belege entscheiden --nimm`: aus Gmail oder dem Firmenpostfach (#260) holen, ins Archiv (nur ergänzen), aus der
-    Merkliste streichen."""
-    service = _gmail_fuer(app, vorlage.liste(zustand)[h]["mail_id"])
+    """Wie `belege entscheiden --nimm`: aus Gmail oder dem Firmenpostfach (#260) holen (#253: einen hochgeladenen Eintrag
+    aus dem Ordner, ohne Postfach), ins Archiv (nur ergänzen), aus der Merkliste streichen."""
+    eintrag = vorlage.liste(zustand)[h]
+    service = None if eintrag.get("teil_id") == vorlage.HOCHGELADEN else _gmail_fuer(app, eintrag["mail_id"])
     try:
         ziel = archiv.oeffne(k)
     except Exception as ex:
         raise _Abbruch(503, "archiv") from ex
     try:
         with _firmenpostfach(app) as postfach:
-            bericht = vorlage.archiviere(zustand, h, service, ziel, k.index_pfad, postfach, app[LINKABRUF], k.regeln)
+            bericht = vorlage.archiviere(zustand, h, service, ziel, k.index_pfad, postfach, app[LINKABRUF], k.regeln,
+                                         vorlage.hochgeladen_ordner(k.zustand_pfad))
     except vorlage.LinkFehler as ex:  # #249: keine Rechnung hinter dem Link, nichts archiviert
         raise _Abbruch(422, "link", grund=ex.grund) from ex
     except vorlage.ArchivFehler as ex:
@@ -1965,6 +2071,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/automatik/{art}/{stand}", automatik_schalten)
     app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
     app.router.add_post("/api/beleg/pruefen", beleg_pruefen)
+    app.router.add_post("/api/beleg/ablegen", beleg_ablegen)
     app.router.add_post("/api/zahlungen/{finom_id}/zuordnen", zahlung_zuordnen)
     app.router.add_get("/api/zahlungen/{finom_id}/suche", zahlung_suche)
     app.router.add_get("/api/zahlungen/{finom_id}/fund/{sha256}/datei", fund_datei)
