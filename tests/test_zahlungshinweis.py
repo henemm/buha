@@ -5,7 +5,8 @@ import sqlite3
 
 import pytest
 
-from belege import zahlungshinweis
+from belege import texte_de, zahlungshinweis
+from belege.eingang.nachsuche import EIGENE_MAX
 from belege.zahlungshinweis import deute, stand
 
 NAME = "Beispiel Lieferant GmbH"
@@ -16,7 +17,7 @@ JETZT = "2026-12-20T08:00:00+00:00"
 
 def test_205_ac1_adresse_ergibt_quelle_klein_mit_begruendung():
     v = deute("Die Rechnung kommt immer per Mail von Buchhaltung@Lieferant.example", NAME)
-    assert v["aktion"] == {"aktion": "quelle", "adresse": "buchhaltung@lieferant.example"}
+    assert v["aktion"] == {"aktion": "quelle", "adressen": ["buchhaltung@lieferant.example"]}  # #247: als Liste
     assert v["begruendung"] == ("Im Hinweis steht die Adresse buchhaltung@lieferant.example. Vorschlag: Belege von "
                                 f"dieser Adresse künftig {NAME} zuordnen.")
 
@@ -24,6 +25,46 @@ def test_205_ac1_adresse_ergibt_quelle_klein_mit_begruendung():
 @pytest.mark.parametrize("name", ["", None, "PayPal Europe"])
 def test_205_ac1_adresse_ohne_namen_kein_vorschlag(name):
     assert deute("Rechnung kommt von buchhaltung@lieferant.example", name) is None
+
+
+# ==== #247 AC-4: mehrere Adressen werden ein Vorschlag (docs/specs/fast/hinweis-selbst-suchen.md) ===================
+
+def test_247_ac4_zwei_adressen_ein_vorschlag_mit_beiden():
+    v = deute("Rechnungen kommen von A@beispiel.test und b@beispiel.test", NAME)
+    assert v["aktion"] == {"aktion": "quelle", "adressen": ["a@beispiel.test", "b@beispiel.test"]}
+    vorlage = texte_de.TEXTE["zahlung.hinweis.adressen"]
+    assert v["begruendung"].startswith(vorlage.split("{")[0])
+    assert "a@beispiel.test" in v["begruendung"] and "b@beispiel.test" in v["begruendung"] and NAME in v["begruendung"]
+    assert v["begruendung"] != texte_de.TEXTE["zahlung.hinweis.adresse"].format(adresse="a@beispiel.test", name=NAME)
+
+
+def test_247_ac4_von_a_oder_b_ist_ein_vorschlag():
+    v = deute("Von a@lieferant.example oder b@lieferant.example", NAME)
+    assert v["aktion"] == {"aktion": "quelle", "adressen": ["a@lieferant.example", "b@lieferant.example"]}
+
+
+def test_247_ac4_doppelte_adresse_zaehlt_einmal_wie_eine_adresse():
+    v = deute("Von a@beispiel.test, also A@Beispiel.test", NAME)
+    assert v["aktion"] == {"aktion": "quelle", "adressen": ["a@beispiel.test"]}
+    assert v["begruendung"] == texte_de.TEXTE["zahlung.hinweis.adresse"].format(adresse="a@beispiel.test", name=NAME)
+
+
+def test_247_ac4_hoechstens_eigene_max_adressen():
+    viele = [f"r{i}@beispiel.test" for i in range(EIGENE_MAX + 2)]
+    v = deute("Rechnungen kommen von " + " ".join(viele), NAME)
+    assert v is not None and len(v["aktion"]["adressen"]) == EIGENE_MAX
+    assert set(v["aktion"]["adressen"]) <= set(viele) and len(set(v["aktion"]["adressen"])) == EIGENE_MAX
+
+
+@pytest.mark.parametrize("text", [
+    "Nicht von a@beispiel.test, sondern von b@beispiel.test", "a@beispiel.test und b@beispiel.test, Steuer"])
+def test_247_ac4_adressen_mit_nicht_oder_festem_grund_wartet(text):
+    assert deute(text, NAME) is None, text
+
+
+@pytest.mark.parametrize("name", ["", None, "PayPal Europe"])
+def test_247_ac4_zwei_adressen_ohne_namen_kein_vorschlag(name):
+    assert deute("Von a@beispiel.test und b@beispiel.test", name) is None
 
 
 # ==== AC-2: feste Gründe ===========================================================================================
@@ -64,7 +105,7 @@ def test_205_ac3_immer_ohne_namen_falsch():
 
 @pytest.mark.parametrize("text", [
     "Rechnung vom Steuerberater kommt noch", "nicht privat", "privat, Bankgebühr",
-    "Von a@lieferant.example oder b@lieferant.example", "buchhaltung@lieferant.example wegen Steuer",
+    "buchhaltung@lieferant.example wegen Steuer",  # #247: zwei Adressen ohne Grund sind jetzt ein Vorschlag (AC-4)
     "Gehört zur Rechnung vom 3.12.", "Steuerbüro schickt das", "Das ist keine Steuer, nicht vergessen"])
 def test_205_ac4_kein_vorschlag(text):
     assert deute(text, NAME) is None, text

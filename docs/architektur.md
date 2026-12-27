@@ -83,6 +83,13 @@ kein Skript; Texte aus dem Katalog mit `html.escape`). Mit `BUHA_MAIL_DATEI` tr�
 als `POST` mit JSON und gibt den Status zurück (200 weiter, 401 Fehler „Code“, 429 „zu viele“, sonst und bei Netzfehler
 „Keine Verbindung.“). Der Knopf „Abmelden“ steht in der Kopfzeile der Liste.
 
+**Zeitgrenze für Anfragen (#239, Muster von Kotoba #72, ADR-0033):** Jeder Abruf der Web-App läuft über `anfrage()` in `app.js`
+mit `AbortController`; die Grenze gilt auch für das Lesen des Antworttexts (eine Antwort, die beginnt und stockt, hängt sonst
+ohne Ende). Ein Abbruch zählt als Netzfehler („Keine Verbindung.“ mit „Erneut versuchen“ bzw. „Nochmal“). Kurz, 10 s: Listen,
+Entscheidungen, Suche, Prüfen, Anmeldung. Lang, 120 s: Beleg hochladen (bis 20 MB über Mobilfunk) und Übergabe erzeugen (der
+Dienst packt das Quartal erst). Downloads sind Links, kein Abruf der App. Der Service Worker (`sw.js`) hat keine Grenze: sein
+Netzabruf betrifft nur Gerüst und Texte, die erst nach dem Vorrat kommen.
+
 Zwischenspeicher: `localStorage`-Schlüssel `buha-anmeldung` mit genau `{adresse, bis}` (`bis` = Anfordern + 10 Minuten,
 Gerätuhr), nie Code oder Token. Steht beim Start oder beim Wechsel in die Anmeldung ein gültiger Eintrag da, zeigt die App
 Schritt 2 (übersteht Neuladen und das Beenden der App im Hintergrund am iPhone); abgelaufen oder unlesbar wird er
@@ -398,6 +405,16 @@ ohne Herunter- und Hochladen.
   übernommen. Pro Hinweis zählen Fehler bis `versuche`, danach bleibt er ungedeutet bis zum nächsten Hinweis. Konfiguration
   im Abschnitt `[hinweis]` (`claude`, `modell`, `zeitgrenze`, `abstand`, `versuche`, Standard: aus). Die Oberfläche für
   Zahlungen steht seit #208. Spec: [docs/specs/fast/hinweis-claude.md](specs/fast/hinweis-claude.md).
+  Seit #247 sucht BuHa vor jedem Aufruf selbst, nur lesend (`src/belege/hinweis_suche.py`): in offenen und weggelassenen
+  Anhängen, im Archiv und im Postfach, zeitlich um die Zahlung und nach Nummer, Betrag, Name oder den gesuchten
+  Adressen (Text des Betreibers und Belegquellen der Gegenpartei). Claude bekommt bis zu 10 nummerierte Kandidaten
+  (Quelle `anhang`/`mail`, `beleg`, `weggelassen`, `postfach`; ohne Prüfsumme und Mail-ID) und eine Zeile „Gesucht wurde:
+  …“ mit Quellen, Adressen, Zeitraum und Betrag; nach Absenderadressen fragt Claude nicht mehr. Ist das Postfach nicht
+  erreichbar, läuft der Aufruf mit den übrigen Kandidaten, die Zeile sagt es. „zuordnen“ archiviert beim Übernehmen
+  auch weggelassene Anhänge und Mails, die nur im Postfach liegen (ist die Mail weg: 410, keine Entscheidung). Der
+  Vorschlag „quelle“ trägt eine Liste `adressen` (mehrere Adressen in einem Vorschlag, auch durch die feste Regel in
+  `zahlungshinweis.py`); die alte Form mit `adresse` gilt nicht mehr als Antwort von Claude, ein schon gespeicherter
+  Vorschlag bleibt übernehmbar. Spec: [docs/specs/fast/hinweis-selbst-suchen.md](specs/fast/hinweis-selbst-suchen.md).
 - **Hinweis zu einem offenen Anhang (#207, Teil von #204, ADR-0032):** Derselbe Ablauf für offene Anhänge:
   `POST /api/aufgaben/<sha256>/hinweis` `{"text"}` sowie `…/hinweis/<nr>/uebernehmen` und `…/verwerfen`, Antworten und
   Fehler wie bei der Zahlung, dazu 409 `zahlung` (die vorgeschlagene Zahlung ist nicht mehr offen).

@@ -381,3 +381,41 @@ def test_235_nachsuche_uebergibt_den_linkabruf(bestand, monkeypatch):
     monkeypatch.setattr(cli.gmail, "importiere", lambda *a, **k: gesehen.append(k) or echt(*a, **k))
     assert main(bestand.cfg + ["nachsuchen", "--ohne-browser"]) == 0
     assert gesehen and all(k.get("linkabruf") is linkabruf.lade for k in gesehen)
+
+
+# ==== #247: mehrere Adressen in einem Schreibvorgang (docs/specs/fast/hinweis-selbst-suchen.md, AC-4) ===============
+# quelle_aendern(pfad, *, name, adressen=[...], art, jetzt): alle in einer Transaktion; eigene „hinzu“-Adressen außer den
+# zu schreibenden + Zahl der neuen > EIGENE_MAX: ValueError("zu-viele"), nichts geschrieben.
+
+def _eigene_247(db, n):
+    for i in range(n):
+        nachsuche.quelle_aendern(db, name=MUSTER, adresse=f"alt{i}@muster-hosting.example", art="hinzu",
+                                 jetzt="2026-03-12T10:00:00+00:00")
+
+
+def test_247_mehrere_adressen_zu_viele_nichts_geschrieben(tmp_path):
+    db, _ = _bestand_158(tmp_path)
+    _eigene_247(db, nachsuche.EIGENE_MAX - 1)
+    vorher = _belegquelle(db)
+    neu = [f"neu{i}@muster-hosting.example" for i in range(3)]
+    with pytest.raises(ValueError, match="zu-viele"):
+        nachsuche.quelle_aendern(db, name=MUSTER, adressen=neu, art="hinzu", jetzt="2026-03-13T10:00:00+00:00")
+    assert _belegquelle(db) == vorher and len(vorher) == nachsuche.EIGENE_MAX - 1
+
+
+def test_247_mehrere_adressen_in_einem_schritt_bis_eigene_max(tmp_path):
+    db, _ = _bestand_158(tmp_path)
+    _eigene_247(db, nachsuche.EIGENE_MAX - 2)
+    neu = ["neu0@muster-hosting.example", "neu1@muster-hosting.example"]
+    nachsuche.quelle_aendern(db, name=MUSTER, adressen=neu, art="hinzu", jetzt="2026-03-13T10:00:00+00:00")
+    zeilen = _belegquelle(db)
+    assert len(zeilen) == nachsuche.EIGENE_MAX
+    assert [(z[1], z[2], z[4]) for z in zeilen if z[1] in neu] == [(a, "hinzu", "2026-03-13T10:00:00+00:00") for a in neu]
+
+
+def test_247_schon_vorhandene_adresse_zaehlt_nicht_doppelt(tmp_path):
+    db, _ = _bestand_158(tmp_path)
+    _eigene_247(db, nachsuche.EIGENE_MAX - 1)  # alt0 … alt8
+    nachsuche.quelle_aendern(db, name=MUSTER, adressen=["alt0@muster-hosting.example", "neu0@muster-hosting.example"],
+                             art="hinzu", jetzt="2026-03-13T10:00:00+00:00")
+    assert len(_belegquelle(db)) == nachsuche.EIGENE_MAX
