@@ -425,9 +425,14 @@ const reiterUmschalten = fokus => reiterWaehlen(reiterWahl === 'anhaenge' ? 'zah
 $('#reiterAnhaenge').addEventListener('click', () => reiterWaehlen('anhaenge'));
 $('#reiterZahlungen').addEventListener('click', () => reiterWaehlen('zahlungen'));
 /** Rechts steht der gewählte Anhang oder die gewählte Zahlung. */
+let detailKennung; // #223: die zuletzt im Detail gezeigte Kennung; ein Wechsel setzt die Rollposition zurück
 function auswahlZeigen() {
   anhangZeigen(stapel.find(a => a.sha256 === offen));
   zahlungZeigen(zahlungen.find(z => z.finom_id === offen));
+  if (offen === detailKennung) return;
+  detailKennung = offen;
+  for (const d of document.querySelectorAll('#anhaenge > .detail')) d.scrollTop = 0; // Desktop: das Detail rollt für sich
+  window.scrollTo(0, 0); // schmal rollt die Seite
 }
 /** Solange kein-beleg oder Archivieren/Weglassen gesendet wird, bleibt die Auswahl stehen (#99). */
 const anfrageLaeuft = () => zahlungLaeuft || ablegenLaeuft || $('#archivieren').disabled;

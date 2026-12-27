@@ -1830,6 +1830,30 @@ async def test_84_ac9_mit_anhaengen_waehlt_die_naechste_zahlung_oder_die_vorheri
     await expect(seite.locator(ZAHL)).to_have_text("4")
 
 
+async def test_223_nach_dem_erledigen_beginnt_die_naechste_zahlung_oben(anhaenge_seite):
+    """#223: Wer das Detail nach unten gerollt hat und die Zahlung erledigt, sieht die nächste von oben."""
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel(), groesse=(1440, 420))
+    await zahlung_waehlen(seite, 1)
+    detail = seite.locator("#zahlung")
+    await detail.evaluate("d => { d.scrollTop = d.scrollHeight; }")
+    assert await detail.evaluate("d => d.scrollTop") > 0  # Voraussetzung: das Detail rollt wirklich
+    await detail.get_by_role("radio", name="Zahlung ans Finanzamt", exact=True).check()
+    await detail.evaluate("d => { d.scrollTop = d.scrollHeight; }")
+    await kein_beleg_knopf(seite).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    assert await detail.evaluate("d => d.scrollTop") == 0
+
+
+async def test_223_wechsel_per_klick_auf_eine_andere_zahlung_beginnt_oben(anhaenge_seite):
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel(), groesse=(1440, 420))
+    await zahlung_waehlen(seite, 1)
+    detail = seite.locator("#zahlung")
+    await detail.evaluate("d => { d.scrollTop = d.scrollHeight; }")
+    assert await detail.evaluate("d => d.scrollTop") > 0
+    await zahlung_zeilen(seite).nth(0).click()
+    assert await detail.evaluate("d => d.scrollTop") == 0
+
+
 async def test_84_ac10_ohne_anhaenge_zahlung_gewaehlt_dann_alles_erledigt(anhaenge_seite):
     seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel()[:1])
     await expect(zahlung_zeilen(seite)).to_have_count(1)
