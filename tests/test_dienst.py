@@ -169,7 +169,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "recherche.postfach": "Im Postfach gefunden",
         "recherche.schwach": "Mögliche Rechnung, aber zu unsicher zum Zuordnen: {begruendung}",
         "recherche.keiner": "Die Recherche hat keinen passenden Beleg gefunden.",
-        "recherche.schritt": "Nächster Schritt: {schritt}"}
+        "recherche.schritt": "Nächster Schritt: {schritt}",
+        # #179: Fund ablehnen
+        "recherche.ablehnen": "Ablehnen"}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -4358,3 +4360,188 @@ async def test_177_ac9_gmail_fehler_503_postfach_nichts_geschrieben(zahlungen_cl
     assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
     c.m.kaputt = False
     assert (await _zuordnen(c, "Z1", sha)).status == 200  # Gmail wieder erreichbar: der Fund geht
+
+
+# ==== #179: Fund ablehnen (docs/specs/fast/recherche-ablehnen.md, AC-1 bis AC-4) ======================================
+# Festgelegte Schnittstelle (ADR-0029): POST /api/zahlungen/{finom_id}/fund/{sha256}/ablehnen für den sicheren oder mittleren
+# Fund der neuesten Zeile einer offenen Zahlung (wie `_fund_von`), sonst 404. Stufe, Sicherheit und `kandidaten_hash` stammen
+# aus der Zeile der Tabelle `recherche`, nie aus dem Körper; die Zeile kommt in die Tabelle `ablehnung` (finom_id, sha256,
+# kandidaten_hash, stufe, sicherheit, zeitpunkt, nur einfügen). Abnahme-Instanz: 403 {"fehler": "nur-lesen"}; Sperre des
+# täglichen Laufs: 409 {"fehler": "lauf"}. `_funde` lässt einen Fund mit Ablehnung für (Zahlung, Beleg, kandidaten_hash) aus.
+
+def _ablehnen_179(c, fid, sha, **kw):
+    return c.post_an(f"/api/zahlungen/{fid}/fund/{sha}/ablehnen", **kw)
+
+
+def _ablehnungen_179(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return db.execute("SELECT finom_id, sha256, kandidaten_hash, stufe, sicherheit FROM ablehnung ORDER BY rowid").fetchall()
+    except sqlite3.OperationalError:  # keine Tabelle: keine Ablehnung
+        return []
+    finally:
+        db.close()
+
+
+def _roh_179(c):
+    return c.m.bewegungen.read_bytes()
+
+
+async def test_179_ac1_ablehnen_sicherer_fund_200_eine_zeile_recherche_unveraendert(zahlungen_client):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x")],
+                               anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177", stufe="sicher", sicherheit=92, kandidaten_hash="hash-z1")
+    zeilen = _recherche_zeilen_177(c)
+    # WHEN abgelehnt wird (ein Körper mit anderen Werten zählt nicht: alles kommt aus der Zeile der Recherche)
+    antwort = await _ablehnen_179(c, "Z1", sha, json={"stufe": "mittel", "sicherheit": 1, "kandidaten_hash": "falsch"})
+    # THEN 200, genau eine Zeile mit Zahlung, Beleg, Stufe, Sicherheit und Hash der Recherche-Zeile, recherche unverändert
+    assert antwort.status == 200, await antwort.text()
+    assert _ablehnungen_179(c) == [("Z1", sha, "hash-z1", "sicher", 92)]
+    assert _recherche_zeilen_177(c) == zeilen
+    assert c.m.verbindungen == 0  # Gmail wird nicht gefragt
+
+
+async def test_179_ac2_abgelehnter_postfach_fund_ganze_zeile_weg_neuer_hash_kehrt_zurueck(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("nummer.pdf")])
+    _angaben_167(c, "nummer.pdf", 500, nummer="RE-2026-118")
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177", stufe="mittel", sicherheit=72, kandidaten_hash="hash-1")
+    assert [v["sha256"] for v in (await _zahlungen(c))[0]["vorschlaege"]] == [c.m.sha("nummer.pdf"), sha]
+    assert (await _ablehnen_179(c, "Z1", sha)).status == 200
+    # THEN fehlt der Postfach-Fund ganz, der Regel-Vorschlag bleibt
+    z = (await _zahlungen(c))[0]
+    assert [v["sha256"] for v in z["vorschlaege"]] == [c.m.sha("nummer.pdf")] and _mit_recherche(z) == []
+    # WHEN die Recherche mit anderen Kandidaten (neuer Hash) denselben Beleg findet, THEN erscheint er wieder
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177", stufe="mittel", sicherheit=72, kandidaten_hash="hash-2",
+                   zeitpunkt="2026-12-21T05:17:00+00:00")
+    assert [v["sha256"] for v in (await _zahlungen(c))[0]["vorschlaege"]] == [c.m.sha("nummer.pdf"), sha]
+    # und ein weiteres Ablehnen gilt nur für diesen Hash: zwei Zeilen
+    assert (await _ablehnen_179(c, "Z1", sha)).status == 200
+    assert [(f, h) for f, _, h, *_ in _ablehnungen_179(c)] == [("Z1", "hash-1"), ("Z1", "hash-2")]
+
+
+async def test_179_ac2_abgelehnter_fund_der_auch_regel_vorschlag_ist_bleibt_vorschlag_ohne_kennzeichnung(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("nummer.pdf"), _a167("betrag.pdf")])
+    _angaben_167(c, "nummer.pdf", 500, nummer="RE-2026-118")
+    _angaben_167(c, "betrag.pdf", 11900, datum="2026-12-08")
+    c.m.konfig.recherche_aktiv = True
+    fund = c.m.sha("betrag.pdf")
+    _recherche_177(c.m, "Z1", quelle="merkliste", sha256=fund, mail_id="m-betrag.pdf", stufe="sicher", sicherheit=92)
+    assert (await _ablehnen_179(c, "Z1", fund)).status == 200
+    v = (await _zahlungen(c))[0]["vorschlaege"]
+    assert sorted(x["sha256"] for x in v) == sorted([fund, c.m.sha("nummer.pdf")])  # die festen Regeln schlagen ihn weiter vor
+    assert all("recherche" not in x for x in v)  # nur die Kennzeichnung der Recherche entfällt, die Reihenfolge ist wieder die der Regeln
+
+
+async def test_179_ac2_abgelehnter_schwacher_hinweis_entfaellt_nicht(zahlungen_client):
+    import sqlite3
+
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x")],
+                               anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    schwach, _ = _postfach_177(c.m, "schwach-179.pdf", "m-schwach-179")
+    _recherche_177(c.m, "Z1", sha256=schwach, mail_id="m-schwach-179", stufe="schwach", sicherheit=30, kandidaten_hash="h-s")
+    _nicht_gefunden_177(c.m, "Z2")
+    db = sqlite3.connect(c.m.bewegungen)  # eine (künstliche) Ablehnung zum selben Hash ändert den Hinweis nicht
+    db.execute("CREATE TABLE IF NOT EXISTS ablehnung (finom_id, sha256, kandidaten_hash, stufe, sicherheit, zeitpunkt)")
+    db.execute("INSERT INTO ablehnung VALUES ('Z1', ?, 'h-s', 'schwach', 30, '2026-12-21T05:17:00+00:00')", (schwach,))
+    db.commit()
+    db.close()
+    z = {x["finom_id"]: x for x in await _zahlungen(c)}
+    assert z["Z1"]["hinweis"]["stufe"] == "schwach" and z["Z2"]["hinweis"]["stufe"] == "nicht_gefunden"
+
+
+async def test_179_ac3_mittlerer_fund_und_zweites_ablehnen_200_ohne_zweite_zeile(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177", stufe="mittel", sicherheit=72, kandidaten_hash="hash-m")
+    assert (await _ablehnen_179(c, "Z1", sha)).status == 200
+    assert (await _ablehnen_179(c, "Z1", sha)).status == 200  # der Fund ist schon weg, trotzdem 200 und keine zweite Zeile
+    assert _ablehnungen_179(c) == [("Z1", sha, "hash-m", "mittel", 72)]
+    assert (await _zahlungen(c))[0]["finom_id"] == "Z1"  # die Zahlung bleibt offen
+
+
+async def test_179_ac4_kein_ablehnbarer_fund_404_nichts_geschrieben(zahlungen_client):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x"),
+                                _z167("Z3", datum="2026-12-08", betrag=-3300, gegen="Muster Funk GmbH", zweck="y"),
+                                _z167("Z4", datum="2026-12-07", betrag=-4400, gegen="Muster Versand", zweck="z")],
+                               anhaenge=[], zugeordnet=("Z4",))
+    c.m.konfig.recherche_aktiv = True
+    alt, _ = _postfach_177(c.m, "alt-179.pdf", "m-alt-179")
+    gut, _ = _postfach_177(c.m)
+    fremd, _ = _postfach_177(c.m, "fremd-179.pdf", "m-fremd-179")
+    schwach, _ = _postfach_177(c.m, "schwach-179.pdf", "m-schwach-179")
+    zu, _ = _postfach_177(c.m, "zu-179.pdf", "m-zu-179")
+    _recherche_177(c.m, "Z1", sha256=alt, mail_id="m-alt-179", zeitpunkt="2026-12-19T05:17:00+00:00")
+    _recherche_177(c.m, "Z1", sha256=gut, mail_id="m-fund-177")
+    _recherche_177(c.m, "Z2", sha256=fremd, mail_id="m-fremd-179")
+    _recherche_177(c.m, "Z3", sha256=schwach, mail_id="m-schwach-179", stufe="schwach", sicherheit=30)
+    _recherche_177(c.m, "Z4", sha256=zu, mail_id="m-zu-179")
+    _nicht_gefunden_177(c.m, "Z2", )
+    vorher = _roh_179(c)
+    for fid, h in (("Z1", "0" * 64),  # kein Fund dieser Zahlung
+                   ("Z1", fremd),  # Fund einer anderen Zahlung
+                   ("Z1", alt),  # älterer Fund derselben Zahlung
+                   ("Z3", schwach),  # schwacher Fund
+                   ("Z2", "0" * 64),  # nicht gefunden
+                   ("Z4", zu),  # nicht offene Zahlung
+                   ("Z9", gut)):  # unbekannte Zahlung
+        assert (await _ablehnen_179(c, fid, h)).status == 404, (fid, h)
+    assert _ablehnungen_179(c) == [] and _roh_179(c) == vorher
+    assert (await _ablehnen_179(c, "Z1", gut)).status == 200  # Gegenprobe: der gültige Fund geht
+
+
+async def test_179_ac4_abnahme_instanz_403_nichts_geschrieben(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[], BUHA_NUR_LESEN="1")
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177")
+    vorher = _roh_179(c)
+    antwort = await _ablehnen_179(c, "Z1", sha)
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert _ablehnungen_179(c) == [] and _roh_179(c) == vorher
+    assert not os.path.exists(c.m.sperre)  # die Sperre wurde nicht genommen
+
+
+async def test_179_ac4_sperre_des_laufs_409_dann_geht_es(zahlungen_client):
+    import fcntl
+
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177")
+    vorher = _roh_179(c)
+    with open(c.m.sperre, "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wie scripts/taeglicher-lauf.sh (flock -n)
+        antwort = await _ablehnen_179(c, "Z1", sha)
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+        assert _ablehnungen_179(c) == [] and _roh_179(c) == vorher
+    assert (await _ablehnen_179(c, "Z1", sha)).status == 200
+
+
+async def test_179_ac4_belegte_datenbank_409_lauf_dann_geht_es(zahlungen_client, monkeypatch):
+    import sqlite3
+
+    from belege import zuordnung
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.05)
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177")
+    sperre = sqlite3.connect(c.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")  # der tägliche Lauf schreibt gerade
+    try:
+        antwort = await _ablehnen_179(c, "Z1", sha)
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    assert _ablehnungen_179(c) == []
+    assert (await _ablehnen_179(c, "Z1", sha)).status == 200

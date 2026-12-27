@@ -226,6 +226,8 @@ TEXTE = {
     "recherche.schwach": "Mögliche Rechnung, aber zu unsicher zum Zuordnen: {begruendung}",
     "recherche.keiner": "Die Recherche hat keinen passenden Beleg gefunden.",
     "recherche.schritt": "Nächster Schritt: {schritt}",
+    # #179: Fund ablehnen
+    "recherche.ablehnen": "Ablehnen",
     # #22: Buchungen prüfen (Gruppe, Prüfansicht, Sicherheitsstufe, Zoom)
     "buchungen.titel": "Buchungen zum Prüfen",
     "buchungen.anzahl.viele": "{n} Buchungen",

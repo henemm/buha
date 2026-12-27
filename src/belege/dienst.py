@@ -487,12 +487,15 @@ def _zugeordnete(k) -> set[str]:
         return set()
 
 
-def _funde(k, zustand: dict) -> dict[str, dict]:
+def _funde(k, zustand: dict, abgelehnt: bool = True) -> dict[str, dict]:
     """#177: je Zahlung die neueste Zeile der Recherche, nur bei `[recherche] aktiv`; ohne veraltete Funde (Datei schon
-    zugeordnet oder in der Merkliste weggelassen). Nur lesend."""
+    zugeordnet oder in der Merkliste weggelassen). #179: `abgelehnt` lässt zuordenbare Funde aus, die abgelehnt sind (gleiche
+    Zahlung, gleicher Beleg, gleicher kandidaten_hash). Nur lesend."""
     funde = recherche.lies_funde(_bewegungen(k)) if k.recherche_aktiv else {}
     veraltet = set(vorlage.mit_stand(zustand, vorlage.WEGLASSEN)) | _zugeordnete(k) if funde else set()
-    return {f: z for f, z in funde.items() if z["sha256"] is None or z["sha256"] not in veraltet}
+    nein = recherche.lies_ablehnungen(_bewegungen(k)) if funde and abgelehnt else set()
+    return {f: z for f, z in funde.items() if (z["sha256"] is None or z["sha256"] not in veraltet)
+            and not (z["stufe"] in _ZUORDENBAR and (f, z["sha256"], z["kandidaten_hash"]) in nein)}
 
 
 def _mit_fund(z: dict, f: dict, kandidaten: list[dict]) -> None:
@@ -516,9 +519,9 @@ def _mit_fund(z: dict, f: dict, kandidaten: list[dict]) -> None:
     zeile["recherche"] = {"stufe": f["stufe"], "sicherheit": f["sicherheit"], "begruendung": f["begruendung"]}
 
 
-def _fund_von(k, zustand: dict, f: str, h: str) -> dict | None:
+def _fund_von(k, zustand: dict, f: str, h: str, abgelehnt: bool = True) -> dict | None:
     """#177: der Fund (sicher oder mittel) mit dieser Prüfsumme in der neuesten Zeile der Zahlung, sonst None."""
-    z = _funde(k, zustand).get(f)
+    z = _funde(k, zustand, abgelehnt).get(f)
     return z if z is not None and z["ausgang"] == "fund" and z["stufe"] in _ZUORDENBAR and z["sha256"] == h else None
 
 
@@ -538,6 +541,34 @@ async def fund_datei(anfrage: web.Request) -> web.Response:
         return _json({"fehler": ab.fehler}, ab.status)
     art = erkenne(datei.daten, datei.dateiname)
     return web.Response(body=datei.daten, headers=_datei_koepfe(art.format, art.mime, datei.dateiname))
+
+
+async def fund_ablehnen(anfrage: web.Request) -> web.Response:
+    """POST …/fund/{sha256}/ablehnen (#179): lehnt den sicheren oder mittleren Fund der neuesten Zeile dieser offenen Zahlung
+    ab; Stufe, Sicherheit und Hash kommen aus der Zeile, nie aus dem Körper. Schon abgelehnt: 200, keine zweite Zeile."""
+    f, h, k = await _zahlung_kennung(anfrage), anfrage.match_info["sha256"], anfrage.app[KONFIG]
+    if not _KENNUNG.fullmatch(h) or all(z["finom_id"] != f for z in await asyncio.to_thread(_offene_zahlungen, anfrage)):
+        raise web.HTTPNotFound()
+
+    def schreiben() -> bool:
+        with _sperre(k):
+            zeile = _fund_von(k, _merkliste(k), f, h, abgelehnt=False)
+            if zeile is None:
+                return False
+            try:
+                recherche.lehne_ab(_bewegungen(k), zeile)
+            except sqlite3.OperationalError as ex:
+                belegt = "locked" in str(ex) or "busy" in str(ex)
+                raise _Abbruch(409 if belegt else 503, "lauf" if belegt else "datenbank") from ex
+            except (sqlite3.Error, OSError) as ex:
+                raise _Abbruch(503, "datenbank") from ex
+            return True
+    try:
+        if not await asyncio.to_thread(schreiben):
+            raise web.HTTPNotFound()
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    return _json({"ok": True})
 
 
 def _fund_ablegen(k, datei: gmail.Fund) -> None:
@@ -1429,6 +1460,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/zahlungen/{finom_id}/zuordnen", zahlung_zuordnen)
     app.router.add_get("/api/zahlungen/{finom_id}/suche", zahlung_suche)
     app.router.add_get("/api/zahlungen/{finom_id}/fund/{sha256}/datei", fund_datei)
+    app.router.add_post("/api/zahlungen/{finom_id}/fund/{sha256}/ablehnen", fund_ablehnen)
     app.router.add_post("/api/zahlungen/{finom_id}/quelle", zahlung_quelle)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/privat", buchung_privat)

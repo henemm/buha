@@ -1293,3 +1293,84 @@ def test_relevanz_ac13_messen_nur_zaehlungen_aendert_nichts(tmp_path, monkeypatc
         assert teil not in aus.out + aus.err, teil
     assert len(claude.aufrufe) == 10
     assert _stand(tmp_path) == archiv_vorher and (tmp_path / "zustand.json").read_bytes() == zustand_vorher
+
+
+# ==== #179: belege recherche --ablehnungen (docs/specs/fast/recherche-ablehnen.md, AC-6, AC-7) =========================
+# Nur lesend, unabhängig von `[recherche] aktiv`, ohne Gmail. Je Stufe eine Zeile „<stufe>: <abgelehnt> von <vorgeschlagen>
+# abgelehnt“ (erst „sicher“, dann „mittel“); nur Zahlen. `--seit JJJJ-MM-TT` zählt ab dem Datum.
+
+def _recherche_179(tmp_path, zeilen: list[tuple]) -> None:
+    """Datenbank `bewegungen.sqlite` neben der Zustandsdatei: (finom_id, sha256, stufe, zeitpunkt) als Fund der Recherche."""
+    from belege import recherche
+
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    db.execute(recherche.TABELLE)
+    for fid, sha, stufe, zeitpunkt in zeilen:
+        z = {"finom_id": fid, "zeitpunkt": zeitpunkt, "ausgang": "fund", "quelle": "postfach", "sha256": sha,
+             "sicherheit": 90, "stufe": stufe, "kandidaten_hash": "h-" + fid}
+        db.execute(f"INSERT INTO recherche ({', '.join(recherche.FELDER)}) VALUES ({', '.join('?' * len(recherche.FELDER))})",
+                   [z.get(f) for f in recherche.FELDER])
+    db.commit()
+    db.close()
+
+
+def _ablehnungen_cli_179(tmp_path, namen: list[tuple], zeitpunkt: str) -> None:
+    from belege import recherche
+
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    db.row_factory = sqlite3.Row
+    zeilen = {(z["finom_id"], z["sha256"]): dict(z) for z in db.execute("SELECT * FROM recherche")}
+    db.close()
+    for fid, sha in namen:
+        assert recherche.lehne_ab(tmp_path / "bewegungen.sqlite", zeilen[(fid, sha)], zeitpunkt=zeitpunkt) is True
+
+
+def _ablehnungen_aufruf_179(tmp_path, monkeypatch, *args, recherche_abschnitt="") -> tuple[int, str]:
+    from belege import cli
+
+    (tmp_path / "config.toml").write_text(CONFIG + recherche_abschnitt, encoding="utf-8")
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **kw: pytest.fail("--ablehnungen darf Gmail nicht öffnen"))
+    return main(["--config", str(tmp_path / "config.toml"), "recherche", "--ablehnungen", *args]), ""
+
+
+def test_179_ac6_ablehnungen_zaehlt_je_stufe_nur_zahlen_nur_lesend(tmp_path, capsys, monkeypatch):
+    zeilen = [(f"Z-{n}", f"{n}" * 64, "sicher", "2026-12-20T05:17:00+00:00") for n in range(1, 6)]
+    zeilen += [(f"Z-{n}", f"{n}" * 64, "mittel", "2026-12-22T05:17:00+00:00") for n in (6, 7)]
+    _recherche_179(tmp_path, zeilen)
+    _ablehnungen_cli_179(tmp_path, [("Z-1", "1" * 64), ("Z-2", "2" * 64)], "2026-12-21T09:00:00+00:00")
+    _ablehnungen_cli_179(tmp_path, [("Z-6", "6" * 64)], "2026-12-23T09:00:00+00:00")
+    vorher = (tmp_path / "bewegungen.sqlite").read_bytes()
+    # WHEN der Schalter `aktiv` aus ist (Vorgabe), THEN zählt der Befehl trotzdem
+    code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch)
+    aus = capsys.readouterr().out
+    assert code == 0
+    assert "sicher: 2 von 5 abgelehnt" in aus and "mittel: 1 von 2 abgelehnt" in aus
+    assert aus.index("sicher:") < aus.index("mittel:")
+    assert not re.search(r"Z-\d|Muster|EUR|€", aus)  # nur Zahlen, keine Namen oder Beträge
+    assert (tmp_path / "bewegungen.sqlite").read_bytes() == vorher  # nur lesend
+    # WHEN --seit gesetzt ist, THEN zählt nur ab dem Datum (Vorschläge und Ablehnungen jeweils nach ihrem Zeitpunkt)
+    code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch, "--seit", "2026-12-22")
+    aus = capsys.readouterr().out
+    assert code == 0 and "sicher: 0 von 0 abgelehnt" in aus and "mittel: 1 von 2 abgelehnt" in aus
+
+
+@pytest.mark.parametrize("bestand", ["keine_datei", "ohne_tabelle", "nur_transaktion"])
+def test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt(tmp_path, capsys, monkeypatch, bestand):
+    if bestand != "keine_datei":
+        db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+        if bestand == "nur_transaktion":
+            db.execute("CREATE TABLE transaktion (finom_id)")
+        db.commit()
+        db.close()
+    code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch)
+    aus = capsys.readouterr().out
+    assert code == 0 and "sicher: 0 von 0 abgelehnt" in aus and "mittel: 0 von 0 abgelehnt" in aus
+    assert (tmp_path / "bewegungen.sqlite").exists() == (bestand != "keine_datei")
+
+
+def test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler(tmp_path, capsys, monkeypatch):
+    _recherche_179(tmp_path, [("Z-1", "1" * 64, "schwach", "2026-12-20T05:17:00+00:00"),
+                              ("Z-2", "2" * 64, "schwach", "2026-12-20T05:17:00+00:00")])
+    code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch, recherche_abschnitt="[recherche]\naktiv = true\n")
+    aus = capsys.readouterr().out
+    assert code == 0 and "sicher: 0 von 0 abgelehnt" in aus and "mittel: 0 von 0 abgelehnt" in aus

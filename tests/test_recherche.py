@@ -1252,3 +1252,175 @@ def test_datev_messen_ac14_cli_nur_zahlen_nichts_geschrieben(fall, monkeypatch, 
         assert db.execute("SELECT 1 FROM sqlite_master WHERE name = 'recherche'").fetchone() is None
     finally:
         db.close()
+
+
+# ==== #179: Fund ablehnen und Zählung für die Probezeit (docs/specs/fast/recherche-ablehnen.md, AC-1, AC-3, AC-6, AC-7) ====
+# Schnittstelle (belege.recherche), zur Laufzeit nachgeschlagen:
+# - Tabelle `ablehnung` (finom_id, sha256, kandidaten_hash, stufe, sicherheit, zeitpunkt), nur einfügen; `lehne_ab` legt sie
+#   bei Bedarf an (CREATE TABLE IF NOT EXISTS).
+# - `lehne_ab(pfad, zeile, *, zeitpunkt=None) -> bool`: `zeile` ist die Zeile der Tabelle `recherche` (Abbildung mit
+#   finom_id, sha256, kandidaten_hash, stufe, sicherheit); Stufe, Sicherheit und Hash kommen allein aus ihr. True, wenn eine
+#   Zeile geschrieben wurde; False (nichts geschrieben), wenn es sie für (finom_id, sha256, kandidaten_hash) schon gibt oder
+#   die Stufe nicht "sicher" oder "mittel" ist. `zeitpunkt` None: jetzt (UTC, wie `kern.jetzt_utc`).
+# - `zaehle(pfad, seit=None) -> {"sicher": (abgelehnt, vorgeschlagen), "mittel": (abgelehnt, vorgeschlagen)}`: nur lesend;
+#   abgelehnt = Zeilen von `ablehnung` je Stufe (Paare Zahlung/Beleg), vorgeschlagen = verschiedene Paare (Zahlung, Beleg)
+#   mit ausgang "fund" in dieser Stufe in `recherche`; `seit` (JJJJ-MM-TT) filtert nach `zeitpunkt` der jeweiligen Zeile.
+#   Ohne Datei, Tabelle oder Funde: beide Stufen (0, 0), kein Fehler, nichts angelegt.
+
+def _fund_zeile_179(fid, sha, stufe="sicher", sicherheit=92, h=None, zeitpunkt="2026-12-20T05:17:00+00:00"):
+    return {"finom_id": fid, "zeitpunkt": zeitpunkt, "ausgang": "fund", "quelle": "postfach", "sha256": sha, "mail_id": "m-" + fid,
+            "teil_id": "1", "sicherheit": sicherheit, "stufe": stufe, "begruendung": BEGRUENDUNG,
+            "naechster_schritt": "zuordnen", "kandidaten_hash": h or "h-" + fid}
+
+
+def _ablehnungen_179(pfad):
+    db = sqlite3.connect(pfad)
+    try:
+        return db.execute("SELECT finom_id, sha256, kandidaten_hash, stufe, sicherheit, zeitpunkt FROM ablehnung "
+                          "ORDER BY rowid").fetchall()
+    finally:
+        db.close()
+
+
+def _recherche_zeilen_179(pfad):
+    db = sqlite3.connect(pfad)
+    try:
+        return db.execute("SELECT * FROM recherche ORDER BY rowid").fetchall()
+    finally:
+        db.close()
+
+
+def test_179_ac1_lehne_ab_schreibt_eine_zeile_aus_der_recherche_zeile_recherche_unveraendert(tmp_path):
+    from belege import recherche
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    z = _fund_zeile_179("Z-A", "a" * 64, "sicher", 92, h="hash-a")
+    _recherche_db_177(pfad, [z])
+    vorher = _recherche_zeilen_179(pfad)
+    assert recherche.lehne_ab(pfad, z, zeitpunkt="2026-12-21T08:00:00+00:00") is True
+    assert _ablehnungen_179(pfad) == [("Z-A", "a" * 64, "hash-a", "sicher", 92, "2026-12-21T08:00:00+00:00")]
+    assert _recherche_zeilen_179(pfad) == vorher  # die Tabelle recherche bleibt unberührt (ADR-0029)
+
+
+def test_179_ac1_lehne_ab_ohne_zeitpunkt_stempelt_jetzt_utc(tmp_path):
+    from belege import recherche
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    z = _fund_zeile_179("Z-A", "a" * 64)
+    _recherche_db_177(pfad, [z])
+    assert recherche.lehne_ab(pfad, z) is True
+    [(*_, zeitpunkt)] = _ablehnungen_179(pfad)
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d.*(\+00:00|Z)", zeitpunkt)
+
+
+def test_179_ac3_mittel_und_zweites_ablehnen_schreibt_keine_zweite_zeile(tmp_path):
+    from belege import recherche
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    z = _fund_zeile_179("Z-M", "b" * 64, "mittel", 72)
+    _recherche_db_177(pfad, [z])
+    assert recherche.lehne_ab(pfad, z) is True
+    assert recherche.lehne_ab(pfad, z) is False
+    assert [(f, s, st, si) for f, s, _, st, si, _ in _ablehnungen_179(pfad)] == [("Z-M", "b" * 64, "mittel", 72)]
+
+
+def test_179_ac3_anderer_hash_ist_eine_neue_ablehnung(tmp_path):
+    from belege import recherche
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    alt, neu = _fund_zeile_179("Z-A", "a" * 64, h="hash-1"), _fund_zeile_179("Z-A", "a" * 64, h="hash-2")
+    _recherche_db_177(pfad, [alt, neu])
+    assert recherche.lehne_ab(pfad, alt) is True
+    assert recherche.lehne_ab(pfad, neu) is True
+    assert [h for _, _, h, *_ in _ablehnungen_179(pfad)] == ["hash-1", "hash-2"]
+
+
+@pytest.mark.parametrize("zeile", [
+    _fund_zeile_179("Z-A", "a" * 64, "schwach", 30),
+    {"finom_id": "Z-A", "zeitpunkt": "2026-12-20T05:17:00+00:00", "ausgang": "nicht_gefunden", "sha256": None, "stufe": None,
+     "sicherheit": None, "kandidaten_hash": "h-nf", "naechster_schritt": LIEFERANT_SCHRITT}])
+def test_179_ac7_schwach_oder_nicht_gefunden_ergibt_keine_ablehnung(tmp_path, zeile):
+    from belege import recherche
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    _recherche_db_177(pfad, [zeile])
+    assert recherche.lehne_ab(pfad, zeile) is False
+    assert not _hat_tabelle_179(pfad, "ablehnung") or _ablehnungen_179(pfad) == []
+
+
+def _hat_tabelle_179(pfad, name):
+    db = sqlite3.connect(pfad)
+    try:
+        return name in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        db.close()
+
+
+def _zaehl_bestand_179(pfad):
+    """Fünf sichere Paare, drei mittlere; abgelehnt: Z-1, Z-2 (sicher) und Z-6 (mittel). Z-1 hat eine zweite Recherche-Zeile
+    mit neuem Hash (dasselbe Paar), Z-5 ist jünger als die anderen."""
+    from belege import recherche
+
+    zeilen = [_fund_zeile_179(f"Z-{n}", f"{n}" * 64, "sicher", 90 + n) for n in range(1, 5)]
+    zeilen += [_fund_zeile_179("Z-5", "5" * 64, "sicher", 95, zeitpunkt="2026-12-25T05:17:00+00:00")]
+    zeilen += [_fund_zeile_179(f"Z-{n}", f"{n}" * 64, "mittel", 70, zeitpunkt="2026-12-22T05:17:00+00:00") for n in (6, 7, 8)]
+    zeilen += [_fund_zeile_179("Z-1", "1" * 64, "sicher", 91, h="hash-neu", zeitpunkt="2026-12-21T05:17:00+00:00")]
+    zeilen += [_fund_zeile_179("Z-9", "9" * 64, "schwach", 30), {"finom_id": "Z-10", "zeitpunkt": "2026-12-20T05:17:00+00:00",
+                                                                "ausgang": "nicht_gefunden", "kandidaten_hash": "h-10",
+                                                                "naechster_schritt": LIEFERANT_SCHRITT}]
+    _recherche_db_177(pfad, zeilen)
+    recherche.lehne_ab(pfad, zeilen[0], zeitpunkt="2026-12-20T09:00:00+00:00")
+    recherche.lehne_ab(pfad, zeilen[1], zeitpunkt="2026-12-23T09:00:00+00:00")
+    recherche.lehne_ab(pfad, zeilen[5], zeitpunkt="2026-12-23T09:00:00+00:00")
+
+
+def test_179_ac6_zaehle_je_stufe_abgelehnt_von_vorgeschlagen_paare_nicht_zeilen(tmp_path):
+    from belege import recherche
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    _zaehl_bestand_179(pfad)
+    vorher = pfad.read_bytes()
+    assert recherche.zaehle(pfad) == {"sicher": (2, 5), "mittel": (1, 3)}  # Z-1 zählt als ein Paar, schwach und nicht gefunden nie
+    assert pfad.read_bytes() == vorher  # nur lesend
+
+
+def test_179_ac6_zaehle_seit_filtert_nach_zeitpunkt_der_zeile(tmp_path):
+    from belege import recherche
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    _zaehl_bestand_179(pfad)
+    # ab 2026-12-22: Ablehnungen Z-2 (sicher) und Z-6 (mittel); Vorschläge: Z-5 (25.12.), Z-1 (neue Zeile 21.12. zählt nicht)
+    # und die drei mittleren (22.12.)
+    assert recherche.zaehle(pfad, seit="2026-12-22") == {"sicher": (1, 1), "mittel": (1, 3)}
+    assert recherche.zaehle(pfad, seit="2027-01-01") == {"sicher": (0, 0), "mittel": (0, 0)}
+
+
+def test_179_ac6_zaehle_ohne_datei_tabelle_oder_funde_nullen_ohne_fehler_nichts_angelegt(tmp_path):
+    from belege import recherche
+
+    null = {"sicher": (0, 0), "mittel": (0, 0)}
+    fehlt = tmp_path / "fehlt.sqlite"
+    assert recherche.zaehle(fehlt) == null and not fehlt.exists()
+    ohne = tmp_path / "ohne.sqlite"
+    db = sqlite3.connect(ohne)
+    db.execute("CREATE TABLE transaktion (finom_id)")
+    db.commit()
+    db.close()
+    vorher = ohne.read_bytes()
+    assert recherche.zaehle(ohne) == null and ohne.read_bytes() == vorher
+    nur_recherche = tmp_path / "nur-recherche.sqlite"  # Tabelle recherche, aber keine Tabelle ablehnung
+    _recherche_db_177(nur_recherche, [_fund_zeile_179("Z-A", "a" * 64)])
+    assert recherche.zaehle(nur_recherche) == {"sicher": (0, 1), "mittel": (0, 0)}
+    assert not _hat_tabelle_179(nur_recherche, "ablehnung")
+
+
+def test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler(fall):
+    from belege import recherche
+
+    m = fall([zahlung_a()], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
+    lauf(m, FakeClaude(waehle("Ihre Rechnung RE-2026-0042", 90)))  # schwelle_sicher/-mittel None: jeder Fund „schwach“
+    (z,) = zeilen(m)
+    assert z["ausgang"] == "fund" and z["stufe"] == "schwach"
+    assert recherche.lehne_ab(m.bewegungen, z) is False
+    assert recherche.zaehle(m.bewegungen) == {"sicher": (0, 0), "mittel": (0, 0)}
+    assert not _hat_tabelle_179(m.bewegungen, "ablehnung") or _ablehnungen_179(m.bewegungen) == []

@@ -605,7 +605,14 @@ function vorschlagZeile(p, v) {
   [ansehen.target, ansehen.rel, knopf.type, knopf.disabled] = ['_blank', 'noopener', 'button', zuordnenLaeuft];
   knopf.addEventListener('click', () => zuordnen(p, v));
   rechts.append(el('span', 'betrag', v.betrag != null ? fGeld.format(v.betrag / 100) + ' €' : ''),
-    el('time', null, v.datum ? tag(v.datum) + v.datum.slice(0, 4) : ''), ansehen, knopf);
+    el('time', null, v.datum ? tag(v.datum) + v.datum.slice(0, 4) : ''), ansehen);
+  if (r) {  // #179: ein Fund der Recherche lässt sich ablehnen, der Knopf steht neben „Zuordnen“
+    const nein = el('button', 'btn', T['recherche.ablehnen']), reihe = el('div', 'aktionen');
+    [nein.type, nein.disabled] = ['button', zuordnenLaeuft];
+    nein.addEventListener('click', () => ablehnen(p, v));
+    reihe.append(nein, knopf);
+    rechts.append(reihe);
+  } else rechts.append(knopf);
   z.append(txt, rechts);
   return z;
 }
@@ -751,6 +758,22 @@ async function zuordnen(p, v, vomAnhang = false) {
   offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
   leisteNachgereicht(v.dateiname || daten.dateiname, 'zuordnen.erledigt');
+}
+/** #179: Fund ablehnen; bei Erfolg verschwindet die Kennzeichnung (Postfach-Fund: die Zeile), sonst steht der Satz im Kasten. */
+async function ablehnen(p, v) {
+  if (zuordnenLaeuft) return;
+  zuordnenLaeuft = true;
+  for (const k of document.querySelectorAll('.vorschlaege .vorschlag button')) k.disabled = true;
+  const [status, fehler] = await postSenden(zahlungPfad(p, 'fund/' + v.sha256 + '/ablehnen'));
+  zuordnenLaeuft = false;
+  if (status === 401) return anmeldungZeigen();
+  if (status === 404) return aufgabenLaden();
+  if (status !== 200) return vorschlaegeZeigen(p, ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler));
+  if (offen === p.finom_id) {
+    if (v.quelle === 'postfach') p.vorschlaege = p.vorschlaege.filter(x => x.sha256 !== v.sha256);
+    else delete v.recherche;
+    vorschlaegeZeigen(p);
+  }
 }
 // ---- Nachreichen (#85, Entwurf A): Datei wählen, prüfen, ablegen ------ -------------------------------------------
 const NACHREICHEN_MAX = 20 * 1024 * 1024;

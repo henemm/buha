@@ -5606,3 +5606,82 @@ def test_177_ac12_neue_texte_im_katalog_und_kein_werkzeugwort():
     werte = set(texte_de.TEXTE.values())
     assert [w for w in NEUE_WORTLAUTE_177 if w not in werte] == []
     assert [(k, v) for k, v in texte_de.TEXTE.items() if WERKZEUGWORT.search(v)] == []
+
+
+# ==== #179: Fund ablehnen (docs/specs/fast/recherche-ablehnen.md, AC-5) ================================================
+# Neben „Zuordnen“ steht in jeder Zeile mit Recherche-Fund der Knopf „Ablehnen“ (Desktop-Breite); ein Klick lässt den Fund
+# verschwinden (Zeile bzw. Kennzeichnung), Zahlung und Regel-Vorschläge bleiben, und nach dem Neuladen kommt er nicht zurück.
+
+def ablehnen_knoepfe_179(seite):
+    return vorschlaege_kasten(seite).get_by_role("button", name="Ablehnen", exact=True)
+
+
+def ablehnungen_179(seite):
+    import sqlite3
+
+    db = sqlite3.connect(seite.m.bewegungen)
+    try:
+        return db.execute("SELECT finom_id, sha256, stufe, sicherheit FROM ablehnung ORDER BY rowid").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+async def test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vorschlag_bleibt_auch_nach_neuladen(anhaenge_seite):
+    from test_dienst import _postfach_177, _recherche_177
+
+    funde = {}
+
+    # GIVEN ein sicherer Fund auf einen offenen Anhang (dazu ein Regel-Vorschlag) und ein mittlerer Postfach-Fund
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        seite.m.konfig.recherche_aktiv = True
+        funde["sha"], _ = _postfach_177(seite.m)
+        _recherche_177(seite.m, "Z-S", quelle="merkliste", sha256=seite.m.sha("reiseunterlagen.pdf"),
+                       mail_id="m-reiseunterlagen.pdf", stufe="sicher", sicherheit=92, begruendung=BEGRUENDUNG_SICHER_177)
+        _recherche_177(seite.m, "Z-M", sha256=funde["sha"], mail_id="m-fund-177", stufe="mittel", sicherheit=72,
+                       begruendung=BEGRUENDUNG_MITTEL_177)
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"),
+                                 zahlungen=[zahlungen_177()[0], zahlungen_177()[1]], vorher=vorher)
+    zeilen = vorschlaege_kasten(seite).locator(".vorschlag")
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(zeilen).to_have_count(2)
+    # THEN steht in der Zeile des Funds „Ablehnen“ neben „Zuordnen“, die Regel-Zeile hat nur „Zuordnen“
+    fund = vorschlag_zeile(seite, "reiseunterlagen.pdf")
+    await expect(fund.get_by_role("button", name="Zuordnen", exact=True)).to_be_visible()
+    await expect(fund.get_by_role("button", name="Ablehnen", exact=True)).to_be_visible()
+    zu, ab = (fund.get_by_role("button", name=n, exact=True).bounding_box() for n in ("Zuordnen", "Ablehnen"))
+    zu, ab = await zu, await ab
+    assert abs((zu["y"] + zu["height"] / 2) - (ab["y"] + ab["height"] / 2)) < zu["height"]  # nebeneinander, nicht darunter
+    await expect(ablehnen_knoepfe_179(seite)).to_have_count(1)
+    await expect(zuordnen_knoepfe(seite)).to_have_count(2)
+    # WHEN „Ablehnen“ geklickt wird
+    await fund.get_by_role("button", name="Ablehnen", exact=True).click()
+    # THEN verschwindet die Kennzeichnung der Recherche; beide Anhänge bleiben Regel-Vorschläge, die Zahlung bleibt
+    await expect(zeilen).to_have_count(2)
+    await expect(vorschlag_zeile(seite, "reiseunterlagen.pdf")).to_have_count(1)
+    await expect(vorschlag_zeile(seite, "Sicherheit 92 von 100")).to_have_count(0)
+    await expect(vorschlaege_kasten(seite).get_by_text("Sicher", exact=True)).to_have_count(0)
+    await expect(ablehnen_knoepfe_179(seite)).to_have_count(0)
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    assert ablehnungen_179(seite) == [("Z-S", seite.m.sha("reiseunterlagen.pdf"), "sicher", 92)]
+    # WHEN neu geladen wird, THEN kommt er nicht zurück
+    await seite.reload()
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(zeilen).to_have_count(2)
+    await expect(vorschlag_zeile(seite, "Sicherheit 92 von 100")).to_have_count(0)
+    await expect(ablehnen_knoepfe_179(seite)).to_have_count(0)
+    await expect(vorschlaege_kasten(seite).get_by_text("Sicher", exact=True)).to_have_count(0)
+    # der mittlere Postfach-Fund: Zeile weg (die ganze Zeile), Zahlung bleibt
+    await zahlung_zeilen(seite).nth(1).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−12,34 €")
+    postfach = vorschlag_zeile(seite, "Im Postfach gefunden")
+    await expect(postfach.get_by_role("button", name="Ablehnen", exact=True)).to_be_visible()
+    await postfach.get_by_role("button", name="Ablehnen", exact=True).click()
+    await expect(zeilen).to_have_count(0)
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    assert [(z, s) for z, _, s, _ in ablehnungen_179(seite)] == [("Z-S", "sicher"), ("Z-M", "mittel")]

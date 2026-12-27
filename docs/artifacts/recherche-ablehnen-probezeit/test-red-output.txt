@@ -1,0 +1,392 @@
+FFFFFFFFFFFFF.FFFFFFFFFFFF                                               [100%]
+=================================== FAILURES ===================================
+_ test_179_ac1_lehne_ab_schreibt_eine_zeile_aus_der_recherche_zeile_recherche_unveraendert _
+tests/test_recherche.py:993: in test_179_ac1_lehne_ab_schreibt_eine_zeile_aus_der_recherche_zeile_recherche_unveraendert
+    assert recherche.lehne_ab(pfad, z, zeitpunkt="2026-12-21T08:00:00+00:00") is True
+           ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+___________ test_179_ac1_lehne_ab_ohne_zeitpunkt_stempelt_jetzt_utc ____________
+tests/test_recherche.py:1004: in test_179_ac1_lehne_ab_ohne_zeitpunkt_stempelt_jetzt_utc
+    assert recherche.lehne_ab(pfad, z) is True
+           ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+_____ test_179_ac3_mittel_und_zweites_ablehnen_schreibt_keine_zweite_zeile _____
+tests/test_recherche.py:1015: in test_179_ac3_mittel_und_zweites_ablehnen_schreibt_keine_zweite_zeile
+    assert recherche.lehne_ab(pfad, z) is True
+           ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+______________ test_179_ac3_anderer_hash_ist_eine_neue_ablehnung _______________
+tests/test_recherche.py:1026: in test_179_ac3_anderer_hash_ist_eine_neue_ablehnung
+    assert recherche.lehne_ab(pfad, alt) is True
+           ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+___ test_179_ac7_schwach_oder_nicht_gefunden_ergibt_keine_ablehnung[zeile0] ____
+tests/test_recherche.py:1040: in test_179_ac7_schwach_oder_nicht_gefunden_ergibt_keine_ablehnung
+    assert recherche.lehne_ab(pfad, zeile) is False
+           ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+___ test_179_ac7_schwach_oder_nicht_gefunden_ergibt_keine_ablehnung[zeile1] ____
+tests/test_recherche.py:1040: in test_179_ac7_schwach_oder_nicht_gefunden_ergibt_keine_ablehnung
+    assert recherche.lehne_ab(pfad, zeile) is False
+           ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+_ test_179_ac6_zaehle_je_stufe_abgelehnt_von_vorgeschlagen_paare_nicht_zeilen __
+tests/test_recherche.py:1074: in test_179_ac6_zaehle_je_stufe_abgelehnt_von_vorgeschlagen_paare_nicht_zeilen
+    _zaehl_bestand_179(pfad)
+tests/test_recherche.py:1065: in _zaehl_bestand_179
+    recherche.lehne_ab(pfad, zeilen[0], zeitpunkt="2026-12-20T09:00:00+00:00")
+    ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+__________ test_179_ac6_zaehle_seit_filtert_nach_zeitpunkt_der_zeile ___________
+tests/test_recherche.py:1084: in test_179_ac6_zaehle_seit_filtert_nach_zeitpunkt_der_zeile
+    _zaehl_bestand_179(pfad)
+tests/test_recherche.py:1065: in _zaehl_bestand_179
+    recherche.lehne_ab(pfad, zeilen[0], zeitpunkt="2026-12-20T09:00:00+00:00")
+    ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+_ test_179_ac6_zaehle_ohne_datei_tabelle_oder_funde_nullen_ohne_fehler_nichts_angelegt _
+tests/test_recherche.py:1096: in test_179_ac6_zaehle_ohne_datei_tabelle_oder_funde_nullen_ohne_fehler_nichts_angelegt
+    assert recherche.zaehle(fehlt) == null and not fehlt.exists()
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'zaehle'
+_____ test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler _____
+tests/test_recherche.py:1117: in test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler
+    assert recherche.lehne_ab(m.bewegungen, z) is False
+           ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+__ test_179_ac1_ablehnen_sicherer_fund_200_eine_zeile_recherche_unveraendert ___
+tests/test_dienst.py:4400: in test_179_ac1_ablehnen_sicherer_fund_200_eine_zeile_recherche_unveraendert
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: 404: Not Found
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:60773/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 00:28:49 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_179_ac2_abgelehnter_postfach_fund_ganze_zeile_weg_neuer_hash_kehrt_zurueck _
+tests/test_dienst.py:4413: in test_179_ac2_abgelehnter_postfach_fund_ganze_zeile_weg_neuer_hash_kehrt_zurueck
+    assert (await _ablehnen_179(c, "Z1", sha)).status == 200
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:60778/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 00:28:49 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_179_ac2_abgelehnter_fund_der_auch_regel_vorschlag_ist_bleibt_vorschlag_ohne_kennzeichnung _
+tests/test_dienst.py:4433: in test_179_ac2_abgelehnter_fund_der_auch_regel_vorschlag_ist_bleibt_vorschlag_ohne_kennzeichnung
+    assert (await _ablehnen_179(c, "Z1", fund)).status == 200
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:60780/api/zahlungen/Z1/fund/57fe058c65cb896ee7b21f923ae7b0eca470ccb7cc41acd1889aab633... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 00:28:49 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+____ test_179_ac3_mittlerer_fund_und_zweites_ablehnen_200_ohne_zweite_zeile ____
+tests/test_dienst.py:4462: in test_179_ac3_mittlerer_fund_und_zweites_ablehnen_200_ohne_zweite_zeile
+    assert (await _ablehnen_179(c, "Z1", sha)).status == 200
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:60784/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 00:28:49 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+__________ test_179_ac4_kein_ablehnbarer_fund_404_nichts_geschrieben ___________
+tests/test_dienst.py:4495: in test_179_ac4_kein_ablehnbarer_fund_404_nichts_geschrieben
+    assert (await _ablehnen_179(c, "Z1", gut)).status == 200  # Gegenprobe: der gültige Fund geht
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:60786/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 00:28:49 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_____________ test_179_ac4_abnahme_instanz_403_nichts_geschrieben ______________
+tests/test_dienst.py:4505: in test_179_ac4_abnahme_instanz_403_nichts_geschrieben
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+E   AssertionError: assert (404 == 403)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:60788/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 00:28:49 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+________________ test_179_ac4_sperre_des_laufs_409_dann_geht_es ________________
+tests/test_dienst.py:4521: in test_179_ac4_sperre_des_laufs_409_dann_geht_es
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+E   AssertionError: assert (404 == 409)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:60790/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 00:28:49 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_____________ test_179_ac4_belegte_datenbank_409_lauf_dann_geht_es _____________
+tests/test_dienst.py:4540: in test_179_ac4_belegte_datenbank_409_lauf_dann_geht_es
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+E   AssertionError: assert (404 == 409)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:60792/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 00:28:49 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_ test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vorschlag_bleibt_auch_nach_neuladen[chromium] _
+tests/test_oberflaeche.py:5655: in test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vorschlag_bleibt_auch_nach_neuladen
+    await expect(fund.get_by_role("button", name="Ablehnen", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#zahlung .vorschlaege").locator(".vorschlag").filter(has_text="reiseunterlagen.pdf").get_by_role("button", name="Ablehnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung .vorschlaege").locator(".vorschlag").filter(has_text="reiseunterlagen.pdf").get_by_role("button", name="Ablehnen", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 4":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 2 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - text: Zahlungen ohne Beleg 2 Zahlungen
+E     - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E       - text: Beispielbank AG Kontoführung November
+E       - time: 27.11.
+E       - text: −4,90 €
+E     - button "Erfundener Laden Bestellung 4711 25.11. −12,34 €":
+E       - text: Erfundener Laden Bestellung 4711
+E       - time: 25.11.
+E       - text: −12,34 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Empfänger
+E     - definition: Beispielbank AG
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - term: Bezahlt am
+E     - definition: 27.11.2026
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Beispiel Bahn Betrag, Datum und Absender passen genau. Offener Anhang Ihre Reiseunterlagen · reiseunterlagen.pdf Sicher Sicherheit 92 von 100 Betrag gleich 3 Tage später 4,90 €
+E     - time: 24.11.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - button "Zuordnen"
+E     - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+E     - time: 26.11.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vorschlag_bleibt_auch_nach_neuladen[webkit] _
+tests/test_oberflaeche.py:5655: in test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vorschlag_bleibt_auch_nach_neuladen
+    await expect(fund.get_by_role("button", name="Ablehnen", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#zahlung .vorschlaege").locator(".vorschlag").filter(has_text="reiseunterlagen.pdf").get_by_role("button", name="Ablehnen", exact=True) with timeout 5000ms
+E     - waiting for locator("#zahlung .vorschlaege").locator(".vorschlag").filter(has_text="reiseunterlagen.pdf").get_by_role("button", name="Ablehnen", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 4":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+E     - text: Offene Anhänge 2 Anhänge
+E     - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E       - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E       - time: 18.12.
+E     - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E       - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E       - time: 15.12.
+E     - text: Zahlungen ohne Beleg 2 Zahlungen
+E     - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E       - text: Beispielbank AG Kontoführung November
+E       - time: 27.11.
+E       - text: −4,90 €
+E     - button "Erfundener Laden Bestellung 4711 25.11. −12,34 €":
+E       - text: Erfundener Laden Bestellung 4711
+E       - time: 25.11.
+E       - text: −12,34 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Empfänger
+E     - definition: Beispielbank AG
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - term: Bezahlt am
+E     - definition: 27.11.2026
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Beispiel Bahn Betrag, Datum und Absender passen genau. Offener Anhang Ihre Reiseunterlagen · reiseunterlagen.pdf Sicher Sicherheit 92 von 100 Betrag gleich 3 Tage später 4,90 €
+E     - time: 24.11.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - button "Zuordnen"
+E     - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+E     - time: 26.11.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+________ test_179_ac6_ablehnungen_zaehlt_je_stufe_nur_zahlen_nur_lesend ________
+tests/test_cli.py:1340: in test_179_ac6_ablehnungen_zaehlt_je_stufe_nur_zahlen_nur_lesend
+    _ablehnungen_cli_179(tmp_path, [("Z-1", "1" * 64), ("Z-2", "2" * 64)], "2026-12-21T09:00:00+00:00")
+tests/test_cli.py:1325: in _ablehnungen_cli_179
+    assert recherche.lehne_ab(tmp_path / "bewegungen.sqlite", zeilen[(fid, sha)], zeitpunkt=zeitpunkt) is True
+           ^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.recherche' has no attribute 'lehne_ab'
+_ test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt[keine_datei] _
+tests/test_cli.py:1365: in test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt
+    code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cli.py:1333: in _ablehnungen_aufruf_179
+    return main(["--config", str(tmp_path / "config.toml"), "recherche", "--ablehnungen", *args]), ""
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../src/belege/cli.py:717: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:1930: in parse_args
+    self.error(msg)
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2686: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2673: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: unrecognized arguments: --ablehnungen
+_ test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt[ohne_tabelle] _
+tests/test_cli.py:1365: in test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt
+    code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cli.py:1333: in _ablehnungen_aufruf_179
+    return main(["--config", str(tmp_path / "config.toml"), "recherche", "--ablehnungen", *args]), ""
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../src/belege/cli.py:717: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:1930: in parse_args
+    self.error(msg)
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2686: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2673: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: unrecognized arguments: --ablehnungen
+_ test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt[nur_transaktion] _
+tests/test_cli.py:1365: in test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt
+    code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cli.py:1333: in _ablehnungen_aufruf_179
+    return main(["--config", str(tmp_path / "config.toml"), "recherche", "--ablehnungen", *args]), ""
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../src/belege/cli.py:717: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:1930: in parse_args
+    self.error(msg)
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2686: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2673: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: unrecognized arguments: --ablehnungen
+_____ test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler _____
+tests/test_cli.py:1374: in test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler
+    code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch, recherche_abschnitt="[recherche]\naktiv = true\n")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cli.py:1333: in _ablehnungen_aufruf_179
+    return main(["--config", str(tmp_path / "config.toml"), "recherche", "--ablehnungen", *args]), ""
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../src/belege/cli.py:717: in main
+    args = baue_parser().parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:1930: in parse_args
+    self.error(msg)
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2686: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/argparse.py:2673: in exit
+    _sys.exit(status)
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: unrecognized arguments: --ablehnungen
+=========================== short test summary info ============================
+FAILED tests/test_recherche.py::test_179_ac1_lehne_ab_schreibt_eine_zeile_aus_der_recherche_zeile_recherche_unveraendert
+FAILED tests/test_recherche.py::test_179_ac1_lehne_ab_ohne_zeitpunkt_stempelt_jetzt_utc
+FAILED tests/test_recherche.py::test_179_ac3_mittel_und_zweites_ablehnen_schreibt_keine_zweite_zeile
+FAILED tests/test_recherche.py::test_179_ac3_anderer_hash_ist_eine_neue_ablehnung
+FAILED tests/test_recherche.py::test_179_ac7_schwach_oder_nicht_gefunden_ergibt_keine_ablehnung[zeile0]
+FAILED tests/test_recherche.py::test_179_ac7_schwach_oder_nicht_gefunden_ergibt_keine_ablehnung[zeile1]
+FAILED tests/test_recherche.py::test_179_ac6_zaehle_je_stufe_abgelehnt_von_vorgeschlagen_paare_nicht_zeilen
+FAILED tests/test_recherche.py::test_179_ac6_zaehle_seit_filtert_nach_zeitpunkt_der_zeile
+FAILED tests/test_recherche.py::test_179_ac6_zaehle_ohne_datei_tabelle_oder_funde_nullen_ohne_fehler_nichts_angelegt
+FAILED tests/test_recherche.py::test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler
+FAILED tests/test_dienst.py::test_179_ac1_ablehnen_sicherer_fund_200_eine_zeile_recherche_unveraendert
+FAILED tests/test_dienst.py::test_179_ac2_abgelehnter_postfach_fund_ganze_zeile_weg_neuer_hash_kehrt_zurueck
+FAILED tests/test_dienst.py::test_179_ac2_abgelehnter_fund_der_auch_regel_vorschlag_ist_bleibt_vorschlag_ohne_kennzeichnung
+FAILED tests/test_dienst.py::test_179_ac3_mittlerer_fund_und_zweites_ablehnen_200_ohne_zweite_zeile
+FAILED tests/test_dienst.py::test_179_ac4_kein_ablehnbarer_fund_404_nichts_geschrieben
+FAILED tests/test_dienst.py::test_179_ac4_abnahme_instanz_403_nichts_geschrieben
+FAILED tests/test_dienst.py::test_179_ac4_sperre_des_laufs_409_dann_geht_es
+FAILED tests/test_dienst.py::test_179_ac4_belegte_datenbank_409_lauf_dann_geht_es
+FAILED tests/test_oberflaeche.py::test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vorschlag_bleibt_auch_nach_neuladen[chromium]
+FAILED tests/test_oberflaeche.py::test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vorschlag_bleibt_auch_nach_neuladen[webkit]
+FAILED tests/test_cli.py::test_179_ac6_ablehnungen_zaehlt_je_stufe_nur_zahlen_nur_lesend
+FAILED tests/test_cli.py::test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt[keine_datei]
+FAILED tests/test_cli.py::test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt[ohne_tabelle]
+FAILED tests/test_cli.py::test_179_ac6_ohne_datenbank_tabelle_oder_funde_nullen_erfolg_nichts_angelegt[nur_transaktion]
+FAILED tests/test_cli.py::test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler
+25 failed, 1 passed, 1107 deselected in 12.96s
