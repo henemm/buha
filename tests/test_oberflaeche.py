@@ -7681,3 +7681,25 @@ async def test_240_ac4_eine_antwort_des_dienstes_wird_nicht_wiederholt(buehne):
     vorher = len(seite.anfragen)
     await seite.clock.fast_forward(61000)
     assert not any(a.endswith("/api/aufgaben") for a in seite.anfragen[vorher:])
+
+
+# ==== #283 (PWA-13): über alle Ansichten geht keine Anfrage an einen fremden Server ==================================
+
+async def test_283_alle_ansichten_laden_nur_vom_eigenen_dienst(anhaenge_seite):
+    from conftest import zahlung
+
+    seite = await anhaenge_seite(zahlungen=[zahlung("f-283", "2026-12-10", -4200, zweck="Erfundene Rechnung")], helfer=True)
+    await expect(seite.locator("#anhangZeilen .zeile").first).to_be_visible()
+    for nav, titel in (("#navBelege", "Belege"), ("#navUebergabe", None), ("#navAufgaben", "Aufgaben")):
+        await seite.locator(nav).click()
+        if titel:
+            await expect(seite.locator("h1")).to_have_text(titel)
+        await seite.wait_for_load_state("networkidle")
+    zeilen = seite.locator("#anhangZeilen .zeile")
+    await zeilen.nth(1).click()  # ein anderer Anhang: Vorschau und Angaben laden mit
+    await seite.wait_for_load_state("networkidle")
+    fremd = [a for a in seite.anfragen if not a.startswith(seite.adresse + "/") and not a.startswith("data:")
+             and not a.startswith("blob:")]
+    assert fremd == []
+    assert any(a.endswith(".woff2") for a in seite.anfragen)  # die Schriften kommen vom Dienst
+    assert len(seite.anfragen) > 5  # es wurde wirklich etwas geladen, die Prüfung ist nicht leer
