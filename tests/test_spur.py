@@ -241,6 +241,18 @@ async def test_286_ac3_spurtext_regeln(spur_seite):
                      "Anhang:{datei}, sonst nichts"]
 
 
+async def test_286_eigene_skripte_der_app_bleiben_in_meldungen_stehen(spur_seite):
+    # Jedes Skript unter web/ ist eine eigene Datei der App: ein neues muss in EIGENE (spur.js), sonst wird fehler {datei}:<Zeile>
+    skripte = sorted(p.name for p in dienst.WEB.glob("*.js"))
+    assert {"app.js", "spur.js", "sw.js", "viewport.js"} <= set(skripte)
+    seite = await spur_seite(anmelden=False)
+    texte = await seite.evaluate("""async namen => {
+      const m = await import('/app/spur.js');
+      return namen.map(n => m.spurText('Fehler in ' + n + ':12'));
+    }""", skripte)
+    assert texte == [f"Fehler in {n}:12" for n in skripte]
+
+
 async def test_286_spurtext_kuerzt_nie_mitten_durch_ein_zeichenpaar(spur_seite):
     seite = await spur_seite(anmelden=False)
     texte = await seite.evaluate(r"""async () => {
