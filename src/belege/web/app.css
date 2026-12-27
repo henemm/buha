@@ -195,6 +195,9 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .kuerzel li > span:first-child{width:110px;flex:none}
 .schalter{display:flex;align-items:center;gap:10px;margin-top:18px;font-weight:600}
 .schalter small{color:var(--muted);font-weight:400}
+.version{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.version b{display:block;font-weight:700}
+.version span{display:block;color:var(--muted);font-size:.875rem}
 .knipser{appearance:none;-webkit-appearance:none;margin:0;flex:none;width:40px;height:24px;border-radius:99px;background:var(--line);position:relative;cursor:pointer}
 .knipser::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
 .knipser:checked{background:var(--accent)}

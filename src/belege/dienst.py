@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, belegpruefung, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, belegpruefung, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, kern, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1832,8 +1832,16 @@ async def app_helfer(anfrage: web.Request) -> web.Response:
 
 
 def helfer_quelltext() -> str:
-    """sw.js mit dem Stand der App; liest Datei und Stand bei jedem Abruf, damit Tests eine neue Fassung vorspielen können."""
-    return (WEB / "sw.js").read_text(encoding="utf-8").replace("'__KENNUNG__'", json.dumps(STAND_DER_APP))
+    """sw.js mit Stand und Versionswort der App (#236); liest Datei und Stand bei jedem Abruf, damit Tests eine neue Fassung
+    vorspielen können. Das Wort folgt nur aus dem Stand, gleicher Stand ergibt also byteweise gleichen Text."""
+    return ((WEB / "sw.js").read_text(encoding="utf-8").replace("'__KENNUNG__'", json.dumps(STAND_DER_APP))
+            .replace("'__WORT__'", json.dumps(versionswort.name(STAND_DER_APP))))
+
+
+@frei
+async def version(anfrage: web.Request) -> web.Response:
+    """#236: Versionswort der Fassung, die der Dienst ausliefert; frei als Rückfall, wenn der Helfer nicht antwortet."""
+    return _json({"wort": versionswort.name(STAND_DER_APP)})
 
 
 @frei
@@ -1871,6 +1879,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_get("/", seite)
     app.router.add_get("/app/{pfad:.+}", app_datei)
     app.router.add_get("/api/gesundheit", gesundheit)
+    app.router.add_get("/api/version", version)
     app.router.add_get("/api/texte/de", app_texte)
     app.router.add_get("/api/aufgaben", aufgaben)
     app.router.add_get("/api/uebergabe", uebergabe)
