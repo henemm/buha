@@ -670,3 +670,27 @@ async def test_ac14_felder_fuer_vorschlag_des_iphone(buehne):
     await expect(feld).to_have_attribute("autocomplete", "one-time-code")
     await expect(feld).to_have_attribute("inputmode", "numeric")
     await expect(feld).to_have_attribute("maxlength", "12")
+
+
+# ---- #238: Merker und „Aktualisiert“ erst nach der Anmeldung ---------------------------------------------------------
+
+async def test_238_anmeldeseite_ohne_merker_erst_nach_anmeldung(buehne):
+    """Spec #238, Klarstellung „Anmeldeseite“: Solange die Anmeldung zu sehen ist, kein Merker und keine Karte; erst die
+    angemeldete App setzt den Merker eines neuen Geräts (eigene höchste Notiz), weiter ohne Karte."""
+    merker = "buha-notiz-gesehen"
+    hoechste = max(int(k.split(".")[1]) for k in texte_de.TEXTE if re.fullmatch(r"notiz\.\d+\.satz", k))
+    seite = await buehne.oeffnen()
+    await schritt_1(seite)
+    await seite.wait_for_timeout(1500)  # Zeit für den Start der Notizen
+    assert merker not in await seite.evaluate(SPEICHER)
+    await expect(seite.locator("#neu")).to_be_hidden()
+    code = await code_anfordern(seite, buehne.buha)
+    assert merker not in await seite.evaluate(SPEICHER)
+    await code_eingeben(seite, code)
+    await liste(seite)
+    for _ in range(50):
+        if (await seite.evaluate(SPEICHER)).get(merker) == str(hoechste):
+            break
+        await seite.wait_for_timeout(100)
+    assert (await seite.evaluate(SPEICHER)).get(merker) == str(hoechste)
+    await expect(seite.locator("#neu")).to_be_hidden()

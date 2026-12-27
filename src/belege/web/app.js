@@ -110,6 +110,7 @@ function ansicht(liste, titel, schritt) {
   $('#schritt2').hidden = schritt !== 2;
   meldung();
   knoepfe();
+  anmeldungGesehen(liste);
 }
 const schritt1 = () => ansicht(false, 'anmeldung.adresse.titel', 1);
 function schritt2(a) {
@@ -1752,6 +1753,9 @@ async function versionZeigen() {
 // Start, was die eigene Fassung seit dem Merker bringt.
 const GESEHEN = 'buha-notiz-gesehen', NEU_SPAETER = $('#neuSpaeter'), NEU_LADEN = $('#neuLaden');
 let merkerHier = null, karteArt = null, wartendeHoechste = null; // karteArt: 'neu' oder 'aktualisiert'
+// Merker und „Aktualisiert“ erst, wenn die App angemeldet erscheint; neues Gerät nach dem Zustand beim Laden.
+const ohneHelferBeimLaden = !navigator.serviceWorker?.controller;
+let angemeldet = false, helferFertig = false; // helferFertig: register() aufgelöst oder gescheitert
 /** Notizen mit Nummer > von und ≤ bis als [{nummer, satz, punkte}], neueste zuerst (mit von = 0 alle, #266). */
 function notizenSeit(texte, von, bis) {
   const liste = [];
@@ -1778,7 +1782,15 @@ function merkerSetzen(n) {
 }
 /** Neues Gerät (kein Merker und noch kein steuernder Helfer): ab der eigenen höchsten Notiz, ohne Karte. */
 function merkerStarten() {
-  if (!/^\d+$/.test(merkerRoh() ?? '') && !navigator.serviceWorker?.controller) merkerSetzen(hoechsteNotiz(T));
+  if (angemeldet && !/^\d+$/.test(merkerRoh() ?? '') && ohneHelferBeimLaden) merkerSetzen(hoechsteNotiz(T));
+}
+/** Aus ansicht(): beim Wechsel zur angemeldeten App Merker setzen und nachholen, was beim Start wartete. */
+function anmeldungGesehen(liste) {
+  if (!liste) { angemeldet = false; return; }
+  if (angemeldet) return;
+  angemeldet = true;
+  merkerStarten();
+  if (helferFertig || ohneHelferBeimLaden) neueVersionZeigen();
 }
 function liste(zeilen, klasse) {
   const ul = el('ul', klasse);
@@ -1829,6 +1841,7 @@ async function wartendeTexte(w) {
 }
 /** Karte nach dem Start: Die eigene Fassung bringt Notizen über dem Merker; sie erscheinen einmal. */
 async function aktualisiertZeigen() {
+  if (!angemeldet) return;
   const eigene = hoechsteNotiz(T), von = merker();
   if (karteArt || eigene <= von) return;
   merkerSetzen(eigene); // erneutes Laden wiederholt sie nicht
@@ -1876,13 +1889,14 @@ function uebernehmen() {
 }
 function helferStarten() {
   merkerStarten();
-  if (!navigator.serviceWorker?.controller) aktualisiertZeigen(); // ohne steuernden Helfer wartet keine Fassung
+  if (ohneHelferBeimLaden) aktualisiertZeigen(); // ohne steuernden Helfer wartet keine Fassung
   if (!navigator.serviceWorker) return;
   let neuGeladen = false;
   // Neu laden nur nach dem Tipp, nicht beim ersten Besuch (da übernimmt der Helfer nur die Seite).
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (gewollt && !neuGeladen) { neuGeladen = true; location.reload(); } });
   navigator.serviceWorker.register('/sw.js').then(reg => {
     helfer = reg;
+    helferFertig = true;
     neueVersionZeigen();
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
@@ -1899,7 +1913,7 @@ function helferStarten() {
     document.addEventListener('visibilitychange', nachsehen);
     addEventListener('pageshow', nachsehen);
     setInterval(nachsehen, 30 * 60e3);
-  }).catch(() => aktualisiertZeigen());
+  }).catch(() => { helferFertig = true; aktualisiertZeigen(); });
 }
 $('#neuLaden').onclick = uebernehmen;
 $('#neuSpaeter').onclick = () => { $('#neu').hidden = true; }; // die alte Fassung läuft weiter

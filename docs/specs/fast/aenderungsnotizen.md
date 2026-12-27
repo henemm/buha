@@ -101,5 +101,8 @@ Aktualisiert); Kommentar an #238 mit gewählter Variante; Meldung an den Leitsta
 - Erster Besuch (Tech Lead, 27.12.2026, damit #27 AC-7 „erster Besuch ohne Karte“ gilt): Fehlt der Merker und steuert beim
   Laden noch kein Helfer die Seite (`navigator.serviceWorker.controller` leer), ist es ein neues Gerät: Merker = eigene
   höchste Notiz, keine Karte. Nur mit steuerndem Helfer (die App lief hier schon) gilt Punkt 4 (höchste − 1) und damit AC-9.
+- Anmeldeseite (Tech Lead, 27.12.2026, damit die Prüfungen der Anmeldeseite aus #27 weiter gelten): Solange die Anmeldung
+  zu sehen ist, schreibt BuHa keinen Merker und zeigt keine Karte „Aktualisiert“. Beides geschieht erst, sobald die App
+  angemeldet erscheint; ob es ein neues Gerät ist, entscheidet weiter der Zustand beim Laden der Seite.
 - Umsetzung baut auf dem Stand von PR #258 auf (zusammengeführt in diesen Zweig); ausgeliefert wird erst nach #258, dann mit
   dem Hauptstand abgeglichen und `tests/notizen_stand.json` auf den endgültigen Stand gesetzt.
