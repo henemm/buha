@@ -218,7 +218,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         # #236: Versionswort im Hinweis und im Tastenkürzel-Blatt
         "version.satz": "{wort} · BuHa lädt dabei einmal neu.", "version.zeile": "So heißt die Version, die du gerade benutzt.",
         **WORTLAUTE_219, **WORTLAUTE_251,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang; #251: Suche in Aufgaben
-        **WORTLAUTE_252, **WORTLAUTE_260}  # #252: Urteil „Beleg prüfen“; #260: Herkunft „Firmenpostfach“
+        **WORTLAUTE_252, **WORTLAUTE_260,  # #252: Urteil „Beleg prüfen“; #260: Herkunft „Firmenpostfach“
+        **WORTLAUTE_284}  # #284: Fenster „Claude“
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -7075,6 +7076,23 @@ def test_versionswort_kein_festes_wort_in_web():
 
 
 # ---- #284 AC-3: Claude-Verbindungen über die Schnittstelle (nur mit Sitzung) -----------------------------------------
+
+WORTLAUTE_284 = {  # Wortlaut aus der Spec (docs/specs/fast/claude-zugaenge.md)
+    "claude.titel": "Claude",
+    "claude.unter": "Claude kann über diese Verbindungen Belege lesen und offene Anhänge nach deinem Ja ablegen.",
+    "claude.verbindungen": "Verbindungen", "claude.seit": "Verbunden am {datum}",
+    "claude.zuletzt": "Zuletzt genutzt am {datum}", "claude.keine": "Noch keine Verbindung.", "claude.trennen": "Trennen",
+    "claude.frage": "Verbindung vom {datum} trennen? Claude kann über sie danach nichts mehr in BuHa lesen oder ändern. "
+                    "Du kannst Claude später neu verbinden.",
+    "claude.abbrechen": "Abbrechen", "claude.fehler": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+    "claude.verbinden": "Claude verbinden",
+    "claude.schritt.1": "In Claude: Einstellungen › Konnektoren › Eigenen Konnektor hinzufügen.",
+    "claude.schritt.2": "Diese Adresse eintragen:", "claude.schritt.3": "„Verbinden“ wählen.",
+    "claude.schritt.4": "BuHa öffnet sich: anmelden und „Erlauben“ wählen.",
+    "claude.schritt.5": "Zurück in Claude: fertig. Die Verbindung steht dann hier.",
+    "claude.kopieren": "Kopieren", "claude.kopiert": "Kopiert.",
+    "claude.kopieren.fehler": "Kopieren ging nicht. Markiere die Adresse und kopiere sie selbst."}
+
 
 def _oauth_hashes_und_familien(buha) -> tuple[set[str], set[str]]:
     import sqlite3

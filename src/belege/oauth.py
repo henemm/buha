@@ -161,6 +161,25 @@ class Oauth:
                                 (_hash(token),)).fetchone()
         return bool(zeile) and zeile[0] > self.jetzt()
 
+    def _laufende(self) -> list[tuple]:
+        """(familie, seit, zuletzt) je Familie mit einem Refresh, der weder widerrufen noch abgelaufen ist (#284)."""
+        return self.db.execute(
+            "SELECT familie, MIN(ablauf - CASE art WHEN 'refresh' THEN ? ELSE ? END), "
+            "MAX(CASE art WHEN 'access' THEN ablauf - ? END) FROM oauth_token GROUP BY familie "
+            "HAVING SUM(art = 'refresh' AND widerrufen = 0 AND ablauf >= ?) > 0 ORDER BY 3 DESC",
+            (REFRESH_GILT, ACCESS_GILT, ACCESS_GILT, self.jetzt())).fetchall()
+
+    def verbindungen(self) -> list[dict]:
+        """Laufende Verbindungen (Token-Familien), neueste zuerst nach `zuletzt`; ohne Token oder Hash."""
+        return [{"kennung": f, "seit": seit, "zuletzt": zuletzt} for f, seit, zuletzt in self._laufende()]
+
+    def trennen(self, kennung: str) -> bool:
+        """Widerruft alle Tokens einer laufenden Verbindung; False, wenn sie unbekannt oder schon getrennt ist."""
+        if kennung not in {f for f, _, _ in self._laufende()}:
+            return False
+        self._familie_widerrufen(kennung)
+        return True
+
     def alle_widerrufen(self) -> int:
         """Notweg: alle Tokens widerrufen, offene Codes löschen; -> Zahl der beendeten Tokens."""
         anzahl = self.db.execute("UPDATE oauth_token SET widerrufen = 1 WHERE widerrufen = 0").rowcount

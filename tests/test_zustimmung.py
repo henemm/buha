@@ -17,7 +17,8 @@ LESEN = "Belege und offene Aufgaben lesen"
 AENDERN = "Offene Anhänge nach deinem Ja archivieren, weglassen oder zurückholen"
 NICHT = "Nichts löschen"
 HINWEIS = "Nach dem Erlauben geht es zurück zu claude.ai."
-FUSS = "Den Zugang beendest du in claude.ai unter Einstellungen → Konnektoren."
+FUSS = ("Trennen kannst du die Verbindung in BuHa unter Konto › Claude oder in claude.ai unter "
+        "Einstellungen › Konnektoren.")  # #284: neuer Wortlaut
 FEHLER = "Diese Anfrage kann BuHa nicht annehmen."
 CSP = ("default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; "
        "form-action 'self' https://claude.ai")

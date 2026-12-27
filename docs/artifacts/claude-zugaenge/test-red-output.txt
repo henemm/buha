@@ -1,0 +1,507 @@
+FFFFFFFFFFFFFFFFFFFFFFssss                                               [100%]
+=================================== FAILURES ===================================
+_________ test_284_ac1_nur_laufende_verbindungen_mit_seit_und_zuletzt __________
+tests/test_oauth.py:565: in test_284_ac1_nur_laufende_verbindungen_mit_seit_und_zuletzt
+    liste = c.app[dienst.OAUTH].verbindungen()
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'Oauth' object has no attribute 'verbindungen'
+___________________ test_284_ac1_neueste_zuerst_nach_zuletzt ___________________
+tests/test_oauth.py:582: in test_284_ac1_neueste_zuerst_nach_zuletzt
+    liste = c.app[dienst.OAUTH].verbindungen()
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'Oauth' object has no attribute 'verbindungen'
+_______________ test_284_ac2_trennen_beendet_genau_eine_familie ________________
+tests/test_oauth.py:595: in test_284_ac2_trennen_beendet_genau_eine_familie
+    assert o.trennen(kennung) is True
+           ^^^^^^^^^
+E   AttributeError: 'Oauth' object has no attribute 'trennen'
+________________________ test_284_ac3_ohne_sitzung_401 _________________________
+tests/test_dienst.py:7004: in test_284_ac3_ohne_sitzung_401
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: 404: Not Found
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:62156/api/claude) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/plain; cha... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 21:08:52 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+_______________________ test_284_ac3_fremde_herkunft_403 _______________________
+tests/test_dienst.py:7021: in test_284_ac3_fremde_herkunft_403
+    liste = await (await client.get("/api/claude", headers=sitzung)).json()
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/aiohttp/client_reqrep.py:965: in json
+    raise ContentTypeError(
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:62158/api/claude'
+________________ test_284_ac3_unbekannt_oder_schon_getrennt_404 ________________
+tests/test_dienst.py:7034: in test_284_ac3_unbekannt_oder_schon_getrennt_404
+    assert antwort.status == 404 and await antwort.json() == {"fehler": "unbekannt"}
+                                     ^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.13/site-packages/aiohttp/client_reqrep.py:965: in json
+    raise ContentTypeError(
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:62166/api/claude/00000000000000000000000000000000/trennen'
+__________ test_284_ac3_liste_ohne_hashes_und_adresse_aus_einstellung __________
+tests/test_dienst.py:7056: in test_284_ac3_liste_ohne_hashes_und_adresse_aus_einstellung
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: 404: Not Found
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:62171/api/claude) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/plain; cha... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 21:08:52 GMT', 'Server': 'Python/3.13 aiohttp/3.14.5')>\n.status
+___________________ test_284_ac7_fuss_nennt_trennen_in_buha ____________________
+tests/test_zustimmung.py:357: in test_284_ac7_fuss_nennt_trennen_in_buha
+    assert texte_de.ZUSTIMMUNG["zustimmung.fuss"] == FUSS_284
+E   AssertionError: assert 'Den Zugang b... Konnektoren.' == 'Trennen kann... Konnektoren.'
+E     
+E     - Trennen kannst du die Verbindung in BuHa unter Konto › Claude oder in claude.ai unter Einstellungen › Konnektoren.
+E     + Den Zugang beendest du in claude.ai unter Einstellungen → Konnektoren.
+_____ test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse[chromium] _____
+tests/test_claude_fenster.py:108: in test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+______ test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse[webkit] ______
+tests/test_claude_fenster.py:108: in test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+___ test_284_ac5_trennen_mit_rueckfrage_abbrechen_und_bestaetigen[chromium] ____
+tests/test_claude_fenster.py:131: in test_284_ac5_trennen_mit_rueckfrage_abbrechen_und_bestaetigen
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+____ test_284_ac5_trennen_mit_rueckfrage_abbrechen_und_bestaetigen[webkit] _____
+tests/test_claude_fenster.py:131: in test_284_ac5_trennen_mit_rueckfrage_abbrechen_und_bestaetigen
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+__________ test_284_ac5_trennen_scheitert_satz_in_der_karte[chromium] __________
+tests/test_claude_fenster.py:168: in test_284_ac5_trennen_scheitert_satz_in_der_karte
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+___________ test_284_ac5_trennen_scheitert_satz_in_der_karte[webkit] ___________
+tests/test_claude_fenster.py:168: in test_284_ac5_trennen_scheitert_satz_in_der_karte
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+______ test_284_ac6_kopieren_legt_adresse_in_die_zwischenablage[chromium] ______
+tests/test_claude_fenster.py:193: in test_284_ac6_kopieren_legt_adresse_in_die_zwischenablage
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_______ test_284_ac6_kopieren_legt_adresse_in_die_zwischenablage[webkit] _______
+tests/test_claude_fenster.py:193: in test_284_ac6_kopieren_legt_adresse_in_die_zwischenablage
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+____________ test_284_ac6_kopieren_scheitert_mit_hinweis[chromium] _____________
+tests/test_claude_fenster.py:205: in test_284_ac6_kopieren_scheitert_mit_hinweis
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_____________ test_284_ac6_kopieren_scheitert_mit_hinweis[webkit] ______________
+tests/test_claude_fenster.py:205: in test_284_ac6_kopieren_scheitert_mit_hinweis
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+____________ test_284_ac8_knoepfe_44px_und_mit_namen[chromium-hell] ____________
+tests/test_claude_fenster.py:225: in test_284_ac8_knoepfe_44px_und_mit_namen
+    seite, dialog = await mit_rueckfrage(claude_seite, schema)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:215: in mit_rueckfrage
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+___________ test_284_ac8_knoepfe_44px_und_mit_namen[chromium-dunkel] ___________
+tests/test_claude_fenster.py:225: in test_284_ac8_knoepfe_44px_und_mit_namen
+    seite, dialog = await mit_rueckfrage(claude_seite, schema)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:215: in mit_rueckfrage
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_____________ test_284_ac8_knoepfe_44px_und_mit_namen[webkit-hell] _____________
+tests/test_claude_fenster.py:225: in test_284_ac8_knoepfe_44px_und_mit_namen
+    seite, dialog = await mit_rueckfrage(claude_seite, schema)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:215: in mit_rueckfrage
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+____________ test_284_ac8_knoepfe_44px_und_mit_namen[webkit-dunkel] ____________
+tests/test_claude_fenster.py:225: in test_284_ac8_knoepfe_44px_und_mit_namen
+    seite, dialog = await mit_rueckfrage(claude_seite, schema)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:215: in mit_rueckfrage
+    dialog = await claude_oeffnen(seite)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_claude_fenster.py:92: in claude_oeffnen
+    await expect(dialog).to_have_attribute("open", "")
+E   AssertionError: Locator expected to have attribute ''
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_attribute" locator("dialog#claude") with timeout 5000ms
+E     - waiting for locator("dialog#claude")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E     - button "Claude"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_oauth.py::test_284_ac1_nur_laufende_verbindungen_mit_seit_und_zuletzt
+FAILED tests/test_oauth.py::test_284_ac1_neueste_zuerst_nach_zuletzt - Attrib...
+FAILED tests/test_oauth.py::test_284_ac2_trennen_beendet_genau_eine_familie
+FAILED tests/test_dienst.py::test_284_ac3_ohne_sitzung_401 - AssertionError: ...
+FAILED tests/test_dienst.py::test_284_ac3_fremde_herkunft_403 - aiohttp.clien...
+FAILED tests/test_dienst.py::test_284_ac3_unbekannt_oder_schon_getrennt_404
+FAILED tests/test_dienst.py::test_284_ac3_liste_ohne_hashes_und_adresse_aus_einstellung
+FAILED tests/test_zustimmung.py::test_284_ac7_fuss_nennt_trennen_in_buha - As...
+FAILED tests/test_claude_fenster.py::test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse[chromium]
+FAILED tests/test_claude_fenster.py::test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse[webkit]
+FAILED tests/test_claude_fenster.py::test_284_ac5_trennen_mit_rueckfrage_abbrechen_und_bestaetigen[chromium]
+FAILED tests/test_claude_fenster.py::test_284_ac5_trennen_mit_rueckfrage_abbrechen_und_bestaetigen[webkit]
+FAILED tests/test_claude_fenster.py::test_284_ac5_trennen_scheitert_satz_in_der_karte[chromium]
+FAILED tests/test_claude_fenster.py::test_284_ac5_trennen_scheitert_satz_in_der_karte[webkit]
+FAILED tests/test_claude_fenster.py::test_284_ac6_kopieren_legt_adresse_in_die_zwischenablage[chromium]
+FAILED tests/test_claude_fenster.py::test_284_ac6_kopieren_legt_adresse_in_die_zwischenablage[webkit]
+FAILED tests/test_claude_fenster.py::test_284_ac6_kopieren_scheitert_mit_hinweis[chromium]
+FAILED tests/test_claude_fenster.py::test_284_ac6_kopieren_scheitert_mit_hinweis[webkit]
+FAILED tests/test_claude_fenster.py::test_284_ac8_knoepfe_44px_und_mit_namen[chromium-hell]
+FAILED tests/test_claude_fenster.py::test_284_ac8_knoepfe_44px_und_mit_namen[chromium-dunkel]
+FAILED tests/test_claude_fenster.py::test_284_ac8_knoepfe_44px_und_mit_namen[webkit-hell]
+FAILED tests/test_claude_fenster.py::test_284_ac8_knoepfe_44px_und_mit_namen[webkit-dunkel]
+22 failed, 4 skipped, 718 deselected in 75.98s (0:01:15)
