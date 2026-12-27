@@ -212,7 +212,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zhinweis.verwerfen": "Verwerfen",
         "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
                                "„Übernehmen“ klickst.",
-        **WORTLAUTE_219}  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
+        **WORTLAUTE_219,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
+        **WORTLAUTE_252}  # #252: Urteil „Beleg prüfen“
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -6439,7 +6440,8 @@ async def test_252_ac9_jedes_urteil_schreibt_nichts_und_bekannt_bleibt(zahlungen
     urteile = []
     for daten in (alt, _einladung_252(), _rechnung_252(c, tage=3), _rechnung_252(c, tage=20, nummer="RE-2026-0900",
                                                                                  betrag="99,00")):
-        antwort = await _pruefen(c, daten)
+        # „rechnung“ im Dateinamen ist für die Regeln schon ein Belegmerkmal: die Einladung bekommt ihren eigenen Namen
+        antwort = await _pruefen(c, daten, name="einladung.pdf" if daten == _einladung_252() else "rechnung.pdf")
         assert antwort.status == 200, await antwort.text()
         urteile.append((await antwort.json())["urteil"])
         assert _baum_252(c) == vorher
@@ -6558,6 +6560,17 @@ async def test_252_ac16_index_unlesbar_503_archiv(zahlungen_client):
     c.m.konfig.index_pfad.write_text("{kein json\n", encoding="utf-8")
     antwort = await _pruefen(c, _rechnung_252(c))
     assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+
+
+WORTLAUTE_252 = {
+    "pruefen.schon_da.archiv": "Diese Datei liegt schon im Archiv.",
+    "pruefen.schon_da.archiv_gleich": "Dieser Beleg liegt schon im Archiv (gleiche Rechnung).",
+    "pruefen.schon_da.datev": "Dieser Beleg liegt schon beim Steuerbüro.",
+    "pruefen.kein_beleg": "Das ist kein Beleg: {grund}",
+    "pruefen.zahlung": "Passt zu einer Zahlung.",
+    "pruefen.ohne_zahlung.beleg": "Beleg ohne passende Zahlung.",
+    "pruefen.ohne_zahlung.unklar": "Vielleicht ein Beleg ({regel}), ohne passende Zahlung.",
+}
 
 
 def test_252_texte_im_katalog():

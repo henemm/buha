@@ -124,7 +124,7 @@ def test_ac3_gleiche_rechnungsnummer_im_bestand_allein_ist_keine_eigene_stufe():
     (rechnung(zusatz=["Bezahlt mit Karte **** 9876"]), "mit privater Karte bezahlt"),
 ])
 def test_ac4_kein_beleg_mit_dem_grund_der_regel(daten, regel):
-    u = urteil(daten)
+    u = urteil(daten, "brief.pdf")  # „rechnung“ im Dateinamen wäre für die Regeln schon ein Belegmerkmal
     assert (u["urteil"], u["grund"]) == ("kein_beleg", regel)
 
 
@@ -278,3 +278,30 @@ def test_ac11_kein_beleg_vor_zahlung():
 
 def test_ac11_zahlung_vor_ohne_zahlung_auch_bei_unklar(ausgelesen):
     assert urteil(PNG, "foto.png", zahlungen=[zahlung("Z1", "2026-12-02")])["urteil"] == "zahlung"
+
+
+# ---- AC-9: Schnappschuss der Datenbank legt im Datenordner nichts an, auch bei verwaister -wal ohne -shm -------
+
+def test_ac9_verwaiste_wal_ohne_shm_wird_gelesen_und_nichts_angelegt(tmp_path):
+    import shutil
+    import sqlite3
+
+    quelle, daten = tmp_path / "quelle", tmp_path / "daten"
+    quelle.mkdir()
+    daten.mkdir()
+    db = sqlite3.connect(quelle / "bewegungen.sqlite")
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA wal_autocheckpoint=0")
+    db.execute("CREATE TABLE transaktion (finom_id TEXT, betrag INTEGER)")
+    db.commit()
+    db.execute("INSERT INTO transaktion VALUES ('Z-WAL', -4990)")  # steht nur in der -wal
+    db.commit()
+    for n in ("bewegungen.sqlite", "bewegungen.sqlite-wal"):
+        shutil.copyfile(quelle / n, daten / n)
+    db.close()
+    vorher = {p.name: sha(p.read_bytes()) for p in daten.iterdir()}
+    assert set(vorher) == {"bewegungen.sqlite", "bewegungen.sqlite-wal"}
+    with belegpruefung.schnappschuss(daten / "bewegungen.sqlite") as kopie:
+        zahlungen, _, _ = belegpruefung.lies_bewegungen(kopie)
+    assert [z["finom_id"] for z in zahlungen] == ["Z-WAL"]
+    assert {p.name: sha(p.read_bytes()) for p in daten.iterdir()} == vorher
