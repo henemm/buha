@@ -120,3 +120,122 @@ def test_205_lesen_ohne_tabelle_legt_nichts_an(tmp_path):
     assert db.execute("SELECT name FROM sqlite_master").fetchall() == []
     db.close()
     assert not (tmp_path / "fehlt.sqlite").exists()
+
+
+# ==== #206: Rückfrage, Antwort, Fehler, ungedeutet (docs/specs/fast/hinweis-claude.md) =============================
+# Schnittstelle: `stand(eintraege, versuche=3)`; `speichere` legt nach einer Rückfrage den Text als `antwort` ab
+# (bezug = nr der Rückfrage); `speichere_ergebnis(pfad, finom_id, nr, ergebnis, jetzt) -> bool` speichert
+# {"art": "vorschlag"|"rueckfrage"|"fehler", "text", "aktion"?} mit bezug = nr, nur wenn nr noch der jüngste Eintrag
+# ohne `fehler` ist; `wartende(pfad, versuche=3) -> [(finom_id, nr)]`, älteste zuerst.
+
+def _e(nr, art, bezug=None, text="x"):
+    return {"nr": nr, "art": art, "text": text, "bezug": bezug}
+
+
+@pytest.mark.parametrize("eintraege,erwartet", [
+    ([_e(1, "hinweis"), _e(2, "rueckfrage", 1)], "rueckfrage"),
+    ([_e(1, "hinweis"), _e(2, "rueckfrage", 1), _e(3, "antwort", 2)], "wartet"),
+    ([_e(1, "hinweis"), _e(2, "fehler", 1)], "wartet"),
+    ([_e(1, "hinweis"), _e(2, "fehler", 1), _e(3, "fehler", 1)], "wartet"),
+    ([_e(1, "hinweis"), _e(2, "fehler", 1), _e(3, "fehler", 1), _e(4, "fehler", 1)], "ungedeutet"),
+    ([_e(1, "hinweis"), _e(2, "fehler", 1), _e(3, "fehler", 1), _e(4, "fehler", 1), _e(5, "hinweis")], "wartet"),
+    ([_e(1, "hinweis"), _e(2, "fehler", 1), _e(3, "fehler", 1), _e(4, "rueckfrage", 1), _e(5, "antwort", 4),
+      _e(6, "fehler", 5)], "wartet"),  # Fehler zählen nur auf den jüngsten Eintrag
+    ([_e(1, "hinweis"), _e(2, "rueckfrage", 1), _e(3, "antwort", 2), _e(4, "fehler", 3), _e(5, "fehler", 3),
+      _e(6, "fehler", 3)], "ungedeutet"),
+    ([_e(1, "hinweis"), _e(2, "fehler", 1), _e(3, "vorschlag", 1)], "vorschlag"),
+])
+def test_206_stand_mit_rueckfrage_antwort_fehler(eintraege, erwartet):
+    assert stand(eintraege) == erwartet
+
+
+def test_206_stand_versuche_einstellbar():
+    eintraege = [_e(1, "hinweis"), _e(2, "fehler", 1), _e(3, "fehler", 1)]
+    assert stand(eintraege, versuche=2) == "ungedeutet" and stand(eintraege, versuche=3) == "wartet"
+
+
+def test_206_ergebnis_rueckfrage_dann_antwort_mit_bezug(tmp_path):
+    pfad = _db(tmp_path)
+    zahlungshinweis.speichere(pfad, "Z1", "Das ist so ein Ding von neulich", None, JETZT)
+    nr = zahlungshinweis.lies(pfad)["Z1"][0]["nr"]
+    assert zahlungshinweis.speichere_ergebnis(pfad, "Z1", nr, {"art": "rueckfrage", "text": "Welches Ding?"}, JETZT) is True
+    zahlungshinweis.speichere(pfad, "Z1", "Die Rechnung vom 3.12.", None, JETZT)
+    z1 = zahlungshinweis.lies(pfad)["Z1"]
+    assert [(e["art"], e["text"]) for e in z1] == [("hinweis", "Das ist so ein Ding von neulich"),
+                                                   ("rueckfrage", "Welches Ding?"), ("antwort", "Die Rechnung vom 3.12.")]
+    assert z1[1]["bezug"] == nr and z1[2]["bezug"] == z1[1]["nr"] and z1[1]["aktion"] is None
+    assert stand(z1) == "wartet"
+
+
+def test_206_antwort_geht_durch_die_regel(tmp_path):
+    pfad = _db(tmp_path)
+    zahlungshinweis.speichere(pfad, "Z1", "Kommt noch", None, JETZT)
+    nr = zahlungshinweis.lies(pfad)["Z1"][0]["nr"]
+    zahlungshinweis.speichere_ergebnis(pfad, "Z1", nr, {"art": "rueckfrage", "text": "Was ist es?"}, JETZT)
+    zahlungshinweis.speichere(pfad, "Z1", "Privat bezahlt", deute("Privat bezahlt", NAME), JETZT)
+    z1 = zahlungshinweis.lies(pfad)["Z1"]
+    assert [e["art"] for e in z1] == ["hinweis", "rueckfrage", "antwort", "vorschlag"]
+    assert z1[3]["bezug"] == z1[2]["nr"] and stand(z1) == "vorschlag"
+
+
+def test_206_ergebnis_vorschlag_und_fehler_mit_bezug(tmp_path):
+    pfad = _db(tmp_path)
+    zahlungshinweis.speichere(pfad, "Z1", "Gehört zur Rechnung vom 3.12.", None, JETZT)
+    nr = zahlungshinweis.lies(pfad)["Z1"][0]["nr"]
+    assert zahlungshinweis.speichere_ergebnis(pfad, "Z1", nr, {"art": "fehler", "text": "exit-code"}, JETZT) is True
+    assert stand(zahlungshinweis.lies(pfad)["Z1"]) == "wartet"
+    aktion = {"aktion": "zuordnen", "sha256": "a" * 64, "quelle": "anhang", "dateiname": "r.pdf", "von": "claude",
+              "modell": "sonnet"}
+    assert zahlungshinweis.speichere_ergebnis(pfad, "Z1", nr, {"art": "vorschlag", "text": "Passt", "aktion": aktion},
+                                              JETZT) is True
+    z1 = zahlungshinweis.lies(pfad)["Z1"]
+    assert [(e["art"], e["text"], e["bezug"]) for e in z1[1:]] == [("fehler", "exit-code", nr), ("vorschlag", "Passt", nr)]
+    assert z1[2]["aktion"] == aktion and stand(z1) == "vorschlag"
+    assert zahlungshinweis.vorschlag(pfad, "Z1", z1[2]["nr"]) == (aktion, True)
+    db = sqlite3.connect(pfad)
+    assert {z[0] for z in db.execute("SELECT programm FROM zahlung_hinweis")} == {zahlungshinweis.PROGRAMM}
+    db.close()
+
+
+def test_206_ergebnis_verworfen_wenn_neuer_eintrag(tmp_path):
+    pfad = _db(tmp_path)
+    zahlungshinweis.speichere(pfad, "Z1", "Erster Hinweis", None, JETZT)
+    alt = zahlungshinweis.lies(pfad)["Z1"][0]["nr"]
+    zahlungshinweis.speichere(pfad, "Z1", "Zweiter Hinweis", None, JETZT)
+    vorher = zahlungshinweis.lies(pfad)
+    for art in ("vorschlag", "rueckfrage", "fehler"):
+        ergebnis = {"art": art, "text": "x", "aktion": {"aktion": "kein-beleg", "grund": "privat", "immer": False}
+                    if art == "vorschlag" else None}
+        assert zahlungshinweis.speichere_ergebnis(pfad, "Z1", alt, ergebnis, JETZT) is False, art
+    assert zahlungshinweis.lies(pfad) == vorher
+
+
+def test_206_ungedeutet_nach_versuchen_neuer_hinweis_startet_neu(tmp_path):
+    pfad = _db(tmp_path)
+    zahlungshinweis.speichere(pfad, "Z1", "Gehört zur Rechnung vom 3.12.", None, JETZT)
+    nr = zahlungshinweis.lies(pfad)["Z1"][0]["nr"]
+    for i in range(3):
+        assert zahlungshinweis.wartende(pfad) == [("Z1", nr)], i
+        zahlungshinweis.speichere_ergebnis(pfad, "Z1", nr, {"art": "fehler", "text": "zeitgrenze"}, JETZT)
+    assert stand(zahlungshinweis.lies(pfad)["Z1"]) == "ungedeutet" and zahlungshinweis.wartende(pfad) == []
+    zahlungshinweis.speichere(pfad, "Z1", "Doch: Rechnung vom 3.12.", None, JETZT)
+    neu = zahlungshinweis.lies(pfad)["Z1"][-1]["nr"]
+    assert stand(zahlungshinweis.lies(pfad)["Z1"]) == "wartet" and zahlungshinweis.wartende(pfad) == [("Z1", neu)]
+
+
+def test_206_wartende_aelteste_zuerst_nur_wartet(tmp_path):
+    pfad = _db(tmp_path)
+    for fid, text, deutung in (("Z3", "Kommt noch", None), ("Z1", "Privat bezahlt", deute("Privat bezahlt", NAME)),
+                               ("Z2", "Gehört zu Dezember", None), ("Z4", "Unklar", None)):
+        zahlungshinweis.speichere(pfad, fid, text, deutung, JETZT)
+    alle = zahlungshinweis.lies(pfad)
+    zahlungshinweis.speichere_ergebnis(pfad, "Z4", alle["Z4"][0]["nr"], {"art": "rueckfrage", "text": "Was?"}, JETZT)
+    assert zahlungshinweis.wartende(pfad) == [("Z3", alle["Z3"][0]["nr"]), ("Z2", alle["Z2"][0]["nr"])]
+    zahlungshinweis.speichere(pfad, "Z3", "Doch anders", None, JETZT)  # Z3 rückt mit dem neuen Eintrag nach hinten
+    assert [f for f, _ in zahlungshinweis.wartende(pfad)] == ["Z2", "Z3"]
+
+
+def test_206_wartende_ohne_datei_oder_tabelle(tmp_path):
+    pfad = _db(tmp_path)
+    assert zahlungshinweis.wartende(pfad) == [] and zahlungshinweis.wartende(tmp_path / "fehlt.sqlite") == []
+    assert not (tmp_path / "fehlt.sqlite").exists()
