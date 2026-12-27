@@ -28,6 +28,7 @@ SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 # Versuchen immer länger; acht Versuche überbrücken das Minutenfenster.
 VERSUCHE = 8
 MAIL_TEIL = "mail"  # #154: Teil-Kennung der Mail selbst (Rechnung im Mailtext, Original als .eml)
+LINK_TEIL = "link"  # #235: Teil-Kennung der Datei hinter dem Rechnungslink
 
 
 def verbinde(credentials: Path, token: Path, browser: bool = True):
@@ -228,11 +229,13 @@ def importiere(
     suche_mail: str = "",
     relevanz=None,
     geprueft: Collection[str] = (),
+    linkabruf=None,
 ) -> Bericht:
     """Ohne `regeln` kommt jeder Anhang mit passender Endung ins Archiv, außer seine
     Prüfsumme steht in `weglassen`. Mit `suche_mail` holt ein zweiter Suchlauf Mails ohne Anhang und
     nimmt die Mail selbst auf, wenn die Regeln sie als Beleg erkennen (#154). Mit `relevanz` (#163) beurteilt diese Stufe
-    jeden unklaren Fund, dessen Prüfsumme nicht in `geprueft` steht; das Urteil steht in `Bericht.relevanz`."""
+    jeden unklaren Fund, dessen Prüfsumme nicht in `geprueft` steht; das Urteil steht in `Bericht.relevanz`. Mit `linkabruf`
+    (#235, etwa `linkabruf.lade`) lädt die zweite Stufe die Datei hinter einem Rechnungslink; ohne ihn wird nichts geladen."""
     bericht = Bericht()
     kandidaten: list[Fund] = []
     for mid in _nachrichten_ids(service, suche_mit_zeitraum(suche, seit)):
@@ -254,7 +257,7 @@ def importiere(
         kandidaten = _belege(kandidaten, archiv, regeln, bekannt, bericht, weglassen)
     if suche_mail:
         kandidaten += _mails_ohne_anhang(service, suche_mit_zeitraum(suche_mail, seit), archiv,
-                                         regeln or erkennung.Regeln(), bekannt, bericht, weglassen)
+                                         regeln or erkennung.Regeln(), bekannt, bericht, weglassen, linkabruf)
     for fund in kandidaten:
         if sha256(fund.daten) not in weglassen:
             nimm_fund(archiv, fund, bericht, index_pfad, trocken)
@@ -293,7 +296,7 @@ def _belege(funde: list[Fund], archiv: Archiv, regeln, bekannt, bericht: Bericht
 
 
 def _mails_ohne_anhang(service, suche: str, archiv: Archiv, regeln, bekannt, bericht: Bericht,
-                       weglassen) -> list[Fund]:
+                       weglassen, linkabruf=None) -> list[Fund]:
     """#154: Beurteilt Mails ohne Anhang nach Betreff, Text und Kopfzeilen; nach den Anhängen, damit schon als PDF
     bekannte Rechnungsnummern zählen."""
     aufnehmen = []
@@ -310,6 +313,12 @@ def _mails_ohne_anhang(service, suche: str, archiv: Archiv, regeln, bekannt, ber
             continue
         betreff = fund.info["betreff"] or ""
         urteil = erkennung.beurteile_mail(betreff, fund.text, regeln, bekannt, massenmail=fund.massenmail)
+        if urteil.grund == erkennung.PER_LINK and linkabruf is not None:
+            link, grund = _per_link(fund, linkabruf, regeln, bekannt)
+            if link is not None:
+                aufnehmen += [link, fund]  # erst die Datei: fehlt sie nach einem Abbruch, lädt der nächste Lauf sie neu
+                continue
+            urteil = erkennung.Urteil(erkennung.UNKLAR, grund)
         if urteil.art == erkennung.BELEG:
             aufnehmen.append(fund)
         elif urteil.art == erkennung.KEIN_BELEG:
@@ -318,6 +327,26 @@ def _mails_ohne_anhang(service, suche: str, archiv: Archiv, regeln, bekannt, ber
         else:
             bericht.unklar.append((fund, urteil.grund))
     return aufnehmen
+
+
+def _per_link(fund: Fund, linkabruf, regeln, bekannt) -> tuple[Fund | None, str]:
+    """#235: Lädt die Rechnungslinks der Mail der Reihe nach; die erste Datei, die die Erkennung als Beleg einstuft, als
+    Fund. Sonst None und der Grund zum ersten Link."""
+    gruende = []
+    for url in erkennung.rechnungslinks(fund.text):
+        ergebnis = linkabruf(url)
+        if ergebnis.daten is None:
+            gruende.append(ergebnis.grund)
+            continue
+        name = f"Link_{fund.empfangen[:10]}_{_kurzform(fund.info['betreff'] or '')}{ergebnis.endung}"
+        text = erkennung.pdf_text(ergebnis.daten) if ergebnis.endung == ".pdf" else ""
+        link = Fund(fund.mail_id, LINK_TEIL, name, ergebnis.daten, fund.empfangen, fund.info, False, text)
+        # neutraler Name: der aus dem Betreff gebildete trüge das Belegwort der Mail und zählte schon als Merkmal
+        urteil = erkennung.beurteile(f"link{ergebnis.endung}", link.daten, text, regeln, bekannt)
+        if urteil.art == erkennung.BELEG:
+            return link, ""
+        gruende.append(f"Link-Datei: {urteil.grund}")
+    return None, (gruende or [erkennung.PER_LINK])[0]
 
 
 def nimm_fund(

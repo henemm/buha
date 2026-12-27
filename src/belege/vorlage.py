@@ -37,6 +37,8 @@ def _merke(zustand: dict, fund: Fund, grund: str, regeln=None) -> None:
         "mail_id": fund.mail_id,
         "teil_id": fund.teil_id,
     })
+    if eintrag["stand"] == OFFEN:  # #235: offene Einträge tragen den aktuellen Grund, Entscheidungen bleiben
+        eintrag["grund"] = grund
     if regeln is not None and "angaben" not in eintrag and eintrag["stand"] == OFFEN and (a := _angaben(fund, regeln)):
         eintrag["angaben"] = a
 
