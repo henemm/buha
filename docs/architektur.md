@@ -371,6 +371,14 @@ ohne Herunter- und Hochladen.
   `hinweis_stand` und `hinweise`. `zuordnung.lies_ohne_beleg` liefert den übernommenen Hinweistext, die Zahlungsliste
   des Quartalspakets hat dafür nach „Grund“ die Spalte „Hinweis“. Die Oberfläche folgt mit #208. Spec:
   [docs/specs/fast/hinweis-zahlung.md](specs/fast/hinweis-zahlung.md).
+- **Claude deutet Zahlungshinweise (#206, Teil von #204, ADR-0032):** Was die festen Regeln nicht deuten, deutet
+  `src/belege/hinweis_claude.py` im Hintergrund des Dienstes (`dienst.py`) über `claude -p` (Abo). Claude bekommt Zahlung,
+  bisherigen Verlauf und Kandidatenbelege und antwortet mit genau einem JSON-Objekt: Rückfrage, Antwort oder Vorschlag
+  (z. B. „zuordnen“ zu einem Kandidaten). Die Antwort wird geprüft (Kandidat und Adresse müssen aus den Eingaben stammen),
+  sonst entsteht kein Vorschlag. Claude führt nichts aus: Ein Vorschlag wird wie bei den Regeln erst per Klick
+  übernommen. Pro Hinweis zählen Fehler bis `versuche`, danach bleibt er ungedeutet bis zum nächsten Hinweis. Konfiguration
+  im Abschnitt `[hinweis]` (`claude`, `modell`, `zeitgrenze`, `abstand`, `versuche`, Standard: aus). Die Oberfläche folgt
+  mit #208. Spec: [docs/specs/fast/hinweis-claude.md](specs/fast/hinweis-claude.md).
 - **Zahlungen an Finanzbehörden (#203, ADR-0031):** `erkennung.finanzbehoerde(gegenpartei, zweck)` erkennt nach festen
   Regeln (Wortliste und Muster, kein Modell) Zahlungen an und Erstattungen von Finanzbehörden; Steuerberatungen und
   ähnliche Namen zählen nicht. Die Regel wirkt wie die Regel je Gegenpartei beim Lesen: `zuordnung.lies_offene_zahlungen`

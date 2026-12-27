@@ -48,6 +48,15 @@ tage_nachlauf = 7       # jüngere Zahlungen noch nicht: die Rechnung kann nachk
 # schwelle_sicher = 90
 # schwelle_mittel = 60
 
+[hinweis]
+# Hinweis zu einer Zahlung ohne Beleg (#206, ADR-0032): was keine Regel deutet, deutet Claude (`claude -p`, Abo) im
+# Hintergrund des Dienstes. Nur Vorschläge und Rückfragen, ausgeführt wird erst auf Klick. Ohne Abschnitt: aus.
+claude = false
+modell = "sonnet"       # Modell für `claude -p`
+zeitgrenze = 120        # Sekunden je Aufruf
+abstand = 60            # Sekunden zwischen zwei Durchgängen (nach jedem Hinweis sofort)
+versuche = 3            # Fehler je Hinweis, danach „ungedeutet“ bis zum nächsten Hinweis
+
 [zuordnung]
 # Zahlungen ohne Beleg erscheinen in BuHa unter „Aufgaben“ erst ab diesem Tag (JJJJ-MM-TT), mindestens 7 Tage alt.
 # Üblich: erster Tag des ersten Quartals, das noch nicht beim Steuerbüro liegt. Ohne Eintrag: keine Zahlungen.

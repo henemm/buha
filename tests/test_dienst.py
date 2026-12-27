@@ -1397,17 +1397,22 @@ def test_84_ac7_neue_wortlaute_im_katalog_und_nur_dort():
 @pytest.fixture
 async def zahlungen_client(aiohttp_client, aiohttp_unused_port, buha, merkliste):
     """Wie `anhaenge_client`, dazu `zahlungen=[…]` (conftest.zahlung) und `ab`; `c.heute` ist der Tag der Uhr des Dienstes
-    (Europe/Berlin), `c.tage(n)` der Tag n Tage davor (JJJJ-MM-TT); `umgebung` geht an die Einstellungen."""
+    (Europe/Berlin), `c.tage(n)` der Tag n Tage davor (JJJJ-MM-TT); `umgebung` geht an die Einstellungen. #206: `hinweis`
+    setzt `[hinweis]` vor dem Start, `vor_start(m)` läuft vor dem Start des Dienstes."""
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
 
-    async def bauen(zahlungen=None, ab="2026-01-01", anhaenge=None, zugeordnet=(), **umgebung):
+    async def bauen(zahlungen=None, ab="2026-01-01", anhaenge=None, zugeordnet=(), hinweis=None, vor_start=None, **umgebung):
         port = aiohttp_unused_port()
         m = merkliste(anhaenge)
         if zahlungen is not None:
             m.zahlungen(zahlungen, ab, zugeordnet)
         else:
             m.konfig.zuordnung_ab = ab  # ohne Datenbank
+        for n, wert in (hinweis or {}).items():  # #206: Abschnitt [hinweis] (claude, modell, zeitgrenze, abstand, versuche)
+            setattr(m.konfig, "hinweis_" + n, wert)
+        if vor_start is not None:  # #206: Stand der Daten vor dem Start des Dienstes (Neustart)
+            vor_start(m)
         app = dienst.app_bauen(buha.einstellungen(port, **umgebung), jetzt=buha.uhr, konfig=m.konfig, postfach=m.postfach)
         c = await aiohttp_client(app, server_kwargs={"port": port})
         c.basis, c.m = f"http://127.0.0.1:{port}", m
@@ -5086,3 +5091,272 @@ async def test_203_ac10_sperre_des_taeglichen_laufs_409_nichts_geschrieben(zahlu
         sperre.close()
     assert _automatik_db(c) == []
     assert (await _aufgaben_203(c))["automatik"][0]["an"] is True
+# ==== #206: Hinweis zu einer Zahlung, Claude deutet im Hintergrund (docs/specs/fast/hinweis-claude.md) ===============
+# Schnittstelle: `dienst.hinweis_durchgang(app)` (synchron, im Thread): bearbeitet die wartenden offenen Zahlungen, älteste
+# zuerst, über `hinweis_claude.deute` (Aufruf über `hinweis_claude.rufe`, hier eine Attrappe); gegen gleichzeitige
+# Durchgänge gesperrt. Die Hintergrundaufgabe läuft nur mit `[hinweis] claude`, ruft beim Start und nach jedem
+# gespeicherten Hinweis sofort einen Durchgang auf, sonst alle `abstand` Sekunden. Nie das echte `claude`.
+
+JETZT_206 = "2026-12-20T08:00:00+00:00"
+BEGR_206 = "Datum und Betrag passen zur Rechnung vom 3.12. im Postfach."
+FRAGE_206 = "Welche Rechnung meinst du genau?"
+
+
+class _Claude206:
+    """Test-Claude: je Aufruf die nächste Antwort (das innere JSON, eine Funktion der Eingabe oder "exit" für Exit-Code 1);
+    die letzte gilt für alle weiteren Aufrufe."""
+
+    def __init__(self, *antworten):
+        self.antworten, self.eingaben, self.befehle = list(antworten), [], []
+
+    def __call__(self, befehl, *, eingabe, zeitgrenze, env, cwd):
+        import subprocess
+
+        self.eingaben.append(eingabe)
+        self.befehle.append(list(befehl))
+        a = self.antworten[min(len(self.eingaben), len(self.antworten)) - 1]
+        a = a(eingabe) if callable(a) else a
+        if a == "exit":
+            return subprocess.CompletedProcess(befehl, 1, "", "")
+        return subprocess.CompletedProcess(befehl, 0, json.dumps({"type": "result", "is_error": False,
+                                                                  "result": json.dumps(a, ensure_ascii=False)}), "")
+
+
+def _claude_206(monkeypatch, *antworten):
+    from belege import hinweis_claude
+
+    claude = _Claude206(*antworten)
+    monkeypatch.setattr(hinweis_claude, "rufe", claude)
+    return claude
+
+
+def _eintraege_206(c, fid="Z1"):
+    from belege import zahlungshinweis
+
+    return zahlungshinweis.lies(c.m.bewegungen).get(fid, [])
+
+
+async def _warte_206(c, stand, fid="Z1", zeit=5.0):
+    """Wartet, bis die Hintergrundarbeit den Stand erreicht (höchstens `zeit` Sekunden); gibt die Einträge zurück."""
+    from belege import zahlungshinweis
+
+    for _ in range(int(zeit / 0.05)):
+        if zahlungshinweis.stand(eintraege := _eintraege_206(c, fid)) == stand:
+            return eintraege
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"Stand {stand} nicht erreicht: {[(e['art'], e['text']) for e in eintraege]}")
+
+
+async def _durchgang_206(c):
+    await asyncio.to_thread(dienst.hinweis_durchgang, c.server.app)
+
+
+def _nummer_206(eingabe, stueck):
+    """Nummer des Kandidaten, dessen Zeile `stueck` enthält."""
+    zeile = next(z for z in eingabe.splitlines() if stueck in z and z.startswith("Kandidat "))
+    return int(re.match(r"Kandidat (\d+)", zeile).group(1))
+
+
+def _zeile_206(eingabe, stueck):
+    return next(z for z in eingabe.splitlines() if stueck in z)
+
+
+async def _client_206(zahlungen_client, name="rechnung-0312.pdf", **kw):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-100, gegen="Andere Bank", zweck="x")],
+                               anhaenge=[_a167(name, datum="2026-12-03")], hinweis={"claude": True}, **kw)
+    _angaben_167(c, name, 11900, datum="2026-12-03")
+    return c
+
+
+async def test_206_ac1_zuordnen_vorschlag_und_uebernehmen_wie_der_knopf(zahlungen_client, monkeypatch):
+    # GIVEN eine offene Zahlung, ein Kandidat vom 3.12., Test-Claude antwortet „zuordnen“ mit dessen Nummer
+    claude = _claude_206(monkeypatch, lambda e: {"aktion": "zuordnen", "kandidat": _nummer_206(e, "rechnung-0312.pdf"),
+                                                 "begruendung": BEGR_206})
+    c = await _client_206(zahlungen_client)
+    sha = c.m.sha("rechnung-0312.pdf")
+    # WHEN der Hinweis gespeichert ist, arbeitet der Dienst ihn sofort im Hintergrund ab
+    assert (await _hinweis_205(c, "Z1", "Gehört zur Rechnung vom 3.12. im Postfach")).status == 200
+    eintraege = await _warte_206(c, "vorschlag")
+    # THEN Vorschlag „zuordnen“ mit der Prüfsumme des Kandidaten, Begründung im Verlauf
+    v = eintraege[-1]
+    assert v["aktion"] == {"aktion": "zuordnen", "sha256": sha, "quelle": "anhang", "dateiname": "rechnung-0312.pdf",
+                           "von": "claude", "modell": "sonnet"}
+    assert v["text"] == BEGR_206 and v["bezug"] == eintraege[0]["nr"]
+    (eingabe,) = claude.eingaben
+    assert "Gehört zur Rechnung vom 3.12. im Postfach" in eingabe and "Rechnung RE-2026-118" in eingabe
+    assert sha not in eingabe and _zeile_206(eingabe, "rechnung-0312.pdf").startswith("Kandidat 1")
+    assert claude.befehle[0][:2] == ["claude", "-p"]
+    z1 = next(z for z in await _zahlungen(c) if z["finom_id"] == "Z1")
+    assert z1["hinweis_stand"] == "vorschlag" and z1["hinweise"][-1]["text"] == BEGR_206
+    assert z1["hinweise"][-1]["aktion"] == v["aktion"]
+    # WHEN übernommen THEN zugeordnet wie über den Knopf „Zuordnen“, die Zahlung ist nicht mehr offen
+    antwort = await _entscheide_205(c, "Z1", v["nr"], "uebernehmen")
+    assert antwort.status == 200, await antwort.text()
+    assert (await antwort.json())["stand"] == "erledigt"
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 11900, "manuell")]
+    assert [e.sha256 for e in c.m.index()] == [sha] and sha not in c.m.zustand().get("anhaenge", {})
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def test_206_ac1_kandidat_inzwischen_weg_410_keine_entscheidung(zahlungen_client, monkeypatch):
+    _claude_206(monkeypatch, lambda e: {"aktion": "zuordnen", "kandidat": _nummer_206(e, "rechnung-0312.pdf"),
+                                        "begruendung": BEGR_206})
+    c = await _client_206(zahlungen_client)
+    await _hinweis_205(c, "Z1", "Gehört zur Rechnung vom 3.12. im Postfach")
+    nr = (await _warte_206(c, "vorschlag"))[-1]["nr"]
+    c.m.verschwinden("rechnung-0312.pdf")
+    antwort = await _entscheide_205(c, "Z1", nr, "uebernehmen")
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+    assert _zuordnung_zeilen(c) == [] and _eintraege_206(c)[-1]["nr"] == nr  # keine Entscheidung gespeichert
+
+
+async def test_206_ac2_rueckfrage_antwort_ueber_denselben_weg_naechster_aufruf_mit_verlauf(zahlungen_client, monkeypatch):
+    import threading
+
+    tor = threading.Event()
+
+    def zweite(eingabe):
+        assert tor.wait(5)  # hält den zweiten Aufruf an, bis der Stand „wartet“ geprüft ist
+        return {"aktion": "kein-beleg", "grund": "privat", "immer": False, "begruendung": "Laut Antwort privat bezahlt"}
+
+    claude = _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": FRAGE_206}, zweite)
+    c = await _client_205(zahlungen_client, hinweis={"claude": True})
+    # GIVEN ein unklarer Satz WHEN die Hintergrundarbeit läuft THEN Stand „rueckfrage“ mit der Frage im Verlauf
+    await _hinweis_205(c, "Z1", "Das ist so ein Ding von neulich")
+    eintraege = await _warte_206(c, "rueckfrage")
+    assert [(e["art"], e["text"], e["bezug"]) for e in eintraege] == [
+        ("hinweis", "Das ist so ein Ding von neulich", None), ("rueckfrage", FRAGE_206, eintraege[0]["nr"])]
+    z1 = next(z for z in await _zahlungen(c) if z["finom_id"] == "Z1")
+    assert z1["hinweis_stand"] == "rueckfrage"
+    assert [(e["art"], e["text"]) for e in z1["hinweise"]] == [("hinweis", "Das ist so ein Ding von neulich"),
+                                                               ("rueckfrage", FRAGE_206)]
+    try:
+        # WHEN der Betreiber per …/hinweis antwortet THEN als „antwort“ gespeichert, Stand „wartet“
+        antwort = await _hinweis_205(c, "Z1", "Die Rechnung aus dem Dezember im Postfach")
+        assert antwort.status == 200
+        daten = await antwort.json()
+        assert daten["stand"] == "wartet"
+        assert [(e["art"], e["text"]) for e in daten["verlauf"]][-1] == ("antwort", "Die Rechnung aus dem Dezember im Postfach")
+        assert _hinweise_db_205(c)[-1] == ("Z1", "antwort", "Die Rechnung aus dem Dezember im Postfach", None,
+                                            eintraege[1]["nr"])
+        z1 = next(z for z in await _zahlungen(c) if z["finom_id"] == "Z1")
+        assert z1["hinweis_stand"] == "wartet" and [e["art"] for e in z1["hinweise"]] == ["hinweis", "rueckfrage", "antwort"]
+    finally:
+        tor.set()
+    # THEN der nächste Aufruf bekommt Hinweis, Rückfrage und Antwort im Verlauf, je mit Rolle
+    eintraege = await _warte_206(c, "vorschlag")
+    assert eintraege[-1]["bezug"] == eintraege[2]["nr"]
+    assert eintraege[-1]["aktion"] == {"aktion": "kein-beleg", "grund": "privat", "immer": False, "von": "claude",
+                                       "modell": "sonnet"}
+    assert len(claude.eingaben) == 2
+    e = claude.eingaben[1]
+    teile = ["Das ist so ein Ding von neulich", FRAGE_206, "Die Rechnung aus dem Dezember im Postfach"]
+    assert e.index(teile[0]) < e.index(teile[1]) < e.index(teile[2])
+    assert _zeile_206(e, teile[0]).startswith("Betreiber") and _zeile_206(e, teile[2]).startswith("Betreiber")
+    assert _zeile_206(e, teile[1]).startswith("Claude")
+
+
+async def test_206_ac6_regel_deutet_kein_aufruf(zahlungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": FRAGE_206})
+    c = await _client_205(zahlungen_client, hinweis={"claude": True})
+    assert (await (await _hinweis_205(c, "Z1", "Privat bezahlt")).json())["stand"] == "vorschlag"
+    await _durchgang_206(c)
+    await asyncio.sleep(0.2)
+    assert claude.eingaben == [] and [e["art"] for e in _eintraege_206(c)] == ["hinweis", "vorschlag"]
+
+
+async def test_206_ac6_wartender_hinweis_wird_nach_dem_start_bearbeitet(zahlungen_client, monkeypatch):
+    from belege import zahlungshinweis
+
+    claude = _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": FRAGE_206})
+    # GIVEN ein Hinweis auf „wartet“, gespeichert vor dem Start des Dienstes WHEN der Dienst startet
+    c = await _client_205(zahlungen_client, hinweis={"claude": True}, vor_start=lambda m: zahlungshinweis.speichere(
+        m.bewegungen, "Z1", "Gehört zur Rechnung vom 3.12.", None, JETZT_206))
+    # THEN wird er ohne neuen Hinweis bearbeitet
+    eintraege = await _warte_206(c, "rueckfrage")
+    assert len(claude.eingaben) == 1 and "Gehört zur Rechnung vom 3.12." in claude.eingaben[0]
+    assert eintraege[-1]["bezug"] == eintraege[0]["nr"]
+
+
+async def test_206_ac6_neuer_hinweis_waehrend_des_aufrufs_verwirft_das_alte_ergebnis(zahlungen_client, monkeypatch):
+    from belege import zahlungshinweis
+
+    pfad = []
+
+    def erste(eingabe):  # während des Aufrufs speichert der Betreiber einen neuen Hinweis
+        zahlungshinweis.speichere(pfad[0], "Z1", "Doch die Rechnung vom 5.12.", None, JETZT_206)
+        return {"aktion": "kein-beleg", "grund": "bankgebuehr", "immer": False, "begruendung": "Altes Ergebnis"}
+
+    claude = _claude_206(monkeypatch, erste, {"aktion": "rueckfrage", "frage": FRAGE_206})
+    c = await _client_205(zahlungen_client, hinweis={"claude": True})
+    pfad.append(c.m.bewegungen)
+    await _hinweis_205(c, "Z1", "Gehört zur Rechnung vom 3.12.")
+    await _durchgang_206(c)
+    await _durchgang_206(c)
+    eintraege = await _warte_206(c, "rueckfrage")
+    assert [e["art"] for e in eintraege] == ["hinweis", "hinweis", "rueckfrage"]  # das alte Ergebnis ist verworfen
+    assert eintraege[-1]["bezug"] == eintraege[1]["nr"] and "Altes Ergebnis" not in json.dumps(eintraege)
+    assert len(claude.eingaben) == 2
+    assert "Doch die Rechnung vom 5.12." in claude.eingaben[1] and "Gehört zur Rechnung vom 3.12." not in claude.eingaben[1]
+
+
+@pytest.mark.parametrize("hinweis", [None, {"claude": False}], ids=["ohne-abschnitt", "aus"])
+async def test_206_ac6_schalter_aus_kein_aufruf_stand_bleibt_wartet(zahlungen_client, monkeypatch, hinweis):
+    claude = _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": FRAGE_206})
+    c = await _client_205(zahlungen_client, **({"hinweis": hinweis} if hinweis else {}))
+    assert (await (await _hinweis_205(c, "Z1", "Gehört zur Rechnung vom 3.12.")).json())["stand"] == "wartet"
+    await _durchgang_206(c)
+    await asyncio.sleep(0.2)
+    assert claude.eingaben == [] and [e["art"] for e in _eintraege_206(c)] == ["hinweis"]
+    assert next(z for z in await _zahlungen(c) if z["finom_id"] == "Z1")["hinweis_stand"] == "wartet"
+
+
+async def test_206_ac4_ac8_fehler_bis_ungedeutet_ohne_fehler_im_verlauf_neuer_hinweis_startet_neu(zahlungen_client,
+                                                                                                    monkeypatch):
+    claude = _claude_206(monkeypatch, "exit", "exit", "exit", {"aktion": "rueckfrage", "frage": FRAGE_206})
+    c = await _client_205(zahlungen_client, hinweis={"claude": True})
+    await _hinweis_205(c, "Z1", "Gehört zur Rechnung vom 3.12.")
+    for _ in range(4):
+        await _durchgang_206(c)
+    # THEN je Fehler ein Eintrag „fehler“ mit der Art, nach `versuche` (3) Stand „ungedeutet“ und kein weiterer Aufruf
+    eintraege = _eintraege_206(c)
+    assert len(claude.eingaben) == 3
+    assert [(e["art"], e["text"], e["bezug"]) for e in eintraege[1:]] == [("fehler", "exit-code", eintraege[0]["nr"])] * 3
+    assert all(e["aktion"] is None for e in eintraege)
+    # AC-8: die Aufgabenliste zeigt Stand und Verlauf ohne „fehler“, mit den Feldern aus #205
+    z1 = next(z for z in await _zahlungen(c) if z["finom_id"] == "Z1")
+    assert z1["hinweis_stand"] == "ungedeutet" and [e["art"] for e in z1["hinweise"]] == ["hinweis"]
+    assert all(set(e) == {"nr", "art", "text", "aktion", "zeitpunkt"} for e in z1["hinweise"])
+    # WHEN ein neuer Hinweis kommt THEN startet es neu
+    daten = await (await _hinweis_205(c, "Z1", "Gehört zur Rechnung vom 3.12. aus dem Postfach")).json()
+    assert "fehler" not in [e["art"] for e in daten["verlauf"]]
+    await _durchgang_206(c)
+    await _warte_206(c, "rueckfrage")
+    assert len(claude.eingaben) == 4
+
+
+async def test_206_lauf_belegt_bleibt_stehen_ohne_fehler_dann_weiter(zahlungen_client, monkeypatch):
+    import sqlite3
+
+    from belege import zahlungshinweis, zuordnung
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": FRAGE_206})
+    sperre = []
+
+    def vor(m):
+        zahlungshinweis.speichere(m.bewegungen, "Z1", "Gehört zur Rechnung vom 3.12.", None, JETZT_206)
+        db = sqlite3.connect(m.bewegungen, isolation_level=None)
+        db.execute("BEGIN IMMEDIATE")  # der tägliche Lauf schreibt gerade
+        sperre.append(db)
+
+    c = await _client_205(zahlungen_client, hinweis={"claude": True}, vor_start=vor)
+    try:
+        await _durchgang_206(c)  # wirft nicht
+        await asyncio.sleep(0.3)
+        assert [e["art"] for e in _eintraege_206(c)] == ["hinweis"]  # kein Fehler gezählt
+    finally:
+        sperre[0].execute("ROLLBACK")
+        sperre[0].close()
+    await _durchgang_206(c)
+    await _warte_206(c, "rueckfrage")

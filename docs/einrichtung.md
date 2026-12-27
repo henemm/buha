@@ -69,6 +69,19 @@ Fehlt der Eintrag, bleibt die Gruppe leer (nie „alle Zahlungen“). Das Datum 
 ersten Tag des Quartals nach dem letzten Datum, das das Kontoblatt des Steuerbüros gebucht hat; es gehört nur in
 `config.toml`, nicht ins Repo. Ohne verbundenes Finom (`belege finom`) gibt es keine Bewegungen und die Gruppe bleibt leer.
 
+**Hinweise zu Zahlungen (Claude).** Hinweise, die keine feste Regel deutet, kann Claude im Hintergrund des Dienstes
+deuten (`claude -p` mit Abo, auf dem Server muss `claude` angemeldet sein). Er schlägt nur vor oder fragt zurück;
+ausgeführt wird erst auf Klick. Ohne Abschnitt bleibt es aus:
+
+```toml
+[hinweis]
+claude = true       # Standard: false
+modell = "sonnet"   # Modell für `claude -p`
+zeitgrenze = 120    # Sekunden je Aufruf
+abstand = 60        # Sekunden zwischen zwei Durchgängen
+versuche = 3        # Fehler je Hinweis, danach ungedeutet bis zum nächsten Hinweis
+```
+
 **Buchungsvorschläge.** `belege kontieren` lernt aus dem DATEV-Kontoblatt (CSV-Export des Steuerbüros). Die Datei
 liegt nur unter `daten/` (nie im Repo) und wird einmal abgelegt, z. B. `scp kontoblatt.csv server:~/henemm-buchfuhrung/daten/`;
 danach in `config.toml`:
