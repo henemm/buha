@@ -1618,3 +1618,15 @@ def test_203_ac7_ausgeschaltet_stehen_sie_wieder_offen_eingeschaltet_wie_vorher(
     _schalter_203(pfad, aus=False)
     assert _offen_203(pfad) == ["L-LIEF", "S-BER"]
     assert _ohne_203(pfad) == AUTOMATISCH_203
+
+
+def test_226_beiwort_online_allein_ordnet_keinen_anhang_zu():
+    # Erfundenes Paar: nur das Beiwort „online“ verbindet Anzeigename und Gegenpartei
+    z = t("Z226", betrag=-5000, datum="2026-12-10T09:00:00+00:00", gegen="MUSTER ONLINE GMBH")
+    assert zuordnung.vorschlaege(z, [k167("O", aussteller="Beispielbahn Onlineshop")], {}) == []
+
+
+def test_226_unterscheidendes_wort_bleibt_treffer_trotz_beiwort():
+    z = t("Z226", betrag=-5000, datum="2026-12-10T09:00:00+00:00", gegen="MUSTER ONLINE GMBH")
+    v = zuordnung.vorschlaege(z, [k167("M", aussteller="Muster Versand")], {})
+    assert [(x["sha256"], x["gruende"]) for x in v] == [("M", ["name"])]

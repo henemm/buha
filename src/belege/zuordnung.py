@@ -24,7 +24,7 @@ from pathlib import Path
 from . import __version__, texte_de
 from .auslesen import Angaben, Teil, lies
 from .erkennung import Regeln, finanzbehoerde, normiert
-from .kontierung import namenswoerter
+from .kontierung import FIRMENBEIWOERTER, namenswoerter
 
 PROGRAMM = f"belege {__version__}"
 VOR_WEIT = 60  # #75: Rechnung erst nach der Zahlung ausgestellt; nur mit Namenstreffer und genau einem Kandidaten
@@ -170,7 +170,8 @@ def lerne_namen(transaktionen: list[dict], belege: list[tuple[str, Angaben]], pa
 def _nennt_name(woerter: set[str], partei: str) -> bool:
     """Ein Namenswort der Bank steht im Aussteller; #116: auch ohne Leerzeichen und Satzzeichen (EXAMPLEPAY.COM ↔ Example Pay)."""
     kompakt = normiert(partei).lower()
-    return any(w in partei.lower() or w in kompakt for w in woerter)
+    # #226: gewöhnliche Beiwörter (online, group …) der Kontierung (#79) verbinden nie, auch nicht im Binnenwort
+    return any(w in partei.lower() or w in kompakt for w in woerter - FIRMENBEIWOERTER)
 
 
 def _nennt_nummer(t: dict, nummer: str) -> bool:
