@@ -16,7 +16,8 @@ und einmal im Quartal als DATEV-Paket (Buchungsstapel + Belege) an den Steuerber
 
 Architektur: [docs/architektur.md](docs/architektur.md) ·
 Einrichtung: [docs/einrichtung.md](docs/einrichtung.md) ·
-Verfahrensdokumentation: [docs/verfahrensdokumentation.md](docs/verfahrensdokumentation.md)
+Verfahrensdokumentation: [docs/verfahrensdokumentation.md](docs/verfahrensdokumentation.md) ·
+Abrufwege je Anbieter: [docs/abrufwege.md](docs/abrufwege.md)
 
 ## Schnellstart (lokal, ohne Google)
 

@@ -671,3 +671,23 @@ def test_235_ohne_linkabruf_kein_abruf(tmp_path):
     service = postfach_154(m1=(QUITTUNG_BETREFF, QUITTUNG_TEXT))
     b = _lauf_154(service, LokalesArchiv(tmp_path / "archiv"), tmp_path, suche_mail=SUCHE_MAIL)
     assert [g for _, g in b.unklar] == ["Rechnung per Link, nicht geladen"]
+
+
+# ==== #243: Abrufweg je Anbieter, GitHub = Weg 1 Mail (docs/specs/fast/rechnungsabruf-anbieter.md), alle Daten erfunden
+# Aufbau wie die echte Quittung (Zeilenfolge, Total in USD, Rechnungsangabe der Firma), Werte erfunden.
+
+def test_243_ac1_github_quittungsmail_kommt_ins_archiv(tmp_path):
+    from conftest import GITHUB_QUITTUNG, text_pdf
+
+    m = nachricht("[GitHub] Payment Receipt for beispiel", [
+        {"partId": "0", "mimeType": "text/plain", "filename": "", "body": {"data": b64(b"Thanks for your purchase!")}},
+        {"partId": "1", "mimeType": "application/pdf", "filename": "github-beispiel-receipt-2026-11-01.pdf",
+         "body": {"data": b64(text_pdf(GITHUB_QUITTUNG))}}])
+    m["payload"]["headers"][0]["value"] = "GitHub <noreply@github.com>"
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    b = gmail.importiere(FakeGmail({"m1": m}, {}), archiv, suche="has:attachment", seit=date(2026, 10, 1),
+                         endungen=["pdf"], min_bildgroesse_kb=30, index_pfad=tmp_path / "m.jsonl",
+                         regeln=Regeln(empfaenger=["Erfunden Kunde GmbH", "DE999999999"]))
+    (e,) = b.neu
+    assert (e.dateiname, e.quelle, e.quell_id) == ("github-beispiel-receipt-2026-11-01.pdf", "gmail", "m1/1")
+    assert b.unklar == [] and not b.kein_beleg  # nicht in der Merkliste, nicht weggelassen
