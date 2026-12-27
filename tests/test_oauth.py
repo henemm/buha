@@ -525,3 +525,84 @@ async def test_identity_und_ungepackt_bleiben_erlaubt(dienst_client, buha):
     for kopf in ({}, {"Content-Encoding": "identity"}):
         antwort = await c.post("/register", json={"redirect_uris": [CLAUDE_RUECKSPRUNG], "client_name": "Claude"}, headers=kopf)
         assert antwort.status == 201
+
+
+# ---- #284: Verbindungen sehen und einzeln trennen ---------------------------------------------------------------------
+
+def _familie(buha, access: str) -> str:
+    """Familie (Kennung der Verbindung) zu einem Access-Token, gelesen über seinen Hash in der Datenbank."""
+    import hashlib
+
+    with sqlite3.connect(buha.daten / "anmeldung.sqlite") as db:
+        return db.execute("SELECT familie FROM oauth_token WHERE hash = ?",
+                          (hashlib.sha256(access.encode()).hexdigest(),)).fetchone()[0]
+
+
+def _familie_zeilen(buha, familie: str) -> list[tuple]:
+    with sqlite3.connect(buha.daten / "anmeldung.sqlite") as db:
+        return db.execute("SELECT art, widerrufen FROM oauth_token WHERE familie = ?", (familie,)).fetchall()
+
+
+async def test_284_ac1_nur_laufende_verbindungen_mit_seit_und_zuletzt(dienst_client, buha):
+    """GIVEN Familie A (einmal rotiert), B (widerrufen durch Wiederverwendung) und C (Refresh abgelaufen), feste Uhr
+    WHEN Oauth.verbindungen() THEN nur A, seit = erste Ausstellung, zuletzt = letzte Access-Ausstellung."""
+    import re
+
+    c, t0 = dienst_client, buha.uhr.t
+    fam_c = await claude_tokens(c)  # C: ausgestellt bei t0, Refresh läuft bei t0 + 90 Tage ab
+    buha.uhr.vor(10 * TAG)
+    a = await claude_tokens(c)  # A: erste Ausstellung bei t0 + 10 Tage
+    seit_a = buha.uhr.t
+    buha.uhr.vor(5 * TAG)
+    b = await claude_tokens(c)
+    assert (await _refresh(c, b)).status == 200
+    await _fehler(await _refresh(c, b), 400, "invalid_grant")  # B: alter Refresh wiederverwendet, Familie widerrufen
+    buha.uhr.vor(70 * TAG)
+    assert (await _refresh(c, a)).status == 200  # A rotiert: letzte Access-Ausstellung bei t0 + 85 Tage
+    zuletzt_a = buha.uhr.t
+    buha.uhr.vor(6 * TAG)  # t0 + 91 Tage: Refresh von C abgelaufen
+    assert buha.uhr.t - t0 > 90 * TAG
+    liste = c.app[dienst.OAUTH].verbindungen()
+    assert liste == [{"kennung": _familie(buha, a["access_token"]), "seit": seit_a, "zuletzt": zuletzt_a}], liste
+    assert re.fullmatch(r"[0-9a-f]{32}", liste[0]["kennung"])
+    fremde = {_familie(buha, b["access_token"]), _familie(buha, fam_c["access_token"])}
+    assert not fremde & {v["kennung"] for v in liste}
+
+
+async def test_284_ac1_neueste_zuerst_nach_zuletzt(dienst_client, buha):
+    """GIVEN drei laufende Familien, die älteste zuletzt erneuert WHEN verbindungen() THEN absteigend nach zuletzt."""
+    c = dienst_client
+    erste = await claude_tokens(c)
+    buha.uhr.vor(TAG)
+    zweite = await claude_tokens(c)
+    buha.uhr.vor(TAG)
+    dritte = await claude_tokens(c)
+    buha.uhr.vor(TAG)
+    assert (await _refresh(c, erste)).status == 200  # die erste ist jetzt die zuletzt genutzte
+    liste = c.app[dienst.OAUTH].verbindungen()
+    assert [v["kennung"] for v in liste] == [_familie(buha, t["access_token"]) for t in (erste, dritte, zweite)]
+    assert [v["zuletzt"] for v in liste] == sorted((v["zuletzt"] for v in liste), reverse=True)
+
+
+async def test_284_ac2_trennen_beendet_genau_eine_familie(dienst_client, buha):
+    """GIVEN zwei laufende Verbindungen WHEN Oauth.trennen(kennung der ersten) THEN True, alle Tokens der ersten
+    widerrufen, ihr Access öffnet /mcp nicht mehr, ihr Refresh scheitert mit invalid_grant; die zweite bleibt gültig;
+    ein zweites trennen liefert False."""
+    c = dienst_client
+    o = c.app[dienst.OAUTH]
+    t, u = await claude_tokens(c), await claude_tokens(c)
+    kennung = _familie(buha, t["access_token"])
+    assert o.trennen(kennung) is True
+    zeilen = _familie_zeilen(buha, kennung)
+    assert {art for art, _ in zeilen} == {"access", "refresh"} and all(w == 1 for _, w in zeilen), zeilen
+    assert o.access_gueltig(t["access_token"]) is False
+    assert (await _mcp(c, t["access_token"])).status == 401
+    with pytest.raises(oauth.OauthFehler) as fehler:
+        o.refresh_einloesen({"refresh_token": t["refresh_token"], "client_id": t["client_id"]})
+    assert fehler.value.code == "invalid_grant"
+    assert o.access_gueltig(u["access_token"]) is True  # die andere Verbindung bleibt
+    assert (await _mcp(c, u["access_token"])).status == 200
+    assert (await _refresh(c, u)).status == 200
+    assert [v["kennung"] for v in o.verbindungen()] == [_familie(buha, u["access_token"])]
+    assert o.trennen(kennung) is False  # schon getrennt
+    assert o.trennen("0" * 32) is False  # unbekannt

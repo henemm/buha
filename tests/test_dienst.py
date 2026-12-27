@@ -7072,3 +7072,99 @@ def test_versionswort_kein_festes_wort_in_web():
         assert not [q for q in quellen if f"'{wort}'" in q or f'"{wort}"' in q or f"{wort}-" in q], wort
     assert texte_de.TEXTE["version.satz"] == "{wort} · BuHa lädt dabei einmal neu."
     assert texte_de.TEXTE["version.zeile"] == "So heißt die Version, die du gerade benutzt."
+
+
+# ---- #284 AC-3: Claude-Verbindungen über die Schnittstelle (nur mit Sitzung) -----------------------------------------
+
+def _oauth_hashes_und_familien(buha) -> tuple[set[str], set[str]]:
+    import sqlite3
+
+    with sqlite3.connect(buha.daten / "anmeldung.sqlite") as db:
+        zeilen = db.execute("SELECT hash, familie FROM oauth_token").fetchall()
+    return {h for h, _ in zeilen}, {f for _, f in zeilen}
+
+
+async def _claude_verbindung(client) -> dict:
+    from conftest import claude_tokens
+
+    return await claude_tokens(client)
+
+
+async def test_284_ac3_ohne_sitzung_401(client, buha):
+    """GIVEN eine laufende Verbindung und keine Sitzung WHEN GET /api/claude oder POST …/trennen THEN 401;
+    mit Sitzung gibt es beide Wege (sonst wäre die 401 nur die einer unbekannten Adresse)."""
+    await _claude_verbindung(client)
+    _, familien = _oauth_hashes_und_familien(buha)
+    kennung = familien.pop()
+    herkunft = {"Origin": client.basis}
+    for koepfe in ({}, {"Cookie": "buha=erfunden-abgelaufen"}):
+        assert (await client.get("/api/claude", headers=koepfe)).status == 401
+        antwort = await client.post(f"/api/claude/{kennung}/trennen", headers={**koepfe, **herkunft})
+        assert antwort.status == 401 and await antwort.json() == {"fehler": "anmeldung"}
+    sitzung = {"Cookie": f"buha={await buha.anmelden(client, client.basis)}"}
+    antwort = await client.get("/api/claude", headers=sitzung)
+    assert antwort.status == 200, await antwort.text()
+    assert [v["kennung"] for v in (await antwort.json())["verbindungen"]] == [kennung]  # ohne Sitzung nichts getrennt
+    antwort = await client.post(f"/api/claude/{kennung}/trennen", headers={**sitzung, **herkunft})
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+
+
+async def test_284_ac3_fremde_herkunft_403(client, buha):
+    """GIVEN Sitzung und laufende Verbindung WHEN POST …/trennen mit fremdem oder fehlendem Origin THEN 403, die
+    Verbindung bleibt; mit der eigenen Herkunft geht es."""
+    await _claude_verbindung(client)
+    _, familien = _oauth_hashes_und_familien(buha)
+    kennung = familien.pop()
+    sitzung = {"Cookie": f"buha={await buha.anmelden(client, client.basis)}"}
+    for origin in ("https://boese.example", "https://claude.ai", "null", None):
+        koepfe = {**sitzung, **({"Origin": origin} if origin else {})}
+        antwort = await client.post(f"/api/claude/{kennung}/trennen", headers=koepfe)
+        assert antwort.status == 403 and await antwort.json() == {"fehler": "herkunft"}, origin
+    liste = await (await client.get("/api/claude", headers=sitzung)).json()
+    assert [v["kennung"] for v in liste["verbindungen"]] == [kennung]
+    antwort = await client.post(f"/api/claude/{kennung}/trennen", headers={**sitzung, "Origin": client.basis})
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+
+
+async def test_284_ac3_unbekannt_oder_schon_getrennt_404(client, buha):
+    """GIVEN Sitzung WHEN eine unbekannte Kennung oder eine schon getrennte getrennt wird THEN 404 {"fehler": "unbekannt"}."""
+    await _claude_verbindung(client)
+    _, familien = _oauth_hashes_und_familien(buha)
+    kennung = familien.pop()
+    koepfe = {"Cookie": f"buha={await buha.anmelden(client, client.basis)}", "Origin": client.basis}
+    antwort = await client.post("/api/claude/" + "0" * 32 + "/trennen", headers=koepfe)
+    assert antwort.status == 404 and await antwort.json() == {"fehler": "unbekannt"}
+    erstes = await client.post(f"/api/claude/{kennung}/trennen", headers=koepfe)
+    assert erstes.status == 200 and await erstes.json() == {"ok": True}
+    zweites = await client.post(f"/api/claude/{kennung}/trennen", headers=koepfe)
+    assert zweites.status == 404 and await zweites.json() == {"fehler": "unbekannt"}
+    liste = await (await client.get("/api/claude", headers=koepfe)).json()
+    assert liste["verbindungen"] == []
+
+
+async def test_284_ac3_liste_ohne_hashes_und_adresse_aus_einstellung(client, buha):
+    """GIVEN Sitzung und zwei laufende Verbindungen WHEN GET /api/claude (auch mit fremdem Host-Kopf) THEN
+    {"verbindungen": [{kennung, seit, zuletzt}], "adresse": BUHA_BASIS + "/mcp"}, ohne Token und Token-Hash."""
+    t0 = buha.uhr.t
+    erste = await _claude_verbindung(client)
+    buha.uhr.vor(3600)
+    zweite = await _claude_verbindung(client)
+    hashes, familien = _oauth_hashes_und_familien(buha)
+    sitzung = {"Cookie": f"buha={await buha.anmelden(client, client.basis)}"}
+    falsch = {"Host": "boese.example", "X-Forwarded-Host": "boese.example", "X-Forwarded-Proto": "https",
+              "X-Forwarded-For": "203.0.113.9"}
+    for koepfe in (sitzung, {**sitzung, **falsch}):
+        antwort = await client.get("/api/claude", headers=koepfe)
+        assert antwort.status == 200, await antwort.text()
+        assert antwort.headers["Cache-Control"] == "no-store"
+        text = await antwort.text()
+        daten = json.loads(text)
+        assert set(daten) == {"verbindungen", "adresse"}
+        assert daten["adresse"] == client.basis + "/mcp"
+        assert "boese.example" not in text
+        assert all(set(v) == {"kennung", "seit", "zuletzt"} for v in daten["verbindungen"]), daten
+        assert {v["kennung"] for v in daten["verbindungen"]} == familien
+        assert [v["seit"] for v in daten["verbindungen"]] == [t0 + 3600, t0]  # neueste zuerst
+        for wert in (*hashes, erste["access_token"], erste["refresh_token"], zweite["access_token"],
+                     zweite["refresh_token"]):
+            assert wert not in text

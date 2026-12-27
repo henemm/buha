@@ -1,7 +1,7 @@
 ---
 spec_file: docs/specs/fast/claude-zugaenge.md
-spec_sha256: 4755e7162e086cf21c0e5cef08cdb1fa5899a85f0179d5014bb905e0725a7fd6
-spec_frozen_sha256: 7ec9b4002f687eacaef94a1164d173f4f82eb7a2d6cfb0cd7808d214774318be
+spec_sha256: 9dd7835110e377c51e1ad6701590fcea44eae9556b56d85184b01811dd0ee26c
+spec_frozen_sha256: ba1c2f2ff55ee1e076e5418f720ca9f99245983d0ed0e80cc1bd25765c449c63
 ---
 
 # PO-Briefing: claude-zugaenge
