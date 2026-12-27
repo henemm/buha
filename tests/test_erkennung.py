@@ -285,3 +285,70 @@ def test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht(zweck):
 ])
 def test_203_ac3_keine_finanzbehoerde(gegenpartei, zweck):
     assert e.finanzbehoerde(gegenpartei, zweck) is False
+
+
+# ==== #252: DATEV-Bestand zwischenspeichern (Spec docs/specs/eingang/beleg-pruefen.md, AC-15) ====================
+
+def _bestand_pdf(nummer: str) -> bytes:
+    from conftest import text_pdf
+
+    return text_pdf(["Beispiel Hosting GmbH", "Rechnung", f"Rechnungsnummer: {nummer}", "Rechnungsdatum: 01.10.2026",
+                     "Leistung: Webhosting Oktober fuer die Muster GmbH", "Gesamtbetrag 12,00 EUR"])
+
+
+def test_252_ac15_bestand_nur_einmal_gelesen_und_nach_aenderung_neu(tmp_path, monkeypatch):
+    # GIVEN ein Bestandsordner mit zwei erfundenen PDFs
+    # WHEN zweimal nachgefragt wird, ohne dass sich der Ordner ändert, dann eine dritte Datei dazukommt
+    # THEN liest nur der erste und der dritte Aufruf den Bestand, und der dritte kennt die neue Datei
+    import hashlib
+
+    ordner = tmp_path / "bestand"
+    (ordner / "2026").mkdir(parents=True)
+    (ordner / "a.pdf").write_bytes(_bestand_pdf("RE-B-0001"))
+    (ordner / "2026" / "b.pdf").write_bytes(_bestand_pdf("RE-B-0002"))
+    gelesen = []
+    echt = e.lies_bestand
+    monkeypatch.setattr(e, "lies_bestand", lambda o, r: gelesen.append(o) or echt(o, r))
+    erstes = e.bestand_zwischengespeichert(ordner, REGELN)
+    zweites = e.bestand_zwischengespeichert(ordner, REGELN)
+    assert len(gelesen) == 1 and zweites == erstes and len(erstes.hashes) == 2
+    neu = _bestand_pdf("RE-B-0003")
+    (ordner / "2026" / "c.pdf").write_bytes(neu)
+    drittes = e.bestand_zwischengespeichert(ordner, REGELN)
+    assert len(gelesen) == 2 and hashlib.sha256(neu).hexdigest() in drittes.hashes
+    assert e.bestand_zwischengespeichert(ordner, REGELN) == drittes and len(gelesen) == 2
+
+
+def test_252_ac15_zweiter_aufruf_liest_keine_inhalte(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    ordner = tmp_path / "bestand"
+    ordner.mkdir()
+    (ordner / "a.pdf").write_bytes(_bestand_pdf("RE-B-0011"))
+    e.bestand_zwischengespeichert(ordner, REGELN)
+    gelesen = []
+    echt = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda p: gelesen.append(p) or echt(p))
+    e.bestand_zwischengespeichert(ordner, REGELN)
+    assert gelesen == []
+
+
+def test_252_ac15_geaenderte_datei_gleicher_groesse_wird_neu_gelesen(tmp_path):
+    import hashlib
+    import os
+
+    ordner = tmp_path / "bestand"
+    ordner.mkdir()
+    datei = ordner / "a.pdf"
+    datei.write_bytes(_bestand_pdf("RE-B-0021"))
+    e.bestand_zwischengespeichert(ordner, REGELN)
+    neu = _bestand_pdf("RE-B-0022")
+    datei.write_bytes(neu)
+    st = datei.stat()
+    os.utime(datei, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+    assert hashlib.sha256(neu).hexdigest() in e.bestand_zwischengespeichert(ordner, REGELN).hashes
+
+
+def test_252_ac15_fehlender_ordner_wie_lies_bestand(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        e.bestand_zwischengespeichert(tmp_path / "fehlt", REGELN)

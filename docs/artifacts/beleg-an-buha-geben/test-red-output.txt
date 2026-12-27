@@ -1,0 +1,128 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                                          [100%]
+==================================== ERRORS ====================================
+_________________ ERROR collecting tests/test_belegpruefung.py _________________
+ImportError while importing test module '/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_belegpruefung.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_belegpruefung.py:12: in <module>
+    from belege import auslesen, belegpruefung, erkennung, zuordnung
+E   ImportError: cannot import name 'belegpruefung' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/src/belege/__init__.py)
+=================================== FAILURES ===================================
+E   AttributeError: module 'belege.erkennung' has no attribute 'bestand_zwischengespeichert'
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_erkennung.py:312: AttributeError: module 'belege.erkennung' has no attribute 'bestand_zwischengespeichert'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bestand_zwischengespeichert'
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_erkennung.py:328: AttributeError: module 'belege.erkennung' has no attribute 'bestand_zwischengespeichert'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bestand_zwischengespeichert'
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_erkennung.py:344: AttributeError: module 'belege.erkennung' has no attribute 'bestand_zwischengespeichert'
+E   AttributeError: module 'belege.erkennung' has no attribute 'bestand_zwischengespeichert'
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_erkennung.py:354: AttributeError: module 'belege.erkennung' has no attribute 'bestand_zwischengespeichert'
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:53994/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6341: AssertionError: 404: Not Found
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:53996/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:53996/api/beleg/pruefen'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:53998/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:53998/api/beleg/pruefen'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54000/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54000/api/beleg/pruefen'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54002/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54002/api/beleg/pruefen'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54006/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54006/api/beleg/pruefen'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54008/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54008/api/beleg/pruefen'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54014/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54014/api/beleg/pruefen'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54020/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54020/api/beleg/pruefen'
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:54022/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6443: AssertionError: 404: Not Found
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54024/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54024/api/beleg/pruefen'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54026/api/beleg/pruefen'
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:54026/api/beleg/pruefen'
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54028/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6485: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54030/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6485: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54034/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6485: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54036/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6485: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54039/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6485: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54041/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6485: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54043/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:47 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6485: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54045/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:48 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6495: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 413)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54047/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:48 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6504: AssertionError: assert (404 == 413)
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:54049/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:48 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6518: AssertionError: 404: Not Found
+E   ImportError: cannot import name 'belegpruefung' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6524: ImportError: cannot import name 'belegpruefung' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/src/belege/__init__.py)
+E   AssertionError: assert (404 == 503)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54051/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:48 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6541: AssertionError: assert (404 == 503)
+E   AssertionError: assert (404 == 503)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54053/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:48 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6552: AssertionError: assert (404 == 503)
+E   AssertionError: assert (404 == 503)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54055/api/beleg/pruefen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 16:58:48 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6560: AssertionError: assert (404 == 503)
+E   assert False
+     +  where False = any(<generator object test_252_texte_im_katalog.<locals>.<genexpr> at 0x10bf16c20>)
+/Users/hem/Developer/buha/.claude/worktrees/curried-swimming-snowflake/tests/test_dienst.py:6565: assert False
+=========================== short test summary info ============================
+FAILED tests/test_erkennung.py::test_252_ac15_bestand_nur_einmal_gelesen_und_nach_aenderung_neu
+FAILED tests/test_erkennung.py::test_252_ac15_zweiter_aufruf_liest_keine_inhalte
+FAILED tests/test_erkennung.py::test_252_ac15_geaenderte_datei_gleicher_groesse_wird_neu_gelesen
+FAILED tests/test_erkennung.py::test_252_ac15_fehlender_ordner_wie_lies_bestand
+FAILED tests/test_dienst.py::test_252_ac1_gleiche_pruefsumme_im_archiv_schon_da_nichts_geaendert
+FAILED tests/test_dienst.py::test_252_ac2_gleiche_rechnungsnummer_im_archiv_schon_da
+FAILED tests/test_dienst.py::test_252_ac3_datei_im_datev_bestand_liegt_schon_beim_steuerbuero
+FAILED tests/test_dienst.py::test_252_ac4_kein_beleg_mit_grund_ohne_inhalte
+FAILED tests/test_dienst.py::test_252_ac5_eine_eindeutige_offene_zahlung - ai...
+FAILED tests/test_dienst.py::test_252_ac6_zwei_gleich_passende_zahlungen_ohne_zahlung
+FAILED tests/test_dienst.py::test_252_ac8_kein_beleg_noetig_und_zugeordnet_zaehlen_nicht_junge_zahlung_schon[kein-beleg-noetig-ohne_zahlung]
+FAILED tests/test_dienst.py::test_252_ac8_kein_beleg_noetig_und_zugeordnet_zaehlen_nicht_junge_zahlung_schon[zugeordnet-ohne_zahlung]
+FAILED tests/test_dienst.py::test_252_ac8_kein_beleg_noetig_und_zugeordnet_zaehlen_nicht_junge_zahlung_schon[jung-zahlung]
+FAILED tests/test_dienst.py::test_252_ac9_jedes_urteil_schreibt_nichts_und_bekannt_bleibt
+FAILED tests/test_dienst.py::test_252_ac9_ohne_datenbank_wird_keine_angelegt
+FAILED tests/test_dienst.py::test_252_ac10_waehrend_der_sperre_des_laufs_gleiches_urteil_nie_409
+FAILED tests/test_dienst.py::test_252_ac12_falsche_art_oder_name_400_format_nichts_geschrieben[nur ein Text-notiz.txt]
+FAILED tests/test_dienst.py::test_252_ac12_falsche_art_oder_name_400_format_nichts_geschrieben[PK\x03\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00-paket.zip]
+FAILED tests/test_dienst.py::test_252_ac12_falsche_art_oder_name_400_format_nichts_geschrieben[-leer.pdf]
+FAILED tests/test_dienst.py::test_252_ac12_falsche_art_oder_name_400_format_nichts_geschrieben[nur ein Text-rechnung.pdf]
+FAILED tests/test_dienst.py::test_252_ac12_falsche_art_oder_name_400_format_nichts_geschrieben[pdf-None]
+FAILED tests/test_dienst.py::test_252_ac12_falsche_art_oder_name_400_format_nichts_geschrieben[pdf-]
+FAILED tests/test_dienst.py::test_252_ac12_falsche_art_oder_name_400_format_nichts_geschrieben[pdf-name6]
+FAILED tests/test_dienst.py::test_252_ac12_endung_nicht_erlaubt_400 - Asserti...
+FAILED tests/test_dienst.py::test_252_ac12_ueber_20_mb_413_gross_knapp_darunter_geht
+FAILED tests/test_dienst.py::test_252_ac13_abnahme_instanz_darf_pruefen - Ass...
+FAILED tests/test_dienst.py::test_252_ac14_fremde_herkunft_403_ohne_anmeldung_401
+FAILED tests/test_dienst.py::test_252_ac16_bestand_nicht_lesbar_503_ohne_pfad
+FAILED tests/test_dienst.py::test_252_ac16_ohne_konfiguration_503_archiv - As...
+FAILED tests/test_dienst.py::test_252_ac16_index_unlesbar_503_archiv - Assert...
+FAILED tests/test_dienst.py::test_252_texte_im_katalog - assert False
+ERROR tests/test_belegpruefung.py
+31 failed, 659 deselected, 1 error in 0.92s
