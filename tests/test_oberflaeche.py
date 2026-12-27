@@ -9,21 +9,13 @@ import pytest
 
 pytest.importorskip("playwright")
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError  # noqa: E402
-from playwright.async_api import async_playwright, expect  # noqa: E402
+from playwright.async_api import expect  # noqa: E402
 
 from belege import dienst  # noqa: E402
 
 HANDY, DESKTOP = (390, 844), (1280, 900)
 GRUND = {"hell": "rgb(242, 244, 240)", "dunkel": "rgb(17, 22, 20)"}  # #165: wie Paula
 TINTE = {"hell": "rgb(26, 37, 33)", "dunkel": "rgb(233, 238, 235)"}
-
-
-@pytest.fixture(params=["chromium", "webkit"])
-async def browser(request):
-    async with async_playwright() as p:
-        b = await getattr(p, request.param).launch()
-        yield b
-        await b.close()
 
 
 async def dienst_starten(aiohttp_server, aiohttp_unused_port, buha):
@@ -2181,16 +2173,6 @@ async def test_99_ac5_rueckgaengig_nach_kein_beleg_nennt_den_grund(anhaenge_seit
 
 
 # ==== #22: Buchungen prüfen (Prüfansicht mit Beleg links, ADR-0012; AC-6 bis AC-16) ===================================
-
-@pytest.fixture(params=["chromium", "webkit"])
-async def browser_22(request):
-    """Wie `browser`, Chromium aber im neuen Kopflos-Modus (channel „chromium“): nur der zeigt PDFs eingebettet an.
-    WebKit von Playwright hat keinen PDF-Betrachter (lädt sie herunter); dort belegt ein Bildbeleg die Darstellung."""
-    async with async_playwright() as p:
-        b = await (p.chromium.launch(channel="chromium") if request.param == "chromium" else p.webkit.launch())
-        yield b
-        await b.close()
-
 
 def buchungen_beispiel():
     """Drei erfundene unsichere Buchungen, neueste zuerst: Hosting (zwei Firmennamen), Mobilfunk (neu), Baumarkt."""
