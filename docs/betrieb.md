@@ -215,11 +215,25 @@ oben. Läuft gerade der tägliche Lauf, antwortet das Verbinden mit 409; später
 Der Dienst deutet freie Hinweise ohne Regeltreffer mit `claude -p` (ADR-0032), sobald `[hinweis] claude = true` steht.
 Dafür hat er eine **eigene, schmale Anmeldung**, getrennt von der Anmeldung der Entwickler-Sitzungen:
 
-- Die Dienstdatei bindet nur die eine Datei `/home/buha/.local/bin/claude` lesend ein (nicht `~/.local`, nicht `~/.claude`),
+- **Benutzer und Pfade der Dienstdatei:** `betrieb/buha.service` ist eine Vorlage mit Benutzer `buha`. Auf dem Server läuft der
+  Dienst als Benutzer `hem`, alle Pfade stehen dort unter `/home/hem` (nicht `/home/buha`); die installierte
+  `/etc/systemd/system/buha.service` weicht darin von der Vorlage ab. Wer sie neu aus der Vorlage kopiert, ersetzt zuerst
+  `buha` durch `hem` in `User=`, `Group=` und allen Pfaden. Mit `/home/buha` fällt der Dienst aus (so am 27.12.2026,
+  12:55 bis 12:58 UTC).
+- Die Dienstdatei bindet nur die eine Datei `/home/hem/.local/bin/claude` lesend ein (nicht `~/.local`, nicht `~/.claude`),
   setzt `CLAUDE_CONFIG_DIR` auf `daten/claude` und `MemoryMax=1G`. Der Dienst sieht keine anderen Anmeldungen oder Verläufe.
 - Das Token (`claude setup-token`, läuft lange, nur für BuHa) steht nur in der Umgebungsdatei als `CLAUDE_CODE_OAUTH_TOKEN`.
-- **Einmal anmelden** (als Benutzer buha, die Eingabe bleibt unsichtbar): `scripts/claude-anmeldung.sh`. Es prüft die Form,
+- **Einmal anmelden** (als Benutzer des Dienstes, auf dem Server `hem`; die Eingabe bleibt unsichtbar): `scripts/claude-anmeldung.sh`. Es prüft die Form,
   schreibt das Token mit Rechten 600 genau einmal in die Umgebungsdatei und ruft die Prüfung auf.
+- **Ablauf überwachen (#230):** Das Token gilt ein Jahr. `scripts/claude-anmeldung.sh` schreibt bei jeder Anmeldung das
+  Ablaufdatum (Datum in einem Jahr, nie das Token) nach `daten/claude-token-ablauf`. Das Server-Monitoring
+  (`henemm-infra/scripts/monitor.sh`, Teil-Check) warnt 30 Tage vorher, einmal je Störung, und meldet das Ende der Störung,
+  sobald das Datum wieder weiter als 30 Tage entfernt ist.
+- **Erneuern (ein Schritt des Betreibers):** Auf dem Server `claude setup-token` starten (Link wird angezeigt), den Link im
+  Browser öffnen, „Zulassen“, den angezeigten Code an den Leitstand geben, der ihn ins Fenster einträgt. Die Eingabe
+  am Server **offen halten, bis der Code eingetragen ist**: beim ersten Versuch am 27.12.2026 wurde sie zu früh beendet.
+  Das neue Token danach mit `scripts/claude-anmeldung.sh` eintragen (schreibt auch das neue Ablaufdatum) und den Dienst neu
+  starten (`sudo systemctl restart buha`).
 - **Prüfen:** `scripts/claude-pruefen.sh` startet `claude -p` mit den Schutzeinstellungen des Dienstes und meldet „ok“
   oder die Art des Fehlers (kein Programm, keine Anmeldung, Zeit, Speicher), nie Inhalte oder das Token.
 - **Einschalten erst nach „ok“:** neue Dienstdatei übernehmen (`sudo cp betrieb/buha.service /etc/systemd/system/` und

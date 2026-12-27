@@ -5972,6 +5972,7 @@ async def test_216_ac5_aktion_scheitert_keine_entscheidung_sperre_frei(zahlungen
 
 # --- #222: Claude im gehärteten Dienst (ADR-0032) ---------------------------------------------------------------
 
+import datetime
 import pathlib
 import stat
 import subprocess
@@ -6030,9 +6031,26 @@ def _anmeldung(tmp_path, token, env_inhalt=None):
     erg = subprocess.run(
         ["bash", str(_WURZEL / "scripts" / "claude-anmeldung.sh")],
         input=token + "\n", capture_output=True, text=True,
-        env={**os.environ, "BUHA_ENV_DATEI": str(env), "BUHA_OHNE_PRUEFUNG": "1"},
+        env={**os.environ, "BUHA_ENV_DATEI": str(env), "BUHA_OHNE_PRUEFUNG": "1",
+             "BUHA_TOKEN_ABLAUF_DATEI": str(tmp_path / "ablauf")},
     )
     return erg, env
+
+
+def test_230_anmeldung_schreibt_ablaufdatum_in_einem_jahr(tmp_path):
+    erg, _ = _anmeldung(tmp_path, _ERFUNDENES_TOKEN)
+    assert erg.returncode == 0, erg.stderr
+    inhalt = (tmp_path / "ablauf").read_text(encoding="utf-8").strip()
+    erwartet = datetime.date.today() + datetime.timedelta(days=365)
+    assert inhalt == erwartet.isoformat()
+    assert _ERFUNDENES_TOKEN not in inhalt + erg.stdout + erg.stderr
+
+
+def test_230_abgelehntes_token_aendert_ablaufdatum_nicht(tmp_path):
+    (tmp_path / "ablauf").write_text("2027-01-01\n", encoding="utf-8")
+    erg, _ = _anmeldung(tmp_path, "hallo")
+    assert erg.returncode != 0
+    assert (tmp_path / "ablauf").read_text(encoding="utf-8") == "2027-01-01\n"
 
 
 def test_222_ac3_token_landet_einmal_mit_rechten_600(tmp_path):
