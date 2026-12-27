@@ -1,4 +1,4 @@
-# ADR-0034: Firmenpostfach direkt per IMAP lesen, nur lesend
+# ADR-0035: Firmenpostfach direkt per IMAP lesen, nur lesend
 
 - **Status:** gilt (Schritt 1 gebaut, auf dem Server erst mit Schritt 2 #260 eingeschaltet)
 - **Datum:** 2026-12-27

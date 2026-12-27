@@ -1,4 +1,4 @@
-"""Belege aus dem Firmenpostfach per IMAP holen (#255, ADR-0034).
+"""Belege aus dem Firmenpostfach per IMAP holen (#255, ADR-0035).
 
 Nur lesend: Ordner werden mit EXAMINE geöffnet, Mails mit BODY.PEEK[] geholt (setzt kein „gelesen“); nichts wird
 verschoben, markiert oder gelöscht. Je Mail gelten dieselben Regeln wie bei Gmail, mit demselben Code. Kennung einer
@@ -182,7 +182,8 @@ def importiere(conn, archiv: Archiv, *, ordner: list[str], seit: date | None, en
                 ohne.append(ganz)
     bekannt = bestand or erkennung.Bekannt()
     kandidaten = gmail._belege(kandidaten, archiv, regeln, bekannt, bericht, weglassen)
-    kandidaten += [f for f in ohne if gmail.beurteile_ohne_anhang(f, archiv, regeln, bekannt, bericht, weglassen)]
+    for fund in ohne:
+        kandidaten += gmail.beurteile_ohne_anhang(fund, archiv, regeln, bekannt, bericht, weglassen)
     gmail.abschliesse(archiv, kandidaten, bericht, index_pfad, trocken, weglassen, relevanz, geprueft)
     return bericht
 

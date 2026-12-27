@@ -19,7 +19,7 @@ suche_mail = "-has:attachment -in:sent -in:drafts -in:spam -in:trash (Rechnung O
 credentials = "credentials.json"   # OAuth-Client (Desktop-App) aus der Google Cloud Console
 token = "token.json"               # entsteht beim ersten Anmelden
 
-# Firmenpostfach per IMAP, nur lesend (`belege imap`, #255, ADR-0034). Ohne Abschnitt: aus.
+# Firmenpostfach per IMAP, nur lesend (`belege imap`, #255, ADR-0035). Ohne Abschnitt: aus.
 # Das Passwort steht nur in der Passwortdatei (Rechte 600, nie committen), nie hier.
 # [imap]
 # host = "mail.example.com"

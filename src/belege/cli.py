@@ -15,7 +15,7 @@ from pathlib import Path
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
 from . import bewegungen, buchungen, recherche, zuordnung
-from .eingang import gmail, imap, kern, nachsuche, ordner
+from .eingang import gmail, imap, kern, linkabruf, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
 from .pruefung import pruefe
@@ -60,6 +60,7 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         suche_mail=k.gmail_suche_mail,
         relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
         geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
+        linkabruf=linkabruf.lade,
     )
     vorlage.aktualisiere(zustand, b, archiv, k.regeln)
     _zeige_bericht(b, zustand, args.trocken)
@@ -168,7 +169,8 @@ def _durchsuche(args, k: config.Konfiguration, zustand: dict, plan: list) -> lis
         b = gmail.importiere(service, archiv, suche=f"{suche} has:attachment", seit=None, endungen=k.endungen,
                              min_bildgroesse_kb=k.min_bildgroesse_kb, index_pfad=k.index_pfad, trocken=args.trocken,
                              regeln=k.regeln, bestand=bestand, weglassen=weglassen,
-                             suche_mail=f"{suche} -has:attachment" if k.gmail_suche_mail else "")
+                             suche_mail=f"{suche} -has:attachment" if k.gmail_suche_mail else "",
+                             linkabruf=linkabruf.lade)
         if not args.trocken:
             vorlage.aktualisiere(zustand, b, archiv)
         berichte.append(b)

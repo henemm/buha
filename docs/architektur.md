@@ -605,7 +605,7 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   das Repository. `daten/manifest.jsonl` ist nur ein lokaler, neu aufbaubarer Index.
 - **Nur lesender Gmail-Zugriff.** Kein Labeln, kein Verschieben; doppelte Läufe sind wegen der
   Hash-Prüfung unschädlich. Jeder Lauf sucht ab dem letzten Lauf minus drei Tage.
-  Dasselbe gilt für das Firmenpostfach (`belege imap`, `src/belege/eingang/imap.py`, ADR-0034, #255): IMAP über TLS,
+  Dasselbe gilt für das Firmenpostfach (`belege imap`, `src/belege/eingang/imap.py`, ADR-0035, #255): IMAP über TLS,
   nur EXAMINE und BODY.PEEK[], nichts wird markiert, verschoben oder gelöscht; je Mail dieselben Regeln wie bei Gmail,
   Belege tragen `quelle = "imap"`. Ohne Abschnitt `[imap]` ist der Schritt aus.
 - **Format wird bei der Aufnahme erkannt** (ZUGFeRD/Factur-X, XRechnung CII/UBL, Profil). Die
@@ -634,6 +634,16 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 - **Auslieferung von selbst (#51, ADR-0009).** `scripts/auslieferung.sh` läuft alle 5 Minuten auf dem Server, holt `main`,
   liefert nur nach grünen Tests aus (nur fast-forward) und nimmt einen gescheiterten Stand zurück; Ablauf, Pause und
   Stand-Dateien in [betrieb.md](betrieb.md#auslieferung).
+- **Rechnung hinter einem Link (#235, ADR-0034).** `eingang/linkabruf.py` lädt einen Rechnungslink (Regel
+  `erkennung.rechnungslinks`) mit `http.client` selbst: Weiterleitungen werden selbst verfolgt und jedes Ziel vorher
+  aufgelöst und geprüft (nur `https`, nur öffentliche Adressen); die Verbindung geht an die geprüfte IP, Zertifikat und
+  SNI gelten dem Namen. `belege gmail` und `belege nachsuchen` übergeben den Abruf an `gmail.importiere`.
+  Nur lesender GET ohne Anmeldung, mit Größen- und Zeitgrenze; Abbestell-, Tracking-, Signatur- und Social-Media-Links
+  zählen nicht als Rechnungslinks. Erkennt die Belegerkennung die geladene Datei (PDF oder E-Rechnung XML), wird sie
+  zusammen mit der Mail archiviert (`<mail_id>/link` und `<mail_id>/mail`). Sonst bleibt die Mail offen mit genauem
+  Grund („Rechnung nur im Kundenportal“ bei Anmeldeseite oder 401/403, „Rechnung per Link nicht erreichbar“,
+  „Link-Datei: <Grund der Erkennung>“); offene Einträge mit altem Grund bekommen den neuen, weggelassene bleiben
+  unverändert. Der Probelauf (`--trocken`) ruft Links lesend ab.
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)

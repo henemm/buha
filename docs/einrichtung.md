@@ -247,7 +247,7 @@ Die Web-App läuft als Systemdienst; Einrichtung, Neustart, nginx, Sicherung und
 
 ## 7. Firmenpostfach (IMAP)
 
-`belege imap` liest das Postfach der Firmenadresse auf dem eigenen Mailserver, nur lesend (ADR-0034). Eingeschaltet
+`belege imap` liest das Postfach der Firmenadresse auf dem eigenen Mailserver, nur lesend (ADR-0035). Eingeschaltet
 wird es auf dem Server erst mit #260, damit jeder Anhang unter „Aufgaben“ auch archiviert werden kann.
 
 1. Passwort des Postfachs in eine eigene Datei neben `config.toml` legen, nur für den Eigentümer lesbar. Die Datei

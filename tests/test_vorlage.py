@@ -253,9 +253,10 @@ def test_167_ac1_beim_wiederfinden_bekommt_ein_eintrag_ohne_angaben_sie_nachtrae
     # WHEN der Lauf ihn wiederfindet
     vorlage.aktualisiere(zustand, Bericht(unklar=[(fund, "Scan ohne lesbaren Text")]), LokalesArchiv(tmp_path / "archiv"),
                          erkennung.Regeln())
-    # THEN trägt er jetzt Angaben; die übrigen Felder bleiben
+    # THEN trägt er jetzt Angaben; die übrigen Felder bleiben, der Grund ist der aktuelle (#235)
     e = zustand["anhaenge"][h]
-    assert e["angaben"]["betrag"] == 11900 and e["angaben"]["nummer"] == "RE-4711" and e["grund"] == "alt"
+    assert e["angaben"]["betrag"] == 11900 and e["angaben"]["nummer"] == "RE-4711"
+    assert e["grund"] == "Scan ohne lesbaren Text" and e["dateiname"] == "rechnung.pdf" and e["von"] == "x"
 
 
 def test_167_ac1_lauf_uebergibt_die_regeln_an_die_merkliste(umgebung, monkeypatch):
@@ -290,3 +291,24 @@ def test_207_ac1_weglassen_mit_grund_und_zurueckholen_entfernt_ihn():
     # WHEN zurückgeholt THEN offen und ohne Grund
     vorlage.zurueck(zustand, "a")
     assert a["stand"] == vorlage.OFFEN and "weglass_grund" not in a and "entschieden_am" not in a
+
+
+# ==== #235: offene Einträge übernehmen den aktuellen Grund (docs/specs/fast/rechnung-per-link-laden.md) ==========
+
+def test_235_ac9_offener_eintrag_traegt_den_neuen_grund_weggelassener_bleibt(tmp_path):
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+    from belege.eingang.gmail import Bericht
+
+    offen, weg = fund_167(b"Mail offen 235", "Mail_a.eml"), fund_167(b"Mail weg 235", "Mail_b.eml")
+    h_offen, h_weg = cli.kern.sha256(offen.daten), cli.kern.sha256(weg.daten)
+    alt = {"grund": "Rechnung per Link, nicht geladen", "dateiname": "Mail.eml", "datum": "2026-12-04", "von": "x",
+           "betreff": "y", "mail_id": "m167", "teil_id": "mail"}
+    zustand = {"anhaenge": {h_offen: {"stand": "offen", **alt},
+                            h_weg: {"stand": "weglassen", "entschieden_am": "2026-12-05T10:00:00+00:00", **alt}}}
+    vorher_weg = dict(zustand["anhaenge"][h_weg])
+    bericht = Bericht(unklar=[(offen, "Rechnung nur im Kundenportal"), (weg, "Rechnung nur im Kundenportal")])
+    vorlage.aktualisiere(zustand, bericht, LokalesArchiv(tmp_path / "archiv"))
+    assert zustand["anhaenge"][h_offen]["grund"] == "Rechnung nur im Kundenportal"
+    assert zustand["anhaenge"][h_offen]["stand"] == "offen"
+    assert zustand["anhaenge"][h_weg] == vorher_weg

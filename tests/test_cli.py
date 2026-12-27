@@ -1374,3 +1374,16 @@ def test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler(tmp_pat
     code, _ = _ablehnungen_aufruf_179(tmp_path, monkeypatch, recherche_abschnitt="[recherche]\naktiv = true\n")
     aus = capsys.readouterr().out
     assert code == 0 and "sicher: 0 von 0 abgelehnt" in aus and "mittel: 0 von 0 abgelehnt" in aus
+
+
+# ==== #235: täglicher Lauf lädt Rechnungen hinter Links (docs/specs/fast/rechnung-per-link-laden.md) ==============
+
+def test_235_taeglicher_lauf_uebergibt_den_linkabruf(tmp_path, monkeypatch):
+    from belege import cli
+    from belege.eingang import linkabruf
+
+    cfg, _ = _postfach_153(tmp_path, monkeypatch, {}, None)
+    gesehen, echt = [], cli.gmail.importiere
+    monkeypatch.setattr(cli.gmail, "importiere", lambda *a, **k: gesehen.append(k) or echt(*a, **k))
+    assert main(cfg + ["gmail"]) == 0
+    assert [k.get("linkabruf") for k in gesehen] == [linkabruf.lade]

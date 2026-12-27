@@ -285,3 +285,64 @@ def test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht(zweck):
 ])
 def test_203_ac3_keine_finanzbehoerde(gegenpartei, zweck):
     assert e.finanzbehoerde(gegenpartei, zweck) is False
+
+
+# ==== #235: Rechnung hinter einem Link (docs/specs/fast/rechnung-per-link-laden.md) ================================
+# Alle Mails und Adressen erfunden.
+
+def test_235_ac4_gespraechsmail_mit_signaturlinks_ist_nicht_per_link():
+    text = ("Hallo Frau Muster,\ndanke für Ihre Rückmeldung zur Rechnung, wir melden uns morgen.\n"
+            "Mit freundlichen Grüßen\nMax Beispiel\nLieferant AG\nhttps://www.lieferant.example\n"
+            "https://www.lieferant.example/impressum\nhttps://www.linkedin.example/in/max-beispiel\n"
+            "https://social.example/@lieferant\n")
+    assert mail_urteil("Re: Ihre Rechnung vom Januar", text) == (e.UNKLAR, "Belegwort ohne Betrag oder Nummer")
+
+
+def test_235_ac3_nur_abbestell_einstellungs_und_trackinglinks():
+    text = ("Ihre Rechnung steht bereit.\n"
+            "Abbestellen: https://lieferant.example/rechnung/unsubscribe?u=1\n"
+            "Einstellungen: https://lieferant.example/einstellungen?beleg=1\n"
+            "https://mail.lieferant.example/ls/click?upn=rechnung-pdf\n")
+    assert mail_urteil("Ihre Rechnung", text) == (e.UNKLAR, "Belegwort ohne Betrag oder Nummer")
+
+
+def test_235_rechnungslink_steht_vor_dem_grund_per_link():
+    text = "Ihre Quittung: https://api.lieferant.example/receipts/abc/download\n"
+    assert mail_urteil("Ihre Quittung", text) == (e.UNKLAR, "Rechnung per Link, nicht geladen")
+
+
+@pytest.mark.parametrize("url", [
+    "https://lieferant.example/rechnung/abbestellen",
+    "https://lieferant.example/receipt/abmelden",
+    "https://lieferant.example/invoice?optout=1",
+    "https://lieferant.example/invoice/opt-out",
+    "https://lieferant.example/newsletter/rechnung.pdf",
+    "https://lieferant.example/notification/receipt",
+    "https://lieferant.example/preferences?invoice=1",
+    "https://lieferant.example/einstellungen/beleg",
+    "https://lieferant.example/lnk/rechnung",
+    "https://mail.lieferant.example/wf/click?upn=invoice",
+    "https://mail.lieferant.example/ls/click?upn=invoice",
+    "https://lieferant.example/click/rechnung.pdf",
+    "https://lieferant.example/track/rechnung.pdf",
+    "https://lieferant.example/tracking/receipt",
+    "http://lieferant.example/rechnung.pdf",  # nur https
+    "https://rechnung.lieferant.example/",  # das Wort nur im Namen, nicht in Pfad oder Abfrage
+    "https://lieferant.example/kontakt",
+], ids=lambda u: u.split("example", 1)[1] or u)
+def test_235_kein_rechnungslink(url):
+    assert e.rechnungslinks(f"Text {url} Text") == []
+
+
+def test_235_rechnungslinks_hoechstens_drei_in_textreihenfolge_ohne_doppel():
+    text = ("Ihre Rechnung: https://portal.lieferant.example/rechnungen/abc123.\n"
+            "Nochmal: https://portal.lieferant.example/rechnungen/abc123\n"
+            "Newsletter: https://lieferant.example/newsletter/invoice\n"
+            "Quittung <https://api.lieferant.example/receipts/abc/download>\n"
+            "PDF: https://dateien.lieferant.example/x?format=pdf\n"
+            "Beleg: https://lieferant.example/beleg/4\n")
+    assert e.rechnungslinks(text) == [
+        "https://portal.lieferant.example/rechnungen/abc123",
+        "https://api.lieferant.example/receipts/abc/download",
+        "https://dateien.lieferant.example/x?format=pdf",
+    ]
