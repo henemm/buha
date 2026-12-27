@@ -1460,7 +1460,7 @@ async def test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst(anhaenge_sei
     dialog = await hilfe_oeffnen(seite)
     await expect(dialog.get_by_role("heading", name="Tastenkürzel")).to_be_visible()
     for satz in ("Nächster Eintrag", "Vorheriger Eintrag", "Erster / letzter Eintrag", "Original bzw. Anhang ansehen",
-                 "In die Suche (Belege)", "Suche verlassen, zurück zur Liste", "Archivieren, mit Rückfrage", "Weglassen",
+                 "In die Suche (Belege, Aufgaben)", "Suche verlassen, zurück zur Liste", "Archivieren, mit Rückfrage", "Weglassen",
                  "Letztes Weglassen rückgängig", "Diese Übersicht"):
         await expect(dialog.get_by_text(satz, exact=True)).to_be_visible()
     tasten = await dialog.locator("kbd").all_text_contents()
@@ -7440,6 +7440,7 @@ async def test_251_ac5_ausgeblendete_wahl_springt_auf_den_ersten_treffer(anhaeng
     await expect(anhang_zeilen(seite)).to_have_count(0)
     await expect(seite.locator("#anhang")).to_be_hidden()
     await expect(seite.locator("#zahlung")).to_be_hidden()
+    await feld.fill("")
     await aufgaben_reiter(seite, "Zahlungen").click()
     await zahlung_zeilen(seite).filter(has_text="Schreibtisch Eiche").click()
     await expect(seite.locator("#zahlung h2")).to_have_text("−1.119,00 €")
@@ -7477,15 +7478,13 @@ async def test_251_ac6_schraegstrich_esc_pfeile_und_tab(anhaenge_seite):
 
 
 async def test_251_ac7_suche_bleibt_beim_neuladen_und_leert_sich_beim_seitenwechsel(anhaenge_seite):
-    seite = await anhaenge_seite(zahlungen=zahlungen_251())
+    seite = await anhaenge_seite()  # ohne Zahlungen: der Knopf heißt dann „Archivieren“ (#171)
     await expect(anhang_zeilen(seite)).to_have_count(3)
     feld = suchfeld_251(seite)
     await feld.fill("ihr")  # Werkstatt („Ihr Auftrag“) und Bahn („Ihre Reiseunterlagen“), nicht Software
     await expect(anhang_zeilen(seite).locator(".txt b")).to_have_text(["Beispiel Werkstatt GmbH", "Beispiel Bahn"])
-    abrufe = aufgaben_abrufe(seite)
-    await knopf(seite, "Archivieren").click()
+    await knopf(seite, "Archivieren").click()  # die Liste wird danach neu aufgebaut (ohne neuen Abruf, #13)
     await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
-    assert aufgaben_abrufe(seite) > abrufe  # die Liste ist neu geladen
     await expect(anhang_zeilen(seite).locator(".txt b")).to_have_text(["Beispiel Bahn"])
     await expect(feld).to_have_value("ihr")
     await seite.locator("#nav").get_by_role("link", name="Belege").click()

@@ -212,7 +212,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zhinweis.verwerfen": "Verwerfen",
         "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
                                "„Übernehmen“ klickst.",
-        **WORTLAUTE_219}  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
+        **WORTLAUTE_219, **WORTLAUTE_251}  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang; #251: Suche in Aufgaben
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -1031,7 +1031,7 @@ NEUE_WORTLAUTE_57 = {
     "hilfe.oeffnen.tasten": "{Enter}{O}",
     "hilfe.oeffnen": "Original bzw. Anhang ansehen",
     "hilfe.suche.tasten": "{/}",
-    "hilfe.suche": "In die Suche (Belege)",
+    "hilfe.suche": "In die Suche (Belege, Aufgaben)",  # #251
     "hilfe.suche.weg.tasten": "{Esc}",
     "hilfe.suche.weg": "Suche verlassen, zurück zur Liste",
     "hilfe.archivieren.tasten": "{A}",
@@ -6088,6 +6088,10 @@ def test_222_ac3_falsche_form_wird_abgelehnt(tmp_path, falsch):
 # zugeordneten Zahlung gleicht dem Anhang), sonst {}. Erfunden: RE-2026-118 der Beispiel Werkstatt GmbH (118,00 €).
 
 STAPEL_FELDER_219 = {"sha256", "grund", "dateiname", "datum", "von", "betreff", "zahlungen", "konto"}
+# #251: Suche in „Aufgaben“
+WORTLAUTE_251 = {"aufgaben.suche": "Suchen: Name, Betreff, Zweck, Betrag",
+                  "aufgaben.suche.leer": "Nichts Offenes zu ‚{begriff}‘."}
+
 WORTLAUTE_219 = {
     "anhang.konto": "Zahlung im Konto",
     "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
