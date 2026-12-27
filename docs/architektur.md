@@ -675,6 +675,12 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 - **Abrufweg je Anbieter (#243, ADR-0036).** Rechnungen, die nicht von selbst ins Belegpostfach kommen, holt der erste
   tragfähige Weg aus der Rangfolge Mail, Link in der Mail, Schnittstelle, Kundenbereich; alle Wege enden in
   `eingang.kern.nimm_auf`. Rangfolge und Anbieterliste: [abrufwege.md](abrufwege.md).
+- **Link-Fall beim Archivieren und Zuordnen (#249, ADR-0037).** Archivieren (Knopf, `belege entscheiden --nimm`,
+  Konnektor) und Zuordnen (Knopf, Hinweis-Vorschläge, Postfach-Fund) einer Mail mit Rechnungslink laden die Rechnung mit
+  derselben Hilfe wie der tägliche Lauf (`gmail.mit_link`, über `vorlage.mit_rechnung`) und legen Datei und Mail ab; der
+  Zahlung gehört die Prüfsumme der Datei. Der Abruf läuft in der Sperre des Laufs, vor der Schreib-Transaktion. Lässt
+  sich keine Rechnung laden, antwortet der Dienst 422 `{"fehler": "link", "grund": …}` und nichts wird archiviert;
+  trägt die Mail selbst Betrag und Nummer, kommt sie wie bisher allein ins Archiv.
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)
