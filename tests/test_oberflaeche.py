@@ -6724,14 +6724,15 @@ async def test_212_ac3_kurzer_inhalt_knopfreihe_direkt_unter_dem_letzten_inhalt(
     # GIVEN ein offener Anhang mit kurzem Inhalt (keine Vorschläge)
     seite = await seite_212(anhaenge_seite, zahlungen=False)
     await expect(zahlung_kasten_171(seite)).to_have_count(0)
-    assert not (await detail_212(seite))["laeuft_ueber"]
-    # THEN heißt der Knopf „Archivieren“ und die Reihe steht direkt unter den Angaben, nicht am unteren Rand
-    await expect(knopf(seite, "Archivieren")).to_be_visible()
-    angaben = await seite.locator("#anhangAngaben").bounding_box()
+    # seit #215 ist der Kasten „Hinweis an Claude“ Teil des Inhalts; läuft die Spalte dadurch über, klebt die Reihe unten
+    # (#212) und steht nach dem Rollen ans Ende direkt unter dem Kasten
+    await seite.locator("#anhang").evaluate("d => d.scrollTop = d.scrollHeight")
+    await seite.wait_for_timeout(100)
+    kasten = await seite.locator("#hinweisKasten").bounding_box()
     reihe = await seite.locator("#entscheiden").bounding_box()
-    abstand = reihe["y"] - (angaben["y"] + angaben["height"])
+    abstand = reihe["y"] - (kasten["y"] + kasten["height"])
     assert 0 <= abstand <= 40, abstand
-    assert reihe["y"] + reihe["height"] < (await detail_212(seite))["unten"] - 100
+    assert await im_detail_sichtbar_212(seite, seite.locator("#entscheiden"))
 
 
 async def test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich(anhaenge_seite):
@@ -6975,7 +6976,8 @@ async def test_215_ac7_quelle_uebernommen_anhang_bleibt_offen(anhaenge_seite):
     async def vorher(seite):
         await vorher_215((ANHANG_215, OFFEN_208))(seite)
         ergebnis_ablegen_208(seite.m.bewegungen, anhang_schluessel_215(seite), "vorschlag", CLAUDE_BEGR_208,
-                             {"aktion": "quelle", "finom_id": "Z-AUS", "gegenpartei": "Beispielbank AG", "betrag": -490,
+                             {"aktion": "quelle", "adresse": "rechnung@beispiel.example", "name": "Beispielbank AG",
+                              "finom_id": "Z-AUS", "gegenpartei": "Beispielbank AG", "betrag": -490,
                               "datum": tag_vor(30), "von": "claude", "modell": "sonnet"})
 
     seite = await anhaenge_seite(anhaenge_215(), zahlungen=zahlungen_167(), vorher=vorher)

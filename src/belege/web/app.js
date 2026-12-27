@@ -427,8 +427,10 @@ $('#reiterZahlungen').addEventListener('click', () => reiterWaehlen('zahlungen')
 /** Rechts steht der gewählte Anhang oder die gewählte Zahlung. */
 let detailKennung; // #223: die zuletzt im Detail gezeigte Kennung; ein Wechsel setzt die Rollposition zurück
 function auswahlZeigen() {
-  anhangZeigen(stapel.find(a => a.sha256 === offen));
-  zahlungZeigen(zahlungen.find(z => z.finom_id === offen));
+  const a = stapel.find(x => x.sha256 === offen), p = zahlungen.find(z => z.finom_id === offen);
+  anhangZeigen(a);
+  zahlungZeigen(p);
+  hinweisWaehlen(a ?? p);
   if (offen === detailKennung) return;
   detailKennung = offen;
   for (const d of document.querySelectorAll('#anhaenge > .detail')) d.scrollTop = 0; // Desktop: das Detail rollt für sich
@@ -450,7 +452,9 @@ function anhangZeile(a) {
   const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
   sym.append($('#symMail').content.cloneNode(true));
   txt.append(el('b', null, absender(a)), el('span', null, a.betreff || ''), el('i', 'grund', (a.grund || '').split(',')[0]));
-  rechts.append(el('time', null, a.datum ? tag(a.datum) : ''));
+  const datum = el('span', 'datum'), marke = hinweisMarke(a.hinweis_stand); // #215: Stand des Hinweises wie bei der Zahlung
+  datum.append(...(marke ? [marke] : []), el('time', null, a.datum ? tag(a.datum) : ''));
+  rechts.append(datum);
   z.append(sym, txt, rechts);
   z.addEventListener('click', () => zeileWaehlen(z, a.sha256));
   return z;
@@ -502,9 +506,6 @@ function zahlungZeigen(p) {
   immerZeigen(p);
   grundPruefen();
   if (p?.finom_id !== dateiFuer) dateiSetzen(null, p?.finom_id); // Wechsel der Zahlung leert die Wahl (#85)
-  if (p?.finom_id !== hinweisFuer) { hinweisFuer = p?.finom_id; $('#zhinweisText').value = ''; } // #208: je Zahlung leer
-  hinweisMeldung();
-  hinweisZeigen(p);
   vorschlaegeZeigen(p);
   quelleZeigen(p);
   if (!p) return;
@@ -841,6 +842,18 @@ const HINWEIS_PLATZ = { rueckfrage: 'zhinweis.platzhalter.rueckfrage', wartet: '
 const fUhr = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', ...BERLIN });
 const hinweisZeit = s => fTag.format(new Date(s)) + ' ' + fUhr.format(new Date(s));
 const mitZeit = (schluessel, e) => T[schluessel].replace('{zeit}', () => hinweisZeit(e.zeitpunkt));
+// #215: derselbe Kasten für eine Zahlung (finom_id) und einen offenen Anhang (sha256)
+const hinweisAnhang = g => !g.finom_id;
+const hinweisKennung = g => g.finom_id ?? g.sha256;
+const hinweisPfad = (g, weg) => (hinweisAnhang(g) ? '/api/aufgaben/' + g.sha256 + '/' + weg : zahlungPfad(g, weg));
+const hinweisGegenstand = () => zahlungen.find(x => x.finom_id === offen) ?? stapel.find(x => x.sha256 === offen);
+/** Der Kasten steht nach den Angaben des gewählten Gegenstands; beim Wechsel sind Feld und Meldung leer. */
+function hinweisWaehlen(g) {
+  if (g) $(hinweisAnhang(g) ? '#anhangAngaben' : '#zahlungAngaben').after($('#hinweisKasten'));
+  if ((g && hinweisKennung(g)) !== hinweisFuer) { hinweisFuer = g && hinweisKennung(g); $('#zhinweisText').value = ''; }
+  hinweisMeldung();
+  hinweisZeigen(g);
+}
 /** Marke des Stands (Listenzeile und Kopf des Kastens); `erledigt`, `verworfen` und ohne Stand: keine. */
 function hinweisMarke(stand) {
   return HINWEIS_MARKEN.includes(stand) ? el('i', 'marke hinweis-marke stand-' + stand, T['zhinweis.marke.' + stand]) : null;
@@ -857,7 +870,10 @@ function hinweisKnopf() {
 function hinweisVorschlag(p, e, li, offenerVorschlag) {
   const a = e.aktion ?? {};
   li.append(el('span', 'wer', mitZeit(a.von === 'claude' ? 'zhinweis.vorschlag.claude' : 'zhinweis.vorschlag', e)), el('p', null, e.text));
-  if (a.aktion === 'zuordnen') {
+  if (a.aktion === 'zuordnen' && hinweisAnhang(p)) { // #215: die vorgeschlagene Zahlung; die Datei ist der Anhang selbst
+    li.append(el('p', 'hinweis-datei', [zahlungName(a), a.betrag != null && geld(a.betrag), a.datum && tag(a.datum) + a.datum.slice(0, 4)]
+      .filter(Boolean).join(' · ')));
+  } else if (a.aktion === 'zuordnen') {
     const datei = el('p', 'hinweis-datei'), ansehen = el('a', 'verweis', T['zuordnen.ansehen']);
     [ansehen.href, ansehen.target, ansehen.rel] = [dateiWeg(p, a), '_blank', 'noopener'];
     datei.append(el('span', null, a.dateiname || ''), ' ', ansehen);
@@ -903,16 +919,17 @@ function hinweisZeigen(p) {
 /** Neuer Stand einer Zahlung (Antwort eines Schreibwegs oder Nachsehen): Listenzeile und, falls gewählt, Kasten neu. */
 function hinweisStand(p, stand, verlauf) {
   [p.hinweis_stand, p.hinweise] = [stand, verlauf];
-  const alt = document.querySelector(`#zahlungZeilen .zeile[data-kennung="${CSS.escape(p.finom_id)}"]`);
-  alt?.replaceWith(zahlungZeile(p));
-  if (offen === p.finom_id) hinweisZeigen(p);
+  const liste = hinweisAnhang(p) ? '#anhangZeilen' : '#zahlungZeilen';
+  const alt = document.querySelector(`${liste} .zeile[data-kennung="${CSS.escape(hinweisKennung(p))}"]`);
+  alt?.replaceWith(hinweisAnhang(p) ? anhangZeile(p) : zahlungZeile(p));
+  if (offen === hinweisKennung(p)) hinweisZeigen(p);
 }
 async function hinweisPost(p, weg, koerper) {
   hinweisLaeuft = true;
   hinweisSchreibNr++;
   hinweisMeldung();
   hinweisKnopf();
-  const antwort = await postSenden(zahlungPfad(p, weg), koerper);
+  const antwort = await postSenden(hinweisPfad(p, weg), koerper);
   hinweisLaeuft = false;
   hinweisKnopf();
   return antwort;
@@ -920,18 +937,18 @@ async function hinweisPost(p, weg, koerper) {
 /** Fehler wie bei den vorhandenen Knöpfen; 404 und ein überholter Vorschlag laden die Liste neu. */
 function hinweisFehler(p, status, fehler) {
   if (status === 401) return anmeldungZeigen();
-  if (status === 404 || (status === 409 && fehler === 'nicht-offen')) return aufgabenLaden(offen);
-  if (offen !== p.finom_id) return;
+  if (status === 404 || (status === 409 && (fehler === 'nicht-offen' || fehler === 'zahlung'))) return aufgabenLaden(offen);
+  if (offen !== hinweisKennung(p)) return;
   hinweisMeldung(ZUORDNEN_FEHLER[fehler] ?? QUELLE_FEHLER[fehler] ?? (status === 409 ? 'anhang.fehler.lauf'
     : status === 410 ? 'zuordnen.fehler.weg' : status === 403 ? 'fehler.nur_lesen' : status === 400 ? 'fehler.unerwartet'
     : zahlungFehler(status, fehler)));
 }
 async function hinweisSenden() {
-  const p = zahlungen.find(x => x.finom_id === offen), text = $('#zhinweisText').value.trim();
+  const p = hinweisGegenstand(), text = $('#zhinweisText').value.trim();
   if (!p || !text || hinweisLaeuft) return;
   const [status, fehler, daten] = await hinweisPost(p, 'hinweis', { text });
   if (status !== 200) return hinweisFehler(p, status, fehler);
-  if (offen === p.finom_id) $('#zhinweisText').value = '';
+  if (offen === hinweisKennung(p)) $('#zhinweisText').value = '';
   hinweisStand(p, daten.stand, daten.verlauf);
 }
 /** Übernehmen oder Verwerfen; ist die Zahlung danach erledigt, wie nach den Knöpfen kein-beleg bzw. zuordnen. */
@@ -942,8 +959,9 @@ async function hinweisEntscheiden(p, e, weg) {
   if (status !== 200) return hinweisFehler(p, status, fehler);
   if (weg === 'verwerfen' || a.aktion === 'quelle') {
     hinweisStand(p, daten.stand, daten.verlauf);
-    return a.aktion === 'quelle' && weg === 'uebernehmen' && aufgabenLaden(p.finom_id); // die neue Belegquelle im Kasten
+    return a.aktion === 'quelle' && weg === 'uebernehmen' && aufgabenLaden(hinweisKennung(p)); // die neue Belegquelle im Kasten
   }
+  if (hinweisAnhang(p)) return anhangHinweisErledigt(p, a, nr);
   const i = zahlungen.findIndex(x => x.finom_id === p.finom_id);
   if (i >= 0) zahlungen.splice(i, 1);
   if (a.aktion === 'zuordnen') {
@@ -957,17 +975,30 @@ async function hinweisEntscheiden(p, e, weg) {
   if (a.immer) await aufgabenLaden(offen);
   leisteZahlung(p, a.immer);
 }
-/** Nachsehen alle 10 s, solange eine Zahlung auf „wartet“ steht und die Seite sichtbar ist; nur Stand und Verlauf. */
+/** #215: Anhang nach „Übernehmen“ erledigt: wie nach „Archivieren“, „Weglassen“ bzw. „Zuordnen“ vom Anhang aus. */
+function anhangHinweisErledigt(p, a, nr) {
+  const j = stapel.findIndex(x => x.sha256 === p.sha256), i = zahlungen.findIndex(z => z.finom_id === a.finom_id);
+  stapel = stapel.filter(x => x.sha256 !== p.sha256);
+  if (a.aktion === 'zuordnen' && i >= 0) zahlungen.splice(i, 1);
+  for (const z of zahlungen) z.vorschlaege = (z.vorschlaege ?? []).filter(x => x.sha256 !== p.sha256);
+  if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
+  offen = (stapel[j] ?? stapel[j - 1])?.sha256 ?? null;
+  anhaengeZeigen();
+  if (a.aktion === 'zuordnen') return leisteNachgereicht(p.dateiname, 'zuordnen.erledigt');
+  leisteZeigen(a.aktion === 'weglassen' ? 'anhang.weggelassen' : 'anhang.archiviert', p);
+}
+/** Nachsehen alle 10 s, solange eine Zahlung (#215: oder ein Anhang) auf „wartet“ steht und die Seite sichtbar ist;
+ * nur Stand und Verlauf. */
 async function hinweiseNachsehen() {
   if (document.visibilityState !== 'visible' || hinweisLaeuft || $('#anhaenge').hidden
-    || !zahlungen.some(z => z.hinweis_stand === 'wartet')) return;
+    || ![...zahlungen, ...stapel].some(z => z.hinweis_stand === 'wartet')) return;
   const nr = ladung, schreibNr = hinweisSchreibNr;
   let antwort;
   try { antwort = await holen('/api/aufgaben'); } catch { return; }
   if (nr !== ladung || hinweisLaeuft || schreibNr !== hinweisSchreibNr) return; // inzwischen geschrieben: Antwort veraltet
-  const neu = new Map((antwort.zahlungen ?? []).map(z => [z.finom_id, z]));
-  for (const p of zahlungen) {
-    const z = neu.get(p.finom_id);
+  const neu = new Map([...(antwort.zahlungen ?? []), ...(antwort.stapel ?? [])].map(z => [hinweisKennung(z), z]));
+  for (const p of [...zahlungen, ...stapel]) {
+    const z = neu.get(hinweisKennung(p));
     if (z && (z.hinweis_stand !== p.hinweis_stand || JSON.stringify(z.hinweise) !== JSON.stringify(p.hinweise))) {
       hinweisStand(p, z.hinweis_stand, z.hinweise);
     }
