@@ -10,7 +10,8 @@ from pathlib import Path
 
 from . import auslesen, relevanz
 from .archiv import Archiv, meta_schluessel
-from .eingang.gmail import Bericht, Fund, hole, nimm_fund
+from .eingang import imap
+from .eingang.gmail import Bericht, Fund, nimm_fund
 from .eingang.kern import jetzt_utc, sha256
 
 OFFEN, WEGLASSEN = "offen", "weglassen"
@@ -109,10 +110,12 @@ class ArchivFehler(Exception):
     """Das Archiv hat beim Ablegen versagt (im Unterschied zu einem Fehler des Postfachs)."""
 
 
-def archiviere(zustand: dict, h: str, service, archiv: Archiv, index_pfad: Path | None) -> Bericht | None:
-    """Lädt den vorgemerkten Anhang aus Gmail, legt ihn ins Archiv (schon vorhanden gilt als Erfolg) und streicht ihn
-    aus der Merkliste. None, wenn es ihn im Postfach nicht mehr gibt; dann bleibt er offen."""
-    fund = hole(service, liste(zustand)[h]["mail_id"], h)
+def archiviere(zustand: dict, h: str, service, archiv: Archiv, index_pfad: Path | None, postfach=None) -> Bericht | None:
+    """Lädt den vorgemerkten Anhang über die Weiche (#260: `imap:`-Kennung aus dem Firmenpostfach, `postfach()` liefert
+    die Verbindung; sonst Gmail), legt ihn ins Archiv (schon vorhanden gilt als Erfolg) und streicht ihn aus der
+    Merkliste. None, wenn es ihn im Postfach nicht mehr gibt; dann bleibt er offen. Ohne `postfach` meldet eine
+    `imap:`-Kennung `imap.Fehler` („nicht eingerichtet“)."""
+    fund = imap.hole_vorgemerkt(service, postfach or imap.Bedarf(None), liste(zustand)[h]["mail_id"], h)
     if fund is None:
         return None
     bericht = Bericht()

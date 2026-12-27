@@ -4,7 +4,8 @@
 # Holt neue Belege aus dem Postfach ins Archiv. Über offene Anhänge entscheidet der Mensch
 # in der Web-App BuHa unter „Aufgaben“. Am Monatsersten zusätzlich `belege pruefen`.
 # Den Erfolgsstempel setzt nur ein vollständig gelungener Lauf; ihn überwacht
-# das Server-Monitoring (außerhalb dieses Repos).
+# das Server-Monitoring (außerhalb dieses Repos). Scheitert nur das Firmenpostfach (`belege imap`, #260),
+# laufen die übrigen Schritte weiter, aber ohne Erfolgsstempel (Exit 1); ein Fehler von `belege gmail` hält sofort an.
 set -euo pipefail
 
 ORDNER="${BELEGE_ORDNER:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -18,7 +19,8 @@ main() {
     export BELEGE_SPERRE_GEHALTEN=1  # die Befehle unten nehmen die Sperre nicht noch einmal
     # Zeitgrenze: ohne gültige Anmeldung würde das Programm sonst endlos auf den Browser warten.
     timeout 45m "$BELEGE" gmail --ohne-browser
-    timeout 30m "$BELEGE" imap  # #255: Firmenpostfach, nur lesend; ohne [imap] aus (Exit 0)
+    local firmenpostfach=0
+    timeout 30m "$BELEGE" imap || firmenpostfach=$?  # #255: Firmenpostfach, nur lesend; ohne [imap] aus (Exit 0)
     timeout 10m "$BELEGE" finom  # Kontobewegungen; Exit-Code 4: Finom neu verbinden
     timeout 30m "$BELEGE" nachsuchen --ohne-browser  # #159: je offener Zahlung bei den bekannten Absendern suchen
     timeout 15m "$BELEGE" zuordnen  # Zahlung ↔ Beleg, nur eindeutige Paare
@@ -26,6 +28,10 @@ main() {
     timeout 90m "$BELEGE" relevanz --ohne-browser  # #163: offene Anhänge von Claude prüfen; Modellfehler: Exit 0
     if [ "$(date +%d)" = "01" ]; then
         timeout 45m "$BELEGE" pruefen
+    fi
+    if [ "$firmenpostfach" -ne 0 ]; then
+        echo "Firmenpostfach nicht gelesen, kein Erfolgsstempel."
+        exit 1
     fi
     touch "$STEMPEL"
     echo "Lauf erfolgreich."
