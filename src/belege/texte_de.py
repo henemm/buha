@@ -9,6 +9,8 @@ TEXTE = {
     "fehler.nochmal": "Erneut versuchen",
     "neu.titel": "Neue Version verfügbar",
     "neu.satz": "BuHa lädt dabei einmal neu.",
+    "version.satz": "{wort} · BuHa lädt dabei einmal neu.",
+    "version.zeile": "So heißt die Version, die du gerade benutzt.",
     "neu.spaeter": "Später",
     "neu.laden": "Aktualisieren",
     "mail.code.betreff": "{code} ist dein BuHa-Code",

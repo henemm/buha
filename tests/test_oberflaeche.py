@@ -287,7 +287,8 @@ async def test_27_ac8_neue_fassung_wird_angekuendigt_alte_laeuft_weiter(versione
     await seite.evaluate(NACHSEHEN)
     await expect(karte).to_be_visible(timeout=15000)
     await expect(seite.locator("#neuTitel")).to_have_text("Neue Version verfügbar")
-    await expect(seite.locator("#neuSatz")).to_have_text("BuHa lädt dabei einmal neu.")
+    await expect(seite.locator("#neuSatz")).to_have_text(  # #236: mit dem Wort der neuen Fassung
+        f"{versionswort.name(stand_von('eins'))} · BuHa lädt dabei einmal neu.")
     await expect(karte.locator("button")).to_have_text(["Später", "Aktualisieren"])
     assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("eins")
     assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt != stand_von("eins")
