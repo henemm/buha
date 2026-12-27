@@ -238,7 +238,7 @@ KENNUNG = re.compile(r"\b(?:(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|EU|FI|FR|HR|HU|IE|I
                      r"[0-9A-Z]{8,12}|\d{2,3}/\d{3,4}/\d{4,5})\b")
 HINWEIS_13B = re.compile(r"Steuerschuldnerschaft des Leistungsempfängers|Reverse Charge|§\s?13b", re.I)
 HINWEIS_FREI = re.compile(r"steuerfrei|§\s?4 Nr\.|nicht steuerbar|Kleinunternehmer|§\s?19 UStG", re.I)
-RECHTSFORM = re.compile(r"\b(?:GmbH|GMBH|AG|UG|GbR|e\.K\.|KG|Inc\.|INC\.|Ltd\.?|LTD\.?|LIMITED|LLC|B\.V\.|S\.A\.|SASU|SAS"
+RECHTSFORM = re.compile(r"\b(?:GmbH|GMBH|AG|UG|GbR|e\.K\.|KG|Inc\.|INC\.|Ltd\.?|LTD\.?|LIMITED|Limited|LLC|B\.V\.|S\.A\.|SASU|SAS"
                         r"|PBC|Co\.|Pte\.|PTE\.|DAC|S\.à r\.l\.|S\.a\.r\.l\.)(?!\w)")
 RECHTSFORM_FOLGE = re.compile(r"[\s&,]*" + RECHTSFORM.pattern)  # #169: „GmbH & Co. KG“, „PTE. LTD.“
 KEIN_NAME = re.compile(r"\?|http|www\.|@|^[^:]{2,40}:\s*\S*\d", re.I)  # #169: Frage, Web, Mail, Beschriftung+Kennung
