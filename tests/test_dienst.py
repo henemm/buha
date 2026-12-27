@@ -4959,3 +4959,121 @@ async def test_205_ac8_lauf_belegt_409(zahlungen_client, monkeypatch):
         sperre.execute("ROLLBACK")
         sperre.close()
     assert _hinweise_db_205(c) == []
+
+
+# ==== #203: Zahlungen an Finanzbehörden automatisch „Kein Beleg nötig“ (docs/specs/fast/finanzamt-regel.md) ========
+
+def _zahlungen_203():
+    from conftest import zahlung
+
+    return [zahlung("A", "2026-11-30", -50000, "Finanzamt Musterstadt", "Umsatzsteuer November"),
+            zahlung("B", "2026-11-20", -20000, "Muster Landeskasse", "Steuernummer 12/345/67890 Lohnsteuer Oktober"),
+            zahlung("C", "2026-11-25", -11900, "Beispiel Software GmbH", "Rechnung 77"),
+            zahlung("D", "2026-11-15", -30000, "Finanzamt Musterstadt", "Umsatzsteuer mit Beleg"),
+            zahlung("E", "2026-11-10", -700, "Finanzamt Musterstadt", "Säumniszuschlag einzeln erledigt"),
+            zahlung("F", "2026-11-05", -9000, "Finanzamt Musterstadt", "Umsatzsteuer in DATEV"),
+            zahlung("G", "2026-09-15", -8000, "Finanzamt Musterstadt", "Umsatzsteuer vor dem Startdatum")]
+
+
+async def _client_203(zahlungen_client, **umgebung):
+    from belege import zuordnung
+
+    c = await zahlungen_client(_zahlungen_203(), ab="2026-10-01", zugeordnet=("D",), **umgebung)
+    s = zuordnung.Speicher(c.m.bewegungen)
+    s.kein_beleg("E", "Bankgebühr", "2026-12-23T08:00:00+00:00")
+    s.decke([("F", "D-F", 9000, "name")], "2026-12-01T05:17:00+00:00")
+    return c
+
+
+async def _aufgaben_203(c):
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    return await antwort.json()
+
+
+def _automatik_db(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return db.execute("SELECT art FROM automatik_aus ORDER BY 1").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+async def test_203_ac8_automatik_mit_an_und_anzahl_der_erkannten_zahlungen(zahlungen_client):
+    c = await _client_203(zahlungen_client)
+    daten = await _aufgaben_203(c)
+    assert [z["finom_id"] for z in daten["zahlungen"]] == ["C"]
+    assert daten["automatik"] == [{"art": "finanzamt", "an": True, "anzahl": 2}]  # A und B; D, E, F erledigt, G vor `ab`
+
+
+async def test_203_ac8_ausgeschaltet_zaehlt_weiter_und_zahlungen_stehen_offen(zahlungen_client):
+    c = await _client_203(zahlungen_client)
+    assert (await c.post_an("/api/automatik/finanzamt/aus")).status == 200
+    daten = await _aufgaben_203(c)
+    assert daten["automatik"] == [{"art": "finanzamt", "an": False, "anzahl": 2}]
+    assert [z["finom_id"] for z in daten["zahlungen"]] == ["A", "C", "B"]
+
+
+async def test_203_ac8_ohne_erkannte_zahlung_fehlt_das_feld_ausgeschaltet_steht_es_da(zahlungen_client):
+    from conftest import zahlung
+
+    c = await zahlungen_client([zahlung("C", "2026-11-25", -11900, "Beispiel Software GmbH", "Rechnung 77")])
+    assert "automatik" not in await _aufgaben_203(c)
+    assert (await c.post_an("/api/automatik/finanzamt/aus")).status == 200
+    assert (await _aufgaben_203(c))["automatik"] == [{"art": "finanzamt", "an": False, "anzahl": 0}]
+
+
+async def test_203_ac9_aus_und_an_mit_200_auch_wiederholt(zahlungen_client):
+    c = await _client_203(zahlungen_client)
+    for _ in range(2):
+        antwort = await c.post_an("/api/automatik/finanzamt/aus")
+        assert antwort.status == 200 and await antwort.json() == {"ok": True}
+        assert (await _aufgaben_203(c))["automatik"][0]["an"] is False
+        assert _automatik_db(c) == [("finanzamt",)]
+    for _ in range(2):
+        antwort = await c.post_an("/api/automatik/finanzamt/an")
+        assert antwort.status == 200 and await antwort.json() == {"ok": True}
+        daten = await _aufgaben_203(c)
+        assert daten["automatik"] == [{"art": "finanzamt", "an": True, "anzahl": 2}]
+        assert [z["finom_id"] for z in daten["zahlungen"]] == ["C"]
+        assert _automatik_db(c) == []
+
+
+@pytest.mark.parametrize("pfad", ["/api/automatik/zoll/aus", "/api/automatik/zoll/an", "/api/automatik/finanzamt/weg"])
+async def test_203_ac10_unbekannte_art_404_und_nichts_gespeichert(zahlungen_client, pfad):
+    c = await _client_203(zahlungen_client)
+    assert (await c.post_an(pfad)).status == 404
+    assert _automatik_db(c) == []
+    assert (await _aufgaben_203(c))["automatik"][0]["an"] is True
+
+
+@pytest.mark.parametrize("pfad", ["/api/automatik/finanzamt/aus", "/api/automatik/finanzamt/an"])
+async def test_203_ac10_nur_lesen_403_und_nichts_geschrieben(zahlungen_client, pfad):
+    c = await _client_203(zahlungen_client, BUHA_NUR_LESEN="1")
+    vorher = c.m.bewegungen.read_bytes()
+    antwort = await c.post_an(pfad)
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert c.m.bewegungen.read_bytes() == vorher and _automatik_db(c) == []
+
+
+async def test_203_ac10_sperre_des_taeglichen_laufs_409_nichts_geschrieben(zahlungen_client, monkeypatch):
+    import sqlite3
+
+    from belege import zuordnung
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    c = await _client_203(zahlungen_client)
+    sperre = sqlite3.connect(c.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")  # der tägliche Lauf schreibt gerade
+    try:
+        antwort = await c.post_an("/api/automatik/finanzamt/aus")
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    assert _automatik_db(c) == []
+    assert (await _aufgaben_203(c))["automatik"][0]["an"] is True

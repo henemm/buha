@@ -1,7 +1,7 @@
 ---
 spec_file: docs/specs/fast/finanzamt-regel.md
-spec_sha256: 738ef11f9639299b4407cc8999bb6596ff1adee56a9e023f0c934d12e9988e03
-spec_frozen_sha256: 116bfb9a0a5d92ff55609c27a765afa333371d7e9587634090b8f0e08291d5d3
+spec_sha256: 6a0c7f7283ea1cd5bdecef0c564ac72af5e094b9075d3a212ed436e38e6d5825
+spec_frozen_sha256: 4bb1c3dc2a03831d8b05a70ccb8ead328f1042877c8fe1e1d3a6bc0aa2debd9c
 ---
 
 # PO-Briefing: finanzamt-regel
@@ -12,26 +12,26 @@ spec_frozen_sha256: 116bfb9a0a5d92ff55609c27a765afa333371d7e9587634090b8f0e08291
 
 ## Was gebaut wird
 
-Zahlungen an Finanzbehörden gelten von selbst als „Kein Beleg nötig“, und der Betreiber kann diese Regel in der Web-App abschalten.
+Zahlungen an Finanzbehörden gelten automatisch als „Kein Beleg nötig“, verschwinden aus den Aufgaben und lassen sich in der Web-App ausschalten.
 
 ## Sichtbare Änderung
 
 - **Heute:** Zahlungen ans Finanzamt stehen unter „Zahlungen ohne Beleg“, bis der Betreiber sie einzeln erledigt.
-- **Danach:** Eine Zahlung an „Finanzamt Musterstadt“ fehlt dort. In der Gruppe „Regeln: Kein Beleg nötig“ steht die Zeile „Zahlungen an Finanzbehörden“ mit „Automatisch erkannt · 1 Zahlung“ und dem Knopf „Ausschalten“. Die Quartalsübergabe führt sie weiter mit Grund.
-- **Was wegfällt oder schlechter wird:** Finanzamt-Zahlungen verschwinden aus den offenen Aufgaben (gewollt). Ausgeschaltet stehen sie wieder dort. Sonst nichts.
+- **Danach:** Sie fehlen dort. In der Gruppe „Regeln: Kein Beleg nötig“ steht eine Zeile „Zahlungen an Finanzbehörden · Automatisch erkannt · 1 Zahlung“ mit Knopf „Ausschalten“. In der Quartalsübergabe stehen sie mit Grund „Zahlung ans Finanzamt“ oder „Erstattung vom Finanzamt“.
+- **Was wegfällt oder schlechter wird:** Finanzamt-Zahlungen verschwinden aus der Aufgabenliste; solange die Regel an ist, prüft sie niemand mehr einzeln. Steuerberater bleiben unverändert.
 
 ## Definition of Done
 
-In der Web-App fehlen Finanzamt-Zahlungen unter den Aufgaben, die Regelzeile lässt sich aus- und einschalten, und das läuft auf dem Server.
+Finanzamt-Zahlungen verschwinden auf dem Server aus den Aufgaben, die Regelzeile ist sichtbar und schaltbar, und im echten Bestand gibt es keine Fehlgriffe.
 
 ## Wie geprüft wird
 
-Automatische Tests mit erfundenen Daten decken Erkennung, Schalter und Oberfläche ab; die Wirkung auf dem echten Bestand wird nur manuell bewertet.
+Automatische Tests mit erfundenen Daten decken Erkennung, Schalter und Oberfläche ab; die Prüfung am echten Bestand erfolgt nur manuell auf dem Server.
 
 ## Kritische Anmerkungen
 
-- Die Prüfung auf dem Server (AC-13) hat keinen automatischen Test; sie ist manuelle Abnahme und steht nur als Bewertung im Issue.
-- Auch Erstattungen vom Finanzamt (Eingänge) gelten automatisch als „Kein Beleg nötig“; das nennt das Ticket nicht ausdrücklich.
+- Spec ergänzt Erstattungen vom Finanzamt (Eingänge) als eigenen Grund; das steht nicht ausdrücklich im Ticket, ist aber naheliegend.
+- Die Prüfung auf Fehlgriffe im echten Bestand (AC-13) hat keinen automatischen Test, nur manuelle Abnahme.
 
 ## Freigabe-Frage
 

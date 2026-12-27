@@ -1,0 +1,327 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                          [100%]
+=================================== FAILURES ===================================
+________ test_203_ac1_name_einer_finanzbehoerde[Finanzamt Musterstadt] _________
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_______ test_203_ac1_name_einer_finanzbehoerde[Finanzkasse Beispielburg] _______
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+___ test_203_ac1_name_einer_finanzbehoerde[Bundeszentralamt f\xfcr Steuern] ____
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+__________ test_203_ac1_name_einer_finanzbehoerde[Steuerkasse Muster] __________
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+______ test_203_ac1_name_einer_finanzbehoerde[Steuerverwaltung Beispiel] _______
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+________ test_203_ac1_name_einer_finanzbehoerde[FINANZAMT MUSTERSTADT] _________
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_______ test_203_ac1_name_einer_finanzbehoerde[finanzkasse beispielburg] _______
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+____ test_203_ac1_name_einer_finanzbehoerde[Bundeszentralamt fuer Steuern] _____
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_____ test_203_ac1_name_einer_finanzbehoerde[Kasse Finanzamt Beispielburg] _____
+tests/test_erkennung.py:258: in test_203_ac1_name_einer_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, "") is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_zweck_mit_steuernummer_und_steuerart[Steuernummer 12/345/67890 Umsatzsteuer 3. Quartal] _
+tests/test_erkennung.py:266: in test_203_ac2_zweck_mit_steuernummer_und_steuerart
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_zweck_mit_steuernummer_und_steuerart[Steuernummer 12/345/67890 Lohnsteuer 3. Quartal] _
+tests/test_erkennung.py:266: in test_203_ac2_zweck_mit_steuernummer_und_steuerart
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_zweck_mit_steuernummer_und_steuerart[STNR 12/345/67890 USt Okt.] _
+tests/test_erkennung.py:266: in test_203_ac2_zweck_mit_steuernummer_und_steuerart
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_zweck_mit_steuernummer_und_steuerart[St.-Nr. 123/456/78901 K\xf6rperschaftsteuer 2026] _
+tests/test_erkennung.py:266: in test_203_ac2_zweck_mit_steuernummer_und_steuerart
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_zweck_mit_steuernummer_und_steuerart[steuernr 12/345/67890 koerperschaftsteuer] _
+tests/test_erkennung.py:266: in test_203_ac2_zweck_mit_steuernummer_und_steuerart
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is True
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[Steuernummer 12/345/67890 3. Quartal] _
+tests/test_erkennung.py:272: in test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[Umsatzsteuer 3. Quartal] _
+tests/test_erkennung.py:272: in test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[Lohnsteuer November] _
+tests/test_erkennung.py:272: in test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[Steuernummer 12/34 Umsatzsteuer] _
+tests/test_erkennung.py:272: in test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_______ test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[] ________
+tests/test_erkennung.py:272: in test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht
+    assert e.finanzbehoerde("Muster Landeskasse", zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+________ test_203_ac3_keine_finanzbehoerde[Muster Steuerberatung GmbH-] ________
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac3_keine_finanzbehoerde[Muster Steuerberatung GmbH-Steuernummer 12/345/67890 Umsatzsteuer] _
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_____________ test_203_ac3_keine_finanzbehoerde[Steuer-Soft GmbH-] _____________
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_________ test_203_ac3_keine_finanzbehoerde[Finanzierung Beispiel AG-] _________
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+______ test_203_ac3_keine_finanzbehoerde[Beispiel Lohnsteuerhilfeverein-] ______
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac3_keine_finanzbehoerde[Beispiel Lohnsteuerhilfeverein-Steuernummer 12/345/67890 Lohnsteuer] _
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac3_keine_finanzbehoerde[Steuerkanzlei Muster-Steuernummer 12/345/67890 Umsatzsteuer 3. Quartal] _
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+_ test_203_ac3_keine_finanzbehoerde[Steuerb\xfcro Beispielburg-Steuernummer 12/345/67890 Umsatzsteuer 3. Quartal] _
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+__ test_203_ac3_keine_finanzbehoerde[Muster Steuerberater Finanzamt-Service-] __
+tests/test_erkennung.py:287: in test_203_ac3_keine_finanzbehoerde
+    assert e.finanzbehoerde(gegenpartei, zweck) is False
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.erkennung' has no attribute 'finanzbehoerde'
+________ test_203_ac4_finanzamt_zahlungen_sind_nicht_offen_andere_schon ________
+tests/test_zuordnung.py:1517: in test_203_ac4_finanzamt_zahlungen_sind_nicht_offen_andere_schon
+    assert _offen_203(pfad) == ["L-LIEF", "S-BER"]
+E   AssertionError: assert ['L-LIEF', 'S...EIN', 'F-AUS'] == ['L-LIEF', 'S-BER']
+E     
+E     Left contains 2 more items, first extra item: 'F-EIN'
+E     Use -v to get more diff
+_ test_203_ac5_uebergabe_fuehrt_finanzamt_zahlungen_mit_grund_und_regel_automatisch _
+tests/test_zuordnung.py:1527: in test_203_ac5_uebergabe_fuehrt_finanzamt_zahlungen_mit_grund_und_regel_automatisch
+    assert _ohne_203(pfad) == AUTOMATISCH_203
+E   AssertionError: assert [] == [('F-AUS', 'Z...automatisch')]
+E     
+E     Right contains 2 more items, first extra item: ('F-AUS', 'Zahlung ans Finanzamt', 'automatisch')
+E     Use -v to get more diff
+____________ test_203_ac6_beleg_deckung_und_einzeleintrag_gehen_vor ____________
+tests/test_zuordnung.py:1548: in test_203_ac6_beleg_deckung_und_einzeleintrag_gehen_vor
+    assert [x for x in ohne if x[2] == "automatisch"] == AUTOMATISCH_203
+E   AssertionError: assert [] == [('F-AUS', 'Z...automatisch')]
+E     
+E     Right contains 2 more items, first extra item: ('F-AUS', 'Zahlung ans Finanzamt', 'automatisch')
+E     Use -v to get more diff
+_ test_203_ac7_ausgeschaltet_stehen_sie_wieder_offen_eingeschaltet_wie_vorher __
+tests/test_zuordnung.py:1560: in test_203_ac7_ausgeschaltet_stehen_sie_wieder_offen_eingeschaltet_wie_vorher
+    assert _offen_203(pfad) == ["L-LIEF", "S-BER"]
+E   AssertionError: assert ['L-LIEF', 'S...EIN', 'F-AUS'] == ['L-LIEF', 'S-BER']
+E     
+E     Left contains 2 more items, first extra item: 'F-EIN'
+E     Use -v to get more diff
+_______ test_203_ac8_automatik_mit_an_und_anzahl_der_erkannten_zahlungen _______
+tests/test_dienst.py:4842: in test_203_ac8_automatik_mit_an_und_anzahl_der_erkannten_zahlungen
+    assert [z["finom_id"] for z in daten["zahlungen"]] == ["C"]
+E   AssertionError: assert ['A', 'C', 'B'] == ['C']
+E     
+E     At index 0 diff: 'A' != 'C'
+E     Left contains 2 more items, first extra item: 'C'
+E     Use -v to get more diff
+_____ test_203_ac8_ausgeschaltet_zaehlt_weiter_und_zahlungen_stehen_offen ______
+tests/test_dienst.py:4848: in test_203_ac8_ausgeschaltet_zaehlt_weiter_und_zahlungen_stehen_offen
+    assert (await c.post_an("/api/automatik/finanzamt/aus")).status == 200
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:63615/api/automatik/finanzamt/aus) [404 Not Found]>\n<CIMultiDictProxy('Content-Type':... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 05:52:29 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+_ test_203_ac8_ohne_erkannte_zahlung_fehlt_das_feld_ausgeschaltet_steht_es_da __
+tests/test_dienst.py:4859: in test_203_ac8_ohne_erkannte_zahlung_fehlt_das_feld_ausgeschaltet_steht_es_da
+    assert (await c.post_an("/api/automatik/finanzamt/aus")).status == 200
+E   AssertionError: assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:63617/api/automatik/finanzamt/aus) [404 Not Found]>\n<CIMultiDictProxy('Content-Type':... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 05:52:29 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+_______________ test_203_ac9_aus_und_an_mit_200_auch_wiederholt ________________
+tests/test_dienst.py:4867: in test_203_ac9_aus_und_an_mit_200_auch_wiederholt
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+E   AssertionError: assert (404 == 200)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:63620/api/automatik/finanzamt/aus) [404 Not Found]>\n<CIMultiDictProxy('Content-Type':... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 05:52:29 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+_ test_203_ac10_unbekannte_art_404_und_nichts_gespeichert[/api/automatik/zoll/aus] _
+tests/test_dienst.py:4884: in test_203_ac10_unbekannte_art_404_und_nichts_gespeichert
+    assert (await _aufgaben_203(c))["automatik"][0]["an"] is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'automatik'
+_ test_203_ac10_unbekannte_art_404_und_nichts_gespeichert[/api/automatik/zoll/an] _
+tests/test_dienst.py:4884: in test_203_ac10_unbekannte_art_404_und_nichts_gespeichert
+    assert (await _aufgaben_203(c))["automatik"][0]["an"] is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'automatik'
+_ test_203_ac10_unbekannte_art_404_und_nichts_gespeichert[/api/automatik/finanzamt/weg] _
+tests/test_dienst.py:4884: in test_203_ac10_unbekannte_art_404_und_nichts_gespeichert
+    assert (await _aufgaben_203(c))["automatik"][0]["an"] is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'automatik'
+_ test_203_ac10_nur_lesen_403_und_nichts_geschrieben[/api/automatik/finanzamt/aus] _
+tests/test_dienst.py:4892: in test_203_ac10_nur_lesen_403_und_nichts_geschrieben
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+E   AssertionError: assert (404 == 403)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:63630/api/automatik/finanzamt/aus) [404 Not Found]>\n<CIMultiDictProxy('Content-Type':... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 05:52:29 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+_ test_203_ac10_nur_lesen_403_und_nichts_geschrieben[/api/automatik/finanzamt/an] _
+tests/test_dienst.py:4892: in test_203_ac10_nur_lesen_403_und_nichts_geschrieben
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+E   AssertionError: assert (404 == 403)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:63632/api/automatik/finanzamt/an) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': ... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 05:52:29 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+_______ test_203_ac10_sperre_des_taeglichen_laufs_409_nichts_geschrieben _______
+tests/test_dienst.py:4907: in test_203_ac10_sperre_des_taeglichen_laufs_409_nichts_geschrieben
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+E   AssertionError: assert (404 == 409)
+E    +  where 404 = <ClientResponse(http://127.0.0.1:63634/api/automatik/finanzamt/aus) [404 Not Found]>\n<CIMultiDictProxy('Content-Type':... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 05:52:29 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+_ test_203_ac11_nur_die_lieferantenzahlung_offen_und_regelzeile_automatisch_erkannt[chromium] _
+tests/test_oberflaeche.py:5807: in test_203_ac11_nur_die_lieferantenzahlung_offen_und_regelzeile_automatisch_erkannt
+    await _stand_203(seite, aus=False)
+tests/test_oberflaeche.py:5786: in _stand_203
+    await expect(zeile).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden") with timeout 5000ms
+E     - waiting for locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_203_ac11_nur_die_lieferantenzahlung_offen_und_regelzeile_automatisch_erkannt[webkit] _
+tests/test_oberflaeche.py:5807: in test_203_ac11_nur_die_lieferantenzahlung_offen_und_regelzeile_automatisch_erkannt
+    await _stand_203(seite, aus=False)
+tests/test_oberflaeche.py:5786: in _stand_203
+    await expect(zeile).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden") with timeout 5000ms
+E     - waiting for locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_______ test_203_ac12_ausschalten_und_einschalten_mit_neuladen[chromium] _______
+tests/test_oberflaeche.py:5815: in test_203_ac12_ausschalten_und_einschalten_mit_neuladen
+    await _stand_203(seite, aus=False)
+tests/test_oberflaeche.py:5786: in _stand_203
+    await expect(zeile).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden") with timeout 5000ms
+E     - waiting for locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+________ test_203_ac12_ausschalten_und_einschalten_mit_neuladen[webkit] ________
+tests/test_oberflaeche.py:5815: in test_203_ac12_ausschalten_und_einschalten_mit_neuladen
+    await _stand_203(seite, aus=False)
+tests/test_oberflaeche.py:5786: in _stand_203
+    await expect(zeile).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden") with timeout 5000ms
+E     - waiting for locator("#regelZeilen .zeile").filter(has_text="Zahlungen an Finanzbehörden")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+________________________ test_203_wortlaute_im_katalog _________________________
+tests/test_oberflaeche.py:5831: in test_203_wortlaute_im_katalog
+    assert [w for w in NEUE_WORTLAUTE_203 if w not in werte] == []
+E   AssertionError: assert ['Zahlungen a...ufgaben', ...] == []
+E     
+E     Left contains 9 more items, first extra item: 'Zahlungen an Finanzbehörden'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[Finanzamt Musterstadt]
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[Finanzkasse Beispielburg]
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[Bundeszentralamt f\xfcr Steuern]
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[Steuerkasse Muster]
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[Steuerverwaltung Beispiel]
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[FINANZAMT MUSTERSTADT]
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[finanzkasse beispielburg]
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[Bundeszentralamt fuer Steuern]
+FAILED tests/test_erkennung.py::test_203_ac1_name_einer_finanzbehoerde[Kasse Finanzamt Beispielburg]
+FAILED tests/test_erkennung.py::test_203_ac2_zweck_mit_steuernummer_und_steuerart[Steuernummer 12/345/67890 Umsatzsteuer 3. Quartal]
+FAILED tests/test_erkennung.py::test_203_ac2_zweck_mit_steuernummer_und_steuerart[Steuernummer 12/345/67890 Lohnsteuer 3. Quartal]
+FAILED tests/test_erkennung.py::test_203_ac2_zweck_mit_steuernummer_und_steuerart[STNR 12/345/67890 USt Okt.]
+FAILED tests/test_erkennung.py::test_203_ac2_zweck_mit_steuernummer_und_steuerart[St.-Nr. 123/456/78901 K\xf6rperschaftsteuer 2026]
+FAILED tests/test_erkennung.py::test_203_ac2_zweck_mit_steuernummer_und_steuerart[steuernr 12/345/67890 koerperschaftsteuer]
+FAILED tests/test_erkennung.py::test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[Steuernummer 12/345/67890 3. Quartal]
+FAILED tests/test_erkennung.py::test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[Umsatzsteuer 3. Quartal]
+FAILED tests/test_erkennung.py::test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[Lohnsteuer November]
+FAILED tests/test_erkennung.py::test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[Steuernummer 12/34 Umsatzsteuer]
+FAILED tests/test_erkennung.py::test_203_ac2_steuernummer_oder_steuerart_allein_genuegt_nicht[]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Muster Steuerberatung GmbH-]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Muster Steuerberatung GmbH-Steuernummer 12/345/67890 Umsatzsteuer]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Steuer-Soft GmbH-]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Finanzierung Beispiel AG-]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Beispiel Lohnsteuerhilfeverein-]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Beispiel Lohnsteuerhilfeverein-Steuernummer 12/345/67890 Lohnsteuer]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Steuerkanzlei Muster-Steuernummer 12/345/67890 Umsatzsteuer 3. Quartal]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Steuerb\xfcro Beispielburg-Steuernummer 12/345/67890 Umsatzsteuer 3. Quartal]
+FAILED tests/test_erkennung.py::test_203_ac3_keine_finanzbehoerde[Muster Steuerberater Finanzamt-Service-]
+FAILED tests/test_zuordnung.py::test_203_ac4_finanzamt_zahlungen_sind_nicht_offen_andere_schon
+FAILED tests/test_zuordnung.py::test_203_ac5_uebergabe_fuehrt_finanzamt_zahlungen_mit_grund_und_regel_automatisch
+FAILED tests/test_zuordnung.py::test_203_ac6_beleg_deckung_und_einzeleintrag_gehen_vor
+FAILED tests/test_zuordnung.py::test_203_ac7_ausgeschaltet_stehen_sie_wieder_offen_eingeschaltet_wie_vorher
+FAILED tests/test_dienst.py::test_203_ac8_automatik_mit_an_und_anzahl_der_erkannten_zahlungen
+FAILED tests/test_dienst.py::test_203_ac8_ausgeschaltet_zaehlt_weiter_und_zahlungen_stehen_offen
+FAILED tests/test_dienst.py::test_203_ac8_ohne_erkannte_zahlung_fehlt_das_feld_ausgeschaltet_steht_es_da
+FAILED tests/test_dienst.py::test_203_ac9_aus_und_an_mit_200_auch_wiederholt
+FAILED tests/test_dienst.py::test_203_ac10_unbekannte_art_404_und_nichts_gespeichert[/api/automatik/zoll/aus]
+FAILED tests/test_dienst.py::test_203_ac10_unbekannte_art_404_und_nichts_gespeichert[/api/automatik/zoll/an]
+FAILED tests/test_dienst.py::test_203_ac10_unbekannte_art_404_und_nichts_gespeichert[/api/automatik/finanzamt/weg]
+FAILED tests/test_dienst.py::test_203_ac10_nur_lesen_403_und_nichts_geschrieben[/api/automatik/finanzamt/aus]
+FAILED tests/test_dienst.py::test_203_ac10_nur_lesen_403_und_nichts_geschrieben[/api/automatik/finanzamt/an]
+FAILED tests/test_dienst.py::test_203_ac10_sperre_des_taeglichen_laufs_409_nichts_geschrieben
+FAILED tests/test_oberflaeche.py::test_203_ac11_nur_die_lieferantenzahlung_offen_und_regelzeile_automatisch_erkannt[chromium]
+FAILED tests/test_oberflaeche.py::test_203_ac11_nur_die_lieferantenzahlung_offen_und_regelzeile_automatisch_erkannt[webkit]
+FAILED tests/test_oberflaeche.py::test_203_ac12_ausschalten_und_einschalten_mit_neuladen[chromium]
+FAILED tests/test_oberflaeche.py::test_203_ac12_ausschalten_und_einschalten_mit_neuladen[webkit]
+FAILED tests/test_oberflaeche.py::test_203_wortlaute_im_katalog - AssertionEr...
+47 failed, 1200 deselected in 25.14s
