@@ -108,6 +108,6 @@ Sichtbarer Text, neu: `quelle.imap` → „Firmenpostfach“.
 - **AC-10:** Given der tägliche Lauf mit einem `belege`-Ersatz, bei dem `imap` mit Exit 1 endet / When das Skript
   läuft / Then laufen `finom`, `nachsuchen`, `zuordnen`, `kontieren` und `relevanz` trotzdem, der Stempel wird nicht
   erneuert, Exit 1; endet `gmail` mit Exit 1, läuft danach nichts mehr (wie bisher).
-- **AC-11:** Given der Server / When `[imap]` gesetzt und ein echter Lauf von `belege imap` gelaufen ist / Then endet
+- **AC-11 (nachgelagert):** Given der Server / When `[imap]` gesetzt und ein echter Lauf von `belege imap` gelaufen ist / Then endet
   er mit 0, die Passwortdatei hat Rechte 600 und gehört dem Dienstnutzer, und der nächste tägliche Lauf erneuert den
   Stempel (Beleg nur qualitativ im Issue, keine Zahlen).
