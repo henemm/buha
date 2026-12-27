@@ -1,0 +1,1370 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFF                                             [100%]
+=================================== FAILURES ===================================
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten") with timeout 5000ms
+      - waiting for locator("#hinweisKasten")
+        14 × locator resolved to <div id="hinweisKasten" class="kasten hinweise">…</div>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6783: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten") with timeout 5000ms
+      - waiting for locator("#hinweisKasten")
+        14 × locator resolved to <div id="hinweisKasten" class="kasten hinweise">…</div>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6783: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to have text 'Vorschlag'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_text" locator("#anhangZeilen .zeile").filter(has_text="Ihr Auftrag 2026-118").locator(".hinweis-marke") with timeout 5000ms
+      - waiting for locator("#anhangZeilen .zeile").filter(has_text="Ihr Auftrag 2026-118").locator(".hinweis-marke")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6835: AssertionError: Locator expected to have text 'Vorschlag'
+E   AssertionError: Locator expected to have text 'Vorschlag'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_text" locator("#anhangZeilen .zeile").filter(has_text="Ihr Auftrag 2026-118").locator(".hinweis-marke") with timeout 5000ms
+      - waiting for locator("#anhangZeilen .zeile").filter(has_text="Ihr Auftrag 2026-118").locator(".hinweis-marke")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6835: AssertionError: Locator expected to have text 'Vorschlag'
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#hinweisKasten").get_by_role("button", name="Übernehmen", exact=True)
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#hinweisKasten").get_by_role("button", name="Übernehmen", exact=True)
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#hinweisKasten").get_by_role("button", name="Verwerfen", exact=True)
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#hinweisKasten").get_by_role("button", name="Verwerfen", exact=True)
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   AssertionError: Locator expected to contain text 'Beispielbank AG'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_contain_text" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li").nth(1) with timeout 5000ms
+      - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li").nth(1)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6873: AssertionError: Locator expected to contain text 'Beispielbank AG'
+E   AssertionError: Locator expected to contain text 'Beispielbank AG'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_contain_text" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li").nth(1) with timeout 5000ms
+      - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li").nth(1)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6873: AssertionError: Locator expected to contain text 'Beispielbank AG'
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.rueckfrage").get_by_text("Claude · 20.12. 09:05 · Rückfrage", exact=True) with timeout 5000ms
+      - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.rueckfrage").get_by_text("Claude · 20.12. 09:05 · Rückfrage", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6894: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.rueckfrage").get_by_text("Claude · 20.12. 09:05 · Rückfrage", exact=True) with timeout 5000ms
+      - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.rueckfrage").get_by_text("Claude · 20.12. 09:05 · Rückfrage", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6894: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to have text 'Nicht gedeutet'
+    Actual value:  
+    Call log:
+      - Expect "to_have_text" locator("#hinweisKasten").locator(".hinweis-marke") with timeout 5000ms
+      - waiting for locator("#hinweisKasten").locator(".hinweis-marke")
+        14 × locator resolved to <i hidden="" id="zhinweisMarke" class="marke hinweis-marke"></i>
+           - unexpected value ""
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6944: AssertionError: Locator expected to have text 'Nicht gedeutet'
+E   AssertionError: Locator expected to have text 'Nicht gedeutet'
+    Actual value:  
+    Call log:
+      - Expect "to_have_text" locator("#hinweisKasten").locator(".hinweis-marke") with timeout 5000ms
+      - waiting for locator("#hinweisKasten").locator(".hinweis-marke")
+        14 × locator resolved to <i hidden="" id="zhinweisMarke" class="marke hinweis-marke"></i>
+           - unexpected value ""
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6944: AssertionError: Locator expected to have text 'Nicht gedeutet'
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#hinweisKasten").get_by_role("button", name="Übernehmen", exact=True)
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#hinweisKasten").get_by_role("button", name="Übernehmen", exact=True)
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: hidden 
+    Call log:
+      - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+      - waiting for locator("#hinweisKasten #zhinweisText")
+        14 × locator resolved to <textarea rows="2" class="feld" maxlength="500" id="zhinweisText" autocomplete="off"></textarea>
+           - unexpected value "hidden"
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 4":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - tablist:
+        - tab "Anhänge 2" [selected]
+        - tab "Zahlungen 2"
+      - tabpanel "Anhänge 2":
+        - text: Offene Anhänge 2 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispielbank AG Zahlung Kontoführung November Betrag gleich 1 Tag später −4,90 €
+      - time: 27.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-215-anhang-hinweis/tests/test_oberflaeche.py:6101: AssertionError: Locator expected to be visible
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_215_ac1_kasten_nach_den_angaben_des_anhangs_ohne_marke_und_nur_einer[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac1_kasten_nach_den_angaben_des_anhangs_ohne_marke_und_nur_einer[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac2_senden_zeigt_hinweis_und_vorschlagskarte_anhang_bleibt_offen[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac2_senden_zeigt_hinweis_und_vorschlagskarte_anhang_bleibt_offen[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac3_uebernehmen_weglassen_wie_der_knopf[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac3_uebernehmen_weglassen_wie_der_knopf[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac3_uebernehmen_archivieren_wie_der_knopf[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac3_uebernehmen_archivieren_wie_der_knopf[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac3_verwerfen_anhang_bleibt_verlauf_endet_mit_verworfen[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac3_verwerfen_anhang_bleibt_verlauf_endet_mit_verworfen[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac4_zuordnen_zeigt_zahlung_und_uebernehmen_ordnet_zu[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac4_zuordnen_zeigt_zahlung_und_uebernehmen_ordnet_zu[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac5_rueckfrage_orange_antworten_dann_claude_liest[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac5_rueckfrage_orange_antworten_dann_claude_liest[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac6_wartet_und_der_vorschlag_erscheint_beim_naechsten_nachsehen[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac6_wartet_und_der_vorschlag_erscheint_beim_naechsten_nachsehen[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac7_ungedeutet_marke_und_hinweissatz[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac7_ungedeutet_marke_und_hinweissatz[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac7_quelle_uebernommen_anhang_bleibt_offen[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac7_quelle_uebernommen_anhang_bleibt_offen[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac8_html_im_hinweis_erscheint_woertlich[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac8_html_im_hinweis_erscheint_woertlich[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac8_lauf_belegt_meldung_im_kasten_text_bleibt[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac8_lauf_belegt_meldung_im_kasten_text_bleibt[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac8_nur_lesen_meldung_nichts_gespeichert[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac8_nur_lesen_meldung_nichts_gespeichert[webkit]
+FAILED tests/test_oberflaeche.py::test_215_ac9_je_gegenstand_eigener_text_und_verlauf[chromium]
+FAILED tests/test_oberflaeche.py::test_215_ac9_je_gegenstand_eigener_text_und_verlauf[webkit]
+28 failed, 629 deselected in 306.59s (0:05:06)
