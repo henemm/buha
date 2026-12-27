@@ -177,6 +177,7 @@ TEXTE = {
     "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} ist angelegt; der Beleg kommt nach dem Einbau von selbst.",  # #244
     "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} gibt es schon und ist ergänzt; der Beleg kommt nach dem Einbau von selbst.",
     "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
+    "zahlung.hinweis.immer.konto": " Gilt für alle Zahlungen von und an dieses Konto ({name}).",  # #248: Regel am Gegenkonto
     "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig {name} zuordnen.",
     "zahlung.hinweis.adressen": "Im Hinweis stehen die Adressen {adressen}. Vorschlag: Belege von diesen Adressen künftig {name} zuordnen.",  # #247
     "anhang.regel.archivieren": "Im Hinweis steht „{wort}“. Vorschlag: Archivieren.",  # #207: Begründungen der Regel zum Anhang
