@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import auslesen, relevanz
+from . import auslesen, erkennung, relevanz
 from .archiv import Archiv, meta_schluessel
 from .eingang import imap
-from .eingang.gmail import Bericht, Fund, nimm_fund
+from .eingang.gmail import MAIL_TEIL, Bericht, Fund, mit_link, nimm_fund
 from .eingang.kern import jetzt_utc, sha256
 
 OFFEN, WEGLASSEN = "offen", "weglassen"
@@ -110,19 +110,50 @@ class ArchivFehler(Exception):
     """Das Archiv hat beim Ablegen versagt (im Unterschied zu einem Fehler des Postfachs)."""
 
 
-def archiviere(zustand: dict, h: str, service, archiv: Archiv, index_pfad: Path | None, postfach=None) -> Bericht | None:
+class LinkFehler(Exception):
+    """#249: Die Rechnung hinter dem Link ließ sich nicht laden; `grund` wie im täglichen Lauf (#235)."""
+
+    def __init__(self, grund: str):
+        super().__init__(grund)
+        self.grund = grund
+
+
+def mit_rechnung(fund: Fund, linkabruf=None, regeln=None) -> list[Fund]:
+    """#249: Was ins Archiv kommt: bei einer Mail mit Rechnungslink erst die Datei aus dem Link, dann die Mail; sonst
+    der Fund allein. Lässt sich keine Rechnung laden: LinkFehler, außer die Mail trägt selbst Betrag und Nummer (dann
+    allein). Ohne `linkabruf` wird nichts geladen."""
+    if linkabruf is None or fund.teil_id != MAIL_TEIL or not erkennung.rechnungslinks(fund.text):
+        return [fund]
+    link, grund = mit_link(fund, linkabruf, regeln or erkennung.Regeln(), erkennung.Bekannt())
+    if link is not None:
+        return [link, fund]
+    if erkennung.BETRAG.search(fund.text) and erkennung.MAIL_NUMMER.search(fund.text):
+        return [fund]
+    raise LinkFehler(grund)
+
+
+def lege_ab(archiv: Archiv, funde: list[Fund], index_pfad: Path | None) -> Bericht:
+    """Legt die Funde der Reihe nach ins Archiv (nur ergänzen, schon vorhanden gilt als Erfolg)."""
+    bericht = Bericht()
+    try:
+        for fund in funde:
+            nimm_fund(archiv, fund, bericht, index_pfad)
+    except Exception as ex:
+        raise ArchivFehler(str(ex)) from ex
+    return bericht
+
+
+def archiviere(zustand: dict, h: str, service, archiv: Archiv, index_pfad: Path | None, postfach=None, linkabruf=None,
+               regeln=None) -> Bericht | None:
     """Lädt den vorgemerkten Anhang über die Weiche (#260: `imap:`-Kennung aus dem Firmenpostfach, `postfach()` liefert
     die Verbindung; sonst Gmail), legt ihn ins Archiv (schon vorhanden gilt als Erfolg) und streicht ihn aus der
     Merkliste. None, wenn es ihn im Postfach nicht mehr gibt; dann bleibt er offen. Ohne `postfach` meldet eine
-    `imap:`-Kennung `imap.Fehler` („nicht eingerichtet“)."""
+    `imap:`-Kennung `imap.Fehler` („nicht eingerichtet“). #249: Mit `linkabruf` kommt ein Link-Fall nur mit der
+    Rechnung aus dem Link ins Archiv (`mit_rechnung`, sonst LinkFehler)."""
     fund = imap.hole_vorgemerkt(service, postfach or imap.Bedarf(None), liste(zustand)[h]["mail_id"], h)
     if fund is None:
         return None
-    bericht = Bericht()
-    try:
-        nimm_fund(archiv, fund, bericht, index_pfad)
-    except Exception as ex:
-        raise ArchivFehler(str(ex)) from ex
+    bericht = lege_ab(archiv, mit_rechnung(fund, linkabruf, regeln), index_pfad)
     del liste(zustand)[h]
     return bericht
 

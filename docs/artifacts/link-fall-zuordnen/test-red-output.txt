@@ -1,0 +1,383 @@
+FFFFFFFFFFFFF.FFFFFFFFF                                                  [100%]
+=================================== FAILURES ===================================
+E   TypeError: archiviere() got an unexpected keyword argument 'linkabruf'
+tests/test_vorlage.py:341: TypeError: archiviere() got an unexpected keyword argument 'linkabruf'
+E   AttributeError: module 'belege.vorlage' has no attribute 'LinkFehler'
+tests/test_vorlage.py:356: AttributeError: module 'belege.vorlage' has no attribute 'LinkFehler'
+E   TypeError: archiviere() got an unexpected keyword argument 'linkabruf'
+tests/test_vorlage.py:371: TypeError: archiviere() got an unexpected keyword argument 'linkabruf'
+E   TypeError: archiviere() got an unexpected keyword argument 'linkabruf'
+tests/test_vorlage.py:384: TypeError: archiviere() got an unexpected keyword argument 'linkabruf'
+E   AssertionError: assert ['m-link-249/mail'] == ['m-link-249/...ink-249/mail']
+      
+      At index 0 diff: 'm-link-249/mail' != 'm-link-249/link'
+      Right contains one more item: 'm-link-249/mail'
+      Use -v to get more diff
+tests/test_dienst.py:6649: AssertionError: assert ['m-link-249/mail'] == ['m-link-249/...ink-249/mail']
+E   AssertionError: assert {'ok': True, ...Quittung.eml'} == {'ok': True, ...Quittung.pdf'}
+      
+      Omitting 1 identical items, use -vv to show
+      Differing items:
+      {'sha256': '6d16f7534d716911826cf3385557e5735851bbbb06a9aeac4d7478e1cdc9ca44'} != {'sha256': '8ff4cfa3c11d3b0f045fd3908a782786c49258c123a61de287b6cd406b4afaac'}
+      {'dateiname': 'Mail_2027-01-01_Ihre_Quittung.eml'} != {'dateiname': 'Link_2027-01-01_Ihre_Quittung.pdf'}
+      Use -v to get more diff
+tests/test_dienst.py:6659: AssertionError: assert {'ok': True, ...Quittung.eml'} == {'ok': True, ...Quittung.pdf'}
+E   AssertionError: assert [('Z1', '6d16...0, 'manuell')] == [('Z1', '8ff4...0, 'manuell')]
+      
+      At index 0 diff: ('Z1', '6d16f7534d716911826cf3385557e5735851bbbb06a9aeac4d7478e1cdc9ca44', 11900, 'manuell') != ('Z1', '8ff4cfa3c11d3b0f045fd3908a782786c49258c123a61de287b6cd406b4afaac', 11900, 'manuell')
+      Use -v to get more diff
+tests/test_dienst.py:6674: AssertionError: assert [('Z1', '6d16...0, 'manuell')] == [('Z1', '8ff4...0, 'manuell')]
+E   AssertionError: assert (200 == 422)
+     +  where 200 = <ClientResponse(http://127.0.0.1:56713/api/aufgaben/6d16f7534d716911826cf3385557e5735851bbbb06a9aeac4d7478e1cdc9ca44/a...rset=utf-8', 'Content-Length': '12', 'Date': 'Sun, 27 Dec 2026 20:02:21 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6695: AssertionError: assert (200 == 422)
+E   AssertionError: assert (200 == 422)
+     +  where 200 = <ClientResponse(http://127.0.0.1:56715/api/zahlungen/Z1/zuordnen) [200 OK]>\n<CIMultiDictProxy('Cache-Control': 'no-sto...set=utf-8', 'Content-Length': '140', 'Date': 'Sun, 27 Dec 2026 20:02:21 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6695: AssertionError: assert (200 == 422)
+E   AssertionError: assert (200 == 422)
+     +  where 200 = <ClientResponse(http://127.0.0.1:56720/api/aufgaben/6d16f7534d716911826cf3385557e5735851bbbb06a9aeac4d7478e1cdc9ca44/a...rset=utf-8', 'Content-Length': '12', 'Date': 'Sun, 27 Dec 2026 20:02:21 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6695: AssertionError: assert (200 == 422)
+E   AssertionError: assert (200 == 422)
+     +  where 200 = <ClientResponse(http://127.0.0.1:56723/api/zahlungen/Z1/zuordnen) [200 OK]>\n<CIMultiDictProxy('Cache-Control': 'no-sto...set=utf-8', 'Content-Length': '140', 'Date': 'Sun, 27 Dec 2026 20:02:21 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6695: AssertionError: assert (200 == 422)
+E   AssertionError: assert (200 == 422)
+     +  where 200 = <ClientResponse(http://127.0.0.1:56725/api/aufgaben/6d16f7534d716911826cf3385557e5735851bbbb06a9aeac4d7478e1cdc9ca44/a...rset=utf-8', 'Content-Length': '12', 'Date': 'Sun, 27 Dec 2026 20:02:21 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6695: AssertionError: assert (200 == 422)
+E   AssertionError: assert (200 == 422)
+     +  where 200 = <ClientResponse(http://127.0.0.1:56727/api/zahlungen/Z1/zuordnen) [200 OK]>\n<CIMultiDictProxy('Cache-Control': 'no-sto...set=utf-8', 'Content-Length': '140', 'Date': 'Sun, 27 Dec 2026 20:02:21 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6695: AssertionError: assert (200 == 422)
+E   AssertionError: assert (200 == 409)
+     +  where 200 = <ClientResponse(http://127.0.0.1:56741/api/zahlungen/Z1/zuordnen) [200 OK]>\n<CIMultiDictProxy('Cache-Control': 'no-sto...set=utf-8', 'Content-Length': '140', 'Date': 'Sun, 27 Dec 2026 20:02:21 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6720: AssertionError: assert (200 == 409)
+E   AssertionError: assert [('Z1', '6d16...0, 'manuell')] == [('Z1', '8ff4...0, 'manuell')]
+      
+      At index 0 diff: ('Z1', '6d16f7534d716911826cf3385557e5735851bbbb06a9aeac4d7478e1cdc9ca44', 11900, 'manuell') != ('Z1', '8ff4cfa3c11d3b0f045fd3908a782786c49258c123a61de287b6cd406b4afaac', 11900, 'manuell')
+      Use -v to get more diff
+tests/test_dienst.py:6737: AssertionError: assert [('Z1', '6d16...0, 'manuell')] == [('Z1', '8ff4...0, 'manuell')]
+E   AssertionError: assert (200 == 422)
+     +  where 200 = <ClientResponse(http://127.0.0.1:56746/api/zahlungen/Z1/hinweis/2/uebernehmen) [200 OK]>\n<CIMultiDictProxy('Cache-Cont...set=utf-8', 'Content-Length': '583', 'Date': 'Sun, 27 Dec 2026 20:02:21 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6740: AssertionError: assert (200 == 422)
+E   AssertionError: {'content': [{'type': 'text', 'text': 'Archiviert: 01.01.2027 · rechnung@lieferant.example · „Ihre Quittung“ · Mail_2027-01-01_Ihre_Quittung.eml
+      Die Datei liegt jetzt unveränderbar im Archiv.'}], 'isError': False}
+    assert False is True
+tests/test_konnektor.py:68: AssertionError: {'content': [{'type': 'text', 'text': 'Archiviert: 01.01.2027 · rechnung@lieferant.example · „Ihre Quittung“ · Mail_2027-01-01_Ihre_Quittung.eml
+E   AssertionError: assert (['m1/mail'] == ['m1/link', 'm1/mail']
+      
+      At index 0 diff: 'm1/mail' != 'm1/link'
+      Right contains one more item: 'm1/mail'
+      Use -v to get more diff)
+tests/test_cli.py:1414: AssertionError: assert (['m1/mail'] == ['m1/link', 'm1/mail']
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#anhang").get_by_text("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.", exact=True) with timeout 5000ms
+      - waiting for locator("#anhang").get_by_text("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 3":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - searchbox
+      - tablist:
+        - tab "Anhänge 3" [selected]
+        - tab "Zahlungen 0"
+      - tabpanel "Anhänge 3":
+        - text: Offene Anhänge 3 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+          - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+          - time: 15.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+        - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+        - button "Zurückholen"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Hinweis an Claude" [level=3]
+      - list
+      - textbox "Hinweis an Claude …"
+      - button "Senden" [disabled]
+      - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+      - alert: Keine Verbindung.
+      - button "Archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+tests/test_oberflaeche.py:7701: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#anhang").get_by_text("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.", exact=True) with timeout 5000ms
+      - waiting for locator("#anhang").get_by_text("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 3":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - searchbox
+      - tablist:
+        - tab "Anhänge 3" [selected]
+        - tab "Zahlungen 0"
+      - tabpanel "Anhänge 3":
+        - text: Offene Anhänge 3 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+          - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+          - time: 15.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+        - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+        - button "Zurückholen"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Hinweis an Claude" [level=3]
+      - list
+      - textbox "Hinweis an Claude …"
+      - button "Senden" [disabled]
+      - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+      - alert: Keine Verbindung.
+      - button "Archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+tests/test_oberflaeche.py:7701: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#zahlung .vorschlaege").get_by_text("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.", exact=True) with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege").get_by_text("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 3":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - searchbox
+      - tablist:
+        - tab "Anhänge 1"
+        - tab "Zahlungen 2" [selected]
+      - tabpanel "Zahlungen 2":
+        - text: Zahlungen ohne Beleg 2 Zahlungen
+        - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+          - text: Beispielbank AG Kontoführung November
+          - time: 27.11.
+          - text: −4,90 €
+        - button "Muster Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+          - text: Muster Kunde GmbH Rechnung 77
+          - time: 17.11.
+          - text: +2.500,00 €
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Zahlung ohne Beleg
+      - heading "−4,90 €" [level=2]
+      - paragraph: Beispielbank AG · 27.11.2026
+      - term: Verwendungszweck
+      - definition: Kontoführung November
+      - heading "Hinweis an Claude" [level=3]
+      - list
+      - textbox "Hinweis an Claude …"
+      - button "Senden" [disabled]
+      - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+      - heading "Passt einer dieser Belege?" [level=3]
+      - paragraph: Vorschläge nach Betrag, Datum und Absender.
+      - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+      - time: 26.11.2026
+      - link "Ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - button "Zuordnen"
+      - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+      - alert: Das hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.
+      - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+      - heading "Beleg nachreichen" [level=3]
+      - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+      - button "Datei auswählen"
+      - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+      - heading "Woher kommt der Beleg?" [level=3]
+      - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+      - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+      - button "Hinzufügen"
+      - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+      - heading "Kein Beleg nötig?" [level=3]
+      - radiogroup:
+        - radio "Bankgebühr"
+        - text: Bankgebühr
+        - radio "Umbuchung zwischen eigenen Konten"
+        - text: Umbuchung zwischen eigenen Konten
+        - radio "Zahlung ans Finanzamt"
+        - text: Zahlung ans Finanzamt
+        - radio "Anderer Grund"
+        - text: Anderer Grund
+      - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+      - text: Für alle Zahlungen an Beispielbank AG merken
+      - button "Kein Beleg nötig" [disabled]
+      - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+tests/test_oberflaeche.py:7714: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#zahlung .vorschlaege").get_by_text("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.", exact=True) with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege").get_by_text("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 3":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - searchbox
+      - tablist:
+        - tab "Anhänge 1"
+        - tab "Zahlungen 2" [selected]
+      - tabpanel "Zahlungen 2":
+        - text: Zahlungen ohne Beleg 2 Zahlungen
+        - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+          - text: Beispielbank AG Kontoführung November
+          - time: 27.11.
+          - text: −4,90 €
+        - button "Muster Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+          - text: Muster Kunde GmbH Rechnung 77
+          - time: 17.11.
+          - text: +2.500,00 €
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Zahlung ohne Beleg
+      - heading "−4,90 €" [level=2]
+      - paragraph: Beispielbank AG · 27.11.2026
+      - term: Verwendungszweck
+      - definition: Kontoführung November
+      - heading "Hinweis an Claude" [level=3]
+      - list
+      - textbox "Hinweis an Claude …"
+      - button "Senden" [disabled]
+      - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+      - heading "Passt einer dieser Belege?" [level=3]
+      - paragraph: Vorschläge nach Betrag, Datum und Absender.
+      - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+      - time: 26.11.2026
+      - link "Ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - button "Zuordnen"
+      - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+      - alert: Das hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.
+      - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+      - heading "Beleg nachreichen" [level=3]
+      - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+      - button "Datei auswählen"
+      - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+      - heading "Woher kommt der Beleg?" [level=3]
+      - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+      - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+      - button "Hinzufügen"
+      - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+      - heading "Kein Beleg nötig?" [level=3]
+      - radiogroup:
+        - radio "Bankgebühr"
+        - text: Bankgebühr
+        - radio "Umbuchung zwischen eigenen Konten"
+        - text: Umbuchung zwischen eigenen Konten
+        - radio "Zahlung ans Finanzamt"
+        - text: Zahlung ans Finanzamt
+        - radio "Anderer Grund"
+        - text: Anderer Grund
+      - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+      - text: Für alle Zahlungen an Beispielbank AG merken
+      - button "Kein Beleg nötig" [disabled]
+      - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+tests/test_oberflaeche.py:7714: AssertionError: Locator expected to be visible
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_vorlage.py::test_249_ac1_link_fall_kommt_mit_der_rechnung_ins_archiv
+FAILED tests/test_vorlage.py::test_249_ac4_nicht_ladbar_linkfehler_nichts_archiviert_bleibt_offen
+FAILED tests/test_vorlage.py::test_249_ac7_mail_mit_betrag_und_nummer_allein_archiviert
+FAILED tests/test_vorlage.py::test_249_ac8_anhang_und_mail_ohne_link_wie_bisher_ohne_abruf
+FAILED tests/test_dienst.py::test_249_ac1_archivieren_legt_rechnung_und_mail_ab_eintrag_gestrichen
+FAILED tests/test_dienst.py::test_249_ac2_zuordnen_ordnet_das_pdf_zu_nicht_die_mail
+FAILED tests/test_dienst.py::test_249_ac3_hinweis_vorschlag_zuordnen_uebernehmen_wie_zuordnen
+FAILED tests/test_dienst.py::test_249_ac4_nicht_ladbar_422_link_mit_grund_nichts_archiviert[None-Rechnung nur im Kundenportal-Rechnung nur im Kundenportal-archivieren]
+FAILED tests/test_dienst.py::test_249_ac4_nicht_ladbar_422_link_mit_grund_nichts_archiviert[None-Rechnung nur im Kundenportal-Rechnung nur im Kundenportal-zuordnen]
+FAILED tests/test_dienst.py::test_249_ac4_nicht_ladbar_422_link_mit_grund_nichts_archiviert[None-Rechnung per Link nicht erreichbar-Rechnung per Link nicht erreichbar-archivieren]
+FAILED tests/test_dienst.py::test_249_ac4_nicht_ladbar_422_link_mit_grund_nichts_archiviert[None-Rechnung per Link nicht erreichbar-Rechnung per Link nicht erreichbar-zuordnen]
+FAILED tests/test_dienst.py::test_249_ac4_nicht_ladbar_422_link_mit_grund_nichts_archiviert[kein-beleg-None-Link-Datei: kein Belegmerkmal-archivieren]
+FAILED tests/test_dienst.py::test_249_ac4_nicht_ladbar_422_link_mit_grund_nichts_archiviert[kein-beleg-None-Link-Datei: kein Belegmerkmal-zuordnen]
+FAILED tests/test_dienst.py::test_249_ac9_geladene_datei_gehoert_einer_anderen_zahlung_409_nichts_archiviert
+FAILED tests/test_dienst.py::test_249_ac11_postfach_fund_eines_hinweis_vorschlags[True]
+FAILED tests/test_dienst.py::test_249_ac11_postfach_fund_eines_hinweis_vorschlags[False]
+FAILED tests/test_konnektor.py::test_249_ac5_archivieren_nicht_ladbarer_link_meldet_den_grund_nichts_archiviert
+FAILED tests/test_cli.py::test_249_ac10_entscheiden_nimm_archiviert_datei_und_mail
+FAILED tests/test_oberflaeche.py::test_249_ac6_archivieren_abgelehnt_zeigt_text_samt_grund[chromium]
+FAILED tests/test_oberflaeche.py::test_249_ac6_archivieren_abgelehnt_zeigt_text_samt_grund[webkit]
+FAILED tests/test_oberflaeche.py::test_249_ac6_zuordnen_abgelehnt_zeigt_text_samt_grund[chromium]
+FAILED tests/test_oberflaeche.py::test_249_ac6_zuordnen_abgelehnt_zeigt_text_samt_grund[webkit]
+22 failed, 1 passed, 1417 deselected in 23.54s

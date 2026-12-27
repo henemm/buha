@@ -382,7 +382,8 @@ def _nimm_vorgemerkte(args, k, zustand: dict, nehmen: list[str]) -> int:
     try:
         for h in dict.fromkeys(nehmen):
             eintrag = vorlage.liste(zustand)[h]
-            b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad, postfach)
+            b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad, postfach,
+                                    linkabruf.lade, k.regeln)  # #249
             if b is None:
                 print("  im Postfach nicht mehr gefunden: " + vorlage.zeile(h, eintrag), file=sys.stderr)
                 rc = 1
