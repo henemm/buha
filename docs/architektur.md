@@ -94,7 +94,9 @@ Gelöscht wird er nach der Anmeldung, beim Laden der Liste, bei „Andere Adress
 ### Offene Anhänge entscheiden (#13)
 
 Die Ansicht „Aufgaben“ zeigt die offenen und die weggelassenen Anhänge aus der Merkliste (`vorlage.py`, `daten/zustand.json`)
-und entscheidet sie mit denselben Funktionen wie der Notweg `belege entscheiden`:
+und entscheidet sie mit denselben Funktionen wie der Notweg `belege entscheiden`. Am Desktop zeigt die Seite die
+Bereiche als Reiter statt als eine lange Seite, und jeder Bereich hat eine eigene Rollfläche, damit auch die letzte
+Zeile erreichbar ist (#202; nur Oberfläche in `src/belege/web/`, keine Änderung an der Schnittstelle):
 
 - `GET /api/aufgaben/<sha256>/datei`: der offene Anhang unverändert aus dem Postfach (Gmail, nur lesend), ohne etwas zu
   archivieren oder zu ändern. Antworten: 404 unbekannt, 410 Mail nicht mehr im Postfach, 503 Postfach nicht erreichbar.

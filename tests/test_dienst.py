@@ -124,6 +124,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
         **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16, **NEUE_WORTLAUTE_156, **NEUE_WORTLAUTE_163, **NEUE_WORTLAUTE_155,
         **NEUE_WORTLAUTE_158,  # #158: Kasten „Woher kommt der Beleg?“
+        "reiter.anhaenge": "Anhänge", "reiter.zahlungen": "Zahlungen",  # #202: Reiter über der Aufgabenliste
         # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
         "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
         "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
@@ -967,7 +968,8 @@ async def test_13_ac7_post_ohne_anmeldung_401_fremde_herkunft_403(anhaenge_clien
 # ---- #13 AC-15: Wortlaute nur im Katalog ---------------------------------------------------------------------------
 
 NEUE_WORTLAUTE_13 = {
-    "aufgaben.einleitung": "Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.",
+    "aufgaben.einleitung": "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg "
+                           "erkannt hat, und Zahlungen ohne Beleg.",  # #202
     "anhaenge.titel": "Offene Anhänge", "anhaenge.anzahl.eins": "1 Anhang", "anhaenge.anzahl.viele": "{n} Anhänge",
     "anhang.titel": "Offener Anhang", "anhang.ansehen": "Anhang ansehen",
     "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
@@ -987,7 +989,7 @@ NEUE_WORTLAUTE_57 = {
     "taste.esc": "Esc",
     "taste.a": "A",
     "taste.w": "W",
-    "liste.hinweis": "Mit {↑} {↓} durch die Liste, {?} zeigt alle Kürzel.",
+    "liste.hinweis": "Mit {↑} {↓} durch die Liste, {?} zeigt alle Kürzel, {Tab} wechselt zwischen Anhängen und Zahlungen.",  # #202
     "frage.titel": "Wirklich archivieren?",
     "frage.satz": "Das lässt sich nicht rückgängig machen.",
     "frage.ja": "Ja, archivieren",

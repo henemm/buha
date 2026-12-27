@@ -309,7 +309,11 @@ function anhaengeZeigen() {
   $('#leer').hidden = da;
   $('#anhaenge').hidden = !da;
   document.body.classList.toggle('zeige-anhaenge', da);
-  if (![...stapel.map(a => a.sha256), ...zahlungen.map(z => z.finom_id)].includes(offen)) offen = stapel[0]?.sha256 ?? zahlungen[0]?.finom_id ?? null;
+  const aIds = reiterKennungen('anhaenge'), zIds = reiterKennungen('zahlungen'); // #202: der Reiter folgt der Auswahl
+  if (![...aIds, ...zIds].includes(offen)) offen = (reiterWahl === 'zahlungen' ? zIds[0] : aIds[0] ?? zIds[0]) ?? null;
+  reiterSetzen(aIds.includes(offen) ? 'anhaenge' : 'zahlungen');
+  $('#reiterAnhangZahl').textContent = stapel.length;
+  $('#reiterZahlungZahl').textContent = zahlungen.length;
   $('#anhangGruppe').hidden = !stapel.length;
   $('#zahlungGruppe').hidden = !zahlungen.length && !datev;
   $('#anhangAnzahl').textContent = anhAnzahl(stapel.length);
@@ -391,6 +395,35 @@ async function zurueckholen(a, knopf) {
   }
   aufgabenLaden(a.sha256);
 }
+/** #202: Reiter „Anhänge“ und „Zahlungen“ über der Liste; jeder merkt sich seine gewählte Zeile. */
+let reiterWahl = null;
+const reiterMerk = {}, REITER = { anhaenge: ['#reiterAnhaenge', '#tabAnhaenge'], zahlungen: ['#reiterZahlungen', '#tabZahlungen'] };
+const reiterKennungen = r => (r === 'anhaenge' ? stapel.map(a => a.sha256) : zahlungen.map(z => z.finom_id));
+function reiterSetzen(r) {
+  reiterWahl = r;
+  for (const [name, [knopf, flaeche]] of Object.entries(REITER)) {
+    $(knopf).setAttribute('aria-selected', String(name === r));
+    $(knopf).tabIndex = name === r ? 0 : -1;
+    $(flaeche).hidden = name !== r;
+  }
+}
+/** Wechsel per Klick, Tab oder ← →: die gemerkte, sonst erste Zeile des Reiters ist gewählt; fokus: 'zeile' oder 'reiter'. */
+function reiterWaehlen(r, fokus = null) {
+  if (anfrageLaeuft()) return true;
+  if (r !== reiterWahl) {
+    reiterMerk[reiterWahl] = offen;
+    const ids = reiterKennungen(r);
+    offen = ids.includes(reiterMerk[r]) ? reiterMerk[r] : ids[0] ?? null;
+    reiterSetzen(r);
+    for (const x of document.querySelectorAll('#anhangZeilen .zeile, #zahlungZeilen .zeile')) x.classList.toggle('gewaehlt', x.dataset.kennung === offen);
+    auswahlZeigen();
+  }
+  if (fokus === 'reiter' || (fokus === 'zeile' && !zeileFokus())) $(REITER[r][0]).focus();
+  return true;
+}
+const reiterUmschalten = fokus => reiterWaehlen(reiterWahl === 'anhaenge' ? 'zahlungen' : 'anhaenge', fokus);
+$('#reiterAnhaenge').addEventListener('click', () => reiterWaehlen('anhaenge'));
+$('#reiterZahlungen').addEventListener('click', () => reiterWaehlen('zahlungen'));
 /** Rechts steht der gewählte Anhang oder die gewählte Zahlung. */
 function auswahlZeigen() {
   anhangZeigen(stapel.find(a => a.sha256 === offen));
@@ -408,6 +441,7 @@ function zeileWaehlen(z, kennung) {
 function anhangZeile(a) {
   const z = el('button', 'zeile' + (a.sha256 === offen ? ' gewaehlt' : ''));
   z.type = 'button';
+  z.dataset.kennung = a.sha256;
   const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
   sym.append($('#symMail').content.cloneNode(true));
   txt.append(el('b', null, absender(a)), el('span', null, a.betreff || ''), el('i', 'grund', (a.grund || '').split(',')[0]));
@@ -419,6 +453,7 @@ function anhangZeile(a) {
 function zahlungZeile(p) {
   const z = el('button', 'zeile' + (p.finom_id === offen ? ' gewaehlt' : ''));
   z.type = 'button';
+  z.dataset.kennung = p.finom_id;
   const sym = el('span', 'sym geld'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
   sym.append($('#symGeld').content.cloneNode(true));
   txt.append(el('b', null, zahlungName(p)), el('span', null, p.zweck || ''));
@@ -466,8 +501,8 @@ function zahlungZeigen(p) {
   const name = zahlungName(p), voll = tag(p.datum) + p.datum.slice(0, 4);
   $('#zahlungTitel').textContent = geld(p.betrag);
   $('#zahlungSub').textContent = name + ' · ' + voll;
-  angabenSetzen('#zahlungAngaben', [[p.betrag > 0 ? 'zahlung.auftraggeber' : 'zahlung.empfaenger', name],
-    ['zahlung.zweck', p.zweck], ['zahlung.datum', voll]]);
+  angabenSetzen('#zahlungAngaben', [['zahlung.zweck', p.zweck]]); // #202: Name und Datum stehen schon in der Unterzeile
+  $('#zahlungAngaben').hidden = !p.zweck;
 }
 function anhangMeldung(schluessel, mitNochmal = false) {
   $('#anhangMeldung').hidden = !schluessel;
@@ -484,7 +519,7 @@ function anhangZeigen(a) {
   $('#anhangBetreff').textContent = a.betreff || '';
   $('#ansehen').href = '/api/aufgaben/' + a.sha256 + '/datei';
   angabenSetzen('#anhangAngaben', [['anhang.grund', a.grund], ['beleg.eingegangen', a.datum && tag(a.datum) + a.datum.slice(0, 4)],
-    ['beleg.von', a.von], ['beleg.betreff', a.betreff], ['beleg.datei', a.dateiname]]);
+    ['beleg.von', a.von], ['beleg.datei', a.dateiname]]); // #202: der Betreff steht in der Unterzeile
 }
 function leisteZeigen(schluessel, a) {
   clearTimeout(leisteUhr);
@@ -1546,7 +1581,7 @@ $('#frageNein').addEventListener('click', () => { frageZeigen(false); zeileFokus
 function aktiveListe() {
   const anhang = !$('#anhaenge').hidden;
   if (!anhang && $('#belege').hidden) return null;
-  return { anhang, zeilen: [...document.querySelectorAll(anhang ? '#anhangZeilen .zeile, #zahlungZeilen .zeile' : '#belegZeilen .zeile')],
+  return { anhang, zeilen: [...document.querySelectorAll(anhang ? '#tabAnhaenge:not([hidden]) #anhangZeilen .zeile, #tabZahlungen:not([hidden]) #zahlungZeilen .zeile' : '#belegZeilen .zeile')],
     detail: $(anhang ? '#anhang' : '#beleg'), oeffnen: $(anhang ? '#ansehen' : '#oeffnen') };
 }
 /** Wählt die Zeile schritt weiter (am Rand bleibt sie stehen), zeigt sie wie ein Klick und gibt ihr den Fokus. */
@@ -1589,6 +1624,10 @@ function tasteDrueckt(e) {
   if (e.target.closest('input, textarea, select, [contenteditable]')) {
     if (e.target === $('#suche') && taste === 'Escape') { e.preventDefault(); if (!zeileFokus()) $('#suche').blur(); }
     return;
+  }
+  if (!frageOffen() && !$('#anhaenge').hidden) { // #202: Tab wechselt den Reiter, ← → auf der Reiterleiste ebenso
+    if (taste === 'Tab') { e.preventDefault(); return reiterUmschalten('zeile'); }
+    if ((taste === 'ArrowLeft' || taste === 'ArrowRight') && e.target.closest('#aufReiter')) { e.preventDefault(); return reiterUmschalten('reiter'); }
   }
   const tabelle = frageOffen() ? FRAGE : AKTIONEN;
   if (!Object.hasOwn(tabelle, taste)) return;

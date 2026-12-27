@@ -76,12 +76,23 @@
       </div>
     </section>
     <section id="anhaenge" class="belege" hidden>
+      <p class="einl" data-t="aufgaben.einleitung"></p>
       <div id="anhangListe" class="liste">
+        <div id="aufReiter" class="aufreiter" role="tablist">
+          <button type="button" role="tab" id="reiterAnhaenge" aria-controls="tabAnhaenge" aria-selected="true"><span data-t="reiter.anhaenge"></span> <i id="reiterAnhangZahl"></i></button>
+          <button type="button" role="tab" id="reiterZahlungen" aria-controls="tabZahlungen" aria-selected="false" tabindex="-1"><span data-t="reiter.zahlungen"></span> <i id="reiterZahlungZahl"></i></button>
+        </div>
+        <div id="tabAnhaenge" role="tabpanel" aria-labelledby="reiterAnhaenge">
         <div id="anhangGruppe">
-          <p class="einl" data-t="aufgaben.einleitung"></p>
           <div class="monat"><b data-t="anhaenge.titel"></b><span id="anhangAnzahl"></span></div>
           <div id="anhangZeilen" class="gruppe"></div>
         </div>
+        <div id="weggelassenGruppe" hidden>
+          <div id="weggelassenKopf" class="zkopf"><b></b></div>
+          <div id="weggelassenZeilen" class="gruppe"></div>
+        </div>
+        </div>
+        <div id="tabZahlungen" role="tabpanel" aria-labelledby="reiterZahlungen" hidden>
         <div id="zahlungGruppe" hidden>
           <div id="zahlungKopf" class="zkopf"><b data-t="zahlungen.titel"></b><span id="zahlungAnzahl"></span></div>
           <div id="zahlungZeilen" class="gruppe"></div>
@@ -89,10 +100,6 @@
         <div id="buchungGruppe" hidden>
           <div id="buchungKopf" class="zkopf"><b data-t="buchungen.titel"></b><span id="buchungAnzahl"></span></div>
           <div id="buchungZeilen" class="gruppe"></div>
-        </div>
-        <div id="weggelassenGruppe" hidden>
-          <div id="weggelassenKopf" class="zkopf"><b></b></div>
-          <div id="weggelassenZeilen" class="gruppe"></div>
         </div>
         <div id="gebuchtGruppe" hidden>
           <div id="gebuchtKopf" class="zkopf"><b data-t="gebucht.titel"></b><span id="gebuchtAnzahl"></span></div>
@@ -103,6 +110,7 @@
           <div id="regelKopf" class="zkopf"><b data-t="regeln.titel"></b><span></span></div>
           <div id="regelZeilen" class="gruppe"></div>
           <div id="regelMeldung" class="meldung" role="alert" hidden></div>
+        </div>
         </div>
         <p class="listhinweis" data-tk="liste.hinweis"></p>
       </div>
