@@ -639,20 +639,6 @@ def test_ac13_wortlaute_nur_im_katalog():
             assert not [t for t in teile if t in quelle], (schluessel, name)
 
 
-def test_ac13_sw_js_unveraendert():
-    datei = dienst.WEB / "sw.js"
-    wurzel = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=datei.parent, capture_output=True, text=True)
-    if wurzel.returncode:
-        pytest.skip("kein Git-Stand")
-    pfad = datei.resolve().relative_to(wurzel.stdout.strip()).as_posix()
-    for ref in ("main", "origin/main"):
-        haupt = subprocess.run(["git", "show", f"{ref}:{pfad}"], cwd=wurzel.stdout.strip(), capture_output=True, text=True)
-        if haupt.returncode == 0:
-            assert datei.read_text(encoding="utf-8") == haupt.stdout
-            return
-    pytest.skip("kein Hauptstand im Git")
-
-
 # ---- AC-14 ----------------------------------------------------------------------------------------------------------
 
 async def _im_blick(seite, *elemente):

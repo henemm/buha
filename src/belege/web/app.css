@@ -30,7 +30,8 @@
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 0.9375rem/1.4 var(--f-text)}
+html{overscroll-behavior:none}
+body{margin:0;min-height:100vh;min-height:100dvh;min-height:max(100dvh,var(--viewport-h,0px));background:var(--bg);color:var(--ink);font:400 0.9375rem/1.4 var(--f-text)}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .page{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px 90px;max-width:720px;margin:0 auto}
@@ -149,10 +150,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .aufreiter i{font-style:normal;font-size:.75rem;font-weight:700;margin-left:4px;padding:0 6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .aufreiter [aria-selected="true"] i{background:var(--accent);color:var(--on-accent)}
 #anhaenge .zkopf,#anhaenge .monat{text-transform:none;letter-spacing:0;font-weight:400}
+/* Installiert (ohne einfahrbare Leiste) ist lvh die verlässliche Höhe (Kotoba, am Gerät gemessen) */
+@media (display-mode:standalone){ body{min-height:max(100dvh,100lvh,var(--viewport-h,0px))} }
 @media (max-width:899px){ .beleg-offen #anhaenge > .einl{display:none} }
 /* Am Desktop rollen Liste und Detail je für sich und enden über der Glas-Leiste; die Seite selbst rollt nicht */
 @media (min-width:900px){
-  .zeige-anhaenge .page{height:100vh;height:100dvh;display:flex;flex-direction:column;padding-bottom:var(--ueber-leiste)}
+  .zeige-anhaenge .page{height:100vh;height:100dvh;height:max(100dvh,var(--viewport-h,0px));display:flex;flex-direction:column;padding-bottom:var(--ueber-leiste)}
   .zeige-anhaenge main{flex:1;min-height:0;display:flex;flex-direction:column}
   #anhaenge{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr)}
   #anhangListe,#anhaenge > .detail{grid-row:2;align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:28px}
