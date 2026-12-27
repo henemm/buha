@@ -379,6 +379,17 @@ ohne Herunter- und Hochladen.
   übernommen. Pro Hinweis zählen Fehler bis `versuche`, danach bleibt er ungedeutet bis zum nächsten Hinweis. Konfiguration
   im Abschnitt `[hinweis]` (`claude`, `modell`, `zeitgrenze`, `abstand`, `versuche`, Standard: aus). Die Oberfläche folgt
   mit #208. Spec: [docs/specs/fast/hinweis-claude.md](specs/fast/hinweis-claude.md).
+- **Hinweis zu einem offenen Anhang (#207, Teil von #204, ADR-0032):** Derselbe Ablauf für offene Anhänge:
+  `POST /api/aufgaben/<sha256>/hinweis` `{"text"}` sowie `…/hinweis/<nr>/uebernehmen` und `…/verwerfen`, Antworten und
+  Fehler wie bei der Zahlung, dazu 409 `zahlung` (die vorgeschlagene Zahlung ist nicht mehr offen).
+  `src/belege/anhanghinweis.py` deutet nach festen Regeln nur, wenn jedes Wort des Satzes bekannt ist (archivieren,
+  weglassen, „gehört zur Zahlung an …“); alles Übrige deutet Claude im selben Hintergrund-Durchgang wie die Zahlungen,
+  älteste zuerst, mit höchstens zehn nummerierten Zahlungen zur Wahl. Claude kann zusätzlich „quelle“ vorschlagen: Der
+  Absender des Anhangs wird Belegquelle der Gegenpartei der gewählten Zahlung. Gespeichert wird in `zahlung_hinweis`
+  unter `anhang:` + Prüfsumme. Übernehmen geht über dieselben Wege wie die Knöpfe; beim Weglassen steht der Grund als
+  `weglass_grund` in der Merkliste und bei den Weggelassenen, „Zurückholen“ entfernt ihn. Die Aufgabenliste trägt je
+  offenem Anhang `hinweis_stand` und `hinweise`. Die Oberfläche folgt mit #215. Spec:
+  [docs/specs/fast/anhang-hinweis.md](specs/fast/anhang-hinweis.md).
 - **Zahlungen an Finanzbehörden (#203, ADR-0031):** `erkennung.finanzbehoerde(gegenpartei, zweck)` erkennt nach festen
   Regeln (Wortliste und Muster, kein Modell) Zahlungen an und Erstattungen von Finanzbehörden; Steuerberatungen und
   ähnliche Namen zählen nicht. Die Regel wirkt wie die Regel je Gegenpartei beim Lesen: `zuordnung.lies_offene_zahlungen`
