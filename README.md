@@ -87,7 +87,8 @@ Betrieb auf dem Server (Dienst, nginx, Zertifikat, nächtliche Sicherung, Wieder
 Eine ungültige `BUHA_BASIS`, `BUHA_SMTP_PORT` oder `BUHA_NUR_LESEN` meldet `belege dienst` auf stderr und endet mit 2.
 
 Die Ansicht „Belege“ zeigt die archivierten Belege aus dem lokalen Index (nach Monat, mit Suche) und öffnet jedes
-Original unverändert in einem neuen Fenster; das Archiv wird dabei nur gelesen. Unter `POST /mcp` liegt der Konnektor für
+Original unverändert in einem neuen Fenster; das Archiv wird dabei nur gelesen. Die Ansicht „Aufgaben“ hat ein Suchfeld
+(Taste `/`, auf dem Gerät, ohne Serveraufruf; Wörter müssen alle passen, ein Betrag muss genau gleich sein, #251). Unter `POST /mcp` liegt der Konnektor für
 die Claude-App (MCP; lesend: `offene_anhaenge`, `belege_monat`, `beleg_lesen`, `weggelassene_anhaenge`; nach dem Ja des Nutzers:
 `anhang_archivieren`, `anhang_weglassen`, `anhang_zurueckholen` über denselben Weg wie die Knöpfe, #17, ADR-0010; Buchungen
 prüfen, #97: lesend `offene_buchungen`, `buchungsauswahl`, nach dem Ja des Nutzers `buchung_entscheiden` wie „Stimmt so“ und
@@ -115,6 +116,11 @@ Metadaten unter `/.well-known/…`; #66: Zustimmungsseite `/authorize`, nach der
 ```bash
 .venv/bin/pytest
 ```
+
+Browser-Tests starten je Lauf und Browserart genau einen Browser (Vorrat in `tests/browser_vorrat.py`,
+Session-Fixture in `tests/conftest.py`); am Ende steht die Zeile `Browserstarts: …`. Neue Browser-Tests
+nutzen die Fixtures `browser` und `browser_22` aus `tests/conftest.py`, erzeugen frische Kontexte je Test und
+starten keinen eigenen Browser (ein Wächtertest in `tests/test_browser_vorrat.py` prüft das).
 
 ## Lizenz
 

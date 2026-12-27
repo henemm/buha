@@ -6,7 +6,10 @@ import re
 import time
 
 import pytest
+import pytest_asyncio
 from pypdf import PdfWriter
+
+from browser_vorrat import BrowserVorrat, kontexte_schliessen, playwright_starten
 
 CII = """<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice
@@ -240,6 +243,44 @@ def buha(monkeypatch, tmp_path) -> Buha:
 def aiohttp_unused_port(unused_tcp_port_factory):
     """Freier Port (die Spec nennt den Namen aus aiohttp; pytest-aiohttp 1.x bringt ihn nicht mehr, pytest-asyncio schon)."""
     return unused_tcp_port_factory
+
+
+# ==== Ein Browser je Lauf und Browserart (#263): Vorrat für alle Browser-Tests ======================================
+
+_VORRAT = pytest.StashKey[BrowserVorrat]()
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def _browser_vorrat(request):
+    """Ein Playwright für den ganzen Lauf; die Browser darin startet der Vorrat beim ersten Bedarf."""
+    pytest.importorskip("playwright")
+    async with playwright_starten() as playwright:
+        vorrat = BrowserVorrat(playwright)
+        request.config.stash[_VORRAT] = vorrat
+        yield vorrat
+        await vorrat.schliessen()
+
+
+@pytest.fixture(params=["chromium", "webkit"])
+async def browser(request, _browser_vorrat):
+    b = await _browser_vorrat.holen(request.param)
+    yield b
+    await kontexte_schliessen(b)
+
+
+@pytest.fixture(params=["chromium", "webkit"])
+async def browser_22(request, _browser_vorrat):
+    """Wie `browser`, Chromium aber im neuen Kopflos-Modus (channel „chromium“): nur der zeigt PDFs eingebettet an.
+    WebKit von Playwright hat keinen PDF-Betrachter (lädt sie herunter); dort belegt ein Bildbeleg die Darstellung."""
+    b = await _browser_vorrat.holen("chromium-kanal" if request.param == "chromium" else "webkit")
+    yield b
+    await kontexte_schliessen(b)
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    vorrat = config.stash.get(_VORRAT, None)
+    if vorrat is not None and any(vorrat.starts.values()):
+        terminalreporter.write_line("Browserstarts: " + ", ".join(f"{art}={n}" for art, n in vorrat.starts.items()))
 
 
 # ==== Belege ansehen (#12): lokales Archiv unter tmp_path mit erfundenen Belegen ====================================
