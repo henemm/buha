@@ -90,3 +90,8 @@ Rund 150 Zeilen App-Code, keine neue Abhängigkeit, keine neue Berechtigung, kei
 - Durchlauf als Nutzer im lokalen Dienst (Fenster öffnen, trennen, kopieren), hell, Desktop-Breite, Bildschirmfoto mit erfundenen Daten im Issue.
 - Menüeintrag erst nach Zusammenführung von #266 angehängt; Fenster und Logik dürfen vorher entstehen.
 - Issue #284 kommentiert (Variante A, Texte wörtlich), Zusammenfassung aktualisiert.
+
+## Klarstellungen
+
+- **AC-4 vor #266 (Tech Lead, 27.12.2026):** Solange das Konto-Menü aus #266 nicht im Hauptstand ist, öffnet jedes Element mit `data-oeffnet="claude"` das Fenster; der Test setzt einen solchen Auslöser in die Kopfzeile, Fokus kehrt an ihn zurück. Der Menüeintrag selbst ist ein eigener Schritt nach Zusammenführung von #266 (siehe Lösung und Definition of Done) und kein Befund dieser Prüfung.
+- **AC-8 axe:** Ist die axe-Prüfung aus #287 nicht im Hauptstand bzw. das Modul nicht installiert, wird sie übersprungen; Pflicht sind 44 px und zugängliche Namen.
