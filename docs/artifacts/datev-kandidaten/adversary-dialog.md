@@ -29,6 +29,13 @@ Code reference: src/belege/recherche.py:328
 Code reference: src/belege/recherche.py:183
 **Adversary (Rand):** Zusammenspiel #177 x #176: Ein DATEV-Fund (mail_id None, quelle datev) mit Stufe sicher/mittel würde in dienst._mit_fund als Quelle "postfach" im Kasten erscheinen und fund_datei riefe gmail.hole mit mail_id None. Bei `[recherche] aktiv=false` (Stand, Einschalten #178) nicht erreichbar, Spec verlangt "nichts angezeigt"; Behandlung gehört zu #198/#178. Finding F001 (MEDIUM, edge_case, Folgearbeit, kein Bruch der Konfliktlösung): Code reference src/belege/dienst.py:1142 und :510.
 
+### Runde 2
+**Adversary:** Gegenprobe der Konfliktlösung mit eigenem Beweis: Arbeiten `lies_funde` (#177) und DATEV-Kandidaten (#176) im selben Lauf zusammen, und blieb die Messung (Gruppen, P/G) unverändert?
+**Implementierer:** Gezielter Lauf `pytest tests/test_recherche.py -k "funde or messen or datev"`: 53 passed, 0 failed. `lauf` schreibt DATEV-Funde in `recherche`, `lies_funde` liest die neueste Zeile je finom_id unverändert (Zeile 311, Rückgabe unverändert, nur ein Kontext-Hunk daneben). Die Messung nutzt dieselbe `kandidaten`-Signatur mit `datev` und `kurse`; `GRUPPEN` ergänzt nur "datev": "DATEV", die bisherigen Gruppen "Regel-Paare" und "von Hand" bleiben, Schwellen- und Bänderlogik (MINDEST, BODEN_SICHER) unverändert. Gesamtlauf der fünf Zieldateien plus test_dienst und test_oberflaeche: 1309 passed, 1 skipped, d. h. #177-Tests (lies_funde, Kasten) und #176-Tests laufen im selben Stand grün.
+Code reference: src/belege/recherche.py:311
+Code reference: src/belege/recherche.py:336
+**Adversary (Ergebnis):** Kein Verlust, keine Veränderung der P/G-Zählung ausser der gewollten Gruppe DATEV. Offen bleibt nur F001 (DATEV-Fund im Kasten bei aktiv=true), Folgearbeit für #198/#178.
+
 ## Herkunft der Vorbedingungen
 
 <!-- vom Prüfer auszufüllen, siehe `precondition_origins.py` -->
@@ -39,6 +46,21 @@ kein Sprachprofil konfiguriert (`precondition_origins.default_lang`)
 **VERIFIED**
 
 Konfliktlösung verlustfrei, 1309 Tests grün, AC-1..AC-15 weiter erfüllt; F001 (DATEV-Fund im Kasten bei aktiv=true) als Folgepunkt für #198/#178.
+
+## Geprüfte Dateien
+
+- sha256:046c1bba749a375eff52b0a11bf0569349f0de5ab6f153df28c05d3856eaf906  src/belege/recherche.py
+
+## Prüfbasis
+
+- base: 180eadc0812c7b59b2e441b1d7b50d85a093abc9
+- blob:54e3bbbff64d1874e8622e3fcd3b595f01cec8c0  src/belege/recherche.py
+- fp:5dfa90a913fe1c3aa1bf0239334ee1ae6419e74fe27a1537a6c39c5836e7450a  src/belege/recherche.py
+
+## Verdict
+**VERIFIED**
+
+Zweite Runde bestätigt: lies_funde und DATEV-Kandidaten arbeiten zusammen, Messung unverändert ausser Gruppe DATEV, 1309 Tests grün.
 
 ## Geprüfte Dateien
 
