@@ -1857,7 +1857,7 @@ function helferStarten() {
 $('#neuLaden').onclick = uebernehmen;
 // Nach dem Speichern oder Leeren erscheint die Karte; beim Tippen geht sie wieder weg.
 let spaeter = false; // das Ausblenden per Knopf gilt, bis man in die App zurückkehrt
-/** BED-02: „Neue Version“ geht vor; nach „Später“ rückt der Hinweis zum Installieren nach (#285). */
+/** BED-02: #neu geht vor; ist es per #neuSpaeter ausgeblendet, rückt der Hinweis zum Installieren nach (#285). */
 const hinweiseZeigen = () => (spaeter ? installierenPruefen() : neueVersionZeigen());
 for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => hinweiseZeigen());
 $('#neuSpaeter').onclick = () => { spaeter = true; $('#neu').hidden = true; hinweiseZeigen(); }; // die alte Fassung läuft weiter
