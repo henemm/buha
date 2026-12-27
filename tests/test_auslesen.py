@@ -926,3 +926,21 @@ def test_169_ac5_erste_zeile_ist_kein_aussteller(erste):
 
 def test_169_ac5_erste_zeile_ohne_rechtsform_bleibt_aussteller():
     assert _beleg169("Beispiel Laden", "Beispielweg 1", "Date 2026-02-02", "Gesamt 10,00 €").aussteller == "Beispiel Laden"
+
+
+# --- #246: Rechtsform „Limited“ in gewöhnlicher Schreibung (Quittung eines Zahlungsdienstes, Texte erfunden) ---
+_QUITTUNG_246 = ["ABCD1234 0001 · €10.00 due March 2, 2026 Page 1 of 1", "Invoice", "Invoice number ABCD1234 0001",
+                 "Date of issue March 2, 2026", "Beispiel Europe, Limited", "1 Example Street", "Exampletown",
+                 "Bill to", "Muster GmbH", "Musterweg 1", "12345 Musterstadt", "Description Qty Unit price Amount",
+                 "Beispiel Abo 1 €10.00 €10.00", "Total €10.00"]
+
+
+def test_246_limited_ist_rechtsform_und_kopfzeile_kein_aussteller():
+    a = lies(text_pdf(_QUITTUNG_246), "Invoice-ABCD1234-0001.pdf", Regeln(empfaenger=["Muster"]))
+    assert a.aussteller == "Beispiel Europe, Limited"
+
+
+def test_246_limited_im_fliesstext_bleibt_kein_aussteller():
+    a = lies(text_pdf(["Beispiel Verein", "This offer is limited to the members of the club and for this year only",
+                       "Date 2026-02-02", "Gesamt 10,00 EUR"]), "v.pdf")
+    assert a.aussteller == "Beispiel Verein"

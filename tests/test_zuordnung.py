@@ -1796,3 +1796,21 @@ def test_219_ac3_gleicher_rang_entscheidet_die_finom_id(tmp_path):
          _angaben_219(None, brutto="49.00", datum="2026-11-10"))])
     treffer = zuordnung.belegt_mit(_kandidat_219(None, betrag=4900, datum="2026-11-10"), belegte, {})
     assert treffer is not None and treffer["finom_id"] == "Z-C"
+
+
+def test_246_monatsabo_bei_datev_neuer_aussteller_limited_deckt_die_zahlung():
+    """Gleicher Betrag jeden Monat, ältere Rechnungen ohne Zahlung im Bestand: „eindeutig“ greift nicht, nur der Name des
+    neuen Ausstellers verbindet."""
+    from conftest import text_pdf
+    from belege.erkennung import Regeln
+    zeilen = ["ABCD1234 0001 · €10.00 due December 10, 2026 Page 1 of 1", "Invoice", "Invoice number ABCD1234 0001",
+              "Date of issue December 10, 2026", "Beispiel Europe, Limited", "1 Example Street", "Bill to", "Muster GmbH",
+              "Musterweg 1", "12345 Musterstadt", "Beispiel Abo 1 €10.00 €10.00", "Total €10.00"]
+    neu = zuordnung.lies(text_pdf(zeilen), "Invoice-ABCD1234-0001.pdf", Regeln(empfaenger=["Muster"]))
+    alt = [(f"D{m}", Angaben(art="rechnung", rechnungsnummer=f"X-{m}", datum=f"2026-{m:02d}-10", aussteller="Beispiel, PBC",
+                             empfaenger="Muster", brutto=Decimal("10.00"), waehrung="EUR")) for m in (8, 9, 10, 11)]
+    zahlung = lambda fid, tag: {"finom_id": fid, "datum": f"2026-{tag}T09:00:00Z", "betrag": -1000, "waehrung": "EUR",
+                                "status": "Completed", "gegenpartei": "BEISPIEL* ABO SUB", "zweck": ""}
+    zahlungen = [zahlung("Z10", "10-11"), zahlung("Z11", "11-11"), zahlung("Z12", "12-11")]  # D8, D9: Zahlung vor dem Start
+    assert zuordnung.ordne_datev_zu(zahlungen, [], [*alt, ("D12", neu)], {"Z10", "D10", "Z11", "D11"}) == \
+        [("Z12", "D12", 1000, "name")]
