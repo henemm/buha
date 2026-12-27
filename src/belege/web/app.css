@@ -122,6 +122,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .angaben div + div{border-top:1px solid var(--line)}
 .angaben dt{color:var(--muted)}
 .angaben dd{margin:0;text-align:right;font-weight:500;min-width:0;overflow-wrap:anywhere}
+.angaben dd.konto{display:flex;flex-direction:column;align-items:flex-end;gap:2px} /* #219 */
+.angaben dd.konto small{font-size:.8125rem;font-weight:400;color:var(--muted)}
+.angaben dd.konto.ok b{color:var(--accent)}
+.angaben dd.konto.warn b{color:var(--warn)}
 .zurueck{border:0;background:none;color:var(--accent);font-weight:600;min-height:44px;padding:0}
 @media (max-width:899px){
   .belege .detail{display:none}

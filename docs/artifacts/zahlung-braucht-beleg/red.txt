@@ -1,0 +1,760 @@
+FFFFFFFFFFF..FFFFFFFFFFFF                                                [100%]
+=================================== FAILURES ===================================
+__________ test_219_ac1_belegte_zahlungen_nur_im_zeitraum_mit_angaben __________
+tests/test_zuordnung.py:1679: in test_219_ac1_belegte_zahlungen_nur_im_zeitraum_mit_angaben
+    belegte = zuordnung.lies_belegte_zahlungen(pfad, "2026-10-01", "2026-12-16")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_belegte_zahlungen'. Did you mean '.lies_offene_zahlungen' instead of '.lies_belegte_zahlungen'?
+____ test_219_ac1_ohne_datei_oder_tabelle_zuordnung_leer_und_legt_nichts_an ____
+tests/test_zuordnung.py:1696: in test_219_ac1_ohne_datei_oder_tabelle_zuordnung_leer_und_legt_nichts_an
+    assert zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31") == []
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_belegte_zahlungen'. Did you mean '.lies_offene_zahlungen' instead of '.lies_belegte_zahlungen'?
+__ test_219_ac2_gleiche_rechnungsnummer_ist_belegt_mit_dem_sha256_des_belegs ___
+tests/test_zuordnung.py:1714: in test_219_ac2_gleiche_rechnungsnummer_ist_belegt_mit_dem_sha256_des_belegs
+    belegte = _belegte_219(tmp_path, [
+tests/test_zuordnung.py:1652: in _belegte_219
+    return zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_belegte_zahlungen'. Did you mean '.lies_offene_zahlungen' instead of '.lies_belegte_zahlungen'?
+_ test_219_ac2_monatsrechnung_mit_anderer_nummer_und_anderem_datum_ist_nicht_belegt _
+tests/test_zuordnung.py:1730: in test_219_ac2_monatsrechnung_mit_anderer_nummer_und_anderem_datum_ist_nicht_belegt
+    belegte = _belegte_219(tmp_path, [
+tests/test_zuordnung.py:1652: in _belegte_219
+    return zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_belegte_zahlungen'. Did you mean '.lies_offene_zahlungen' instead of '.lies_belegte_zahlungen'?
+______________ test_219_ac2_zu_kurze_gleiche_nummer_reicht_nicht _______________
+tests/test_zuordnung.py:1742: in test_219_ac2_zu_kurze_gleiche_nummer_reicht_nicht
+    belegte = _belegte_219(tmp_path, [
+tests/test_zuordnung.py:1652: in _belegte_219
+    return zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_belegte_zahlungen'. Did you mean '.lies_offene_zahlungen' instead of '.lies_belegte_zahlungen'?
+____ test_219_ac3_gleicher_betrag_und_gleiches_datum_ohne_nummer_ist_belegt ____
+tests/test_zuordnung.py:1753: in test_219_ac3_gleicher_betrag_und_gleiches_datum_ohne_nummer_ist_belegt
+    belegte = _belegte_219(tmp_path, [
+tests/test_zuordnung.py:1652: in _belegte_219
+    return zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_belegte_zahlungen'. Did you mean '.lies_offene_zahlungen' instead of '.lies_belegte_zahlungen'?
+___________ test_219_ac3_mehrere_belegte_der_beste_rang_nach_bewerte ___________
+tests/test_zuordnung.py:1767: in test_219_ac3_mehrere_belegte_der_beste_rang_nach_bewerte
+    belegte = _belegte_219(tmp_path, [
+tests/test_zuordnung.py:1652: in _belegte_219
+    return zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_belegte_zahlungen'. Did you mean '.lies_offene_zahlungen' instead of '.lies_belegte_zahlungen'?
+_____________ test_219_ac3_gleicher_rang_entscheidet_die_finom_id ______________
+tests/test_zuordnung.py:1780: in test_219_ac3_gleicher_rang_entscheidet_die_finom_id
+    belegte = _belegte_219(tmp_path, [
+tests/test_zuordnung.py:1652: in _belegte_219
+    return zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_belegte_zahlungen'. Did you mean '.lies_offene_zahlungen' instead of '.lies_belegte_zahlungen'?
+_________________ test_219_wortlaute_im_katalog_und_in_der_app _________________
+tests/test_dienst.py:6003: in test_219_wortlaute_im_katalog_und_in_der_app
+    assert {k: texte_de.TEXTE.get(k) for k in WORTLAUTE_219} == WORTLAUTE_219
+E   AssertionError: assert {'anhang.kont...r': None, ...} == {'anhang.kont...prüfbar', ...}
+E     
+E     Differing items:
+E     {'anhang.konto.offen.folge': None} != {'anhang.konto.offen.folge': '→ unten archivieren und zuordnen'}
+E     {'anhang.konto.belegt.folge': None} != {'anhang.konto.belegt.folge': '→ wahrscheinlich doppelt, weglassen'}
+E     {'anhang.konto': None} != {'anhang.konto': 'Zahlung im Konto'}
+E     {'anhang.konto.belegt': None} != {'anhang.konto.belegt': 'Schon belegt mit {datei}'}
+E     {'anhang.konto.spaeter.folge': None} != {'anhang.konto.spaeter.folge': 'Konto reicht erst bis {tag}'}...
+E     
+E     ...Full output truncated, use '-vv' to show
+_______ test_219_ac4_belegter_anhang_traegt_den_dateinamen_aus_dem_index _______
+tests/test_dienst.py:6025: in test_219_ac4_belegter_anhang_traegt_den_dateinamen_aus_dem_index
+    assert s["konto"] == {"belegt": dateiname}
+           ^^^^^^^^^^
+E   KeyError: 'konto'
+_ test_219_ac5_juengerer_anhang_traegt_bis_auch_wenn_ein_belegter_passt_sonst_leer _
+tests/test_dienst.py:6057: in test_219_ac5_juengerer_anhang_traegt_bis_auch_wenn_ein_belegter_passt_sonst_leer
+    assert stapel["neu.pdf"]["konto"] == {"bis": bis}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'konto'
+_ test_219_ac7_offene_zahlung_passt_zeile_unter_warum_offen_in_akzentfarbe_kasten_bleibt[chromium] _
+tests/test_oberflaeche.py:6785: in test_219_ac7_offene_zahlung_passt_zeile_unter_warum_offen_in_akzentfarbe_kasten_bleibt
+    await expect(zeile).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#anhangAngaben dd.konto") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 2" [selected]
+E       - tab "Zahlungen 1"
+E     - tabpanel "Anhänge 2":
+E       - text: Offene Anhänge 2 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Werkstatt GmbH Zahlung Auftrag 2026-118 Betrag gleich Absender passt 1 Tag später −4,90 €
+E     - time: 27.11.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac7_offene_zahlung_passt_zeile_unter_warum_offen_in_akzentfarbe_kasten_bleibt[webkit] _
+tests/test_oberflaeche.py:6785: in test_219_ac7_offene_zahlung_passt_zeile_unter_warum_offen_in_akzentfarbe_kasten_bleibt
+    await expect(zeile).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#anhangAngaben dd.konto") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 2" [selected]
+E       - tab "Zahlungen 1"
+E     - tabpanel "Anhänge 2":
+E       - text: Offene Anhänge 2 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Werkstatt GmbH Zahlung Auftrag 2026-118 Betrag gleich Absender passt 1 Tag später −4,90 €
+E     - time: 27.11.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_________ test_219_ac8_schon_belegt_in_warnfarbe_ohne_kasten[chromium] _________
+tests/test_oberflaeche.py:6815: in test_219_ac8_schon_belegt_in_warnfarbe_ohne_kasten
+    await expect(zeile).to_have_class(re.compile(r"\bwarn\b"))
+E   AssertionError: Locator expected to have class 're.compile('\\bwarn\\b')'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_class" locator("#anhangAngaben dd.konto") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 2" [selected]
+E       - tab "Zahlungen 0"
+E     - tabpanel "Anhänge 2":
+E       - text: Offene Anhänge 2 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+__________ test_219_ac8_schon_belegt_in_warnfarbe_ohne_kasten[webkit] __________
+tests/test_oberflaeche.py:6815: in test_219_ac8_schon_belegt_in_warnfarbe_ohne_kasten
+    await expect(zeile).to_have_class(re.compile(r"\bwarn\b"))
+E   AssertionError: Locator expected to have class 're.compile('\\bwarn\\b')'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_class" locator("#anhangAngaben dd.konto") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 2" [selected]
+E       - tab "Zahlungen 0"
+E     - tabpanel "Anhänge 2":
+E       - text: Offene Anhänge 2 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac9_keine_passende_noch_nicht_pruefbar_und_ohne_konto_keine_zeile[chromium] _
+tests/test_oberflaeche.py:6836: in test_219_ac9_keine_passende_noch_nicht_pruefbar_und_ohne_konto_keine_zeile
+    await expect(zeile).to_have_text("Keine passende")
+E   AssertionError: Locator expected to have text 'Keine passende'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 3" [selected]
+E       - tab "Zahlungen 0"
+E     - tabpanel "Anhänge 3":
+E       - text: Offene Anhänge 3 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E       - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E         - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E         - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac9_keine_passende_noch_nicht_pruefbar_und_ohne_konto_keine_zeile[webkit] _
+tests/test_oberflaeche.py:6836: in test_219_ac9_keine_passende_noch_nicht_pruefbar_und_ohne_konto_keine_zeile
+    await expect(zeile).to_have_text("Keine passende")
+E   AssertionError: Locator expected to have text 'Keine passende'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 3" [selected]
+E       - tab "Zahlungen 0"
+E     - tabpanel "Anhänge 3":
+E       - text: Offene Anhänge 3 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E       - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E         - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E         - time: 09.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac10_nach_zuordnen_an_anderen_anhang_zeigt_die_zeile_den_fall_aus_konto[chromium] _
+tests/test_oberflaeche.py:6860: in test_219_ac10_nach_zuordnen_an_anderen_anhang_zeigt_die_zeile_den_fall_aus_konto
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+E   AssertionError: Locator expected to have text 'Beispiel Werkstatt GmbH, 4,90 €, 27.11., ohne Beleg'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto").locator("b") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto").locator("b")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 2" [selected]
+E       - tab "Zahlungen 1"
+E     - tabpanel "Anhänge 2":
+E       - text: Offene Anhänge 2 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Werkstatt GmbH Zahlung Auftrag 2026-118 Betrag gleich Absender passt 1 Tag später −4,90 €
+E     - time: 27.11.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac10_nach_zuordnen_an_anderen_anhang_zeigt_die_zeile_den_fall_aus_konto[webkit] _
+tests/test_oberflaeche.py:6860: in test_219_ac10_nach_zuordnen_an_anderen_anhang_zeigt_die_zeile_den_fall_aus_konto
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+E   AssertionError: Locator expected to have text 'Beispiel Werkstatt GmbH, 4,90 €, 27.11., ohne Beleg'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto").locator("b") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto").locator("b")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 2" [selected]
+E       - tab "Zahlungen 1"
+E     - tabpanel "Anhänge 2":
+E       - text: Offene Anhänge 2 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Werkstatt GmbH Zahlung Auftrag 2026-118 Betrag gleich Absender passt 1 Tag später −4,90 €
+E     - time: 27.11.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar[chromium-hell] _
+tests/test_oberflaeche.py:6887: in test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+E   AssertionError: Locator expected to have text 'Beispiel Werkstatt GmbH, 4,90 €, 27.11., ohne Beleg'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto").locator("b") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto").locator("b")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - button "Zurück zur Liste"
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Werkstatt GmbH Zahlung Auftrag 2026-118 Betrag gleich Absender passt 1 Tag später −4,90 €
+E     - time: 27.11.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar[chromium-dunkel] _
+tests/test_oberflaeche.py:6887: in test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+E   AssertionError: Locator expected to have text 'Beispiel Werkstatt GmbH, 4,90 €, 27.11., ohne Beleg'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto").locator("b") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto").locator("b")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - button "Zurück zur Liste"
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Werkstatt GmbH Zahlung Auftrag 2026-118 Betrag gleich Absender passt 1 Tag später −4,90 €
+E     - time: 27.11.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar[webkit-hell] _
+tests/test_oberflaeche.py:6887: in test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+E   AssertionError: Locator expected to have text 'Beispiel Werkstatt GmbH, 4,90 €, 27.11., ohne Beleg'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto").locator("b") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto").locator("b")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - button "Zurück zur Liste"
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Werkstatt GmbH Zahlung Auftrag 2026-118 Betrag gleich Absender passt 1 Tag später −4,90 €
+E     - time: 27.11.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar[webkit-dunkel] _
+tests/test_oberflaeche.py:6887: in test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+E   AssertionError: Locator expected to have text 'Beispiel Werkstatt GmbH, 4,90 €, 27.11., ohne Beleg'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto").locator("b") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto").locator("b")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - button "Zurück zur Liste"
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Werkstatt GmbH Zahlung Auftrag 2026-118 Betrag gleich Absender passt 1 Tag später −4,90 €
+E     - time: 27.11.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_219_ac1_belegte_zahlungen_nur_im_zeitraum_mit_angaben
+FAILED tests/test_zuordnung.py::test_219_ac1_ohne_datei_oder_tabelle_zuordnung_leer_und_legt_nichts_an
+FAILED tests/test_zuordnung.py::test_219_ac2_gleiche_rechnungsnummer_ist_belegt_mit_dem_sha256_des_belegs
+FAILED tests/test_zuordnung.py::test_219_ac2_monatsrechnung_mit_anderer_nummer_und_anderem_datum_ist_nicht_belegt
+FAILED tests/test_zuordnung.py::test_219_ac2_zu_kurze_gleiche_nummer_reicht_nicht
+FAILED tests/test_zuordnung.py::test_219_ac3_gleicher_betrag_und_gleiches_datum_ohne_nummer_ist_belegt
+FAILED tests/test_zuordnung.py::test_219_ac3_mehrere_belegte_der_beste_rang_nach_bewerte
+FAILED tests/test_zuordnung.py::test_219_ac3_gleicher_rang_entscheidet_die_finom_id
+FAILED tests/test_dienst.py::test_219_wortlaute_im_katalog_und_in_der_app - A...
+FAILED tests/test_dienst.py::test_219_ac4_belegter_anhang_traegt_den_dateinamen_aus_dem_index
+FAILED tests/test_dienst.py::test_219_ac5_juengerer_anhang_traegt_bis_auch_wenn_ein_belegter_passt_sonst_leer
+FAILED tests/test_oberflaeche.py::test_219_ac7_offene_zahlung_passt_zeile_unter_warum_offen_in_akzentfarbe_kasten_bleibt[chromium]
+FAILED tests/test_oberflaeche.py::test_219_ac7_offene_zahlung_passt_zeile_unter_warum_offen_in_akzentfarbe_kasten_bleibt[webkit]
+FAILED tests/test_oberflaeche.py::test_219_ac8_schon_belegt_in_warnfarbe_ohne_kasten[chromium]
+FAILED tests/test_oberflaeche.py::test_219_ac8_schon_belegt_in_warnfarbe_ohne_kasten[webkit]
+FAILED tests/test_oberflaeche.py::test_219_ac9_keine_passende_noch_nicht_pruefbar_und_ohne_konto_keine_zeile[chromium]
+FAILED tests/test_oberflaeche.py::test_219_ac9_keine_passende_noch_nicht_pruefbar_und_ohne_konto_keine_zeile[webkit]
+FAILED tests/test_oberflaeche.py::test_219_ac10_nach_zuordnen_an_anderen_anhang_zeigt_die_zeile_den_fall_aus_konto[chromium]
+FAILED tests/test_oberflaeche.py::test_219_ac10_nach_zuordnen_an_anderen_anhang_zeigt_die_zeile_den_fall_aus_konto[webkit]
+FAILED tests/test_oberflaeche.py::test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar[chromium-hell]
+FAILED tests/test_oberflaeche.py::test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar[chromium-dunkel]
+FAILED tests/test_oberflaeche.py::test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar[webkit-hell]
+FAILED tests/test_oberflaeche.py::test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar[webkit-dunkel]
+23 failed, 2 passed, 1299 deselected in 68.95s (0:01:08)

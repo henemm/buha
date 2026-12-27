@@ -634,6 +634,51 @@ def lies_freie_belege(pfad: Path) -> tuple[dict[str, Angaben], dict[str, set[str
     return frei, gelernt
 
 
+def lies_belegte_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
+    """#219: zugeordnete Zahlungen (erledigt, EUR, Betrag ≠ 0, Tag von `ab` bis `bis`), je Zeile von `zuordnung` mit
+    `sha256` und den Angaben des Belegs; fehlen diese oder sind sie beschädigt, fällt die Zeile weg. Nur lesend: fehlt
+    die Datei oder eine Tabelle, ist die Liste leer, und nichts wird angelegt."""
+    if not pfad.exists():
+        return []
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    try:
+        if {"transaktion", "zuordnung", "beleg_angaben"} - {z[0] for z in db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return []
+        zeilen = db.execute(
+            "SELECT t.finom_id, substr(t.datum, 1, 10) AS tag, t.betrag, t.gegenpartei, t.zweck, z.sha256, b.angaben "
+            "FROM zuordnung z JOIN transaktion t ON t.finom_id = z.finom_id JOIN beleg_angaben b ON b.sha256 = z.sha256 "
+            "WHERE t.status = 'Completed' AND t.waehrung = 'EUR' AND t.betrag != 0 AND tag BETWEEN ? AND ? "
+            "ORDER BY tag, t.finom_id, z.sha256", (ab, bis)).fetchall()
+    finally:
+        db.close()
+    belegte = []
+    for f, d, b, g, z, sha, text in zeilen:
+        with contextlib.suppress(Exception):  # beschädigter Zwischenstand: Zeile fällt weg
+            belegte.append({"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z, "sha256": sha,
+                            "angaben": _aus_json(text)})
+    return belegte
+
+
+def belegt_mit(kandidat: dict, belegte: list[dict], gelernt: dict[str, set[str]]) -> dict | None:
+    """#219: die schon zugeordnete Zahlung, die nach `_bewerte` zum offenen Anhang `kandidat` passt und deren Beleg
+    erkennbar dasselbe Dokument ist (`_gleiches_dokument`); mehrere: der beste Rang, dann finom_id. Sonst None."""
+    treffer = [((*b[2], z["finom_id"]), z) for z in belegte
+               if (b := _bewerte(z, kandidat, gelernt))[0] and _gleiches_dokument(kandidat, z["angaben"])]
+    return min(treffer, key=lambda x: x[0])[1] if treffer else None
+
+
+def _gleiches_dokument(kandidat: dict, a: Angaben) -> bool:
+    """#219: gleiche Rechnungsnummer (normiert, mindestens `MIN_NUMMER` Zeichen) oder gleicher Betrag (Cent, EUR) und
+    gleiches Datum. Gleicher Betrag und Name allein genügen nicht (Monatsrechnung)."""
+    nummer = normiert(kandidat.get("nummer") or "")
+    if len(nummer) >= MIN_NUMMER and normiert(a.rechnungsnummer or "") == nummer:
+        return True
+    datum = (kandidat.get("datum") or "")[:10]
+    return (kandidat.get("betrag") is not None and a.brutto is not None and a.waehrung == "EUR"
+            and kandidat["betrag"] == _cent(a) and bool(datum) and datum == (a.datum or "")[:10])
+
+
 def _gegenpartei(db: sqlite3.Connection, finom_id: str) -> str:
     z = db.execute("SELECT gegenpartei FROM transaktion WHERE finom_id = ?", (finom_id,)).fetchone()
     return (z[0] or "").strip() if z else ""

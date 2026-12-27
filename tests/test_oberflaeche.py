@@ -6747,3 +6747,179 @@ async def test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich(anhaen
         await expect(ort).to_be_visible()
         assert await im_detail_sichtbar_212(seite, ort), name
         assert await oben_auf_212(seite, ort), name
+
+
+# ==== #219: Offener Anhang sagt, ob eine Zahlung im Konto ihn braucht (AC-7 bis AC-11) =============================
+# Zeile `dt` „Zahlung im Konto“ / `dd.konto` in `#anhangAngaben` direkt nach „Warum offen“. Fall 1 (offene Zahlung
+# passt, aus `zahlungen` des Eintrags): `dd.konto.ok` mit `b` und `small`; Fall 2 bis 4 aus `konto` der Dienst-Antwort.
+# Daten wie #167/#171, die Zahlung Z-AUS (−4,90 €, vor 30 Tagen) geht an „Beispiel Werkstatt GmbH“.
+
+WARN_219 = {"hell": "rgb(194, 65, 45)", "dunkel": "rgb(242, 115, 95)"}
+LEISE_219 = {"hell": "rgb(76, 87, 82)", "dunkel": "rgb(152, 164, 159)"}
+FOLGE_OFFEN_219 = "→ unten archivieren und zuordnen"
+
+
+def zahlungen_219():
+    from conftest import zahlung
+
+    return [zahlung("Z-AUS", tag_vor(30), -490, "Beispiel Werkstatt GmbH", "Auftrag 2026-118")]
+
+
+def konto_219(seite):
+    return seite.locator("#anhangAngaben dd.konto")
+
+
+async def angaben_titel_219(seite):
+    return await seite.evaluate("[...document.querySelectorAll('#anhangAngaben dt')].map(d => d.textContent)")
+
+
+async def farbe_219(ort):
+    return await ort.evaluate("e => getComputedStyle(e).color")
+
+
+def konto_aus_dem_dienst_219(werte, davor=None):
+    """`vorher` für `anhaenge_seite`: ersetzt in jeder Antwort von /api/aufgaben `konto` je Dateiname (None: ohne `konto`)."""
+    async def vorher(seite):
+        if davor is not None:
+            await davor(seite)
+
+        async def aendern(route):
+            echt = await route.fetch()
+            daten = await echt.json()
+            for s in daten.get("stapel", []):
+                if s["dateiname"] in werte:
+                    if werte[s["dateiname"]] is None:
+                        s.pop("konto", None)
+                    else:
+                        s["konto"] = werte[s["dateiname"]]
+            await route.fulfill(response=echt, json=daten)
+
+        await seite.route("**/api/aufgaben", aendern)
+    return vorher
+
+
+async def test_219_ac7_offene_zahlung_passt_zeile_unter_warum_offen_in_akzentfarbe_kasten_bleibt(anhaenge_seite):
+    # GIVEN BuHa (1440 px), ein offener Anhang und eine passende offene Zahlung „Beispiel Werkstatt GmbH“, −4,90 €
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_219(),
+                                 vorher=vorbereiten_167())
+    # WHEN der Anhang gewählt ist (der neueste ist es schon)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    zeile = konto_219(seite)
+    # THEN steht direkt unter „Warum offen“ die Zeile „Zahlung im Konto“, die übrigen Angaben in alter Reihenfolge
+    await expect(zeile).to_be_visible()
+    assert await angaben_titel_219(seite) == ["Warum offen", "Zahlung im Konto", "Eingegangen", "Von", "Datei"]
+    assert await zeile.evaluate("d => d.previousElementSibling.textContent") == "Zahlung im Konto"
+    # THEN erste Zeile in Akzentfarbe, darunter klein die Folge
+    await expect(zeile).to_have_class(re.compile(r"\bok\b"))
+    await expect(zeile).not_to_have_class(re.compile(r"\bleer\b"))
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+    await expect(zeile.locator("small")).to_have_text(FOLGE_OFFEN_219)
+    assert await farbe_219(zeile.locator("b")) == AKZENT["hell"]
+    assert await farbe_219(zeile.locator("small")) == LEISE_219["hell"]
+    oben, unten = await zeile.locator("b").bounding_box(), await zeile.locator("small").bounding_box()
+    assert unten["y"] >= oben["y"] + oben["height"] - 1  # untereinander
+    # THEN der Kasten „Gehört zu einer Zahlung?“ steht wie bisher, der Knopf heißt wie bisher
+    kasten = zahlung_kasten_171(seite)
+    await expect(kasten.get_by_text("Gehört zu einer Zahlung?", exact=True)).to_be_visible()
+    await expect(kasten.locator(".vorschlag")).to_have_count(1)
+    await expect(zahlung_vorschlag_171(seite, "Beispiel Werkstatt GmbH")).to_be_visible()
+    await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_visible()
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+
+
+async def test_219_ac8_schon_belegt_in_warnfarbe_ohne_kasten(anhaenge_seite):
+    # GIVEN ein offener Anhang, dessen Dienst-Antwort konto: {"belegt": "rechnung-118.pdf"} trägt
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"),
+                                 vorher=konto_aus_dem_dienst_219({"scan-auftrag-118.pdf": {"belegt": "rechnung-118.pdf"},
+                                                                  "reiseunterlagen.pdf": {}}))
+    # WHEN der Anhang gewählt ist
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    zeile = konto_219(seite)
+    # THEN „Schon belegt mit rechnung-118.pdf“ in Warnfarbe und die Folge; kein Kasten
+    await expect(zeile).to_have_class(re.compile(r"\bwarn\b"))
+    await expect(zeile.locator("b")).to_have_text("Schon belegt mit rechnung-118.pdf")
+    await expect(zeile.locator("small")).to_have_text("→ wahrscheinlich doppelt, weglassen")
+    assert await farbe_219(zeile.locator("b")) == WARN_219["hell"]
+    assert (await angaben_titel_219(seite))[:2] == ["Warum offen", "Zahlung im Konto"]
+    await expect(zahlung_kasten_171(seite)).to_have_count(0)
+    await expect(seite.get_by_text("Gehört zu einer Zahlung?", exact=True)).to_have_count(0)
+    # THEN die Knöpfe bleiben wie bisher
+    await expect(knopf(seite, "Archivieren")).to_be_visible()
+    await expect(knopf(seite, "Weglassen")).to_be_visible()
+
+
+async def test_219_ac9_keine_passende_noch_nicht_pruefbar_und_ohne_konto_keine_zeile(anhaenge_seite):
+    # GIVEN je ein Anhang mit konto: {}, konto: {"bis": "2026-12-15"} und ohne konto
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf", "vertrag-2027.pdf"),
+                                 vorher=konto_aus_dem_dienst_219({"scan-auftrag-118.pdf": {},
+                                                                  "reiseunterlagen.pdf": {"bis": "2026-12-15"},
+                                                                  "vertrag-2027.pdf": None}))
+    zeile = konto_219(seite)
+    # WHEN der erste gewählt ist, THEN „Keine passende“ ohne zweite Zeile, ohne Farbe
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await expect(zeile).to_have_text("Keine passende")
+    await expect(zeile.locator("small")).to_have_count(0)
+    await expect(zeile).not_to_have_class(re.compile(r"\b(ok|warn|leer)\b"))
+    assert (await angaben_titel_219(seite))[:2] == ["Warum offen", "Zahlung im Konto"]
+    # WHEN der zweite gewählt wird, THEN „Noch nicht prüfbar“ mit „Konto reicht erst bis 15.12.“
+    await anhang_zeile(seite, "Ihre Reiseunterlagen").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    await expect(zeile.locator("span")).to_have_text("Noch nicht prüfbar")
+    await expect(zeile.locator("small")).to_have_text("Konto reicht erst bis 15.12.")
+    await expect(zeile).not_to_have_class(re.compile(r"\b(ok|warn|leer)\b"))
+    # WHEN der dritte gewählt wird, THEN fehlt die Zeile „Zahlung im Konto“
+    await anhang_zeile(seite, "Vertrag und Konditionen 2027").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Software Ltd.")
+    await expect(zeile).to_have_count(0)
+    assert await angaben_titel_219(seite) == ["Warum offen", "Eingegangen", "Von", "Datei"]
+
+
+async def test_219_ac10_nach_zuordnen_an_anderen_anhang_zeigt_die_zeile_den_fall_aus_konto(anhaenge_seite):
+    # GIVEN zwei Anhänge, deren einzige passende offene Zahlung Z-AUS ist; konto beider ist {}
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_219(),
+                                 vorher=konto_aus_dem_dienst_219({"scan-auftrag-118.pdf": {}, "reiseunterlagen.pdf": {}},
+                                                                 davor=vorbereiten_167()))
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    zeile = konto_219(seite)
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+    # WHEN die Zahlung dem anderen Anhang zugeordnet wird
+    await anhang_zeile(seite, "Ihre Reiseunterlagen").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(1)
+    await zuordnen_knoepfe_171(seite).click()
+    await expect(seite.get_by_text("Beleg zugeordnet: reiseunterlagen.pdf", exact=True)).to_be_visible()
+    # WHEN danach der erste Anhang gewählt wird
+    await anhang_zeile(seite, "Ihr Auftrag 2026-118").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    # THEN zeigt die Zeile nicht mehr die Zahlung, sondern den Fall aus konto; der Kasten fehlt
+    await expect(zeile).to_have_text("Keine passende")
+    await expect(zeile).not_to_have_class(re.compile(r"\bok\b"))
+    await expect(zeile.get_by_text(FOLGE_OFFEN_219)).to_have_count(0)
+    await expect(zahlung_kasten_171(seite)).to_have_count(0)
+    await expect(knopf(seite, "Archivieren")).to_be_visible()
+
+
+@pytest.mark.parametrize("schema", ["hell", "dunkel"])
+async def test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_lesbar(anhaenge_seite, schema):
+    # GIVEN BuHa mit 390 px Breite und ein Anhang mit Fall 1
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_219(),
+                                 vorher=vorbereiten_167(), groesse=HANDY, schema=schema)
+    # WHEN der Anhang angezeigt wird
+    await anhang_zeile(seite, "Ihr Auftrag 2026-118").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    zeile = konto_219(seite)
+    await expect(zeile.locator("b")).to_have_text(f"Beispiel Werkstatt GmbH, 4,90 €, {kurz(tag_vor(30))}, ohne Beleg")
+    await expect(zeile.locator("small")).to_have_text(FOLGE_OFFEN_219)
+    # THEN kein waagerechtes Rollen und kein abgeschnittener Text
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    lage = await zeile.evaluate("""d => { const r = d.getBoundingClientRect(), z = d.parentElement;
+        const kinder = [...d.children].map(k => k.getBoundingClientRect());
+        return {dd: d.scrollWidth <= d.clientWidth + 1, zeile: z.scrollWidth <= z.clientWidth + 1,
+                innen: kinder.every(k => k.width > 0 && k.left >= r.left - 1 && k.right <= r.right + 1),
+                rand: r.left >= 0 && r.right <= innerWidth,
+                ellipse: [d, ...d.children].some(e => getComputedStyle(e).textOverflow === 'ellipsis')}; }""")
+    assert lage == {"dd": True, "zeile": True, "innen": True, "rand": True, "ellipse": False}, lage
+    # THEN hell und dunkel lesbar: Akzentfarbe des Schemas, Kontrast mindestens 4,5
+    assert await farbe_219(zeile.locator("b")) == AKZENT[schema]
+    for ort in (zeile.locator("b"), zeile.locator("small"), seite.locator("#anhangAngaben dt").nth(1)):
+        assert await ort.evaluate(KONTRAST) >= 4.5, (schema, str(ort))
