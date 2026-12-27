@@ -2,8 +2,10 @@
 
 import { installierenPruefen } from '/app/installieren.js';
 import { hoeheBeobachten } from '/app/viewport.js';
+import { tastaturBeobachten } from '/app/tastatur.js';
 
 hoeheBeobachten();
+tastaturBeobachten();
 
 const $ = s => document.querySelector(s);
 

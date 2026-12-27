@@ -2216,7 +2216,7 @@ async def pruef_seite(aiohttp_server, aiohttp_unused_port, browser_22, buha, mer
     `seite.m` ist die Merkliste, `seite.sha` Dateiname -> sha256, `seite.art` der Browser."""
     kontexte = []
 
-    async def oeffnen(buchungen=None, groesse=BREIT, schema="hell", anhaenge=(), zahlungen=None):
+    async def oeffnen(buchungen=None, groesse=BREIT, schema="hell", anhaenge=(), zahlungen=None, vorher=None):
         port = aiohttp_unused_port()
         m = merkliste(list(anhaenge))
         if zahlungen is not None:
@@ -2234,6 +2234,8 @@ async def pruef_seite(aiohttp_server, aiohttp_unused_port, browser_22, buha, mer
         seite.anfragen, seite.adresse, seite.m, seite.sha = [], adresse, m, m.buchung_sha
         seite.art = browser_22.browser_type.name
         seite.on("request", lambda a: seite.anfragen.append(a.method + " " + a.url))
+        if vorher:
+            await vorher(seite)
         await seite.goto(adresse + "/")
         return seite
 
@@ -7801,6 +7803,102 @@ async def test_283_alle_ansichten_laden_nur_vom_eigenen_dienst(anhaenge_seite):
     assert fremd == []
     assert any(a.endswith(".woff2") for a in seite.anfragen)  # die Schriften kommen vom Dienst
     assert len(seite.anfragen) > 5  # es wurde wirklich etwas geladen, die Prüfung ist nicht leer
+
+
+# ==== #282 (PWA-09): Speichern bleibt bei offener Tastatur sichtbar ================================================
+
+# Vorgetäuschter sichtbarer Teil (visualViewport): ohne Gerät öffnet sich keine Tastatur; `window.__vv.tastatur(px)`
+# lässt den sichtbaren Teil um px niedriger werden als das Fenster und meldet das wie iOS mit „resize“.
+SICHTBAR_VORTAEUSCHEN = """(() => {
+  const vv = new EventTarget();
+  vv.offsetTop = 0; vv.offsetLeft = 0; vv.scale = 1; vv.pageTop = 0; vv.pageLeft = 0;
+  vv.width = innerWidth; vv.height = innerHeight;
+  vv.tastatur = px => { vv.width = innerWidth; vv.height = innerHeight - px; vv.dispatchEvent(new Event('resize')); };
+  Object.defineProperty(window, 'visualViewport', { get: () => vv, configurable: true });
+  window.__vv = vv;
+})()"""
+# Ein Browser ohne visualViewport (ältere Fassungen).
+OHNE_SICHTBAR = "Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true })"
+
+FELDSCHRIFTEN = """() => {
+  // Später eingeblendete Felder (Teilbeträge, Konten, Suchfeld): wie app.js sie baut, in ihren Kästen.
+  for (const [ort, html] of [['#aufteilen', '<div class="r"><div class="fl"><input class="feld teil-netto"></div><select class="feld teil-satz"></select></div>'],
+                             ['#konten', '<div class="konto-zeile r"><select class="feld konto-wahl"></select><input class="feld konto-betrag"></div>'],
+                             ['#pruefKasten', '<input class="feld suchfeld">']]) {
+    const d = document.createElement('div'); d.innerHTML = html; d.dataset.test282 = ''; document.querySelector(ort).append(d);
+  }
+  const felder = [...document.querySelectorAll('input, select, textarea')]
+    .filter(f => !['checkbox', 'radio', 'file', 'hidden', 'button', 'submit'].includes(f.type));
+  return felder.map(f => [f.id || f.className, parseFloat(getComputedStyle(f).fontSize)]);
+}"""
+
+
+async def test_282_ac1_alle_eingabefelder_mindestens_16px(pruef_seite):
+    seite = await pruef_seite(groesse=HANDY)
+    await oeffne_pruefen(seite)
+    groessen = await seite.evaluate(FELDSCHRIFTEN)
+    namen = {n for n, _ in groessen}
+    assert {"wahlLieferant", "wahlKonto", "hinweisText", "zhinweisText", "adresse", "code", "suche", "aufSuche",
+            "feld teil-netto", "feld konto-betrag", "feld suchfeld"} <= namen
+    zu_klein = [(n, g) for n, g in groessen if g < 16]
+    assert zu_klein == [], seite.art
+
+
+async def test_282_ac2_tastaturhoehe_rechnung(pruef_seite):
+    seite = await pruef_seite(groesse=HANDY)
+    werte = await seite.evaluate("""async () => {
+      const { tastaturHoehe } = await import('/app/tastatur.js');
+      return [[800, 500, 0], [800, 400, 100], [800, 740, 0], [800, 721, 0], [800, 720, 0], [800, 900, 0], [800, 800, 50]]
+        .map(([innen, hoehe, oben]) => tastaturHoehe({ innen, hoehe, oben }));
+    }""")
+    assert werte == [300, 300, 0, 0, 80, 0, 0]
+
+
+async def test_282_ac3_stimmt_so_bleibt_bei_tastatur_sichtbar(pruef_seite):
+    async def vortaeuschen(seite):
+        await seite.add_init_script(SICHTBAR_VORTAEUSCHEN)
+
+    seite = await pruef_seite(groesse=HANDY, vorher=vortaeuschen)
+    await oeffne_pruefen(seite)
+    await seite.locator("#hinweisText").focus()
+    await seite.evaluate("window.__vv.tastatur(300)")
+    await expect(seite.locator("html")).to_have_class(re.compile(r"\btastatur\b"))
+    # Ganz im sichtbaren Teil (oben 0 bis innen − 300), auch nach dem Rücken des Felds.
+    await seite.wait_for_function("""() => { const r = document.querySelector('#stimmt').getBoundingClientRect(), vv = window.__vv;
+      return r.height > 0 && r.top >= vv.offsetTop && r.bottom <= vv.offsetTop + vv.height; }""", timeout=3000)
+    await asyncio.sleep(0.6)
+    assert await seite.evaluate("""() => { const r = document.querySelector('#stimmt').getBoundingClientRect(), vv = window.__vv;
+      return r.top >= vv.offsetTop && r.bottom <= vv.offsetTop + vv.height; }"""), seite.art
+    assert await seite.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--tastatur').trim()") == "300px"
+
+
+async def test_282_ac4_ohne_tastatur_bleibt_alles_wie_bisher(pruef_seite):
+    async def vortaeuschen(seite):
+        await seite.add_init_script(SICHTBAR_VORTAEUSCHEN)
+
+    seite = await pruef_seite(groesse=HANDY, vorher=vortaeuschen)
+    await oeffne_pruefen(seite)
+    await seite.locator("#hinweisText").focus()
+    await seite.evaluate("window.__vv.tastatur(40)")  # Adressleiste, keine Tastatur
+    await asyncio.sleep(0.4)
+    assert not await seite.evaluate("document.documentElement.classList.contains('tastatur')")
+    assert await seite.evaluate("getComputedStyle(document.querySelector('#stimmt')).position") != "sticky"
+
+
+async def test_282_ac5_ohne_visual_viewport_startet_die_app(pruef_seite):
+    fehler = []
+
+    async def ohne(seite):
+        await seite.add_init_script(OHNE_SICHTBAR)
+        seite.on("pageerror", lambda f: fehler.append(str(f)))
+
+    seite = await pruef_seite(groesse=HANDY, vorher=ohne)
+    assert await seite.evaluate("window.visualViewport === undefined")
+    await oeffne_pruefen(seite)
+    await seite.locator("#hinweisText").focus()
+    await asyncio.sleep(0.4)
+    assert not await seite.evaluate("document.documentElement.classList.contains('tastatur')")
+    assert fehler == []
 
 
 # ==== #285: Hilfe zum Installieren (PWA-24), Karte unten ===============================================================
