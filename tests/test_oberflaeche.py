@@ -5377,8 +5377,9 @@ async def test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren
     await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_visible()
     await expect(knopf(seite, "Archivieren")).to_have_count(0)
     await expect(knopf(seite, "Weglassen")).to_be_visible()
-    oben, unten = await kasten.bounding_box(), await knopf(seite, "Ohne Zahlung archivieren").bounding_box()
-    assert oben["y"] + oben["height"] <= unten["y"]
+    # #212: am Desktop klebt die Knopfreihe unten über dem Kasten, deshalb zählt die Reihenfolge im Inhalt
+    assert await kasten.evaluate("k => !!(k.compareDocumentPosition(document.querySelector('#entscheiden'))"
+                                 " & Node.DOCUMENT_POSITION_FOLLOWING)")
     # WHEN die offene Mail gewählt wird, THEN derselbe Kasten mit ihrer Zahlung
     await anhang_zeile(seite, "Ihre Reiseunterlagen").click()
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
@@ -6617,3 +6618,108 @@ async def test_208_b3_nachsehen_verwirft_eine_antwort_von_vor_dem_senden(anhaeng
     await expect(zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")).to_have_text("Vorschlag")
     await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
     await expect(hinweis_kasten(seite).locator("li.wartet")).to_have_count(0)
+
+
+# ==== #212: Knöpfe des offenen Anhangs bleiben am Desktop sichtbar (Entwurf A „Knöpfe kleben unten“) ===================
+# Daten wie #171/#167 (erfunden): drei Zahlungen ohne Beleg mit 4,90 € passen zum Anhang, der Inhalt der Detailspalte
+# wird damit länger als sichtbar. Die Knopfreihe klebt unten in der rollenden Spalte, über der Glas-Leiste.
+
+def zahlungen_212():
+    from conftest import zahlung
+
+    return zahlungen_167() + [zahlung("Z-AUS2", tag_vor(32), -490, "Erfundene Kasse", "Barzahlung Werkstatt"),
+                              zahlung("Z-AUS3", tag_vor(34), -490, "Beispiel Tankstelle", "Kartenzahlung 4711")]
+
+
+async def seite_212(anhaenge_seite, zahlungen=True):
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "vertrag-2027.pdf"),
+                                 zahlungen=zahlungen_212() if zahlungen else None, vorher=vorbereiten_167())
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    return seite
+
+
+async def detail_212(seite):
+    """Sichtbarer Bereich der Detailspalte (bis zur Glas-Leiste) und ob ihr Inhalt länger ist als sie."""
+    return await seite.evaluate("""() => { const d = document.querySelector('#anhang'), r = d.getBoundingClientRect();
+        return {oben: r.top, unten: Math.min(r.bottom, document.querySelector('#nav').getBoundingClientRect().top),
+                laeuft_ueber: d.scrollHeight > d.clientHeight + 1}; }""")
+
+
+async def im_detail_sichtbar_212(seite, ort):
+    box, d = await ort.bounding_box(), await detail_212(seite)
+    return box is not None and box["y"] >= d["oben"] - 0.5 and box["y"] + box["height"] <= d["unten"] + 0.5
+
+
+async def oben_auf_212(seite, ort):
+    """Kein anderes Element liegt über der Mitte von `ort` (der Klick erreicht ihn)."""
+    return await ort.evaluate("e => { const r = e.getBoundingClientRect(); "
+                              "const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); "
+                              "return t === e || e.contains(t); }")
+
+
+async def test_212_ac1_knoepfe_ohne_rollen_im_sichtbaren_bereich_und_klickbar(anhaenge_seite):
+    # GIVEN Desktop 1440×900, ein offener Anhang mit mehreren Zahlungsvorschlägen, Inhalt länger als die Spalte
+    seite = await seite_212(anhaenge_seite)
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(3)
+    assert (await detail_212(seite))["laeuft_ueber"]
+    # WHEN das Detail angezeigt wird, ohne zu rollen
+    assert await seite.evaluate("document.querySelector('#anhang').scrollTop") == 0
+    # THEN liegen beide Knöpfe vollständig sichtbar in der Spalte über der Glas-Leiste, der Klick erreicht den Knopf
+    for name in ("Ohne Zahlung archivieren", "Weglassen"):
+        ort = knopf(seite, name)
+        await expect(ort).to_be_visible()
+        assert await im_detail_sichtbar_212(seite, ort), name
+        assert await oben_auf_212(seite, ort), name
+    sha = seite.m.sha("scan-auftrag-118.pdf")
+    await knopf(seite, "Ohne Zahlung archivieren").click()  # ohne force; der Mausklick archiviert ohne Rückfrage (#13)
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
+    assert [e.sha256 for e in seite.m.index()] == [sha]
+
+
+async def test_212_ac2_nach_rollen_bis_unten_knoepfe_sichtbar_letzte_zeile_und_hinweis_erreichbar(anhaenge_seite):
+    # GIVEN dieselbe Lage
+    seite = await seite_212(anhaenge_seite)
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(3)
+    # WHEN die Detailspalte bis ganz nach unten gerollt wird
+    await seite.locator("#anhang").evaluate("d => d.scrollTop = d.scrollHeight")
+    await seite.wait_for_timeout(100)
+    # THEN bleiben beide Knöpfe sichtbar, letzte Vorschlagszeile samt „Zuordnen“ und Hinweissatz sind frei
+    for name in ("Ohne Zahlung archivieren", "Weglassen"):
+        assert await im_detail_sichtbar_212(seite, knopf(seite, name)), name
+    letzte = zahlung_kasten_171(seite).locator(".vorschlag").last
+    zuordnen = letzte.get_by_role("button", name="Zuordnen", exact=True)
+    hinweis = seite.locator("#anhang").get_by_text(HINWEIS_ENTSCHEIDEN, exact=True)
+    for ort in (letzte, zuordnen, hinweis):
+        await ort.scroll_into_view_if_needed()
+        assert await im_detail_sichtbar_212(seite, ort), ort
+        assert await oben_auf_212(seite, ort), ort
+    await zuordnen.click(trial=True)  # ohne force: kein anderes Element fängt den Klick
+
+
+async def test_212_ac3_kurzer_inhalt_knopfreihe_direkt_unter_dem_letzten_inhalt(anhaenge_seite):
+    # GIVEN ein offener Anhang mit kurzem Inhalt (keine Vorschläge)
+    seite = await seite_212(anhaenge_seite, zahlungen=False)
+    await expect(zahlung_kasten_171(seite)).to_have_count(0)
+    assert not (await detail_212(seite))["laeuft_ueber"]
+    # THEN heißt der Knopf „Archivieren“ und die Reihe steht direkt unter den Angaben, nicht am unteren Rand
+    await expect(knopf(seite, "Archivieren")).to_be_visible()
+    angaben = await seite.locator("#anhangAngaben").bounding_box()
+    reihe = await seite.locator("#entscheiden").bounding_box()
+    abstand = reihe["y"] - (angaben["y"] + angaben["height"])
+    assert 0 <= abstand <= 40, abstand
+    assert reihe["y"] + reihe["height"] < (await detail_212(seite))["unten"] - 100
+
+
+async def test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich(anhaenge_seite):
+    # GIVEN die Rückfrage „Wirklich archivieren?“ ist offen bei langem Inhalt
+    seite = await seite_212(anhaenge_seite)
+    await expect(zuordnen_knoepfe_171(seite)).to_have_count(3)
+    await seite.keyboard.press("a")  # die Taste öffnet die Rückfrage (#13)
+    await expect(seite.locator("#frage")).to_be_visible()
+    await seite.locator("#anhang").evaluate("d => d.scrollTop = 0")
+    # THEN liegen „Ja, archivieren“ und „Abbrechen“ im sichtbaren Bereich der Spalte und sind klickbar
+    for name in ("Ja, archivieren", "Abbrechen"):
+        ort = knopf(seite, name)
+        await expect(ort).to_be_visible()
+        assert await im_detail_sichtbar_212(seite, ort), name
+        assert await oben_auf_212(seite, ort), name
