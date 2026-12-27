@@ -208,7 +208,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zhinweis.senden": "Senden", "zhinweis.antworten": "Antworten", "zhinweis.uebernehmen": "Übernehmen",
         "zhinweis.verwerfen": "Verwerfen",
         "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
-                               "„Übernehmen“ klickst."}
+                               "„Übernehmen“ klickst.",
+        **WORTLAUTE_219}  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -6197,3 +6198,14 @@ async def test_219_ac6_unlesbare_datenbank_kein_konto_und_anhaenge_wie_bisher(za
     assert len(daten["stapel"]) == 3
     assert all("konto" not in s for s in daten["stapel"])
     assert all(s["zahlungen"] == [] for s in daten["stapel"])
+
+
+async def test_219_ac6_fehlende_datenbank_kein_konto(zahlungen_client):
+    # GIVEN `[zuordnung] ab` gesetzt, aber bewegungen.sqlite gibt es gar nicht (keine Kontodaten)
+    c = await zahlungen_client(None)
+    assert c.m.konfig.zuordnung_ab and not c.m.bewegungen.exists()
+    # WHEN /api/aufgaben gelesen wird, THEN 200, kein Eintrag trägt konto, die drei Anhänge stehen wie bisher
+    daten = await _aufgaben_171(c)
+    assert len(daten["stapel"]) == 3
+    assert all("konto" not in s for s in daten["stapel"])
+    assert not c.m.bewegungen.exists()  # Lesen legt nichts an

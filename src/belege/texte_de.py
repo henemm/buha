@@ -84,6 +84,14 @@ TEXTE = {
     "anhang.ansehen": "Anhang ansehen",
     "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
     "anhang.grund": "Warum offen",
+    "anhang.konto": "Zahlung im Konto",  # #219: Zeile nach „Warum offen“
+    "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
+    "anhang.konto.offen.folge": "→ unten archivieren und zuordnen",
+    "anhang.konto.spaeter": "Noch nicht prüfbar",
+    "anhang.konto.spaeter.folge": "Konto reicht erst bis {tag}",
+    "anhang.konto.belegt": "Schon belegt mit {datei}",
+    "anhang.konto.belegt.folge": "→ wahrscheinlich doppelt, weglassen",
+    "anhang.konto.keine": "Keine passende",
     "anhang.archivieren": "Archivieren",
     "anhang.ohne_zahlung": "Ohne Zahlung archivieren",  # #171: solange der Kasten Zahlungen vorschlägt
     "anhang.weglassen": "Weglassen",

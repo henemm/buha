@@ -530,6 +530,29 @@ function anhangZeigen(a) {
   $('#ansehen').href = '/api/aufgaben/' + a.sha256 + '/datei';
   angabenSetzen('#anhangAngaben', [['anhang.grund', a.grund], ['beleg.eingegangen', a.datum && tag(a.datum) + a.datum.slice(0, 4)],
     ['beleg.von', a.von], ['beleg.datei', a.dateiname]]); // #202: der Betreff steht in der Unterzeile
+  const konto = kontoAngabe(a), grund = a.grund && $('#anhangAngaben').firstElementChild;
+  if (konto) grund ? grund.after(konto) : $('#anhangAngaben').prepend(konto);
+}
+/** #219: Zeile zum Konto (anhang.konto): Fall 1 aus den noch offenen Zahlungen des Eintrags (wie der Kasten), sonst `konto`. */
+function kontoAngabe(a) {
+  const v = (a.zahlungen ?? []).find(x => zahlungen.some(z => z.finom_id === x.finom_id)), k = a.konto;
+  if (!v && !k) return null;
+  const dd = el('dd', 'konto'), d = el('div');
+  if (v) {
+    const werte = { name: zahlungName(v), betrag: euro(Math.abs(v.betrag)), tag: tag(v.datum) };
+    dd.classList.add('ok');
+    dd.append(el('b', null, T['anhang.konto.offen'].replace(/\{(name|betrag|tag)\}/g, (_, n) => werte[n])),
+      el('small', null, T['anhang.konto.offen.folge']));
+  } else if (k.bis) {
+    dd.append(el('span', null, T['anhang.konto.spaeter']),
+      el('small', null, T['anhang.konto.spaeter.folge'].replace('{tag}', () => tag(k.bis))));
+  } else if (k.belegt) {
+    dd.classList.add('warn');
+    dd.append(el('b', null, T['anhang.konto.belegt'].replace('{datei}', () => k.belegt)),
+      el('small', null, T['anhang.konto.belegt.folge']));
+  } else dd.append(el('span', null, T['anhang.konto.keine']));
+  d.append(el('dt', null, T['anhang.konto']), dd);
+  return d;
 }
 function leisteZeigen(schluessel, a) {
   clearTimeout(leisteUhr);

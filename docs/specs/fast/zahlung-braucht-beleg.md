@@ -105,3 +105,11 @@ Sichtbare Texte, wörtlich (neu in `texte_de.py`):
 - Alle AC-Tests grün, betroffene Testdateien grün, CI grün.
 - Durchlauf in BuHa lokal mit erfundenen Daten als Bildbeleg (Fälle 1–4).
 - Auf dem Server ausgeliefert; Issue #219 mit Ergebnis kommentiert und geschlossen.
+
+## Klarstellungen
+
+Tech Lead, 27.12.2026, während der Umsetzung:
+
+- **Fall 5 umfasst eine fehlende `bewegungen.sqlite`.** Ist `[zuordnung] ab` gesetzt, die Datei aber nicht vorhanden, trägt kein Eintrag `konto` (keine Zeile). Sonst zeigte die Zeile „Keine passende“, obwohl keine Kontodaten vorliegen. `lies_belegte_zahlungen` selbst liefert bei fehlender Datei weiter eine leere Liste (AC-1).
+- **Belegter Beleg ohne Eintrag im Index:** Ohne Dateinamen kann Fall 3 nichts nennen; eine solche Zahlung zählt für Fall 3 nicht, der Anhang fällt auf Fall 4 zurück. Ein unlesbarer Index ergibt Fall 5.
+- **Grenze von Fall 2:** „nach `bis`“ heißt echt später; ein Anhang genau am Tag `bis` ist prüfbar.
