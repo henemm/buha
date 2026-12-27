@@ -1,5 +1,6 @@
 // Die Web-App: Sie zeigt nur Texte aus dem Textkatalog (/api/texte/de); hier steht kein sichtbarer Wortlaut.
 
+import { installierenPruefen } from '/app/installieren.js';
 import { hoeheBeobachten } from '/app/viewport.js';
 
 hoeheBeobachten();
@@ -110,6 +111,7 @@ function ansicht(liste, titel, schritt) {
   $('#schritt2').hidden = schritt !== 2;
   meldung();
   knoepfe();
+  installierenPruefen();
 }
 const schritt1 = () => ansicht(false, 'anmeldung.adresse.titel', 1);
 function schritt2(a) {
@@ -1801,6 +1803,7 @@ async function versionZeigen() {
 const neueVersionZeigen = () => {
   const w = wartet();
   $('#neu').hidden = !w;
+  installierenPruefen(); // #285: Die Versionskarte hat Vorrang
   if (w) helferWort(w).then(wort => {
     if (T['neu.satz']) $('#neuSatz').textContent = wort ? T['version.satz'].replace('{wort}', wort) : T['neu.satz'];
   });
@@ -1838,7 +1841,7 @@ function helferStarten() {
   }).catch(() => {});
 }
 $('#neuLaden').onclick = uebernehmen;
-$('#neuSpaeter').onclick = () => { $('#neu').hidden = true; }; // die alte Fassung läuft weiter
+$('#neuSpaeter').onclick = () => { $('#neu').hidden = true; installierenPruefen(); }; // die alte Fassung läuft weiter
 // #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') neueVersionZeigen(); });
 

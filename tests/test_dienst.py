@@ -217,6 +217,14 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
                                "„Übernehmen“ klickst.",
         # #236: Versionswort im Hinweis und im Tastenkürzel-Blatt
         "version.satz": "{wort} · BuHa lädt dabei einmal neu.", "version.zeile": "So heißt die Version, die du gerade benutzt.",
+        # #285: Hilfe zum Installieren (Wortlaut aus der Spec, Entwurf A)
+        "installieren.titel": "BuHa auf den Startbildschirm",
+        "installieren.satz": "Dann öffnet sich BuHa wie eine eigene App, ohne Adresszeile.",
+        "installieren.iphone.teilen": "In Safari auf „Teilen“ tippen. Fehlt der Knopf, lange auf die Adresszeile drücken.",
+        "installieren.iphone.home": "„Zum Home-Bildschirm“ wählen.", "installieren.iphone.hinzufuegen": "Auf „Hinzufügen“ tippen.",
+        "installieren.android.menue": "Oben rechts auf die drei Punkte tippen.",
+        "installieren.android.waehlen": "„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.",
+        "installieren.verstanden": "Verstanden", "installieren.spaeter": "Später", "installieren.los": "Installieren",
         **WORTLAUTE_219, **WORTLAUTE_251,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang; #251: Suche in Aufgaben
         **WORTLAUTE_252, **WORTLAUTE_260}  # #252: Urteil „Beleg prüfen“; #260: Herkunft „Firmenpostfach“
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE

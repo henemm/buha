@@ -72,6 +72,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .neu p{margin:0;color:var(--muted)}
 .neu-zeile{display:flex;justify-content:flex-end;gap:10px}
 .mit-leiste .neu,.mit-leiste .leiste{bottom:var(--ueber-leiste)}
+#installieren{z-index:6} /* #285: unter der Rückgängig-Leiste (gleiche Ebene, später im Blatt), über dem Verlauf der Glas-Leiste */
+#installieren ol{margin:14px 0}
 
 
 /* Bereiche als Glas-Leiste unten mittig (#165, ADR-0024): Symbol über dem Wort, gewählter Bereich als Pille im Akzent */

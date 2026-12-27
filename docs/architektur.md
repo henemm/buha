@@ -33,6 +33,8 @@ BuHa ist installierbar: `/manifest.webmanifest` beschreibt die App (Name, Farben
 mit Gerüst, Skript, Gestaltung, Symbol, Schriften und Texten; so startet das Gerüst ohne Netz. `/api/aufgaben` geht nie
 über den Vorrat. Eine neue Fassung wartet, bis man in der Karte „Neue Version verfügbar“ auf „Aktualisieren“ tippt; ein
 unvollständig geladenes Update wird verworfen. Die Symbole `symbol-*.png` erzeugt `werkzeuge/symbole.py` aus `symbol.svg`.
+Auf dem Handy zeigt `installieren.js` einmal je Gerät eine Karte, wie die App auf den Startbildschirm kommt; die Karte
+„Neue Version“ hat Vorrang (#285, [ADR-0037](adr/0037-hilfe-zum-installieren.md)).
 
 **Tastaturbedienung (#57):** Am Desktop lassen sich Belege und offene Anhänge ohne Maus bedienen (Steuerung in `app.js`,
 Dialog und Tastenzeichen in `index.html` und `app.css`, Wortlaute im Textkatalog). Pfeil runter/hoch oder J/K wählen den
