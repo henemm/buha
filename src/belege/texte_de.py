@@ -226,6 +226,11 @@ TEXTE = {
     "recherche.schwach": "Mögliche Rechnung, aber zu unsicher zum Zuordnen: {begruendung}",
     "recherche.keiner": "Die Recherche hat keinen passenden Beleg gefunden.",
     "recherche.schritt": "Nächster Schritt: {schritt}",
+    # #198: DATEV-Funde im Kasten
+    "recherche.datev": "Beleg liegt bei DATEV",
+    "recherche.datev.hinweis": "Der Beleg bleibt bei DATEV, ins Archiv kommt nichts.",
+    "recherche.datev.erledigt": "Zahlung bei DATEV gedeckt",
+    "recherche.datev.fehler": "Den Beleg gibt es im DATEV-Bestand nicht mehr.",
     # #22: Buchungen prüfen (Gruppe, Prüfansicht, Sicherheitsstufe, Zoom)
     "buchungen.titel": "Buchungen zum Prüfen",
     "buchungen.anzahl.viele": "{n} Buchungen",

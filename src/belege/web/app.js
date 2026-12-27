@@ -571,6 +571,7 @@ function vorschlaegeZeigen(p, meldung) {
   if (p.vorschlaege?.length) kasten.append(el('p', 'dsub', T['zuordnen.untertitel']));
   kasten.append(zeilen);
   for (const v of p.vorschlaege ?? []) zeilen.append(vorschlagZeile(p, v));
+  if (p.vorschlaege?.some(v => v.quelle === 'datev')) kasten.append(el('p', 'recherche-hinweis', T['recherche.datev.hinweis']));
   if (p.hinweis) kasten.append(...rechercheHinweis(p.hinweis));
   kasten.append(...sucheFeld(p));
   const m = el('div', 'meldung', meldung ? T[meldung] : null);
@@ -590,8 +591,8 @@ function rechercheHinweis(h) {
  *  mit Marke, Sicherheit und Begründung; ein reiner Postfach-Fund trägt als Titel den Fundort. */
 function vorschlagZeile(p, v) {
   const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
-  const postfach = v.quelle === 'postfach', r = v.recherche;
-  txt.append(el('b', null, v.titel || v.dateiname || T['recherche.postfach']));
+  const datev = v.quelle === 'datev', postfach = v.quelle === 'postfach' || datev, r = v.recherche;
+  txt.append(el('b', null, v.titel || v.dateiname || T[datev ? 'recherche.datev' : 'recherche.postfach']));
   if (r?.begruendung) txt.append(el('span', 'begruendung', r.begruendung));
   if (!postfach) txt.append(el('span', 'herkunft', T['zuordnen.quelle.' + v.quelle]));
   txt.append(el('span', null, [v.betreff, v.dateiname].filter(Boolean).join(' · ')), marken);
@@ -727,7 +728,7 @@ async function quelleAendern(p, adresse, aktion) {
   m.hidden = false;
 }
 const ZUORDNEN_FEHLER = { vergeben: 'zuordnen.fehler.vergeben', weg: 'zuordnen.fehler.weg', archiv: 'belege.fehler.archiv',
-  postfach: 'anhang.fehler.postfach' };
+  postfach: 'anhang.fehler.postfach', bestand: 'recherche.datev.fehler' };
 /** Zuordnen: bei Erfolg verschwinden Zahlung und offener Anhang, die nächste Zahlung (#171: vom Anhang aus der nächste
  * Anhang) ist gewählt; sonst steht der Satz im Kasten. */
 async function zuordnen(p, v, vomAnhang = false) {
@@ -750,7 +751,7 @@ async function zuordnen(p, v, vomAnhang = false) {
   if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung);
   offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
-  leisteNachgereicht(v.dateiname || daten.dateiname, 'zuordnen.erledigt');
+  leisteNachgereicht(v.dateiname || daten.dateiname, daten.datev ? 'recherche.datev.erledigt' : 'zuordnen.erledigt');
 }
 // ---- Nachreichen (#85, Entwurf A): Datei wählen, prüfen, ablegen ------ -------------------------------------------
 const NACHREICHEN_MAX = 20 * 1024 * 1024;

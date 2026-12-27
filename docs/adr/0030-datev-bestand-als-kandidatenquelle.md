@@ -29,3 +29,7 @@ DATEV-Belege weiter nur über die feste Regel (#156): sicher, aber Zahlungen, de
 ## Folgen
 
 Für offene Ausgaben können Vorschläge „Beleg liegt bei DATEV“ entstehen, ohne dass etwas archiviert, zugeordnet oder angezeigt wird. Rechenzeit: Angaben des Bestandsrests werden je Lauf einmal gelesen; ist das zu langsam, folgt ein Cache als eigener Schritt. Scans ohne lesbaren Text werden nie Kandidat; die Messung zeigt das als „wahrer Beleg nicht unter Kandidaten“. Anzeige und Bestätigen folgen in #198, Einschalten in #178. Vor dem Einschalten muss der Funde-Kasten (#177) DATEV-Funde ohne Mail behandeln: Sie haben keine `mail_id` und würden sonst als Postfach-Fund erscheinen.
+
+## Nachtrag #198: Anzeige und Bestätigen
+
+DATEV-Funde der Stufe sicher oder mittel erscheinen im Kasten „Passt einer dieser Belege?“ mit dem Fundort „Beleg liegt bei DATEV“; sie sind an `quelle = datev` erkennbar und führen nie zu Gmail (auch ein Postfach-Fund ohne `mail_id` ergibt 404). „Ansehen“ liest die Datei über die Prüfsumme aus dem Bestandsordner (nie ein Pfad aus der Anfrage; fehlt sie: 410 `bestand`). „Zuordnen“ bestätigt nur: eine Zeile in `datev_deckung` mit Regel `manuell` (`Speicher.decke_einzeln`, eigene Schreib-Transaktion, nur Einfügen); Archiv, `zuordnung`, Merkliste und Bestandsordner bleiben unverändert. Ist die Zahlung oder die Datei schon vergeben, antwortet der Dienst mit 409 `vergeben`. Ein Fund fehlt, sobald seine Datei in `datev_deckung` oder `zuordnung` steht.

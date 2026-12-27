@@ -475,12 +475,14 @@ def _vorschlaege(k, zahlungen: list[dict], zustand: dict, stapel: list[dict]) ->
 _ZUORDENBAR = ("sicher", "mittel")  # #177: nur diese Stufen bekommen „Zuordnen“; die Stufe kommt allein aus der Tabelle
 
 
-def _zugeordnete(k) -> set[str]:
-    """#177: Prüfsummen, die schon einer Zahlung gehören; nur lesend, Fehler ergeben keine."""
+def _zugeordnete(k, deckung: bool = False) -> set[str]:
+    """#177: Prüfsummen, die schon einer Zahlung gehören (#198: mit `deckung` auch die in `datev_deckung`); nur lesend,
+    Fehler ergeben keine."""
     try:
         db = sqlite3.connect(f"{_bewegungen(k).resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
         try:
-            return {z[0] for z in db.execute("SELECT sha256 FROM zuordnung")}
+            gedeckt = {z[0] for z in db.execute("SELECT sha256 FROM datev_deckung")} if deckung else set()
+            return {z[0] for z in db.execute("SELECT sha256 FROM zuordnung")} | gedeckt
         finally:
             db.close()
     except sqlite3.Error:
@@ -492,7 +494,9 @@ def _funde(k, zustand: dict) -> dict[str, dict]:
     zugeordnet oder in der Merkliste weggelassen). Nur lesend."""
     funde = recherche.lies_funde(_bewegungen(k)) if k.recherche_aktiv else {}
     veraltet = set(vorlage.mit_stand(zustand, vorlage.WEGLASSEN)) | _zugeordnete(k) if funde else set()
-    return {f: z for f, z in funde.items() if z["sha256"] is None or z["sha256"] not in veraltet}
+    gedeckt = _zugeordnete(k, True) if any(z["quelle"] == "datev" for z in funde.values()) else set()  # #198
+    return {f: z for f, z in funde.items() if z["sha256"] is None or z["sha256"] not in (veraltet | gedeckt
+                                                                                       if z["quelle"] == "datev" else veraltet)}
 
 
 def _mit_fund(z: dict, f: dict, kandidaten: list[dict]) -> None:
@@ -502,12 +506,12 @@ def _mit_fund(z: dict, f: dict, kandidaten: list[dict]) -> None:
         z["hinweis"] = {"stufe": f["stufe"] if f["ausgang"] == "fund" else "nicht_gefunden", "sicherheit": f["sicherheit"],
                         "begruendung": f["begruendung"], "naechster_schritt": f["naechster_schritt"]}
         return
-    v = z["vorschlaege"]
-    zeile = next((x for x in v if x["sha256"] == f["sha256"]), None)
+    v, datev = z["vorschlaege"], f["quelle"] == "datev"  # #198: ein DATEV-Fund hat immer eine eigene Zeile
+    zeile = None if datev else next((x for x in v if x["sha256"] == f["sha256"]), None)
     if zeile is None:
-        k = next((x for x in kandidaten if x["sha256"] == f["sha256"]), None)
+        k = None if datev else next((x for x in kandidaten if x["sha256"] == f["sha256"]), None)
         zeile = zuordnung._vorschlag(k, [], zuordnung._abstand(z, k)) if k is not None else {
-            "sha256": f["sha256"], "quelle": "postfach", "titel": None, "betreff": None, "dateiname": None, "datum": None,
+            "sha256": f["sha256"], "quelle": "datev" if datev else "postfach", "titel": None, "betreff": None, "dateiname": None, "datum": None,
             "betrag": None, "gruende": [], "tage": None}  # reiner Postfach-Fund: BuHa kennt nur die Begründung
         v.append(zeile)
     if f["stufe"] == "sicher":
@@ -519,7 +523,9 @@ def _mit_fund(z: dict, f: dict, kandidaten: list[dict]) -> None:
 def _fund_von(k, zustand: dict, f: str, h: str) -> dict | None:
     """#177: der Fund (sicher oder mittel) mit dieser Prüfsumme in der neuesten Zeile der Zahlung, sonst None."""
     z = _funde(k, zustand).get(f)
-    return z if z is not None and z["ausgang"] == "fund" and z["stufe"] in _ZUORDENBAR and z["sha256"] == h else None
+    if z is None or z["ausgang"] != "fund" or z["stufe"] not in _ZUORDENBAR or z["sha256"] != h:
+        return None
+    return z if z["quelle"] == "datev" or z["mail_id"] else None  # #198: ein Postfach-Fund ohne mail_id führt nie zu Gmail
 
 
 async def fund_datei(anfrage: web.Request) -> web.Response:
@@ -533,6 +539,13 @@ async def fund_datei(anfrage: web.Request) -> web.Response:
         fund = await asyncio.to_thread(_fund_von, k, await asyncio.to_thread(_merkliste, k), f, h)
         if fund is None:
             raise web.HTTPNotFound()
+        if fund["quelle"] == "datev":  # #198: aus dem Bestandsordner, nie aus Gmail
+            pfad = await asyncio.to_thread(recherche.bestand_datei, k, h)
+            if pfad is None:
+                raise _Abbruch(410, "bestand")
+            daten = await asyncio.to_thread(pfad.read_bytes)
+            art = erkenne(daten, pfad.name)
+            return web.Response(body=daten, headers=_datei_koepfe(art.format, art.mime, pfad.name))
         datei = await asyncio.to_thread(_hole, anfrage.app, fund, h)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
@@ -1047,10 +1060,10 @@ async def zahlung_beleg(anfrage: web.Request) -> web.Response:
     return _json({"ok": True, "sha256": h, "dateiname": name})
 
 
-def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str) -> str:
+def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str) -> tuple[str, bool]:
     """#167, in der Sperre des Laufs: ein offener Anhang (oder eine Mail) kommt beim Zuordnen unverändert ins Archiv
     (in derselben Schreib-Transaktion, Merkliste erst nach dem Commit gespeichert); ein archivierter Beleg ohne Zahlung
-    bekommt nur die Zeile. Gibt den Dateinamen zurück."""
+    bekommt nur die Zeile; #198: ein DATEV-Fund wird nur in `datev_deckung` bestätigt. Gibt (Dateiname, DATEV) zurück."""
     app, k = anfrage.app, anfrage.app[KONFIG]
     with _sperre(k):
         zustand = _merkliste(k)
@@ -1058,12 +1071,18 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str) -> 
         if eintrag is not None:
             name = eintrag["dateiname"]
             ablegen = lambda: _archivieren(app, k, zustand, h)  # noqa: E731
+        elif (fund := _fund_von(k, zustand, f, h)) is not None and fund["quelle"] == "datev":
+            if (pfad := recherche.bestand_datei(k, h)) is None:
+                raise _Abbruch(410, "bestand")
+            if not _zahlung_schreiben(anfrage, lambda s: s.decke_einzeln(f, h, betrag, jetzt)):
+                raise _Abbruch(409, "vergeben")
+            return pfad.name, True
         else:
             try:
                 name = next((e.dateiname for e in manifest.lese_index(k.index_pfad) if e.sha256 == h), None)
             except (OSError, ValueError) as ex:
                 raise _Abbruch(503, "archiv") from ex
-            if name is None and (fund := _fund_von(k, zustand, f, h)) is not None:
+            if name is None and fund is not None:
                 datei = _hole(app, fund, h)  # #177: ein Postfach-Fund kommt beim Zuordnen aus Gmail ins Archiv
                 name, ablegen = datei.dateiname, lambda: _fund_ablegen(k, datei)
             elif name is None or _zahlung_schreiben(anfrage, lambda s: h in {x[1] for x in s.gedeckte()}):
@@ -1074,7 +1093,7 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str) -> 
             raise _Abbruch(409, "vergeben")
         if eintrag is not None:
             kern.speichere_zustand(k.zustand_pfad, zustand)
-    return name
+    return name, False
 
 
 async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
@@ -1092,10 +1111,10 @@ async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
         raise web.HTTPNotFound()
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     try:
-        name = await asyncio.to_thread(_zuordnen, anfrage, f, h, abs(zahlung["betrag"]), jetzt)
+        name, datev = await asyncio.to_thread(_zuordnen, anfrage, f, h, abs(zahlung["betrag"]), jetzt)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
-    return _json({"ok": True, "sha256": h, "dateiname": name})
+    return _json({"ok": True, "sha256": h, "dateiname": name, **({"datev": True} if datev else {})})
 
 
 class _Abbruch(Exception):

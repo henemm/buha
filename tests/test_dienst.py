@@ -169,7 +169,12 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "recherche.postfach": "Im Postfach gefunden",
         "recherche.schwach": "Mögliche Rechnung, aber zu unsicher zum Zuordnen: {begruendung}",
         "recherche.keiner": "Die Recherche hat keinen passenden Beleg gefunden.",
-        "recherche.schritt": "Nächster Schritt: {schritt}"}
+        "recherche.schritt": "Nächster Schritt: {schritt}",
+        # #198: DATEV-Funde im Kasten
+        "recherche.datev": "Beleg liegt bei DATEV",
+        "recherche.datev.hinweis": "Der Beleg bleibt bei DATEV, ins Archiv kommt nichts.",
+        "recherche.datev.erledigt": "Zahlung bei DATEV gedeckt",
+        "recherche.datev.fehler": "Den Beleg gibt es im DATEV-Bestand nicht mehr."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -4516,6 +4521,7 @@ async def test_198_ac3_datei_eines_datev_funds_unveraendert_sonst_404_oder_410(z
         assert (await _fund_datei(c, fid, h)).status == 404, (fid, h)
     assert _stand_198(c, ordner) == vorher and _deckung_198(c) == []
     # Datei nicht mehr im Bestand: 410 bestand
+    (ordner / "weg-198.pdf").unlink()
     _recherche_177(c.m, "Z2", quelle="datev", sha256=weg, mail_id=None, teil_id=None)
     antwort = await _fund_datei(c, "Z2", weg)
     assert antwort.status == 410 and await antwort.json() == {"fehler": "bestand"}
