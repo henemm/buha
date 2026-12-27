@@ -6076,3 +6076,124 @@ def test_222_ac3_falsche_form_wird_abgelehnt(tmp_path, falsch):
     assert erg.returncode != 0
     assert env.read_text(encoding="utf-8") == "BUHA_ADRESSE=x@example.com\n"
     assert falsch.strip() == "" or falsch not in erg.stdout + erg.stderr
+
+
+# ==== #219: Offener Anhang sagt, ob eine Zahlung im Konto ihn braucht (AC-4 bis AC-6) ==============================
+# GET /api/aufgaben: jeder Eintrag in `stapel` trägt `konto`, wenn `[zuordnung] ab` gesetzt und die Datenbank lesbar
+# ist: {"bis": "JJJJ-MM-TT"} (Anhang jünger als heute − 7 Tage), {"belegt": "<Dateiname aus dem Index>"} (Beleg einer
+# zugeordneten Zahlung gleicht dem Anhang), sonst {}. Erfunden: RE-2026-118 der Beispiel Werkstatt GmbH (118,00 €).
+
+STAPEL_FELDER_219 = {"sha256", "grund", "dateiname", "datum", "von", "betreff", "zahlungen", "konto"}
+WORTLAUTE_219 = {
+    "anhang.konto": "Zahlung im Konto",
+    "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
+    "anhang.konto.offen.folge": "→ unten archivieren und zuordnen",
+    "anhang.konto.spaeter": "Noch nicht prüfbar",
+    "anhang.konto.spaeter.folge": "Konto reicht erst bis {tag}",
+    "anhang.konto.belegt": "Schon belegt mit {datei}",
+    "anhang.konto.belegt.folge": "→ wahrscheinlich doppelt, weglassen",
+    "anhang.konto.keine": "Keine passende",
+}
+
+
+def _heute_219(buha, n=0):
+    """Der Tag n Tage vor dem Tag der Uhr des Dienstes (Europe/Berlin), JJJJ-MM-TT."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    return (datetime.fromtimestamp(buha.uhr(), ZoneInfo("Europe/Berlin")).date() - timedelta(days=n)).isoformat()
+
+
+def _belegt_219(c, beleg_tag):
+    """Der archivierte Beleg rechnung-118.pdf (RE-2026-118, 118,00 €), schon der Zahlung Z-118 zugeordnet."""
+    return _beleg_167(c, "Erfundener Beleg RE-2026-118", "rechnung-118.pdf", 11800, datum=beleg_tag,
+                      aussteller="Beispiel Werkstatt GmbH", nummer="RE-2026-118", zugeordnet_an="Z-118")
+
+
+def test_219_wortlaute_im_katalog_und_in_der_app():
+    assert {k: texte_de.TEXTE.get(k) for k in WORTLAUTE_219} == WORTLAUTE_219
+    quelle = (WEB / "app.js").read_text(encoding="utf-8")
+    assert all(k in quelle for k in WORTLAUTE_219)
+    for wort in ("Zahlung im Konto", "Noch nicht prüfbar", "Keine passende", "Schon belegt mit"):
+        assert not _enthaelt_wortlaut(quelle, wort), wort
+
+
+async def test_219_ac4_belegter_anhang_traegt_den_dateinamen_aus_dem_index(zahlungen_client):
+    # GIVEN `[zuordnung] ab` gesetzt, die Zahlung Z-118 ist schon mit rechnung-118.pdf belegt, keine offene Zahlung, und
+    # ein offener Anhang mit derselben Rechnungsnummer
+    c = await zahlungen_client([_z167("Z-118", datum="2026-12-10", betrag=-11800)],
+                               anhaenge=[_a167("rechnung-118-kopie.pdf")])
+    sha_beleg = _belegt_219(c, "2026-12-02")
+    _angaben_167(c, "rechnung-118-kopie.pdf", 11800, datum="2026-12-02", aussteller="Beispiel Werkstatt GmbH",
+                 nummer="RE-2026-118")
+    # WHEN /api/aufgaben gelesen wird
+    daten = await _aufgaben_171(c)
+    # THEN trägt der Eintrag konto mit dem Dateinamen aus dem Index und zahlungen: []
+    assert daten["zahlungen"] == []
+    [s] = daten["stapel"]
+    dateiname = next(e.dateiname for e in c.m.index() if e.sha256 == sha_beleg)
+    assert dateiname == "rechnung-118.pdf"
+    assert s["konto"] == {"belegt": dateiname}
+    assert s["zahlungen"] == []
+    # THEN die übrigen Felder sind unverändert
+    assert set(s) == STAPEL_FELDER_219
+    eintrag = c.m.zustand()["anhaenge"][c.m.sha("rechnung-118-kopie.pdf")]
+    assert s["sha256"] == c.m.sha("rechnung-118-kopie.pdf")
+    assert {f: s[f] for f in ("grund", "dateiname", "datum", "von", "betreff")} == {
+        f: eintrag.get(f) for f in ("grund", "dateiname", "datum", "von", "betreff")}
+    # THEN keine Prüfsumme des belegten Belegs, keine Pfade
+    text = json.dumps(daten["stapel"])
+    assert sha_beleg not in text and "Z-118" not in text
+    assert str(c.m.konfig.archiv_pfad) not in text and str(c.m.konfig.index_pfad) not in text and "dokumente/" not in text
+
+
+async def test_219_ac5_juengerer_anhang_traegt_bis_auch_wenn_ein_belegter_passt_sonst_leer(zahlungen_client, buha):
+    # GIVEN Z-118 ist vor 20 Tagen gezahlt und schon belegt; ein offener Anhang derselben Rechnung mit Belegdatum vor
+    # 3 Tagen (nach heute − 7), einer ohne jeden Treffer, einer genau am Tag heute − 7 ohne Treffer, einer ohne Angaben
+    # mit Eingang vor 2 Tagen
+    c = await zahlungen_client([_z167("Z-118", datum=_heute_219(buha, 20), betrag=-11800)],
+                               anhaenge=[_a167("neu.pdf", datum=_heute_219(buha, 3)), _a167("fremd.pdf"),
+                                         _a167("grenze.pdf", datum=_heute_219(buha, 7)),
+                                         _a167("ohne-angaben.pdf", datum=_heute_219(buha, 2))])
+    _belegt_219(c, _heute_219(buha, 21))
+    _angaben_167(c, "neu.pdf", 11800, datum=_heute_219(buha, 3), aussteller="Beispiel Werkstatt GmbH", nummer="RE-2026-118")
+    _angaben_167(c, "fremd.pdf", 700, datum=_heute_219(buha, 40), aussteller="Fremde Firma AG")
+    _angaben_167(c, "grenze.pdf", 700, datum=_heute_219(buha, 7), aussteller="Fremde Firma AG")
+    # WHEN /api/aufgaben gelesen wird
+    daten = await _aufgaben_171(c)
+    stapel = {s["dateiname"]: s for s in daten["stapel"]}
+    # THEN der jüngere Anhang trägt bis = heute − 7 Tage, der ohne Treffer ein leeres konto
+    bis = c.tage(7)
+    assert bis == _heute_219(buha, 7)
+    assert stapel["neu.pdf"]["konto"] == {"bis": bis}
+    assert stapel["ohne-angaben.pdf"]["konto"] == {"bis": bis}  # ohne Belegdatum zählt der Eingang
+    assert stapel["fremd.pdf"]["konto"] == {}
+    assert stapel["grenze.pdf"]["konto"] == {}  # genau am Tag bis: prüfbar
+    assert all(s["zahlungen"] == [] for s in daten["stapel"])
+
+
+async def test_219_ac6_ohne_zuordnung_ab_kein_konto_und_anhaenge_wie_bisher(zahlungen_client):
+    # GIVEN dieselbe Lage wie AC-4, aber ohne `[zuordnung] ab`
+    c = await zahlungen_client([_z167("Z-118", datum="2026-12-10", betrag=-11800)], ab=None,
+                               anhaenge=[_a167("rechnung-118-kopie.pdf"), _a167("fremd.pdf")])
+    _belegt_219(c, "2026-12-02")
+    _angaben_167(c, "rechnung-118-kopie.pdf", 11800, datum="2026-12-02", aussteller="Beispiel Werkstatt GmbH",
+                 nummer="RE-2026-118")
+    # WHEN /api/aufgaben gelesen wird, THEN 200, kein Eintrag trägt konto, die Anhänge erscheinen wie bisher
+    daten = await _aufgaben_171(c)
+    assert sorted(s["dateiname"] for s in daten["stapel"]) == ["fremd.pdf", "rechnung-118-kopie.pdf"]
+    assert all("konto" not in s for s in daten["stapel"])
+    assert all(set(s) == STAPEL_FELDER_219 - {"konto"} for s in daten["stapel"])
+
+
+async def test_219_ac6_unlesbare_datenbank_kein_konto_und_anhaenge_wie_bisher(zahlungen_client):
+    # GIVEN `[zuordnung] ab` gesetzt, aber bewegungen.sqlite ist keine Datenbank
+    c = await zahlungen_client(None)
+    c.m.bewegungen.write_bytes(b"das ist keine Datenbank, sondern Text" * 50)
+    # WHEN /api/aufgaben gelesen wird, THEN 200, kein Eintrag trägt konto, die drei Anhänge stehen wie bisher
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    assert antwort.status == 200
+    daten = await antwort.json()
+    assert len(daten["stapel"]) == 3
+    assert all("konto" not in s for s in daten["stapel"])
+    assert all(s["zahlungen"] == [] for s in daten["stapel"])

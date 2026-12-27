@@ -1630,3 +1630,169 @@ def test_226_unterscheidendes_wort_bleibt_treffer_trotz_beiwort():
     z = t("Z226", betrag=-5000, datum="2026-12-10T09:00:00+00:00", gegen="MUSTER ONLINE GMBH")
     v = zuordnung.vorschlaege(z, [k167("M", aussteller="Muster Versand")], {})
     assert [(x["sha256"], x["gruende"]) for x in v] == [("M", ["name"])]
+
+
+# ==== #219: Offener Anhang sagt, ob eine Zahlung im Konto ihn braucht (AC-1 bis AC-3) ==============================
+# `lies_belegte_zahlungen(pfad, ab, bis)` liest zugeordnete Zahlungen mit dem `sha256` und den Angaben ihres Belegs;
+# `belegt_mit(kandidat, belegte, gelernt)` sucht darunter die, deren Beleg erkennbar dasselbe Dokument ist wie der
+# offene Anhang `kandidat` (Felder wie `dienst._kandidaten`). Alle Daten erfunden.
+
+def _angaben_219(nummer=None, brutto="118.00", datum="2026-11-03", aussteller="Beispiel Werkstatt GmbH"):
+    return Angaben(quelle="text", art="rechnung", rechnungsnummer=nummer, brutto=None if brutto is None else Decimal(brutto),
+                   datum=datum, aussteller=aussteller, waehrung="EUR")
+
+
+def _belegte_db_219(pfad, eintraege, offen=()):
+    """`eintraege`: (zahlung, sha256, Angaben oder None); jede wird mit Regel „name“ zugeordnet, Angaben (falls da) in
+    `beleg_angaben`. `offen`: weitere Zahlungen ohne Zuordnung."""
+    from conftest import zahlungen_anlegen
+
+    zahlungen_anlegen(pfad, [z for z, _, _ in eintraege] + list(offen))
+    zuordnung.Speicher(pfad).speichere({s: a for _, s, a in eintraege if a is not None},
+                                       [(z["finom_id"], s, abs(z["betrag"]), "name") for z, s, _ in eintraege],
+                                       "2026-12-01T05:17:00+00:00")
+    return pfad
+
+
+def _kandidat_219(nummer=None, betrag=11800, datum="2026-11-03", aussteller="Beispiel Werkstatt GmbH"):
+    return {"sha256": "A-OFFEN", "quelle": "anhang", "betreff": "Ihre Rechnung", "dateiname": "rechnung-118-kopie.pdf",
+            "datum": datum, "betrag": betrag, "nummer": nummer, "aussteller": aussteller, "absender": None, "von": None}
+
+
+def _belegte_219(tmp_path, eintraege):
+    pfad = _belegte_db_219(tmp_path / "bewegungen.sqlite", eintraege)
+    return zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31")
+
+
+def test_219_ac1_belegte_zahlungen_nur_im_zeitraum_mit_angaben(tmp_path):
+    from conftest import zahlung
+
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    _belegte_db_219(pfad, [
+        (zahlung("Z-IM", "2026-11-20", -11800, "Beispiel Werkstatt GmbH", "Rechnung RE-2026-118"), "S-IM",
+         _angaben_219("RE-2026-118")),
+        (zahlung("Z-VOR", "2026-09-15", -11800, "Beispiel Werkstatt GmbH", "Rechnung RE-2026-090"), "S-VOR",
+         _angaben_219("RE-2026-090", datum="2026-09-12")),
+        (zahlung("Z-NACH", "2026-12-20", -11800, "Beispiel Werkstatt GmbH", "Rechnung RE-2026-131"), "S-NACH",
+         _angaben_219("RE-2026-131", datum="2026-12-18")),
+        (zahlung("Z-OHNE", "2026-11-22", -2500, "Beispiel Druckerei", "Auftrag 77"), "S-OHNE", None),
+        (zahlung("Z-USD", "2026-11-23", -3000, "Beispiel Cloud Inc.", "Abo", waehrung="USD"), "S-USD",
+         _angaben_219("INV-3000", brutto="30.00")),
+        (zahlung("Z-PENDING", "2026-11-24", -4000, "Beispiel Versand", "Paket", status="Pending"), "S-PENDING",
+         _angaben_219("VS-4000", brutto="40.00")),
+        (zahlung("Z-KAPUTT", "2026-11-26", -5000, "Beispiel Laden", "Einkauf"), "S-KAPUTT",
+         _angaben_219("LA-5000", brutto="50.00")),
+    ], offen=[zahlung("Z-OFFEN", "2026-11-25", -11800, "Beispiel Werkstatt GmbH", "Rechnung RE-2026-119")])
+    db = sqlite3.connect(pfad)
+    db.execute("UPDATE beleg_angaben SET angaben = '{kaputt' WHERE sha256 = 'S-KAPUTT'")  # beschädigter Zwischenstand
+    db.commit()
+    db.close()
+    vorher = pfad.read_bytes()
+    belegte = zuordnung.lies_belegte_zahlungen(pfad, "2026-10-01", "2026-12-16")
+    assert [z["finom_id"] for z in belegte] == ["Z-IM"]
+    z = belegte[0]
+    assert {f: z[f] for f in ("finom_id", "datum", "betrag", "gegenpartei", "zweck", "sha256")} == {
+        "finom_id": "Z-IM", "datum": "2026-11-20", "betrag": -11800, "gegenpartei": "Beispiel Werkstatt GmbH",
+        "zweck": "Rechnung RE-2026-118", "sha256": "S-IM"}
+    assert z["angaben"].rechnungsnummer == "RE-2026-118" and z["angaben"].brutto == Decimal("118.00")
+    assert z["angaben"].datum == "2026-11-03"
+    assert pfad.read_bytes() == vorher  # nur lesend
+    # Grenzen ab und bis gelten einschließlich
+    assert [z["finom_id"] for z in zuordnung.lies_belegte_zahlungen(pfad, "2026-11-20", "2026-11-20")] == ["Z-IM"]
+
+
+def test_219_ac1_ohne_datei_oder_tabelle_zuordnung_leer_und_legt_nichts_an(tmp_path):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    assert zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31") == []
+    assert not pfad.exists() and not pfad.parent.exists()
+    zahlungen_anlegen(pfad, [zahlung("Z1", "2026-11-20", -11800)])  # nur `transaktion`, keine `zuordnung`
+    db = sqlite3.connect(pfad)
+    vorher = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    db.close()
+    assert "zuordnung" not in vorher
+    assert zuordnung.lies_belegte_zahlungen(pfad, "2026-01-01", "2026-12-31") == []
+    db = sqlite3.connect(pfad)
+    tabellen = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    db.close()
+    assert tabellen == vorher  # nichts angelegt
+
+
+def test_219_ac2_gleiche_rechnungsnummer_ist_belegt_mit_dem_sha256_des_belegs(tmp_path):
+    from conftest import zahlung
+
+    # GIVEN eine zugeordnete Zahlung, deren Beleg die Nummer RE-2026-118 trägt (Datum weicht ab, die Nummer entscheidet)
+    belegte = _belegte_219(tmp_path, [
+        (zahlung("Z-118", "2026-11-05", -11800, "Beispiel Werkstatt GmbH", "Rechnung RE-2026-118"), "S-118",
+         _angaben_219("RE-2026-118", datum="2026-11-04"))])
+    # WHEN belegt_mit für einen offenen Anhang mit derselben Nummer läuft, THEN diese Zahlung mit dem sha256 ihres Belegs
+    treffer = zuordnung.belegt_mit(_kandidat_219("RE-2026-118"), belegte, {})
+    assert treffer is not None
+    assert (treffer["finom_id"], treffer["sha256"]) == ("Z-118", "S-118")
+    # THEN auch mit anders geschriebener Nummer (normiert)
+    treffer = zuordnung.belegt_mit(_kandidat_219("RE 2026/118"), belegte, {})
+    assert treffer is not None and treffer["sha256"] == "S-118"
+
+
+def test_219_ac2_monatsrechnung_mit_anderer_nummer_und_anderem_datum_ist_nicht_belegt(tmp_path):
+    from conftest import zahlung
+
+    # GIVEN der Beleg der zugeordneten Zahlung hat gleichen Betrag und Namen, aber andere Nummer und anderes Datum
+    belegte = _belegte_219(tmp_path, [
+        (zahlung("Z-107", "2026-10-05", -11800, "Beispiel Werkstatt GmbH", "Rechnung RE-2026-107"), "S-107",
+         _angaben_219("RE-2026-107", datum="2026-10-03"))])
+    assert len(belegte) == 1
+    # WHEN belegt_mit läuft, THEN nichts
+    assert zuordnung.belegt_mit(_kandidat_219("RE-2026-118"), belegte, {}) is None
+
+
+def test_219_ac2_zu_kurze_gleiche_nummer_reicht_nicht(tmp_path):
+    from conftest import zahlung
+
+    # GIVEN Nummer kürzer als MIN_NUMMER, gleicher Betrag, anderes Datum
+    belegte = _belegte_219(tmp_path, [
+        (zahlung("Z-K", "2026-10-05", -11800, "Beispiel Werkstatt GmbH", "Rechnung 7"), "S-K",
+         _angaben_219("7", datum="2026-10-03"))])
+    assert len(belegte) == 1
+    assert zuordnung.belegt_mit(_kandidat_219("7"), belegte, {}) is None
+
+
+def test_219_ac3_gleicher_betrag_und_gleiches_datum_ohne_nummer_ist_belegt(tmp_path):
+    from conftest import zahlung
+
+    # GIVEN Anhang und Beleg der zugeordneten Zahlung: 49,00 € vom 10.11., beide ohne Nummer
+    belegte = _belegte_219(tmp_path, [
+        (zahlung("Z-B", "2026-11-12", -4900, "Anderer Händler KG", "Kartenzahlung"), "S-B",
+         _angaben_219(None, brutto="49.00", datum="2026-11-10", aussteller="Anderer Händler KG"))])
+    # WHEN belegt_mit läuft, THEN gilt die Zahlung als belegt
+    treffer = zuordnung.belegt_mit(_kandidat_219(None, betrag=4900, datum="2026-11-10"), belegte, {})
+    assert treffer is not None and (treffer["finom_id"], treffer["sha256"]) == ("Z-B", "S-B")
+    # THEN mit anderem Datum (Monatsrechnung gleichen Betrags) nicht
+    assert zuordnung.belegt_mit(_kandidat_219(None, betrag=4900, datum="2026-12-10"), belegte, {}) is None
+
+
+def test_219_ac3_mehrere_belegte_der_beste_rang_nach_bewerte(tmp_path):
+    from conftest import zahlung
+
+    # GIVEN zwei belegte Zahlungen, beide 49,00 € vom 10.11. ohne Nummer; nur Z-A nennt auch den Namen (höherer Rang)
+    belegte = _belegte_219(tmp_path, [
+        (zahlung("Z-B", "2026-11-11", -4900, "Anderer Händler KG", "Kartenzahlung"), "S-B",
+         _angaben_219(None, brutto="49.00", datum="2026-11-10", aussteller="Anderer Händler KG")),
+        (zahlung("Z-A", "2026-11-12", -4900, "Beispiel Werkstatt GmbH", "Kartenzahlung"), "S-A",
+         _angaben_219(None, brutto="49.00", datum="2026-11-10"))])
+    # WHEN belegt_mit läuft, THEN die mit dem besten Rang (Betrag und Name vor nur Betrag)
+    treffer = zuordnung.belegt_mit(_kandidat_219(None, betrag=4900, datum="2026-11-10"), belegte, {})
+    assert treffer is not None and (treffer["finom_id"], treffer["sha256"]) == ("Z-A", "S-A")
+
+
+def test_219_ac3_gleicher_rang_entscheidet_die_finom_id(tmp_path):
+    from conftest import zahlung
+
+    belegte = _belegte_219(tmp_path, [
+        (zahlung("Z-D", "2026-11-11", -4900, "Beispiel Werkstatt GmbH", "Kartenzahlung"), "S-D",
+         _angaben_219(None, brutto="49.00", datum="2026-11-10")),
+        (zahlung("Z-C", "2026-11-11", -4900, "Beispiel Werkstatt GmbH", "Kartenzahlung"), "S-C",
+         _angaben_219(None, brutto="49.00", datum="2026-11-10"))])
+    treffer = zuordnung.belegt_mit(_kandidat_219(None, betrag=4900, datum="2026-11-10"), belegte, {})
+    assert treffer is not None and treffer["finom_id"] == "Z-C"
