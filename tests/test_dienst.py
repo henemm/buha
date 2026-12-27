@@ -12,7 +12,7 @@ from html.parser import HTMLParser
 import pytest
 from PIL import Image
 
-from belege import cli, dienst, texte_de
+from belege import cli, dienst, texte_de, versionswort
 
 WEB = dienst.WEB
 KOEPFE = {
@@ -212,6 +212,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zhinweis.verwerfen": "Verwerfen",
         "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
                                "„Übernehmen“ klickst.",
+        # #236: Versionswort im Hinweis und im Tastenkürzel-Blatt
+        "version.satz": "{wort} · BuHa lädt dabei einmal neu.", "version.zeile": "So heißt die Version, die du gerade benutzt.",
         **WORTLAUTE_219}  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
@@ -6262,3 +6264,46 @@ async def test_244_ohne_ticket_repo_oder_token_gibt_es_die_aktion_nicht(zahlunge
     await _hinweis_205(c, "Z1", "Die Rechnung gibt es nur im Kundenbereich von Beispiel Bank")
     await _warte_206(c, "rueckfrage")
     assert '"abrufweg"' not in claude.eingaben[0]
+
+
+# ---- #236: Versionswort ---------------------------------------------------------------------------------------------
+
+async def test_versionswort_sw_js_enthaelt_wort(client, monkeypatch):
+    text = await (await client.get("/sw.js")).text()
+    assert "__WORT__" not in text and json.dumps(versionswort.name(dienst.STAND_DER_APP)) in text
+    monkeypatch.setattr(dienst, "STAND_DER_APP", "fedcba9876543210")
+    text = await (await client.get("/sw.js")).text()
+    assert json.dumps(versionswort.name("fedcba9876543210")) in text
+
+
+async def test_versionswort_sw_js_gleicher_stand_gleicher_text(client):
+    a = await (await client.get("/sw.js")).read()
+    b = await (await client.get("/sw.js")).read()
+    assert a == b
+
+
+async def test_versionswort_api_version(client):
+    antwort = await client.get("/api/version")
+    assert antwort.status == 200
+    assert antwort.headers["Cache-Control"] == "no-store"
+    assert await antwort.json() == {"wort": versionswort.name(dienst.STAND_DER_APP)}
+
+
+def test_versionswort_kein_phantom_update(tmp_path, monkeypatch):
+    kopie = tmp_path / "web"
+    shutil.copytree(WEB, kopie)
+    monkeypatch.setattr(dienst, "WEB", kopie)
+    vorher = dienst._stand_der_app()
+    (tmp_path / "versionswort.py").write_text("# eine Datei außerhalb von web/\n", encoding="utf-8")
+    assert dienst._stand_der_app() == vorher == dienst.STAND_DER_APP
+    monkeypatch.setitem(texte_de.TEXTE, "version.zeile", "Probe")
+    assert dienst._stand_der_app() != vorher  # ein Katalogtext gehört zum Stand (gewollt)
+
+
+def test_versionswort_kein_festes_wort_in_web():
+    quellen = [(WEB / n).read_text(encoding="utf-8") for n in ("app.js", "sw.js", "index.html")]
+    quellen += list(texte_de.TEXTE.values())
+    for wort in (*versionswort.LISTE_VORN, *versionswort.LISTE_HINTEN):
+        assert not [q for q in quellen if f"'{wort}'" in q or f'"{wort}"' in q or f"{wort}-" in q], wort
+    assert texte_de.TEXTE["version.satz"] == "{wort} · BuHa lädt dabei einmal neu."
+    assert texte_de.TEXTE["version.zeile"] == "So heißt die Version, die du gerade benutzt."
