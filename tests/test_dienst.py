@@ -1152,7 +1152,10 @@ def test_ac6_dienstdatei_gehaertet():
     for geheim in ("BUHA_SMTP_PASS=", "re_", "PASSWORD", "KENNWORT"):
         assert geheim not in text, geheim
     # Werte nur in der EnvironmentFile; einzige Ausnahme ist der Pfad zum Schlüssel für das GCS-Archiv (kein Geheimnis).
-    assert [w for s, w in paare if s == "Environment"] == [SCHLUESSEL_ARCHIV]
+    # Dazu seit #222 nur CLAUDE_CONFIG_DIR und PATH für `claude -p`; das Token steht nie hier (test_222_ac2).
+    assert [w for s, w in paare if s == "Environment"] == [
+        SCHLUESSEL_ARCHIV, "CLAUDE_CONFIG_DIR=/home/buha/henemm-buchfuhrung/daten/claude",
+        "PATH=/home/buha/.local/bin:/usr/local/bin:/usr/bin:/bin"]
     assert not [s for s, _ in paare if s.startswith("BUHA_")]
 
 
@@ -5965,3 +5968,93 @@ async def test_216_ac5_aktion_scheitert_keine_entscheidung_sperre_frei(zahlungen
         return await _entscheide_207(c, nr, "verwerfen")
     antwort = await asyncio.wait_for(verwerfen(), 10)
     assert antwort.status == 200 and (await antwort.json())["stand"] == "verworfen"
+
+
+# --- #222: Claude im gehärteten Dienst (ADR-0032) ---------------------------------------------------------------
+
+import pathlib
+import stat
+import subprocess
+
+_WURZEL = pathlib.Path(__file__).resolve().parent.parent
+_DIENSTDATEI = _WURZEL / "betrieb" / "buha.service"
+_PRAEFIX = "sk-" + "ant-"  # so geschrieben, damit kein Schlüsselmuster im Quelltext steht
+_ERFUNDENES_TOKEN = _PRAEFIX + "oat01-ERFUNDEN0123456789abcdefghijklmnop"
+
+
+def _dienst_zeilen():
+    return [z.strip() for z in _DIENSTDATEI.read_text(encoding="utf-8").splitlines() if not z.strip().startswith("#")]
+
+
+def test_222_ac1_dienstdatei_bindet_nur_die_eine_datei_claude():
+    zeilen = _dienst_zeilen()
+    binds = [z for z in zeilen if z.startswith("BindReadOnlyPaths=")]
+    assert "BindReadOnlyPaths=-/home/buha/.local/bin/claude" in binds
+    assert "BindReadOnlyPaths=/home/buha/henemm-buchfuhrung" in binds
+    for z in zeilen:
+        if z.startswith(("BindPaths=", "BindReadOnlyPaths=")):
+            assert "/.claude" not in z
+            assert not re.search(r"\.local(/bin)?(\s|$)", z)
+
+
+def test_222_ac1_config_ordner_unter_daten_und_speichergrenze():
+    zeilen = _dienst_zeilen()
+    assert "Environment=CLAUDE_CONFIG_DIR=/home/buha/henemm-buchfuhrung/daten/claude" in zeilen
+    pfad = [z for z in zeilen if z.startswith("Environment=PATH=")]
+    assert pfad and "/home/buha/.local/bin" in pfad[0]
+    grenze = [z for z in zeilen if z.startswith("MemoryMax=")][0].split("=", 1)[1]
+    zahl, einheit = int(grenze[:-1]), grenze[-1]
+    assert (zahl >= 1 and einheit == "G") or (zahl >= 1024 and einheit == "M")
+
+
+def test_222_ac1_bisherige_haertung_bleibt():
+    zeilen = _dienst_zeilen()
+    for z in ("NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=tmpfs", "PrivateTmp=yes",
+              "PrivateDevices=yes", "RestrictSUIDSGID=yes", "UMask=0077",
+              "EnvironmentFile=/home/buha/.config/buha/buha.env"):
+        assert z in zeilen
+
+
+def test_222_ac2_dienstdatei_ohne_token():
+    text = _DIENSTDATEI.read_text(encoding="utf-8")
+    nur_code = "\n".join(z for z in text.splitlines() if not z.strip().startswith("#"))
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in nur_code
+    assert _PRAEFIX not in text
+
+
+def _anmeldung(tmp_path, token, env_inhalt=None):
+    env = tmp_path / "buha.env"
+    if env_inhalt is not None:
+        env.write_text(env_inhalt, encoding="utf-8")
+        env.chmod(0o644)
+    erg = subprocess.run(
+        ["bash", str(_WURZEL / "scripts" / "claude-anmeldung.sh")],
+        input=token + "\n", capture_output=True, text=True,
+        env={**os.environ, "BUHA_ENV_DATEI": str(env), "BUHA_OHNE_PRUEFUNG": "1"},
+    )
+    return erg, env
+
+
+def test_222_ac3_token_landet_einmal_mit_rechten_600(tmp_path):
+    erg, env = _anmeldung(tmp_path, _ERFUNDENES_TOKEN, "BUHA_ADRESSE=x@example.com\nCLAUDE_CODE_OAUTH_TOKEN=alt\n")
+    assert erg.returncode == 0, erg.stderr
+    zeilen = env.read_text(encoding="utf-8").splitlines()
+    treffer = [z for z in zeilen if z.startswith("CLAUDE_CODE_OAUTH_TOKEN=")]
+    assert treffer == [f"CLAUDE_CODE_OAUTH_TOKEN={_ERFUNDENES_TOKEN}"]
+    assert "BUHA_ADRESSE=x@example.com" in zeilen
+    assert stat.S_IMODE(env.stat().st_mode) == 0o600
+    assert _ERFUNDENES_TOKEN not in erg.stdout + erg.stderr
+
+
+def test_222_ac3_neue_datei_wird_mit_600_angelegt(tmp_path):
+    erg, env = _anmeldung(tmp_path, _ERFUNDENES_TOKEN)
+    assert erg.returncode == 0, erg.stderr
+    assert stat.S_IMODE(env.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize("falsch", ["", "hallo", _PRAEFIX + "kurz", _PRAEFIX + "oat01-mit leerzeichen und mehr text drin"])
+def test_222_ac3_falsche_form_wird_abgelehnt(tmp_path, falsch):
+    erg, env = _anmeldung(tmp_path, falsch, "BUHA_ADRESSE=x@example.com\n")
+    assert erg.returncode != 0
+    assert env.read_text(encoding="utf-8") == "BUHA_ADRESSE=x@example.com\n"
+    assert falsch.strip() == "" or falsch not in erg.stdout + erg.stderr

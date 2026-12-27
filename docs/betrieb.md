@@ -210,6 +210,22 @@ Exit-Codes von `belege finom`: 0 erfolgreich, 1 Fehler bei Finom (Netz, 5xx, unb
 Stunden; im Protokoll `~/backups/belege-lauf.log` steht „Finom-Zugang fehlt oder ist abgelaufen“, dann neu verbinden wie
 oben. Läuft gerade der tägliche Lauf, antwortet das Verbinden mit 409; später erneut versuchen.
 
+## Claude im Dienst (Hinweise deuten, #222)
+
+Der Dienst deutet freie Hinweise ohne Regeltreffer mit `claude -p` (ADR-0032), sobald `[hinweis] claude = true` steht.
+Dafür hat er eine **eigene, schmale Anmeldung**, getrennt von der Anmeldung der Entwickler-Sitzungen:
+
+- Die Dienstdatei bindet nur die eine Datei `/home/buha/.local/bin/claude` lesend ein (nicht `~/.local`, nicht `~/.claude`),
+  setzt `CLAUDE_CONFIG_DIR` auf `daten/claude` und `MemoryMax=1G`. Der Dienst sieht keine anderen Anmeldungen oder Verläufe.
+- Das Token (`claude setup-token`, läuft lange, nur für BuHa) steht nur in der Umgebungsdatei als `CLAUDE_CODE_OAUTH_TOKEN`.
+- **Einmal anmelden** (als Benutzer buha, die Eingabe bleibt unsichtbar): `scripts/claude-anmeldung.sh`. Es prüft die Form,
+  schreibt das Token mit Rechten 600 genau einmal in die Umgebungsdatei und ruft die Prüfung auf.
+- **Prüfen:** `scripts/claude-pruefen.sh` startet `claude -p` mit den Schutzeinstellungen des Dienstes und meldet „ok“
+  oder die Art des Fehlers (kein Programm, keine Anmeldung, Zeit, Speicher), nie Inhalte oder das Token.
+- **Einschalten erst nach „ok“:** neue Dienstdatei übernehmen (`sudo cp betrieb/buha.service /etc/systemd/system/` und
+  `sudo systemctl daemon-reload`), `[hinweis] claude = true` in `config.toml`, `sudo systemctl restart buha`.
+- **Rückbau:** die Zeile `CLAUDE_CODE_OAUTH_TOKEN=` aus der Umgebungsdatei entfernen, `[hinweis] claude = false`, Dienst neu starten.
+
 ## Ausfallwarnung
 
 Das Server-Monitoring (alle 5 Minuten) ruft `https://buha.example.com/api/gesundheit` ab und
