@@ -59,3 +59,7 @@ Tech Lead, 27.12.2026, nach der zweiten Gegenprüfung:
 
 - **Nie 500 auf einen Körper:** `pruefen` weist jeden Körper ab, den `speichern` nicht ablegen kann: `k` muss Text sein, Texte müssen sich als UTF-8 schreiben lassen (kein allein stehendes Surrogat). Die App schreibt solche Texte nicht: `spurText` kürzt nie mitten durch ein Zeichenpaar (Emoji) und entfernt allein stehende Surrogate.
 - **Dateinamen:** „Buchstaben“ heißt alle Buchstaben und Ziffern (Unicode, also auch Umlaute), dazu `_`, `-`, `.`, `(`, `)`. Ein Satzzeichen direkt nach der Endung („…pdf.“, „…pdf,“) hindert das Ersetzen nicht. Dateinamen mit Leerzeichen werden nur ab dem letzten Wort ersetzt; das genügt, weil Ziffernfolgen ab 4 Ziffern ohnehin `{n}` werden und app.js Pfade URL-kodiert. Dass auch „v1.23“, „12.50“ oder Teile von Adressen zu `{datei}` werden, ist gewollt (lieber zu viel als zu wenig entfernt).
+
+Tech Lead, 27.12.2026, nach der dritten Gegenprüfung (Entscheidung: weiter, Regel robuster statt weiterer Zeichenlisten):
+
+- **Dateinamen, endgültig:** `spurText` formt den Text zuerst nach NFC um. Ein Dateiname ist jede Folge von Zeichen ohne Leerraum und ohne die Trenner `/ \ : ; , " ' < > | ? #` vor einer Endung aus 2–4 Buchstaben oder Ziffern; er wird samt davorstehendem Pfad `{datei}`. Damit sind zerlegte Umlaute, Emoji und jedes andere Schriftzeichen im Namen erfasst. Die vier eigenen Dateien und `app.js:<Zeile>` bleiben wie im Block davor.
