@@ -20,12 +20,11 @@ Zwei-Faktor-Code (Recherche mit Quellen: Kommentar in #243).
    Finom); (4) Kundenbereich mit hinterlegtem Zugang: nur, wo es keinen der Wege 1 bis 3 gibt. Jeder Weg endet in derselben
    Aufnahme (Doppelschutz über die Prüfsumme, danach Zuordnung zur Zahlung).
 2. **GitHub = Weg 1:** Bei GitHub (Billing, E-Mail-Empfänger) das Belegpostfach zusätzlich eintragen, in Chrome selbst, nach
-   einmaliger Anmeldung des PO. Kein Code je Anbieter. (Geändert, siehe „## Klarstellungen“: persönliches Konto ohne
-   Zusatzempfänger, stattdessen eng begrenzter Weiterleitungsfilter.)
+   einmaliger Anmeldung des PO. Kein Code je Anbieter.
 3. **Nachholen:** Die drei fehlenden Quittungen (Okt., Nov., Dez. 2026) aus der GitHub-Zahlungshistorie laden und mit
    `belege datei` auf dem Server ins Archiv aufnehmen; Zuordnung im nächsten täglichen Lauf.
 4. **Absicherung mit Tests** (erfundene Daten): eine erfundene GitHub-Quittungsmail mit PDF durchläuft den Mailweg.
-5. **ADR-0035** „Abrufweg je Anbieter: Mail vor Schnittstelle vor Kundenbereich“.
+5. **ADR-0033** „Abrufweg je Anbieter: Mail vor Schnittstelle vor Kundenbereich“.
 
 ## Acceptance Criteria
 - **AC-1:** Given eine erfundene Mail „[GitHub] Payment Receipt for beispiel“ mit PDF-Quittung (Total in USD, Rechnungsangabe der Firma, Aussteller „GitHub, Inc.“) im Belegpostfach / When `gmail.importiere` mit den Regeln läuft / Then liegt das PDF im Archiv (Quelle gmail), nicht in der Merkliste.
@@ -37,8 +36,7 @@ Zwei-Faktor-Code (Recherche mit Quellen: Kommentar in #243).
 
 ## Was darf sich nicht ändern
 - Erkennung, Auslesen, Zuordnung und Aufnahme unverändert; Archiv nur ergänzt (ADR-0008), keine Probeläufe dagegen.
-- Keine Weiterleitungsregel im privaten Postfach (abgestimmt mit #246), außer dem GitHub-Filter laut „## Klarstellungen“
-  (PO-Entscheidung zu AC-5); keine Zugangsdaten im Repo.
+- Keine Weiterleitungsregel im privaten Postfach (abgestimmt mit #246); keine Zugangsdaten im Repo.
 
 ## Nicht dabei
 - Kundenbereich-Abruf mit Passwort und Zwei-Faktor (bei GitHub nicht nötig); Claude im Dienst baut keine Abrufwege (#244);
@@ -50,7 +48,7 @@ Das Verhalten besteht schon; die Tests sichern den Abrufweg gegen Rückschritte 
 AC-5 und AC-6 nach der Einstellung auf dem Server.
 
 ## Scope
-Keine Änderung am App-Code. Neu `docs/abrufwege.md`, `docs/adr/0035-…`, Verweise in `README.md`, `docs/architektur.md`,
+Keine Änderung am App-Code. Neu `docs/abrufwege.md`, `docs/adr/0033-…`, Verweise in `README.md`, `docs/architektur.md`,
 `docs/adr/README.md`; Tests in drei bestehenden Testdateien.
 
 ## Definition of Done
@@ -69,3 +67,8 @@ an #243 mit dem Aufbau „Abrufweg je Anbieter“, Meldung an den Leitstand.
   sonst nichts im privaten Postfach gelesen oder geändert). Eingerichtet am 27.12.2026, Rücknahme im Issue beschrieben.
   „GitHub ist eingestellt“ in AC-5 heißt damit: dieser Filter ist aktiv. Der Nachweis folgt mit der nächsten Quittung
   (Anfang Januar 2027) per `workflow.py nachweis`.
+- **Geltung der PO-Entscheidung (Tech Lead, 27.12.2026):** Sie ändert Lösung 2 (statt Zusatzempfänger bei GitHub: der
+  Filter oben) und ist die einzige Ausnahme von „Keine Weiterleitungsregel im privaten Postfach“ in „Was darf sich nicht
+  ändern“.
+- **ADR-Nummer (Tech Lead, 27.12.2026):** Beim Abgleich mit dem Hauptstand waren 0033 bis 0035 schon vergeben. Die in
+  Lösung 5 und Scope genannte ADR-0033 heißt deshalb ADR-0036 (`docs/adr/0036-abrufweg-je-anbieter.md`).
