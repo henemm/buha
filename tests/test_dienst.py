@@ -7208,3 +7208,117 @@ async def test_249_ac11_postfach_fund_eines_hinweis_vorschlags(zahlungen_client,
     else:
         assert antwort.status == 422 and await antwort.json() == {"fehler": "link", "grund": "Rechnung nur im Kundenportal"}
         assert c.m.archiv_dateien() == [] and _zuordnung_zeilen(c) == [] and _eintraege_206(c)[-1]["nr"] == nr
+
+
+# ---- #280: frische Daten bei Rückkehr in die App: Feld `stand` und `?seit=<stand>` → 304 (PWA-05) -------------------
+
+def _anhang_dazu_280(m, name="druck-280.pdf", datum="2026-12-21"):
+    """Ein erfundener neuer offener Anhang direkt in zustand.json (wie nach dem täglichen Lauf)."""
+    import hashlib
+
+    from conftest import anhang
+
+    a = anhang(name, von="Beispiel Druckerei GmbH <rechnung@druckerei.beispiel>", betreff="Rechnung D-280",
+               datum=datum, grund="Scan ohne lesbaren Text")
+    sha = hashlib.sha256(a["daten"]).hexdigest()
+    z = m.zustand()
+    z["anhaenge"][sha] = {"stand": "offen", "grund": a["grund"], "dateiname": name, "datum": datum, "von": a["von"],
+                          "betreff": a["betreff"], "mail_id": a["mail_id"], "teil_id": "1"}
+    with open(m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+        json.dump(z, f, indent=2, ensure_ascii=False)
+
+
+def _beleg_dazu_280(b):
+    """Ein erfundener neuer Beleg im lokalen Archiv samt Index (wie nach dem täglichen Lauf)."""
+    import hashlib
+
+    from belege import archiv, manifest
+
+    daten = b"%PDF-1.4 erfunden: Rechnung D-280"
+    sha = hashlib.sha256(daten).hexdigest()
+    archiv.LokalesArchiv(b.konfig.archiv_pfad).schreibe_neu(archiv.dokument_schluessel(sha), daten, "application/pdf")
+    manifest.anhaengen(b.konfig.index_pfad, manifest.Eintrag(
+        sha256=sha, groesse=len(daten), mime="application/pdf", format="pdf", dateiname="druck-280.pdf", quelle="gmail",
+        quell_id="beispiel-" + sha[:8], empfangen_am="2026-12-21T08:00:00+00:00",
+        aufgenommen_am="2026-12-21T08:05:00+00:00",
+        quell_info={"von": "Beispiel Druckerei GmbH <rechnung@druckerei.beispiel>", "betreff": "Rechnung D-280"},
+        erkennung={"profil": "erfunden"}))
+
+
+def _zahlung_dazu_280(c):
+    """Eine erfundene neue offene Zahlung im Quartal 2026-4 (ändert die Zahlen der Übergabe)."""
+    from conftest import zahlung, zahlungen_anlegen
+
+    zahlungen_anlegen(c.daten / "bewegungen.sqlite", [zahlung("Z-280", "2026-12-02", -3300, "Beispiel Druckerei GmbH",
+                                                              "Rechnung D-280")])
+
+
+@pytest.fixture(params=["/api/aufgaben", "/api/belege", "/api/uebergabe"])
+async def stand_280(request, anhaenge_client, belege_client, uebergabe_client):
+    """(Client, Pfad, aendern): je Endpunkt ein Dienst mit erfundenen Daten; `aendern()` ändert den Inhalt der Antwort."""
+    from conftest import JETZT_23_12_2026
+
+    pfad = request.param
+    if pfad == "/api/aufgaben":
+        c = await anhaenge_client()
+        return c, pfad, lambda: _anhang_dazu_280(c.m)
+    if pfad == "/api/belege":
+        c = await belege_client()
+        return c, pfad, lambda: _beleg_dazu_280(c.bestand)
+    c = await uebergabe_client(JETZT_23_12_2026)
+    return c, pfad, lambda: _zahlung_dazu_280(c)
+
+
+async def _stand_holen_280(c, pfad, seit=None):
+    antwort = await c.get(pfad + ("" if seit is None else "?seit=" + urllib.parse.quote(seit)), headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    return await antwort.json()
+
+
+async def test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen(stand_280):
+    """AC-3: GIVEN erfundene Daten WHEN GET auf /api/aufgaben, /api/belege bzw. /api/uebergabe ohne `seit`
+    THEN 200 mit allen bisherigen Feldern und zusätzlich `stand` aus 16 Hex-Zeichen."""
+    c, pfad, _ = stand_280
+    daten = await _stand_holen_280(c, pfad)
+    assert re.fullmatch(r"[0-9a-f]{16}", daten.get("stand") or ""), daten.get("stand")
+    schluessel = {"/api/aufgaben": "stapel", "/api/belege": "belege", "/api/uebergabe": "quartale"}[pfad]
+    assert schluessel in daten
+
+
+async def test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem(stand_280):
+    """AC-3: GIVEN derselbe Inhalt WHEN zweimal abgefragt THEN derselbe `stand`; WHEN sich der Inhalt ändert
+    (erfundener neuer Anhang, Beleg bzw. Zahlung) THEN ein anderer `stand`."""
+    c, pfad, aendern = stand_280
+    erst = await _stand_holen_280(c, pfad)
+    zweit = await _stand_holen_280(c, pfad)
+    assert "stand" in erst and erst["stand"] == zweit["stand"]
+    aendern()
+    neu = await _stand_holen_280(c, pfad)
+    assert {k: v for k, v in neu.items() if k != "stand"} != {k: v for k, v in erst.items() if k != "stand"}
+    assert re.fullmatch(r"[0-9a-f]{16}", neu["stand"]) and neu["stand"] != erst["stand"]
+
+
+async def test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store(stand_280):
+    """AC-3: GIVEN der `stand` der letzten Antwort WHEN GET mit `?seit=<stand>` und unverändertem Inhalt
+    THEN 304 ohne Inhalt mit `Cache-Control: no-store`."""
+    c, pfad, _ = stand_280
+    stand = (await _stand_holen_280(c, pfad))["stand"]
+    antwort = await c.get(pfad + "?seit=" + stand, headers=c.kopf)
+    assert antwort.status == 304, await antwort.text()
+    assert await antwort.read() == b""
+    assert antwort.headers["Cache-Control"] == "no-store"
+
+
+async def test_280_ac3_seit_anderer_stand_200_mit_allen_feldern(stand_280):
+    """AC-3: GIVEN ein veralteter oder fremder Stand WHEN GET mit `?seit=<anderer>` THEN 200 mit allen Feldern wie ohne
+    `seit` und dem aktuellen `stand`; nach einer Änderung des Inhalts liefert der alte Stand ebenfalls 200."""
+    c, pfad, aendern = stand_280
+    ohne = await _stand_holen_280(c, pfad)
+    fremd = await _stand_holen_280(c, pfad, seit="0000000000000000")
+    assert "stand" in ohne and fremd == ohne
+    alt = ohne["stand"]
+    aendern()
+    antwort = await c.get(pfad + "?seit=" + alt, headers=c.kopf)
+    assert antwort.status == 200, await antwort.text()
+    neu = await antwort.json()
+    assert neu["stand"] != alt and neu == await _stand_holen_280(c, pfad)
