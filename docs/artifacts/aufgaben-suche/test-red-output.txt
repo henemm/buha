@@ -1,0 +1,836 @@
+FFFFFFFFFFFFFFFFFFFF                                                     [100%]
+=================================== FAILURES ===================================
+______ test_251_ac1_absender_und_gegenpartei_in_beiden_reitern[chromium] _______
+tests/test_oberflaeche.py:7295: in test_251_ac1_absender_und_gegenpartei_in_beiden_reitern
+    await expect(feld).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 9":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 3" [selected]
+E       - tab "Zahlungen 5"
+E     - tabpanel "Anhänge 3":
+E       - text: Offene Anhänge 3 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E       - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E         - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E         - time: 09.12.
+E       - text: Weggelassene Beispiel Kartenverlag Erfundene Jahresgrüße jahresgruss.jpg
+E       - button "Zurückholen"
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Zahlung im Konto
+E     - definition: Beispiel Druckerei GmbH, 119,00 €, 17.12., ohne Beleg → unten archivieren und zuordnen
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Hinweis an Claude" [level=3]
+E     - list
+E     - textbox "Hinweis an Claude …"
+E     - button "Senden" [disabled]
+E     - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Druckerei GmbH Zahlung Visitenkarten Dezember Absender passt 1 Tag früher −119,00 €
+E     - time: 17.12.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - text: Beispiel Möbelhaus KG Zahlung Schreibtisch Eiche Absender passt 3 Tage früher −1.119,00 €
+E     - time: 15.12.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - text: Beispiel Druckerei GmbH Zahlung Flyer Januar Absender passt 5 Tage früher −119,50 €
+E     - time: 13.12.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_______ test_251_ac1_absender_und_gegenpartei_in_beiden_reitern[webkit] ________
+tests/test_oberflaeche.py:7295: in test_251_ac1_absender_und_gegenpartei_in_beiden_reitern
+    await expect(feld).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 9":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 3" [selected]
+E       - tab "Zahlungen 5"
+E     - tabpanel "Anhänge 3":
+E       - text: Offene Anhänge 3 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E       - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E         - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E         - time: 09.12.
+E       - text: Weggelassene Beispiel Kartenverlag Erfundene Jahresgrüße jahresgruss.jpg
+E       - button "Zurückholen"
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Zahlung im Konto
+E     - definition: Beispiel Druckerei GmbH, 119,00 €, 17.12., ohne Beleg → unten archivieren und zuordnen
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Hinweis an Claude" [level=3]
+E     - list
+E     - textbox "Hinweis an Claude …"
+E     - button "Senden" [disabled]
+E     - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+E     - heading "Gehört zu einer Zahlung?" [level=3]
+E     - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+E     - text: Beispiel Druckerei GmbH Zahlung Visitenkarten Dezember Absender passt 1 Tag früher −119,00 €
+E     - time: 17.12.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - text: Beispiel Möbelhaus KG Zahlung Schreibtisch Eiche Absender passt 3 Tage früher −1.119,00 €
+E     - time: 15.12.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - text: Beispiel Druckerei GmbH Zahlung Flyer Januar Absender passt 5 Tage früher −119,50 €
+E     - time: 13.12.2026
+E     - button "Ansehen"
+E     - button "Zuordnen"
+E     - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+E     - button "Ohne Zahlung archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+______________ test_251_ac2_verwendungszweck_und_betrag[chromium] ______________
+tests/test_oberflaeche.py:7333: in test_251_ac2_verwendungszweck_und_betrag
+    await feld.fill("visitenkarten")
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+_______________ test_251_ac2_verwendungszweck_und_betrag[webkit] _______________
+tests/test_oberflaeche.py:7333: in test_251_ac2_verwendungszweck_und_betrag
+    await feld.fill("visitenkarten")
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+________________ test_251_ac2_betragsregel_randfaelle[chromium] ________________
+tests/test_oberflaeche.py:7349: in test_251_ac2_betragsregel_randfaelle
+    await feld.fill(begriff)
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+_________________ test_251_ac2_betragsregel_randfaelle[webkit] _________________
+tests/test_oberflaeche.py:7349: in test_251_ac2_betragsregel_randfaelle
+    await feld.fill(begriff)
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+______________ test_251_ac3_nichts_offenes_zum_begriff[chromium] _______________
+tests/test_oberflaeche.py:7363: in test_251_ac3_nichts_offenes_zum_begriff
+    await feld.fill("eiche")  # trifft nur eine Zahlung, im Reiter „Anhänge“ nichts
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+_______________ test_251_ac3_nichts_offenes_zum_begriff[webkit] ________________
+tests/test_oberflaeche.py:7363: in test_251_ac3_nichts_offenes_zum_begriff
+    await feld.fill("eiche")  # trifft nur eine Zahlung, im Reiter „Anhänge“ nichts
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+_____ test_251_ac4_treffer_unter_weggelassen_und_gebucht_bleiben[chromium] _____
+tests/test_oberflaeche.py:7385: in test_251_ac4_treffer_unter_weggelassen_und_gebucht_bleiben
+    await feld.fill("kartenverlag")
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+______ test_251_ac4_treffer_unter_weggelassen_und_gebucht_bleiben[webkit] ______
+tests/test_oberflaeche.py:7385: in test_251_ac4_treffer_unter_weggelassen_und_gebucht_bleiben
+    await feld.fill("kartenverlag")
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+___ test_251_ac5_ausgeblendete_wahl_springt_auf_den_ersten_treffer[chromium] ___
+tests/test_oberflaeche.py:7414: in test_251_ac5_ausgeblendete_wahl_springt_auf_den_ersten_treffer
+    await feld.fill("ihr auftrag")  # nur der Anhang der Werkstatt
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+____ test_251_ac5_ausgeblendete_wahl_springt_auf_den_ersten_treffer[webkit] ____
+tests/test_oberflaeche.py:7414: in test_251_ac5_ausgeblendete_wahl_springt_auf_den_ersten_treffer
+    await feld.fill("ihr auftrag")  # nur der Anhang der Werkstatt
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+___________ test_251_ac6_schraegstrich_esc_pfeile_und_tab[chromium] ____________
+tests/test_oberflaeche.py:7437: in test_251_ac6_schraegstrich_esc_pfeile_und_tab
+    await expect(feld).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 9":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 3"
+E       - tab "Zahlungen 5" [selected]
+E     - tabpanel "Zahlungen 5":
+E       - text: Zahlungen ohne Beleg 5 Zahlungen
+E       - button "Beispiel Druckerei GmbH Visitenkarten Dezember 17.12. −119,00 €":
+E         - text: Beispiel Druckerei GmbH Visitenkarten Dezember
+E         - time: 17.12.
+E         - text: −119,00 €
+E       - button "Beispiel Möbelhaus KG Schreibtisch Eiche 15.12. −1.119,00 €":
+E         - text: Beispiel Möbelhaus KG Schreibtisch Eiche
+E         - time: 15.12.
+E         - text: −1.119,00 €
+E       - button "Beispiel Druckerei GmbH Flyer Januar 13.12. −119,50 €":
+E         - text: Beispiel Druckerei GmbH Flyer Januar
+E         - time: 13.12.
+E         - text: −119,50 €
+E       - button "Beispiel Kunde AG Rechnung 77 Dezember 11.12. +2.500,00 €":
+E         - text: Beispiel Kunde AG Rechnung 77 Dezember
+E         - time: 11.12.
+E         - text: +2.500,00 €
+E       - button "Beispiel Werkstatt GmbH Reparatur Auftrag 09.12. −49,90 €":
+E         - text: Beispiel Werkstatt GmbH Reparatur Auftrag
+E         - time: 09.12.
+E         - text: −49,90 €
+E       - text: Buchungen zum Prüfen 1 Buchung
+E       - 'button "Beispiel Hosting GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 119,00 €"':
+E         - text: "Beispiel Hosting GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Unsicher"
+E           - text: Unsicher
+E         - text: Erfundener Grund
+E         - time: 10.12.
+E         - text: 119,00 €
+E       - text: Ohne Prüfung gebucht 7 Buchungen
+E       - 'button "Beispiel Gebucht 1 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 19.12. 20,01 €"':
+E         - text: "Beispiel Gebucht 1 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 19.12.
+E         - text: 20,01 €
+E       - 'button "Beispiel Gebucht 2 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 18.12. 20,02 €"':
+E         - text: "Beispiel Gebucht 2 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 18.12.
+E         - text: 20,02 €
+E       - 'button "Beispiel Gebucht 3 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 17.12. 20,03 €"':
+E         - text: "Beispiel Gebucht 3 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 17.12.
+E         - text: 20,03 €
+E       - 'button "Beispiel Gebucht 4 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 16.12. 20,04 €"':
+E         - text: "Beispiel Gebucht 4 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 16.12.
+E         - text: 20,04 €
+E       - 'button "Beispiel Gebucht 5 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 15.12. 20,05 €"':
+E         - text: "Beispiel Gebucht 5 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 15.12.
+E         - text: 20,05 €
+E       - button "Alle 7 ansehen"
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−119,00 €" [level=2]
+E     - paragraph: Beispiel Druckerei GmbH · 17.12.2026
+E     - term: Verwendungszweck
+E     - definition: Visitenkarten Dezember
+E     - heading "Hinweis an Claude" [level=3]
+E     - list
+E     - textbox "Hinweis an Claude …"
+E     - button "Senden" [disabled]
+E     - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Absender passt 1 Tag früher
+E     - time: 18.12.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - button "Zuordnen"
+E     - text: Beispiel Bahn Offener Anhang Ihre Reiseunterlagen · reiseunterlagen.pdf Absender passt 2 Tage später
+E     - time: 15.12.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - button "Zuordnen"
+E     - text: Beispiel Software Ltd. Offener Anhang Vertrag und Konditionen 2027 · vertrag-2027.pdf Absender passt 8 Tage später
+E     - time: 09.12.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/d3bff28887dd686d48a13db129be43c668eefb3da813147b4a9f57dc3e3a1f91/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispiel Druckerei GmbH bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispiel Druckerei GmbH. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispiel Druckerei GmbH merken"
+E     - text: Für alle Zahlungen an Beispiel Druckerei GmbH merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+____________ test_251_ac6_schraegstrich_esc_pfeile_und_tab[webkit] _____________
+tests/test_oberflaeche.py:7437: in test_251_ac6_schraegstrich_esc_pfeile_und_tab
+    await expect(feld).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 9":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 3"
+E       - tab "Zahlungen 5" [selected]
+E     - tabpanel "Zahlungen 5":
+E       - text: Zahlungen ohne Beleg 5 Zahlungen
+E       - button "Beispiel Druckerei GmbH Visitenkarten Dezember 17.12. −119,00 €":
+E         - text: Beispiel Druckerei GmbH Visitenkarten Dezember
+E         - time: 17.12.
+E         - text: −119,00 €
+E       - button "Beispiel Möbelhaus KG Schreibtisch Eiche 15.12. −1.119,00 €":
+E         - text: Beispiel Möbelhaus KG Schreibtisch Eiche
+E         - time: 15.12.
+E         - text: −1.119,00 €
+E       - button "Beispiel Druckerei GmbH Flyer Januar 13.12. −119,50 €":
+E         - text: Beispiel Druckerei GmbH Flyer Januar
+E         - time: 13.12.
+E         - text: −119,50 €
+E       - button "Beispiel Kunde AG Rechnung 77 Dezember 11.12. +2.500,00 €":
+E         - text: Beispiel Kunde AG Rechnung 77 Dezember
+E         - time: 11.12.
+E         - text: +2.500,00 €
+E       - button "Beispiel Werkstatt GmbH Reparatur Auftrag 09.12. −49,90 €":
+E         - text: Beispiel Werkstatt GmbH Reparatur Auftrag
+E         - time: 09.12.
+E         - text: −49,90 €
+E       - text: Buchungen zum Prüfen 1 Buchung
+E       - 'button "Beispiel Hosting GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 119,00 €"':
+E         - text: "Beispiel Hosting GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Unsicher"
+E           - text: Unsicher
+E         - text: Erfundener Grund
+E         - time: 10.12.
+E         - text: 119,00 €
+E       - text: Ohne Prüfung gebucht 7 Buchungen
+E       - 'button "Beispiel Gebucht 1 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 19.12. 20,01 €"':
+E         - text: "Beispiel Gebucht 1 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 19.12.
+E         - text: 20,01 €
+E       - 'button "Beispiel Gebucht 2 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 18.12. 20,02 €"':
+E         - text: "Beispiel Gebucht 2 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 18.12.
+E         - text: 20,02 €
+E       - 'button "Beispiel Gebucht 3 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 17.12. 20,03 €"':
+E         - text: "Beispiel Gebucht 3 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 17.12.
+E         - text: 20,03 €
+E       - 'button "Beispiel Gebucht 4 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 16.12. 20,04 €"':
+E         - text: "Beispiel Gebucht 4 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 16.12.
+E         - text: 20,04 €
+E       - 'button "Beispiel Gebucht 5 GmbH Vorschlag: Erfundenes Konto Sicher Sicher Erfundener Grund 15.12. 20,05 €"':
+E         - text: "Beispiel Gebucht 5 GmbH Vorschlag: Erfundenes Konto"
+E         - emphasis:
+E           - img "Sicher"
+E           - text: Sicher
+E         - text: Erfundener Grund
+E         - time: 15.12.
+E         - text: 20,05 €
+E       - button "Alle 7 ansehen"
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−119,00 €" [level=2]
+E     - paragraph: Beispiel Druckerei GmbH · 17.12.2026
+E     - term: Verwendungszweck
+E     - definition: Visitenkarten Dezember
+E     - heading "Hinweis an Claude" [level=3]
+E     - list
+E     - textbox "Hinweis an Claude …"
+E     - button "Senden" [disabled]
+E     - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Absender passt 1 Tag früher
+E     - time: 18.12.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - button "Zuordnen"
+E     - text: Beispiel Bahn Offener Anhang Ihre Reiseunterlagen · reiseunterlagen.pdf Absender passt 2 Tage später
+E     - time: 15.12.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - button "Zuordnen"
+E     - text: Beispiel Software Ltd. Offener Anhang Vertrag und Konditionen 2027 · vertrag-2027.pdf Absender passt 8 Tage später
+E     - time: 09.12.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/d3bff28887dd686d48a13db129be43c668eefb3da813147b4a9f57dc3e3a1f91/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispiel Druckerei GmbH bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispiel Druckerei GmbH. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispiel Druckerei GmbH merken"
+E     - text: Für alle Zahlungen an Beispiel Druckerei GmbH merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_251_ac7_suche_bleibt_beim_neuladen_und_leert_sich_beim_seitenwechsel[chromium] _
+tests/test_oberflaeche.py:7462: in test_251_ac7_suche_bleibt_beim_neuladen_und_leert_sich_beim_seitenwechsel
+    await feld.fill("ihr")  # Werkstatt („Ihr Auftrag“) und Bahn („Ihre Reiseunterlagen“), nicht Software
+    ^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+_ test_251_ac7_suche_bleibt_beim_neuladen_und_leert_sich_beim_seitenwechsel[webkit] _
+tests/test_oberflaeche.py:7462: in test_251_ac7_suche_bleibt_beim_neuladen_und_leert_sich_beim_seitenwechsel
+    await feld.fill("ihr")  # Werkstatt („Ihr Auftrag“) und Bahn („Ihre Reiseunterlagen“), nicht Software
+    ^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:11822: in fill
+    await self._impl_obj.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/locator.py:354: in fill
+    return await self._frame.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:724: in fill
+    return await self._channel.fill(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.fill: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+_______________ test_251_ac8_schmal_suche_und_zurueck[chromium] ________________
+tests/test_oberflaeche.py:7480: in test_251_ac8_schmal_suche_und_zurueck
+    await expect(feld).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 9":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 3" [selected]
+E       - tab "Zahlungen 5"
+E     - tabpanel "Anhänge 3":
+E       - text: Offene Anhänge 3 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E       - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E         - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E         - time: 09.12.
+E       - text: Weggelassene Beispiel Kartenverlag Erfundene Jahresgrüße jahresgruss.jpg
+E       - button "Zurückholen"
+________________ test_251_ac8_schmal_suche_und_zurueck[webkit] _________________
+tests/test_oberflaeche.py:7480: in test_251_ac8_schmal_suche_und_zurueck
+    await expect(feld).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True) with timeout 5000ms
+E     - waiting for locator("#anhaenge").get_by_placeholder("Suchen: Name, Betreff, Zweck, Betrag", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 9":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 3" [selected]
+E       - tab "Zahlungen 5"
+E     - tabpanel "Anhänge 3":
+E       - text: Offene Anhänge 3 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E       - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E         - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E         - time: 09.12.
+E       - text: Weggelassene Beispiel Kartenverlag Erfundene Jahresgrüße jahresgruss.jpg
+E       - button "Zurückholen"
+_______ test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen[chromium] _______
+tests/test_oberflaeche.py:7507: in test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen
+    assert texte_de.TEXTE["hilfe.suche"] == HILFE_SUCHE_251
+E   AssertionError: assert 'In die Suche (Belege)' == 'In die Suche...ge, Aufgaben)'
+E     
+E     - In die Suche (Belege, Aufgaben)
+E     ?                     ----------
+E     + In die Suche (Belege)
+________ test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen[webkit] ________
+tests/test_oberflaeche.py:7507: in test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen
+    assert texte_de.TEXTE["hilfe.suche"] == HILFE_SUCHE_251
+E   AssertionError: assert 'In die Suche (Belege)' == 'In die Suche...ge, Aufgaben)'
+E     
+E     - In die Suche (Belege, Aufgaben)
+E     ?                     ----------
+E     + In die Suche (Belege)
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_251_ac1_absender_und_gegenpartei_in_beiden_reitern[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac1_absender_und_gegenpartei_in_beiden_reitern[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac2_verwendungszweck_und_betrag[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac2_verwendungszweck_und_betrag[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac2_betragsregel_randfaelle[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac2_betragsregel_randfaelle[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac3_nichts_offenes_zum_begriff[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac3_nichts_offenes_zum_begriff[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac4_treffer_unter_weggelassen_und_gebucht_bleiben[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac4_treffer_unter_weggelassen_und_gebucht_bleiben[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac5_ausgeblendete_wahl_springt_auf_den_ersten_treffer[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac5_ausgeblendete_wahl_springt_auf_den_ersten_treffer[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac6_schraegstrich_esc_pfeile_und_tab[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac6_schraegstrich_esc_pfeile_und_tab[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac7_suche_bleibt_beim_neuladen_und_leert_sich_beim_seitenwechsel[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac7_suche_bleibt_beim_neuladen_und_leert_sich_beim_seitenwechsel[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac8_schmal_suche_und_zurueck[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac8_schmal_suche_und_zurueck[webkit]
+FAILED tests/test_oberflaeche.py::test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen[chromium]
+FAILED tests/test_oberflaeche.py::test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen[webkit]
+20 failed, 673 deselected in 419.04s (0:06:59)
