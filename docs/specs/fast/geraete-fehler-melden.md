@@ -47,3 +47,10 @@ Bricht die Web-App BuHa auf einem Gerät mit einem Fehler ab oder hängt eine An
 ## Definition of Done
 
 - Alle AC belegt, CI grün, im Hauptstand und auf dem Server ausgeliefert; Nachweis auf dem Server: nach einem Aufruf der App stehen Zeilen `start` und `anfrage` in `anmeldung.sqlite` (Auszählung bleibt auf dem Server). `docs/pwa-standard.json` braucht keine Ausnahme mehr für PWA-25.
+
+## Klarstellungen
+
+Tech Lead, 27.12.2026, nach der ersten Gegenprüfung:
+
+- **Grenze für `s` und `t`:** `pruefen` nimmt nur ganze Zahlen bis 2^63−1 an (größte Zahl, die SQLite speichert). Größere Werte sind „außerhalb der Grenzen“: 400 `{"fehler": "geraetelog"}`, nichts gespeichert; nie 500, sonst hielte das Paket auf dem Gerät alle späteren auf. Dasselbe gilt für ganze Zahlen in `d`.
+- **Dateinamen in Meldungen:** `spurText` ersetzt jedes Wort mit Dateiendung (Buchstaben, Ziffern, `_`, `-`, `.` vor einer Endung aus 2–4 Buchstaben oder Ziffern, etwa `.pdf`, `.xml`, `.jpg`, `.zip`), samt eines davorstehenden Pfads, durch `{datei}`. Ausgenommen sind nur die eigenen Dateien der App (`app.js`, `spur.js`, `sw.js`, `viewport.js`), damit `fehler` weiter `app.js:<Zeile>` trägt. Das Entfernen einer Abfrage bleibt „bis zum Leerzeichen“.
