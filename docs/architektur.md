@@ -24,7 +24,7 @@
 
 `belege dienst [--port N]` startet einen kleinen aiohttp-Dienst (`src/belege/dienst.py`), der nur auf `127.0.0.1`
 lauscht (Vorgabe-Port 8437). Er liefert die Web-App aus `src/belege/web/` (Seite, Skript, Gestaltung, Schriften,
-ohne Bauschritt) und eine kleine Schnittstelle (`/api/gesundheit`, `/api/texte/de`, `/api/aufgaben`). Alle sichtbaren
+ohne Bauschritt) und eine kleine Schnittstelle (`/api/gesundheit`, `/api/texte/de`, `/api/version`, `/api/aufgaben`). Alle sichtbaren
 Wortlaute stehen in `src/belege/texte_de.py`. Die Abhängigkeit `aiohttp` gehört zur Gruppe `web`.
 
 BuHa ist installierbar: `/manifest.webmanifest` beschreibt die App (Name, Farben, Symbole),
@@ -48,7 +48,7 @@ an den Knöpfen und der Listenhinweis erscheinen nur ab 900 px Breite. Spec: [do
 Ohne Anmeldung gibt der Dienst keine Daten heraus (`src/belege/anmeldung.py`). Eine
 Middleware in `dienst.py` prüft jede Anfrage: zuerst die Herkunft (jede Methode außer `GET`, `HEAD`, `OPTIONS` braucht
 `Origin` genau gleich `BUHA_BASIS`, sonst 403 `{"fehler": "herkunft"}`), dann die Sperre. Frei sind nur Handler mit
-der Markierung `@frei`: `/`, `/app/…`, `/sw.js`, `/manifest.webmanifest`, `/api/gesundheit`, `/api/texte/de` und
+der Markierung `@frei`: `/`, `/app/…`, `/sw.js`, `/manifest.webmanifest`, `/api/gesundheit`, `/api/texte/de`, `/api/version` und
 `/api/anmeldung/code|pruefen|abmelden`. Alles andere (auch jede neue Route ohne Markierung und jeder unbekannte Pfad)
 antwortet ohne gültige Sitzung mit 401 `{"fehler": "anmeldung"}`; diese Antworten und die der Anmelde-Routen tragen
 `Cache-Control: no-store`.
