@@ -7599,3 +7599,103 @@ async def test_238_ac11_notizen_seit_liefert_neueste_zuerst(buehne):
                     {"nummer": 2, "satz": "Beispiel: zweite.", "punkte": []},
                     {"nummer": 1, "satz": "Beispiel: erste.", "punkte": ["Beispiel: eins-a."]}]
     assert eine == [{"nummer": 2, "satz": "Beispiel: zweite.", "punkte": []}]
+
+
+# ---- #239: Zeitgrenze für Anfragen (Vorbild Kotoba #72) -------------------------------------------------------------
+
+@pytest.fixture
+def haengen(monkeypatch):
+    """Schlüssel: Ende des Pfads; Wert: "kopf" (Antwort kommt nie) oder "halb" (Kopf und halber Körper, dann Stillstand).
+    Der Dienst hängt dann dort, wie bei schwachem Netz im Tunnel. Vor `buehne`/`anhaenge_seite` anfordern."""
+    from aiohttp import web
+
+    pfade = {}
+    echt = dienst.app_bauen
+
+    def bauen(*args, **kwargs):
+        app = echt(*args, **kwargs)
+
+        @web.middleware
+        async def stocken(anfrage, handler):
+            wie = next((w for p, w in pfade.items() if anfrage.path.endswith(p)), None)
+            if wie is None:
+                return await handler(anfrage)
+            if wie == "kopf":
+                antwort = None
+            else:
+                antwort = web.StreamResponse(headers={"Content-Type": "application/json", "Content-Length": "1000"})
+                await antwort.prepare(anfrage)
+                await antwort.write(b'{"stapel": [')
+            for _ in range(600):  # höchstens 30 s; der Browser bricht vorher ab und schließt die Verbindung
+                if anfrage.transport is None or anfrage.transport.is_closing():
+                    break
+                await asyncio.sleep(0.05)
+            return antwort if antwort is not None else web.Response(status=499)
+
+        app.middlewares.append(stocken)
+        return app
+
+    monkeypatch.setattr(dienst, "app_bauen", bauen)
+    return pfade
+
+
+async def _uhr(seite):
+    await seite.clock.install()  # die Zeit läuft weiter, lässt sich aber vorstellen
+
+
+async def _anfrage_da(seite, ende):
+    for _ in range(200):
+        if any(a.split("?")[0].endswith(ende) for a in seite.anfragen):
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"Anfrage {ende} kam nie")
+
+
+@pytest.mark.parametrize("wie", ["kopf", "halb"])
+async def test_239_ac1_haengende_aufgabenliste_endet_nach_zehn_sekunden_mit_nochmal(haengen, buehne, wie):
+    haengen["/api/aufgaben"] = wie
+    seite = await buehne(vorher=_uhr)
+    await _anfrage_da(seite, "/api/aufgaben")
+    await seite.clock.fast_forward(9000)
+    await expect(seite.locator("#fehler")).to_be_hidden()  # vor der Grenze wird gewartet
+    await seite.clock.fast_forward(1500)
+    await expect(seite.locator("#fehler")).to_be_visible()
+    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    knopf = seite.get_by_role("button", name="Erneut versuchen")
+    await expect(knopf).to_be_visible()
+    haengen.clear()  # der Dienst antwortet wieder
+    await knopf.click()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+
+
+@pytest.mark.parametrize("wie", ["kopf", "halb"])
+async def test_239_ac2_haengende_entscheidung_meldet_keine_verbindung_mit_nochmal(haengen, anhaenge_seite, wie):
+    haengen["/weglassen"] = wie
+    seite = await anhaenge_seite(vorher=_uhr)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await knopf(seite, "Weglassen").click()
+    await _anfrage_da(seite, "/weglassen")
+    await seite.clock.fast_forward(9000)
+    await expect(seite.locator("#anhangMeldung")).to_be_hidden()
+    await seite.clock.fast_forward(1500)
+    await expect(seite.locator("#anhangMeldungText")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#anhangNochmal")).to_be_visible()
+    await expect(knopf(seite, "Weglassen")).to_be_enabled()  # die Knöpfe sind wieder frei
+    haengen.clear()
+    await seite.locator("#anhangNochmal").click()
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+
+
+async def test_239_ac3_der_upload_darf_laenger_dauern_als_zehn_sekunden(haengen, anhaenge_seite):
+    haengen["/beleg"] = "kopf"
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=_uhr)
+    await zahlung_waehlen(seite, 0)
+    await datei_waehlen(seite)
+    await ablegen_knopf(seite).click()
+    await _anfrage_da(seite, "/beleg")
+    await seite.clock.fast_forward(30000)
+    await expect(ablegen_knopf(seite)).to_be_disabled()  # läuft noch
+    await expect(seite.locator("#zahlung").get_by_text("Keine Verbindung.", exact=True)).to_be_hidden()
+    await seite.clock.fast_forward(100000)  # nach der längeren Grenze (120 s) ist Schluss
+    await expect(seite.locator("#zahlung").get_by_text("Keine Verbindung.", exact=True)).to_be_visible()
+    await expect(ablegen_knopf(seite)).to_be_enabled()
