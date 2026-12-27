@@ -130,7 +130,7 @@ function anmeldungZeigen() {
 let ladung = 0; // nur die Antwort des letzten Ladens zählt; ein früherer Wechsel der Ansicht wird verworfen
 async function aufgabenLaden(waehle = null) {
   const nr = ++ladung;
-  $('#leer').hidden = $('#fehler').hidden = true;
+  $('#leer').hidden = true; // #281: die Fehlerzeile bleibt, bis der Dienst antwortet
   try {
     const antwort = await holen('/api/aufgaben');
     if (nr !== ladung) return;
@@ -145,10 +145,7 @@ async function aufgabenLaden(waehle = null) {
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
-    ansicht(true, 'aufgaben.titel');
-    $('#fehlerText').textContent = T[fehler.fehler === 'merkliste' ? 'aufgaben.fehler.merkliste' : 'fehler.verbindung'];
-    $('#fehler').hidden = false;
-    wiederPlanen(fehler);
+    ladeFehler(fehler, 'aufgaben.titel');
   }
 }
 
@@ -283,10 +280,9 @@ function belegZeigen(b) {
   angabenSetzen('#belegHerkunft', [['beleg.quelle', T['quelle.' + b.quelle] ?? b.quelle], ['beleg.von', b.von],
     ['beleg.betreff', b.betreff], ['beleg.datei', b.dateiname + ' · ' + groesse(b.groesse)], ['beleg.art', art(b)]]);
 }
-/** Wie die Aufgaben; 503 heißt: das Archiv ist nicht erreichbar. Beim Öffnen ist der neueste Beleg gewählt. */
+/** Wie die Aufgaben; 503 `archiv` heißt: das Archiv ist nicht erreichbar, andere Störungen siehe ladeFehler. Beim Öffnen ist der neueste Beleg gewählt. */
 async function belegeLaden() {
   const nr = ++ladung;
-  $('#fehler').hidden = true;
   try {
     const antwort = await holen('/api/belege');
     if (nr !== ladung) return;
@@ -301,10 +297,7 @@ async function belegeLaden() {
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
-    ansicht(true, 'belege.titel');
-    $('#fehlerText').textContent = T[fehler.status === 503 ? 'belege.fehler.archiv' : 'fehler.verbindung'];
-    $('#fehler').hidden = false;
-    wiederPlanen(fehler);
+    ladeFehler(fehler, 'belege.titel');
   }
 }
 
@@ -1658,7 +1651,6 @@ function reiter(q) {
 }
 async function uebergabeLaden(bleib = null) {
   const nr = ++ladung;
-  $('#fehler').hidden = true;
   try {
     const antwort = await holen('/api/uebergabe');
     if (nr !== ladung) return;
@@ -1674,9 +1666,7 @@ async function uebergabeLaden(bleib = null) {
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
-    ansicht(true, 'uebergabe.titel');
-    $('#fehler').hidden = false;
-    wiederPlanen(fehler);
+    ladeFehler(fehler, 'uebergabe.titel');
   }
 }
 
@@ -1754,14 +1744,24 @@ for (const [id, ziel] of [['#navAufgaben', '/'], ['#navBelege', '/#belege'], ['#
 addEventListener('popstate', seiteLaden);
 
 // ---- #240: Verbindung kommt von selbst zurück (Vorbild Kotoba outbox.js) -------------------------------------------
-// Scheitert das Laden am Netz (kein Status: Abbruch, Zeitgrenze), fragt die Seite nach 30 s noch einmal, solange sie
-// sichtbar ist, und sofort bei `online` oder beim Zurückkehren in die App (unter iOS oft das einzige Zeichen). Eine
-// Antwort des Dienstes (etwa 503) wird nicht wiederholt; dafür bleibt der Knopf zum Wiederholen.
+// Scheitert das Laden am Netz (kein Status: Abbruch, Zeitgrenze) oder ist BuHa gestört (#281), fragt die Seite nach 30 s
+// noch einmal, solange sie sichtbar ist, und sofort bei `online` oder beim Zurückkehren in die App (unter iOS oft das
+// einzige Zeichen). Ein bekanntes Fehlerwort (archiv, merkliste) wird nicht wiederholt; dafür bleibt der Knopf.
 const WIEDER_MS = 30e3;
 let netzFehlt = false, wiederUhr = 0;
+/** #281: Satz der Fehlerzeile: kein Status heißt kein Netz, ein bekanntes Fehlerwort seinen Satz, sonst BuHa gestört. */
+const bekannt = fehler => fehler.status === 503 ? FEHLER_503[fehler.fehler] : undefined;
+const ladeSatz = fehler => fehler.status === undefined ? 'fehler.netz' : bekannt(fehler) ?? 'fehler.dienst';
+/** Fehlerzeile der drei Loader (Aufgaben, Belege, Übergabe); sie verschwindet erst mit einer Antwort des Dienstes. */
+function ladeFehler(fehler, titel) {
+  ansicht(true, titel);
+  $('#fehlerText').textContent = T[ladeSatz(fehler)];
+  $('#fehler').hidden = false;
+  wiederPlanen(fehler);
+}
 function wiederPlanen(fehler) {
   clearTimeout(wiederUhr);
-  netzFehlt = fehler.status === undefined;
+  netzFehlt = bekannt(fehler) === undefined;
   if (netzFehlt) wiederUhr = setTimeout(wiederLaden, WIEDER_MS);
 }
 function wiederLaden() {
@@ -1780,9 +1780,13 @@ $('#zurueck').addEventListener('click', () => document.body.classList.remove('be
 // Eine neue Fassung wartet im Helfer (sw.js), bis man auf #neuLaden tippt; ohne Tipp lädt die Seite nie neu.
 let helfer = null, gewollt = false;
 // WebKit nennt nach der ersten Installation kurz den schon aktiven Helfer als wartenden (#61); der zählt nicht.
+// #241 (PWA-04): Solange ein sichtbares Eingabefeld ungespeicherten Text hält, kommt kein Hinweis und kein Neuladen;
+// Suchfelder zählen nicht (ein Filter, kein Text zum Sichern).
+const eingabeOffen = () => [...document.querySelectorAll('input, textarea')].some(f =>
+  !['search', 'checkbox', 'radio', 'file', 'hidden', 'button', 'submit'].includes(f.type) && f.value.trim() && f.offsetParent);
 const wartet = () => {
   const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
-  return w && betreut && w !== betreut && w.state === 'installed' ? w : null;
+  return w && betreut && !eingabeOffen() && w !== betreut && w.state === 'installed' ? w : null;
 };
 // #236: Versionswort. Der wartende Helfer kennt das Wort der neuen Fassung, der steuernde das der laufenden.
 /** Wort eines Helfers; null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
@@ -1850,9 +1854,12 @@ function helferStarten() {
   }).catch(() => {});
 }
 $('#neuLaden').onclick = uebernehmen;
-$('#neuSpaeter').onclick = () => { $('#neu').hidden = true; installierenPruefen(); }; // die alte Fassung läuft weiter
+// Nach dem Speichern oder Leeren erscheint die Karte; beim Tippen geht sie wieder weg.
+let spaeter = false; // das Ausblenden per Knopf gilt, bis man in die App zurückkehrt
+for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => { if (!spaeter) neueVersionZeigen(); });
+$('#neuSpaeter').onclick = () => { spaeter = true; $('#neu').hidden = true; installierenPruefen(); }; // die alte Fassung läuft weiter
 // #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') neueVersionZeigen(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { spaeter = false; neueVersionZeigen(); } });
 
 // ---- Tastatur (#57): Liste, Öffnen, Suche, Entscheiden, Übersicht; Buchstaben-Kürzel abschaltbar ---------------------
 /** {x} im Wortlaut wird zum Tastenzeichen x, der Rest bleibt Text. */

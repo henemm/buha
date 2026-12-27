@@ -20,6 +20,8 @@ TASTATUR = (390, 500)  # iPhone mit offener Tastatur
 SCHLUESSEL = "buha-anmeldung"
 ZEHN_MINUTEN = 10 * 60_000
 TAG = 86400
+KEIN_NETZ = "Kein Netz. BuHa versucht es von selbst wieder."  # #281: Ladezeile ohne Antwort des Dienstes
+GESTOERT = "BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder."
 
 CODE_FEHLER = "Der Code stimmt nicht oder ist abgelaufen. Bitte einen neuen anfordern."
 ZUVIELE = "Zu viele Codes in kurzer Zeit. Bitte in einer Viertelstunde noch einmal versuchen."
@@ -180,7 +182,7 @@ async def test_ac2_401_zeigt_anmeldung_netzfehler_zeigt_keine_verbindung(buehne)
     # Netzfehler beim Abruf der Liste: Fehlerzeile, nicht die Anmeldeseite.
     await seite.route("**/api/aufgaben", lambda r: r.abort())
     await seite.goto(buehne.adresse + "/")
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     nochmal = knopf(seite, "Erneut versuchen")
     await expect(nochmal).to_be_visible()
     await expect(adressfeld(seite)).to_be_hidden()
@@ -189,10 +191,10 @@ async def test_ac2_401_zeigt_anmeldung_netzfehler_zeigt_keine_verbindung(buehne)
     await nochmal.click()
     await schritt_1(seite)
     await expect(seite.locator("#fehler")).to_be_hidden()
-    # Status 5xx gilt wie ein Netzfehler.
+    # #281: Status 5xx heißt gestört, nicht ohne Netz.
     await seite.route("**/api/aufgaben", lambda r: r.fulfill(status=503, content_type="application/json", body="{}"))
     await seite.reload()
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(GESTOERT)
     await expect(adressfeld(seite)).to_be_hidden()
     # Mit Sitzung führt Erneut versuchen zur Aufgabenliste.
     await buehne.anmelden_im_kontext(kontext)
@@ -215,7 +217,7 @@ async def test_ac2_start_ohne_netz_zeigt_keine_verbindung(buehne):
     await helfer_bereit(seite)
     await seite.context.set_offline(True)
     await seite.reload()
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     nochmal = knopf(seite, "Erneut versuchen")
     await expect(nochmal).to_be_visible()
     await expect(adressfeld(seite)).to_be_hidden()
@@ -556,7 +558,7 @@ async def test_ac10_beendete_sitzung_fuehrt_zur_anmeldeseite(buehne):
     buha.uhr.vor(366 * TAG)
     await seite.route("**/api/aufgaben", lambda r: r.abort())
     await seite.reload()
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     await seite.unroute("**/api/aufgaben")
     await knopf(seite, "Erneut versuchen").click()
     await schritt_1(seite)
