@@ -6,6 +6,9 @@ TEXTE = {
     "aufgaben.leer.titel": "Alles erledigt",
     "aufgaben.leer.satz": "Im Moment wartet nichts auf dich.",
     "fehler.verbindung": "Keine Verbindung.",
+    # #281: Fehlerzeile beim Laden einer Ansicht: das eigene Netz fehlt oder BuHa selbst ist gestört
+    "fehler.netz": "Kein Netz. BuHa versucht es von selbst wieder.",
+    "fehler.dienst": "BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.",
     "fehler.nochmal": "Erneut versuchen",
     "neu.titel": "Neue Version verfügbar",
     "neu.satz": "BuHa lädt dabei einmal neu.",
