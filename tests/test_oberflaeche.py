@@ -7939,6 +7939,7 @@ async def test_249_ac6_zuordnen_abgelehnt_zeigt_text_samt_grund(anhaenge_seite):
 _IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
 IPHONE_SAFARI = _IOS + "Version/18.0 Mobile/15E148 Safari/604.1"
 IPHONE_CHROME = _IOS + "CriOS/130.0.6723.90 Mobile/15E148 Safari/604.1"
+IPHONE_YANDEX = _IOS + "Version/18.0 YaBrowser/24.10.5.100.10 SA/3 Mobile/15E148 Safari/604.1"
 ANDROID = ("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) "
            "Chrome/130.0.0.0 Mobile Safari/537.36")
 ANGEBOT = """() => { const e = new Event('beforeinstallprompt', { cancelable: true });
@@ -8049,4 +8050,26 @@ async def test_285_ac6_versionskarte_hat_vorrang(versionen):
 async def test_285_ac7_kein_hinweis(handy, ua, anmelden):
     seite = await handy(ua, anmelden=anmelden)
     await expect(seite.locator("#installieren")).to_have_count(1)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+async def test_285_f001_iphone_quer_karte_ganz_im_bild(handy):
+    """Quer ist die Seite niedriger als die Karte: Titel und Knopf bleiben sichtbar, die Schritte lassen sich rollen."""
+    seite = await handy(IPHONE_SAFARI)
+    await seite.set_viewport_size({"width": 844, "height": 340})
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    kasten, nav = await karte.bounding_box(), await seite.locator("#nav").bounding_box()
+    assert kasten["y"] >= 0 and kasten["y"] + kasten["height"] <= nav["y"]
+    for teil in (karte.locator("strong"), karte.get_by_role("button", name="Verstanden")):
+        b = await teil.bounding_box()
+        assert kasten["y"] <= b["y"] and b["y"] + b["height"] <= kasten["y"] + kasten["height"], (b, kasten)
+    await karte.evaluate("k => k.scrollTop = k.scrollHeight")
+    letzter = await karte.locator("li:visible").last.bounding_box()
+    knopf = await karte.get_by_role("button", name="Verstanden").bounding_box()
+    assert letzter["y"] + letzter["height"] <= knopf["y"]  # am Ende verdeckt der Knopf keinen Schritt
+
+
+async def test_285_f002_yandex_auf_dem_iphone_ohne_hinweis(handy):
+    seite = await handy(IPHONE_YANDEX)  # nennt sich auch „Version/“ und „Safari“
     await expect(seite.locator("#installieren")).to_be_hidden()

@@ -10,11 +10,12 @@ let angebot = null; // das Installationsangebot des Browsers (`beforeinstallprom
 const erledigt = () => { try { return getippt || localStorage.getItem(MERKER) !== null; } catch { return getippt; } };
 const alsApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const istAndroid = () => /Android/.test(navigator.userAgent);
-/** Das iPad gibt sich als Mac aus, hat aber Berührung. Andere Browser auf iOS nennen sich selbst, manche (Edge) auch „Version/“. */
+/** Das iPad gibt sich als Mac aus, hat aber Berührung. Andere Browser auf iOS (Edge, Yandex) nennen sich zusätzlich, vor oder
+ * nach „Safari/“; darum zählt nur genau die Form von Safari am Ende der Kennung, keine Liste von Namen. */
 function istAppleSafari() {
   const ua = navigator.userAgent;
   const geraet = /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  return geraet && /Version\//.test(ua) && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|Ddg\//.test(ua);
+  return geraet && /Version\/[\d.]+ (Mobile\/\w+ )?Safari\/[\d.]+$/.test(ua);
 }
 
 /** Blendet die Karte ein oder aus. Gerufen, sobald sich Anmeldung (`#nav` sichtbar), Versionskarte oder Angebot ändern. */
