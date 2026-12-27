@@ -74,3 +74,9 @@ Umsetzung beginnt erst, wenn #258 und #272 im Hauptstand sind; diese Spec baut a
 ## Test Plan
 - `tests/test_oberflaeche.py` (neue Fälle für AC-1 bis AC-9, beide Browser) und `tests/test_notizen.py` (AC-10), dann die
   betroffenen Testdateien vollständig; Sichtprüfung im lokal gestarteten Dienst mit erfundenen Daten.
+
+## Klarstellungen
+- 27.12.2026, Absprache mit #237: Die Menü-Steuerung (Pfeile, Pos1/Ende, Öffnen mit Fokus auf ersten/letzten Punkt)
+  berücksichtigt nur sichtbare Menüpunkte; Punkte mit `hidden` (auch in einem verborgenen Vorfahren) werden
+  übersprungen. #237 setzt nach dem Merge unter den Versionskopf einen Block `#versionBlock` mit eigenem Menüpunkt;
+  dessen Markup gehört nicht zu #266. Gezielter Test: ein verborgener Menüpunkt wird beim Wandern übersprungen.
