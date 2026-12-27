@@ -67,6 +67,28 @@ langlebiges Token aus `claude setup-token`, nur in der Umgebungsdatei (`CLAUDE_C
 `~/.local` einbinden (der Dienst sähe alle Anmeldungen und Verläufe aller Projekte) und die Deutung aus dem Dienst lösen
 (kippt diese ADR). Anmelden, Prüfen und Rückbau: `docs/betrieb.md`, Abschnitt „Claude im Dienst“.
 
+## #247: BuHa sucht für Claude, ein Vorschlag deckt mehrere Adressen ab
+
+Claude bekam bisher nur die bis zu drei Vorschläge der Zahlung und fragte deshalb nach Absenderadressen oder sagte, es
+könne nicht prüfen, ob eine Mail übersehen wurde. **Entscheidung:** Vor jedem Aufruf sucht BuHa selbst, nur lesend
+(`hinweis_suche.kandidaten`): Vorschläge der Zahlung, offene und weggelassene Anhänge der Merkliste, freie archivierte
+Belege (im Zeitfenster der Zuordnung mit Grund oder gesuchtem Absender) und das Postfach (Suchen der Recherche plus
+Absendersuche bei den Adressen aus dem Text des Betreibers und der wirksamen Belegquelle). Höchstens 10 Kandidaten, die
+Vorschläge zuerst; die Eingabe trägt die Zeile „Gesucht wurde“ (Quellen, Adressen, Zeitraum, Betrag). Claude urteilt,
+BuHa sucht: Claude bekommt weiterhin **kein Werkzeug** und keinen eigenen Zugriff auf Postfach oder Archiv (ADR-0029,
+Variante B, bleibt verworfen; eine zweite Suchrunde mit Begriffen von Claude ist ein eigener späterer Schritt).
+
+- Ist Gmail nicht erreichbar, fehlen nur die Postfach-Kandidaten; die Zeile sagt „Postfach nicht erreichbar“, kein
+  Fehler wird gezählt.
+- Betreff, Dateiname und Absender aus Postfach und Merkliste sind Daten; Mailtexte, Prüfsummen und Mail-IDs kommen nicht
+  in die Eingabe. Die Mail-ID eines Postfach-Kandidaten legt das Programm in die gespeicherte Aktion.
+- Übernehmen `zuordnen` archiviert auch einen weggelassenen Anhang (wie einen offenen) oder holt die Mail aus dem
+  Postfach (Prüfsumme muss stimmen) und ordnet zu; weg: 410, Postfach nicht erreichbar: 503, jeweils ohne Entscheidung.
+- Die Form `quelle` heißt jetzt `{"aktion": "quelle", "adressen": [...]}` (1 bis `EIGENE_MAX`, jede im Text des
+  Betreibers oder als Absender eines Kandidaten); die alte Form mit `adresse` ist als Antwort ein Fehler, ein schon
+  gespeicherter alter Vorschlag lässt sich weiter übernehmen. Auch die Regel (#205) macht aus mehreren Adressen einen
+  Vorschlag. Spec: `docs/specs/fast/hinweis-selbst-suchen.md`.
+
 ## Folgen
 
 - Fremde Anweisungen in Betreff, Dateiname oder Absender können höchstens eine Aktion aus der festen Liste auslösen, und
