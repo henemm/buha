@@ -1,4 +1,4 @@
-# ADR-0037: BuHa zeigt auf dem Handy einmal, wie man die App installiert
+# ADR-0038: BuHa zeigt auf dem Handy einmal, wie man die App installiert
 
 - **Status:** gilt; hebt aus [ADR-0033](0033-web-app-baut-auf-den-erprobten-pwas-auf.md) den Punkt „Installieren-Hinweis bewusst nicht übernommen“ auf
 - **Datum:** 2026-12-27

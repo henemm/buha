@@ -1387,3 +1387,54 @@ def test_235_taeglicher_lauf_uebergibt_den_linkabruf(tmp_path, monkeypatch):
     monkeypatch.setattr(cli.gmail, "importiere", lambda *a, **k: gesehen.append(k) or echt(*a, **k))
     assert main(cfg + ["gmail"]) == 0
     assert [k.get("linkabruf") for k in gesehen] == [linkabruf.lade]
+
+
+# ==== #249: belege entscheiden --nimm mit einem Link-Fall (docs/specs/fast/link-fall-zuordnen.md) ===================
+
+def test_249_ac10_entscheiden_nimm_archiviert_datei_und_mail(tmp_path, capsys, monkeypatch):
+    from conftest import LINK_249, RECHNUNG_249, TEXT_249, abruf_249, text_pdf
+    from test_gmail import postfach_154
+
+    from belege import cli
+    from belege.eingang import linkabruf
+
+    (tmp_path / "config.toml").write_text(
+        '[archiv]\ntyp = "lokal"\npfad = "archiv"\n[index]\npfad = "m.jsonl"\nzustand = "z.json"\n', encoding="utf-8")
+    service = postfach_154(m1=("Ihre Quittung", TEXT_249))
+    h = hashlib.sha256(service.rohmails["m1"]).hexdigest()
+    (tmp_path / "z.json").write_text(json.dumps({"anhaenge": {h: {
+        "stand": "offen", "grund": "Rechnung per Link, nicht geladen", "dateiname": "Mail.eml", "datum": "2027-01-01",
+        "von": "x", "betreff": "Ihre Quittung", "mail_id": "m1", "teil_id": "mail"}}}), encoding="utf-8")
+    abruf = abruf_249(text_pdf(RECHNUNG_249))
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: service)
+    monkeypatch.setattr(linkabruf, "lade", abruf)
+    assert main(["--config", str(tmp_path / "config.toml"), "entscheiden", "--nimm", h[:12]]) == 0
+    capsys.readouterr()
+    eintraege = manifest.lese_index(tmp_path / "m.jsonl")
+    assert sorted(e.quell_id for e in eintraege) == ["m1/link", "m1/mail"] and abruf.aufrufe == [LINK_249]
+    assert json.loads((tmp_path / "z.json").read_text(encoding="utf-8"))["anhaenge"] == {}
+
+
+def test_249_entscheiden_nimm_nicht_ladbarer_link_meldet_den_grund_ohne_traceback(tmp_path, capsys, monkeypatch):
+    from conftest import TEXT_249, abruf_249
+    from test_gmail import postfach_154
+
+    from belege import cli, texte_de
+    from belege.eingang import linkabruf
+
+    (tmp_path / "config.toml").write_text(
+        '[archiv]\ntyp = "lokal"\npfad = "archiv"\n[index]\npfad = "m.jsonl"\nzustand = "z.json"\n', encoding="utf-8")
+    service = postfach_154(m1=("Ihre Quittung", TEXT_249))
+    h = hashlib.sha256(service.rohmails["m1"]).hexdigest()
+    zustand = json.dumps({"anhaenge": {h: {
+        "stand": "offen", "grund": "Rechnung per Link, nicht geladen", "dateiname": "Mail.eml", "datum": "2027-01-01",
+        "von": "x", "betreff": "Ihre Quittung", "mail_id": "m1", "teil_id": "mail"}}})
+    (tmp_path / "z.json").write_text(zustand, encoding="utf-8")
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: service)
+    monkeypatch.setattr(linkabruf, "lade", abruf_249())
+    rc = main(["--config", str(tmp_path / "config.toml"), "entscheiden", "--nimm", h[:12]])
+    aus = capsys.readouterr()
+    assert rc != 0 and "Traceback" not in aus.err
+    assert texte_de.TEXTE["link.fehler"].format(grund="Rechnung nur im Kundenportal") in aus.err
+    assert json.loads((tmp_path / "z.json").read_text(encoding="utf-8")) == json.loads(zustand)  # Inhalt unverändert
+    assert not (tmp_path / "m.jsonl").exists() and not list(tmp_path.glob("archiv/dokumente/*"))

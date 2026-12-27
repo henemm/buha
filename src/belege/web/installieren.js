@@ -1,5 +1,5 @@
 // Hilfe zum Installieren (#285, PWA-24): Karte unten, einmal je Gerät. Muster aus event-planer (`tippFaellig`: die Karte
-// „Neue Version“ hat Vorrang) und kotoba_line (`install.js`: gekapselt, Android-Knopf); eigene Kopie, ADR-0033 und ADR-0037.
+// „Neue Version“ hat Vorrang) und kotoba_line (`install.js`: gekapselt, Android-Knopf); eigene Kopie, ADR-0033 und ADR-0038.
 // Hier steht kein Wortlaut.
 
 const $ = s => document.querySelector(s);

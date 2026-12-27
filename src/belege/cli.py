@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
-from . import bewegungen, buchungen, recherche, zuordnung
+from . import bewegungen, buchungen, recherche, texte_de, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
@@ -382,7 +382,14 @@ def _nimm_vorgemerkte(args, k, zustand: dict, nehmen: list[str]) -> int:
     try:
         for h in dict.fromkeys(nehmen):
             eintrag = vorlage.liste(zustand)[h]
-            b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad, postfach)
+            try:
+                b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad, postfach,
+                                        linkabruf.lade, k.regeln)  # #249
+            except vorlage.LinkFehler as ex:  # nichts archiviert, der Eintrag bleibt offen
+                print("  " + texte_de.TEXTE["link.fehler"].format(grund=ex.grund) + " " + vorlage.zeile(h, eintrag),
+                      file=sys.stderr)
+                rc = 1
+                continue
             if b is None:
                 print("  im Postfach nicht mehr gefunden: " + vorlage.zeile(h, eintrag), file=sys.stderr)
                 rc = 1

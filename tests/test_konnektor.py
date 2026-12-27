@@ -799,3 +799,20 @@ async def test_relevanz_ac11_weggelassene_anhaenge_mit_begruendung_und_zurueckho
     e = c.m.zustand()["anhaenge"][bahn]
     assert e["stand"] == "offen" and e["relevanz_geprueft"] and "entschieden_am" not in e  # die Marke bleibt
     assert "reiseunterlagen.pdf" in await c.ruf("offene_anhaenge")
+
+
+# ==== #249: Link-Fall nur mit der Rechnung aus dem Link (docs/specs/fast/link-fall-zuordnen.md) =====================
+
+async def test_249_ac5_archivieren_nicht_ladbarer_link_meldet_den_grund_nichts_archiviert(mcp_client, monkeypatch):
+    from conftest import abruf_249, link_fall
+
+    from belege.eingang import linkabruf
+
+    monkeypatch.setattr(linkabruf, "lade", abruf_249(grund="Rechnung per Link nicht erreichbar"))
+    c = await mcp_client(anhaenge=())
+    h = link_fall(c.m)
+    vorher, zustand = c.m.archiv_dateien(), c.m.zustand_roh()
+    text = await c.ruf("anhang_archivieren", {"kennung": h[:12]}, fehler=True)
+    assert text == ("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung per Link nicht erreichbar. Die Mail "
+                    "bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.")
+    assert c.m.archiv_dateien() == vorher and c.m.zustand_roh() == zustand

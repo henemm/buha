@@ -7901,6 +7901,39 @@ async def test_282_ac5_ohne_visual_viewport_startet_die_app(pruef_seite):
     assert fehler == []
 
 
+# ==== #249: Ablehnung eines Link-Falls zeigt den Grund (docs/specs/fast/link-fall-zuordnen.md) =====================
+
+SATZ_249 = ("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. "
+            "Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.")
+LINK_422_249 = {"status": 422, "content_type": "application/json",
+                "body": json.dumps({"fehler": "link", "grund": "Rechnung nur im Kundenportal"})}
+
+
+async def test_249_ac6_archivieren_abgelehnt_zeigt_text_samt_grund(anhaenge_seite):
+    async def vorher(seite):
+        await seite.route("**/api/aufgaben/*/archivieren", lambda r: r.fulfill(**LINK_422_249))
+
+    seite = await anhaenge_seite(vorher=vorher)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await knopf(seite, "Archivieren").click()
+    await expect(seite.locator("#anhang").get_by_text(SATZ_249, exact=True)).to_be_visible()
+    await expect(seite.locator("#anhang").get_by_text("Keine Verbindung.", exact=True)).to_have_count(0)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+
+
+async def test_249_ac6_zuordnen_abgelehnt_zeigt_text_samt_grund(anhaenge_seite):
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        await seite.route("**/api/zahlungen/*/zuordnen", lambda r: r.fulfill(**LINK_422_249))
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
+    await zahlung_waehlen(seite, 0)
+    await zuordnen_knoepfe(seite).click()
+    await expect(vorschlaege_kasten(seite).get_by_text(SATZ_249, exact=True)).to_be_visible()
+    await expect(vorschlaege_kasten(seite).get_by_text("Keine Verbindung.", exact=True)).to_have_count(0)
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+
+
 # ==== #285: Hilfe zum Installieren (PWA-24), Karte unten ===============================================================
 # Kennung des Geräts je Test gesetzt; das Installationsangebot des Browsers ist ein nachgestelltes Ereignis.
 _IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "

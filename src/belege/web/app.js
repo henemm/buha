@@ -621,6 +621,11 @@ async function postSenden(pfad, koerper) {
 const anhangSenden = (sha, weg) => postSenden('/api/aufgaben/' + sha + '/' + weg);
 const zahlungPfad = (z, weg) => '/api/zahlungen/' + encodeURIComponent(z.finom_id) + '/' + weg;
 const FEHLER = { 409: 'anhang.fehler.lauf', 410: 'anhang.fehler.weg' };
+/** #249: Fehlerwort `link`: der Satz samt Grund aus der Antwort, unter eigenem Schlüssel für die Meldungen. */
+function linkFehler(daten) {
+  T['link.fehler.grund'] = T['link.fehler'].replace('{grund}', () => daten?.grund ?? '');
+  return 'link.fehler.grund';
+}
 const FEHLER_503 = { archiv: 'belege.fehler.archiv', merkliste: 'aufgaben.fehler.merkliste' };
 async function entscheiden(weg) {
   const a = stapel.find(x => x.sha256 === offen);
@@ -629,7 +634,7 @@ async function entscheiden(weg) {
   $('#archivieren').disabled = $('#weglassen').disabled = true;
   anhangMeldung();
   const nr = ladung; // wechselt die Ansicht während der Anfrage, ändert sich nur der Stand, nicht das Bild
-  const [status, fehler] = await anhangSenden(a.sha256, weg);
+  const [status, fehler, daten] = await anhangSenden(a.sha256, weg);
   $('#archivieren').disabled = $('#weglassen').disabled = false;
   if (status === 401) return anmeldungZeigen();
   const i = stapel.findIndex(x => x.sha256 === a.sha256);
@@ -640,6 +645,7 @@ async function entscheiden(weg) {
   }
   if (status === 404) return aufgabenLaden();
   if (status !== 200) {
+    if (fehler === 'link') return anhangMeldung(linkFehler(daten));
     return anhangMeldung(FEHLER[status] ?? (status === 503 ? (FEHLER_503[fehler] ?? 'anhang.fehler.postfach')
       : 'fehler.verbindung'), status === 0);
   }
@@ -881,7 +887,7 @@ async function zuordnen(p, v, vomAnhang = false) {
   }
   if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
   if (status === 404) return aufgabenLaden();
-  const meldung = ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
+  const meldung = fehler === 'link' ? linkFehler(daten) : ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
   if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung);
   offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
@@ -1003,10 +1009,11 @@ async function hinweisPost(p, weg, koerper) {
   return antwort;
 }
 /** Fehler wie bei den vorhandenen Knöpfen; 404 und ein überholter Vorschlag laden die Liste neu. */
-function hinweisFehler(p, status, fehler) {
+function hinweisFehler(p, status, fehler, daten) {
   if (status === 401) return anmeldungZeigen();
   if (status === 404 || (status === 409 && (fehler === 'nicht-offen' || fehler === 'zahlung'))) return aufgabenLaden(offen);
   if (offen !== hinweisKennung(p)) return;
+  if (fehler === 'link') return hinweisMeldung(linkFehler(daten));
   hinweisMeldung(ZUORDNEN_FEHLER[fehler] ?? QUELLE_FEHLER[fehler] ?? (status === 409 ? 'anhang.fehler.lauf'
     : status === 410 ? 'zuordnen.fehler.weg' : status === 403 ? 'fehler.nur_lesen' : status === 400 ? 'fehler.unerwartet'
     : zahlungFehler(status, fehler)));
@@ -1024,7 +1031,7 @@ async function hinweisEntscheiden(p, e, weg) {
   if (hinweisLaeuft) return;
   const nr = ladung, a = e.aktion ?? {};
   const [status, fehler, daten] = await hinweisPost(p, 'hinweis/' + e.nr + '/' + weg);
-  if (status !== 200) return hinweisFehler(p, status, fehler);
+  if (status !== 200) return hinweisFehler(p, status, fehler, daten);
   if (weg === 'verwerfen' || a.aktion === 'quelle') {
     hinweisStand(p, daten.stand, daten.verlauf);
     return a.aktion === 'quelle' && weg === 'uebernehmen' && aufgabenLaden(hinweisKennung(p)); // die neue Belegquelle im Kasten
