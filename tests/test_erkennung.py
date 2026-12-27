@@ -287,9 +287,7 @@ def test_203_ac3_keine_finanzbehoerde(gegenpartei, zweck):
     assert e.finanzbehoerde(gegenpartei, zweck) is False
 
 
-# ==== #252: DATEV-Bestand zwischenspeichern (Spec docs/specs/eingang/beleg-pruefen.md, AC-15) =============
-
-
+# ==== #252: DATEV-Bestand zwischenspeichern (Spec docs/specs/eingang/beleg-pruefen.md, AC-15) ====================
 
 def _bestand_pdf(nummer: str) -> bytes:
     from conftest import text_pdf
@@ -354,7 +352,8 @@ def test_252_ac15_geaenderte_datei_gleicher_groesse_wird_neu_gelesen(tmp_path):
 def test_252_ac15_fehlender_ordner_wie_lies_bestand(tmp_path):
     with pytest.raises(FileNotFoundError):
         e.bestand_zwischengespeichert(tmp_path / "fehlt", REGELN)
-=======
+
+
 # ==== #235: Rechnung hinter einem Link (docs/specs/fast/rechnung-per-link-laden.md) ================================
 # Alle Mails und Adressen erfunden.
 
