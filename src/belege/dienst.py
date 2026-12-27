@@ -1460,7 +1460,8 @@ def hinweis_durchgang(app: web.Application) -> None:
                 if f in offen:
                     ticket = bool(k.hinweis_ticket_repo and os.environ.get(hinweis_claude.TICKET_TOKEN))
                     ergebnis = hinweis_claude.deute(offen[f], eintraege, _hinweis_kandidaten(offen[f], zustand),
-                                                    modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze, ticket=ticket)
+                                                    modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze, ticket=ticket,
+                                                    fruehere=zahlungshinweis.fruehere(pfad, f))  # #248
                     if ergebnis["art"] == "ticket":
                         ergebnis = _ticket_melden(k, ergebnis)
                 elif (ergebnis := _anhang_deuten(app, f.removeprefix(anhanghinweis.PRAEFIX), eintraege)) is None:

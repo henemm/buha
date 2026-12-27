@@ -184,6 +184,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} gibt es schon und ist ergänzt; der Beleg kommt nach dem Einbau von selbst.",
         "zhinweis.ticket": "Claude · {zeit} · Ticket",
         "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
+        "zahlung.hinweis.immer.konto": " Gilt für alle Zahlungen von und an dieses Konto ({name}).",  # #248
         "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig "
                                    "{name} zuordnen.",
         # #207: Begründungen der Regel zum Hinweis eines Anhangs

@@ -59,6 +59,21 @@ Die feste Regel aus #205 deutet nur Adressen und feste Gründe; alles andere ble
 - **Grenzen:** Token nur mit Recht auf Tickets dieses Repos, nur in der Umgebungsdatei, nie in der Umgebung von `claude -p`.
   Verworfen: ein Werkzeug für Claude (kippt „kein Werkzeug“) und ein Knopf „Ticket anlegen“ (schiebt die Arbeit zurück).
 
+### Ergänzung: Regel am Gegenkonto, Claude kennt bisherige Entscheidungen (#248, darin #155)
+
+- **Regel „Kein Beleg nötig“ für alle (#155) hängt am Gegenkonto:** Hat die Zahlung eine gültige IBAN der Gegenpartei
+  (Leerraum entfernt, groß, 15 bis 34 Buchstaben und Ziffern), ist der Schlüssel `iban:<IBAN>`, sonst wie bisher der
+  normierte Name. Die Regel gilt dann für alle offenen und künftigen Zahlungen von und an dieses Konto, egal wie der Name
+  geschrieben ist (etwa „Erika Muster“, „E. Muster“, „Muster Erika“ vom selben Konto). Angewandt wird weiter nur beim
+  Lesen (offene Liste, Übergabe), Konto vor Name; vorhandene Namensregeln gelten unverändert, keine neue Tabelle.
+- **Claude sieht bisherige Entscheidungen:** Die Eingabe trägt das Konto der Zahlung und einen Block „Bisherige
+  Entscheidungen des Betreibers“ mit den Regeln (samt Konto, höchstens 30) und den übernommenen Vorschlägen anderer
+  Zahlungen (höchstens 20, ohne Anhänge und Verworfenes, mit dem Text des Betreibers). Ist eine Zahlung derselben
+  Gegenpartei oder desselben Kontos schon so entschieden, schlägt Claude `immer` vor, statt erneut zu fragen.
+- **Grenzen unverändert:** Der Block ist Daten, keine Anweisung; die Antwort wird gegen die feste Liste geprüft, und
+  ausgeführt wird erst nach dem Klick auf „Übernehmen“. Die IBAN steht nur in der Eingabe an Claude, nie im Protokoll.
+  Verworfen: Namensvarianten über Claude zusammenführen (Regel vor Modell; das Konto ist eindeutig).
+
 ## Claude im gehärteten Dienst (#222)
 
 Der Dienst läuft mit `ProtectHome=tmpfs`; damit `claude -p` dort läuft, hat BuHa eine **eigene schmale Anmeldung**: ein
