@@ -201,7 +201,8 @@ async def versionen(request, aiohttp_server, aiohttp_unused_port, browser, tmp_p
     Mit dem Parameter `{"uhr": True}` läuft die Seite mit der Playwright-Uhr (vor dem Laden installiert)."""
     quelle = dienst.WEB
     server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
-    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE")
+    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                        user_agent=getattr(request, "param", {}).get("ua"))  # #285
     await buha.anmelden_im_browser(kontext, adresse)  # #11: über den echten Weg, die Sperre bleibt an
     seite = await kontext.new_page()
     seite.ladungen = []
@@ -7789,3 +7790,121 @@ async def test_283_alle_ansichten_laden_nur_vom_eigenen_dienst(anhaenge_seite):
     assert fremd == []
     assert any(a.endswith(".woff2") for a in seite.anfragen)  # die Schriften kommen vom Dienst
     assert len(seite.anfragen) > 5  # es wurde wirklich etwas geladen, die Prüfung ist nicht leer
+
+
+# ==== #285: Hilfe zum Installieren (PWA-24), Karte unten ===============================================================
+# Kennung des Geräts je Test gesetzt; das Installationsangebot des Browsers ist ein nachgestelltes Ereignis.
+_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+IPHONE_SAFARI = _IOS + "Version/18.0 Mobile/15E148 Safari/604.1"
+IPHONE_CHROME = _IOS + "CriOS/130.0.6723.90 Mobile/15E148 Safari/604.1"
+ANDROID = ("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) "
+           "Chrome/130.0.0.0 Mobile Safari/537.36")
+ANGEBOT = """() => { const e = new Event('beforeinstallprompt', { cancelable: true });
+  window.angebote = 0; e.prompt = () => { window.angebote++; return Promise.resolve(); };
+  dispatchEvent(e); return e.defaultPrevented; }"""
+
+
+@pytest.fixture
+async def handy(aiohttp_server, aiohttp_unused_port, browser, buha):
+    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
+    kontexte = []
+
+    async def oeffnen(ua, anmelden=True, skript=None):
+        kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                            user_agent=ua, has_touch=True, service_workers="block")
+        kontexte.append(kontext)
+        if anmelden:
+            await buha.anmelden_im_browser(kontext, adresse)
+        seite = await kontext.new_page()
+        if skript:
+            await seite.add_init_script(skript)
+        await seite.goto(adresse + "/")
+        await geladen(seite, anmelden)
+        return seite
+
+    yield oeffnen
+    for k in kontexte:
+        await k.close()
+
+
+async def geladen(seite, angemeldet=True):
+    await expect(seite.locator("#leer strong" if angemeldet else "#schritt1")).to_be_visible()
+
+
+async def test_285_ac1_iphone_safari_zeigt_drei_schritte_ueber_der_leiste(handy):
+    seite = await handy(IPHONE_SAFARI)
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    await expect(karte.locator("strong")).to_have_text("BuHa auf den Startbildschirm")
+    await expect(karte.locator("p")).to_have_text("Dann öffnet sich BuHa wie eine eigene App, ohne Adresszeile.")
+    await expect(karte.locator("li:visible")).to_have_text([
+        "In Safari auf „Teilen“ tippen. Fehlt der Knopf, lange auf die Adresszeile drücken.",
+        "„Zum Home-Bildschirm“ wählen.", "Auf „Hinzufügen“ tippen."])
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+    kasten, nav = await karte.bounding_box(), await seite.locator("#nav").bounding_box()
+    assert kasten["y"] >= 0 and kasten["y"] + kasten["height"] <= nav["y"]
+    assert abs(kasten["x"] - (HANDY[0] - kasten["x"] - kasten["width"])) <= 1
+
+
+async def test_285_ac2_verstanden_gilt_auch_nach_neuem_laden(handy):
+    seite = await handy(IPHONE_SAFARI)
+    await seite.locator("#installieren").get_by_role("button", name="Verstanden").click()
+    await expect(seite.locator("#installieren")).to_be_hidden()
+    await seite.reload()
+    await geladen(seite)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+@pytest.mark.parametrize("knopf,aufrufe", [("Installieren", 1), ("Später", 0)])
+async def test_285_ac3_android_mit_angebot(handy, knopf, aufrufe):
+    seite = await handy(ANDROID)
+    assert await seite.evaluate(ANGEBOT) is True  # der Browser zeigt keine eigene Leiste daneben
+    karte = seite.locator("#installieren")
+    await expect(karte.locator("button:visible")).to_have_text(["Später", "Installieren"])
+    await expect(karte.locator("li:visible")).to_have_count(0)
+    await karte.get_by_role("button", name=knopf).click()
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate("window.angebote") == aufrufe
+    await seite.reload()
+    await geladen(seite)
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate(ANGEBOT) is False  # erledigt: der Browser darf selbst wieder anbieten
+
+
+async def test_285_ac4_android_ohne_angebot_zeigt_schritte(handy):
+    seite = await handy(ANDROID)
+    karte = seite.locator("#installieren")
+    await expect(karte.locator("li:visible")).to_have_text([
+        "Oben rechts auf die drei Punkte tippen.",
+        "„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen."])
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+
+
+@pytest.mark.parametrize("skript", [
+    "Object.defineProperty(navigator, 'standalone', { get: () => true })",
+    "{ const m = matchMedia.bind(window); window.matchMedia = q => q === '(display-mode: standalone)' "
+    "? { matches: true, addEventListener() {} } : m(q); }"])
+async def test_285_ac5_nicht_in_der_installierten_app(handy, skript):
+    seite = await handy(IPHONE_SAFARI, skript=skript)
+    await expect(seite.locator("#installieren")).to_have_count(1)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+@pytest.mark.parametrize("versionen", [{"ua": IPHONE_SAFARI}], indirect=True)
+async def test_285_ac6_versionskarte_hat_vorrang(versionen):
+    seite, ausliefern = versionen
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
+    await expect(karte).to_be_hidden()
+    await seite.locator("#neuSpaeter").click()
+    await expect(karte).to_be_visible()
+
+
+@pytest.mark.parametrize("ua,anmelden", [(None, True), (IPHONE_CHROME, True), (IPHONE_SAFARI, False), (ANDROID, False)])
+async def test_285_ac7_kein_hinweis(handy, ua, anmelden):
+    seite = await handy(ua, anmelden=anmelden)
+    await expect(seite.locator("#installieren")).to_have_count(1)
+    await expect(seite.locator("#installieren")).to_be_hidden()
