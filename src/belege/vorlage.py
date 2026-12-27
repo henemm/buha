@@ -6,7 +6,9 @@ erscheinen bei jedem Lauf wieder, bis sie entschieden sind; Weggelassene nie meh
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
+from types import SimpleNamespace
 
 from . import auslesen, erkennung, relevanz
 from .archiv import Archiv, meta_schluessel
@@ -15,6 +17,7 @@ from .eingang.gmail import MAIL_TEIL, Bericht, Fund, mit_link, nimm_fund
 from .eingang.kern import jetzt_utc, sha256
 
 OFFEN, WEGLASSEN = "offen", "weglassen"
+HOCHGELADEN = "hochgeladen"  # #253: `teil_id` einer in BuHa gegebenen Datei; sie liegt unter daten/hochgeladen/<sha256>
 KURZ = 12
 MIN_PRAEFIX = 6
 
@@ -106,6 +109,55 @@ def zurueck(zustand: dict, h: str) -> None:
         eintrag.pop(schluessel, None)
 
 
+def hochgeladen_ordner(zustand_pfad: Path) -> Path:
+    """#253: Ordner der in BuHa gegebenen Dateien neben zustand.json (nur Kopien außerhalb des Archivs)."""
+    return zustand_pfad.parent / HOCHGELADEN
+
+
+def _speichere_datei(ordner: Path, h: str, daten: bytes) -> None:
+    ordner.mkdir(parents=True, exist_ok=True)
+    tmp = ordner / f".{h}.tmp"
+    tmp.write_bytes(daten)
+    tmp.replace(ordner / h)
+
+
+def merke_hochgeladen(zustand: dict, ordner: Path, daten: bytes, dateiname: str, grund: str, heute: str,
+                      regeln=None) -> str:
+    """#253: Eine in BuHa gegebene Datei ohne Zahlung als offenen Anhang merken: erst die Datei unter `ordner/<sha256>`
+    (Zwischendatei, dann umbenannt), dann der Eintrag. Schon offen: nichts geändert; weggelassen: wieder offen.
+    `relevanz_geprueft` ist gesetzt: das Modell lässt eine bewusst gegebene Datei nie automatisch weg."""
+    h = sha256(daten)
+    eintrag = liste(zustand).get(h)
+    if eintrag is None or eintrag.get("teil_id") == HOCHGELADEN:
+        _speichere_datei(ordner, h, daten)
+    if eintrag is None:
+        eintrag = liste(zustand)[h] = {
+            "stand": OFFEN, "grund": grund, "dateiname": dateiname, "datum": heute, "von": "BuHa",
+            "betreff": "in BuHa gegeben", "mail_id": f"{HOCHGELADEN}:{h}", "teil_id": HOCHGELADEN,
+            "relevanz_geprueft": jetzt_utc()}
+        if regeln is not None and (a := _angaben(SimpleNamespace(daten=daten, dateiname=dateiname), regeln)):
+            eintrag["angaben"] = a
+    elif eintrag["stand"] == WEGLASSEN:
+        zurueck(zustand, h)
+    return h
+
+
+def hole_datei(eintrag: dict, h: str, service, ordner: Path | None, postfach=None) -> Fund | None:
+    """#253: Weiche: ein hochgeladener Eintrag kommt aus `ordner` (die Prüfsumme muss stimmen, sonst None wie „nicht mehr
+    im Postfach“), alles andere über `imap.hole_vorgemerkt` (#260: Firmenpostfach oder Gmail)."""
+    if eintrag.get("teil_id") != HOCHGELADEN:
+        return imap.hole_vorgemerkt(service, postfach or imap.Bedarf(None), eintrag["mail_id"], h)
+    try:
+        daten = (ordner / h).read_bytes() if ordner is not None else None
+    except OSError:
+        return None
+    if daten is None or sha256(daten) != h:
+        return None
+    return Fund(mail_id=eintrag["mail_id"], teil_id=HOCHGELADEN, dateiname=eintrag["dateiname"], daten=daten,
+                empfangen=eintrag["datum"], info={"von": eintrag["von"], "betreff": eintrag["betreff"]},
+                massenmail=False, quelle=HOCHGELADEN)
+
+
 class ArchivFehler(Exception):
     """Das Archiv hat beim Ablegen versagt (im Unterschied zu einem Fehler des Postfachs)."""
 
@@ -144,17 +196,21 @@ def lege_ab(archiv: Archiv, funde: list[Fund], index_pfad: Path | None) -> Beric
 
 
 def archiviere(zustand: dict, h: str, service, archiv: Archiv, index_pfad: Path | None, postfach=None, linkabruf=None,
-               regeln=None) -> Bericht | None:
-    """Lädt den vorgemerkten Anhang über die Weiche (#260: `imap:`-Kennung aus dem Firmenpostfach, `postfach()` liefert
-    die Verbindung; sonst Gmail), legt ihn ins Archiv (schon vorhanden gilt als Erfolg) und streicht ihn aus der
-    Merkliste. None, wenn es ihn im Postfach nicht mehr gibt; dann bleibt er offen. Ohne `postfach` meldet eine
+               regeln=None, ordner: Path | None = None) -> Bericht | None:
+    """Lädt den vorgemerkten Anhang über die Weiche `hole_datei` (#260: `imap:`-Kennung aus dem Firmenpostfach,
+    `postfach()` liefert die Verbindung; #253: einen hochgeladenen aus `ordner`, dessen Kopie danach gelöscht wird; sonst
+    Gmail), legt ihn ins Archiv (schon vorhanden gilt als Erfolg) und streicht ihn aus der Merkliste. None, wenn es ihn
+    im Postfach (im Ordner) nicht mehr gibt; dann bleibt er offen. Ohne `postfach` meldet eine
     `imap:`-Kennung `imap.Fehler` („nicht eingerichtet“). #249: Mit `linkabruf` kommt ein Link-Fall nur mit der
     Rechnung aus dem Link ins Archiv (`mit_rechnung`, sonst LinkFehler)."""
-    fund = imap.hole_vorgemerkt(service, postfach or imap.Bedarf(None), liste(zustand)[h]["mail_id"], h)
+    fund = hole_datei(liste(zustand)[h], h, service, ordner, postfach)
     if fund is None:
         return None
     bericht = lege_ab(archiv, mit_rechnung(fund, linkabruf, regeln), index_pfad)
     del liste(zustand)[h]
+    if fund.teil_id == HOCHGELADEN and ordner is not None:
+        with contextlib.suppress(OSError):  # nur die Kopie außerhalb des Archivs
+            (ordner / h).unlink(missing_ok=True)
     return bericht
 
 
