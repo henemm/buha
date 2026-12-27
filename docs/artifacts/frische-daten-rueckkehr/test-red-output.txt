@@ -1,0 +1,537 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+=================================== FAILURES ===================================
+_ test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[chromium-visibilitychange] _
+tests/test_oberflaeche.py:7752: in test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+____ test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[chromium-focus] ____
+tests/test_oberflaeche.py:7752: in test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+___ test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[chromium-online] ____
+tests/test_oberflaeche.py:7752: in test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_ test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[webkit-visibilitychange] _
+tests/test_oberflaeche.py:7752: in test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_____ test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[webkit-focus] _____
+tests/test_oberflaeche.py:7752: in test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+____ test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[webkit-online] _____
+tests/test_oberflaeche.py:7752: in test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+______________ test_280_ac2_neuer_beleg_nach_rueckkehr[chromium] _______________
+tests/test_oberflaeche.py:7769: in test_280_ac2_neuer_beleg_nach_rueckkehr
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#belegListe .zeile") with timeout 5000ms
+E     - waiting for locator("#belegListe .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_______________ test_280_ac2_neuer_beleg_nach_rueckkehr[webkit] ________________
+tests/test_oberflaeche.py:7769: in test_280_ac2_neuer_beleg_nach_rueckkehr
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#belegListe .zeile") with timeout 5000ms
+E     - waiting for locator("#belegListe .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+____ test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt[chromium] ____
+tests/test_oberflaeche.py:7817: in test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt
+    await expect(seite.locator("#kommtZeilen .kz b").first).to_have_text("42")
+E   AssertionError: Locator expected to have text '42'
+E   Actual value: 1 
+E   Call log:
+E     - Expect "to_have_text" locator("#kommtZeilen .kz b").first with timeout 5000ms
+E     - waiting for locator("#kommtZeilen .kz b").first
+E       14 × locator resolved to <b>1</b>
+E          - unexpected value "1"
+E   
+E   Aria snapshot:
+E   - text: "1"
+_____ test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt[webkit] _____
+tests/test_oberflaeche.py:7817: in test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt
+    await expect(seite.locator("#kommtZeilen .kz b").first).to_have_text("42")
+E   AssertionError: Locator expected to have text '42'
+E   Actual value: 1 
+E   Call log:
+E     - Expect "to_have_text" locator("#kommtZeilen .kz b").first with timeout 5000ms
+E     - waiting for locator("#kommtZeilen .kz b").first
+E       14 × locator resolved to <b>1</b>
+E          - unexpected value "1"
+E   
+E   Aria snapshot:
+E   - text: "1"
+_________ test_280_ac3_unveraendert_304_und_dieselben_knoten[chromium] _________
+tests/test_oberflaeche.py:7830: in test_280_ac3_unveraendert_304_und_dieselben_knoten
+    assert stand, "die Antwort trägt keinen stand"
+E   AssertionError: die Antwort trägt keinen stand
+E   assert None
+__________ test_280_ac3_unveraendert_304_und_dieselben_knoten[webkit] __________
+tests/test_oberflaeche.py:7830: in test_280_ac3_unveraendert_304_und_dieselben_knoten
+    assert stand, "die Antwort trägt keinen stand"
+E   AssertionError: die Antwort trägt keinen stand
+E   assert None
+_ test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben[chromium-groesse0] _
+tests/test_oberflaeche.py:7855: in test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_ test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben[chromium-groesse1] _
+tests/test_oberflaeche.py:7855: in test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_ test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben[webkit-groesse0] __
+tests/test_oberflaeche.py:7855: in test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_ test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben[webkit-groesse1] __
+tests/test_oberflaeche.py:7855: in test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+___________ test_280_ac4_gewaehlte_zahlung_bleibt[chromium-groesse0] ___________
+tests/test_oberflaeche.py:7876: in test_280_ac4_gewaehlte_zahlung_bleibt
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+E   AssertionError: Locator expected to have count '3'
+E   Actual value: 2 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlungZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#zahlungZeilen .zeile")
+E       14 × locator resolved to 2 elements
+E          - unexpected value "2"
+___________ test_280_ac4_gewaehlte_zahlung_bleibt[chromium-groesse1] ___________
+tests/test_oberflaeche.py:7876: in test_280_ac4_gewaehlte_zahlung_bleibt
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+E   AssertionError: Locator expected to have count '3'
+E   Actual value: 2 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlungZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#zahlungZeilen .zeile")
+E       14 × locator resolved to 2 elements
+E          - unexpected value "2"
+____________ test_280_ac4_gewaehlte_zahlung_bleibt[webkit-groesse0] ____________
+tests/test_oberflaeche.py:7876: in test_280_ac4_gewaehlte_zahlung_bleibt
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+E   AssertionError: Locator expected to have count '3'
+E   Actual value: 2 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlungZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#zahlungZeilen .zeile")
+E       14 × locator resolved to 2 elements
+E          - unexpected value "2"
+____________ test_280_ac4_gewaehlte_zahlung_bleibt[webkit-groesse1] ____________
+tests/test_oberflaeche.py:7876: in test_280_ac4_gewaehlte_zahlung_bleibt
+    await expect(zahlung_zeilen(seite)).to_have_count(3)
+E   AssertionError: Locator expected to have count '3'
+E   Actual value: 2 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlungZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#zahlungZeilen .zeile")
+E       14 × locator resolved to 2 elements
+E          - unexpected value "2"
+____ test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben[chromium-groesse0] _____
+tests/test_oberflaeche.py:7899: in test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+E   AssertionError: Locator expected to have count '3'
+E   Actual value: 2 
+E   Call log:
+E     - Expect "to_have_count" locator("#belegListe .zeile") with timeout 5000ms
+E     - waiting for locator("#belegListe .zeile")
+E       14 × locator resolved to 2 elements
+E          - unexpected value "2"
+____ test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben[chromium-groesse1] _____
+tests/test_oberflaeche.py:7899: in test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+E   AssertionError: Locator expected to have count '3'
+E   Actual value: 2 
+E   Call log:
+E     - Expect "to_have_count" locator("#belegListe .zeile") with timeout 5000ms
+E     - waiting for locator("#belegListe .zeile")
+E       14 × locator resolved to 2 elements
+E          - unexpected value "2"
+_____ test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben[webkit-groesse0] ______
+tests/test_oberflaeche.py:7899: in test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+E   AssertionError: Locator expected to have count '3'
+E   Actual value: 2 
+E   Call log:
+E     - Expect "to_have_count" locator("#belegListe .zeile") with timeout 5000ms
+E     - waiting for locator("#belegListe .zeile")
+E       14 × locator resolved to 2 elements
+E          - unexpected value "2"
+_____ test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben[webkit-groesse1] ______
+tests/test_oberflaeche.py:7899: in test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+E   AssertionError: Locator expected to have count '3'
+E   Actual value: 2 
+E   Call log:
+E     - Expect "to_have_count" locator("#belegListe .zeile") with timeout 5000ms
+E     - waiting for locator("#belegListe .zeile")
+E       14 × locator resolved to 2 elements
+E          - unexpected value "2"
+_ test_280_ac4_verschwundener_anhang_schliesst_das_detail_ohne_fehler[chromium] _
+tests/test_oberflaeche.py:7917: in test_280_ac4_verschwundener_anhang_schliesst_das_detail_ohne_fehler
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+E   AssertionError: Locator expected to have count '2'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_ test_280_ac4_verschwundener_anhang_schliesst_das_detail_ohne_fehler[webkit] __
+tests/test_oberflaeche.py:7917: in test_280_ac4_verschwundener_anhang_schliesst_das_detail_ohne_fehler
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+E   AssertionError: Locator expected to have count '2'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+____________ test_280_ac5_fokus_in_der_suche_fragt_nicht[chromium] _____________
+tests/test_oberflaeche.py:7936: in test_280_ac5_fokus_in_der_suche_fragt_nicht
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_____________ test_280_ac5_fokus_in_der_suche_fragt_nicht[webkit] ______________
+tests/test_oberflaeche.py:7936: in test_280_ac5_fokus_in_der_suche_fragt_nicht
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+___________ test_280_ac5_fokus_im_hinweisfeld_fragt_nicht[chromium] ____________
+tests/test_oberflaeche.py:7951: in test_280_ac5_fokus_im_hinweisfeld_fragt_nicht
+    await expect(seite.locator(ZAHL)).to_have_text("6")
+E   AssertionError: Locator expected to have text '6'
+E   Actual value: 5 
+E   Call log:
+E     - Expect "to_have_text" locator("#navAufgaben .zahl") with timeout 5000ms
+E     - waiting for locator("#navAufgaben .zahl")
+E       14 × locator resolved to <i class="zahl">5</i>
+E          - unexpected value "5"
+E   
+E   Aria snapshot:
+E   - text: "5"
+____________ test_280_ac5_fokus_im_hinweisfeld_fragt_nicht[webkit] _____________
+tests/test_oberflaeche.py:7951: in test_280_ac5_fokus_im_hinweisfeld_fragt_nicht
+    await expect(seite.locator(ZAHL)).to_have_text("6")
+E   AssertionError: Locator expected to have text '6'
+E   Actual value: 5 
+E   Call log:
+E     - Expect "to_have_text" locator("#navAufgaben .zahl") with timeout 5000ms
+E     - waiting for locator("#navAufgaben .zahl")
+E       14 × locator resolved to <i class="zahl">5</i>
+E          - unexpected value "5"
+E   
+E   Aria snapshot:
+E   - text: "5"
+______ test_280_ac5_text_im_hinweisfeld_ohne_fokus_fragt_nicht[chromium] _______
+tests/test_oberflaeche.py:7969: in test_280_ac5_text_im_hinweisfeld_ohne_fokus_fragt_nicht
+    await expect(seite.locator(ZAHL)).to_have_text("6")
+E   AssertionError: Locator expected to have text '6'
+E   Actual value: 5 
+E   Call log:
+E     - Expect "to_have_text" locator("#navAufgaben .zahl") with timeout 5000ms
+E     - waiting for locator("#navAufgaben .zahl")
+E       14 × locator resolved to <i class="zahl">5</i>
+E          - unexpected value "5"
+E   
+E   Aria snapshot:
+E   - text: "5"
+_______ test_280_ac5_text_im_hinweisfeld_ohne_fokus_fragt_nicht[webkit] ________
+tests/test_oberflaeche.py:7969: in test_280_ac5_text_im_hinweisfeld_ohne_fokus_fragt_nicht
+    await expect(seite.locator(ZAHL)).to_have_text("6")
+E   AssertionError: Locator expected to have text '6'
+E   Actual value: 5 
+E   Call log:
+E     - Expect "to_have_text" locator("#navAufgaben .zahl") with timeout 5000ms
+E     - waiting for locator("#navAufgaben .zahl")
+E       14 × locator resolved to <i class="zahl">5</i>
+E          - unexpected value "5"
+E   
+E   Aria snapshot:
+E   - text: "5"
+_____________ test_280_ac5_laufende_anfrage_fragt_nicht[chromium] ______________
+tests/test_oberflaeche.py:7991: in test_280_ac5_laufende_anfrage_fragt_nicht
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+______________ test_280_ac5_laufende_anfrage_fragt_nicht[webkit] _______________
+tests/test_oberflaeche.py:7991: in test_280_ac5_laufende_anfrage_fragt_nicht
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+____________ test_280_ac5_offene_pruefansicht_fragt_nicht[chromium] ____________
+tests/test_oberflaeche.py:8007: in test_280_ac5_offene_pruefansicht_fragt_nicht
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+E   AssertionError: Locator expected to have count '2'
+E   Actual value: 1 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 1 element
+E          - unexpected value "1"
+_____________ test_280_ac5_offene_pruefansicht_fragt_nicht[webkit] _____________
+tests/test_oberflaeche.py:8007: in test_280_ac5_offene_pruefansicht_fragt_nicht
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+E   AssertionError: Locator expected to have count '2'
+E   Actual value: 1 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 1 element
+E          - unexpected value "1"
+__ test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen[chromium] ___
+tests/test_oberflaeche.py:8026: in test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen
+    await _warte_280(gehalten)
+tests/test_oberflaeche.py:7738: in _warte_280
+    raise AssertionError(f"{was} kam nie")
+E   AssertionError: Nachfrage kam nie
+___ test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen[webkit] ____
+tests/test_oberflaeche.py:8026: in test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen
+    await _warte_280(gehalten)
+tests/test_oberflaeche.py:7738: in _warte_280
+    raise AssertionError(f"{was} kam nie")
+E   AssertionError: Nachfrage kam nie
+______ test_280_ac6_netzfehler_beim_nachfragen_ohne_fehlerzeile[chromium] ______
+tests/test_oberflaeche.py:8050: in test_280_ac6_netzfehler_beim_nachfragen_ohne_fehlerzeile
+    await _warte_280(gescheitert)
+tests/test_oberflaeche.py:7738: in _warte_280
+    raise AssertionError(f"{was} kam nie")
+E   AssertionError: Nachfrage kam nie
+_______ test_280_ac6_netzfehler_beim_nachfragen_ohne_fehlerzeile[webkit] _______
+tests/test_oberflaeche.py:8050: in test_280_ac6_netzfehler_beim_nachfragen_ohne_fehlerzeile
+    await _warte_280(gescheitert)
+tests/test_oberflaeche.py:7738: in _warte_280
+    raise AssertionError(f"{was} kam nie")
+E   AssertionError: Nachfrage kam nie
+____________ test_280_ac7_im_hintergrund_keine_nachfrage[chromium] _____________
+tests/test_oberflaeche.py:8068: in test_280_ac7_im_hintergrund_keine_nachfrage
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_____________ test_280_ac7_im_hintergrund_keine_nachfrage[webkit] ______________
+tests/test_oberflaeche.py:8068: in test_280_ac7_im_hintergrund_keine_nachfrage
+    await expect(anhang_zeilen(seite)).to_have_count(4)
+E   AssertionError: Locator expected to have count '4'
+E   Actual value: 3 
+E   Call log:
+E     - Expect "to_have_count" locator("#anhangZeilen .zeile") with timeout 5000ms
+E     - waiting for locator("#anhangZeilen .zeile")
+E       14 × locator resolved to 3 elements
+E          - unexpected value "3"
+_____ test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen[/api/aufgaben] ______
+tests/test_dienst.py:6684: in test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen
+    assert re.fullmatch(r"[0-9a-f]{16}", daten.get("stand") or ""), daten.get("stand")
+E   AssertionError: None
+E   assert None
+E    +  where None = <function fullmatch at 0x109348930>('[0-9a-f]{16}', (None or ''))
+E    +    where <function fullmatch at 0x109348930> = re.fullmatch
+E    +    and   None = <built-in method get of dict object at 0x10f487d80>('stand')
+E    +      where <built-in method get of dict object at 0x10f487d80> = {'stapel': [{'sha256': 'e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9', 'grund': 'Scan ohne lesbare...e Betrag', 'dateiname': 'newsletter-dezember.pdf', 'datum': '2026-12-20', ...}], 'zahlungen': [], 'buchungen': [], ...}.get
+______ test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen[/api/belege] _______
+tests/test_dienst.py:6684: in test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen
+    assert re.fullmatch(r"[0-9a-f]{16}", daten.get("stand") or ""), daten.get("stand")
+E   AssertionError: None
+E   assert None
+E    +  where None = <function fullmatch at 0x109348930>('[0-9a-f]{16}', (None or ''))
+E    +    where <function fullmatch at 0x109348930> = re.fullmatch
+E    +    and   None = <built-in method get of dict object at 0x10dd8af00>('stand')
+E    +      where <built-in method get of dict object at 0x10dd8af00> = {'belege': [{'sha256': 'a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037', 'eingegangen': '2026-12-10T...ba87a36554fd0d74dd675f6ba6', 'eingegangen': None, 'archiviert': '2026-11-28T15:20:00+00:00', 'quelle': 'ordner', ...}]}.get
+_____ test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen[/api/uebergabe] _____
+tests/test_dienst.py:6684: in test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen
+    assert re.fullmatch(r"[0-9a-f]{16}", daten.get("stand") or ""), daten.get("stand")
+E   AssertionError: None
+E   assert None
+E    +  where None = <function fullmatch at 0x109348930>('[0-9a-f]{16}', (None or ''))
+E    +    where <function fullmatch at 0x109348930> = re.fullmatch
+E    +    and   None = <built-in method get of dict object at 0x10dd86600>('stand')
+E    +      where <built-in method get of dict object at 0x10dd86600> = {'quartale': [{'quartal': '2026-4', 'jahr': 2026, 'nr': 4, 'kommt': {'buchungen': 3, 'geprueft': 1, 'zahlungen': 2, 'ausgaben': 12050, ...}, ...}], 'gewaehlt': '2026-4', 'gesperrt': True, 'uebergaben': []}.get
+_ test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem[/api/aufgaben] _
+tests/test_dienst.py:6695: in test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem
+    assert "stand" in erst and erst["stand"] == zweit["stand"]
+E   AssertionError: assert ('stand' in {'stapel': [{'sha256': 'e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9', 'grund': 'Scan ohne lesbare...e Betrag', 'dateiname': 'newsletter-dezember.pdf', 'datum': '2026-12-20', ...}], 'zahlungen': [], 'buchungen': [], ...})
+_ test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem[/api/belege] _
+tests/test_dienst.py:6695: in test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem
+    assert "stand" in erst and erst["stand"] == zweit["stand"]
+E   AssertionError: assert ('stand' in {'belege': [{'sha256': 'a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037', 'eingegangen': '2026-12-10T...ba87a36554fd0d74dd675f6ba6', 'eingegangen': None, 'archiviert': '2026-11-28T15:20:00+00:00', 'quelle': 'ordner', ...}]})
+_ test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem[/api/uebergabe] _
+tests/test_dienst.py:6695: in test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem
+    assert "stand" in erst and erst["stand"] == zweit["stand"]
+E   AssertionError: assert ('stand' in {'quartale': [{'quartal': '2026-4', 'jahr': 2026, 'nr': 4, 'kommt': {'buchungen': 3, 'geprueft': 1, 'zahlungen': 2, 'ausgaben': 12050, ...}, ...}], 'gewaehlt': '2026-4', 'gesperrt': True, 'uebergaben': []})
+___ test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store[/api/aufgaben] ___
+tests/test_dienst.py:6706: in test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store
+    stand = (await _stand_holen_280(c, pfad))["stand"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'stand'
+____ test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store[/api/belege] ____
+tests/test_dienst.py:6706: in test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store
+    stand = (await _stand_holen_280(c, pfad))["stand"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'stand'
+__ test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store[/api/uebergabe] ___
+tests/test_dienst.py:6706: in test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store
+    stand = (await _stand_holen_280(c, pfad))["stand"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'stand'
+_____ test_280_ac3_seit_anderer_stand_200_mit_allen_feldern[/api/aufgaben] _____
+tests/test_dienst.py:6719: in test_280_ac3_seit_anderer_stand_200_mit_allen_feldern
+    assert "stand" in ohne and fremd == ohne
+E   AssertionError: assert ('stand' in {'stapel': [{'sha256': 'e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9', 'grund': 'Scan ohne lesbare...e Betrag', 'dateiname': 'newsletter-dezember.pdf', 'datum': '2026-12-20', ...}], 'zahlungen': [], 'buchungen': [], ...})
+______ test_280_ac3_seit_anderer_stand_200_mit_allen_feldern[/api/belege] ______
+tests/test_dienst.py:6719: in test_280_ac3_seit_anderer_stand_200_mit_allen_feldern
+    assert "stand" in ohne and fremd == ohne
+E   AssertionError: assert ('stand' in {'belege': [{'sha256': 'a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037', 'eingegangen': '2026-12-10T...ba87a36554fd0d74dd675f6ba6', 'eingegangen': None, 'archiviert': '2026-11-28T15:20:00+00:00', 'quelle': 'ordner', ...}]})
+____ test_280_ac3_seit_anderer_stand_200_mit_allen_feldern[/api/uebergabe] _____
+tests/test_dienst.py:6719: in test_280_ac3_seit_anderer_stand_200_mit_allen_feldern
+    assert "stand" in ohne and fremd == ohne
+E   AssertionError: assert ('stand' in {'quartale': [{'quartal': '2026-4', 'jahr': 2026, 'nr': 4, 'kommt': {'buchungen': 3, 'geprueft': 1, 'zahlungen': 2, 'ausgaben': 12050, ...}, ...}], 'gewaehlt': '2026-4', 'gesperrt': True, 'uebergaben': []})
+Browserstarts: chromium=1, webkit=1, chromium-kanal=1
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[chromium-visibilitychange]
+FAILED tests/test_oberflaeche.py::test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[chromium-focus]
+FAILED tests/test_oberflaeche.py::test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[chromium-online]
+FAILED tests/test_oberflaeche.py::test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[webkit-visibilitychange]
+FAILED tests/test_oberflaeche.py::test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[webkit-focus]
+FAILED tests/test_oberflaeche.py::test_280_ac1_neuer_anhang_nach_rueckkehr_ohne_neuladen[webkit-online]
+FAILED tests/test_oberflaeche.py::test_280_ac2_neuer_beleg_nach_rueckkehr[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac2_neuer_beleg_nach_rueckkehr[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac3_unveraendert_304_und_dieselben_knoten[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac3_unveraendert_304_und_dieselben_knoten[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben[chromium-groesse0]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben[chromium-groesse1]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben[webkit-groesse0]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlter_anhang_detail_und_suchtext_bleiben[webkit-groesse1]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlte_zahlung_bleibt[chromium-groesse0]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlte_zahlung_bleibt[chromium-groesse1]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlte_zahlung_bleibt[webkit-groesse0]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlte_zahlung_bleibt[webkit-groesse1]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben[chromium-groesse0]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben[chromium-groesse1]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben[webkit-groesse0]
+FAILED tests/test_oberflaeche.py::test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben[webkit-groesse1]
+FAILED tests/test_oberflaeche.py::test_280_ac4_verschwundener_anhang_schliesst_das_detail_ohne_fehler[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac4_verschwundener_anhang_schliesst_das_detail_ohne_fehler[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac5_fokus_in_der_suche_fragt_nicht[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac5_fokus_in_der_suche_fragt_nicht[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac5_fokus_im_hinweisfeld_fragt_nicht[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac5_fokus_im_hinweisfeld_fragt_nicht[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac5_text_im_hinweisfeld_ohne_fokus_fragt_nicht[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac5_text_im_hinweisfeld_ohne_fokus_fragt_nicht[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac5_laufende_anfrage_fragt_nicht[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac5_laufende_anfrage_fragt_nicht[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac5_offene_pruefansicht_fragt_nicht[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac5_offene_pruefansicht_fragt_nicht[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac6_netzfehler_beim_nachfragen_ohne_fehlerzeile[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac6_netzfehler_beim_nachfragen_ohne_fehlerzeile[webkit]
+FAILED tests/test_oberflaeche.py::test_280_ac7_im_hintergrund_keine_nachfrage[chromium]
+FAILED tests/test_oberflaeche.py::test_280_ac7_im_hintergrund_keine_nachfrage[webkit]
+FAILED tests/test_dienst.py::test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen[/api/aufgaben]
+FAILED tests/test_dienst.py::test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen[/api/belege]
+FAILED tests/test_dienst.py::test_280_ac3_antwort_traegt_stand_aus_16_hex_zeichen[/api/uebergabe]
+FAILED tests/test_dienst.py::test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem[/api/aufgaben]
+FAILED tests/test_dienst.py::test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem[/api/belege]
+FAILED tests/test_dienst.py::test_280_ac3_stand_bleibt_bei_gleichem_inhalt_und_wechselt_bei_neuem[/api/uebergabe]
+FAILED tests/test_dienst.py::test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store[/api/aufgaben]
+FAILED tests/test_dienst.py::test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store[/api/belege]
+FAILED tests/test_dienst.py::test_280_ac3_seit_gleicher_stand_304_ohne_inhalt_no_store[/api/uebergabe]
+FAILED tests/test_dienst.py::test_280_ac3_seit_anderer_stand_200_mit_allen_feldern[/api/aufgaben]
+FAILED tests/test_dienst.py::test_280_ac3_seit_anderer_stand_200_mit_allen_feldern[/api/belege]
+FAILED tests/test_dienst.py::test_280_ac3_seit_anderer_stand_200_mit_allen_feldern[/api/uebergabe]
+54 failed, 1288 deselected in 224.61s (0:03:44)

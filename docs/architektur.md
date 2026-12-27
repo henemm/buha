@@ -107,6 +107,14 @@ wieder.“ (`fehler.netz`), bei einer Antwort mit Fehler ohne bekanntes Fehlerwo
 Fehlerwort (503 `archiv`, `merkliste`) zeigt seinen eigenen Satz und wird nicht wiederholt, es bleibt bei „Erneut versuchen“. Die
 Zeile verschwindet erst mit einer echten Antwort. Steht die Fehlerzeile nicht mehr, weil inzwischen etwas geladen ist, lädt nichts neu.
 
+**Frische Daten bei Rückkehr (#280, PWA-05):** Beim Zurückkehren in die App (`visibilitychange` sichtbar, `focus`, `online`)
+fragt die Seite still nach, ob sich die gezeigte Ansicht geändert hat, und zeichnet nur dann neu. `/api/aufgaben`, `/api/belege`
+und `/api/uebergabe` liefern dazu das Feld `stand` (erste 16 Hex-Zeichen von SHA-256 über das sortierte JSON ohne `stand`);
+auf `?seit=<stand>` mit gleichem Stand antwortet der Dienst mit 304 ohne Inhalt und `Cache-Control: no-store`. Auswahl,
+offene Detailansicht, gewähltes Quartal und Suchtext bleiben. Die Seite fragt nicht, solange die Anmeldung oder die Fehlerzeile
+zu sehen ist, ein Feld den Fokus hat (auch die Suche), Text im Hinweisfeld steht, eine Anfrage läuft oder die Prüfansicht offen
+ist; sie holt es bei der nächsten Rückkehr nach. Der Zähler `ladung` verwirft Antworten, nach denen schon neu geladen wurde.
+
 Zwischenspeicher: `localStorage`-Schlüssel `buha-anmeldung` mit genau `{adresse, bis}` (`bis` = Anfordern + 10 Minuten,
 Gerätuhr), nie Code oder Token. Steht beim Start oder beim Wechsel in die Anmeldung ein gültiger Eintrag da, zeigt die App
 Schritt 2 (übersteht Neuladen und das Beenden der App im Hintergrund am iPhone); abgelaufen oder unlesbar wird er
