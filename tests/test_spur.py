@@ -228,14 +228,17 @@ async def test_286_ac3_spurtext_regeln(spur_seite):
               m.spurText('Fehler in app.js, spur.js, sw.js und viewport.js'), m.spurText('Ende. Neuer Satz'),
               m.spurText('Siehe Beispiel_Rechnung.pdf.'), m.spurText('Rechnung_ä.pdf und ä.pdf fehlen'),
               m.spurText('Müller_Rechnung.pdf fehlt'), m.spurText('Rechnung(1).pdf, Anlage.xml; Ende'),
-              m.spurText('Fehler in app.js:12')];
+              m.spurText('Fehler in app.js:12'), m.spurText('Mu\\u0308ller_Rechnung.pdf fehlt'), m.spurText('a\\u0308.pdf'),
+              m.spurText('Beleg_\\u{1F600}.pdf fehlt'), m.spurText('Beleg \\u{1F600}.pdf fehlt'),
+              m.spurText('Anhang:Beispiel_Lieferung.pdf, sonst nichts')];
     }""")
     assert texte == ["Fehler bei {adresse} in Zeile {n}", "Kennung {x} fehlt", "Abruf /x scheiterte", 200, "undefined",
                      "Fassung {x} weg", "{x}", "/api/aufgaben",
                      "{datei} fehlt", "Laden von {datei} scheiterte", "{datei}, {datei} und {datei} weg",
                      "Fehler in app.js, spur.js, sw.js und viewport.js", "Ende. Neuer Satz",
                      "Siehe {datei}.", "{datei} und {datei} fehlen", "{datei} fehlt", "{datei}, {datei}; Ende",
-                     "Fehler in app.js:12"]
+                     "Fehler in app.js:12", "{datei} fehlt", "{datei}", "{datei} fehlt", "Beleg {datei} fehlt",
+                     "Anhang:{datei}, sonst nichts"]
 
 
 async def test_286_spurtext_kuerzt_nie_mitten_durch_ein_zeichenpaar(spur_seite):
