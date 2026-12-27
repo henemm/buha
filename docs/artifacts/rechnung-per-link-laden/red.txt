@@ -1,0 +1,127 @@
+
+==================================== ERRORS ====================================
+___________________ ERROR collecting tests/test_linkabruf.py ___________________
+ImportError while importing test module '/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_linkabruf.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/opt/homebrew/Cellar/python@3.13/3.13.18/Frameworks/Python.framework/Versions/3.13/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_linkabruf.py:11: in <module>
+    from belege.eingang import linkabruf
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+=========================== short test summary info ============================
+ERROR tests/test_linkabruf.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.30s
+........................................................................ [ 28%]
+...............................FF.FFFFFFFFFFFFFFFFFF...................F [ 56%]
+FFFFF.................F..F.............................................. [ 84%]
+...................F...................F                                 [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ('unklar', 'R...icht geladen') == ('unklar', 'B... oder Nummer')
+      
+      At index 1 diff: 'Rechnung per Link, nicht geladen' != 'Belegwort ohne Betrag oder Nummer'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:298: AssertionError: assert ('unklar', 'R...icht geladen') == ('unklar', 'B... oder Nummer')
+E   AssertionError: assert ('unklar', 'R...icht geladen') == ('unklar', 'B... oder Nummer')
+      
+      At index 1 diff: 'Rechnung per Link, nicht geladen' != 'Belegwort ohne Betrag oder Nummer'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:306: AssertionError: assert ('unklar', 'R...icht geladen') == ('unklar', 'B... oder Nummer')
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:334: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_erkennung.py:344: AttributeError: module 'belege.erkennung' has no attribute 'rechnungslinks'
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_linkabruf.py:11: ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_linkabruf.py:11: ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_linkabruf.py:11: ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_linkabruf.py:11: ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_linkabruf.py:11: ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_linkabruf.py:11: ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+E   AssertionError: assert ('alt' == 'Scan ohne lesbaren Text'
+      
+      - Scan ohne lesbaren Text
+      + alt)
+------------------------------ Captured log call -------------------------------
+WARNING  pypdf._reader:_utils.py:597 EOF marker not found
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_vorlage.py:259: AssertionError: assert ('alt' == 'Scan ohne lesbaren Text'
+E   AssertionError: assert 'Rechnung per...nicht geladen' == 'Rechnung nur im Kundenportal'
+      
+      - Rechnung nur im Kundenportal
+      + Rechnung per Link, nicht geladen
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_vorlage.py:312: AssertionError: assert 'Rechnung per...nicht geladen' == 'Rechnung nur im Kundenportal'
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_cli.py:1383: ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+E   ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/tests/test_nachsuche.py:378: ImportError: cannot import name 'linkabruf' from 'belege.eingang' (/Users/hem/Developer/buha/.claude/worktrees/dazzling-swimming-locket/src/belege/eingang/__init__.py)
+=========================== short test summary info ============================
+FAILED tests/test_erkennung.py::test_235_ac4_gespraechsmail_mit_signaturlinks_ist_nicht_per_link
+FAILED tests/test_erkennung.py::test_235_ac3_nur_abbestell_einstellungs_und_trackinglinks
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/rechnung/abbestellen]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/receipt/abmelden]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/invoice?optout=1]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/invoice/opt-out]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/newsletter/rechnung.pdf]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/notification/receipt]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/preferences?invoice=1]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/einstellungen/beleg]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/lnk/rechnung] - ...
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/wf/click?upn=invoice]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/ls/click?upn=invoice]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/click/rechnung.pdf]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/track/rechnung.pdf]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/tracking/receipt]
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/rechnung.pdf] - ...
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/] - AttributeErr...
+FAILED tests/test_erkennung.py::test_235_kein_rechnungslink[/kontakt] - Attri...
+FAILED tests/test_erkennung.py::test_235_rechnungslinks_hoechstens_drei_in_textreihenfolge_ohne_doppel
+FAILED tests/test_gmail.py::test_235_ac1_quittung_per_link_wird_mit_der_mail_archiviert
+FAILED tests/test_gmail.py::test_235_ac2_kundenportal_bleibt_offen - ImportEr...
+FAILED tests/test_gmail.py::test_235_ac3_nur_abbestell_einstellungs_und_trackinglinks_werden_nicht_abgerufen
+FAILED tests/test_gmail.py::test_235_ac7_geladene_datei_ohne_beleg_bleibt_offen
+FAILED tests/test_gmail.py::test_235_ac8_wiederholter_lauf_legt_keinen_zweiten_beleg_an
+FAILED tests/test_gmail.py::test_235_ac10_e_rechnung_per_link_wird_als_xml_archiviert
+FAILED tests/test_vorlage.py::test_167_ac1_beim_wiederfinden_bekommt_ein_eintrag_ohne_angaben_sie_nachtraeglich
+FAILED tests/test_vorlage.py::test_235_ac9_offener_eintrag_traegt_den_neuen_grund_weggelassener_bleibt
+FAILED tests/test_cli.py::test_235_taeglicher_lauf_uebergibt_den_linkabruf - ...
+FAILED tests/test_nachsuche.py::test_235_nachsuche_uebergibt_den_linkabruf - ...
+30 failed, 226 passed in 1.15s

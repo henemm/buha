@@ -604,6 +604,10 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 - **Auslieferung von selbst (#51, ADR-0009).** `scripts/auslieferung.sh` läuft alle 5 Minuten auf dem Server, holt `main`,
   liefert nur nach grünen Tests aus (nur fast-forward) und nimmt einen gescheiterten Stand zurück; Ablauf, Pause und
   Stand-Dateien in [betrieb.md](betrieb.md#auslieferung).
+- **Rechnung hinter einem Link (#235, ADR-0034).** `eingang/linkabruf.py` lädt einen Rechnungslink (Regel
+  `erkennung.rechnungslinks`) mit `http.client` selbst: Weiterleitungen werden selbst verfolgt und jedes Ziel vorher
+  aufgelöst und geprüft (nur `https`, nur öffentliche Adressen); die Verbindung geht an die geprüfte IP, Zertifikat und
+  SNI gelten dem Namen. `belege gmail` und `belege nachsuchen` übergeben den Abruf an `gmail.importiere`.
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)

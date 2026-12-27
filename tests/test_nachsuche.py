@@ -369,3 +369,15 @@ def test_158_ac7_lieferant_ohne_paar_mit_eigener_adresse_wird_durchsucht(bestand
     text = capsys.readouterr().out
     assert "2 offene Zahlungen, 2 mit bekannter Quelle, 2 durchsucht" in text
     assert "muster-neu" not in text.lower() and "Muster Neu" not in text
+
+
+# ==== #235: die Nachsuche lädt Rechnungen hinter Links wie der tägliche Lauf =====================================
+
+def test_235_nachsuche_uebergibt_den_linkabruf(bestand, monkeypatch):
+    from belege import cli
+    from belege.eingang import linkabruf
+
+    gesehen, echt = [], cli.gmail.importiere
+    monkeypatch.setattr(cli.gmail, "importiere", lambda *a, **k: gesehen.append(k) or echt(*a, **k))
+    assert main(bestand.cfg + ["nachsuchen", "--ohne-browser"]) == 0
+    assert gesehen and all(k.get("linkabruf") is linkabruf.lade for k in gesehen)
