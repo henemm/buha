@@ -1,3 +1,9 @@
+---
+spec_file: docs/specs/eingang/beleg-recherche-datev.md
+spec_sha256: c0ff8ae564f65d84d2b1734cbaebf887bb8730ff0da54557fe62891b5e75c389
+spec_frozen_sha256: 317b348af0aea18079ad67178cdbecb18752d034ee0250cae3e7f915869914cb
+---
+
 # PO-Briefing: datev-kandidaten
 
 - **Spec:** docs/specs/eingang/beleg-recherche-datev.md
