@@ -212,6 +212,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zhinweis.verwerfen": "Verwerfen",
         "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
                                "„Übernehmen“ klickst.",
+        # #236: Versionswort im Hinweis und im Tastenkürzel-Blatt
+        "version.satz": "{wort} · BuHa lädt dabei einmal neu.", "version.zeile": "So heißt die Version, die du gerade benutzt.",
         **WORTLAUTE_219}  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
