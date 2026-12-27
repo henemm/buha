@@ -376,7 +376,9 @@ ohne Herunter- und Hochladen.
 - **Hinweis zu einer Zahlung (#205, Teil von #204):** Zu einer offenen Zahlung ohne Beleg lässt sich ein freier Hinweis
   speichern; `src/belege/zahlungshinweis.py` deutet ihn nach festen Regeln, ohne Sprachmodell, zu einem Vorschlag mit
   Begründung (Wortlaut in `texte_de.py`): eine E-Mail-Adresse wird zur Belegquelle der Gegenpartei, Wörter für Finanzamt,
-  privat, Bankgebühr oder Umbuchung zu „Kein Beleg nötig“ (mit Wort wie „immer“ auch als Regel der Gegenpartei). Im
+  privat, Bankgebühr oder Umbuchung zu „Kein Beleg nötig“ (mit Wort wie „immer“ auch als Regel der Gegenpartei; seit #248 hängt sie am Gegenkonto (IBAN) und gilt für alle
+  offenen und künftigen Zahlungen von und an dieses Konto, egal wie der Name geschrieben ist, ohne Gegenkonto weiter
+  nach normiertem Namen). Im
   Zweifel (Verneinung, mehrere Gründe oder Adressen, kein Treffer) entsteht kein Vorschlag, der Stand bleibt `wartet`.
   Speicher ist die Tabelle `zahlung_hinweis` in `bewegungen.sqlite`, nur anfügend (`hinweis`, `vorschlag`,
   `entscheidung`); der Stand (`wartet`, `vorschlag`, `erledigt`, `verworfen`) folgt aus dem jüngsten Eintrag. Wege in
@@ -399,7 +401,9 @@ ohne Herunter- und Hochladen.
   und #206. Spec: [docs/specs/fast/hinweis-zahlung-oberflaeche.md](specs/fast/hinweis-zahlung-oberflaeche.md).
 - **Claude deutet Zahlungshinweise (#206, Teil von #204, ADR-0032):** Was die festen Regeln nicht deuten, deutet
   `src/belege/hinweis_claude.py` im Hintergrund des Dienstes (`dienst.py`) über `claude -p` (Abo). Claude bekommt Zahlung,
-  bisherigen Verlauf und Kandidatenbelege und antwortet mit genau einem JSON-Objekt: Rückfrage, Antwort oder Vorschlag
+  bisherigen Verlauf, Kandidatenbelege und (seit #248) die bestehenden Regeln samt Konto sowie frühere Entscheidungen
+  anderer Zahlungen (ADR-0032); hat der Betreiber dieselbe Gegenpartei oder dasselbe Konto schon so entschieden,
+  schlägt Claude `immer` vor, statt erneut zu fragen. Claude antwortet mit genau einem JSON-Objekt: Rückfrage, Antwort oder Vorschlag
   (z. B. „zuordnen“ zu einem Kandidaten). Die Antwort wird geprüft (Kandidat und Adresse müssen aus den Eingaben stammen),
   sonst entsteht kein Vorschlag. Claude führt nichts aus: Ein Vorschlag wird wie bei den Regeln erst per Klick
   übernommen. Pro Hinweis zählen Fehler bis `versuche`, danach bleibt er ungedeutet bis zum nächsten Hinweis. Konfiguration
