@@ -176,6 +176,7 @@ TEXTE = {
     "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} gibt es schon und ist ergänzt; der Beleg kommt nach dem Einbau von selbst.",
     "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
     "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig {name} zuordnen.",
+    "zahlung.hinweis.adressen": "Im Hinweis stehen die Adressen {adressen}. Vorschlag: Belege von diesen Adressen künftig {name} zuordnen.",  # #247
     "anhang.regel.archivieren": "Im Hinweis steht „{wort}“. Vorschlag: Archivieren.",  # #207: Begründungen der Regel zum Anhang
     "anhang.regel.weglassen": "Im Hinweis steht „{wort}“. Vorschlag: Weglassen.",
     "anhang.regel.zuordnen": "Der Hinweis nennt die Zahlung an {name}. Vorschlag: Archivieren und dieser Zahlung zuordnen.",
