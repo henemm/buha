@@ -367,3 +367,104 @@ def test_260_ac2_archiviere_ohne_postfach_meldet_fehler_und_laesst_offen(tmp_pat
     assert zustand["anhaenge"][h]["stand"] == "offen"
     assert not (tmp_path / "archiv").exists() or not list((tmp_path / "archiv").rglob("*.*"))
     assert not (tmp_path / "m.jsonl").exists()
+
+
+# ==== #253: hochgeladene Dateien in der Merkliste (docs/specs/fast/beleg-ablegen.md) ===============================
+
+HOCH_253 = b"%PDF-1.7 erfundene Rechnung 253"
+
+
+def test_253_merke_hochgeladen_neu_offen_mit_datei_schon_offen_bleibt_weggelassen_wieder_offen(tmp_path):
+    from belege import vorlage
+
+    ordner, zustand = tmp_path / "hochgeladen", {"anhaenge": {}}
+    h = vorlage.merke_hochgeladen(zustand, ordner, HOCH_253, "rechnung.pdf", "beleg", "2026-12-27")
+    assert h == cli.kern.sha256(HOCH_253) and (ordner / h).read_bytes() == HOCH_253
+    assert [p.name for p in ordner.iterdir()] == [h]
+    e = zustand["anhaenge"][h]
+    assert {k: e[k] for k in ("stand", "grund", "dateiname", "datum", "von", "betreff", "mail_id", "teil_id")} == {
+        "stand": "offen", "grund": "beleg", "dateiname": "rechnung.pdf", "datum": "2026-12-27", "von": "BuHa",
+        "betreff": "in BuHa gegeben", "mail_id": "hochgeladen:" + h, "teil_id": "hochgeladen"}
+    assert e["relevanz_geprueft"]
+    vorher = dict(e)
+    vorlage.merke_hochgeladen(zustand, ordner, HOCH_253, "anders.pdf", "unklar", "2026-12-28")
+    assert zustand["anhaenge"] == {h: vorher}
+    vorlage.lasse_weg(zustand, h)
+    vorlage.merke_hochgeladen(zustand, ordner, HOCH_253, "rechnung.pdf", "beleg", "2026-12-28")
+    assert list(zustand["anhaenge"]) == [h] and zustand["anhaenge"][h]["stand"] == "offen"
+    assert "entschieden_am" not in zustand["anhaenge"][h]
+
+
+def test_253_hole_datei_aus_dem_ordner_ohne_gmail_falsche_pruefsumme_none(tmp_path):
+    from belege import vorlage
+
+    ordner, zustand = tmp_path / "hochgeladen", {"anhaenge": {}}
+    h = vorlage.merke_hochgeladen(zustand, ordner, HOCH_253, "rechnung.pdf", "beleg", "2026-12-27")
+    eintrag = zustand["anhaenge"][h]
+    fund = vorlage.hole_datei(eintrag, h, None, ordner)  # kein Gmail-Dienst: er wird nie gebraucht
+    assert fund.daten == HOCH_253 and fund.dateiname == "rechnung.pdf" and fund.quelle == "hochgeladen"
+    (ordner / h).write_bytes(b"%PDF-1.7 anders")
+    assert vorlage.hole_datei(eintrag, h, None, ordner) is None
+    (ordner / h).unlink()
+    assert vorlage.hole_datei(eintrag, h, None, ordner) is None
+
+
+def test_253_hole_datei_mail_anhang_weiter_aus_gmail(tmp_path):
+    from belege import vorlage
+
+    service = FakeGmail({"m1": mail("scan.pdf", SCAN)}, {})
+    h = cli.kern.sha256(SCAN)
+    eintrag = {"stand": "offen", "mail_id": "m1", "teil_id": "1", "dateiname": "scan.pdf"}
+    assert vorlage.hole_datei(eintrag, h, service, tmp_path / "hochgeladen").daten == SCAN
+
+
+def test_253_archiviere_hochgeladen_ins_archiv_eintrag_und_kopie_weg(tmp_path):
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv, dokument_schluessel
+
+    ordner, zustand = tmp_path / "hochgeladen", {"anhaenge": {}}
+    h = vorlage.merke_hochgeladen(zustand, ordner, HOCH_253, "rechnung.pdf", "beleg", "2026-12-27")
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    bericht = vorlage.archiviere(zustand, h, None, archiv, tmp_path / "m.jsonl", ordner=ordner)
+    assert bericht is not None and [e.sha256 for e in bericht.neu] == [h]
+    assert archiv.lese(dokument_schluessel(h)) == HOCH_253 and bericht.neu[0].quelle == "hochgeladen"
+    assert zustand["anhaenge"] == {} and not (ordner / h).exists()
+
+
+def test_253_archiviere_hochgeladen_ohne_datei_bleibt_offen(tmp_path):
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+
+    ordner, zustand = tmp_path / "hochgeladen", {"anhaenge": {}}
+    h = vorlage.merke_hochgeladen(zustand, ordner, HOCH_253, "rechnung.pdf", "beleg", "2026-12-27")
+    (ordner / h).unlink()
+    assert vorlage.archiviere(zustand, h, None, LokalesArchiv(tmp_path / "archiv"), None, ordner=ordner) is None
+    assert zustand["anhaenge"][h]["stand"] == "offen"
+
+
+def test_253_entscheiden_nimm_archiviert_hochgeladen_aus_dem_ordner(umgebung, tmp_path):
+    from belege import vorlage
+    from belege.eingang import kern
+
+    zustand = {"anhaenge": {}}
+    h = vorlage.merke_hochgeladen(zustand, tmp_path / "hochgeladen", HOCH_253, "rechnung.pdf", "beleg", "2026-12-27")
+    kern.speichere_zustand(umgebung.pfad, zustand)
+    rc, aus = umgebung("entscheiden", "--nimm", h[:12])
+    assert rc == 0, aus.err
+    assert umgebung.archiviert() == 1 and h not in umgebung.zustand()["anhaenge"]
+    assert not (tmp_path / "hochgeladen" / h).exists()
+
+
+def test_253_relevanz_messen_laesst_hochgeladene_aus(umgebung, tmp_path, monkeypatch):
+    from belege import vorlage
+    from belege.eingang import kern
+
+    zustand = {"anhaenge": {}}
+    h = vorlage.merke_hochgeladen(zustand, tmp_path / "hochgeladen", HOCH_253, "rechnung.pdf", "beleg", "2026-12-27")
+    vorlage.lasse_weg(zustand, h)
+    kern.speichere_zustand(umgebung.pfad, zustand)
+    gefragt = []
+    monkeypatch.setattr(cli.gmail, "hole", lambda service, mail_id, pruefsumme: gefragt.append(mail_id))
+    rc, aus = umgebung("relevanz", "--messen")
+    assert rc == 0, aus.err
+    assert gefragt == [] and "Gruppe b (vom Menschen weggelassen, bekannt irrelevant): 0 vorgelegt" in aus.out

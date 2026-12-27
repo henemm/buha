@@ -322,7 +322,7 @@ def _relevanz_messen(args, k: config.Konfiguration) -> int:
     archiviert = [(e.sha256, e.quell_id.rsplit("/", 1)[0], MESS_GRUND) for e in manifest.lese_index(k.index_pfad)
                   if e.quelle in ("gmail", "imap") and e.quell_id][-n:]
     weggelassen = [(h, a["mail_id"], a["grund"]) for h, a in vorlage.mit_stand(zustand, vorlage.WEGLASSEN).items()
-                   if not a.get("automatisch")][-n:]
+                   if not a.get("automatisch") and a.get("teil_id") != vorlage.HOCHGELADEN][-n:]  # #253: keine Mail
     service, stufe = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser), _stufe(k)
     postfach = imap.Bedarf(k.imap)
     try:
@@ -382,7 +382,8 @@ def _nimm_vorgemerkte(args, k, zustand: dict, nehmen: list[str]) -> int:
     try:
         for h in dict.fromkeys(nehmen):
             eintrag = vorlage.liste(zustand)[h]
-            b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad, postfach)
+            b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad, postfach,
+                                   vorlage.hochgeladen_ordner(k.zustand_pfad))
             if b is None:
                 print("  im Postfach nicht mehr gefunden: " + vorlage.zeile(h, eintrag), file=sys.stderr)
                 rc = 1

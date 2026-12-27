@@ -1,0 +1,128 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: ~/Developer/buha/.claude/worktrees/cached-juggling-trinket
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 713 items / 686 deselected / 27 selected
+
+tests/test_dienst.py FFFFFFFFFFFFFFFFFFFF                                [ 74%]
+tests/test_vorlage.py FFFFFFF                                            [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:57578/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6978: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:57580/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6965: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 409
+     +  where 404 = <ClientResponse(http://127.0.0.1:57582/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7012: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 409
+     +  where 404 = <ClientResponse(http://127.0.0.1:57584/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7012: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 409
+     +  where 404 = <ClientResponse(http://127.0.0.1:57586/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7012: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 409
+     +  where 404 = <ClientResponse(http://127.0.0.1:57588/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7028: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 409
+     +  where 404 = <ClientResponse(http://127.0.0.1:57590/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7028: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 409
+     +  where 404 = <ClientResponse(http://127.0.0.1:57592/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7028: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 409
+     +  where 404 = <ClientResponse(http://127.0.0.1:57594/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7043: AssertionError: 404: Not Found
+E   AssertionError: assert (404 == 409)
+     +  where 404 = <ClientResponse(http://127.0.0.1:57596/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7059: AssertionError: assert (404 == 409)
+E   AssertionError: assert (404 == 403)
+     +  where 404 = <ClientResponse(http://127.0.0.1:57598/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7068: AssertionError: assert (404 == 403)
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:57600/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6965: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:57602/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6965: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:57604/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6965: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:57606/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:6965: AssertionError: 404: Not Found
+E   AssertionError: assert (404 == 409)
+     +  where 404 = <ClientResponse(http://127.0.0.1:57608/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7144: AssertionError: assert (404 == 409)
+E   AssertionError: assert (404 == 503)
+     +  where 404 = <ClientResponse(http://127.0.0.1:57610/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7153: AssertionError: assert (404 == 503)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:57612/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7163: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:57614/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7163: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:57616/api/beleg/ablegen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': 'text/pla... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 20:29:45 GMT', 'Server': 'Python/3.14 aiohttp/3.14.5')>\n.status
+tests/test_dienst.py:7163: AssertionError: assert (404 == 400)
+E   AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+tests/test_vorlage.py:326: AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+E   AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+tests/test_vorlage.py:347: AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+E   AttributeError: module 'belege.vorlage' has no attribute 'hole_datei'
+tests/test_vorlage.py:363: AttributeError: module 'belege.vorlage' has no attribute 'hole_datei'
+E   AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+tests/test_vorlage.py:371: AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+E   AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+tests/test_vorlage.py:384: AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+E   AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+tests/test_vorlage.py:395: AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+E   AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+tests/test_vorlage.py:408: AttributeError: module 'belege.vorlage' has no attribute 'merke_hochgeladen'
+=========================== short test summary info ============================
+FAILED tests/test_dienst.py::test_253_ac1_zahlung_unveraendert_im_archiv_quelle_hochgeladen_nachgereicht
+FAILED tests/test_dienst.py::test_253_ac2_ohne_zahlung_offener_anhang_hochgeladen_datei_im_ordner
+FAILED tests/test_dienst.py::test_253_ac3_schon_da_oder_kein_beleg_409_geaendert_nichts_geschrieben[archiv-zahlung-Z1]
+FAILED tests/test_dienst.py::test_253_ac3_schon_da_oder_kein_beleg_409_geaendert_nichts_geschrieben[archiv-ohne_zahlung-None]
+FAILED tests/test_dienst.py::test_253_ac3_schon_da_oder_kein_beleg_409_geaendert_nichts_geschrieben[kein_beleg-ohne_zahlung-None]
+FAILED tests/test_dienst.py::test_253_ac4_andere_zahlung_oder_anderes_urteil_409_nichts_geschrieben[True-ohne_zahlung-None-zahlung]
+FAILED tests/test_dienst.py::test_253_ac4_andere_zahlung_oder_anderes_urteil_409_nichts_geschrieben[True-zahlung-Z2-zahlung]
+FAILED tests/test_dienst.py::test_253_ac4_andere_zahlung_oder_anderes_urteil_409_nichts_geschrieben[False-zahlung-Z1-ohne_zahlung]
+FAILED tests/test_dienst.py::test_253_ac5_archivbeleg_ohne_beleg_angaben_konkurriert_409_nichts_zugeordnet
+FAILED tests/test_dienst.py::test_253_ac6_sperre_des_laufs_409_lauf_nichts_geschrieben
+FAILED tests/test_dienst.py::test_253_ac6_abnahme_instanz_403_nur_lesen - Ass...
+FAILED tests/test_dienst.py::test_253_ac7_archivieren_hochgeladen_ohne_gmail_kopie_geloescht
+FAILED tests/test_dienst.py::test_253_ac8_datei_ansehen_aus_dem_ordner_ohne_gmail_sonst_410
+FAILED tests/test_dienst.py::test_253_ac9_zuordnen_hochgeladen_archiviert_und_zugeordnet_ohne_gmail
+FAILED tests/test_dienst.py::test_253_ac10_schon_offen_oder_weggelassen_genau_ein_eintrag_offen
+FAILED tests/test_dienst.py::test_253_ac11_kein_beleg_noetig_zwischen_urteil_und_schreiben_409_vergeben
+FAILED tests/test_dienst.py::test_253_ac11_archiv_scheitert_503_zahlung_bleibt_offen
+FAILED tests/test_dienst.py::test_253_bestaetigung_fehlt_oder_falsch_400[-None]
+FAILED tests/test_dienst.py::test_253_bestaetigung_fehlt_oder_falsch_400[schon_da-None]
+FAILED tests/test_dienst.py::test_253_bestaetigung_fehlt_oder_falsch_400[zahlung-None]
+FAILED tests/test_vorlage.py::test_253_merke_hochgeladen_neu_offen_mit_datei_schon_offen_bleibt_weggelassen_wieder_offen
+FAILED tests/test_vorlage.py::test_253_hole_datei_aus_dem_ordner_ohne_gmail_falsche_pruefsumme_none
+FAILED tests/test_vorlage.py::test_253_hole_datei_mail_anhang_weiter_aus_gmail
+FAILED tests/test_vorlage.py::test_253_archiviere_hochgeladen_ins_archiv_eintrag_und_kopie_weg
+FAILED tests/test_vorlage.py::test_253_archiviere_hochgeladen_ohne_datei_bleibt_offen
+FAILED tests/test_vorlage.py::test_253_entscheiden_nimm_archiviert_hochgeladen_aus_dem_ordner
+FAILED tests/test_vorlage.py::test_253_relevanz_messen_laesst_hochgeladene_aus
+====================== 27 failed, 686 deselected in 1.18s ======================

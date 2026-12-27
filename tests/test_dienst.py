@@ -7072,3 +7072,276 @@ def test_versionswort_kein_festes_wort_in_web():
         assert not [q for q in quellen if f"'{wort}'" in q or f'"{wort}"' in q or f"{wort}-" in q], wort
     assert texte_de.TEXTE["version.satz"] == "{wort} · BuHa lädt dabei einmal neu."
     assert texte_de.TEXTE["version.zeile"] == "So heißt die Version, die du gerade benutzt."
+
+
+# ==== #253: Beleg an BuHa geben, Schritt 2: geprüfte Datei ablegen oder merken (docs/specs/fast/beleg-ablegen.md) ====
+
+def _ablegen_253(c, daten, urteil, zahlung=None, name="rechnung.pdf", **kw):
+    from urllib.parse import quote
+
+    kopf = {**c.kopf, "Origin": c.basis, "X-Dateiname": quote(name), "X-Urteil": urteil,
+            **({"X-Zahlung": zahlung} if zahlung else {}), **kw.pop("kopf", {})}
+    return c.post("/api/beleg/ablegen", data=daten, headers=kopf, **kw)
+
+
+def _baum_253(c):
+    """Wie `_baum_252`, ohne die Sperrdatei des Laufs (die Sperre selbst legt sie an)."""
+    return {p: s for p, s in _baum_252(c).items() if not p.endswith("lauf.lock")}
+
+
+def _ordner_253(c):
+    return c.m.konfig.zustand_pfad.parent / "hochgeladen"
+
+
+async def _client_253(zahlungen_client, zahlungen=(), **kw):
+    """Dienst mit Datenbank; `zahlungen`: (finom_id, Tage vor heute, Betrag) erst mit dem Tag der Uhr angelegt."""
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [], **kw)
+    if zahlungen:
+        zahlungen_anlegen(c.m.bewegungen, [zahlung(f, c.tage(t), b) for f, t, b in zahlungen])
+    return c
+
+
+async def _merken_253(c, daten=None, name="rechnung.pdf"):
+    """Legt eine Rechnung ohne passende Zahlung als hochgeladenen offenen Anhang ab; gibt (Prüfsumme, Bytes)."""
+    import hashlib
+
+    daten = daten or _rechnung_252(c)
+    antwort = await _ablegen_253(c, daten, "ohne_zahlung", name=name)
+    assert antwort.status == 200, await antwort.text()
+    return hashlib.sha256(daten).hexdigest(), daten
+
+
+async def test_253_ac1_zahlung_unveraendert_im_archiv_quelle_hochgeladen_nachgereicht(zahlungen_client):
+    import hashlib
+
+    from belege import archiv
+
+    c = await _client_253(zahlungen_client, [("Z1", 1, -4990), ("Z2", 1, -1234)])
+    daten = _rechnung_252(c, tage=3)
+    sha = hashlib.sha256(daten).hexdigest()
+    antwort = await _ablegen_253(c, daten, "zahlung", "Z1", name="../x/Rechnung Dezember.pdf")
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"ok": True, "urteil": "zahlung", "sha256": sha, "dateiname": "Rechnung Dezember.pdf",
+                                    "finom_id": "Z1"}
+    a = archiv.LokalesArchiv(c.m.konfig.archiv_pfad)
+    assert a.lese(archiv.dokument_schluessel(sha)) == daten
+    meta = json.loads(a.lese(archiv.meta_schluessel(sha)))
+    assert meta["quelle"] == "hochgeladen" and meta["quell_info"] == {"finom_id": "Z1"}
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 4990, "nachgereicht")]
+    assert sha not in c.m.zustand().get("anhaenge", {}) and not _ordner_253(c).exists()
+
+
+async def test_253_ac2_ohne_zahlung_offener_anhang_hochgeladen_datei_im_ordner(zahlungen_client):
+    c = await _client_253(zahlungen_client, [("Z9", 1, -1234)])
+    vorher = c.m.archiv_dateien()
+    sha, daten = await _merken_253(c)
+    e = c.m.zustand()["anhaenge"][sha]
+    assert {k: e[k] for k in ("stand", "teil_id", "mail_id", "dateiname", "datum", "von", "betreff", "grund")} == {
+        "stand": "offen", "teil_id": "hochgeladen", "mail_id": "hochgeladen:" + sha, "dateiname": "rechnung.pdf",
+        "datum": c.heute.isoformat(), "von": "BuHa", "betreff": "in BuHa gegeben", "grund": "beleg"}
+    assert e["relevanz_geprueft"] and e["angaben"]["betrag"] == 4990
+    assert (_ordner_253(c) / sha).read_bytes() == daten
+    assert [p.name for p in _ordner_253(c).iterdir()] == [sha]  # keine Zwischendatei bleibt liegen
+    assert c.m.archiv_dateien() == vorher and c.m.index() == [] and _zuordnung_zeilen(c) == []
+
+
+@pytest.mark.parametrize("fall,urteil,zahlung", [("archiv", "zahlung", "Z1"), ("archiv", "ohne_zahlung", None),
+                                                 ("kein_beleg", "ohne_zahlung", None)])
+async def test_253_ac3_schon_da_oder_kein_beleg_409_geaendert_nichts_geschrieben(zahlungen_client, fall, urteil, zahlung):
+    c = await _client_253(zahlungen_client, [("Z1", 1, -4990)])
+    daten, name = (_rechnung_252(c), "rechnung.pdf") if fall == "archiv" else (_einladung_252(), "einladung.pdf")
+    if fall == "archiv":
+        _archivieren_252(c, daten)
+    vorher = _baum_253(c)
+    antwort = await _ablegen_253(c, daten, urteil, zahlung, name=name)
+    assert antwort.status == 409, await antwort.text()
+    j = await antwort.json()
+    assert j["fehler"] == "geaendert"
+    assert j["urteil"]["urteil"] == ("schon_da" if fall == "archiv" else "kein_beleg")
+    assert _baum_253(c) == vorher
+
+
+@pytest.mark.parametrize("passt,urteil,zahlung,neu", [(True, "ohne_zahlung", None, "zahlung"),
+                                                      (True, "zahlung", "Z2", "zahlung"),
+                                                      (False, "zahlung", "Z1", "ohne_zahlung")])
+async def test_253_ac4_andere_zahlung_oder_anderes_urteil_409_nichts_geschrieben(zahlungen_client, passt, urteil,
+                                                                                 zahlung, neu):
+    c = await _client_253(zahlungen_client, [("Z1", 1, -4990), ("Z2", 1, -1234)])
+    daten = _rechnung_252(c) if passt else _rechnung_252(c, nummer="RE-2026-0900", betrag="99,00")
+    vorher = _baum_253(c)
+    antwort = await _ablegen_253(c, daten, urteil, zahlung)
+    assert antwort.status == 409, await antwort.text()
+    j = await antwort.json()
+    assert j["fehler"] == "geaendert" and j["urteil"]["urteil"] == neu
+    if neu == "zahlung":
+        assert j["urteil"]["finom_id"] == "Z1"
+    assert _baum_253(c) == vorher
+
+
+async def test_253_ac5_archivbeleg_ohne_beleg_angaben_konkurriert_409_nichts_zugeordnet(zahlungen_client):
+    c = await _client_253(zahlungen_client, [("Z1", 1, -4990)])
+    _archivieren_252(c, _rechnung_252(c, tage=4, nummer="RE-2026-0999"), name="mitbewerber.pdf")
+    daten = _rechnung_252(c, tage=3)
+    assert (await (await _pruefen(c, daten)).json())["urteil"] == "zahlung"  # prüfen kennt den Mitbewerber nicht
+    vorher = _baum_253(c)
+    antwort = await _ablegen_253(c, daten, "zahlung", "Z1")
+    assert antwort.status == 409, await antwort.text()
+    j = await antwort.json()
+    assert j["fehler"] == "geaendert" and j["urteil"]["urteil"] == "ohne_zahlung"
+    assert _zuordnung_zeilen(c) == [] and _baum_253(c) == vorher
+
+
+async def test_253_ac6_sperre_des_laufs_409_lauf_nichts_geschrieben(zahlungen_client):
+    import fcntl
+
+    c = await _client_253(zahlungen_client, [("Z1", 1, -4990)])
+    daten = _rechnung_252(c)
+    vorher = _baum_253(c)
+    with open(c.m.sperre, "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for urteil, zahlung in (("zahlung", "Z1"), ("ohne_zahlung", None)):
+            antwort = await _ablegen_253(c, daten, urteil, zahlung)
+            assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    assert _baum_253(c) == vorher
+    assert (await _ablegen_253(c, daten, "zahlung", "Z1")).status == 200
+
+
+async def test_253_ac6_abnahme_instanz_403_nur_lesen(zahlungen_client):
+    c = await _client_253(zahlungen_client, [("Z1", 1, -4990)], BUHA_NUR_LESEN="1")
+    vorher = _baum_253(c)
+    antwort = await _ablegen_253(c, _rechnung_252(c), "zahlung", "Z1")
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert _baum_253(c) == vorher
+
+
+async def test_253_ac7_archivieren_hochgeladen_ohne_gmail_kopie_geloescht(zahlungen_client):
+    from belege import archiv
+
+    c = await _client_253(zahlungen_client)
+    sha, daten = await _merken_253(c)
+    antwort = await c.post_an(f"/api/aufgaben/{sha}/archivieren")
+    assert antwort.status == 200, await antwort.text()
+    a = archiv.LokalesArchiv(c.m.konfig.archiv_pfad)
+    assert a.lese(archiv.dokument_schluessel(sha)) == daten
+    assert json.loads(a.lese(archiv.meta_schluessel(sha)))["quelle"] == "hochgeladen"
+    assert sha not in c.m.zustand()["anhaenge"]
+    assert not (_ordner_253(c) / sha).exists()
+    assert c.m.verbindungen == 0
+
+
+async def test_253_ac8_datei_ansehen_aus_dem_ordner_ohne_gmail_sonst_410(zahlungen_client):
+    c = await _client_253(zahlungen_client)
+    sha, daten = await _merken_253(c)
+    antwort = await c.get(f"/api/aufgaben/{sha}/datei", headers=c.kopf)
+    assert antwort.status == 200 and await antwort.read() == daten
+    assert antwort.headers["Content-Type"] == "application/pdf"
+    (_ordner_253(c) / sha).write_bytes(daten + b"\n% anders")
+    antwort = await c.get(f"/api/aufgaben/{sha}/datei", headers=c.kopf)
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+    (_ordner_253(c) / sha).unlink()
+    antwort = await c.get(f"/api/aufgaben/{sha}/datei", headers=c.kopf)
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+    assert c.m.verbindungen == 0 and c.m.zustand()["anhaenge"][sha]["stand"] == "offen"
+
+
+async def test_253_ac9_zuordnen_hochgeladen_archiviert_und_zugeordnet_ohne_gmail(zahlungen_client):
+    from belege import archiv
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_253(zahlungen_client)
+    sha, daten = await _merken_253(c)
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(8), -4990)])  # offen erst ab 7 Tagen
+    antwort = await _zuordnen(c, "Z1", sha)
+    assert antwort.status == 200, await antwort.text()
+    assert (await antwort.json())["dateiname"] == "rechnung.pdf"
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(sha)) == daten
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 4990, "manuell")]
+    assert sha not in c.m.zustand()["anhaenge"] and not (_ordner_253(c) / sha).exists()
+    assert c.m.verbindungen == 0
+
+
+async def test_253_ac10_schon_offen_oder_weggelassen_genau_ein_eintrag_offen(zahlungen_client):
+    c = await _client_253(zahlungen_client)
+    sha, daten = await _merken_253(c)
+    vorher = c.m.zustand()["anhaenge"][sha]
+    await _merken_253(c, daten)
+    assert list(c.m.zustand()["anhaenge"]) == [sha] and c.m.zustand()["anhaenge"][sha] == vorher
+    assert (await c.post_an(f"/api/aufgaben/{sha}/weglassen")).status == 200
+    assert c.m.zustand()["anhaenge"][sha]["stand"] == "weglassen"
+    await _merken_253(c, daten)
+    assert list(c.m.zustand()["anhaenge"]) == [sha] and c.m.zustand()["anhaenge"][sha]["stand"] == "offen"
+    assert (_ordner_253(c) / sha).read_bytes() == daten
+
+
+async def test_253_ac11_kein_beleg_noetig_zwischen_urteil_und_schreiben_409_vergeben(zahlungen_client, monkeypatch):
+    from belege import belegpruefung, zuordnung
+
+    c = await _client_253(zahlungen_client, [("Z1", 1, -4990)])
+    echt = belegpruefung.urteile
+
+    def urteile(*a, **kw):
+        urteil = echt(*a, **kw)
+        zuordnung.Speicher(c.m.bewegungen).kein_beleg("Z1", "bankgebuehr", "2026-12-20T10:00:00+00:00")
+        return urteil
+
+    monkeypatch.setattr(belegpruefung, "urteile", urteile)
+    antwort = await _ablegen_253(c, _rechnung_252(c), "zahlung", "Z1")
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "vergeben"}
+    assert c.m.archiv_dateien() == [] and c.m.index() == [] and _zuordnung_zeilen(c) == []
+
+
+async def test_253_ac11_archiv_scheitert_503_zahlung_bleibt_offen(zahlungen_client):
+    c = await _client_253(zahlungen_client, [("Z1", 10, -4990)])  # in der Liste der Aufgaben erst ab 7 Tagen
+    with open(c.m.konfig.archiv_pfad, "w") as f:  # an der Stelle des Archiv-Ordners liegt eine Datei
+        f.write("kein Ordner")
+    antwort = await _ablegen_253(c, _rechnung_252(c, tage=12), "zahlung", "Z1")
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+    assert c.m.index() == [] and _zuordnung_zeilen(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+
+
+@pytest.mark.parametrize("urteil,zahlung", [("", None), ("schon_da", None), ("zahlung", None)])
+async def test_253_bestaetigung_fehlt_oder_falsch_400(zahlungen_client, urteil, zahlung):
+    c = await _client_253(zahlungen_client, [("Z1", 1, -4990)])
+    vorher = _baum_253(c)
+    antwort = await _ablegen_253(c, _rechnung_252(c), urteil, zahlung)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "urteil"}
+    assert _baum_253(c) == vorher
+
+
+@pytest.mark.parametrize("weglassen", [False, True])
+async def test_253_f001_zahlung_streicht_hochgeladenen_eintrag_und_kopie(zahlungen_client, weglassen):
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_253(zahlungen_client)
+    sha, daten = await _merken_253(c)
+    if weglassen:
+        assert (await c.post_an(f"/api/aufgaben/{sha}/weglassen")).status == 200
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(1), -4990)])
+    antwort = await _ablegen_253(c, daten, "zahlung", "Z1")
+    assert antwort.status == 200, await antwort.text()
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 4990, "nachgereicht")]
+    assert sha not in c.m.zustand()["anhaenge"] and not (_ordner_253(c) / sha).exists()
+
+
+async def test_253_f001_zahlung_abgewiesen_eintrag_und_kopie_bleiben(zahlungen_client, monkeypatch):
+    from belege import belegpruefung, zuordnung
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_253(zahlungen_client)
+    sha, daten = await _merken_253(c)
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(1), -4990)])
+    echt = belegpruefung.urteile
+
+    def urteile(*a, **kw):
+        urteil = echt(*a, **kw)
+        zuordnung.Speicher(c.m.bewegungen).kein_beleg("Z1", "bankgebuehr", "2026-12-20T10:00:00+00:00")
+        return urteil
+
+    monkeypatch.setattr(belegpruefung, "urteile", urteile)
+    vorher = c.m.zustand_roh()
+    antwort = await _ablegen_253(c, daten, "zahlung", "Z1")
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "vergeben"}
+    assert c.m.zustand_roh() == vorher and (_ordner_253(c) / sha).read_bytes() == daten
