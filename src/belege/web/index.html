@@ -287,6 +287,20 @@
   <label class="schalter"><input type="checkbox" id="ohneBuchstaben" class="knipser"><span data-t="hilfe.aus"></span><small data-t="hilfe.aus.hinweis"></small></label>
   <p class="version" id="version" hidden><b id="versionWort"></b><span data-t="version.zeile"></span></p>
 </dialog>
+<dialog id="claude" class="dialog" aria-labelledby="claudeTitel">
+  <div class="dkopfz"><h2 id="claudeTitel" data-t="claude.titel"></h2><button type="button" id="claudeZu" class="zu"><span data-t="hilfe.zu"></span><kbd aria-hidden="true" data-t="taste.esc"></kbd></button></div>
+  <p class="claude-unter" data-t="claude.unter"></p>
+  <p class="ueber" data-t="claude.verbindungen"></p>
+  <div id="claudeListe"></div>
+  <p class="ueber" data-t="claude.verbinden"></p>
+  <ol class="schritte">
+    <li data-t="claude.schritt.1"></li>
+    <li><span data-t="claude.schritt.2"></span><div class="claude-adresse"><code id="claudeAdresse"></code><button type="button" id="claudeKopieren" class="btn quiet" data-t="claude.kopieren"></button></div><p id="claudeKopiert" class="claude-status" aria-live="polite"></p></li>
+    <li data-t="claude.schritt.3"></li>
+    <li data-t="claude.schritt.4"></li>
+    <li data-t="claude.schritt.5"></li>
+  </ol>
+</dialog>
 <template id="symMail"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6 8-6"/></svg></template>
 <template id="symGeld"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/></svg></template>
 <template id="symBuch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6z"/><path d="M9 8h6M9 12h6"/></svg></template>

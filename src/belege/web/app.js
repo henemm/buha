@@ -1889,6 +1889,84 @@ $('#hilfe').addEventListener('close', () => {
 $('#tasten').addEventListener('click', e => hilfeZeigen(e.currentTarget));
 $('#hilfeZu').addEventListener('click', () => $('#hilfe').close());
 
+// ---- #284: Fenster „Claude“: Verbindungen sehen und trennen, Adresse zum Verbinden kopieren --------------------------
+const fDatum = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', ...BERLIN });
+const claudeDatum = s => fDatum.format(new Date(s * 1000));
+const knopf = (text, klasse, tun) => {
+  const k = document.createElement('button');
+  k.type = 'button'; k.className = klasse; k.textContent = text; k.addEventListener('click', tun);
+  return k;
+};
+const satz = (tag, klasse, text) => Object.assign(document.createElement(tag), { className: klasse, textContent: text });
+let claudeVon = null;
+function claudeZeile(karte, v, fehler = false) {
+  const zeile = document.createElement('div'), daten = document.createElement('div');
+  zeile.className = 'czeile';
+  daten.append(satz('b', '', T['claude.seit'].replace('{datum}', claudeDatum(v.seit))),
+    satz('span', '', T['claude.zuletzt'].replace('{datum}', claudeDatum(v.zuletzt))));
+  const trennen = knopf(T['claude.trennen'], 'btn quiet', () => claudeFrage(karte, v));
+  zeile.append(daten, trennen);
+  karte.replaceChildren(zeile);
+  if (fehler) karte.append(satz('p', 'meldung', T['claude.fehler']));
+  return trennen;
+}
+/** Rückfrage an Stelle der Zeile; Fokus auf „Abbrechen“, das die Karte wiederherstellt. */
+function claudeFrage(karte, v) {
+  const knoepfe = document.createElement('div');
+  knoepfe.className = 'knoepfe';
+  const abbrechen = knopf(T['claude.abbrechen'], 'btn quiet', () => claudeZeile(karte, v).focus());
+  knoepfe.append(knopf(T['claude.trennen'], 'btn warn', () => claudeTrennen(karte, v)), abbrechen);
+  karte.replaceChildren(satz('p', '', T['claude.frage'].replace('{datum}', claudeDatum(v.seit))), knoepfe);
+  abbrechen.focus();
+}
+async function claudeTrennen(karte, v) {
+  let ok = false;
+  try { ok = (await anfrage(`/api/claude/${v.kennung}/trennen`, { method: 'POST' }))[0].ok; } catch {}
+  if (!ok) return claudeZeile(karte, v, true).focus();
+  await claudeLaden();
+  if (!$('#claude').contains(document.activeElement)) $('#claudeZu').focus();
+}
+async function claudeLaden() {
+  const liste = $('#claudeListe');
+  try {
+    const daten = await holen('/api/claude');
+    $('#claudeAdresse').textContent = daten.adresse;
+    liste.replaceChildren(...daten.verbindungen.map(v => {
+      const karte = satz('div', 'ckarte', '');
+      claudeZeile(karte, v);
+      return karte;
+    }));
+    if (!daten.verbindungen.length) liste.replaceChildren(satz('p', '', T['claude.keine']));
+  } catch {
+    liste.replaceChildren(satz('p', 'meldung', T['claude.fehler']));
+  }
+}
+function claudeZeigen(von) {
+  claudeVon = von;
+  $('#claudeKopiert').textContent = '';
+  $('#claudeListe').replaceChildren();
+  $('#claude').showModal();
+  claudeLaden();
+}
+document.addEventListener('click', e => {
+  const von = e.target.closest?.('[data-oeffnet="claude"]');
+  if (von) claudeZeigen(von);
+});
+$('#claude').addEventListener('close', () => {
+  claudeVon?.focus();
+  if ($('#claude').contains(document.activeElement)) document.activeElement.blur(); // wie #hilfe (#88)
+});
+$('#claudeZu').addEventListener('click', () => $('#claude').close());
+$('#claudeKopieren').addEventListener('click', async () => {
+  const status = $('#claudeKopiert');
+  try {
+    await navigator.clipboard.writeText($('#claudeAdresse').textContent);
+    status.textContent = T['claude.kopiert'];
+  } catch {
+    status.textContent = T['claude.kopieren.fehler'];
+  }
+});
+
 /** Rückfrage an Stelle der beiden Knöpfe: Archivieren per Taste nie ohne zweiten Schritt (ADR-0008). */
 const frageOffen = () => !$('#frage').hidden;
 function frageZeigen(an) {
@@ -1945,7 +2023,7 @@ const NATIV = { Enter: true }; // Enter auf einem Knopf oder Verweis (außer der
 
 /** Kürzel nur nach der Anmeldung, nie im Eingabefeld, mit Strg/Cmd/Alt oder bei offener Übersicht. */
 function tasteDrueckt(e) {
-  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#nav').hidden) return;
+  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#claude').open || $('#nav').hidden) return;
   const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (buchstabenAus && BUCHSTABEN.includes(taste)) return;
   if (e.target.closest('input, textarea, select, [contenteditable]')) {
