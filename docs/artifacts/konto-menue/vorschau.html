@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>BuHa #266 – Konto-Menü: Entwurf</title>
+<meta name="claude:search" content="Entwurfsvorschau für eine Web-App: der Knopf Abmelden oben rechts wird zum Konto-Knopf mit Versionsname, Was ist neu und Abmelden. Heute neben zwei Varianten, kleines Menü mit Fenster oder ein großes Feld. Konto-Menü, Versionsanzeige, Änderungsnotizen.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:"Figtree";font-weight:300 900;src:url(schriften/figtree-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;src:url(schriften/bricolage-grotesque-latin-wght-normal.woff2) format("woff2")}
+body{margin:0;background:#F2F4F0;color:#1A2521;font:400 15px/1.45 "Figtree",system-ui,sans-serif}
+main{max-width:1360px;margin:0 auto;padding:32px 24px 48px}
+h1{font:700 28px/1.2 "Bricolage Grotesque","Figtree",sans-serif;margin:0 0 6px}
+h2{font:700 19px/1.25 "Bricolage Grotesque","Figtree",sans-serif;margin:32px 0 4px}
+p{margin:0 0 12px;color:#4C5752;max-width:75ch}
+.reihe{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+figure{margin:0}
+img{width:100%;display:block;border-radius:12px;border:1px solid #D3D9D0;box-shadow:0 6px 16px -8px rgba(20,30,25,.18)}
+figcaption{margin-top:6px;font-size:14px;color:#4C5752}
+.empf{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:#1F6F5B;color:#fff;font:600 13px/1.6 "Figtree",sans-serif;vertical-align:middle}
+</style></head>
+<body><main>
+<h1>Konto-Menü statt „Abmelden“</h1>
+<p>Oben rechts steht heute nur „Abmelden“. Künftig heißt der Knopf „Konto“ und öffnet ein kleines Menü: den Namen der Version, die du gerade benutzt, „Was ist neu“ mit den Neuerungen aller Versionen (neueste zuerst) und „Abmelden“ wie bisher. Zu entscheiden ist nur, wie die Neuerungen erscheinen. Alle Beispieldaten sind erfunden, bis auf die unterste Neuerung, die es wirklich geben wird.</p>
+
+<h2>Heute</h2>
+<div class="reihe"><figure><img src="heute.png" alt="Heute: oben rechts Tastenkürzel und Abmelden"><figcaption>Oben rechts: „Tastenkürzel“ und „Abmelden“. Den Versionsnamen gibt es bisher nur im Tastenkürzel-Fenster.</figcaption></figure></div>
+
+<h2>A · Kleines Menü, Neuerungen im eigenen Fenster <span class="empf">Empfehlung</span></h2>
+<p>Das Menü bleibt kurz: Versionsname, „Was ist neu“, „Abmelden“. „Was ist neu“ öffnet ein Fenster in der Mitte, gebaut wie das Tastenkürzel-Fenster, mit Platz für jede Version samt Einzelheiten. Mit Tastatur: Enter öffnet das Menü, Pfeiltasten wählen, Esc schließt.</p>
+<div class="reihe">
+<figure><img src="a-menue.png" alt="Entwurf A: Menü offen"><figcaption>Konto gedrückt: Version, „Was ist neu“, „Abmelden“.</figcaption></figure>
+<figure><img src="a-neu.png" alt="Entwurf A: Fenster Was ist neu"><figcaption>„Was ist neu“: alle Versionen, die neueste oben mit „Diese Version“.</figcaption></figure>
+</div>
+
+<h2>B · Alles in einem Feld</h2>
+<p>Ein Klick weniger: das Feld unter „Konto“ zeigt Version und Neuerungen direkt, „Abmelden“ unten. Dafür ist das Feld groß, verdeckt viel von der Seite und muss bei vielen Versionen scrollen.</p>
+<div class="reihe"><figure><img src="b-feld.png" alt="Alternative B: großes Feld"><figcaption>Konto gedrückt: Version, Neuerungen und Abmelden in einem Feld.</figcaption></figure></div>
+</main></body></html>
