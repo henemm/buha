@@ -112,6 +112,14 @@ Zeile erreichbar ist (#202; nur Oberfläche in `src/belege/web/`, keine Änderun
   vor Sperre, Postfach und Archiv; alles Lesende bleibt. Siehe [betrieb.md](betrieb.md#abnahme-instanz).
 - Alle Routen setzen die Anmeldung voraus (kein `@frei`); POSTs prüfen zusätzlich die Herkunft (siehe oben). Die Wortlaute
   stehen in `texte_de.py`, die Ansicht in `index.html`, `app.js` und `app.css`.
+- **Zeile „Zahlung im Konto“ (#219):** In den Angaben eines offenen Anhangs steht direkt unter „Warum offen“, ob das Konto
+  eine passende Zahlung kennt. `GET /api/aufgaben` trägt dafür je Eintrag in `stapel` das Feld `konto`, wenn
+  `[zuordnung] ab` gesetzt und `bewegungen.sqlite` lesbar ist: `{"bis": "JJJJ-MM-TT"}` (Anhang jünger als die Zahlungen,
+  „Noch nicht prüfbar“), `{"belegt": "<Dateiname>"}` (eine schon zugeordnete Zahlung passt und ihr Beleg ist dasselbe
+  Dokument, „Schon belegt“, `zuordnung.lies_belegte_zahlungen`, nur lesend) oder `{}` („Keine passende“). Passt eine offene
+  Zahlung, entscheidet die Oberfläche das aus `zahlungen`, wie beim Kasten „Gehört zu einer Zahlung?“ (#171); der Kasten
+  bleibt unverändert, keine Knöpfe ändern sich. Wortlaute `anhang.konto…` in `texte_de.py`. Spec:
+  [docs/specs/fast/zahlung-braucht-beleg.md](specs/fast/zahlung-braucht-beleg.md).
 
 **Relevanzprüfung unklarer Anhänge (#163, ADR-0023).** Die Erkennungsregeln bleiben die erste Stufe; nur ihre
 UNKLAR-Fälle legt `relevanz.py` Claude vor (`claude -p --output-format json --allowedTools Read`, Abo, Wegwerf-Ordner,
