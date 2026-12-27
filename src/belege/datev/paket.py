@@ -409,9 +409,9 @@ def _zahlungen_csv(zahlungen: list[dict]) -> bytes:
     """#108: Zahlungen ohne Beleg für Excel: UTF-8 mit BOM, Semikolon, deutsche Beträge mit Vorzeichen."""
     puffer = io.StringIO()
     w = csv.writer(puffer, delimiter=";", lineterminator="\r\n")
-    w.writerow(["Datum", "Betrag", "Gegenpartei", TEXTE["zahlung.zweck"], "Grund", "Festgehalten am"])
+    w.writerow(["Datum", "Betrag", "Gegenpartei", TEXTE["zahlung.zweck"], "Grund", "Hinweis", "Festgehalten am"])
     w.writerows([_tag(z["datum"]), _euro(Decimal(z["betrag"]).scaleb(-2)), z["gegenpartei"] or "", z["zweck"] or "",
-                 z["grund"], _tag(z["zeitpunkt"])] for z in zahlungen)
+                 z["grund"], z.get("hinweis") or "", _tag(z["zeitpunkt"])] for z in zahlungen)  # #205: Hinweis
     return ("\ufeff" + puffer.getvalue()).encode("utf-8")
 
 

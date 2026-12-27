@@ -544,9 +544,14 @@ def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
                 if (r := regeln.get(normiert(g or ""))) is not None:
                     zeilen.append((f, tag, b, g, z, r[0], r[1]))
             zeilen.sort(key=lambda z: (z[1], z[0]))
+        hinweise = dict(db.execute(  # #205: der Hinweistext, dessen Vorschlag übernommen wurde (mehrere: der jüngste)
+            "SELECT h.finom_id, h.text FROM zahlung_hinweis e JOIN zahlung_hinweis v ON v.nr = e.bezug "
+            "JOIN zahlung_hinweis h ON h.nr = v.bezug WHERE e.art = 'entscheidung' AND e.text = 'uebernommen' "
+            "ORDER BY e.nr").fetchall()) if "zahlung_hinweis" in da else {}
     finally:
         db.close()
-    return [dict(zip(("finom_id", "datum", "betrag", "gegenpartei", "zweck", "grund", "zeitpunkt"), z)) for z in zeilen]
+    return [{**dict(zip(("finom_id", "datum", "betrag", "gegenpartei", "zweck", "grund", "zeitpunkt"), z)),
+             "hinweis": hinweise.get(z[0], "")} for z in zeilen]
 
 
 def lies_freie_belege(pfad: Path) -> tuple[dict[str, Angaben], dict[str, set[str]]]:

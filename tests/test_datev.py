@@ -466,7 +466,7 @@ ZAHLUNGEN_OHNE_BELEG = [
      "zweck": "Erstattung; Überzahlung Rechnung 77", "grund": 'Rückzahlung "ohne Beleg"',
      "zeitpunkt": "2027-01-02T08:00:00+00:00"},
 ]
-KOPF_ZAHLUNGEN = "Datum;Betrag;Gegenpartei;Verwendungszweck;Grund;Festgehalten am"
+KOPF_ZAHLUNGEN = "Datum;Betrag;Gegenpartei;Verwendungszweck;Grund;Hinweis;Festgehalten am"  # #205: Spalte Hinweis
 
 
 def _paket_nur_zahlungen(tmp_path, zahlungen=ZAHLUNGEN_OHNE_BELEG):
@@ -488,7 +488,7 @@ def test_108_ac10_zahlungen_ohne_beleg_csv(tmp_path):
     assert [z[:5] for z in zeilen] == [
         ["15.10.2026", "-4,90", "Beispielbank AG", "Kontoführung Oktober", "Bankgebühr"],
         ["30.12.2026", "1.250,00", "Beispiel Kunde GmbH", "Erstattung; Überzahlung Rechnung 77", 'Rückzahlung "ohne Beleg"']]
-    assert all(len(z) == 6 and z[5] for z in zeilen)
+    assert all(len(z) == 7 and z[5] == "" and z[6] for z in zeilen)
 
 
 def test_108_ac4_paket_ohne_buchungen_nur_anleitung_liste_und_pruefsummen(tmp_path):

@@ -355,6 +355,20 @@ ohne Herunter- und Hochladen.
   Treffer; die drei Vorschläge fehlen; sortiert nach Abstand in Tagen, dann Prüfsumme; höchstens 10. Antwort
   `{"treffer": [...]}` mit den Feldern der Vorschläge, 404 (Zahlung nicht offen), 400 `suche` (`q` fehlt oder über 100
   Zeichen). Zugeordnet wird über denselben Weg `zuordnen`; es gibt keinen zweiten Schreibweg.
+- **Hinweis zu einer Zahlung (#205, Teil von #204):** Zu einer offenen Zahlung ohne Beleg lässt sich ein freier Hinweis
+  speichern; `src/belege/zahlungshinweis.py` deutet ihn nach festen Regeln, ohne Sprachmodell, zu einem Vorschlag mit
+  Begründung (Wortlaut in `texte_de.py`): eine E-Mail-Adresse wird zur Belegquelle der Gegenpartei, Wörter für Finanzamt,
+  privat, Bankgebühr oder Umbuchung zu „Kein Beleg nötig“ (mit Wort wie „immer“ auch als Regel der Gegenpartei). Im
+  Zweifel (Verneinung, mehrere Gründe oder Adressen, kein Treffer) entsteht kein Vorschlag, der Stand bleibt `wartet`.
+  Speicher ist die Tabelle `zahlung_hinweis` in `bewegungen.sqlite`, nur anfügend (`hinweis`, `vorschlag`,
+  `entscheidung`); der Stand (`wartet`, `vorschlag`, `erledigt`, `verworfen`) folgt aus dem jüngsten Eintrag. Wege in
+  `dienst.py`, nur mit Schreibrecht (Fehler wie bei den Knöpfen): `POST /api/zahlungen/<finom_id>/hinweis` `{"text"}`
+  (1 bis 500 Zeichen, sonst 400 `text`) sowie `…/hinweis/<nr>/uebernehmen` und `…/verwerfen` (nur für den offenen
+  Vorschlag, sonst 409 `nicht-offen`). Übernehmen führt über dieselben Wege wie `kein-beleg` und `quelle` aus und
+  schreibt die Entscheidung erst nach Erfolg; Verwerfen führt nichts aus. Die Aufgabenliste trägt je Zahlung
+  `hinweis_stand` und `hinweise`. `zuordnung.lies_ohne_beleg` liefert den übernommenen Hinweistext, die Zahlungsliste
+  des Quartalspakets hat dafür nach „Grund“ die Spalte „Hinweis“. Die Oberfläche folgt mit #208. Spec:
+  [docs/specs/fast/hinweis-zahlung.md](specs/fast/hinweis-zahlung.md).
 - **Oberfläche:** Vorschläge und Suchfeld je Zahlung in `app.js`/`app.css`/`vorlage.py` (der Kasten steht auch ohne
   Vorschläge; Treffer nach 300 ms Tippause, Antworten alter Fragen werden verworfen), Wortlaute in `texte_de.py`. Nicht
   dabei: Zuordnen vom offenen Anhang aus (#171), Lösen einer Zuordnung.

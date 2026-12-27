@@ -284,9 +284,11 @@ def test_108_ac9_lies_ohne_beleg_nur_das_quartal_mit_grund_und_zeitpunkt(tmp_pat
 
     assert zuordnung.lies_ohne_beleg(pfad, "2026-10-01", "2026-12-31") == [
         {"finom_id": "Z-OKTOBER", "datum": "2026-10-01", "betrag": 125000, "gegenpartei": "Beispiel Kunde GmbH",
-         "zweck": "Erstattung", "grund": "Erstattung ohne Rechnung", "zeitpunkt": "2026-10-05T08:00:00+00:00"},
+         "zweck": "Erstattung", "grund": "Erstattung ohne Rechnung", "zeitpunkt": "2026-10-05T08:00:00+00:00",
+         "hinweis": ""},  # #205: ohne übernommenen Hinweis leer
         {"finom_id": "Z-SILVESTER", "datum": "2026-12-31", "betrag": -1500, "gegenpartei": "Beispiel Versicherung AG",
-         "zweck": "Beitrag 4/2026", "grund": "Versicherung ohne Rechnung", "zeitpunkt": "2027-01-02T08:00:00+00:00"}]
+         "zweck": "Beitrag 4/2026", "grund": "Versicherung ohne Rechnung", "zeitpunkt": "2027-01-02T08:00:00+00:00",
+         "hinweis": ""}]
     assert pfad.read_bytes() == vorher
 
 
