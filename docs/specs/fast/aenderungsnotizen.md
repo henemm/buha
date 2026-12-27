@@ -103,6 +103,8 @@ Aktualisiert); Kommentar an #238 mit gewählter Variante; Meldung an den Leitsta
   höchste Notiz, keine Karte. Nur mit steuerndem Helfer (die App lief hier schon) gilt Punkt 4 (höchste − 1) und damit AC-9.
 - Anmeldeseite (Tech Lead, 27.12.2026, damit die Prüfungen der Anmeldeseite aus #27 weiter gelten): Solange die Anmeldung
   zu sehen ist, schreibt BuHa keinen Merker und zeigt keine Karte „Aktualisiert“. Beides geschieht erst, sobald die App
-  angemeldet erscheint; ob es ein neues Gerät ist, entscheidet weiter der Zustand beim Laden der Seite.
+  angemeldet erscheint; ob es ein neues Gerät ist, entscheidet weiter der Zustand beim Laden der Seite. Nach der Anmeldung
+  und nach dem Abmelden darf der Merker im Gerätespeicher liegen (er gehört dem Gerät); die Prüfung aus #27 AC-4, dass der
+  Anmeldeeintrag verschwindet, prüft dort nur diesen Eintrag und erlaubt daneben allein den Merker.
 - Umsetzung baut auf dem Stand von PR #258 auf (zusammengeführt in diesen Zweig); ausgeliefert wird erst nach #258, dann mit
   dem Hauptstand abgeglichen und `tests/notizen_stand.json` auf den endgültigen Stand gesetzt.
