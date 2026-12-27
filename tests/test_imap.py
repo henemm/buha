@@ -838,3 +838,59 @@ def test_ac5_modifiziertes_utf7():
     assert imap.utf7("A&B") == "A&-B"
     assert imap.utf7("Entwürfe/Ältere") == "Entw&APw-rfe/&AMQ-ltere"
     assert imap.utf7("日本語") == "&ZeVnLIqe-"
+
+
+# ---- #260: Firmenpostfach-Anhänge entscheiden und messen (docs/specs/fast/firmenpostfach-aufgaben.md) -------------
+
+def _offen_rechnung(firma, ordner="INBOX"):
+    uid = firma.server.lege_ab(ordner, rechnung_mail())
+    uv = firma.server.ordner[ordner][0]
+    h, eintrag = _offen("ERF-255.pdf", RECHNUNG_PDF, f"imap:{ordner}:{uv}:{uid}", grund="Belegmerkmal ohne Betrag",
+                        von=VON_DRUCK, betreff="Ihre Rechnung ERF-255")
+    firma.setze_zustand({"anhaenge": {h: eintrag}})
+    return h
+
+
+def test_260_ac7_entscheiden_nimm_archiviert_imap_anhang(firma, monkeypatch):
+    h = _offen_rechnung(firma)
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: FakeGmail({}, {}))
+    rc, out, err = firma.belege("entscheiden", "--nimm", h[:12])
+    assert rc == 0, err
+    assert firma.archiviert(h) == RECHNUNG_PDF
+    (e,) = firma.index()
+    assert e.quelle == "imap"
+    assert firma.zustand()["anhaenge"] == {}
+    assert firma.server.befehle[-1] == "LOGOUT"  # am Ende geschlossen
+    pruefe_nur_lesend(firma.server)
+
+
+@pytest.mark.parametrize("fehler", [ConnectionRefusedError(61, "Connection refused"), None], ids=["weg", "anmeldung"])
+def test_260_ac7_entscheiden_nimm_firmenpostfach_nicht_erreichbar_exit_1(firma, monkeypatch, fehler):
+    h = _offen_rechnung(firma)
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: FakeGmail({}, {}))
+    if fehler is None:
+        firma.passwort_datei.write_text("falsch-erfunden\n", encoding="utf-8")
+    else:
+        firma.server.fehler_verbindung = fehler
+    rc, out, err = firma.belege("entscheiden", "--nimm", h[:12])
+    assert rc == 1
+    assert "Fehler beim Lesen des Firmenpostfachs:" in err and "Traceback" not in err
+    assert PASSWORT not in out + err and "falsch-erfunden" not in out + err
+    assert firma.zustand()["anhaenge"][h]["stand"] == "offen" and firma.archiv_dateien() == []
+
+
+def test_260_ac8_relevanz_messen_holt_imap_belege_mit_schraegstrich_im_ordner(firma, monkeypatch):
+    firma.konfig(ordner=["Rechnungen/2026"])
+    firma.server.lege_ab("Rechnungen/2026", rechnung_mail())
+    assert firma.belege("imap")[0] == 0
+    (e,) = firma.index()
+    assert e.quelle == "imap" and e.quell_id.startswith("imap:Rechnungen/2026:")
+    firma.server.befehle.clear()
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: FakeGmail({}, {}))
+    vorher = len(firma.claude.aufrufe)
+    rc, out, err = firma.belege("relevanz", "--messen", "--ohne-browser")
+    assert rc == 0, err
+    assert "Gruppe a (archivierte Belege, bekannt relevant): 1 vorgelegt" in out
+    assert "· 0 im Postfach nicht mehr gefunden" in out.splitlines()[0]
+    assert len(firma.claude.aufrufe) == vorher + 1
+    pruefe_nur_lesend(firma.server)

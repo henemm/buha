@@ -1,6 +1,6 @@
 # ADR-0035: Firmenpostfach direkt per IMAP lesen, nur lesend
 
-- **Status:** gilt (Schritt 1 gebaut, auf dem Server erst mit Schritt 2 #260 eingeschaltet)
+- **Status:** gilt (Schritt 1 #255 und Schritt 2 #260 gebaut; auf dem Server einzuschalten mit #260)
 - **Datum:** 2026-12-27
 - **Quelle:** Issue #255 (Epic #14, Anlass #246), Spec `docs/specs/fast/imap-firmenpostfach.md`
 - **Entscheidung von:** Betreiber (Leitstand, 27.12.2026, Möglichkeit 1); Umsetzung Tech Lead
@@ -36,3 +36,17 @@ ein Stichwort als ganzes Wort im Betreff oder Text steht. Belege tragen `quelle 
 - Nachsuche und Recherche bleiben bei Gmail.
 - Kippen würde die Entscheidung, wenn der Mailserver kein IMAP über TLS mehr anbietet, ein nur lesender Zugang nicht
   möglich ist oder alle Firmenmails ohnehin bei Gmail ankommen.
+
+## Nachtrag #260: Aufgaben und Fehler im täglichen Lauf
+
+Wo ein vorgemerkter Anhang erneut geholt wird (BuHa „Aufgaben“, `belege entscheiden --nimm`, `belege relevanz` und
+`--messen`), entscheidet allein die Kennung über die Weiche `imap.hole_vorgemerkt`: `imap:` aus dem Firmenpostfach,
+sonst Gmail. BuHa baut den Gmail-Dienst nur für Gmail-Kennungen und öffnet für `imap:`-Kennungen je Anfrage eine eigene
+Verbindung; Fehler des Firmenpostfachs ergeben wie bei Gmail 503 `postfach`, eine fehlende Mail 410 `weg`.
+
+Im täglichen Lauf ist `belege imap` eine zweite, unabhängige Quelle: scheitert er (Exit ungleich 0 oder Zeitgrenze),
+laufen `finom`, `nachsuchen`, `zuordnen`, `kontieren`, `relevanz` und am Monatsersten `pruefen` trotzdem; am Ende gibt es
+keinen Erfolgsstempel und Exit 1. Begründung: Zuordnung, Kontierung und Relevanz hängen nicht vom Firmenpostfach ab;
+ein Ausfall des eigenen Mailservers soll nicht einen ganzen Tag Gmail- und Bankarbeit kosten, der Alarm über den
+fehlenden Stempel bleibt. Ein Fehler von `belege gmail` hält den Lauf weiter sofort an (ADR-0026). Verworfen: alles
+bleibt bei `set -e` (einfacher, aber ein Mailserver-Ausfall hielte dann auch Bank und Zuordnung an).

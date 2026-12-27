@@ -278,9 +278,7 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
                 urteile.append(stufe.beurteile(fund, a["grund"]))
                 vorlage.uebernimm(a, urteile[-1])
         except imap.IMAPFEHLER as ex:
-            print(f"Fehler beim Lesen des Firmenpostfachs: {ex if isinstance(ex, imap.Fehler) else type(ex).__name__}",
-                  file=sys.stderr)
-            return 1
+            return _imap_fehler(ex)
         finally:
             postfach.schliesse()
             kern.speichere_zustand(k.zustand_pfad, zustand)
@@ -320,24 +318,31 @@ MESS_GRUND = "von den Regeln nicht sicher erkannt"
 def _relevanz_messen(args, k: config.Konfiguration) -> int:
     """#163, AC-13: (a) archivierte Belege aus dem Postfach, (b) vom Menschen weggelassene Anhänge; nur Zählungen."""
     zustand, n = kern.lade_zustand(k.zustand_pfad), k.relevanz_max_je_lauf
-    archiviert = [(e.sha256, e.quell_id.split("/")[0], MESS_GRUND) for e in manifest.lese_index(k.index_pfad)
-                  if e.quelle == "gmail" and e.quell_id][-n:]
+    # #260: auch Belege aus dem Firmenpostfach; dort enthalten Ordnernamen „/“, der Teil steht nach dem letzten
+    archiviert = [(e.sha256, e.quell_id.rsplit("/", 1)[0], MESS_GRUND) for e in manifest.lese_index(k.index_pfad)
+                  if e.quelle in ("gmail", "imap") and e.quell_id][-n:]
     weggelassen = [(h, a["mail_id"], a["grund"]) for h, a in vorlage.mit_stand(zustand, vorlage.WEGLASSEN).items()
                    if not a.get("automatisch")][-n:]
     service, stufe = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser), _stufe(k)
-    for name, gruppe in (("a (archivierte Belege, bekannt relevant)", archiviert),
-                         ("b (vom Menschen weggelassen, bekannt irrelevant)", weggelassen)):
-        urteile, fehlt = [], 0
-        for h, mail_id, grund in gruppe:
-            fund = gmail.hole(service, mail_id, h)
-            if fund is None:
-                fehlt += 1
-                continue
-            urteile.append(stufe.beurteile(fund, grund))
-        weg = sum(u.urteil == relevanz.SICHER_IRRELEVANT for u in urteile)
-        print(f"Gruppe {name}: {len(urteile)} vorgelegt · Regel: {len(urteile)} offen · Modell: {weg} weggelassen, "
-              f"{len(urteile) - weg} offen (davon {sum(not u.gelesen for u in urteile)} ohne Antwort) · "
-              f"{fehlt} im Postfach nicht mehr gefunden")
+    postfach = imap.Bedarf(k.imap)
+    try:
+        for name, gruppe in (("a (archivierte Belege, bekannt relevant)", archiviert),
+                             ("b (vom Menschen weggelassen, bekannt irrelevant)", weggelassen)):
+            urteile, fehlt = [], 0
+            for h, mail_id, grund in gruppe:
+                fund = imap.hole_vorgemerkt(service, postfach, mail_id, h)
+                if fund is None:
+                    fehlt += 1
+                    continue
+                urteile.append(stufe.beurteile(fund, grund))
+            weg = sum(u.urteil == relevanz.SICHER_IRRELEVANT for u in urteile)
+            print(f"Gruppe {name}: {len(urteile)} vorgelegt · Regel: {len(urteile)} offen · Modell: {weg} weggelassen, "
+                  f"{len(urteile) - weg} offen (davon {sum(not u.gelesen for u in urteile)} ohne Antwort) · "
+                  f"{fehlt} im Postfach nicht mehr gefunden")
+    except imap.IMAPFEHLER as ex:
+        return _imap_fehler(ex)
+    finally:
+        postfach.schliesse()
     print("Zielwert: Gruppe a weggelassen = 0. Nichts geändert.")
     return 0
 
@@ -373,17 +378,29 @@ def cmd_entscheiden(args, k) -> int:
 def _nimm_vorgemerkte(args, k, zustand: dict, nehmen: list[str]) -> int:
     archiv = archiv_mod.oeffne(k)
     service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
-    rc = 0
-    for h in dict.fromkeys(nehmen):
-        eintrag = vorlage.liste(zustand)[h]
-        b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad)
-        if b is None:
-            print("  im Postfach nicht mehr gefunden: " + vorlage.zeile(h, eintrag), file=sys.stderr)
-            rc = 1
-            continue
-        print(("  neu   " if b.neu else "  alt   ") + _kurz((b.neu or b.doppelt)[0]))
-        kern.speichere_zustand(k.zustand_pfad, zustand)
+    postfach, rc = imap.Bedarf(k.imap), 0  # #260: Firmenpostfach erst beim ersten `imap:`-Eintrag verbinden
+    try:
+        for h in dict.fromkeys(nehmen):
+            eintrag = vorlage.liste(zustand)[h]
+            b = vorlage.archiviere(zustand, h, service, archiv, k.index_pfad, postfach)
+            if b is None:
+                print("  im Postfach nicht mehr gefunden: " + vorlage.zeile(h, eintrag), file=sys.stderr)
+                rc = 1
+                continue
+            print(("  neu   " if b.neu else "  alt   ") + _kurz((b.neu or b.doppelt)[0]))
+            kern.speichere_zustand(k.zustand_pfad, zustand)
+    except imap.IMAPFEHLER as ex:  # schon Archiviertes bleibt archiviert, der Rest offen
+        return _imap_fehler(ex)
+    finally:
+        postfach.schliesse()
     return rc
+
+
+def _imap_fehler(ex: Exception) -> int:
+    """Eine Zeile auf stderr, nur die Art des Fehlers, nie Passwort oder Mailinhalte; Exit 1."""
+    print(f"Fehler beim Lesen des Firmenpostfachs: {ex if isinstance(ex, imap.Fehler) else type(ex).__name__}",
+          file=sys.stderr)
+    return 1
 
 
 def _dateien(args, k, quelle: str, dateien: list[Path]) -> int:
@@ -717,7 +734,8 @@ def baue_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_kontieren, schreibend=True)
 
     s = sub.add_parser("entscheiden", help="offene Anhänge archivieren oder weglassen; ohne Angabe: auflisten")
-    s.add_argument("--nimm", nargs="+", default=[], metavar="PRÜFSUMME", help="aus Gmail laden und archivieren")
+    s.add_argument("--nimm", nargs="+", default=[], metavar="PRÜFSUMME",
+                   help="aus Gmail oder dem Firmenpostfach laden und archivieren")
     s.add_argument("--weglassen", nargs="+", default=[], metavar="PRÜFSUMME",
                    help="nie archivieren, nie wieder vorlegen (mit --nimm umkehrbar)")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
