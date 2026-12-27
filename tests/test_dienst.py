@@ -3837,6 +3837,23 @@ async def test_171_ac2_stapel_traegt_passende_zahlungen_ohne_vergebene_und_ohne_
     assert str(c.m.bewegungen) not in text and "iban" not in text
 
 
+async def test_218_ac1_stapel_zeigt_zahlung_ueber_absenderdomain_ohne_betrag(zahlungen_client):
+    # GIVEN ein offener Anhang ohne Angaben (Rechnung nur per Link) von shop@beispielbahn.de, ein gleicher von einer
+    # allgemeinen Mail-Domain, und am Folgetag zwei Zahlungen an „BeispielBahn Pay“ ohne Beleg
+    c = await zahlungen_client(
+        [_z167("Z-B1", datum="2026-12-10", betrag=-2390, gegen="BeispielBahn Pay", zweck=""),
+         _z167("Z-B2", datum="2026-12-10", betrag=-480, gegen="BeispielBahn Pay", zweck="")],
+        anhaenge=[_a167("kaufbeleg.pdf", datum="2026-12-09", von="Beispiel Verkehrsverbund Onlineshop <shop@beispielbahn.de>"),
+                  _a167("privat.pdf", datum="2026-12-09", von="Beispiel Verkehrsverbund Onlineshop <beispielbahn@gmail.com>")])
+    # WHEN /api/aufgaben gelesen wird
+    stapel = {s["dateiname"]: s for s in (await _aufgaben_171(c))["stapel"]}
+    # THEN erscheinen beide Zahlungen beim Anhang unter „Gehört zu einer Zahlung?“ (Grund „Absender passt“), beim
+    # Anhang von der allgemeinen Mail-Domain keine
+    assert sorted((x["finom_id"], x["gruende"], x["tage"]) for x in stapel["kaufbeleg.pdf"]["zahlungen"]) == [
+        ("Z-B1", ["name"], 1), ("Z-B2", ["name"], 1)]
+    assert stapel["privat.pdf"]["zahlungen"] == []
+
+
 async def test_171_ac4_zuordnen_aus_dem_stapel_ueber_den_bestehenden_weg(zahlungen_client):
     from belege import archiv
 

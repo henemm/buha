@@ -37,6 +37,12 @@ MIN_NUMMER = 4
 SUCHE_MAX = 10  # #170: höchstens so viele Suchtreffer
 _SUCHFELDER = ("absender", "von", "betreff", "dateiname", "aussteller", "nummer")
 _SUCHBETRAG = re.compile(r"(\d+)(?:[.,](\d{1,2}))?")  # 119, 119,00, 119.5
+# #218: Domains, die nichts über den Aussteller sagen: allgemeine Mail-Anbieter und Versanddienste (auch im Auftrag Dritter)
+MAILDIENSTE = frozenset({"gmail", "googlemail", "web", "gmx", "outlook", "hotmail", "live", "msn", "yahoo", "icloud", "me", "mac",
+                         "aol", "tonline", "posteo", "mailbox", "proton", "protonmail", "freenet", "arcor", "email", "mail",
+                         "sendgrid", "mailchimp", "mcsv", "mailgun", "amazonses", "sendinblue", "brevo", "mandrillapp",
+                         "sparkpostmail", "mailjet", "postmarkapp", "rsgsv", "emarsys", "createsend", "datev"})
+MIN_DOMAIN = 4  # #218: kürzere Domainnamen treffen zu leicht fremde Gegenparteien
 ZAHLUNGSDIENSTE = ("paypal", "klarna", "stripe", "sumup", "mollie", "adyen", "payone", "amazon pay", "apple pay", "google pay")  # #73
 MONAT_ABSTAND = 20  # #69: Konkurrenten liegen mindestens so viele Tage auseinander (andere Monatsrechnung), sonst bleibt es mehrdeutig
 MAX_KANDIDATEN, MAX_SAMMEL = 12, 6  # Sammelzahlung (#140): höchstens 12 Belege je Aussteller, 2 bis 6 je Lösung
@@ -199,17 +205,34 @@ def zahlungsvorschlaege(kandidat: dict, zahlungen: list[dict], gelernt: dict[str
 
 def _bewerte(t: dict, k: dict, gelernt: dict[str, set[str]]) -> tuple[list[str], int | None, tuple[int, int]]:
     """#167/#171: Gründe (nummer, betrag, name), Abstand in Tagen und Rang (−Punkte, |Abstand|) für Zahlung `t` und
-    Beleg `k`. Name nur im Zeitfenster, auch gelernt (#72)."""
+    Beleg `k`. Name nur im Zeitfenster, auch gelernt (#72) oder über die Absenderdomain (#218)."""
     tage = _abstand(t, k)
     name = k.get("aussteller") or k.get("absender")
     gruende = [g for g, ja in (
         ("nummer", _nennt_nummer(t, normiert(k.get("nummer") or ""))),
         ("betrag", k.get("betrag") is not None and k["betrag"] == abs(t["betrag"])),
-        ("name", bool(name) and tage is not None and -VOR_WEIT <= tage <= NACH and (
+        ("name", tage is not None and -VOR_WEIT <= tage <= NACH and (bool(name) and (
             _nennt_name(namenswoerter(t.get("gegenpartei") or "", 4) | namenswoerter(t.get("zweck") or "", 4), name)
-            or name.lower() in gelernt.get(normiert(t.get("gegenpartei") or ""), ())))) if ja]
+            or name.lower() in gelernt.get(normiert(t.get("gegenpartei") or ""), ())) or _nennt_domain(t, k.get("von"))))) if ja]
     punkte = sum({"nummer": 4, "betrag": 2, "name": 1}[g] for g in gruende)
     return gruende, tage, (-punkte, abs(tage) if tage is not None else 10 ** 6)
+
+
+def _domain(adresse: str | None) -> str:
+    """#218: der Name der Absenderdomain (shop@mail.beispiel-bahn.co.uk → BEISPIELBAHN, normiert); leer bei allgemeinen
+    Mail-Anbietern, Versanddiensten oder unter `MIN_DOMAIN` Zeichen."""
+    teile = (adresse or "").rpartition("@")[2].lower().split(".")
+    if len(teile) > 2 and teile[-2] in ("co", "com", "org", "net", "gov", "ac", "or"):
+        teile = teile[:-1]
+    kern = normiert(teile[-2]) if len(teile) >= 2 else ""
+    return kern if len(kern) >= MIN_DOMAIN and kern.lower() not in MAILDIENSTE else ""
+
+
+def _nennt_domain(t: dict, adresse: str | None) -> bool:
+    """#218: die Gegenpartei hat an einer Wortgrenze, auch im Binnenwort (StadtBeispielbahn), den Domainnamen
+    (StadtBeispielbahn Pay ↔ beispielbahn.de; nicht bahn.de, das mitten im Wort stünde)."""
+    woerter = re.findall(r"[^\W_]+", re.sub(r"(?<=[a-zß-ÿ])(?=[A-ZÀ-Þ])", " ", t.get("gegenpartei") or ""))
+    return bool(kern := _domain(adresse)) and any(normiert("".join(woerter[i:])).startswith(kern) for i in range(len(woerter)))
 
 
 def _vorschlag(k: dict, gruende: list[str], tage: int | None) -> dict:

@@ -1413,6 +1413,63 @@ def test_171_ac1_zahlungsvorschlaege_reihenfolge_hoechstens_drei_gleich_wie_vors
     assert zuordnung.zahlungsvorschlaege(kandidat, [], {}) == []
 
 
+# ==== #218: Absenderadresse (Domain) zählt wie ein passender Name („Absender passt“), nur im Zeitfenster ===============
+
+def k218(sha, von, datum="2026-12-09", absender="Beispiel Verkehrsverbund Onlineshop"):
+    return {**k167(sha, datum=datum, absender=absender), "von": von}
+
+
+def test_218_ac1_anhang_ohne_betrag_findet_zahlung_ueber_absenderdomain():
+    # GIVEN ein offener Anhang ohne Betrag von shop@beispielbahn.de, dessen Anzeigename nicht zur Gegenpartei passt,
+    # und am Folgetag zwei Zahlungen an „BeispielBahn Pay“ ohne Beleg, dazu eine fremde Zahlung
+    anhang = k218("A", "shop@beispielbahn.de")
+    zahlungen = [z171("ZP1", "2026-12-10", -2390, "BeispielBahn Pay"), z171("ZP2", "2026-12-10", -480, "BEISPIELBAHN PAY GMBH"),
+                 z171("ZX", "2026-12-10", -900, "Fremde Firma AG")]
+    # WHEN
+    v = zuordnung.zahlungsvorschlaege(anhang, zahlungen, {})
+    # THEN beide Zahlungen erscheinen unter „Gehört zu einer Zahlung?“, Grund „Absender passt“, ein Tag Abstand
+    assert sorted((x["finom_id"], x["gruende"], x["tage"]) for x in v) == [("ZP1", ["name"], 1), ("ZP2", ["name"], 1)]
+    # THEN in der Gegenrichtung (Vorschläge zur Zahlung) genauso; eine Unterdomain zählt wie die Domain
+    assert [w["gruende"] for w in zuordnung.vorschlaege(zahlungen[0], [anhang], {})] == [["name"]]
+    unter = k218("U", "rechnung@mail.beispielbahn.de")
+    assert [x["finom_id"] for x in zuordnung.zahlungsvorschlaege(unter, zahlungen[:1], {})] == ["ZP1"]
+    # THEN ohne Absenderadresse bleibt es wie bisher: kein Vorschlag
+    assert zuordnung.zahlungsvorschlaege({**anhang, "von": None}, zahlungen, {}) == []
+
+
+def test_218_ac2_allgemeine_maildienste_und_versanddienste_zaehlen_nicht():
+    # GIVEN Absender bei allgemeinen Mail-Domains oder Versanddiensten und Gegenparteien, deren Name die Domain enthält
+    faelle = [("kunde@gmail.com", "Gmail Beispiel Shop"), ("kunde@web.de", "Web Beispiel GmbH"),
+              ("kunde@outlook.de", "Outlook Beispiel Gaststätte"), ("kunde@gmx.net", "GMX Beispiel"),
+              ("kunde@t-online.de", "T-Online Beispiel"), ("rechnung@sendgrid.net", "Sendgrid Beispiel"),
+              ("info@mailchimp.com", "Mailchimp Beispiel"), ("buero@datev.de", "DATEV Beispiel")]
+    for von, gegen in faelle:
+        # WHEN / THEN kein Vorschlag
+        assert zuordnung.zahlungsvorschlaege(k218("A", von, absender=None), [z171("Z", "2026-12-10", -100, gegen)], {}) == [], von
+
+
+def test_218_ac2_domain_nur_im_zeitfenster_nur_am_wortanfang_und_nicht_zu_kurz():
+    zahlung = z171("Z", "2026-12-10", -100, "BeispielBahn Pay")
+    # Zeitfenster wie beim Namen: Zahltag 60 Tage vor bis 60 Tage nach dem Belegdatum
+    assert zuordnung.zahlungsvorschlaege(k218("A", "shop@beispielbahn.de", datum="2027-02-08"), [zahlung], {})
+    assert zuordnung.zahlungsvorschlaege(k218("A", "shop@beispielbahn.de", datum="2026-10-11"), [zahlung], {})
+    assert zuordnung.zahlungsvorschlaege(k218("A", "shop@beispielbahn.de", datum="2026-10-10"), [zahlung], {}) == []
+    assert zuordnung.zahlungsvorschlaege(k218("A", "shop@beispielbahn.de", datum="2027-02-09"), [zahlung], {}) == []
+    assert zuordnung.zahlungsvorschlaege(k218("A", "shop@beispielbahn.de", datum=None), [zahlung], {}) == []
+    # Binnenwort mit Großbuchstaben zählt als Wortanfang, mitten im Wort zählt die Domain nicht, ebenso wenig unter vier Zeichen
+    stadt = [z171("Z", "2026-12-10", -100, "StadtBeispielbahn Pay")]
+    assert zuordnung.zahlungsvorschlaege(k218("A", "shop@beispielbahn.de", absender=None), stadt, {})
+    assert zuordnung.zahlungsvorschlaege(k218("A", "info@bahn.de", absender=None), stadt, {}) == []
+    assert zuordnung.zahlungsvorschlaege(k218("A", "info@spielbahn.de", absender=None), [zahlung], {}) == []
+    assert zuordnung.zahlungsvorschlaege(k218("A", "info@bb.de", absender=None),
+                                         [z171("Z", "2026-12-10", -100, "BB Beispiel GmbH")], {}) == []
+    # Bindestrich in der Domain ↔ Wörter mit Leerzeichen; Länderendung mit .co.uk
+    assert zuordnung.zahlungsvorschlaege(k218("A", "x@beispiel-go.de", absender=None),
+                                         [z171("Z", "2026-12-10", -100, "Beispiel Go Laden GmbH")], {})
+    assert zuordnung.zahlungsvorschlaege(k218("A", "x@beispielshop.co.uk", absender=None),
+                                         [z171("Z", "2026-12-10", -100, "BEISPIELSHOP LTD")], {})
+
+
 # ==== #170: Suche „Andere Anhänge, Mails und Belege durchsuchen“ (AC-1) =============================================
 # `zuordnung.suche(zahlung, kandidaten, frage, ausser)`: Kandidaten wie bei den Vorschlägen, dazu `von` (Absenderadresse
 # oder None); `ausser` = Prüfsummen, die fehlen sollen. Ergebnis: Liste der Vorschlags-Felder, `gruende` leer.
