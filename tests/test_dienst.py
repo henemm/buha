@@ -5761,3 +5761,175 @@ async def test_207_wege_der_zahlung_weisen_den_schluessel_des_anhangs_ab(zahlung
         assert (await _entscheide_205(c, kennung, v["nr"], "uebernehmen")).status == 404
     assert (await _entscheide_205(c, "Z1", v["nr"], "uebernehmen")).status == 404
     assert _hinweise_db_205(c) == vorher
+
+
+# ==== #216: Restfälle beim Hinweis (docs/specs/fast/hinweis-restfaelle.md) ==========================================
+# Gleichzeitigkeit ohne Zufall: Das Ausführen des ersten Übernehmens hält an (unmittelbar vor oder nach der echten
+# Aktion), bis der zweite Aufruf am Entscheiden bzw. Speichern angekommen ist und entweder fertig ist oder wartet.
+
+async def _gleichzeitig_216(monkeypatch, ausfuehren, wann, uebernehmen, ziel, zweites):
+    """(Antwort von `uebernehmen()`, Antwort von `zweites()`); `ausfuehren` und `ziel` sind Namen in `dienst`."""
+    import threading
+
+    laeuft, weiter, da = threading.Event(), threading.Event(), asyncio.Event()
+    echt_ausfuehren, echt_ziel = getattr(dienst, ausfuehren), getattr(dienst, ziel)
+
+    def aufgehalten(*a):  # läuft im Thread
+        if wann == "nach":
+            echt_ausfuehren(*a)
+        laeuft.set()
+        assert weiter.wait(10), "nicht weitergelassen"
+        if wann == "vor":
+            echt_ausfuehren(*a)
+
+    async def angekommen(*a):
+        da.set()
+        return await echt_ziel(*a)
+
+    async def senden(aufruf):
+        return await aufruf()
+
+    monkeypatch.setattr(dienst, ausfuehren, aufgehalten)
+    erstes = asyncio.create_task(senden(uebernehmen))
+    try:
+        assert await asyncio.to_thread(laeuft.wait, 10), "das Übernehmen führt nicht aus"
+        monkeypatch.setattr(dienst, ziel, angekommen)
+        zweites = asyncio.create_task(senden(zweites))
+        await asyncio.wait_for(da.wait(), 10)
+        await asyncio.wait({zweites}, timeout=0.5)  # ohne Schutz ist es jetzt fertig, mit Schutz wartet es
+    finally:
+        weiter.set()
+    return await asyncio.wait_for(erstes, 10), await asyncio.wait_for(zweites, 10)
+
+
+async def _nur_uebernommen_216(erste, zweite, eintraege):
+    assert [(e["art"], e["text"]) for e in eintraege if e["art"] == "entscheidung"] == [("entscheidung", "uebernommen")]
+    assert erste.status == 200, await erste.text()
+    assert zweite.status in (404, 409)
+    if zweite.status == 409:
+        assert await zweite.json() == {"fehler": "nicht-offen"}
+
+
+@pytest.mark.parametrize("text,wann", [("Privat bezahlt", "vor"),
+                                       ("Die Rechnung kommt immer per Mail von buchhaltung@lieferant.example", "nach")])
+async def test_216_ac1_zahlung_verwerfen_waehrend_uebernehmen(zahlungen_client, monkeypatch, text, wann):
+    c = await _client_205(zahlungen_client)
+    nr = (await (await _hinweis_205(c, "Z1", text)).json())["verlauf"][1]["nr"]
+    erste, zweite = await _gleichzeitig_216(monkeypatch, "_ausfuehren", wann, lambda: _entscheide_205(c, "Z1", nr, "uebernehmen"),
+                                            "_vorschlag_entscheiden", lambda: _entscheide_205(c, "Z1", nr, "verwerfen"))
+    await _nur_uebernommen_216(erste, zweite, _eintraege_206(c, "Z1"))
+    assert len(_ohne_beleg(c)) + len(_belegquelle_158(c)) == 1  # genau einmal ausgeführt
+
+
+@pytest.mark.parametrize("text", ["Ist ein Beleg", "Kein Beleg", "Gehört zur Zahlung an Muster Werkzeuge"])
+async def test_216_ac1_anhang_verwerfen_waehrend_uebernehmen(zahlungen_client, monkeypatch, text):
+    c = await _client_207(zahlungen_client)
+    nr = (await _vorschlag_207(c, text))["nr"]
+    erste, zweite = await _gleichzeitig_216(monkeypatch, "_anhang_ausfuehren", "vor", lambda: _entscheide_207(c, nr),
+                                            "_vorschlag_entscheiden", lambda: _entscheide_207(c, nr, "verwerfen"))
+    await _nur_uebernommen_216(erste, zweite, _eintraege_207(c))
+    assert (await _daten_207(c))["stapel"] == []  # ausgeführt
+
+
+async def test_216_ac2_zahlung_neuer_hinweis_waehrend_uebernehmen(zahlungen_client, monkeypatch):
+    c = await _client_205(zahlungen_client)
+    text = "Die Rechnung kommt immer per Mail von buchhaltung@lieferant.example"
+    nr = (await (await _hinweis_205(c, "Z1", text)).json())["verlauf"][1]["nr"]
+    erste, zweite = await _gleichzeitig_216(monkeypatch, "_ausfuehren", "nach", lambda: _entscheide_205(c, "Z1", nr, "uebernehmen"),
+                                            "_hinweis_speichern", lambda: _hinweis_205(c, "Z1", "Kommt noch per Post"))
+    assert [e["art"] for e in _eintraege_206(c, "Z1")] == ["hinweis", "vorschlag", "entscheidung", "hinweis"]
+    assert _eintraege_206(c, "Z1")[-1]["text"] == "Kommt noch per Post"
+    assert erste.status == 200 and zweite.status == 200 and len(_belegquelle_158(c)) == 1
+
+
+@pytest.mark.parametrize("text", ["Ist ein Beleg", "Kein Beleg"])
+async def test_216_ac2_anhang_neuer_hinweis_waehrend_uebernehmen(zahlungen_client, monkeypatch, text):
+    c = await _client_207(zahlungen_client)
+    nr = (await _vorschlag_207(c, text))["nr"]
+    erste, zweite = await _gleichzeitig_216(monkeypatch, "_anhang_ausfuehren", "vor", lambda: _entscheide_207(c, nr),
+                                            "_hinweis_speichern", lambda: _hinweis_207(c, UNKLAR_207))
+    assert [e["art"] for e in _eintraege_207(c)] == ["hinweis", "vorschlag", "entscheidung", "hinweis"]
+    assert _eintraege_207(c)[-1]["text"] == UNKLAR_207
+    assert erste.status == 200 and zweite.status == 200
+
+
+# Rohe Körper: \ud800 steht als JSON-Escape im Körper und ergibt ein einzelnes Ersatzzeichen, \ud83d\ude00 ein Emoji.
+@pytest.mark.parametrize("ziel", ["zahlung", "anhang"])
+async def test_216_ac3_einzelnes_ersatzzeichen_im_hinweis_400_text(zahlungen_client, ziel):
+    c = await _client_207(zahlungen_client)
+    pfad = "/api/zahlungen/Z1/hinweis" if ziel == "zahlung" else f"/api/aufgaben/{c.m.sha(DATEI_207)}/hinweis"
+    for roh in (rb'{"text": "Foto \ud800"}', rb'{"text": "Privat bezahlt, kein Beleg \udc00"}'):  # ohne und mit Treffer der Regel
+        antwort = await c.post_an(pfad, data=roh)
+        assert antwort.status == 400 and await antwort.json() == {"fehler": "text"}, roh
+    assert _hinweise_db_205(c) == []
+    assert (await c.post_an(pfad, data=rb'{"text": "Foto \ud83d\ude00"}')).status == 200  # ein ganzes Zeichen geht weiter
+    assert _hinweise_db_205(c)[0][1:3] == ("hinweis", "Foto \U0001f600")
+
+
+async def test_216_ac3_einzelnes_ersatzzeichen_im_freien_grund_400_grund(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    for mehr in (b"", b', "immer": true'):
+        antwort = await c.post_an("/api/zahlungen/Z1/kein-beleg", data=rb'{"grund": "anderer", "text": "Foto \ud800"' + mehr + b"}")
+        assert antwort.status == 400 and await antwort.json() == {"fehler": "grund"}
+    assert _ohne_beleg(c) == [] and _regeln_db(c) == []
+    antwort = await c.post_an("/api/zahlungen/Z1/kein-beleg", data=rb'{"grund": "anderer", "text": "Foto \ud83d\ude00"}')
+    assert antwort.status == 200 and [z[1] for z in _ohne_beleg(c)] == ["Foto \U0001f600"]
+
+
+@pytest.mark.parametrize("text,weggelassen", [("Ist ein Beleg", 0), ("Kein Beleg", 1)])
+async def test_216_ac4_bankdatenbank_gesperrt_nichts_ausgefuehrt(zahlungen_client, monkeypatch, text, weggelassen):
+    import sqlite3
+
+    from belege import zuordnung
+
+    c = await _client_207(zahlungen_client)
+    vorher, nr = c.m.zustand_roh(), (await _vorschlag_207(c, text))["nr"]
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    sperre = sqlite3.connect(c.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")  # länger als die Wartezeit
+    try:
+        antwort = await _entscheide_207(c, nr)
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+        _unveraendert_207(c, vorher)
+        assert c.m.verbindungen == 0
+        assert (await _daten_207(c))["stapel"][0]["hinweis_stand"] == "vorschlag"
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    antwort = await _entscheide_207(c, nr)
+    assert antwort.status == 200 and (await antwort.json())["stand"] == "erledigt"
+    assert [(e["art"], e["bezug"]) for e in _eintraege_207(c)][2:] == [("entscheidung", nr)]
+    alles = await _daten_207(c)
+    assert alles["stapel"] == [] and len(alles["weggelassen"]) == weggelassen
+    assert len(c.m.index()) == 1 - weggelassen
+
+
+def _schreiben_scheitert_216(c, monkeypatch):
+    def voll(*_a, **_kw):
+        raise OSError("kein Platz")
+    monkeypatch.setattr(dienst.kern, "speichere_zustand", voll)
+
+
+@pytest.mark.parametrize("text,fall,status,wort", [
+    ("Ist ein Beleg", lambda c, m: _archiv_weg(c), 503, "archiv"),
+    ("Ist ein Beleg", lambda c, m: _postfach_weg(c), 503, "postfach"),
+    ("Kein Beleg", _schreiben_scheitert_216, 503, "datenbank")])
+async def test_216_ac5_aktion_scheitert_keine_entscheidung_sperre_frei(zahlungen_client, monkeypatch, text, fall, status, wort):
+    import sqlite3
+
+    c = await _client_207(zahlungen_client)
+    vorher, nr = c.m.zustand_roh(), (await _vorschlag_207(c, text))["nr"]
+    fall(c, monkeypatch)
+    antwort = await _entscheide_207(c, nr)
+    assert antwort.status == status and await antwort.json() == {"fehler": wort}
+    _unveraendert_207(c, vorher)
+    # THEN ist die Bankdatenbank sofort wieder beschreibbar, und die nächste Entscheidung wartet nicht
+    db = sqlite3.connect(c.m.bewegungen, isolation_level=None, timeout=0)
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("ROLLBACK")
+    db.close()
+
+    async def verwerfen():
+        return await _entscheide_207(c, nr, "verwerfen")
+    antwort = await asyncio.wait_for(verwerfen(), 10)
+    assert antwort.status == 200 and (await antwort.json())["stand"] == "verworfen"

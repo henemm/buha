@@ -5,6 +5,7 @@ ergänzt, nie geändert. Regeln: docs/specs/fast/hinweis-zahlung.md.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import sqlite3
@@ -156,20 +157,29 @@ def speichere(pfad: Path, finom_id: str, text: str, deutung: dict | None, jetzt:
         db.close()
 
 
-def entscheide(pfad: Path, finom_id: str, nr: int, entscheidung: str, jetzt: str) -> bool:
-    """Speichert „uebernommen“ oder „verworfen“ zum Vorschlag nr; False, wenn er nicht mehr der jüngste Eintrag ist
-    (im selben Schreibvorgang geprüft)."""
+@contextlib.contextmanager
+def entscheidung(pfad: Path, finom_id: str, nr: int, text: str, jetzt: str):
+    """#216: Hält die Schreibsperre der Bankdatenbank und liefert, ob der Vorschlag nr noch der jüngste Eintrag ist. Endet
+    der Block ohne Fehler, ist dann die Entscheidung `text` gespeichert; bei einem Fehler nichts. Der Block darf selbst
+    nicht in diese Datenbank schreiben und bleibt in einem Thread."""
     db = _schreiben(pfad)
     try:
         juengster = db.execute("SELECT nr, art FROM zahlung_hinweis WHERE finom_id = ? ORDER BY nr DESC LIMIT 1",
                                (finom_id,)).fetchone()
-        if juengster != (nr, "vorschlag"):
-            return False
-        _einfuegen(db, finom_id, "entscheidung", entscheidung, None, nr, jetzt)
-        db.execute("COMMIT")
+        offen = juengster == (nr, "vorschlag")
+        yield offen
+        if offen:
+            _einfuegen(db, finom_id, "entscheidung", text, None, nr, jetzt)
+            db.execute("COMMIT")
     finally:
-        db.close()
-    return True
+        db.close()  # ohne COMMIT verworfen, die Sperre ist frei
+
+
+def entscheide(pfad: Path, finom_id: str, nr: int, text: str, jetzt: str) -> bool:
+    """Speichert „uebernommen“ oder „verworfen“ zum Vorschlag nr; False, wenn er nicht mehr der jüngste Eintrag ist
+    (im selben Schreibvorgang geprüft)."""
+    with entscheidung(pfad, finom_id, nr, text, jetzt) as offen:
+        return offen
 
 
 def speichere_ergebnis(pfad: Path, finom_id: str, nr: int, ergebnis: dict, jetzt: str) -> bool:

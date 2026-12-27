@@ -1,0 +1,211 @@
+FFFFFFFFFFFFF...                                                         [100%]
+=================================== FAILURES ===================================
+___ test_216_ac1_zahlung_verwerfen_waehrend_uebernehmen[Privat bezahlt-vor] ____
+tests/test_dienst.py:5820: in test_216_ac1_zahlung_verwerfen_waehrend_uebernehmen
+    await _nur_uebernommen_216(erste, zweite, _eintraege_206(c, "Z1"))
+tests/test_dienst.py:5806: in _nur_uebernommen_216
+    assert [(e["art"], e["text"]) for e in eintraege if e["art"] == "entscheidung"] == [("entscheidung", "uebernommen")]
+E   AssertionError: assert [('entscheidu... 'verworfen')] == [('entscheidu...uebernommen')]
+E     
+E     At index 0 diff: ('entscheidung', 'verworfen') != ('entscheidung', 'uebernommen')
+E     Use -v to get more diff
+_ test_216_ac1_zahlung_verwerfen_waehrend_uebernehmen[Die Rechnung kommt immer per Mail von buchhaltung@lieferant.example-nach] _
+tests/test_dienst.py:5820: in test_216_ac1_zahlung_verwerfen_waehrend_uebernehmen
+    await _nur_uebernommen_216(erste, zweite, _eintraege_206(c, "Z1"))
+tests/test_dienst.py:5806: in _nur_uebernommen_216
+    assert [(e["art"], e["text"]) for e in eintraege if e["art"] == "entscheidung"] == [("entscheidung", "uebernommen")]
+E   AssertionError: assert [('entscheidu... 'verworfen')] == [('entscheidu...uebernommen')]
+E     
+E     At index 0 diff: ('entscheidung', 'verworfen') != ('entscheidung', 'uebernommen')
+E     Use -v to get more diff
+______ test_216_ac1_anhang_verwerfen_waehrend_uebernehmen[Ist ein Beleg] _______
+tests/test_dienst.py:5830: in test_216_ac1_anhang_verwerfen_waehrend_uebernehmen
+    await _nur_uebernommen_216(erste, zweite, _eintraege_207(c))
+tests/test_dienst.py:5806: in _nur_uebernommen_216
+    assert [(e["art"], e["text"]) for e in eintraege if e["art"] == "entscheidung"] == [("entscheidung", "uebernommen")]
+E   AssertionError: assert [('entscheidu... 'verworfen')] == [('entscheidu...uebernommen')]
+E     
+E     At index 0 diff: ('entscheidung', 'verworfen') != ('entscheidung', 'uebernommen')
+E     Use -v to get more diff
+________ test_216_ac1_anhang_verwerfen_waehrend_uebernehmen[Kein Beleg] ________
+tests/test_dienst.py:5830: in test_216_ac1_anhang_verwerfen_waehrend_uebernehmen
+    await _nur_uebernommen_216(erste, zweite, _eintraege_207(c))
+tests/test_dienst.py:5806: in _nur_uebernommen_216
+    assert [(e["art"], e["text"]) for e in eintraege if e["art"] == "entscheidung"] == [("entscheidung", "uebernommen")]
+E   AssertionError: assert [('entscheidu... 'verworfen')] == [('entscheidu...uebernommen')]
+E     
+E     At index 0 diff: ('entscheidung', 'verworfen') != ('entscheidung', 'uebernommen')
+E     Use -v to get more diff
+_ test_216_ac1_anhang_verwerfen_waehrend_uebernehmen[Geh\xf6rt zur Zahlung an Muster Werkzeuge] _
+tests/test_dienst.py:5830: in test_216_ac1_anhang_verwerfen_waehrend_uebernehmen
+    await _nur_uebernommen_216(erste, zweite, _eintraege_207(c))
+tests/test_dienst.py:5806: in _nur_uebernommen_216
+    assert [(e["art"], e["text"]) for e in eintraege if e["art"] == "entscheidung"] == [("entscheidung", "uebernommen")]
+E   AssertionError: assert [('entscheidu... 'verworfen')] == [('entscheidu...uebernommen')]
+E     
+E     At index 0 diff: ('entscheidung', 'verworfen') != ('entscheidung', 'uebernommen')
+E     Use -v to get more diff
+___________ test_216_ac2_zahlung_neuer_hinweis_waehrend_uebernehmen ____________
+tests/test_dienst.py:5840: in test_216_ac2_zahlung_neuer_hinweis_waehrend_uebernehmen
+    assert [e["art"] for e in _eintraege_206(c, "Z1")] == ["hinweis", "vorschlag", "entscheidung", "hinweis"]
+E   AssertionError: assert ['hinweis', '...g', 'hinweis'] == ['hinweis', '...g', 'hinweis']
+E     
+E     At index 2 diff: 'hinweis' != 'entscheidung'
+E     Right contains one more item: 'hinweis'
+E     Use -v to get more diff
+____ test_216_ac2_anhang_neuer_hinweis_waehrend_uebernehmen[Ist ein Beleg] _____
+tests/test_dienst.py:5851: in test_216_ac2_anhang_neuer_hinweis_waehrend_uebernehmen
+    assert [e["art"] for e in _eintraege_207(c)] == ["hinweis", "vorschlag", "entscheidung", "hinweis"]
+E   AssertionError: assert ['hinweis', '...g', 'hinweis'] == ['hinweis', '...g', 'hinweis']
+E     
+E     At index 2 diff: 'hinweis' != 'entscheidung'
+E     Right contains one more item: 'hinweis'
+E     Use -v to get more diff
+______ test_216_ac2_anhang_neuer_hinweis_waehrend_uebernehmen[Kein Beleg] ______
+tests/test_dienst.py:5851: in test_216_ac2_anhang_neuer_hinweis_waehrend_uebernehmen
+    assert [e["art"] for e in _eintraege_207(c)] == ["hinweis", "vorschlag", "entscheidung", "hinweis"]
+E   AssertionError: assert ['hinweis', '...g', 'hinweis'] == ['hinweis', '...g', 'hinweis']
+E     
+E     At index 2 diff: 'hinweis' != 'entscheidung'
+E     Right contains one more item: 'hinweis'
+E     Use -v to get more diff
+______ test_216_ac3_einzelnes_ersatzzeichen_im_hinweis_400_text[zahlung] _______
+tests/test_dienst.py:5863: in test_216_ac3_einzelnes_ersatzzeichen_im_hinweis_400_text
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "text"}, roh
+E   AssertionError: b'{"text": "Foto \\ud800"}'
+E   assert (500 == 400)
+E    +  where 500 = <ClientResponse(http://127.0.0.1:35521/api/zahlungen/Z1/hinweis) [500 Internal Server Error]>\n<CIMultiDictProxy('Conte...ength': '55', 'Date': 'Sun, 27 Dec 2026 10:44:55 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5', 'Connection': 'close')>\n.status
+------------------------------ Captured log call -------------------------------
+ERROR    aiohttp.server:web_protocol.py:548 Error handling request from 127.0.0.1
+Traceback (most recent call last):
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/.venv/lib/python3.12/site-packages/aiohttp/web_protocol.py", line 577, in _handle_request
+    resp = await request_handler(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/.venv/lib/python3.12/site-packages/aiohttp/web_app.py", line 563, in _handle
+    return await handler(request)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/.venv/lib/python3.12/site-packages/aiohttp/web_middlewares.py", line 117, in impl
+    return await handler(request)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 105, in ohne_packung
+    return await handler(anfrage)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 123, in schutz
+    antwort = await handler(anfrage)
+              ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 1113, in zahlung_hinweis
+    return await _hinweis_speichern(anfrage, f, text, zahlungshinweis.deute(text, z.get("gegenpartei")))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 1120, in _hinweis_speichern
+    if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/threads.py", line 25, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 946, in _zahlung_schreiben
+    return pfad.exists() and aktion(zuordnung.Speicher(pfad))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 1121, in <lambda>
+    lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True):
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/zahlungshinweis.py", line 151, in speichere
+    nr = _einfuegen(db, finom_id, "antwort" if frage else "hinweis", text, None, frage, jetzt)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/zahlungshinweis.py", line 133, in _einfuegen
+    return db.execute("INSERT INTO zahlung_hinweis (finom_id, art, text, aktion, bezug, zeitpunkt, programm) "
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'utf-8' codec can't encode character '\ud800' in position 5: surrogates not allowed
+_______ test_216_ac3_einzelnes_ersatzzeichen_im_hinweis_400_text[anhang] _______
+tests/test_dienst.py:5863: in test_216_ac3_einzelnes_ersatzzeichen_im_hinweis_400_text
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "text"}, roh
+E   AssertionError: b'{"text": "Foto \\ud800"}'
+E   assert (500 == 400)
+E    +  where 500 = <ClientResponse(http://127.0.0.1:57367/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h...ength': '55', 'Date': 'Sun, 27 Dec 2026 10:44:56 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5', 'Connection': 'close')>\n.status
+------------------------------ Captured log call -------------------------------
+ERROR    aiohttp.server:web_protocol.py:548 Error handling request from 127.0.0.1
+Traceback (most recent call last):
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/.venv/lib/python3.12/site-packages/aiohttp/web_protocol.py", line 577, in _handle_request
+    resp = await request_handler(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/.venv/lib/python3.12/site-packages/aiohttp/web_app.py", line 563, in _handle
+    return await handler(request)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/.venv/lib/python3.12/site-packages/aiohttp/web_middlewares.py", line 117, in impl
+    return await handler(request)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 105, in ohne_packung
+    return await handler(anfrage)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 123, in schutz
+    antwort = await handler(anfrage)
+              ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 1200, in aufgabe_hinweis
+    return await _hinweis_speichern(anfrage, anhanghinweis.schluessel(h), text, deutung)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 1120, in _hinweis_speichern
+    if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/threads.py", line 25, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 946, in _zahlung_schreiben
+    return pfad.exists() and aktion(zuordnung.Speicher(pfad))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/dienst.py", line 1121, in <lambda>
+    lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True):
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/zahlungshinweis.py", line 151, in speichere
+    nr = _einfuegen(db, finom_id, "antwort" if frage else "hinweis", text, None, frage, jetzt)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hem/henemm-buchfuhrung/.claude/worktrees/smooth-cuddling-cook/src/belege/zahlungshinweis.py", line 133, in _einfuegen
+    return db.execute("INSERT INTO zahlung_hinweis (finom_id, art, text, aktion, bezug, zeitpunkt, programm) "
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'utf-8' codec can't encode character '\ud800' in position 5: surrogates not allowed
+________ test_216_ac3_einzelnes_ersatzzeichen_im_freien_grund_400_grund ________
+tests/test_dienst.py:5873: in test_216_ac3_einzelnes_ersatzzeichen_im_freien_grund_400_grund
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "grund"}
+E   AssertionError: assert (400 == 400 and {'fehler': 'ohne-namen'} == {'fehler': 'grund'}
+E    +  where 400 = <ClientResponse(http://127.0.0.1:56337/api/zahlungen/Z1/kein-beleg) [400 Bad Request]>\n<CIMultiDictProxy('Cache-Contro...rset=utf-8', 'Content-Length': '24', 'Date': 'Sun, 27 Dec 2026 10:44:56 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+E     
+E     Differing items:
+E     {'fehler': 'ohne-namen'} != {'fehler': 'grund'}
+E     Use -v to get more diff)
+___ test_216_ac4_bankdatenbank_gesperrt_nichts_ausgefuehrt[Ist ein Beleg-0] ____
+tests/test_dienst.py:5893: in test_216_ac4_bankdatenbank_gesperrt_nichts_ausgefuehrt
+    _unveraendert_207(c, vorher)
+tests/test_dienst.py:5410: in _unveraendert_207
+    assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == [] and c.m.index() == []
+E   assert (b'{\n  "anhaenge": {}\n}' == b'{\n  "anhae...    }\n  }\n}'
+E     
+E     At index 17 diff: b'}' != b'\n'
+E     Use -v to get more diff)
+_____ test_216_ac4_bankdatenbank_gesperrt_nichts_ausgefuehrt[Kein Beleg-1] _____
+tests/test_dienst.py:5893: in test_216_ac4_bankdatenbank_gesperrt_nichts_ausgefuehrt
+    _unveraendert_207(c, vorher)
+tests/test_dienst.py:5410: in _unveraendert_207
+    assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == [] and c.m.index() == []
+E   assert (b'{\n  "anhae...    }\n  }\n}' == b'{\n  "anhae...    }\n  }\n}'
+E     
+E     At index 108 diff: b'w' != b'o'
+E     Use -v to get more diff)
+=========================== short test summary info ============================
+FAILED tests/test_dienst.py::test_216_ac1_zahlung_verwerfen_waehrend_uebernehmen[Privat bezahlt-vor]
+FAILED tests/test_dienst.py::test_216_ac1_zahlung_verwerfen_waehrend_uebernehmen[Die Rechnung kommt immer per Mail von buchhaltung@lieferant.example-nach]
+FAILED tests/test_dienst.py::test_216_ac1_anhang_verwerfen_waehrend_uebernehmen[Ist ein Beleg]
+FAILED tests/test_dienst.py::test_216_ac1_anhang_verwerfen_waehrend_uebernehmen[Kein Beleg]
+FAILED tests/test_dienst.py::test_216_ac1_anhang_verwerfen_waehrend_uebernehmen[Geh\xf6rt zur Zahlung an Muster Werkzeuge]
+FAILED tests/test_dienst.py::test_216_ac2_zahlung_neuer_hinweis_waehrend_uebernehmen
+FAILED tests/test_dienst.py::test_216_ac2_anhang_neuer_hinweis_waehrend_uebernehmen[Ist ein Beleg]
+FAILED tests/test_dienst.py::test_216_ac2_anhang_neuer_hinweis_waehrend_uebernehmen[Kein Beleg]
+FAILED tests/test_dienst.py::test_216_ac3_einzelnes_ersatzzeichen_im_hinweis_400_text[zahlung]
+FAILED tests/test_dienst.py::test_216_ac3_einzelnes_ersatzzeichen_im_hinweis_400_text[anhang]
+FAILED tests/test_dienst.py::test_216_ac3_einzelnes_ersatzzeichen_im_freien_grund_400_grund
+FAILED tests/test_dienst.py::test_216_ac4_bankdatenbank_gesperrt_nichts_ausgefuehrt[Ist ein Beleg-0]
+FAILED tests/test_dienst.py::test_216_ac4_bankdatenbank_gesperrt_nichts_ausgefuehrt[Kein Beleg-1]
+13 failed, 3 passed, 519 deselected in 4.89s

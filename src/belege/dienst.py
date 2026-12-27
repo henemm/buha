@@ -56,7 +56,7 @@ ANMELDUNG = web.AppKey("anmeldung", anmeldung.Anmeldung)
 VERSAND = web.AppKey("versand", set)
 KONFIG = web.AppKey("konfig", object)  # config.Konfiguration oder None (ohne config.toml: Belege antworten 503)
 OAUTH = web.AppKey("oauth", oauth.Oauth)
-HINWEIS = web.AppKey("hinweis", dict)  # #206: {"sperre": threading.Lock, "wecken": asyncio.Event oder None}
+HINWEIS = web.AppKey("hinweis", dict)  # #206: {"sperre": threading.Lock, "wecken": asyncio.Event oder None}; #216: "entscheiden": asyncio.Lock
 POSTFACH = web.AppKey("postfach", dict)  # {"bauen": Funktion ohne Argument, "dienst": Gmail-Dienst erst beim ersten Bedarf}
 _KENNUNG = re.compile(r"[0-9a-f]{64}")
 _CSP_DATEI = "default-src 'none'; frame-ancestors 'none'"
@@ -926,6 +926,15 @@ async def _zahlung_kennung(anfrage: web.Request) -> str:
     return f
 
 
+def _speicherbar(text: str) -> bool:
+    """#216: False bei einzelnen Ersatzzeichen (`\\ud800`), die sich nicht als UTF-8 speichern lassen."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _grund(daten) -> str | None:
     """Der sichtbare Wortlaut des Grundes aus dem Körper, sonst None (400)."""
     if not isinstance(daten, dict):
@@ -933,7 +942,7 @@ def _grund(daten) -> str | None:
     if daten.get("grund") == "anderer":
         text = daten.get("text")
         text = text.strip() if isinstance(text, str) else ""
-        return text if 1 <= len(text) <= 200 else None
+        return text if 1 <= len(text) <= 200 and _speicherbar(text) else None
     schluessel = _GRUENDE.get(daten.get("grund")) if isinstance(daten.get("grund"), str) else None
     return texte_de.TEXTE[schluessel] if schluessel else None
 
@@ -1101,7 +1110,7 @@ async def _hinweistext(anfrage: web.Request) -> str | None:
         daten = None
     text = daten.get("text") if isinstance(daten, dict) else None
     text = text.strip() if isinstance(text, str) else ""
-    return text if 1 <= len(text) <= zahlungshinweis.TEXT_MAX else None
+    return text if 1 <= len(text) <= zahlungshinweis.TEXT_MAX and _speicherbar(text) else None
 
 
 async def zahlung_hinweis(anfrage: web.Request) -> web.Response:
@@ -1114,12 +1123,14 @@ async def zahlung_hinweis(anfrage: web.Request) -> web.Response:
 
 
 async def _hinweis_speichern(anfrage: web.Request, f: str, text: str, deutung: dict | None) -> web.Response:
-    """Hinweis und Vorschlag unter dem Schlüssel `f` (Zahlung oder #207: Anhang); Antwort {stand, verlauf}."""
-    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    """Hinweis und Vorschlag unter dem Schlüssel `f` (Zahlung oder #207: Anhang); Antwort {stand, verlauf}.
+    #216: nie zwischen Ausführen und Speichern einer Entscheidung."""
     try:
-        if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
-                                       lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True):
-            raise _Abbruch(503, "datenbank")  # es gibt noch keine Bankdatenbank, und hier wird keine angelegt
+        async with anfrage.app[HINWEIS]["entscheiden"]:
+            jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+            if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
+                                           lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True):
+                raise _Abbruch(503, "datenbank")  # es gibt noch keine Bankdatenbank, und hier wird keine angelegt
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     if (wecken := anfrage.app[HINWEIS]["wecken"]) is not None:
@@ -1152,22 +1163,42 @@ async def zahlung_hinweis_entscheiden(anfrage: web.Request) -> web.Response:
     return await _vorschlag_entscheiden(anfrage, f, lambda aktion, jetzt: _ausfuehren(anfrage, z, aktion, jetzt))
 
 
+_OHNE_BANKDATENBANK = ("archivieren", "weglassen")  # #216: diese Aktionen schreiben nicht in bewegungen.sqlite
+
+
+def _entscheidung_ausfuehren(anfrage: web.Request, f: str, nr: int, weg: str, aktion: dict, jetzt: str, ausfuehren) -> None:
+    """Im Thread: beim Übernehmen erst ausführen, dann die Entscheidung speichern; nicht mehr offen: 409. #216: Schreibt
+    die Aktion nicht in die Bankdatenbank, läuft sie in deren Schreibsperre; ist die belegt, wird nichts ausgeführt."""
+    def in_der_sperre(s: zuordnung.Speicher) -> bool:
+        with zahlungshinweis.entscheidung(s.pfad, f, nr, "uebernommen", jetzt) as offen:
+            if offen:
+                ausfuehren(aktion, jetzt)
+        return offen
+
+    if weg == "uebernehmen" and aktion["aktion"] in _OHNE_BANKDATENBANK:
+        gespeichert = _zahlung_schreiben(anfrage, in_der_sperre)
+    else:
+        if weg == "uebernehmen":
+            ausfuehren(aktion, jetzt)
+        text = "uebernommen" if weg == "uebernehmen" else "verworfen"
+        gespeichert = _zahlung_schreiben(anfrage, lambda s: zahlungshinweis.entscheide(s.pfad, f, nr, text, jetzt))
+    if not gespeichert:
+        raise _Abbruch(409, "nicht-offen")
+
+
 async def _vorschlag_entscheiden(anfrage: web.Request, f: str, ausfuehren) -> web.Response:
     """Nur der offene Vorschlag (jüngster Eintrag) unter dem Schlüssel `f`, sonst 409 „nicht-offen“; unbekannte nr 404.
-    Übernehmen führt erst aus (`ausfuehren(aktion, jetzt)`, im Thread), dann wird die Entscheidung gespeichert."""
+    Übernehmen führt erst aus (`ausfuehren(aktion, jetzt)`, im Thread), dann wird die Entscheidung gespeichert.
+    #216: Prüfen, Ausführen und Speichern laufen je Dienst nur für eine Entscheidung zur Zeit."""
     nr, weg, k = int(anfrage.match_info["nr"]), anfrage.match_info["weg"], anfrage.app[KONFIG]
-    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     try:
-        if (gefunden := await asyncio.to_thread(zahlungshinweis.vorschlag, _bewegungen(k), f, nr)) is None:
-            raise web.HTTPNotFound()
-        if not gefunden[1]:
-            raise _Abbruch(409, "nicht-offen")
-        if weg == "uebernehmen":
-            await asyncio.to_thread(ausfuehren, gefunden[0], jetzt)
-        entscheidung = "uebernommen" if weg == "uebernehmen" else "verworfen"
-        if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
-                                       lambda s: zahlungshinweis.entscheide(s.pfad, f, nr, entscheidung, jetzt)):
-            raise _Abbruch(409, "nicht-offen")
+        async with anfrage.app[HINWEIS]["entscheiden"]:
+            jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+            if (gefunden := await asyncio.to_thread(zahlungshinweis.vorschlag, _bewegungen(k), f, nr)) is None:
+                raise web.HTTPNotFound()
+            if not gefunden[1]:
+                raise _Abbruch(409, "nicht-offen")
+            await asyncio.to_thread(_entscheidung_ausfuehren, anfrage, f, nr, weg, gefunden[0], jetzt, ausfuehren)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     except ValueError as fehler:
@@ -1731,7 +1762,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app = web.Application(middlewares=[ohne_packung, schutz], handler_args={"auto_decompress": False})  # 1 MB je Anfrage
     app[ANMELDUNG], app[VERSAND], app[KONFIG] = anmeldung.Anmeldung(einstellungen, jetzt), set(), konfig
     app[OAUTH] = oauth.Oauth(app[ANMELDUNG].db, jetzt)
-    app[HINWEIS] = {"sperre": threading.Lock(), "wecken": None}
+    app[HINWEIS] = {"sperre": threading.Lock(), "wecken": None, "entscheiden": asyncio.Lock()}
     app.cleanup_ctx.append(_hinweis_arbeit)
     app[POSTFACH] = {"bauen": postfach or (lambda: gmail.verbinde(konfig.gmail_credentials, konfig.gmail_token, browser=False))}
 

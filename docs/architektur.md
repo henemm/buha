@@ -367,7 +367,9 @@ ohne Herunter- und Hochladen.
   `dienst.py`, nur mit Schreibrecht (Fehler wie bei den Knöpfen): `POST /api/zahlungen/<finom_id>/hinweis` `{"text"}`
   (1 bis 500 Zeichen, sonst 400 `text`) sowie `…/hinweis/<nr>/uebernehmen` und `…/verwerfen` (nur für den offenen
   Vorschlag, sonst 409 `nicht-offen`). Übernehmen führt über dieselben Wege wie `kein-beleg` und `quelle` aus und
-  schreibt die Entscheidung erst nach Erfolg; Verwerfen führt nichts aus. Die Aufgabenliste trägt je Zahlung
+  schreibt die Entscheidung erst nach Erfolg; Verwerfen führt nichts aus. Entscheidungen und neue Hinweise laufen im
+  Dienst nacheinander, der Verlauf stimmt so mit dem Ausgeführten überein; Text, der sich nicht als UTF-8 speichern
+  lässt, wird mit 400 abgelehnt (#216, [Spec](specs/fast/hinweis-restfaelle.md)). Die Aufgabenliste trägt je Zahlung
   `hinweis_stand` und `hinweise`. `zuordnung.lies_ohne_beleg` liefert den übernommenen Hinweistext, die Zahlungsliste
   des Quartalspakets hat dafür nach „Grund“ die Spalte „Hinweis“. Die Oberfläche folgt mit #208. Spec:
   [docs/specs/fast/hinweis-zahlung.md](specs/fast/hinweis-zahlung.md).
@@ -387,7 +389,9 @@ ohne Herunter- und Hochladen.
   älteste zuerst, mit höchstens zehn nummerierten Zahlungen zur Wahl. Claude kann zusätzlich „quelle“ vorschlagen: Der
   Absender des Anhangs wird Belegquelle der Gegenpartei der gewählten Zahlung. Gespeichert wird in `zahlung_hinweis`
   unter `anhang:` + Prüfsumme. Übernehmen geht über dieselben Wege wie die Knöpfe; beim Weglassen steht der Grund als
-  `weglass_grund` in der Merkliste und bei den Weggelassenen, „Zurückholen“ entfernt ihn. Die Aufgabenliste trägt je
+  `weglass_grund` in der Merkliste und bei den Weggelassenen, „Zurückholen“ entfernt ihn. `archivieren` und `weglassen`
+  schreiben nicht in die Bankdatenbank; ihre Schreibsperre wird deshalb vor der Aktion genommen (ist sie belegt: 409
+  `lauf`, nichts ausgeführt, #216). Die Aufgabenliste trägt je
   offenem Anhang `hinweis_stand` und `hinweise`. Die Oberfläche folgt mit #215. Spec:
   [docs/specs/fast/anhang-hinweis.md](specs/fast/anhang-hinweis.md).
 - **Zahlungen an Finanzbehörden (#203, ADR-0031):** `erkennung.finanzbehoerde(gegenpartei, zweck)` erkennt nach festen
