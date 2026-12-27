@@ -8239,7 +8239,8 @@ async def test_280_ac4_gewaehlte_zahlung_bleibt(anhaenge_seite, groesse):
     await expect(zahlung_zeilen(seite)).to_have_count(2)
     await zahlung_waehlen(seite, 1)
     await expect(seite.locator("#zahlung")).to_contain_text("Beispiel Kunde GmbH")
-    seite.m.zahlungen([zahlung("Z-280", tag_vor(5), -3300, "Beispiel Druckerei GmbH", "Rechnung D-280")])
+    # neuer als Z-EIN (40 Tage), aber älter als 7 Tage: jüngere Zahlungen zeigt der Dienst noch nicht
+    seite.m.zahlungen([zahlung("Z-280", tag_vor(20), -3300, "Beispiel Druckerei GmbH", "Rechnung D-280")])
     await _zurueck_280(seite)
     await expect(zahlung_zeilen(seite)).to_have_count(3)
     await expect(zahlung_zeilen(seite).filter(has_text="Beispiel Kunde GmbH")).to_have_class(re.compile(r"\bgewaehlt\b"))
@@ -8373,7 +8374,7 @@ async def test_280_ac5_offene_pruefansicht_fragt_nicht(pruef_seite):
     _anhang_dazu_280(seite.m, name="druck-281.pdf", betreff="Rechnung D-281")
     await _zurueck_280(seite)
     await expect(anhang_zeilen(seite)).to_have_count(2)
-    await expect(anhang_zeile(seite, "Rechnung D-281")).to_be_visible()
+    await expect(anhang_zeile(seite, "Rechnung D-281")).to_have_count(1)  # der Reiter bleibt bei den Buchungen
 
 
 async def test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen(belege_seite):

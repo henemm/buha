@@ -32,6 +32,12 @@ async def client(aiohttp_client, aiohttp_unused_port, buha):
     return c
 
 
+def _ohne_stand(daten):
+    """#280: Die Listen tragen zusätzlich `stand` (16 Hex-Zeichen); für den Vergleich des übrigen Inhalts heraus."""
+    assert re.fullmatch(r"[0-9a-f]{16}", daten.pop("stand", "")), "stand fehlt"
+    return daten
+
+
 async def roh_status(client, pfad):
     """Status einer Anfrage mit genau diesem Pfad (der Test-Client würde `..` selbst glätten)."""
     leser, schreiber = await asyncio.open_connection(client.server.host, client.server.port)
@@ -50,7 +56,7 @@ async def test_ac1_gesundheit(client):
 
 async def test_ac1_aufgaben_sind_eine_leere_liste(client, buha):
     token = await buha.anmelden(client, client.basis)  # #11: die Aufgabenliste gibt es nur mit Anmeldung
-    assert await (await client.get("/api/aufgaben", headers={"Cookie": f"buha={token}"})).json() == {"stapel": [], "zahlungen": []}
+    assert _ohne_stand(await (await client.get("/api/aufgaben", headers={"Cookie": f"buha={token}"})).json()) == {"stapel": [], "zahlungen": []}
 
 
 def test_ac1_befehl_dienst_port_und_vorgabe():
@@ -574,7 +580,7 @@ async def test_12_ac1_ohne_anmeldung_401(belege_client):
 
 async def test_12_ac1_leeres_archiv(belege_client):
     c = await belege_client([])
-    assert await (await c.get("/api/belege", headers=c.kopf)).json() == {"belege": []}
+    assert _ohne_stand(await (await c.get("/api/belege", headers=c.kopf)).json()) == {"belege": []}
 
 
 # ---- #12 AC-2 ------------------------------------------------------------------------------------------------
@@ -665,7 +671,7 @@ async def test_12_ac3_ohne_konfiguration_503_und_anmeldung_geht(aiohttp_client, 
     dienst.starten(port)
     c = await aiohttp_client(apps[0], server_kwargs={"port": port})
     kopf = {"Cookie": f"buha={await buha.anmelden(c, f'http://127.0.0.1:{port}')}"}
-    assert await (await c.get("/api/aufgaben", headers=kopf)).json() == {"stapel": [], "zahlungen": []}
+    assert _ohne_stand(await (await c.get("/api/aufgaben", headers=kopf)).json()) == {"stapel": [], "zahlungen": []}
     for pfad in ("/api/belege", "/api/belege/" + "a" * 64 + "/datei"):
         antwort = await c.get(pfad, headers=kopf)
         assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}, pfad
@@ -750,7 +756,7 @@ async def test_13_ac1_ohne_anmeldung_401(anhaenge_client):
 async def test_13_ac1_ohne_konfiguration_leerer_stapel(client, buha):
     token = await buha.anmelden(client, client.basis)
     antwort = await client.get("/api/aufgaben", headers={"Cookie": f"buha={token}"})
-    assert await antwort.json() == {"stapel": [], "zahlungen": []} and antwort.headers["Cache-Control"] == "no-store"
+    assert _ohne_stand(await antwort.json()) == {"stapel": [], "zahlungen": []} and antwort.headers["Cache-Control"] == "no-store"
 
 
 # ---- #13 AC-2 ------------------------------------------------------------------------------------------------
@@ -2393,7 +2399,7 @@ async def test_109_ac1_uebergabe_zahlen_je_quartal(uebergabe_client):
     c = await uebergabe_client(JETZT_23_12_2026)
     antwort = await c.get("/api/uebergabe", headers=c.kopf)
     assert antwort.status == 200, await antwort.text()
-    assert await antwort.json() == {"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": KOMMT_109,
+    assert _ohne_stand(await antwort.json()) == {"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": KOMMT_109,
                                                   "offen": OFFEN_109}], "gewaehlt": "2026-4",
                                     "gesperrt": True, "uebergaben": []}  # #110: ohne Berater- und Mandantennummer
 
