@@ -45,4 +45,5 @@ App-Code: neue Datei `src/belege/web/installieren.js`; `app.js` (Aufrufe), `inde
 
 - Die ADR trägt die Nummer 0038 (0036 und 0037 wurden inzwischen anderweitig vergeben).
 - AC-1 gilt auch im Querformat: Die Karte rollt, wenn der Platz nicht reicht. Als Safari zählt nur dessen eigene Kennung.
-- Erneutes Aufrufen im Konto-Menü und das Zurückhalten bei offenen Eingaben (PWA-Standard Fassung 2, PWA-24/BED-02) sind nicht Teil dieses Issues.
+- Rangfolge nach BED-02 (PWA-Standard Fassung 2): Über ungespeicherten Eingaben erscheint die Karte nicht. Ist eine wartende Version nur deshalb verborgen, kommt danach zuerst die Versionskarte; nach deren „Später“ darf der Hinweis erscheinen (AC-6).
+- Erneutes Aufrufen im Konto-Menü (PWA-24/BED-09) ist nicht Teil dieses Issues.

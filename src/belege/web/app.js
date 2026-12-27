@@ -1,6 +1,6 @@
 // Die Web-App: Sie zeigt nur Texte aus dem Textkatalog (/api/texte/de); hier steht kein sichtbarer Wortlaut.
 
-import { installierenPruefen } from '/app/installieren.js';
+import { eingabePruefenMit, installierenPruefen } from '/app/installieren.js';
 import { hoeheBeobachten } from '/app/viewport.js';
 import { tastaturBeobachten } from '/app/tastatur.js';
 
@@ -113,7 +113,7 @@ function ansicht(liste, titel, schritt) {
   $('#schritt2').hidden = schritt !== 2;
   meldung();
   knoepfe();
-  installierenPruefen();
+  queueMicrotask(hinweiseZeigen); // erst wenn der Aufrufer seinen Bereich wieder zeigt: ausgeblendete Eingaben zählen nicht als offen
 }
 const schritt1 = () => ansicht(false, 'anmeldung.adresse.titel', 1);
 function schritt2(a) {
@@ -1784,6 +1784,7 @@ let helfer = null, gewollt = false;
 // Suchfelder zählen nicht (ein Filter, kein Text zum Sichern).
 const eingabeOffen = () => [...document.querySelectorAll('input, textarea')].some(f =>
   !['search', 'checkbox', 'radio', 'file', 'hidden', 'button', 'submit'].includes(f.type) && f.value.trim() && f.offsetParent);
+eingabePruefenMit(eingabeOffen);
 const wartet = () => {
   const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
   return w && betreut && !eingabeOffen() && w !== betreut && w.state === 'installed' ? w : null;
@@ -1856,8 +1857,10 @@ function helferStarten() {
 $('#neuLaden').onclick = uebernehmen;
 // Nach dem Speichern oder Leeren erscheint die Karte; beim Tippen geht sie wieder weg.
 let spaeter = false; // das Ausblenden per Knopf gilt, bis man in die App zurückkehrt
-for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => { if (!spaeter) neueVersionZeigen(); });
-$('#neuSpaeter').onclick = () => { spaeter = true; $('#neu').hidden = true; installierenPruefen(); }; // die alte Fassung läuft weiter
+/** BED-02: „Neue Version“ geht vor; nach „Später“ rückt der Hinweis zum Installieren nach (#285). */
+const hinweiseZeigen = () => (spaeter ? installierenPruefen() : neueVersionZeigen());
+for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => hinweiseZeigen());
+$('#neuSpaeter').onclick = () => { spaeter = true; $('#neu').hidden = true; hinweiseZeigen(); }; // die alte Fassung läuft weiter
 // #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { spaeter = false; neueVersionZeigen(); } });
 

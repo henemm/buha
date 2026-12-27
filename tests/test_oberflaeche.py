@@ -8191,3 +8191,64 @@ async def test_285_f001_iphone_quer_karte_ganz_im_bild(handy):
 async def test_285_f002_yandex_auf_dem_iphone_ohne_hinweis(handy):
     seite = await handy(IPHONE_YANDEX)  # nennt sich auch „Version/“ und „Safari“
     await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+# BED-02 (docs/pwa-standard.md): nie über ungespeicherten Eingaben, und „Neue Version“ geht vor. Das Probefeld steht in
+# #leer, einem Bereich, den die App beim Laden kurz aus- und wieder einblendet.
+PROBEFELD_285 = """() => { const f = document.createElement('input'); f.id = 'probefeld'; f.type = 'text';
+  document.querySelector('#leer').append(f); }"""
+NEU_GELADEN_285 = """() => new Promise(f => { const l = document.querySelector('#leer');
+  new MutationObserver(() => { if (!l.hidden) setTimeout(f, 100); }).observe(l, { attributes: true });
+  dispatchEvent(new PopStateEvent('popstate')); })"""
+WARTET_285 = ("new Promise(f => { const p = () => navigator.serviceWorker.getRegistration()"
+              ".then(r => r.waiting ? f(true) : setTimeout(p, 50)); p(); })")
+
+
+@pytest.mark.parametrize("ua", [IPHONE_SAFARI, ANDROID], ids=["iphone", "android"])
+async def test_285_bed02_nicht_ueber_ungespeicherten_eingaben(handy, ua):
+    seite = await handy(ua)
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    await seite.evaluate(PROBEFELD_285)
+    await seite.locator("#probefeld").fill("angefangener Hinweis")
+    await expect(karte).to_be_hidden()
+    await seite.evaluate(NEU_GELADEN_285)  # die Liste lädt neu, der Text steht noch da
+    await expect(seite.locator("#probefeld")).to_have_value("angefangener Hinweis")
+    await expect(karte).to_be_hidden()
+    if ua == ANDROID:
+        assert await seite.evaluate(ANGEBOT) is True  # das Angebot wird gemerkt, die Karte bleibt aus
+        await expect(karte).to_be_hidden()
+    await seite.locator("#probefeld").fill("")
+    await expect(karte).to_be_visible()
+
+
+@pytest.mark.parametrize("versionen", [{"ua": IPHONE_SAFARI}], indirect=True)
+@pytest.mark.parametrize("weg", ["geleert", "bereich verlassen"])
+async def test_285_bed02_nach_der_eingabe_kommt_zuerst_die_neue_version(versionen, weg):
+    seite, ausliefern = versionen
+    karte, neu = seite.locator("#installieren"), seite.locator("#neu")
+    await expect(karte).to_be_visible()
+    await seite.evaluate(PROBEFELD_285)
+    await seite.locator("#probefeld").fill("angefangener Hinweis")
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    assert await seite.evaluate(WARTET_285)
+    await seite.evaluate(ZURUECK)
+    await seite.wait_for_timeout(300)
+    await expect(neu).to_be_hidden()
+    await expect(karte).to_be_hidden()  # die Version wartet nur wegen der Eingabe: keine der beiden Karten
+    if weg == "geleert":
+        await seite.locator("#probefeld").fill("")
+    else:
+        await seite.evaluate("history.pushState(null, '', '/#belege'); dispatchEvent(new PopStateEvent('popstate'))")
+        await expect(seite.locator("#navBelege")).to_have_attribute("aria-current", "page")
+    await expect(neu).to_be_visible()
+    await expect(karte).to_be_hidden()
+    if weg == "geleert":  # nach „Später“ rückt der Hinweis nach, auch er weicht der Eingabe
+        await seite.locator("#neuSpaeter").click()
+        await expect(karte).to_be_visible()
+        await seite.locator("#probefeld").fill("noch etwas")
+        await expect(karte).to_be_hidden()
+        await seite.locator("#probefeld").fill("")
+        await expect(karte).to_be_visible()
+        await expect(neu).to_be_hidden()  # „Später“ gilt weiter
