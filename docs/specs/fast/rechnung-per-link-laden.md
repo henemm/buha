@@ -8,7 +8,7 @@ Heute legt `erkennung.beurteile_mail` jede Rechnungsmail ohne Betrag oder Nummer
 
 ## Scope
 
-App-Code rund 150 Zeilen in fünf Dateien: neu `src/belege/eingang/linkabruf.py` (Abruf mit Schutzregeln), `src/belege/erkennung.py` (Regel „Rechnungslink“, `rechnungslinks`), `src/belege/eingang/gmail.py` (Abruf in `_mails_ohne_anhang`, Parameter `linkabruf`), `src/belege/vorlage.py` (offene Einträge übernehmen den aktuellen Grund), `src/belege/cli.py` (täglicher Lauf und Nachsuche übergeben den Abruf). Dazu ADR-0034 und Doku. Keine neue Abhängigkeit (nur `urllib`, `ipaddress`, `socket` der Standardbibliothek), kein neuer Konfigurationsschlüssel, keine Änderung am Archivformat, keine neue Berechtigung; neu ist ausgehender HTTPS-Abruf vom Server.
+App-Code rund 150 Zeilen in fünf Dateien: neu `src/belege/eingang/linkabruf.py` (Abruf mit Schutzregeln), `src/belege/erkennung.py` (Regel „Rechnungslink“, `rechnungslinks`), `src/belege/eingang/gmail.py` (Abruf in `_mails_ohne_anhang`, Parameter `linkabruf`), `src/belege/vorlage.py` (offene Einträge übernehmen den aktuellen Grund), `src/belege/cli.py` (täglicher Lauf und Nachsuche übergeben den Abruf). Dazu ADR-0033 und Doku. Keine neue Abhängigkeit (nur `urllib`, `ipaddress`, `socket` der Standardbibliothek), kein neuer Konfigurationsschlüssel, keine Änderung am Archivformat, keine neue Berechtigung; neu ist ausgehender HTTPS-Abruf vom Server.
 
 Nicht dabei: Anmelden in Kundenportalen, Formulare, Cookies, JavaScript-Seiten, Links in Anhang-Mails, Links in der Belegrecherche durch Claude (#173), Anzeige im Viewer.
 
@@ -47,4 +47,4 @@ Anhang-Läufe, Erkennung von PDFs und Mails mit Betrag und Nummer, Massenmail- u
 
 ## Definition of Done
 
-AC-1 bis AC-10 belegt, betroffene Tests grün, Ablauf lokal mit erfundener Mail und lokalem Fake-Link im Probelauf durchgespielt, ADR-0034 geschrieben, ausgeliefert, auf dem Server Nachlauf (AC-11) mit Beleg in Worten im Issue, Issue geschlossen.
+AC-1 bis AC-10 belegt, betroffene Tests grün, Ablauf lokal mit erfundener Mail und lokalem Fake-Link im Probelauf durchgespielt, ADR-0033 geschrieben, ausgeliefert, auf dem Server Nachlauf (AC-11) mit Beleg in Worten im Issue, Issue geschlossen.
