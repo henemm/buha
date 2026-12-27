@@ -1,0 +1,172 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis
+configfile: pyproject.toml
+plugins: asyncio-1.5.0, aiohttp-1.1.1
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 538 items / 1 error / 495 deselected / 43 selected
+
+tests/test_vorlage.py F                                                  [  2%]
+tests/test_dienst.py ..FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF          [100%]
+
+==================================== ERRORS ====================================
+_________________ ERROR collecting tests/test_anhanghinweis.py _________________
+ImportError while importing test module '/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_anhanghinweis.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_anhanghinweis.py:19: in <module>
+    from belege import anhanghinweis, hinweis_claude
+E   ImportError: cannot import name 'anhanghinweis' from 'belege' (/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/src/belege/__init__.py). Did you mean: 'zahlungshinweis'?
+=================================== FAILURES ===================================
+E   TypeError: lasse_weg() takes 2 positional arguments but 3 were given
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_vorlage.py:284: TypeError: lasse_weg() takes 2 positional arguments but 3 were given
+E   AssertionError: assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:43619/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:06 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5421: AssertionError: assert 404 == 200
+E   AssertionError: assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:59579/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:07 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5421: AssertionError: assert 404 == 200
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:57945/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:57945/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:50153/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:50153/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:47389/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:47389/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:58127/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:58127/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:42637/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:42637/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:47167/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:47167/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:60615/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:60615/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   AssertionError: Stand rueckfrage nicht erreicht: []
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5151: AssertionError: Stand rueckfrage nicht erreicht: []
+E   AssertionError: Stand rueckfrage nicht erreicht: []
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5151: AssertionError: Stand rueckfrage nicht erreicht: []
+E   AssertionError: assert [] == [('fehler', '...r', 'aktion')]
+      
+      Right contains 3 more items, first extra item: ('fehler', 'zahlung')
+      Use -v to get more diff
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5570: AssertionError: assert [] == [('fehler', '...r', 'aktion')]
+E   AssertionError: Stand vorschlag nicht erreicht: []
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5151: AssertionError: Stand vorschlag nicht erreicht: []
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54767/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:23 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5593: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:33025/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:23 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5593: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:38975/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:23 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5593: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:54649/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:23 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5593: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:36475/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:23 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5593: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:53807/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:23 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5593: AssertionError: assert (404 == 400)
+E   AssertionError: assert (404 == 400)
+     +  where 404 = <ClientResponse(http://127.0.0.1:55435/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:23 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5593: AssertionError: assert (404 == 400)
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:46603/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:46603/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:35781/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:35781/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:55989/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:55989/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:57615/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:57615/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:46673/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:46673/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   AssertionError: assert (404 == 409)
+     +  where 404 = <ClientResponse(http://127.0.0.1:38915/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:23 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5649: AssertionError: assert (404 == 409)
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:40927/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:40927/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:56935/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:56935/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:53147/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:53147/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:47799/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:47799/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:37367/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:37367/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:56913/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:56913/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+E   AssertionError: Stand vorschlag nicht erreicht: []
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5151: AssertionError: Stand vorschlag nicht erreicht: []
+E   AssertionError: Stand vorschlag nicht erreicht: []
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5151: AssertionError: Stand vorschlag nicht erreicht: []
+E   AssertionError: assert (404 == 403)
+     +  where 404 = <ClientResponse(http://127.0.0.1:46139/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:34 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5688: AssertionError: assert (404 == 403)
+E   AssertionError: assert (404 == 503)
+     +  where 404 = <ClientResponse(http://127.0.0.1:52207/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/h... 'no-store', 'Content-Length': '14', 'Date': 'Sun, 27 Dec 2026 09:37:34 GMT', 'Server': 'Python/3.12 aiohttp/3.14.5')>\n.status
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5695: AssertionError: assert (404 == 503)
+E   assert (2 == 4)
+     +  where 2 = len(['Du hilfst der Buchhaltung einer Firma bei einer Bankzahlung ohne Beleg. Der Betreiber hat dazu einen Hinweis\ngeschr...ungszweck": "Bohrer"}\n\nVerlauf (älteste zuerst):\nBetreiber (Hinweis): "Dritter unklarer Satz"\n\nKandidaten: keine'])
+     +    where ['Du hilfst der Buchhaltung einer Firma bei einer Bankzahlung ohne Beleg. Der Betreiber hat dazu einen Hinweis\ngeschr...ungszweck": "Bohrer"}\n\nVerlauf (älteste zuerst):\nBetreiber (Hinweis): "Dritter unklarer Satz"\n\nKandidaten: keine'] = <test_dienst._Claude206 object at 0x71c49d2585c0>.eingaben
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5715: assert (2 == 4)
+E   assert (0 == 1)
+     +  where 0 = len([])
+     +    where [] = <test_dienst._Claude206 object at 0x71c49d25e6f0>.eingaben
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5743: assert (0 == 1)
+E   AssertionError: Stand vorschlag nicht erreicht: []
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/tests/test_dienst.py:5151: AssertionError: Stand vorschlag nicht erreicht: []
+E   aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:46035/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+/home/hem/henemm-buchfuhrung/.claude/worktrees/issue-207-anhang-hinweis/.venv/lib/python3.12/site-packages/aiohttp/client_reqrep.py:965: aiohttp.client_exceptions.ContentTypeError: 404, message='Attempt to decode JSON with unexpected mimetype: text/plain; charset=utf-8', url='http://127.0.0.1:46035/api/aufgaben/9331731f03b6df6a0c5423af96b1dae990709d5132376615dbbff9090affa4e8/hinweis'
+=========================== short test summary info ============================
+FAILED tests/test_vorlage.py::test_207_ac1_weglassen_mit_grund_und_zurueckholen_entfernt_ihn
+FAILED tests/test_dienst.py::test_207_ac1_hinweis_weglassen_uebernehmen_und_zurueckholen[Privates Foto]
+FAILED tests/test_dienst.py::test_207_ac1_hinweis_weglassen_uebernehmen_und_zurueckholen[Kein Beleg]
+FAILED tests/test_dienst.py::test_207_ac2_archivieren_erst_nach_uebernehmen
+FAILED tests/test_dienst.py::test_207_ac3_zuordnen_zur_zahlung_ausserhalb_der_vorschlaege
+FAILED tests/test_dienst.py::test_207_ac3_zwei_zahlungen_an_den_namen_liegen_claude_vor
+FAILED tests/test_dienst.py::test_207_ac4_claude_vorschlag_und_uebernehmen[archivieren]
+FAILED tests/test_dienst.py::test_207_ac4_claude_vorschlag_und_uebernehmen[weglassen]
+FAILED tests/test_dienst.py::test_207_ac4_claude_vorschlag_und_uebernehmen[zuordnen]
+FAILED tests/test_dienst.py::test_207_ac4_claude_vorschlag_und_uebernehmen[quelle]
+FAILED tests/test_dienst.py::test_207_ac5_rueckfrage_und_antwort_ueber_denselben_weg
+FAILED tests/test_dienst.py::test_207_ac5_regel_laeuft_auch_auf_der_antwort
+FAILED tests/test_dienst.py::test_207_ac6_fehler_bis_ungedeutet_kein_vorschlag
+FAILED tests/test_dienst.py::test_207_ac7_fremde_anweisung_im_betreff_ist_nur_daten
+FAILED tests/test_dienst.py::test_207_ac8_falscher_text_400[koerper0] - Asser...
+FAILED tests/test_dienst.py::test_207_ac8_falscher_text_400[koerper1] - Asser...
+FAILED tests/test_dienst.py::test_207_ac8_falscher_text_400[koerper2] - Asser...
+FAILED tests/test_dienst.py::test_207_ac8_falscher_text_400[koerper3] - Asser...
+FAILED tests/test_dienst.py::test_207_ac8_falscher_text_400[koerper4] - Asser...
+FAILED tests/test_dienst.py::test_207_ac8_falscher_text_400[koerper5] - Asser...
+FAILED tests/test_dienst.py::test_207_ac8_falscher_text_400[text] - Assertion...
+FAILED tests/test_dienst.py::test_207_ac8_nicht_offen_unbekannt_oder_unbekannte_nr_404
+FAILED tests/test_dienst.py::test_207_ac8_ueberholter_vorschlag_409 - aiohttp...
+FAILED tests/test_dienst.py::test_207_ac8_lauf_belegt_409_vorschlag_bleibt_offen[Ist ein Beleg]
+FAILED tests/test_dienst.py::test_207_ac8_lauf_belegt_409_vorschlag_bleibt_offen[Kein Beleg]
+FAILED tests/test_dienst.py::test_207_ac8_lauf_belegt_409_vorschlag_bleibt_offen[Geh\xf6rt zur Zahlung an Muster Werkzeuge]
+FAILED tests/test_dienst.py::test_207_ac8_datenbank_belegt_409 - AssertionErr...
+FAILED tests/test_dienst.py::test_207_ac8_ausfuehrung_scheitert_wie_beim_knopf[Ist ein Beleg-_postfach_weg-503-postfach]
+FAILED tests/test_dienst.py::test_207_ac8_ausfuehrung_scheitert_wie_beim_knopf[Ist ein Beleg-_archiv_weg-503-archiv]
+FAILED tests/test_dienst.py::test_207_ac8_ausfuehrung_scheitert_wie_beim_knopf[Ist ein Beleg-<lambda>-410-weg]
+FAILED tests/test_dienst.py::test_207_ac8_ausfuehrung_scheitert_wie_beim_knopf[Geh\xf6rt zur Zahlung an Muster Werkzeuge-_postfach_weg-503-postfach]
+FAILED tests/test_dienst.py::test_207_ac8_ausfuehrung_scheitert_wie_beim_knopf[Geh\xf6rt zur Zahlung an Muster Werkzeuge-_archiv_weg-503-archiv]
+FAILED tests/test_dienst.py::test_207_ac8_ausfuehrung_scheitert_wie_beim_knopf[Geh\xf6rt zur Zahlung an Muster Werkzeuge-<lambda>-410-weg]
+FAILED tests/test_dienst.py::test_207_ac8_zahlung_nicht_mehr_offen_409[zuordnen]
+FAILED tests/test_dienst.py::test_207_ac8_zahlung_nicht_mehr_offen_409[quelle]
+FAILED tests/test_dienst.py::test_207_ac8_nur_lesen_403 - AssertionError: ass...
+FAILED tests/test_dienst.py::test_207_ohne_bankdatenbank_503_und_keine_datei
+FAILED tests/test_dienst.py::test_207_ac9_ein_durchgang_zahlungen_und_anhaenge_aelteste_zuerst
+FAILED tests/test_dienst.py::test_207_ac9_anhang_waehrend_des_durchgangs_entschieden_wird_uebergangen
+FAILED tests/test_dienst.py::test_207_ac9_durchgang_nur_mit_anhang_ohne_offene_zahlung
+FAILED tests/test_dienst.py::test_207_wege_der_zahlung_weisen_den_schluessel_des_anhangs_ab
+ERROR tests/test_anhanghinweis.py
+============ 41 failed, 2 passed, 495 deselected, 1 error in 34.22s ============
+
+real	0m34.774s
+user	0m2.795s
+sys	0m0.483s

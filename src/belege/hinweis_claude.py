@@ -76,13 +76,19 @@ def _euro(cent) -> str | None:
     return None if cent is None else f"{cent / 100:.2f}".replace(".", ",") + " EUR"
 
 
+def _zahlung(zahlung: dict) -> str:
+    return _daten({"datum": zahlung.get("datum"), "betrag": _euro(zahlung.get("betrag")),
+                   "gegenpartei": zahlung.get("gegenpartei"), "verwendungszweck": zahlung.get("zweck")})
+
+
+def _verlaufszeilen(eintraege: list[dict]) -> list[str]:
+    return ["Verlauf (älteste zuerst):",
+            *(f"{_ROLLE[e['art']]}: {json.dumps(e['text'], ensure_ascii=False)}" for e in _verlauf(eintraege))]
+
+
 def eingabe(zahlung: dict, eintraege: list[dict], kandidaten: list[dict]) -> str:
     """Anweisung, Zahlung, Verlauf (je mit Rolle) und Kandidaten (nummeriert ab 1); Daten je Zeile als JSON-Text."""
-    teile = [ANWEISUNG, "", "Zahlung: " + _daten({"datum": zahlung.get("datum"), "betrag": _euro(zahlung.get("betrag")),
-                                                  "gegenpartei": zahlung.get("gegenpartei"),
-                                                  "verwendungszweck": zahlung.get("zweck")}),
-             "", "Verlauf (älteste zuerst):"]
-    teile += [f"{_ROLLE[e['art']]}: {json.dumps(e['text'], ensure_ascii=False)}" for e in _verlauf(eintraege)]
+    teile = [ANWEISUNG, "", "Zahlung: " + _zahlung(zahlung), "", *_verlaufszeilen(eintraege)]
     menge = _menge(kandidaten)
     teile += ["", "Kandidaten:" if menge else "Kandidaten: keine"]
     teile += [f"Kandidat {i}: " + _daten({f: (_euro(k.get(f)) if f == "betrag" else k.get(f)) for f in _KANDIDAT_FELDER})
@@ -110,6 +116,18 @@ def _satz(wert) -> str | None:
     return text if 1 <= len(text) <= TEXT_MAX else None
 
 
+def _gelesen(ausgabe: str, formen: dict[str, set[str]]) -> tuple[dict, str] | str:
+    """Antwort mit genau den Feldern einer der Formen und ihre Begründung oder Frage, sonst die Art des Fehlers."""
+    innen = _innen(ausgabe)
+    if isinstance(innen, str):
+        return innen
+    form = formen.get(innen.get("aktion")) if isinstance(innen.get("aktion"), str) else None
+    if form is None:
+        return "aktion"
+    text = _satz(innen.get("frage" if "frage" in form else "begruendung"))
+    return "feld" if set(innen) != form or text is None else (innen, text)
+
+
 def _adresse(wert, eintraege: list[dict], menge: list[dict]) -> str | None:
     """Die Adresse klein, wenn sie im Text des Betreibers oder als Absender eines Kandidaten vorkommt; sonst None."""
     adresse = wert.strip().lower()
@@ -121,15 +139,10 @@ def _adresse(wert, eintraege: list[dict], menge: list[dict]) -> str | None:
 
 def pruefe(ausgabe: str, zahlung: dict, eintraege: list[dict], kandidaten: list[dict], modell: str) -> dict:
     """Prüft die Antwort gegen die feste Liste: Vorschlag, Rückfrage oder Fehler (nur die Art)."""
-    innen = _innen(ausgabe)
-    if isinstance(innen, str):
-        return {"art": "fehler", "text": innen}
-    form = _FORMEN.get(innen.get("aktion")) if isinstance(innen.get("aktion"), str) else None
-    if form is None:
-        return {"art": "fehler", "text": "aktion"}
-    text = _satz(innen.get("frage" if "frage" in form else "begruendung"))
-    if set(innen) != form or text is None:
-        return {"art": "fehler", "text": "feld"}
+    gelesen = _gelesen(ausgabe, _FORMEN)
+    if isinstance(gelesen, str):
+        return {"art": "fehler", "text": gelesen}
+    innen, text = gelesen
     art, name = innen["aktion"], zahlung.get("gegenpartei") or ""
     if art == "rueckfrage":
         return {"art": "rueckfrage", "text": text}
@@ -162,15 +175,21 @@ def pruefe(ausgabe: str, zahlung: dict, eintraege: list[dict], kandidaten: list[
 
 def deute(zahlung: dict, eintraege: list[dict], kandidaten: list[dict], *, modell: str = "sonnet",
           zeitgrenze: float = 120, aufruf=None) -> dict:
-    """Legt Hinweis, Verlauf und Kandidaten Claude vor (Wegwerf-Ordner, ohne Werkzeug); wirft nie."""
+    """Legt Hinweis, Verlauf und Kandidaten Claude vor; wirft nie."""
+    return frage(lambda: eingabe(zahlung, eintraege, kandidaten),
+                 lambda ausgabe: pruefe(ausgabe, zahlung, eintraege, kandidaten, modell),
+                 modell=modell, zeitgrenze=zeitgrenze, aufruf=aufruf)
+
+
+def frage(eingeben, pruefen, *, modell: str, zeitgrenze: float, aufruf=None) -> dict:
+    """Der Aufruf für Zahlungen und Anhänge (#207): `eingeben()` ist die Eingabe, `pruefen(stdout)` das Ergebnis
+    (Wegwerf-Ordner, ohne Werkzeug); wirft nie."""
     ordner = tempfile.mkdtemp(prefix="belege-hinweis-")
     befehl = ["claude", "-p", "--output-format", "json", "--model", modell, "--no-session-persistence", "--tools", "",
               "--strict-mcp-config"]
     try:
-        erg = (aufruf or rufe)(befehl, eingabe=eingabe(zahlung, eintraege, kandidaten), zeitgrenze=zeitgrenze,
-                               env=relevanz._umgebung(), cwd=ordner)
-        ergebnis = ({"art": "fehler", "text": "exit-code"} if erg.returncode != 0
-                    else pruefe(erg.stdout, zahlung, eintraege, kandidaten, modell))
+        erg = (aufruf or rufe)(befehl, eingabe=eingeben(), zeitgrenze=zeitgrenze, env=relevanz._umgebung(), cwd=ordner)
+        ergebnis = {"art": "fehler", "text": "exit-code"} if erg.returncode != 0 else pruefen(erg.stdout)
     except subprocess.TimeoutExpired:
         ergebnis = {"art": "fehler", "text": "zeitgrenze"}
     except (OSError, subprocess.SubprocessError, ValueError):

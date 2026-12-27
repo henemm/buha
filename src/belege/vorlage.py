@@ -88,8 +88,9 @@ def finde(zustand: dict, praefix: str) -> str:
     return treffer[0]
 
 
-def lasse_weg(zustand: dict, h: str) -> None:
-    liste(zustand)[h].update(stand=WEGLASSEN, entschieden_am=jetzt_utc())
+def lasse_weg(zustand: dict, h: str, grund: str | None = None) -> None:
+    """#207: `grund` steht als `weglass_grund` am Eintrag (`modell_grund` gehört dem automatischen Weglassen, #163)."""
+    liste(zustand)[h].update(stand=WEGLASSEN, entschieden_am=jetzt_utc(), **({"weglass_grund": grund} if grund else {}))
 
 
 def zurueck(zustand: dict, h: str) -> None:
@@ -98,7 +99,7 @@ def zurueck(zustand: dict, h: str) -> None:
     eintrag = liste(zustand)[h]
     eintrag["stand"] = OFFEN
     eintrag.setdefault("relevanz_geprueft", jetzt_utc())
-    for schluessel in ("entschieden_am", "automatisch", "modell_grund"):
+    for schluessel in ("entschieden_am", "automatisch", "modell_grund", "weglass_grund"):
         eintrag.pop(schluessel, None)
 
 
