@@ -80,21 +80,26 @@ def wirksame_quellen(pfad: Path, index) -> dict[str, dict[str, str]]:
     return {s: je for s, je in ergebnis.items() if je}
 
 
-def quelle_aendern(pfad: Path, *, name: str, adresse: str, art: str, jetzt: str) -> None:
+def quelle_aendern(pfad: Path, *, name: str, adresse: str | None = None, art: str, jetzt: str,
+                   adressen: list[str] | None = None) -> None:
     """#158: speichert eine Änderung des Betreibers (art "hinzu" | "aus"); eine neue Änderung derselben Adresse ersetzt
     die alte. Mehr als EIGENE_MAX eigene Adressen: `ValueError("zu-viele")`, nichts geschrieben. Belegt der Lauf die
-    Datenbank länger als WARTEN Sekunden, kommt `sqlite3.OperationalError`."""
+    Datenbank länger als WARTEN Sekunden, kommt `sqlite3.OperationalError`. #247: `adressen` statt `adresse` schreibt
+    mehrere Adressen in einer Transaktion; gezählt werden die eigenen außer ihnen plus ihre Zahl."""
     schluessel = normiert(name)
+    liste = list(dict.fromkeys(adressen if adressen is not None else [adresse]))
+    if not liste:
+        return
     db = sqlite3.connect(pfad, isolation_level=None, timeout=WARTEN)
     try:
         db.execute("BEGIN IMMEDIATE")
         db.execute(BELEGQUELLE)
-        eigene = db.execute("SELECT COUNT(*) FROM belegquelle WHERE schluessel = ? AND art = 'hinzu' AND adresse != ?",
-                            (schluessel, adresse)).fetchone()[0]
-        if art == "hinzu" and eigene >= EIGENE_MAX:
+        eigene = db.execute("SELECT COUNT(*) FROM belegquelle WHERE schluessel = ? AND art = 'hinzu' AND adresse NOT IN "
+                            f"({', '.join('?' * len(liste))})", (schluessel, *liste)).fetchone()[0]
+        if art == "hinzu" and eigene + len(liste) > EIGENE_MAX:
             raise ValueError("zu-viele")  # die Verbindung schließt, nichts ist geschrieben
-        db.execute("INSERT OR REPLACE INTO belegquelle (schluessel, adresse, art, name, zeitpunkt, programm) "
-                   "VALUES (?, ?, ?, ?, ?, ?)", (schluessel, adresse, art, name, jetzt, PROGRAMM))
+        db.executemany("INSERT OR REPLACE INTO belegquelle (schluessel, adresse, art, name, zeitpunkt, programm) "
+                       "VALUES (?, ?, ?, ?, ?, ?)", [(schluessel, a, art, name, jetzt, PROGRAMM) for a in liste])
         db.execute("COMMIT")
     finally:
         db.close()

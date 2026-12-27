@@ -1,0 +1,60 @@
+        _mail_247(c, betreff=boese)
+        await _hinweis_205(c, "Z1", OHNE_REGEL_247)
+        eintraege = await _warte_fehler_247(c)
+>       (zeile,) = _kandidatenzeilen_247(claude.eingaben[0], boese)
+        ^^^^^^^^
+E       ValueError: not enough values to unpack (expected 1, got 0)
+
+tests/test_dienst.py:6483: ValueError
+------------------------------ Captured log call -------------------------------
+WARNING  belege.hinweis_claude:hinweis_claude.py:200 Hinweis an Claude: Fehler kandidat
+=========================== short test summary info ============================
+FAILED tests/test_hinweis_suche.py::test_247_ac1_offener_anhang_mit_betrag_ohne_vorschlag_ist_kandidat_mit_quelle_offen
+FAILED tests/test_hinweis_suche.py::test_247_ac1_gesucht_nennt_adressen_zeitraum_betrag_und_postfach
+FAILED tests/test_hinweis_suche.py::test_247_ac2_weggelassener_anhang_ist_kandidat_auch_ueber_das_postfach_nur_einmal
+FAILED tests/test_hinweis_suche.py::test_247_ac2_offener_anhang_aus_dem_postfach_bleibt_offen_ohne_doppel
+FAILED tests/test_hinweis_suche.py::test_247_ac2_absender_unter_den_gesuchten_adressen_auch_ohne_grund
+FAILED tests/test_hinweis_suche.py::test_247_ac2_zeitfenster_vor_weit_bis_nach_um_den_zahltag
+FAILED tests/test_hinweis_suche.py::test_247_ac3_mail_im_postfach_ist_kandidat_mit_mail_id_und_gesucht_bei_der_adresse
+FAILED tests/test_hinweis_suche.py::test_247_ac3_ohne_adressen_keine_absendersuche
+FAILED tests/test_hinweis_suche.py::test_247_ac7_postfach_nicht_erreichbar_die_uebrigen_kandidaten_bleiben[aufbau]
+FAILED tests/test_hinweis_suche.py::test_247_ac7_postfach_nicht_erreichbar_die_uebrigen_kandidaten_bleiben[suche]
+FAILED tests/test_hinweis_suche.py::test_247_ac8_betreff_aus_dem_postfach_nur_daten_kandidat_9_ist_fehler
+FAILED tests/test_hinweis_suche.py::test_247_ac8_hoechstens_zehn_kandidaten_die_vorschlaege_zuerst
+FAILED tests/test_hinweis_suche.py::test_247_rang_vorschlag_dann_zahl_der_gruende_dann_abstand
+FAILED tests/test_hinweis_claude.py::test_206_ac3_quelle_mit_adresse_aus_dem_hinweis_klein
+FAILED tests/test_hinweis_claude.py::test_206_ac3_quelle_aus_antwort_oder_absender_eines_kandidaten
+FAILED tests/test_hinweis_claude.py::test_206_ac3_quelle_ohne_namen_fehler[]
+FAILED tests/test_hinweis_claude.py::test_206_ac3_quelle_ohne_namen_fehler[None]
+FAILED tests/test_hinweis_claude.py::test_206_ac3_quelle_ohne_namen_fehler[PayPal Europe]
+FAILED tests/test_hinweis_claude.py::test_206_ac4_ungueltige_antwort_ist_fehler[innen18-adresse]
+FAILED tests/test_hinweis_claude.py::test_206_ac4_ungueltige_antwort_ist_fehler[innen19-adresse]
+FAILED tests/test_hinweis_claude.py::test_206_ac4_ungueltige_antwort_ist_fehler[innen20-adresse]
+FAILED tests/test_hinweis_claude.py::test_206_ac4_ungueltige_antwort_ist_fehler[innen21-feld]
+FAILED tests/test_hinweis_claude.py::test_247_ac6_zeile_gesucht_wurde_mit_quellen_adressen_zeitraum_betrag
+FAILED tests/test_hinweis_claude.py::test_247_ac7_zeile_gesucht_wurde_postfach_nicht_erreichbar
+FAILED tests/test_hinweis_claude.py::test_247_ac6_deute_reicht_gesucht_an_die_eingabe
+FAILED tests/test_hinweis_claude.py::test_247_ac6_anweisung_nicht_nach_adressen_oder_hochladen_fragen
+FAILED tests/test_hinweis_claude.py::test_247_ac4_quelle_mit_zwei_adressen_ein_vorschlag_klein_ohne_doppel
+FAILED tests/test_hinweis_claude.py::test_247_ac4_quelle_adresse_aus_hinweis_und_absender_eines_kandidaten_zusammen
+FAILED tests/test_hinweis_claude.py::test_247_ac5_hoechstens_eigene_max_adressen
+FAILED tests/test_hinweis_claude.py::test_247_ac5_ungueltige_form_quelle_ist_fehler[alte-form]
+FAILED tests/test_hinweis_claude.py::test_247_zuordnen_postfach_traegt_mail_id_aus_dem_programm_nicht_in_der_eingabe
+FAILED tests/test_zahlungshinweis.py::test_205_ac1_adresse_ergibt_quelle_klein_mit_begruendung
+FAILED tests/test_zahlungshinweis.py::test_247_ac4_zwei_adressen_ein_vorschlag_mit_beiden
+FAILED tests/test_zahlungshinweis.py::test_247_ac4_von_a_oder_b_ist_ein_vorschlag
+FAILED tests/test_zahlungshinweis.py::test_247_ac4_doppelte_adresse_zaehlt_einmal_wie_eine_adresse
+FAILED tests/test_zahlungshinweis.py::test_247_ac4_hoechstens_eigene_max_adressen
+FAILED tests/test_dienst.py::test_205_ac6_uebernehmen_quelle_zahlung_bleibt_offen
+FAILED tests/test_dienst.py::test_247_ac1_offener_anhang_kandidat_vorschlag_ohne_rueckfrage_uebernehmen
+FAILED tests/test_dienst.py::test_247_ac2_weggelassener_anhang_kandidat_uebernehmen_archiviert_und_ordnet_zu
+FAILED tests/test_dienst.py::test_247_ac3_mail_im_postfach_kandidat_uebernehmen_legt_sie_unveraendert_ins_archiv
+FAILED tests/test_dienst.py::test_247_ac3_mail_inzwischen_weg_oder_postfach_fehler_keine_entscheidung[weg-410-weg]
+FAILED tests/test_dienst.py::test_247_ac3_mail_inzwischen_weg_oder_postfach_fehler_keine_entscheidung[gmail-fehler-503-postfach]
+FAILED tests/test_dienst.py::test_247_ac4_regel_zwei_adressen_ein_vorschlag_uebernehmen_beide
+FAILED tests/test_dienst.py::test_247_ac4_claude_quelle_mit_zwei_adressen_uebernehmen_beide
+FAILED tests/test_dienst.py::test_247_ac5_ungueltige_quelle_fehler_stand_wartet_kein_vorschlag[alte-form]
+FAILED tests/test_dienst.py::test_247_ac7_postfach_nicht_erreichbar_aufruf_mit_dem_rest_alle_zahlungen[aufbau]
+FAILED tests/test_dienst.py::test_247_ac7_postfach_nicht_erreichbar_aufruf_mit_dem_rest_alle_zahlungen[suche]
+FAILED tests/test_dienst.py::test_247_ac8_betreff_aus_dem_postfach_nur_daten_kandidat_9_ist_fehler
+48 failed, 664 passed in 59.29s
