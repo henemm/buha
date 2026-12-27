@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, buchungen, config, erkennung, hinweis, hinweis_claude, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, kern, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1169,7 +1169,7 @@ def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None
     #206: „zuordnen“ wie der Knopf „Zuordnen“."""
     f, name = z["finom_id"], z.get("gegenpartei") or ""
     if aktion["aktion"] == "zuordnen":
-        _zuordnen(anfrage, f, aktion["sha256"], abs(z["betrag"]), jetzt)
+        _zuordnen(anfrage, f, aktion["sha256"], abs(z["betrag"]), jetzt, aktion)
         return
     if aktion["aktion"] == "kein-beleg":
         grund = _grund({"grund": aktion["grund"]})
@@ -1178,8 +1178,9 @@ def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None
         return
     if not nachsuche.mit_namen(name):
         raise _Abbruch(400, "ohne-namen")
-    _zahlung_schreiben(anfrage, lambda s: nachsuche.quelle_aendern(s.pfad, name=name, adresse=aktion["adresse"],
-                                                                     art="hinzu", jetzt=jetzt) or True)
+    adressen = aktion.get("adressen") or [aktion["adresse"]]  # #247: mehrere Adressen; ein alter Vorschlag hat `adresse`
+    _zahlung_schreiben(anfrage, lambda s: nachsuche.quelle_aendern(s.pfad, name=name, adressen=adressen, art="hinzu",
+                                                                     jetzt=jetzt) or True)  # alle in einer Transaktion
 
 
 async def zahlung_hinweis_entscheiden(anfrage: web.Request) -> web.Response:
@@ -1349,14 +1350,20 @@ async def zahlung_beleg(anfrage: web.Request) -> web.Response:
     return _json({"ok": True, "sha256": h, "dateiname": name})
 
 
-def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str) -> tuple[str, bool]:
+def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
+              hinweis: dict | None = None) -> tuple[str, bool]:
     """#167, in der Sperre des Laufs: ein offener Anhang (oder eine Mail) kommt beim Zuordnen unverändert ins Archiv
     (in derselben Schreib-Transaktion, Merkliste erst nach dem Commit gespeichert); ein archivierter Beleg ohne Zahlung
-    bekommt nur die Zeile; #198: ein DATEV-Fund wird nur in `datev_deckung` bestätigt. Gibt (Dateiname, DATEV) zurück."""
+    bekommt nur die Zeile; #198: ein DATEV-Fund wird nur in `datev_deckung` bestätigt. Gibt (Dateiname, DATEV) zurück.
+    #247: Mit der Aktion `hinweis` eines Hinweis-Vorschlags auch ein weggelassener Anhang (wie ein offener) und eine
+    Mail aus dem Postfach (`mail_id`, die Prüfsumme muss stimmen)."""
     app, k = anfrage.app, anfrage.app[KONFIG]
+    hinweis = hinweis or {}
     with _sperre(k):
         zustand = _merkliste(k)
         eintrag = vorlage.mit_stand(zustand, vorlage.OFFEN).get(h)
+        if eintrag is None and hinweis.get("quelle") == "weggelassen":
+            eintrag = vorlage.mit_stand(zustand, vorlage.WEGLASSEN).get(h)
         if eintrag is not None:
             name = eintrag["dateiname"]
             ablegen = lambda: _archivieren(app, k, zustand, h)  # noqa: E731
@@ -1371,6 +1378,8 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str) -> 
                 name = next((e.dateiname for e in manifest.lese_index(k.index_pfad) if e.sha256 == h), None)
             except (OSError, ValueError) as ex:
                 raise _Abbruch(503, "archiv") from ex
+            if fund is None and hinweis.get("quelle") == "postfach" and hinweis.get("mail_id"):
+                fund = {"mail_id": hinweis["mail_id"]}  # #247: aus der Suche vor dem Aufruf, vom Programm gespeichert
             if name is None and fund is not None:
                 datei = _hole(app, fund, h)  # #177: ein Postfach-Fund kommt beim Zuordnen aus Gmail ins Archiv
                 name, ablegen = datei.dateiname, lambda: _fund_ablegen(k, datei)
@@ -1406,11 +1415,12 @@ async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
     return _json({"ok": True, "sha256": h, "dateiname": name, **({"datev": True} if datev else {})})
 
 
-def _hinweis_kandidaten(z: dict, zustand: dict) -> list[dict]:
-    """#206: die Vorschläge der Zahlung (samt Recherche-Fund) als Kandidaten für Claude, Absender aus der Merkliste."""
-    von = {h: a.get("von") for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()}
-    return [{"sha256": v["sha256"], "quelle": v["quelle"], "absender": von.get(v["sha256"]) or v.get("titel"),
-             **{n: v.get(n) for n in ("betreff", "dateiname", "datum", "betrag")}} for v in z["vorschlaege"]]
+def _hinweis_suche(app: web.Application, z: dict, eintraege: list[dict], zustand: dict, kandidaten, wirksam: dict):
+    """#247: (Kandidaten, gesucht) für Claude aus Vorschlägen, Merkliste, Archiv und Postfach (`hinweis_suche`)."""
+    name = z.get("gegenpartei") or ""
+    quellen = [q["adresse"] for q in nachsuche.als_liste(wirksam, name)] if nachsuche.mit_namen(name) else []
+    return hinweis_suche.kandidaten(z, eintraege, *kandidaten, zustand, quellen=quellen, postfach=lambda: _postfach(app),
+                                    regeln=app[KONFIG].regeln)
 
 
 def _anhang_deuten(app: web.Application, h: str, eintraege: list[dict]) -> dict | None:
@@ -1455,12 +1465,15 @@ def hinweis_durchgang(app: web.Application) -> None:
                 return
             zustand = _merkliste(k)
             _vorschlaege(k, [offen[f] for f, _ in wartend if f in offen], zustand, [])
+            mit_zahlung = any(f in offen for f, _ in wartend)
+            kandidaten, wirksam = (_kandidaten(k, zustand), _wirksam(k)) if mit_zahlung else (None, {})
             for f, nr in wartend:
                 eintraege = zahlungshinweis.lies(pfad).get(f, [])
                 if f in offen:
                     ticket = bool(k.hinweis_ticket_repo and os.environ.get(hinweis_claude.TICKET_TOKEN))
-                    ergebnis = hinweis_claude.deute(offen[f], eintraege, _hinweis_kandidaten(offen[f], zustand),
-                                                    modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze, ticket=ticket)
+                    liste, gesucht = _hinweis_suche(app, offen[f], eintraege, zustand, kandidaten, wirksam)
+                    ergebnis = hinweis_claude.deute(offen[f], eintraege, liste, modell=k.hinweis_modell,
+                                                    zeitgrenze=k.hinweis_zeitgrenze, ticket=ticket, gesucht=gesucht)
                     if ergebnis["art"] == "ticket":
                         ergebnis = _ticket_melden(k, ergebnis)
                 elif (ergebnis := _anhang_deuten(app, f.removeprefix(anhanghinweis.PRAEFIX), eintraege)) is None:
