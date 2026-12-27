@@ -115,6 +115,11 @@ Metadaten unter `/.well-known/…`; #66: Zustimmungsseite `/authorize`, nach der
 .venv/bin/pytest
 ```
 
+Browser-Tests starten je Lauf und Browserart genau einen Browser (Vorrat in `tests/browser_vorrat.py`,
+Session-Fixture in `tests/conftest.py`); am Ende steht die Zeile `Browserstarts: …`. Neue Browser-Tests
+nutzen die Fixtures `browser` und `browser_22` aus `tests/conftest.py`, erzeugen frische Kontexte je Test und
+starten keinen eigenen Browser (ein Wächtertest in `tests/test_browser_vorrat.py` prüft das).
+
 ## Lizenz
 
 BuHa stammt von der HENEMM GmbH und steht unter der [GNU Affero General Public License 3.0](LICENSE).
