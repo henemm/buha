@@ -1,8 +1,10 @@
 // Die Web-App: Sie zeigt nur Texte aus dem Textkatalog (/api/texte/de); hier steht kein sichtbarer Wortlaut.
 
 import { hoeheBeobachten } from '/app/viewport.js';
+import { tastaturBeobachten } from '/app/tastatur.js';
 
 hoeheBeobachten();
+tastaturBeobachten();
 
 const $ = s => document.querySelector(s);
 

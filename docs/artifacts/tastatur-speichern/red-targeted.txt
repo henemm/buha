@@ -1,0 +1,110 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-282
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 725 items / 715 deselected / 10 selected
+
+tests/test_oberflaeche.py FFFFFF....                                     [100%]
+
+=================================== FAILURES ===================================
+__________ test_282_ac1_alle_eingabefelder_mindestens_16px[chromium] ___________
+tests/test_oberflaeche.py:7724: in test_282_ac1_alle_eingabefelder_mindestens_16px
+    assert zu_klein == [], seite.art
+E   AssertionError: chromium
+E   assert [('zhinweisTe...xt', 15), ...] == []
+E     
+E     Left contains 11 more items, first extra item: ('zhinweisText', 15)
+E     Use -v to get more diff
+___________ test_282_ac1_alle_eingabefelder_mindestens_16px[webkit] ____________
+tests/test_oberflaeche.py:7724: in test_282_ac1_alle_eingabefelder_mindestens_16px
+    assert zu_klein == [], seite.art
+E   AssertionError: webkit
+E   assert [('zhinweisTe...xt', 15), ...] == []
+E     
+E     Left contains 11 more items, first extra item: ('zhinweisText', 15)
+E     Use -v to get more diff
+________________ test_282_ac2_tastaturhoehe_rechnung[chromium] _________________
+tests/test_oberflaeche.py:7729: in test_282_ac2_tastaturhoehe_rechnung
+    werte = await seite.evaluate("""async () => {
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:16939: in evaluate
+    await self._impl_obj.evaluate(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/page.py:895: in evaluate
+    return await self._main_frame.evaluate(expression=expression, arg=arg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:380: in evaluate
+    result = await self._channel.evaluateExpression(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:410: in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.Error: Page.evaluate: TypeError: Failed to fetch dynamically imported module: http://127.0.0.1:52001/app/tastatur.js
+_________________ test_282_ac2_tastaturhoehe_rechnung[webkit] __________________
+tests/test_oberflaeche.py:7729: in test_282_ac2_tastaturhoehe_rechnung
+    werte = await seite.evaluate("""async () => {
+../../../.venv/lib/python3.14/site-packages/playwright/async_api/_generated.py:16939: in evaluate
+    await self._impl_obj.evaluate(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/page.py:895: in evaluate
+    return await self._main_frame.evaluate(expression=expression, arg=arg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/frame.py:380: in evaluate
+    result = await self._channel.evaluateExpression(
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:410: in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.Error: Page.evaluate: TypeError: Importing a module script failed.
+________ test_282_ac3_stimmt_so_bleibt_bei_tastatur_sichtbar[chromium] _________
+tests/test_oberflaeche.py:7745: in test_282_ac3_stimmt_so_bleibt_bei_tastatur_sichtbar
+    await expect(seite.locator("html")).to_have_class(re.compile(r"\btastatur\b"))
+E   AssertionError: Locator expected to have class 're.compile('\\btastatur\\b')'
+E   Actual value:  
+E   Call log:
+E     - Expect "to_have_class" locator("html") with timeout 5000ms
+E     - waiting for locator("html")
+E       14 × locator resolved to <html lang="de">…</html>
+E          - unexpected value ""
+E   
+E   Aria snapshot:
+E   - document:
+E     - banner
+E     - main
+_________ test_282_ac3_stimmt_so_bleibt_bei_tastatur_sichtbar[webkit] __________
+tests/test_oberflaeche.py:7745: in test_282_ac3_stimmt_so_bleibt_bei_tastatur_sichtbar
+    await expect(seite.locator("html")).to_have_class(re.compile(r"\btastatur\b"))
+E   AssertionError: Locator expected to have class 're.compile('\\btastatur\\b')'
+E   Actual value:  
+E   Call log:
+E     - Expect "to_have_class" locator("html") with timeout 5000ms
+E     - waiting for locator("html")
+E       14 × locator resolved to <html lang="de">…</html>
+E          - unexpected value ""
+E   
+E   Aria snapshot:
+E   - document:
+E     - banner
+E     - main
+Browserstarts: chromium=0, webkit=1, chromium-kanal=1
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_282_ac1_alle_eingabefelder_mindestens_16px[chromium]
+FAILED tests/test_oberflaeche.py::test_282_ac1_alle_eingabefelder_mindestens_16px[webkit]
+FAILED tests/test_oberflaeche.py::test_282_ac2_tastaturhoehe_rechnung[chromium]
+FAILED tests/test_oberflaeche.py::test_282_ac2_tastaturhoehe_rechnung[webkit]
+FAILED tests/test_oberflaeche.py::test_282_ac3_stimmt_so_bleibt_bei_tastatur_sichtbar[chromium]
+FAILED tests/test_oberflaeche.py::test_282_ac3_stimmt_so_bleibt_bei_tastatur_sichtbar[webkit]
+================= 6 failed, 4 passed, 715 deselected in 16.35s =================
