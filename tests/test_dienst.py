@@ -217,7 +217,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
                                "„Übernehmen“ klickst.",
         # #236: Versionswort im Hinweis und im Tastenkürzel-Blatt
         "version.satz": "{wort} · BuHa lädt dabei einmal neu.", "version.zeile": "So heißt die Version, die du gerade benutzt.",
-        **WORTLAUTE_219,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
+        **WORTLAUTE_219, **WORTLAUTE_251,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang; #251: Suche in Aufgaben
+        **WORTLAUTE_252,  # #252: Urteil „Beleg prüfen“
         # #238: Änderungsnotizen in der Karte und die erste Notiz
         "notiz.mehr": "Mehr erfahren", "notiz.weniger": "Weniger", "notiz.standard": "Kleine Fehlerbehebungen und Verbesserungen.",
         "notiz.mehrere": "{n} Aktualisierungen auf einmal:", "notiz.weitere": "und {n} weitere.",
@@ -1044,7 +1045,7 @@ NEUE_WORTLAUTE_57 = {
     "hilfe.oeffnen.tasten": "{Enter}{O}",
     "hilfe.oeffnen": "Original bzw. Anhang ansehen",
     "hilfe.suche.tasten": "{/}",
-    "hilfe.suche": "In die Suche (Belege)",
+    "hilfe.suche": "In die Suche (Belege, Aufgaben)",  # #251
     "hilfe.suche.weg.tasten": "{Esc}",
     "hilfe.suche.weg": "Suche verlassen, zurück zur Liste",
     "hilfe.archivieren.tasten": "{A}",
@@ -6101,6 +6102,10 @@ def test_222_ac3_falsche_form_wird_abgelehnt(tmp_path, falsch):
 # zugeordneten Zahlung gleicht dem Anhang), sonst {}. Erfunden: RE-2026-118 der Beispiel Werkstatt GmbH (118,00 €).
 
 STAPEL_FELDER_219 = {"sha256", "grund", "dateiname", "datum", "von", "betreff", "zahlungen", "konto"}
+# #251: Suche in „Aufgaben“
+WORTLAUTE_251 = {"aufgaben.suche": "Suchen: Name, Betreff, Zweck, Betrag",
+                  "aufgaben.suche.leer": "Nichts Offenes zu ‚{begriff}‘."}
+
 WORTLAUTE_219 = {
     "anhang.konto": "Zahlung im Konto",
     "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
@@ -6277,47 +6282,319 @@ async def test_244_ohne_ticket_repo_oder_token_gibt_es_die_aktion_nicht(zahlunge
     assert '"abrufweg"' not in claude.eingaben[0]
 
 
-# ---- #236: Versionswort ---------------------------------------------------------------------------------------------
+# ==== #252: Beleg an BuHa geben, Schritt 1: prüfen, nichts schreiben (Spec docs/specs/eingang/beleg-pruefen.md) ====
 
-async def test_versionswort_sw_js_enthaelt_wort(client, monkeypatch):
-    text = await (await client.get("/sw.js")).text()
-    assert "__WORT__" not in text and json.dumps(versionswort.name(dienst.STAND_DER_APP)) in text
-    monkeypatch.setattr(dienst, "STAND_DER_APP", "fedcba9876543210")
-    text = await (await client.get("/sw.js")).text()
-    assert json.dumps(versionswort.name("fedcba9876543210")) in text
+def _pruefen(c, daten, name="rechnung.pdf", **kw):
+    from urllib.parse import quote
 
-
-async def test_versionswort_sw_js_gleicher_stand_gleicher_text(client):
-    a = await (await client.get("/sw.js")).read()
-    b = await (await client.get("/sw.js")).read()
-    assert a == b
+    kopf = {**c.kopf, "Origin": c.basis, **({"X-Dateiname": quote(name)} if name is not None else {}), **kw.pop("kopf", {})}
+    return c.post("/api/beleg/pruefen", data=daten, headers=kopf, **kw)
 
 
-async def test_versionswort_api_version(client):
-    antwort = await client.get("/api/version")
-    assert antwort.status == 200
-    assert antwort.headers["Cache-Control"] == "no-store"
-    assert await antwort.json() == {"wort": versionswort.name(dienst.STAND_DER_APP)}
+def _rechnung_252(c, tage=3, nummer="RE-2026-0815", betrag="49,90", zusatz=()):
+    """Erfundene Rechnung als lesbares PDF, Rechnungsdatum `tage` Tage vor dem heutigen Tag des Dienstes."""
+    from conftest import text_pdf
+
+    tag = c.tage(tage)
+    return text_pdf(["Beispiel Software GmbH", "Musterweg 1, 12345 Musterstadt", "Rechnung",
+                     f"Rechnungsnummer: {nummer}", f"Rechnungsdatum: {tag[8:10]}.{tag[5:7]}.{tag[:4]}",
+                     "Leistung: Softwarelizenz", "Nettobetrag 41,93 EUR", "USt 19 % 7,97 EUR",
+                     f"Gesamtbetrag {betrag} EUR", *zusatz])
 
 
-def test_versionswort_kein_phantom_update(tmp_path, monkeypatch):
-    kopie = tmp_path / "web"
-    shutil.copytree(WEB, kopie)
-    monkeypatch.setattr(dienst, "WEB", kopie)
-    vorher = dienst._stand_der_app()
-    (tmp_path / "versionswort.py").write_text("# eine Datei außerhalb von web/\n", encoding="utf-8")
-    assert dienst._stand_der_app() == vorher == dienst.STAND_DER_APP
-    monkeypatch.setitem(texte_de.TEXTE, "version.zeile", "Probe")
-    assert dienst._stand_der_app() != vorher  # ein Katalogtext gehört zum Stand (gewollt)
+def _einladung_252():
+    from conftest import text_pdf
+
+    return text_pdf(["Beispiel Verein e.V.", "Einladung zur Mitgliederversammlung am 12.01.2027 um 19 Uhr",
+                     "Tagesordnung: Begruessung, Bericht des Vorstands, Verschiedenes"])
 
 
-def test_versionswort_kein_festes_wort_in_web():
-    quellen = [(WEB / n).read_text(encoding="utf-8") for n in ("app.js", "sw.js", "index.html")]
-    quellen += list(texte_de.TEXTE.values())
-    for wort in (*versionswort.LISTE_VORN, *versionswort.LISTE_HINTEN):
-        assert not [q for q in quellen if f"'{wort}'" in q or f'"{wort}"' in q or f"{wort}-" in q], wort
-    assert texte_de.TEXTE["version.satz"] == "{wort} · BuHa lädt dabei einmal neu."
-    assert texte_de.TEXTE["version.zeile"] == "So heißt die Version, die du gerade benutzt."
+def _baum_252(c):
+    """Jede Datei unter dem Ordner der Instanz (Archiv, Index, Datenordner) mit Prüfsumme."""
+    import hashlib
+
+    wurzel = c.m.konfig.zustand_pfad.parent.parent
+    return {os.path.relpath(os.path.join(d, n), wurzel): hashlib.sha256(open(os.path.join(d, n), "rb").read()).hexdigest()
+            for d, _, namen in os.walk(wurzel) for n in namen}
+
+
+def _archivieren_252(c, daten, name="alt.pdf"):
+    from belege import archiv
+    from belege.eingang import kern
+
+    kern.nimm_auf(archiv.LokalesArchiv(c.m.konfig.archiv_pfad), daten, dateiname=name, quelle="gmail",
+                  index_pfad=c.m.konfig.index_pfad)
+
+
+def _bestand_252(tmp_path, *dateien):
+    ordner = tmp_path / "bestand-252"
+    ordner.mkdir(exist_ok=True)
+    for i, d in enumerate(dateien):
+        (ordner / f"datev-{i}.pdf").write_bytes(d)
+    return ordner
+
+
+def _im_katalog_252(antwort):
+    """Der Satz kommt aus `texte_de` (Schlüssel `pruefen.*`), gegebenenfalls mit dem Grund der Regel eingesetzt."""
+    saetze = {v.replace("{grund}", antwort.get("grund", "")) for k, v in texte_de.TEXTE.items() if k.startswith("pruefen.")}
+    return bool(antwort.get("text")) and antwort["text"] in saetze
+
+
+async def _client_252(zahlungen_client, zahlungen=(), bestand=None, **kw):
+    c = await zahlungen_client(None if zahlungen is None else list(zahlungen), anhaenge=[], **kw)
+    c.m.konfig.bestand = bestand
+    return c
+
+
+async def test_252_ac1_gleiche_pruefsumme_im_archiv_schon_da_nichts_geaendert(zahlungen_client):
+    import hashlib
+
+    from conftest import zahlung
+
+    c = await _client_252(zahlungen_client, [zahlung("Z1", "2026-11-30", -4990)])
+    daten = _rechnung_252(c)
+    _archivieren_252(c, daten)
+    vorher = _baum_252(c)
+    antwort = await _pruefen(c, daten, name="../ordner/Rechnung Dezember.pdf")
+    assert antwort.status == 200, await antwort.text()
+    j = await antwort.json()
+    assert (j["urteil"], j["grund"]) == ("schon_da", "archiv")
+    assert j["sha256"] == hashlib.sha256(daten).hexdigest() and j["dateiname"] == "Rechnung Dezember.pdf"
+    assert _im_katalog_252(j), j
+    assert _baum_252(c) == vorher
+
+
+async def test_252_ac2_gleiche_rechnungsnummer_im_archiv_schon_da(zahlungen_client):
+    from decimal import Decimal
+
+    from belege import zuordnung
+    from belege.auslesen import Angaben
+    from conftest import zahlung
+
+    c = await _client_252(zahlungen_client, [zahlung("Z1", "2026-11-30", -100)])
+    zuordnung.Speicher(c.m.bewegungen).speichere(
+        {"a" * 64: Angaben(quelle="text", art="rechnung", rechnungsnummer="RE-2026-0815", datum="2026-01-05",
+                           brutto=Decimal("49.90"), waehrung="EUR")}, [], "2026-01-06T05:17:00+00:00")
+    vorher = _baum_252(c)
+    j = await (await _pruefen(c, _rechnung_252(c))).json()
+    assert (j["urteil"], j["grund"]) == ("schon_da", "archiv_gleich") and _im_katalog_252(j)
+    assert _baum_252(c) == vorher
+
+
+async def test_252_ac3_datei_im_datev_bestand_liegt_schon_beim_steuerbuero(zahlungen_client, tmp_path):
+    from conftest import zahlung
+
+    c = await _client_252(zahlungen_client, [zahlung("Z1", "2026-11-30", -100)])
+    daten = _rechnung_252(c)
+    c.m.konfig.bestand = _bestand_252(tmp_path, daten)
+    j = await (await _pruefen(c, daten)).json()
+    assert (j["urteil"], j["grund"]) == ("schon_da", "datev") and _im_katalog_252(j)
+    assert "Steuerbüro" in j["text"]
+
+
+async def test_252_ac4_kein_beleg_mit_grund_ohne_inhalte(zahlungen_client):
+    from conftest import zahlung
+
+    c = await _client_252(zahlungen_client, [zahlung("Z1", "2026-11-30", -100)])
+    vorher, zustand = _baum_252(c), c.m.zustand_roh()
+    antwort = await _pruefen(c, _einladung_252(), name="einladung.pdf")
+    j = await antwort.json()
+    assert (j["urteil"], j["grund"]) == ("kein_beleg", "kein Belegmerkmal")
+    assert _im_katalog_252(j) and "kein Belegmerkmal" in j["text"]
+    assert "Mitgliederversammlung" not in await antwort.text() and "Beispiel Verein" not in await antwort.text()
+    assert _baum_252(c) == vorher and c.m.zustand_roh() == zustand
+
+
+async def test_252_ac5_eine_eindeutige_offene_zahlung(zahlungen_client):
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [])  # Zahlungen erst mit dem Tag der Uhr anlegen
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(1), -4990, "Beispiel Software GmbH", "Lizenz"),
+                                       zahlung("Z2", c.tage(1), -1234)])
+    vorher = _baum_252(c)
+    j = await (await _pruefen(c, _rechnung_252(c, tage=3))).json()
+    assert (j["urteil"], j["finom_id"], j["unklar"]) == ("zahlung", "Z1", False) and _im_katalog_252(j)
+    assert j["zahlung"] == {"datum": c.tage(1), "betrag": -4990, "gegenpartei": "Beispiel Software GmbH", "zweck": "Lizenz"}
+    assert _baum_252(c) == vorher
+
+
+async def test_252_ac6_zwei_gleich_passende_zahlungen_ohne_zahlung(zahlungen_client):
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [])
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(1), -4990), zahlung("Z2", c.tage(2), -4990)])
+    j = await (await _pruefen(c, _rechnung_252(c, tage=3))).json()
+    assert (j["urteil"], j["grund"], j["unklar"]) == ("ohne_zahlung", "beleg", False) and _im_katalog_252(j)
+    assert "finom_id" not in j
+
+
+@pytest.mark.parametrize("fall,erwartet", [("kein-beleg-noetig", "ohne_zahlung"), ("zugeordnet", "ohne_zahlung"),
+                                           ("jung", "zahlung")])
+async def test_252_ac8_kein_beleg_noetig_und_zugeordnet_zaehlen_nicht_junge_zahlung_schon(zahlungen_client, fall, erwartet):
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [])
+    tag, beleg = (2, 3) if fall == "jung" else (10, 12)
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(tag), -4990)], ("Z1",) if fall == "zugeordnet" else ())
+    if fall == "kein-beleg-noetig":
+        assert (await c.post_an("/api/zahlungen/Z1/kein-beleg", json={"grund": "bankgebuehr"})).status == 200
+    j = await (await _pruefen(c, _rechnung_252(c, tage=beleg))).json()
+    assert j["urteil"] == erwartet, j
+    if erwartet == "zahlung":
+        assert j["finom_id"] == "Z1"
+
+
+async def test_252_ac9_jedes_urteil_schreibt_nichts_und_bekannt_bleibt(zahlungen_client, tmp_path):
+    from belege import erkennung
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [])
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(1), -4990)])
+    alt = _rechnung_252(c, tage=40, nummer="RE-2026-0001", betrag="12,00")
+    c.m.konfig.bestand = _bestand_252(tmp_path, _rechnung_252(c, tage=90, nummer="RE-2026-0777", betrag="77,00"))
+    _archivieren_252(c, alt)
+    vorher = _baum_252(c)
+    urteile = []
+    for daten in (alt, _einladung_252(), _rechnung_252(c, tage=3), _rechnung_252(c, tage=20, nummer="RE-2026-0900",
+                                                                                 betrag="99,00")):
+        # „rechnung“ im Dateinamen ist für die Regeln schon ein Belegmerkmal: die Einladung bekommt ihren eigenen Namen
+        antwort = await _pruefen(c, daten, name="einladung.pdf" if daten == _einladung_252() else "rechnung.pdf")
+        assert antwort.status == 200, await antwort.text()
+        urteile.append((await antwort.json())["urteil"])
+        assert _baum_252(c) == vorher
+    assert urteile == ["schon_da", "kein_beleg", "zahlung", "ohne_zahlung"]
+    k = c.m.konfig
+    assert erkennung.bestand_zwischengespeichert(k.bestand, k.regeln) == erkennung.lies_bestand(k.bestand, k.regeln)
+
+
+async def test_252_ac9_ohne_datenbank_wird_keine_angelegt(zahlungen_client):
+    c = await _client_252(zahlungen_client, None)
+    assert not c.m.bewegungen.exists()
+    vorher = _baum_252(c)
+    j = await (await _pruefen(c, _rechnung_252(c))).json()
+    assert (j["urteil"], j["grund"]) == ("ohne_zahlung", "beleg")
+    assert not c.m.bewegungen.exists() and _baum_252(c) == vorher
+
+
+async def test_252_ac10_waehrend_der_sperre_des_laufs_gleiches_urteil_nie_409(zahlungen_client):
+    import fcntl
+
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [])
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(1), -4990)])
+    daten = _rechnung_252(c)
+    ohne = await (await _pruefen(c, daten)).json()
+    with open(c.m.sperre, "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for _ in range(2):
+            antwort = await _pruefen(c, daten)
+            assert antwort.status == 200 and await antwort.json() == ohne
+
+
+@pytest.mark.parametrize("daten,name", [(b"nur ein Text", "notiz.txt"), (b"PK\x03\x04" + b"\0" * 40, "paket.zip"),
+                                        (b"", "leer.pdf"), (b"nur ein Text", "rechnung.pdf"), ("pdf", None),
+                                        ("pdf", ""), ("pdf", "x" * 201 + ".pdf")])
+async def test_252_ac12_falsche_art_oder_name_400_format_nichts_geschrieben(zahlungen_client, daten, name):
+    from conftest import pdf, zahlung
+
+    c = await _client_252(zahlungen_client, [zahlung("Z1", "2026-11-30", -1)])
+    vorher = _baum_252(c)
+    antwort = await _pruefen(c, pdf() if daten == "pdf" else daten, name=name)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "format"}
+    assert _baum_252(c) == vorher
+
+
+async def test_252_ac12_endung_nicht_erlaubt_400(zahlungen_client):
+    from conftest import pdf
+
+    c = await _client_252(zahlungen_client, [])
+    c.m.konfig.endungen = ["xml"]
+    antwort = await _pruefen(c, pdf(), name="rechnung.pdf")
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "format"}
+
+
+async def test_252_ac12_ueber_20_mb_413_gross_knapp_darunter_geht(zahlungen_client):
+    from conftest import pdf
+
+    c = await _client_252(zahlungen_client, [])
+    vorher = _baum_252(c)
+    antwort = await _pruefen(c, b"%PDF-1.4\n" + b"0" * (20 * 1024 * 1024))
+    assert antwort.status == 413 and await antwort.json() == {"fehler": "gross"}
+    assert _baum_252(c) == vorher
+    daten = pdf(text="Rechnung")
+    daten += b"\n%" + b"0" * (20 * 1024 * 1024 - len(daten) - 3) + b"\n"
+    assert (await _pruefen(c, daten)).status == 200
+
+
+async def test_252_ac13_abnahme_instanz_darf_pruefen(zahlungen_client):
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [], BUHA_NUR_LESEN="1")
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(1), -4990)])
+    vorher = _baum_252(c)
+    antwort = await _pruefen(c, _rechnung_252(c))
+    assert antwort.status == 200, await antwort.text()
+    assert (await antwort.json())["urteil"] == "zahlung"
+    assert _baum_252(c) == vorher
+
+
+async def test_252_ac14_fremde_herkunft_403_ohne_anmeldung_401(zahlungen_client, monkeypatch):
+    from belege import belegpruefung
+    from conftest import pdf
+
+    c = await _client_252(zahlungen_client, [])
+    aufrufe = []
+    monkeypatch.setattr(belegpruefung, "urteile", lambda *a, **kw: aufrufe.append(a))
+    antwort = await _pruefen(c, pdf(), kopf={"Origin": "https://boese.example"})
+    assert antwort.status == 403
+    c.session.cookie_jar.clear()
+    antwort = await c.post("/api/beleg/pruefen", data=pdf(), headers={"Origin": c.basis, "X-Dateiname": "a.pdf"})
+    assert antwort.status == 401
+    assert aufrufe == []
+
+
+async def test_252_ac16_bestand_nicht_lesbar_503_ohne_pfad(zahlungen_client, tmp_path, capsys):
+    c = await _client_252(zahlungen_client, [], bestand=tmp_path / "geheimer-bestand-252")
+    antwort = await _pruefen(c, _rechnung_252(c), name="geheimname-252.pdf")
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "bestand"}
+    ausgabe = capsys.readouterr()
+    for wort in ("geheimer-bestand-252", "geheimname-252"):
+        assert wort not in ausgabe.out + ausgabe.err
+
+
+async def test_252_ac16_ohne_konfiguration_503_archiv(client, buha):
+    from conftest import pdf
+
+    kopf = {"Cookie": f"buha={await buha.anmelden(client, client.basis)}", "Origin": client.basis, "X-Dateiname": "a.pdf"}
+    antwort = await client.post("/api/beleg/pruefen", data=pdf(), headers=kopf)
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+
+
+async def test_252_ac16_index_unlesbar_503_archiv(zahlungen_client):
+    c = await _client_252(zahlungen_client, [])
+    c.m.konfig.index_pfad.parent.mkdir(parents=True, exist_ok=True)
+    c.m.konfig.index_pfad.write_text("{kein json\n", encoding="utf-8")
+    antwort = await _pruefen(c, _rechnung_252(c))
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+
+
+WORTLAUTE_252 = {
+    "pruefen.schon_da.archiv": "Diese Datei liegt schon im Archiv.",
+    "pruefen.schon_da.archiv_gleich": "Dieser Beleg liegt schon im Archiv (gleiche Rechnung).",
+    "pruefen.schon_da.datev": "Dieser Beleg liegt schon beim Steuerbüro.",
+    "pruefen.kein_beleg": "Das ist kein Beleg: {grund}",
+    "pruefen.zahlung": "Passt zu einer Zahlung.",
+    "pruefen.ohne_zahlung.beleg": "Beleg ohne passende Zahlung.",
+    "pruefen.ohne_zahlung.unklar": "Vielleicht ein Beleg ({regel}), ohne passende Zahlung.",
+}
+
+
+def test_252_texte_im_katalog():
+    saetze = {k: v for k, v in texte_de.TEXTE.items() if k.startswith("pruefen.")}
+    assert any("Steuerbüro" in v for v in saetze.values())
+    assert any("{grund}" in v for v in saetze.values())
+    assert len(saetze) >= 6
 
 
 # ==== #248: Regel am Konto, Claude kennt bisherige Entscheidungen (docs/specs/fast/hinweis-entscheidungen.md, AC-6) ===
@@ -6658,3 +6935,46 @@ async def test_247_ac4_quelle_zu_viele_adressen_nichts_geschrieben_entscheidung_
     assert antwort.status == 400 and await antwort.json() == {"fehler": "zu-viele"}
     assert _belegquelle_158(c) == vorher and len(vorher) == nachsuche.EIGENE_MAX - 1
     assert _eintraege_206(c)[-1]["nr"] == nr and zahlungshinweis.stand(_eintraege_206(c)) == "vorschlag"
+
+
+# ---- #236: Versionswort ---------------------------------------------------------------------------------------------
+
+async def test_versionswort_sw_js_enthaelt_wort(client, monkeypatch):
+    text = await (await client.get("/sw.js")).text()
+    assert "__WORT__" not in text and json.dumps(versionswort.name(dienst.STAND_DER_APP)) in text
+    monkeypatch.setattr(dienst, "STAND_DER_APP", "fedcba9876543210")
+    text = await (await client.get("/sw.js")).text()
+    assert json.dumps(versionswort.name("fedcba9876543210")) in text
+
+
+async def test_versionswort_sw_js_gleicher_stand_gleicher_text(client):
+    a = await (await client.get("/sw.js")).read()
+    b = await (await client.get("/sw.js")).read()
+    assert a == b
+
+
+async def test_versionswort_api_version(client):
+    antwort = await client.get("/api/version")
+    assert antwort.status == 200
+    assert antwort.headers["Cache-Control"] == "no-store"
+    assert await antwort.json() == {"wort": versionswort.name(dienst.STAND_DER_APP)}
+
+
+def test_versionswort_kein_phantom_update(tmp_path, monkeypatch):
+    kopie = tmp_path / "web"
+    shutil.copytree(WEB, kopie)
+    monkeypatch.setattr(dienst, "WEB", kopie)
+    vorher = dienst._stand_der_app()
+    (tmp_path / "versionswort.py").write_text("# eine Datei außerhalb von web/\n", encoding="utf-8")
+    assert dienst._stand_der_app() == vorher == dienst.STAND_DER_APP
+    monkeypatch.setitem(texte_de.TEXTE, "version.zeile", "Probe")
+    assert dienst._stand_der_app() != vorher  # ein Katalogtext gehört zum Stand (gewollt)
+
+
+def test_versionswort_kein_festes_wort_in_web():
+    quellen = [(WEB / n).read_text(encoding="utf-8") for n in ("app.js", "sw.js", "index.html")]
+    quellen += list(texte_de.TEXTE.values())
+    for wort in (*versionswort.LISTE_VORN, *versionswort.LISTE_HINTEN):
+        assert not [q for q in quellen if f"'{wort}'" in q or f'"{wort}"' in q or f"{wort}-" in q], wort
+    assert texte_de.TEXTE["version.satz"] == "{wort} · BuHa lädt dabei einmal neu."
+    assert texte_de.TEXTE["version.zeile"] == "So heißt die Version, die du gerade benutzt."

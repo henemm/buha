@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, belegpruefung, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, kern, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1350,6 +1350,47 @@ async def zahlung_beleg(anfrage: web.Request) -> web.Response:
     return _json({"ok": True, "sha256": h, "dateiname": name})
 
 
+def _pruefen_urteil(k, daten: bytes, name: str, heute: str) -> dict:
+    """#252: Eingaben nur lesend sammeln (Index, DATEV-Bestand, Schnappschuss der Datenbank) und urteilen; schreibt nichts."""
+    try:
+        index = manifest.lese_index(k.index_pfad)
+        with belegpruefung.schnappschuss(_bewegungen(k)) as db:
+            zahlungen, vergeben, angaben = belegpruefung.lies_bewegungen(db)
+            offene = zuordnung.lies_offene_zahlungen(db, k.zuordnung_ab, heute) if k.zuordnung_ab else []
+    except (sqlite3.Error, OSError, ValueError) as ex:
+        raise _Abbruch(503, "archiv") from ex
+    try:
+        bekannt = erkennung.bestand_zwischengespeichert(k.bestand, k.regeln) if k.bestand else erkennung.Bekannt()
+    except OSError as ex:
+        raise _Abbruch(503, "bestand") from ex
+    hashes = {e.sha256 for e in index}
+    freie = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in index) if s in angaben]
+    return belegpruefung.urteile(daten, name, k.regeln, bekannt, hashes, angaben, zahlungen, offene, freie, vergeben)
+
+
+async def beleg_pruefen(anfrage: web.Request) -> web.Response:
+    """POST /api/beleg/pruefen (#252): Körper = die Datei roh, Name in `X-Dateiname`; nur das Urteil, nichts wird
+    geschrieben. Ohne Lauf-Sperre und auch in der Abnahme-Instanz (`nur_lesen`) erlaubt."""
+    k = anfrage.app[KONFIG]
+    if k is None:
+        return _json({"fehler": "archiv"}, 503)
+    try:
+        daten = await anfrage.clone(client_max_size=NACHREICHEN_MAX + 64 * 1024).read()  # nur dieser Weg
+    except web.HTTPRequestEntityTooLarge:
+        return _json({"fehler": "gross"}, 413)
+    if len(daten) > NACHREICHEN_MAX:
+        return _json({"fehler": "gross"}, 413)
+    name = _nachreichen_dateiname(anfrage)
+    if name is None or not await asyncio.to_thread(_nachreichen_passt, k, daten, name):
+        return _json({"fehler": "format"}, 400)
+    heute = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date().isoformat()
+    try:
+        urteil = await asyncio.to_thread(_pruefen_urteil, k, daten, name, heute)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    return _json({**urteil, "dateiname": name})
+
+
 def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
               hinweis: dict | None = None) -> tuple[str, bool]:
     """#167, in der Sperre des Laufs: ein offener Anhang (oder eine Mail) kommt beim Zuordnen unverändert ins Archiv
@@ -1854,6 +1895,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/regeln/{schluessel}/aufheben", regel_aufheben)
     app.router.add_post("/api/automatik/{art}/{stand}", automatik_schalten)
     app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
+    app.router.add_post("/api/beleg/pruefen", beleg_pruefen)
     app.router.add_post("/api/zahlungen/{finom_id}/zuordnen", zahlung_zuordnen)
     app.router.add_get("/api/zahlungen/{finom_id}/suche", zahlung_suche)
     app.router.add_get("/api/zahlungen/{finom_id}/fund/{sha256}/datei", fund_datei)

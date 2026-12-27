@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -239,6 +240,29 @@ def lies_bestand(ordner: Path, regeln: Regeln) -> Bekannt:
                 bekannt.texte.add(normiert(text))
             merke(bekannt, text, regeln)
     return bekannt
+
+
+_BESTAND_SPERRE = threading.Lock()
+_BESTAND: dict[str, tuple[tuple, str, Bekannt]] = {}  # #252: Ordner -> (Fingerabdruck, Regeln, Bekannt)
+
+
+def _fingerabdruck(ordner: Path) -> tuple:
+    """Relativer Pfad, Größe und Änderungszeit (ns) jeder Datei wie in `lies_bestand`; nur `stat`, keine Inhalte."""
+    return tuple((str(p.relative_to(ordner)), (st := p.stat()).st_size, st.st_mtime_ns)
+                 for p in sorted(p for p in ordner.rglob("*") if p.is_file() and not p.name.startswith(".")))
+
+
+def bestand_zwischengespeichert(ordner: Path, regeln: Regeln) -> Bekannt:
+    """#252: `lies_bestand`, aber im Prozess gehalten; neu gelesen nur, wenn sich die Dateiliste geändert hat. Das
+    Ergebnis wird geteilt und darf nicht verändert werden (kein `merke`)."""
+    with _BESTAND_SPERRE:
+        if not ordner.is_dir():
+            return lies_bestand(ordner, regeln)
+        abdruck, schluessel = _fingerabdruck(ordner), str(ordner.resolve())
+        alt = _BESTAND.get(schluessel)
+        if alt is None or alt[:2] != (abdruck, repr(regeln)):
+            alt = _BESTAND[schluessel] = (abdruck, repr(regeln), lies_bestand(ordner, regeln))
+        return alt[2]
 
 
 def _fremder_empfaenger(text: str, eigene: list[str]) -> bool:

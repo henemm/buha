@@ -50,3 +50,5 @@ jobs:
           exit 1
         timeout-minutes: 12
       - run: pytest -q
+      - name: PWA-Standard (nur Hinweis)
+        run: python3 docs/pwa_pruefen.py . | tee -a "$GITHUB_STEP_SUMMARY"

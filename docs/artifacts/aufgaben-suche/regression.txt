@@ -1,0 +1,185 @@
+........................................................................ [ 58%]
+............FF......................................                     [100%]
+=================================== FAILURES ===================================
+_____ test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst[chromium] ______
+tests/test_oberflaeche.py:1465: in test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst
+    await expect(dialog.get_by_text(satz, exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_role("dialog", name="Tastenkürzel").get_by_text("In die Suche (Belege)", exact=True) with timeout 5000ms
+E     - waiting for get_by_role("dialog", name="Tastenkürzel").get_by_text("In die Suche (Belege)", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - searchbox
+E     - tablist:
+E       - tab "Anhänge 3" [selected]
+E       - tab "Zahlungen 0"
+E     - tabpanel "Anhänge 3":
+E       - text: Offene Anhänge 3 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E       - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E         - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E         - time: 09.12.
+E       - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+E       - button "Zurückholen"
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Bahn" [level=2]
+E     - paragraph: Ihre Reiseunterlagen
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Fahrschein ohne Kaufbeleg
+E     - term: Eingegangen
+E     - definition: 15.12.2026
+E     - term: Von
+E     - definition: Beispiel Bahn <service@bahn.beispiel>
+E     - term: Datei
+E     - definition: reiseunterlagen.pdf
+E     - heading "Hinweis an Claude" [level=3]
+E     - list
+E     - textbox "Hinweis an Claude …"
+E     - button "Senden" [disabled]
+E     - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+E   - dialog "Tastenkürzel":
+E     - heading "Tastenkürzel" [level=2]
+E     - button "Schließen"
+E     - paragraph: Liste
+E     - list:
+E       - listitem: ↓ J Nächster Eintrag
+E       - listitem: ↑ K Vorheriger Eintrag
+E       - listitem: Pos1 Ende Erster / letzter Eintrag
+E       - listitem: Enter O Original bzw. Anhang ansehen
+E       - listitem: / In die Suche (Belege, Aufgaben)
+E       - listitem: Esc Suche verlassen, zurück zur Liste
+E     - paragraph: Offene Anhänge
+E     - list:
+E       - listitem: A Archivieren, mit Rückfrage
+E       - listitem: W Weglassen
+E       - listitem: Z Letztes Weglassen rückgängig
+E     - paragraph: Prüfansicht
+E     - list:
+E       - listitem: ← K → J Vorige / nächste Buchung
+E     - paragraph: Allgemein
+E     - list:
+E       - listitem: "? Diese Übersicht"
+E     - checkbox "Buchstaben-Kürzel ausschalten (Pfeiltasten, Enter und Esc gehen weiter)"
+E     - text: Buchstaben-Kürzel ausschalten (Pfeiltasten, Enter und Esc gehen weiter)
+______ test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst[webkit] _______
+tests/test_oberflaeche.py:1465: in test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst
+    await expect(dialog.get_by_text(satz, exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" get_by_role("dialog", name="Tastenkürzel").get_by_text("In die Suche (Belege)", exact=True) with timeout 5000ms
+E     - waiting for get_by_role("dialog", name="Tastenkürzel").get_by_text("In die Suche (Belege)", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - searchbox
+E     - tablist:
+E       - tab "Anhänge 3" [selected]
+E       - tab "Zahlungen 0"
+E     - tabpanel "Anhänge 3":
+E       - text: Offene Anhänge 3 Anhänge
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E       - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+E         - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+E         - time: 15.12.
+E       - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+E         - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+E         - time: 09.12.
+E       - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+E       - button "Zurückholen"
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Bahn" [level=2]
+E     - paragraph: Ihre Reiseunterlagen
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/50a9c16ca9e7ccad8e2d05b68313f187ce31dd2694c278ba70aa240caf165c8a/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Fahrschein ohne Kaufbeleg
+E     - term: Eingegangen
+E     - definition: 15.12.2026
+E     - term: Von
+E     - definition: Beispiel Bahn <service@bahn.beispiel>
+E     - term: Datei
+E     - definition: reiseunterlagen.pdf
+E     - heading "Hinweis an Claude" [level=3]
+E     - list
+E     - textbox "Hinweis an Claude …"
+E     - button "Senden" [disabled]
+E     - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+E   - dialog "Tastenkürzel":
+E     - heading "Tastenkürzel" [level=2]
+E     - button "Schließen"
+E     - paragraph: Liste
+E     - list:
+E       - listitem: ↓ J Nächster Eintrag
+E       - listitem: ↑ K Vorheriger Eintrag
+E       - listitem: Pos1 Ende Erster / letzter Eintrag
+E       - listitem: Enter O Original bzw. Anhang ansehen
+E       - listitem: / In die Suche (Belege, Aufgaben)
+E       - listitem: Esc Suche verlassen, zurück zur Liste
+E     - paragraph: Offene Anhänge
+E     - list:
+E       - listitem: A Archivieren, mit Rückfrage
+E       - listitem: W Weglassen
+E       - listitem: Z Letztes Weglassen rückgängig
+E     - paragraph: Prüfansicht
+E     - list:
+E       - listitem: ← K → J Vorige / nächste Buchung
+E     - paragraph: Allgemein
+E     - list:
+E       - listitem: "? Diese Übersicht"
+E     - checkbox "Buchstaben-Kürzel ausschalten (Pfeiltasten, Enter und Esc gehen weiter)"
+E     - text: Buchstaben-Kürzel ausschalten (Pfeiltasten, Enter und Esc gehen weiter)
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst[chromium]
+FAILED tests/test_oberflaeche.py::test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst[webkit]
+2 failed, 122 passed, 569 deselected in 173.22s (0:02:53)

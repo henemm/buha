@@ -44,6 +44,21 @@ SUCHE_MAIL = ("-has:attachment -in:sent -in:drafts -in:spam -in:trash"
               " (Rechnung OR Invoice OR Beleg OR Quittung OR Receipt OR Gutschrift)")
 
 
+STICHWOERTER = ["Rechnung", "Invoice", "Beleg", "Quittung", "Receipt", "Gutschrift"]
+
+
+@dataclass
+class ImapKonfig:
+    """#255: Firmenpostfach, nur lesend. Das Passwort steht nur in `passwort_datei` (chmod 600), nie in config.toml."""
+
+    host: str
+    benutzer: str
+    passwort_datei: Path
+    port: int = 993
+    ordner: list[str] = field(default_factory=lambda: ["INBOX"])
+    stichwoerter: list[str] = field(default_factory=lambda: list(STICHWOERTER))  # Mails ohne Anhang, ganzes Wort
+
+
 @dataclass
 class Konfiguration:
     archiv_typ: str = "lokal"
@@ -81,6 +96,7 @@ class Konfiguration:
     hinweis_abstand: int = 60  # Sekunden zwischen zwei Durchgängen der Hintergrundarbeit
     hinweis_versuche: int = 3  # Fehler auf denselben Eintrag, dann „ungedeutet“
     hinweis_ticket_repo: str = ""  # #244: „Besitzer/Repo“ für Tickets bei fehlendem Abrufweg; leer: aus (Token in BUHA_TICKET_TOKEN)
+    imap: ImapKonfig | None = None  # #255: ohne Abschnitt [imap] ist `belege imap` aus
 
     def __post_init__(self):
         if self.datev is None:
@@ -150,6 +166,7 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
     k.hinweis_ticket_repo = str(h.get("ticket_repo", k.hinweis_ticket_repo)).strip()
     for n in ("zeitgrenze", "abstand", "versuche"):
         setattr(k, "hinweis_" + n, int(h.get(n, getattr(k, "hinweis_" + n))))
+    k.imap = _imap(roh["imap"], p) if "imap" in roh else None
     d = roh.get("datev", {})
     k.datev = DatevKonfig(
         beraternummer=d.get("beraternummer"),
@@ -170,3 +187,14 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
     if k.archiv_typ == "gcs" and not k.bucket:
         raise ValueError("archiv.bucket fehlt (nötig bei typ = 'gcs')")
     return k
+
+
+def _imap(i: dict, p) -> ImapKonfig:
+    if "passwort" in i:
+        raise ValueError("imap.passwort gehört nicht in config.toml, nur imap.passwort_datei")
+    try:
+        return ImapKonfig(host=str(i["host"]), benutzer=str(i["benutzer"]), passwort_datei=p(str(i["passwort_datei"])),
+                          port=int(i.get("port", 993)), ordner=[str(x) for x in i.get("ordner", ["INBOX"])],
+                          stichwoerter=[str(x) for x in i.get("stichwoerter", STICHWOERTER)])
+    except KeyError as ex:
+        raise ValueError(f"imap.{ex.args[0]} fehlt in config.toml") from None

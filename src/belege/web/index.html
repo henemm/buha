@@ -78,10 +78,12 @@
     <section id="anhaenge" class="belege" hidden>
       <p class="einl" data-t="aufgaben.einleitung"></p>
       <div id="anhangListe" class="liste">
+        <label class="suche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg><input id="aufSuche" type="search" autocomplete="off" data-tp="aufgaben.suche"></label>
         <div id="aufReiter" class="aufreiter" role="tablist">
           <button type="button" role="tab" id="reiterAnhaenge" aria-controls="tabAnhaenge" aria-selected="true"><span data-t="reiter.anhaenge"></span> <i id="reiterAnhangZahl"></i></button>
           <button type="button" role="tab" id="reiterZahlungen" aria-controls="tabZahlungen" aria-selected="false" tabindex="-1"><span data-t="reiter.zahlungen"></span> <i id="reiterZahlungZahl"></i></button>
         </div>
+        <p id="aufLeer" class="hinweis" role="status" hidden></p>
         <div id="tabAnhaenge" role="tabpanel" aria-labelledby="reiterAnhaenge">
         <div id="anhangGruppe">
           <div class="monat"><b data-t="anhaenge.titel"></b><span id="anhangAnzahl"></span></div>
@@ -239,8 +241,8 @@
       <p class="einl" data-t="uebergabe.einleitung"></p>
       <div id="reiter" class="qreiter" role="tablist"></div>
       <div class="zwei">
-        <div class="kasten"><h3 data-t="uebergabe.kommt.titel"></h3><p class="unter" data-t="uebergabe.kommt.unter"></p><div id="kommtZeilen"></div></div>
-        <div class="kasten offen"><h3 data-t="uebergabe.offen.titel"></h3><p class="unter" data-t="uebergabe.offen.unter"></p><div id="offenZeilen"></div></div>
+        <div class="kasten"><h2 data-t="uebergabe.kommt.titel"></h2><p class="unter" data-t="uebergabe.kommt.unter"></p><div id="kommtZeilen"></div></div>
+        <div class="kasten offen"><h2 data-t="uebergabe.offen.titel"></h2><p class="unter" data-t="uebergabe.offen.unter"></p><div id="offenZeilen"></div></div>
       </div>
       <div class="tun"><button type="button" id="paketLos" class="btn primaer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span id="paketText" data-t="uebergabe.knopf"></span></button><p id="paketHinweis" data-t="uebergabe.hinweis"></p></div>
       <div id="verlauf" class="verlauf" hidden><h2 data-t="uebergabe.verlauf"></h2>

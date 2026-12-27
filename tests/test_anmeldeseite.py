@@ -10,7 +10,7 @@ import subprocess
 import pytest
 
 pytest.importorskip("playwright")
-from playwright.async_api import async_playwright, expect  # noqa: E402
+from playwright.async_api import expect  # noqa: E402
 
 from belege import anmeldung, dienst, texte_de  # noqa: E402
 from conftest import ADRESSE, code_aus  # noqa: E402
@@ -45,14 +45,6 @@ STATUS_AUFGABEN = "fetch('/api/aufgaben', { cache: 'no-store' }).then(r => r.sta
 SPEICHER = "Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))"
 EINTRAG = f"JSON.parse(localStorage.getItem('{SCHLUESSEL}'))"
 JETZT = "Date.now()"
-
-
-@pytest.fixture(params=["chromium", "webkit"])
-async def browser(request):
-    async with async_playwright() as p:
-        b = await getattr(p, request.param).launch()
-        yield b
-        await b.close()
 
 
 class Buehne:

@@ -5,19 +5,10 @@ Echter Browser (Chromium und WebKit), Handy-Breite. Die Seite ist die Anmeldesei
 import pytest
 
 pytest.importorskip("playwright")
-from playwright.async_api import async_playwright  # noqa: E402
 
 from belege import dienst  # noqa: E402
 
 HANDY = (390, 844)
-
-
-@pytest.fixture(params=["chromium", "webkit"])
-async def browser(request):
-    async with async_playwright() as p:
-        b = await getattr(p, request.param).launch()
-        yield b
-        await b.close()
 
 
 @pytest.fixture

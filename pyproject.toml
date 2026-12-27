@@ -21,7 +21,7 @@ google = [
   "google-cloud-storage>=2.10",
 ]
 web = ["aiohttp>=3.9"]
-dev = ["pytest>=8", "lxml>=5", "playwright", "pytest-asyncio", "pytest-aiohttp", "pillow"]
+dev = ["pytest>=8", "lxml>=5", "playwright", "pytest-asyncio", "pytest-aiohttp", "pillow", "axe-playwright-python"]
 
 [project.scripts]
 belege = "belege.cli:main"
@@ -35,4 +35,5 @@ belege = ["web/*", "web/schriften/*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
