@@ -296,6 +296,19 @@ async def metadaten_server(anfrage: web.Request) -> web.Response:
         "client_id_metadata_document_supported": True, "authorization_response_iss_parameter_supported": True})
 
 
+async def claude(anfrage: web.Request) -> web.Response:
+    """#284: laufende Verbindungen und die Adresse für den Konnektor (aus der Einstellung, nie aus Host oder X-Forwarded-*)."""
+    return _json({"verbindungen": anfrage.app[OAUTH].verbindungen(),
+                  "adresse": anfrage.app[ANMELDUNG].e.basis + "/mcp"})
+
+
+async def claude_trennen(anfrage: web.Request) -> web.Response:
+    """#284: eine Verbindung trennen; unbekannt oder schon getrennt: 404."""
+    if not anfrage.app[OAUTH].trennen(anfrage.match_info["kennung"]):
+        return _json({"fehler": "unbekannt"}, 404)
+    return _json({"ok": True})
+
+
 async def _koerper(anfrage: web.Request, *felder: str) -> dict | None:
     """JSON-Objekt mit Text in allen Feldern und einer Adresse bis 254 Zeichen, sonst None."""
     try:
@@ -1959,6 +1972,8 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_get("/manifest.webmanifest", manifest_datei)
     app.router.add_post("/mcp", mcp)
     app.router.add_get("/api/finom/verbinden", finom_verbinden)
+    app.router.add_get("/api/claude", claude)
+    app.router.add_post("/api/claude/{kennung:[0-9a-f]{32}}/trennen", claude_trennen)
     app.router.add_get(RUECKRUF_PFAD, finom_rueckruf)
     app.router.add_post("/token", token)
     app.router.add_post("/register", register)
