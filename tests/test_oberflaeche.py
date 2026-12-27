@@ -7579,6 +7579,25 @@ async def test_238_ac10_karte_aktualisiert_lesbar_und_unten_mittig(aiohttp_serve
     await kontext.close()
 
 
+async def test_238_karte_aktualisiert_weg_beim_abmelden_merker_bleibt(aiohttp_server, aiohttp_unused_port, browser,
+                                                                     buha, monkeypatch):
+    """Spec #238, Klarstellung „Anmeldeseite“: Wechselt die Ansicht zur Anmeldung, verschwindet eine offene Karte
+    „Aktualisiert“; der Merker bleibt."""
+    kontext, seite = await ohne_helfer_238(aiohttp_server, aiohttp_unused_port, browser, buha)
+    await merker_abwarten_238(seite, "1")
+    monkeypatch.setattr(texte_de, "TEXTE", {**texte_de.TEXTE, **notizen_238(2, 3)})
+    await seite.reload()
+    karte = seite.locator("#neu")
+    await expect(karte).to_be_visible(timeout=15000)
+    await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+    await merker_abwarten_238(seite, "3")
+    await seite.get_by_role("button", name="Abmelden", exact=True).click()
+    await expect(seite.locator("h1")).to_have_text("Anmelden")
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate(MERKER_LESEN_238) == "3"
+    await kontext.close()
+
+
 def test_238_ac10_app_js_ohne_neue_wortlaute():
     quelle = (dienst.WEB / "app.js").read_text(encoding="utf-8")
     for wort in ("Mehr erfahren", "Kleine Fehlerbehebungen", "Aktualisierungen auf einmal", "weitere.", "Du benutzt jetzt",

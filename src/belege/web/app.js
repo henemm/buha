@@ -1809,7 +1809,11 @@ function merkerStarten() {
 }
 /** Aus ansicht(): beim Wechsel zur angemeldeten App Merker setzen und nachholen, was beim Start wartete. */
 function anmeldungGesehen(liste) {
-  if (!liste) { angemeldet = false; return; }
+  if (!liste) {
+    angemeldet = false;
+    if (karteArt === 'aktualisiert') { $('#neu').hidden = true; karteArt = null; } // der Merker bleibt
+    return;
+  }
   if (angemeldet) return;
   angemeldet = true;
   merkerStarten();

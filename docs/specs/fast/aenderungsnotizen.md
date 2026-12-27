@@ -105,6 +105,10 @@ Aktualisiert); Kommentar an #238 mit gewählter Variante; Meldung an den Leitsta
   zu sehen ist, schreibt BuHa keinen Merker und zeigt keine Karte „Aktualisiert“. Beides geschieht erst, sobald die App
   angemeldet erscheint; ob es ein neues Gerät ist, entscheidet weiter der Zustand beim Laden der Seite. Nach der Anmeldung
   und nach dem Abmelden darf der Merker im Gerätespeicher liegen (er gehört dem Gerät); die Prüfung aus #27 AC-4, dass der
-  Anmeldeeintrag verschwindet, prüft dort nur diesen Eintrag und erlaubt daneben allein den Merker.
+  Anmeldeeintrag verschwindet, prüft dort nur diesen Eintrag und erlaubt daneben allein den Merker. Wechselt die Ansicht
+  zur Anmeldung (Abmelden, abgelaufene Sitzung), verschwindet eine offene Karte „Aktualisiert“; ihr Merker bleibt gesetzt.
+- „Aktualisieren“, bevor die Notizen der wartenden Fassung geladen sind oder wenn ihr Vorrat keine Texte liefert (Tech
+  Lead, 27.12.2026, Adversary F001): Der Merker bleibt, wie er war, weil das Gerät diese Notizen nicht gezeigt bekam; nach
+  dem Neuladen erscheinen sie einmal unter „Aktualisiert“. AC-7 gilt für die Karte mit geladenen Notizen.
 - Umsetzung baut auf dem Stand von PR #258 auf (zusammengeführt in diesen Zweig); ausgeliefert wird erst nach #258, dann mit
   dem Hauptstand abgeglichen und `tests/notizen_stand.json` auf den endgültigen Stand gesetzt.
