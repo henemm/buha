@@ -5317,8 +5317,7 @@ async def test_182_uebergabe_rollt_am_handy_nicht_seitlich(paket_seite, breite):
     assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN), breiter
     hinweis = await seite.locator("#paketHinweis").bounding_box()
     assert hinweis["x"] + hinweis["width"] <= breite + 0.5, hinweis
-# ==== #171: Offener Anhang „Gehört zu einer Zahlung?“ (AC-3 bis AC-5, Desktop) ======================================
-# Annahme der Markup-Kennungen (Linie #165, Stile der Vorschlagszeilen aus #167 wiederverwendet): Kasten
+# ==== #171: Offener Anhang „Gehört zu einer Zahlung?“ (AC-3 bis AC-5, Desktop) ===============================# Annahme der Markup-Kennungen (Linie #165, Stile der Vorschlagszeilen aus #167 wiederverwendet): Kasten
 # `#anhang .vorschlaege` in der gemeinsamen Ansicht offener Anhänge und Mails, je Zahlung eine Zeile `.vorschlag` mit
 # „Ansehen“ (wählt die Zahlung) und einem Knopf „Zuordnen“. Daten wie #167: Z-AUS (−4,90 €, vor 30 Tagen) passt im
 # Betrag zum Anhang (Belegdatum vor 31 Tagen) und zur Mail (vor 33 Tagen); Z-EIN passt zu nichts, der Vertrag zu nichts.
@@ -5479,3 +5478,131 @@ async def test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_b
     assert sorted(e.dateiname for e in seite.m.index()) == ["reiseunterlagen.pdf", "scan-auftrag-118.pdf"]
     assert zuordnung_zeilen(seite) == []
     await expect(zahlung_zeilen(seite)).to_have_count(2)
+
+
+# ==== #177: Funde der Belegrecherche im Kasten „Passt einer dieser Belege?“ (AC-10 bis AC-12) ========================
+# Zeilen der Tabelle `recherche` und Postfach-Mails legen die Hilfen aus test_dienst an (`_recherche_177`, `_postfach_177`).
+
+BEGRUENDUNG_SICHER_177 = "Betrag, Datum und Absender passen genau."
+BEGRUENDUNG_MITTEL_177 = "Betrag passt, der Absender nur ungefähr."
+BEGRUENDUNG_SCHWACH_177 = "Betrag passt, die Rechnung liegt nur als Link vor."
+
+
+def zahlungen_177():
+    from conftest import zahlung
+
+    return [zahlung("Z-S", tag_vor(30), -490, "Beispielbank AG", "Kontoführung November"),
+            zahlung("Z-M", tag_vor(32), -1234, "Erfundener Laden", "Bestellung 4711"),
+            zahlung("Z-W", tag_vor(34), -2500, "Muster Funk GmbH", "Kundennr 0815"),
+            zahlung("Z-N", tag_vor(36), -3300, "Muster Versand", ""),
+            zahlung("Z-O", tag_vor(38), -777, "Muster Verein", "")]
+
+
+async def test_177_ac10_sicher_oben_mittel_mit_sicherheit_schwach_nur_hinweis_ohne_funde_wie_bisher(anhaenge_seite):
+    from test_dienst import _nicht_gefunden_177, _postfach_177, _recherche_177
+
+    # GIVEN je ein sicherer (offener Anhang, sonst zweiter Regel-Vorschlag), mittlerer (Postfach) und schwacher Fund,
+    # dazu „nicht gefunden“ und eine Zahlung ohne Funde
+    async def vorher(seite):
+        await vorbereiten_167()(seite)  # beide Anhänge passen mit 4,90 € zu Z-S, „reiseunterlagen.pdf“ stünde an zweiter Stelle
+        seite.m.konfig.recherche_aktiv = True
+        sha, _ = _postfach_177(seite.m)
+        _recherche_177(seite.m, "Z-S", quelle="merkliste", sha256=seite.m.sha("reiseunterlagen.pdf"),
+                       mail_id="m-reiseunterlagen.pdf", stufe="sicher", sicherheit=92, begruendung=BEGRUENDUNG_SICHER_177)
+        _recherche_177(seite.m, "Z-M", sha256=sha, mail_id="m-fund-177", stufe="mittel", sicherheit=72,
+                       begruendung=BEGRUENDUNG_MITTEL_177)
+        _recherche_177(seite.m, "Z-W", sha256="5" * 64, mail_id="m-schwach", teil_id="mail", stufe="schwach",
+                       sicherheit=35, begruendung=BEGRUENDUNG_SCHWACH_177, naechster_schritt="Rechnung über den Link abrufen")
+        _nicht_gefunden_177(seite.m, "Z-N")
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_177(),
+                                 vorher=vorher)
+    kasten, zeilen = vorschlaege_kasten(seite), vorschlaege_kasten(seite).locator(".vorschlag")
+    # WHEN die Zahlung mit dem sicheren Fund gewählt ist, THEN steht er mit Marke „Sicher“ ganz oben
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(zeilen).to_have_count(2)
+    await expect(zeilen.nth(0)).to_contain_text("reiseunterlagen.pdf")
+    await expect(zeilen.nth(0).get_by_text("Sicher", exact=True)).to_be_visible()
+    await expect(zeilen.nth(0).get_by_text("Sicherheit 92 von 100", exact=True)).to_be_visible()
+    await expect(zeilen.nth(0).get_by_text(BEGRUENDUNG_SICHER_177, exact=True)).to_be_visible()
+    await expect(zeilen.nth(1)).to_contain_text("scan-auftrag-118.pdf")
+    await expect(zeilen.nth(1).get_by_text("Sicher", exact=True)).to_have_count(0)
+    await expect(zuordnen_knoepfe(seite)).to_have_count(2)
+    # WHEN der mittlere Fund, THEN Sicherheit, Begründung, Fundort und „Zuordnen“, ohne Marke „Sicher“
+    await zahlung_zeilen(seite).nth(1).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−12,34 €")
+    await expect(zeilen).to_have_count(1)
+    postfach = vorschlag_zeile(seite, "Im Postfach gefunden")
+    await expect(postfach).to_have_count(1)
+    await expect(postfach.get_by_text("Sicherheit 72 von 100", exact=True)).to_be_visible()
+    await expect(postfach.get_by_text(BEGRUENDUNG_MITTEL_177, exact=True)).to_be_visible()
+    await expect(postfach.get_by_role("button", name="Zuordnen", exact=True)).to_be_visible()
+    await expect(postfach.get_by_text("Sicher", exact=True)).to_have_count(0)
+    # WHEN der schwache Fund, THEN nur der Hinweis mit dem nächsten Schritt, ohne „Zuordnen“
+    await zahlung_zeilen(seite).nth(2).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−25,00 €")
+    await expect(kasten.get_by_text(f"Mögliche Rechnung, aber zu unsicher zum Zuordnen: {BEGRUENDUNG_SCHWACH_177}",
+                                    exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Nächster Schritt: Rechnung über den Link abrufen", exact=True)).to_be_visible()
+    await expect(zeilen).to_have_count(0)
+    await expect(zuordnen_knoepfe(seite)).to_have_count(0)
+    # WHEN „nicht gefunden“, THEN der Hinweis ohne Fund
+    await zahlung_zeilen(seite).nth(3).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−33,00 €")
+    await expect(kasten.get_by_text("Die Recherche hat keinen passenden Beleg gefunden.", exact=True)).to_be_visible()
+    await expect(kasten.get_by_text("Nächster Schritt: beim Lieferanten anfordern", exact=True)).to_be_visible()
+    await expect(zuordnen_knoepfe(seite)).to_have_count(0)
+    # WHEN eine Zahlung ohne Funde, THEN sieht der Kasten aus wie bisher
+    await zahlung_zeilen(seite).nth(4).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−7,77 €")
+    await expect(kasten.get_by_text("Passt einer dieser Belege?", exact=True)).to_be_visible()
+    await expect(suchfeld_170(seite)).to_be_visible()
+    await expect(zeilen).to_have_count(0)
+    for wort in ("Sicherheit", "Nächster Schritt", "Recherche", "Im Postfach gefunden"):
+        await expect(kasten).not_to_contain_text(wort)
+
+
+async def test_177_ac11_postfach_fund_zuordnen_zahlung_weg_leiste_datei_im_archiv(anhaenge_seite):
+    from belege import archiv
+    from test_dienst import _postfach_177, _recherche_177
+
+    funde = {}
+
+    async def vorher(seite):
+        seite.m.konfig.recherche_aktiv = True
+        funde["sha"], funde["daten"] = _postfach_177(seite.m)
+        _recherche_177(seite.m, "Z-S", sha256=funde["sha"], mail_id="m-fund-177", stufe="sicher", sicherheit=92,
+                       begruendung=BEGRUENDUNG_SICHER_177)
+
+    seite = await anhaenge_seite([], zahlungen=[zahlungen_177()[0], zahlungen_177()[4]], vorher=vorher)
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    zeile = vorschlag_zeile(seite, "Im Postfach gefunden")
+    await expect(zeile.get_by_text("Sicher", exact=True)).to_be_visible()
+    merkliste_vorher = seite.m.zustand_roh()
+    # WHEN „Zuordnen“ geklickt wird
+    await zeile.get_by_role("button", name="Zuordnen", exact=True).click()
+    # THEN verschwindet die Zahlung, die Leiste meldet es, das Archiv enthält die Datei unverändert
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−7,77 €")
+    await expect(seite.get_by_text("Beleg zugeordnet: fund-177.pdf", exact=True)).to_be_visible()
+    assert zuordnung_zeilen(seite) == [("Z-S", "manuell")]
+    assert [e.sha256 for e in seite.m.index()] == [funde["sha"]]
+    assert archiv.LokalesArchiv(seite.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(funde["sha"])) == funde["daten"]
+    assert seite.m.zustand_roh() == merkliste_vorher
+
+
+NEUE_WORTLAUTE_177 = ("Sicher", "Sicherheit {n} von 100", "Im Postfach gefunden",
+                      "Mögliche Rechnung, aber zu unsicher zum Zuordnen: {begruendung}",
+                      "Die Recherche hat keinen passenden Beleg gefunden.", "Nächster Schritt: {schritt}")
+WERKZEUGWORT = re.compile(r"\b(git|github|commit|branch|merge|rebase|pull request|pytest|tests?|testlauf|playwright|"
+                          r"workflow|claude|sha-?256|json|sqlite|api|issue|spec)\b", re.I)
+
+
+def test_177_ac12_neue_texte_im_katalog_und_kein_werkzeugwort():
+    from belege import texte_de
+
+    werte = set(texte_de.TEXTE.values())
+    assert [w for w in NEUE_WORTLAUTE_177 if w not in werte] == []
+    assert [(k, v) for k, v in texte_de.TEXTE.items() if WERKZEUGWORT.search(v)] == []

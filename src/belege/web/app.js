@@ -571,6 +571,7 @@ function vorschlaegeZeigen(p, meldung) {
   if (p.vorschlaege?.length) kasten.append(el('p', 'dsub', T['zuordnen.untertitel']));
   kasten.append(zeilen);
   for (const v of p.vorschlaege ?? []) zeilen.append(vorschlagZeile(p, v));
+  if (p.hinweis) kasten.append(...rechercheHinweis(p.hinweis));
   kasten.append(...sucheFeld(p));
   const m = el('div', 'meldung', meldung ? T[meldung] : null);
   [m.role, m.hidden] = ['alert', !meldung];
@@ -578,15 +579,29 @@ function vorschlaegeZeigen(p, meldung) {
   $('#zahlung .nachreichen').before(kasten);
   trefferZeigen(p);
 }
-/** Je Zeile Titel, Herkunft, Marken, Betrag, Datum, Ansehen, Zuordnen (Vorschlag oder Suchtreffer). */
+/** #177: Hinweis der Recherche unter den Zeilen (schwacher Fund oder nicht gefunden), ohne „Zuordnen“. */
+function rechercheHinweis(h) {
+  const satz = h.stufe === 'nicht_gefunden' ? T['recherche.keiner']
+    : T['recherche.schwach'].replace('{begruendung}', () => h.begruendung ?? '');
+  return [el('p', 'recherche-hinweis', satz), ...(h.naechster_schritt
+    ? [el('p', 'recherche-hinweis', T['recherche.schritt'].replace('{schritt}', () => h.naechster_schritt))] : [])];
+}
+/** Je Zeile Titel, Herkunft, Marken, Betrag, Datum, Ansehen, Zuordnen (Vorschlag oder Suchtreffer); #177: Fund der Recherche
+ *  mit Marke, Sicherheit und Begründung; ein reiner Postfach-Fund trägt als Titel den Fundort. */
 function vorschlagZeile(p, v) {
   const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
-  txt.append(el('b', null, v.titel || v.dateiname), el('span', 'herkunft', T['zuordnen.quelle.' + v.quelle]),
-    el('span', null, [v.betreff, v.dateiname].filter(Boolean).join(' · ')), marken);
+  const postfach = v.quelle === 'postfach', r = v.recherche;
+  txt.append(el('b', null, v.titel || v.dateiname || T['recherche.postfach']));
+  if (r?.begruendung) txt.append(el('span', 'begruendung', r.begruendung));
+  if (!postfach) txt.append(el('span', 'herkunft', T['zuordnen.quelle.' + v.quelle]));
+  txt.append(el('span', null, [v.betreff, v.dateiname].filter(Boolean).join(' · ')), marken);
+  if (r?.stufe === 'sicher') marken.append(el('i', 'marke sicher', T['recherche.sicher']));
+  if (r) marken.append(el('i', 'marke', T['recherche.sicherheit'].replace('{n}', () => r.sicherheit)));
   for (const g of v.gruende) marken.append(el('i', 'marke', T['zuordnen.grund.' + g]));
   if (v.tage != null) marken.append(el('i', 'marke leise', tageText(v.tage)));
   const ansehen = el('a', 'verweis', T['zuordnen.ansehen']), knopf = el('button', 'btn', T['zuordnen.knopf']);
-  ansehen.href = (v.quelle === 'beleg' ? '/api/belege/' : '/api/aufgaben/') + v.sha256 + '/datei';
+  ansehen.href = postfach ? zahlungPfad(p, 'fund/' + v.sha256 + '/datei')
+    : (v.quelle === 'beleg' ? '/api/belege/' : '/api/aufgaben/') + v.sha256 + '/datei';
   [ansehen.target, ansehen.rel, knopf.type, knopf.disabled] = ['_blank', 'noopener', 'button', zuordnenLaeuft];
   knopf.addEventListener('click', () => zuordnen(p, v));
   rechts.append(el('span', 'betrag', v.betrag != null ? fGeld.format(v.betrag / 100) + ' €' : ''),
@@ -720,7 +735,7 @@ async function zuordnen(p, v, vomAnhang = false) {
   zuordnenLaeuft = true;
   for (const k of document.querySelectorAll('.vorschlaege .vorschlag button')) k.disabled = true;
   const nr = ladung;
-  const [status, fehler] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256 });
+  const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256 });
   zuordnenLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   const i = zahlungen.findIndex(x => x.finom_id === p.finom_id), j = stapel.findIndex(a => a.sha256 === v.sha256);
@@ -735,7 +750,7 @@ async function zuordnen(p, v, vomAnhang = false) {
   if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung);
   offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
-  leisteNachgereicht(v.dateiname, 'zuordnen.erledigt');
+  leisteNachgereicht(v.dateiname || daten.dateiname, 'zuordnen.erledigt');
 }
 // ---- Nachreichen (#85, Entwurf A): Datei wählen, prüfen, ablegen ------ -------------------------------------------
 const NACHREICHEN_MAX = 20 * 1024 * 1024;

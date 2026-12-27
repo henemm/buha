@@ -219,6 +219,13 @@ TEXTE = {
     "zuordnen.zahlung.untertitel": "Zahlungen ohne Beleg, die zu diesem Anhang passen.",
     "zuordnen.zahlung.marke": "Zahlung",
     "zuordnen.zahlung.hinweis": "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.",
+    # #177: Funde der Belegrecherche im Kasten
+    "recherche.sicher": "Sicher",
+    "recherche.sicherheit": "Sicherheit {n} von 100",
+    "recherche.postfach": "Im Postfach gefunden",
+    "recherche.schwach": "Mögliche Rechnung, aber zu unsicher zum Zuordnen: {begruendung}",
+    "recherche.keiner": "Die Recherche hat keinen passenden Beleg gefunden.",
+    "recherche.schritt": "Nächster Schritt: {schritt}",
     # #22: Buchungen prüfen (Gruppe, Prüfansicht, Sicherheitsstufe, Zoom)
     "buchungen.titel": "Buchungen zum Prüfen",
     "buchungen.anzahl.viele": "{n} Buchungen",

@@ -1,0 +1,247 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1004 items / 987 deselected / 17 selected
+
+tests/test_recherche.py FF                                               [ 11%]
+tests/test_dienst.py FFFFFFFFFF                                          [ 70%]
+tests/test_oberflaeche.py FFFFF                                          [100%]
+
+=================================== FAILURES ===================================
+E   AttributeError: module 'belege.recherche' has no attribute 'lies_funde'
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_recherche.py:522: AttributeError: module 'belege.recherche' has no attribute 'lies_funde'
+E   AttributeError: module 'belege.recherche' has no attribute 'lies_funde'
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_recherche.py:536: AttributeError: module 'belege.recherche' has no attribute 'lies_funde'
+E   AssertionError: assert [] == [('1111111111...1', 'sicher')]
+      
+      Right contains one more item: ('1111111111111111111111111111111111111111111111111111111111111111', 'sicher')
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4052: AssertionError: assert [] == [('1111111111...1', 'sicher')]
+E   AssertionError: assert ['2eecbe3d4d0...ccb4ad6e2d93'] == ['45cbf3aa592...ccb4ad6e2d93']
+      
+      At index 0 diff: '2eecbe3d4d08fae4bd7a2f0640aac5f169b1721d0898189c72f856700194db3f' != '45cbf3aa592e61939f7d07919bdd01e8b3047aef83459b2727c6735516b419d6'
+      Right contains one more item: '67827c62751b52a590f144d1e11631c9c36482a9af05333733bdccb4ad6e2d93'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4075: AssertionError: assert ['2eecbe3d4d0...ccb4ad6e2d93'] == ['45cbf3aa592...ccb4ad6e2d93']
+E   AssertionError: assert ['2eecbe3d4d0...ab633e187074'] == ['57fe058c65c...56700194db3f']
+      
+      At index 0 diff: '2eecbe3d4d08fae4bd7a2f0640aac5f169b1721d0898189c72f856700194db3f' != '57fe058c65cb896ee7b21f923ae7b0eca470ccb7cc41acd1889aab633e187074'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4090: AssertionError: assert ['2eecbe3d4d0...ab633e187074'] == ['57fe058c65c...56700194db3f']
+E   AssertionError: assert ['2eecbe3d4d0...ab633e187074'] == ['2eecbe3d4d0...e2f118e1ae52']
+      
+      Right contains one more item: '9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f118e1ae52'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4109: AssertionError: assert ['2eecbe3d4d0...ab633e187074'] == ['2eecbe3d4d0...e2f118e1ae52']
+E   KeyError: 'hinweis'
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4130: KeyError: 'hinweis'
+E   AssertionError: assert [] == ['9fffa1588c6...e2f118e1ae52']
+      
+      Right contains one more item: '9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f118e1ae52'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4159: AssertionError: assert [] == ['9fffa1588c6...e2f118e1ae52']
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:61706/api/zahlungen/Z1/fund/9fffa1588c6297316eb6eb29f77359011190971eff89ead743a2e2f11... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 22:18:21 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4183: AssertionError: 404: Not Found
+E   AssertionError: 404: Not Found
+    assert 404 == 200
+     +  where 404 = <ClientResponse(http://127.0.0.1:61709/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 22:18:21 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4205: AssertionError: 404: Not Found
+E   AssertionError: assert (404 == 410)
+     +  where 404 = <ClientResponse(http://127.0.0.1:61712/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 22:18:21 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4232: AssertionError: assert (404 == 410)
+E   AssertionError: assert (404 == 503)
+     +  where 404 = <ClientResponse(http://127.0.0.1:61714/api/zahlungen/Z1/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type': '... 'no-store', 'Content-Length': '14', 'Date': 'Sat, 26 Dec 2026 22:18:21 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_dienst.py:4246: AssertionError: assert (404 == 503)
+E   AssertionError: Locator expected to contain text 'reiseunterlagen.pdf'
+    Actual value: Beispiel Werkstatt GmbHOffener AnhangIhr Auftrag 2026-118 · scan-auftrag-118.pdfBetrag gleich1 Tag später4,90 €25.11.2026AnsehenZuordnen 
+    Call log:
+      - Expect "to_contain_text" locator("#zahlung .vorschlaege").locator(".vorschlag").first with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege").locator(".vorschlag").first
+        14 × locator resolved to <div class="vorschlag">…</div>
+           - unexpected value "Beispiel Werkstatt GmbHOffener AnhangIhr Auftrag 2026-118 · scan-auftrag-118.pdfBetrag gleich1 Tag später4,90 €25.11.2026AnsehenZuordnen"
+    
+    Aria snapshot:
+    - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+    - time: 25.11.2026
+    - link "Ansehen":
+      - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+    - button "Zuordnen"
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_oberflaeche.py:5364: AssertionError: Locator expected to contain text 'reiseunterlagen.pdf'
+E   AssertionError: Locator expected to contain text 'reiseunterlagen.pdf'
+    Actual value: Beispiel Werkstatt GmbHOffener AnhangIhr Auftrag 2026-118 · scan-auftrag-118.pdfBetrag gleich1 Tag später4,90 €25.11.2026AnsehenZuordnen 
+    Call log:
+      - Expect "to_contain_text" locator("#zahlung .vorschlaege").locator(".vorschlag").first with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege").locator(".vorschlag").first
+        14 × locator resolved to <div class="vorschlag">…</div>
+           - unexpected value "Beispiel Werkstatt GmbHOffener AnhangIhr Auftrag 2026-118 · scan-auftrag-118.pdfBetrag gleich1 Tag später4,90 €25.11.2026AnsehenZuordnen"
+    
+    Aria snapshot:
+    - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+    - time: 25.11.2026
+    - link "Ansehen":
+      - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+    - button "Zuordnen"
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_oberflaeche.py:5364: AssertionError: Locator expected to contain text 'reiseunterlagen.pdf'
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#zahlung .vorschlaege").locator(".vorschlag").filter(has_text="Im Postfach gefunden").get_by_text("Sicher", exact=True) with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege").locator(".vorschlag").filter(has_text="Im Postfach gefunden").get_by_text("Sicher", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 2":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 26.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 26.11.
+        - text: −4,90 €
+      - button "Muster Verein 18.11. −7,77 €":
+        - text: Muster Verein
+        - time: 18.11.
+        - text: −7,77 €
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Zahlung ohne Beleg
+      - heading "−4,90 €" [level=2]
+      - paragraph: Beispielbank AG · 26.11.2026
+      - term: Empfänger
+      - definition: Beispielbank AG
+      - term: Verwendungszweck
+      - definition: Kontoführung November
+      - term: Bezahlt am
+      - definition: 26.11.2026
+      - heading "Passt einer dieser Belege?" [level=3]
+      - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+      - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+      - heading "Beleg nachreichen" [level=3]
+      - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+      - button "Datei auswählen"
+      - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+      - heading "Woher kommt der Beleg?" [level=3]
+      - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+      - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+      - button "Hinzufügen"
+      - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+      - heading "Kein Beleg nötig?" [level=3]
+      - radiogroup:
+        - radio "Bankgebühr"
+        - text: Bankgebühr
+        - radio "Umbuchung zwischen eigenen Konten"
+        - text: Umbuchung zwischen eigenen Konten
+        - radio "Zahlung ans Finanzamt"
+        - text: Zahlung ans Finanzamt
+        - radio "Anderer Grund"
+        - text: Anderer Grund
+      - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+      - text: Für alle Zahlungen an Beispielbank AG merken
+      - button "Kein Beleg nötig" [disabled]
+      - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_oberflaeche.py:5421: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#zahlung .vorschlaege").locator(".vorschlag").filter(has_text="Im Postfach gefunden").get_by_text("Sicher", exact=True) with timeout 5000ms
+      - waiting for locator("#zahlung .vorschlaege").locator(".vorschlag").filter(has_text="Im Postfach gefunden").get_by_text("Sicher", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 2":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 26.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 26.11.
+        - text: −4,90 €
+      - button "Muster Verein 18.11. −7,77 €":
+        - text: Muster Verein
+        - time: 18.11.
+        - text: −7,77 €
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Zahlung ohne Beleg
+      - heading "−4,90 €" [level=2]
+      - paragraph: Beispielbank AG · 26.11.2026
+      - term: Empfänger
+      - definition: Beispielbank AG
+      - term: Verwendungszweck
+      - definition: Kontoführung November
+      - term: Bezahlt am
+      - definition: 26.11.2026
+      - heading "Passt einer dieser Belege?" [level=3]
+      - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+      - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+      - heading "Beleg nachreichen" [level=3]
+      - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+      - button "Datei auswählen"
+      - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+      - heading "Woher kommt der Beleg?" [level=3]
+      - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+      - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+      - button "Hinzufügen"
+      - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+      - heading "Kein Beleg nötig?" [level=3]
+      - radiogroup:
+        - radio "Bankgebühr"
+        - text: Bankgebühr
+        - radio "Umbuchung zwischen eigenen Konten"
+        - text: Umbuchung zwischen eigenen Konten
+        - radio "Zahlung ans Finanzamt"
+        - text: Zahlung ans Finanzamt
+        - radio "Anderer Grund"
+        - text: Anderer Grund
+      - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+      - text: Für alle Zahlungen an Beispielbank AG merken
+      - button "Kein Beleg nötig" [disabled]
+      - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_oberflaeche.py:5421: AssertionError: Locator expected to be visible
+E   AssertionError: assert ['Sicherheit ...t: {schritt}'] == []
+      
+      Left contains 5 more items, first extra item: 'Sicherheit {n} von 100'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/cosmic-floating-catmull/tests/test_oberflaeche.py:5446: AssertionError: assert ['Sicherheit ...t: {schritt}'] == []
+=========================== short test summary info ============================
+FAILED tests/test_recherche.py::test_177_ac1_je_zahlung_nur_die_neueste_zeile_und_nichts_geschrieben
+FAILED tests/test_recherche.py::test_177_ac1_ohne_tabelle_ohne_datei_oder_unlesbar_leer_und_nichts_angelegt
+FAILED tests/test_dienst.py::test_177_ac2_abgeschaltet_keine_angaben_eingeschaltet_schon_nichts_geschrieben
+FAILED tests/test_dienst.py::test_177_ac3_sicherer_fund_auf_offenen_anhang_zuerst_regel_vorschlaege_bleiben_drei
+FAILED tests/test_dienst.py::test_177_ac3_fund_ist_auch_regel_vorschlag_dessen_zeile_traegt_die_angaben
+FAILED tests/test_dienst.py::test_177_ac4_mittlerer_postfach_fund_eigene_zeile_nach_den_regel_vorschlaegen
+FAILED tests/test_dienst.py::test_177_ac5_schwach_und_nicht_gefunden_nur_hinweis_mit_naechstem_schritt
+FAILED tests/test_dienst.py::test_177_ac6_veraltete_funde_fehlen - AssertionE...
+FAILED tests/test_dienst.py::test_177_ac7_datei_eines_postfach_funds_unveraendert_nichts_archiviert
+FAILED tests/test_dienst.py::test_177_ac8_postfach_fund_zuordnen_unveraendert_ins_archiv_eine_zeile_manuell
+FAILED tests/test_dienst.py::test_177_ac9_kein_fund_dieser_zahlung_schwach_oder_mail_weg_nichts_geschrieben
+FAILED tests/test_dienst.py::test_177_ac9_gmail_fehler_503_postfach_nichts_geschrieben
+FAILED tests/test_oberflaeche.py::test_177_ac10_sicher_oben_mittel_mit_sicherheit_schwach_nur_hinweis_ohne_funde_wie_bisher[chromium]
+FAILED tests/test_oberflaeche.py::test_177_ac10_sicher_oben_mittel_mit_sicherheit_schwach_nur_hinweis_ohne_funde_wie_bisher[webkit]
+FAILED tests/test_oberflaeche.py::test_177_ac11_postfach_fund_zuordnen_zahlung_weg_leiste_datei_im_archiv[chromium]
+FAILED tests/test_oberflaeche.py::test_177_ac11_postfach_fund_zuordnen_zahlung_weg_leiste_datei_im_archiv[webkit]
+FAILED tests/test_oberflaeche.py::test_177_ac12_neue_texte_im_katalog_und_kein_werkzeugwort
+===================== 17 failed, 987 deselected in 23.46s ======================

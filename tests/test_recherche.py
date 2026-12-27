@@ -489,6 +489,72 @@ def test_ac17_rechnung_nur_als_link(fall, monkeypatch):
     assert netz == []
 
 
+# ==== #177: Funde lesen für den Kasten „Passt einer dieser Belege?“ (docs/specs/fast/recherche-funde-kasten.md, AC-1) ====
+# Schnittstelle: `recherche.lies_funde(pfad) -> dict` (finom_id -> neueste Zeile der Tabelle `recherche` als Abbildung
+# mit den Feldern aus `FELDER`); nur lesend, fehlende Datei, fehlende Tabelle oder unlesbare Datenbank: leeres Ergebnis.
+
+def _recherche_db_177(pfad, zeilen: list[dict]) -> None:
+    from belege import recherche
+
+    db = sqlite3.connect(pfad)
+    db.execute(recherche.TABELLE)
+    for z in zeilen:
+        db.execute(f"INSERT INTO recherche ({', '.join(recherche.FELDER)}) VALUES ({', '.join('?' * len(recherche.FELDER))})",
+                   [z.get(f) for f in recherche.FELDER])
+    db.commit()
+    db.close()
+
+
+def test_177_ac1_je_zahlung_nur_die_neueste_zeile_und_nichts_geschrieben(tmp_path):
+    from belege import recherche
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    _recherche_db_177(pfad, [
+        {"finom_id": "Z-A", "zeitpunkt": "2026-12-20T05:17:00+00:00", "ausgang": "fund", "quelle": "postfach",
+         "sha256": "a" * 64, "mail_id": "m-alt", "teil_id": "1", "sicherheit": 30, "stufe": "schwach",
+         "begruendung": "Alter Fund.", "naechster_schritt": "zuordnen"},
+        {"finom_id": "Z-B", "zeitpunkt": "2026-12-21T05:17:00+00:00", "ausgang": "nicht_gefunden",
+         "naechster_schritt": LIEFERANT_SCHRITT},
+        {"finom_id": "Z-A", "zeitpunkt": "2026-12-22T05:17:00+00:00", "ausgang": "fund", "quelle": "merkliste",
+         "sha256": "b" * 64, "mail_id": "m-neu", "teil_id": "1", "sicherheit": 80, "stufe": "mittel",
+         "begruendung": BEGRUENDUNG, "naechster_schritt": "zuordnen"},
+    ])
+    vorher = pfad.read_bytes()
+    funde = recherche.lies_funde(pfad)
+    assert set(funde) == {"Z-A", "Z-B"}
+    a, b = funde["Z-A"], funde["Z-B"]
+    assert (a["sha256"], a["mail_id"], a["stufe"], a["sicherheit"], a["begruendung"], a["quelle"]) == \
+        ("b" * 64, "m-neu", "mittel", 80, BEGRUENDUNG, "merkliste")
+    assert (b["ausgang"], b["naechster_schritt"], b["sha256"]) == ("nicht_gefunden", LIEFERANT_SCHRITT, None)
+    assert pfad.read_bytes() == vorher  # nur lesend
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["bewegungen.sqlite"]
+
+
+def test_177_ac1_ohne_tabelle_ohne_datei_oder_unlesbar_leer_und_nichts_angelegt(tmp_path):
+    from belege import recherche
+
+    fehlt = tmp_path / "fehlt.sqlite"
+    assert recherche.lies_funde(fehlt) == {}
+    assert not fehlt.exists()
+
+    ohne = tmp_path / "ohne-tabelle.sqlite"
+    db = sqlite3.connect(ohne)
+    db.execute("CREATE TABLE transaktion (finom_id)")
+    db.commit()
+    db.close()
+    vorher = ohne.read_bytes()
+    assert recherche.lies_funde(ohne) == {}
+    assert ohne.read_bytes() == vorher
+    db = sqlite3.connect(ohne)
+    assert [z[0] for z in db.execute("SELECT name FROM sqlite_master")] == ["transaktion"]  # keine Tabelle angelegt
+    db.close()
+
+    kaputt = tmp_path / "kaputt.sqlite"
+    kaputt.write_bytes(b"keine Datenbank, nur erfundener Text" * 100)
+    assert recherche.lies_funde(kaputt) == {}
+    assert kaputt.read_bytes() == b"keine Datenbank, nur erfundener Text" * 100
+
+
 # ==== #175: Messung (docs/specs/fast/recherche-messen.md, AC-1 bis AC-11) ============================================
 #
 # Schnittstelle (belege.recherche), zur Laufzeit nachgeschlagen:

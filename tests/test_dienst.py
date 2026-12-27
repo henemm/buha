@@ -163,7 +163,13 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zuordnen.zahlung.hinweis": "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.",
         # #170: Suche (Wortlaut aus der Spec)
         "suche.platzhalter": "Andere Anhänge, Mails und Belege durchsuchen", "suche.leer": "Nichts gefunden.",
-        "suche.fehler": "Die Suche hat nicht geklappt. Bitte versuche es noch einmal."}
+        "suche.fehler": "Die Suche hat nicht geklappt. Bitte versuche es noch einmal.",
+        # #177: Funde der Belegrecherche im Kasten (Wortlaut aus der Spec)
+        "recherche.sicher": "Sicher", "recherche.sicherheit": "Sicherheit {n} von 100",
+        "recherche.postfach": "Im Postfach gefunden",
+        "recherche.schwach": "Mögliche Rechnung, aber zu unsicher zum Zuordnen: {begruendung}",
+        "recherche.keiner": "Die Recherche hat keinen passenden Beleg gefunden.",
+        "recherche.schritt": "Nächster Schritt: {schritt}"}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -4062,3 +4068,293 @@ async def test_158_ac6_mehr_als_zehn_eigene_adressen_400_nichts_gespeichert(zahl
     assert antwort.status == 400 and await antwort.json() == {"fehler": "zu-viele"}
     assert _belegquelle_158(c) == vorher and len(vorher) == 10
     assert len((await _quellen_158(c))["H1"]) == 11
+
+
+# ==== #177: Funde der Belegrecherche im Kasten zeigen und zuordnen (docs/specs/fast/recherche-funde-kasten.md, AC-2..AC-9) ====
+# Festgelegte Schnittstelle (ADR-0029, ADR-0025):
+# - Je Zahlung zählt die neueste Zeile der Tabelle `recherche`, nur bei `[recherche] aktiv = true` (`k.recherche_aktiv`).
+# - Ein Fund der Stufe `sicher`/`mittel` steht in `vorschlaege` mit dem Zusatz `recherche` = {"stufe", "sicherheit",
+#   "begruendung", …}. Ist der Beleg schon Regel-Vorschlag oder Kandidat, trägt dessen Zeile den Zusatz (kein Doppel);
+#   ein reiner Postfach-Fund bekommt eine eigene Zeile mit `quelle` = "postfach" (ohne Mail-Kennung).
+#   Reihenfolge: sicher, Regel-Vorschläge (höchstens drei), mittel. Zeilen ohne Fund bleiben wie bisher (ohne `recherche`).
+# - Ein schwacher Fund oder `nicht_gefunden` ergibt keinen Vorschlag, sondern `hinweis` = {"stufe" ("schwach" bzw.
+#   "nicht_gefunden"), "sicherheit" (beim Fund, sonst None), "begruendung", "naechster_schritt"}; ohne Hinweis fehlt das Feld.
+# - GET /api/zahlungen/{id}/fund/{sha256}/datei: die Datei unverändert aus Gmail; POST …/zuordnen nimmt einen Postfach-Fund.
+
+BEGRUENDUNG_177 = "Betrag und Absender passen zur Zahlung."
+LINK_177, LIEFERANT_177 = "Rechnung über den Link abrufen", "beim Lieferanten anfordern"
+
+
+def _recherche_177(m, finom_id, **felder):
+    """Eine erfundene Zeile der Tabelle `recherche` (wie `belege recherche` sie schreibt); Vorgabe: mittlerer Postfach-Fund."""
+    import sqlite3
+
+    from belege import recherche
+
+    zeile = {"finom_id": finom_id, "zeitpunkt": "2026-12-20T05:17:00+00:00", "ausgang": "fund", "quelle": "postfach",
+             "teil_id": "1", "sicherheit": 72, "modell_wert": 80, "deckel": 75, "pruefungen": "{}", "stufe": "mittel",
+             "begruendung": BEGRUENDUNG_177, "naechster_schritt": "zuordnen", "kandidaten_hash": "h-" + finom_id,
+             "modell": "sonnet", **felder}
+    db = sqlite3.connect(m.bewegungen)
+    db.execute(recherche.TABELLE)
+    db.execute(f"INSERT INTO recherche ({', '.join(recherche.FELDER)}) VALUES ({', '.join('?' * len(recherche.FELDER))})",
+               [zeile.get(f) for f in recherche.FELDER])
+    db.commit()
+    db.close()
+
+
+def _nicht_gefunden_177(m, finom_id, schritt=LIEFERANT_177, begruendung="Kein Kandidat passt."):
+    _recherche_177(m, finom_id, ausgang="nicht_gefunden", quelle=None, teil_id=None, sicherheit=None, deckel=None,
+                   pruefungen=None, stufe=None, begruendung=begruendung, naechster_schritt=schritt)
+
+
+def _postfach_177(m, name="fund-177.pdf", mail_id="m-fund-177"):
+    """Eine erfundene Mail mit Anhang in der Gmail-Attrappe, die nirgends sonst bekannt ist. Gibt (Prüfsumme, Bytes)."""
+    import hashlib
+
+    from conftest import anhang, gmail_nachricht, pdf
+
+    daten = pdf(text="Erfundene Rechnung " + name)
+    a = anhang(name, von="Erfundener Laden <rechnung@laden.beispiel>", betreff="Ihre Rechnung " + name, datum="2026-12-09",
+               grund="-", daten=daten, mail_id=mail_id)
+    m.service.nachrichten[mail_id] = gmail_nachricht(a)
+    return hashlib.sha256(daten).hexdigest(), daten
+
+
+def _recherche_zeilen_177(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return db.execute("SELECT * FROM recherche ORDER BY rowid").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+def _fund_datei(c, fid, sha):
+    return c.get(f"/api/zahlungen/{fid}/fund/{sha}/datei", headers=c.kopf)
+
+
+def _mit_recherche(z):
+    return [v for v in z["vorschlaege"] if "recherche" in v]
+
+
+async def test_177_ac2_abgeschaltet_keine_angaben_eingeschaltet_schon_nichts_geschrieben(zahlungen_client):
+    # GIVEN Zeilen mit sicher, mittel und schwach, `[recherche] aktiv = false` (Vorgabe)
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x"),
+                                _z167("Z3", datum="2026-12-08", betrag=-3300, gegen="Muster Funk GmbH", zweck="y")],
+                               anhaenge=[])
+    s1, s2, s3 = "1" * 64, "2" * 64, "3" * 64
+    _recherche_177(c.m, "Z1", sha256=s1, mail_id="m-1", stufe="sicher", sicherheit=92)
+    _recherche_177(c.m, "Z2", sha256=s2, mail_id="m-2")
+    _recherche_177(c.m, "Z3", sha256=s3, mail_id="m-3", stufe="schwach", sicherheit=35, naechster_schritt=LINK_177)
+    assert c.m.konfig.recherche_aktiv is False
+    vorher, zeilen = _stand_167(c), _recherche_zeilen_177(c)
+    # WHEN /api/aufgaben, THEN keine Angaben der Recherche
+    aus = await _zahlungen(c)
+    assert [(z["finom_id"], z["vorschlaege"], "hinweis" in z) for z in aus] == [("Z1", [], False), ("Z2", [], False),
+                                                                                  ("Z3", [], False)]
+    # WHEN eingeschaltet, THEN erscheinen sie
+    c.m.konfig.recherche_aktiv = True
+    an = {z["finom_id"]: z for z in await _zahlungen(c)}
+    assert [(v["sha256"], v["recherche"]["stufe"]) for v in an["Z1"]["vorschlaege"]] == [(s1, "sicher")]
+    assert [(v["sha256"], v["recherche"]["stufe"]) for v in an["Z2"]["vorschlaege"]] == [(s2, "mittel")]
+    assert an["Z3"]["vorschlaege"] == [] and an["Z3"]["hinweis"]["stufe"] == "schwach"
+    assert "hinweis" not in an["Z1"] and "hinweis" not in an["Z2"]
+    # Die Anzeige schreibt nichts und fragt Gmail nicht
+    assert _stand_167(c) == vorher and _recherche_zeilen_177(c) == zeilen and c.m.verbindungen == 0
+
+
+async def test_177_ac3_sicherer_fund_auf_offenen_anhang_zuerst_regel_vorschlaege_bleiben_drei(zahlungen_client):
+    # GIVEN drei Regel-Vorschläge und ein sicherer Fund auf einen offenen Anhang, der selbst kein Regel-Vorschlag ist
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("nummer.pdf"), _a167("betrag.pdf"), _a167("betrag-alt.pdf"),
+                                                    _a167("ohne.pdf")])
+    _angaben_167(c, "nummer.pdf", 500, nummer="RE-2026-118")
+    _angaben_167(c, "betrag.pdf", 11900, datum="2026-12-08")
+    _angaben_167(c, "betrag-alt.pdf", 11900, datum="2026-12-05")
+    regel = [c.m.sha(n) for n in ("nummer.pdf", "betrag.pdf", "betrag-alt.pdf")]
+    assert [v["sha256"] for v in (await _zahlungen(c))[0]["vorschlaege"]] == regel  # Vorbedingung: ohne Recherche
+    c.m.konfig.recherche_aktiv = True
+    fund = c.m.sha("ohne.pdf")
+    _recherche_177(c.m, "Z1", quelle="merkliste", sha256=fund, mail_id="m-ohne.pdf", stufe="sicher", sicherheit=92)
+    # WHEN /api/aufgaben
+    v = (await _zahlungen(c))[0]["vorschlaege"]
+    # THEN der Fund zuerst, mit Stufe, Sicherheit und Begründung; die drei Regel-Vorschläge danach, nichts doppelt
+    assert [x["sha256"] for x in v] == [fund, *regel]
+    assert {k: v[0]["recherche"][k] for k in ("stufe", "sicherheit", "begruendung")} == \
+        {"stufe": "sicher", "sicherheit": 92, "begruendung": BEGRUENDUNG_177}
+    assert (v[0]["quelle"], v[0]["dateiname"]) == ("anhang", "ohne.pdf")  # die Zeile des Kandidaten
+    assert all("recherche" not in x for x in v[1:])
+
+
+async def test_177_ac3_fund_ist_auch_regel_vorschlag_dessen_zeile_traegt_die_angaben(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("nummer.pdf"), _a167("betrag.pdf")])
+    _angaben_167(c, "nummer.pdf", 500, nummer="RE-2026-118")
+    _angaben_167(c, "betrag.pdf", 11900, datum="2026-12-08")
+    c.m.konfig.recherche_aktiv = True
+    fund = c.m.sha("betrag.pdf")
+    _recherche_177(c.m, "Z1", quelle="merkliste", sha256=fund, mail_id="m-betrag.pdf", stufe="sicher", sicherheit=92)
+    v = (await _zahlungen(c))[0]["vorschlaege"]
+    assert [x["sha256"] for x in v] == [fund, c.m.sha("nummer.pdf")]  # kein Doppel, der sichere Fund ganz oben
+    assert v[0]["gruende"] == ["betrag"] and v[0]["recherche"]["stufe"] == "sicher"
+    assert v[0]["recherche"]["sicherheit"] == 92 and v[0]["recherche"]["begruendung"] == BEGRUENDUNG_177
+    assert "recherche" not in v[1]
+
+
+async def test_177_ac4_mittlerer_postfach_fund_eigene_zeile_nach_den_regel_vorschlaegen(zahlungen_client):
+    # GIVEN zwei Regel-Vorschläge und ein mittlerer Fund, dessen Prüfsumme nirgends sonst bekannt ist
+    c = await zahlungen_client([_z167()], anhaenge=[_a167("nummer.pdf"), _a167("betrag.pdf")])
+    _angaben_167(c, "nummer.pdf", 500, nummer="RE-2026-118")
+    _angaben_167(c, "betrag.pdf", 11900, datum="2026-12-08")
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177", stufe="mittel", sicherheit=72)
+    # WHEN /api/aufgaben
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    text = await antwort.text()
+    v = json.loads(text)["zahlungen"][0]["vorschlaege"]
+    # THEN eine Zeile mit Quelle postfach, Sicherheit und Begründung, nach den Regel-Vorschlägen
+    assert [x["sha256"] for x in v] == [c.m.sha("nummer.pdf"), c.m.sha("betrag.pdf"), sha]
+    assert v[2]["quelle"] == "postfach"
+    assert {k: v[2]["recherche"][k] for k in ("stufe", "sicherheit", "begruendung")} == \
+        {"stufe": "mittel", "sicherheit": 72, "begruendung": BEGRUENDUNG_177}
+    assert "m-fund-177" not in text and "mail_id" not in text and "teil_id" not in text  # keine Mail-Kennungen
+    assert c.m.verbindungen == 0  # die Anzeige fragt Gmail nicht
+
+
+async def test_177_ac5_schwach_und_nicht_gefunden_nur_hinweis_mit_naechstem_schritt(zahlungen_client):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x")],
+                               anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    begruendung = "Betrag passt, die Rechnung liegt nur als Link vor."
+    _recherche_177(c.m, "Z1", sha256="5" * 64, mail_id="m-schwach", teil_id="mail", stufe="schwach", sicherheit=35,
+                   begruendung=begruendung, naechster_schritt=LINK_177)
+    _nicht_gefunden_177(c.m, "Z2")
+    antwort = await c.get("/api/aufgaben", headers=c.kopf)
+    text = await antwort.text()
+    z = {x["finom_id"]: x for x in json.loads(text)["zahlungen"]}
+    felder = ("stufe", "sicherheit", "begruendung", "naechster_schritt")
+    assert z["Z1"]["vorschlaege"] == [] and z["Z2"]["vorschlaege"] == []
+    assert {k: z["Z1"]["hinweis"].get(k) for k in felder} == \
+        {"stufe": "schwach", "sicherheit": 35, "begruendung": begruendung, "naechster_schritt": LINK_177}
+    assert {k: z["Z2"]["hinweis"].get(k) for k in felder} == \
+        {"stufe": "nicht_gefunden", "sicherheit": None, "begruendung": "Kein Kandidat passt.",
+         "naechster_schritt": LIEFERANT_177}
+    assert "m-schwach" not in text and "5" * 64 not in text  # kein Fundort eines schwachen Funds
+
+
+async def test_177_ac6_veraltete_funde_fehlen(zahlungen_client):
+    # GIVEN Funde auf eine schon zugeordnete Datei und auf einen weggelassenen Anhang, dazu ein gültiger Fund (Gegenprobe)
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x"),
+                                _z167("Z3", datum="2026-12-08", betrag=-3300, gegen="Muster Funk GmbH", zweck="y"),
+                                _z167("Z4", datum="2026-12-07", betrag=-4400, gegen="Muster Versand", zweck="z")],
+                               anhaenge=[_a167("weg.pdf", stand="weglassen")])
+    c.m.konfig.recherche_aktiv = True
+    vergeben = _beleg_167(c, "vergeben-177", "vergeben-177.pdf", 11900, zugeordnet_an="Z-ALT")
+    vergeben_schwach = _beleg_167(c, "vergeben-177-b", "vergeben-177-b.pdf", 3300, zugeordnet_an="Z-ALT-2")
+    weg = c.m.sha("weg.pdf")
+    gueltig, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=vergeben, mail_id="m-vergeben")
+    _recherche_177(c.m, "Z2", quelle="merkliste", sha256=weg, mail_id="m-weg.pdf")
+    _recherche_177(c.m, "Z3", sha256=vergeben_schwach, mail_id="m-vergeben-b", stufe="schwach", sicherheit=30)
+    _recherche_177(c.m, "Z4", sha256=gueltig, mail_id="m-fund-177")
+    # WHEN /api/aufgaben
+    z = {x["finom_id"]: x for x in await _zahlungen(c)}
+    # THEN fehlen die veralteten Funde: kein Vorschlag, kein Hinweis
+    for fid, sha in (("Z1", vergeben), ("Z2", weg), ("Z3", vergeben_schwach)):
+        assert sha not in [v["sha256"] for v in z[fid]["vorschlaege"]], fid
+        assert _mit_recherche(z[fid]) == [] and "hinweis" not in z[fid], fid
+    assert [v["sha256"] for v in _mit_recherche(z["Z4"])] == [gueltig]
+
+
+async def test_177_ac7_datei_eines_postfach_funds_unveraendert_nichts_archiviert(zahlungen_client):
+    # GIVEN ein mittlerer Postfach-Fund (Mail in der Attrappe), dazu Funde anderer Zahlungen, ein schwacher Fund, ein
+    # älterer Fund derselben Zahlung und eine nicht offene Zahlung mit Fund
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x"),
+                                _z167("Z3", datum="2026-12-08", betrag=-3300, gegen="Muster Funk GmbH", zweck="y"),
+                                _z167("Z4", datum="2026-12-07", betrag=-4400, gegen="Muster Versand", zweck="z")],
+                               anhaenge=[], zugeordnet=("Z4",))
+    c.m.konfig.recherche_aktiv = True
+    alt, _ = _postfach_177(c.m, "alt-177.pdf", "m-alt-177")
+    sha, original = _postfach_177(c.m)
+    fremd, _ = _postfach_177(c.m, "fremd-177.pdf", "m-fremd-177")
+    schwach, _ = _postfach_177(c.m, "schwach-177.pdf", "m-schwach-177")
+    nicht_offen, _ = _postfach_177(c.m, "zu-177.pdf", "m-zu-177")
+    _recherche_177(c.m, "Z1", sha256=alt, mail_id="m-alt-177", zeitpunkt="2026-12-19T05:17:00+00:00")
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177")
+    _recherche_177(c.m, "Z2", sha256=fremd, mail_id="m-fremd-177")
+    _recherche_177(c.m, "Z3", sha256=schwach, mail_id="m-schwach-177", stufe="schwach", sicherheit=30)
+    _recherche_177(c.m, "Z4", sha256=nicht_offen, mail_id="m-zu-177")
+    vorher = _stand_167(c)
+    # WHEN die Datei angesehen wird, THEN kommt sie unverändert, archiviert wird nichts
+    antwort = await _fund_datei(c, "Z1", sha)
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.read() == original
+    assert _stand_167(c) == vorher
+    # fremde Prüfsumme, Fund einer anderen Zahlung, älterer Fund, schwacher Fund, nicht offene Zahlung: 404
+    for fid, h in (("Z1", "0" * 64), ("Z1", fremd), ("Z1", alt), ("Z3", schwach), ("Z4", nicht_offen)):
+        assert (await _fund_datei(c, fid, h)).status == 404, (fid, h)
+    assert _stand_167(c) == vorher
+
+
+async def test_177_ac8_postfach_fund_zuordnen_unveraendert_ins_archiv_eine_zeile_manuell(zahlungen_client):
+    from belege import archiv
+
+    # GIVEN derselbe mittlere Postfach-Fund
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x")],
+                               anhaenge=[_a167("anderer.pdf")])
+    c.m.konfig.recherche_aktiv = True
+    sha, original = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177")
+    merkliste_vorher = c.m.zustand_roh()
+    # WHEN zugeordnet
+    antwort = await _zuordnen(c, "Z1", sha)
+    # THEN liegt die Datei unverändert im Archiv, genau eine Zeile „manuell“, Merkliste unverändert, Zahlung erledigt
+    assert antwort.status == 200, await antwort.text()
+    assert await antwort.json() == {"ok": True, "sha256": sha, "dateiname": "fund-177.pdf"}
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(sha)) == original
+    assert [e.sha256 for e in c.m.index()] == [sha]
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 11900, "manuell")]
+    assert c.m.zustand_roh() == merkliste_vorher
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def test_177_ac9_kein_fund_dieser_zahlung_schwach_oder_mail_weg_nichts_geschrieben(zahlungen_client):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-2500, gegen="Erfundener Laden", zweck="x"),
+                                _z167("Z3", datum="2026-12-08", betrag=-3300, gegen="Muster Funk GmbH", zweck="y")],
+                               anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    weg, _ = _postfach_177(c.m, "weg-177.pdf", "m-weg-177")
+    fremd, _ = _postfach_177(c.m, "fremd-177.pdf", "m-fremd-177")
+    schwach, _ = _postfach_177(c.m, "schwach-177.pdf", "m-schwach-177")
+    _recherche_177(c.m, "Z1", sha256=weg, mail_id="m-weg-177")
+    _recherche_177(c.m, "Z2", sha256=fremd, mail_id="m-fremd-177")
+    _recherche_177(c.m, "Z3", sha256=schwach, mail_id="m-schwach-177", stufe="schwach", sicherheit=30)
+    del c.m.service.nachrichten["m-weg-177"]  # die Mail liegt nicht mehr im Postfach
+    vorher = _stand_167(c)
+    # Prüfsumme, die kein Fund dieser Zahlung ist (aber einer anderen): 404; schwacher Fund: 404
+    assert (await _zuordnen(c, "Z1", fremd)).status == 404
+    assert (await _zuordnen(c, "Z3", schwach)).status == 404
+    # Mail nicht mehr im Postfach: 410 weg
+    antwort = await _zuordnen(c, "Z1", weg)
+    assert antwort.status == 410 and await antwort.json() == {"fehler": "weg"}
+    assert _stand_167(c) == vorher
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1", "Z2", "Z3"]
+    assert (await _zuordnen(c, "Z2", fremd)).status == 200  # der Weg selbst ist da: der eigene Fund geht
+
+
+async def test_177_ac9_gmail_fehler_503_postfach_nichts_geschrieben(zahlungen_client):
+    c = await zahlungen_client([_z167()], anhaenge=[])
+    c.m.konfig.recherche_aktiv = True
+    sha, _ = _postfach_177(c.m)
+    _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177")
+    c.m.kaputt = True
+    vorher = _stand_167(c)
+    antwort = await _zuordnen(c, "Z1", sha)
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "postfach"}
+    assert _stand_167(c) == vorher and _zuordnung_zeilen(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+    c.m.kaputt = False
+    assert (await _zuordnen(c, "Z1", sha)).status == 200  # Gmail wieder erreichbar: der Fund geht

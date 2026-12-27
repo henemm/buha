@@ -233,6 +233,23 @@ def _ohne_kandidat(zahlung: dict) -> dict:
             "naechster_schritt": PORTAL if any(d in gegen for d in zuordnung.ZAHLUNGSDIENSTE) else LIEFERANT}
 
 
+def lies_funde(pfad: Path) -> dict[str, dict]:
+    """#177: je Zahlung die neueste Zeile der Tabelle `recherche`, nur lesend; ohne Datei, Tabelle oder bei unlesbarer
+    Datenbank leer."""
+    if not Path(pfad).is_file():
+        return {}
+    try:
+        db = sqlite3.connect(f"{Path(pfad).resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+        try:
+            db.row_factory = sqlite3.Row
+            zeilen = db.execute(f"SELECT {', '.join(FELDER)} FROM recherche ORDER BY rowid").fetchall()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return {}
+    return {z["finom_id"]: dict(z) for z in zeilen}
+
+
 def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
     """Höchstens `max_je_lauf` offene Ausgaben ab [zuordnung] ab bis heute minus `tage_nachlauf`, neueste zuerst;
     unveränderte Kandidaten fragen nicht neu. Ohne `aufruf`: `relevanz.rufe`, zur Zeit des Aufrufs nachgeschlagen."""
