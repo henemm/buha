@@ -153,6 +153,10 @@ button{font:inherit;color:inherit;cursor:pointer}
   #anhaenge{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr)}
   #anhangListe,#anhaenge > .detail{grid-row:2;align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:28px}
   #anhaenge > .detail{grid-column:2;padding-top:0}
+  /* #212 (Entwurf A): Knopfreihe und Rückfrage kleben unten in der rollenden Spalte, als Glas wie die Leiste */
+  #anhang #entscheiden,#anhang #frage{position:sticky;bottom:0;z-index:3;padding:8px;border-radius:16px;background:var(--glas);
+    -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:var(--glas-schatten)}
+  #anhang #frage{padding:14px 16px}
 }
 /* #48: Absender, Betreff und Grund-Marke brechen um, statt abgeschnitten zu werden; die Marke steht in eigener Zeile unter dem Betreff */
 #anhangZeilen .txt b,#anhangZeilen .txt span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}

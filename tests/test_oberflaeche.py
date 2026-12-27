@@ -5377,8 +5377,9 @@ async def test_171_ac3_kasten_bei_anhang_und_mail_knopf_ohne_zahlung_archivieren
     await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_visible()
     await expect(knopf(seite, "Archivieren")).to_have_count(0)
     await expect(knopf(seite, "Weglassen")).to_be_visible()
-    oben, unten = await kasten.bounding_box(), await knopf(seite, "Ohne Zahlung archivieren").bounding_box()
-    assert oben["y"] + oben["height"] <= unten["y"]
+    # #212: am Desktop klebt die Knopfreihe unten über dem Kasten, deshalb zählt die Reihenfolge im Inhalt
+    assert await kasten.evaluate("k => !!(k.compareDocumentPosition(document.querySelector('#entscheiden'))"
+                                 " & Node.DOCUMENT_POSITION_FOLLOWING)")
     # WHEN die offene Mail gewählt wird, THEN derselbe Kasten mit ihrer Zahlung
     await anhang_zeile(seite, "Ihre Reiseunterlagen").click()
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
@@ -6669,8 +6670,10 @@ async def test_212_ac1_knoepfe_ohne_rollen_im_sichtbaren_bereich_und_klickbar(an
         await expect(ort).to_be_visible()
         assert await im_detail_sichtbar_212(seite, ort), name
         assert await oben_auf_212(seite, ort), name
-    await knopf(seite, "Ohne Zahlung archivieren").click()
-    await expect(seite.locator("#frage")).to_be_visible()
+    sha = seite.m.sha("scan-auftrag-118.pdf")
+    await knopf(seite, "Ohne Zahlung archivieren").click()  # ohne force; der Mausklick archiviert ohne Rückfrage (#13)
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
+    assert [e.sha256 for e in seite.m.index()] == [sha]
 
 
 async def test_212_ac2_nach_rollen_bis_unten_knoepfe_sichtbar_letzte_zeile_und_hinweis_erreichbar(anhaenge_seite):
