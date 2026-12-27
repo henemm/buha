@@ -217,7 +217,7 @@ function zeileBauen(b) {
   const z = el('button', 'zeile' + (b.sha256 === gewaehlt ? ' gewaehlt' : ''));
   z.type = 'button';
   const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
-  sym.append($(b.quelle === 'gmail' ? '#symMail' : '#symOrdner').content.cloneNode(true));
+  sym.append($(b.quelle === 'gmail' || b.quelle === 'imap' ? '#symMail' : '#symOrdner').content.cloneNode(true));
   txt.append(el('b', null, absender(b)), el('span', null, b.betreff || art(b)));
   rechts.append(el('time', null, fTag.format(datum(b))));
   if (b.format === 'zugferd' || b.format === 'e-rechnung-xml') rechts.append(el('i', 'marke', T['belege.marke.erechnung']));

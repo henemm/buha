@@ -576,6 +576,17 @@ async def test_12_f003_anzeigename_mit_spitzen_klammern(belege_seite):
     await expect(seite.locator("#beleg h2")).to_have_text("Firma <Nord> GmbH")
 
 
+
+async def test_260_ac9_beleg_aus_dem_firmenpostfach_mit_mail_zeichen_und_herkunft(belege_seite):
+    """#260: `quelle` „imap“ trägt das Mail-Zeichen wie Gmail, die Angaben nennen „Firmenpostfach“."""
+    seite = await belege_seite([{
+        "dateiname": "ERF-260.pdf", "daten": b"%PDF-1.4 erfunden 260", "format": "pdf", "mime": "application/pdf",
+        "quelle": "imap", "empfangen_am": "2026-12-22T09:30:00+00:00", "aufgenommen_am": "2026-12-22T09:35:00+00:00",
+        "quell_info": {"von": "Beispiel Druck GmbH <rechnung@druck.example>", "betreff": "Ihre Rechnung ERF-260"}}])
+    await expect(seite.locator("#belegListe .zeile .sym svg rect")).to_have_count(1)  # das Mail-Zeichen (#symMail)
+    await expect(seite.locator("#beleg h2")).to_have_text("Beispiel Druck GmbH")
+    assert ["Quelle", "Firmenpostfach"] in await angaben(seite)
+
 # ---- #12 F002: Wechsel der Ansicht, während eine Antwort noch aussteht ---------------------------------------------
 
 async def test_12_f002_spaete_antwort_ueberschreibt_die_ansicht_nicht(belege_seite):
