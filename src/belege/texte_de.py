@@ -6,6 +6,9 @@ TEXTE = {
     "aufgaben.leer.titel": "Alles erledigt",
     "aufgaben.leer.satz": "Im Moment wartet nichts auf dich.",
     "fehler.verbindung": "Keine Verbindung.",
+    # #281: Fehlerzeile beim Laden einer Ansicht: das eigene Netz fehlt oder BuHa selbst ist gestört
+    "fehler.netz": "Kein Netz. BuHa versucht es von selbst wieder.",
+    "fehler.dienst": "BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.",
     "fehler.nochmal": "Erneut versuchen",
     "neu.titel": "Neue Version verfügbar",
     "neu.satz": "BuHa lädt dabei einmal neu.",
@@ -429,6 +432,27 @@ TEXTE = {
     "uebergabe.art.erst": "Erstes Paket",
     "uebergabe.art.nachlieferung": "Nachlieferung",
     "uebergabe.herunterladen": "Herunterladen",
+    # #284: Fenster „Claude“ (Verbindungen sehen, trennen, einrichten); „Schließen“ und „Esc“ wie im Tastenkürzel-Blatt
+    "claude.titel": "Claude",
+    "claude.unter": "Claude kann über diese Verbindungen Belege lesen und offene Anhänge nach deinem Ja ablegen.",
+    "claude.verbindungen": "Verbindungen",
+    "claude.seit": "Verbunden am {datum}",
+    "claude.zuletzt": "Zuletzt genutzt am {datum}",
+    "claude.keine": "Noch keine Verbindung.",
+    "claude.trennen": "Trennen",
+    "claude.frage": "Verbindung vom {datum} trennen? Claude kann über sie danach nichts mehr in BuHa lesen oder ändern. "
+                    "Du kannst Claude später neu verbinden.",
+    "claude.abbrechen": "Abbrechen",
+    "claude.fehler": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+    "claude.verbinden": "Claude verbinden",
+    "claude.schritt.1": "In Claude: Einstellungen › Konnektoren › Eigenen Konnektor hinzufügen.",
+    "claude.schritt.2": "Diese Adresse eintragen:",
+    "claude.schritt.3": "„Verbinden“ wählen.",
+    "claude.schritt.4": "BuHa öffnet sich: anmelden und „Erlauben“ wählen.",
+    "claude.schritt.5": "Zurück in Claude: fertig. Die Verbindung steht dann hier.",
+    "claude.kopieren": "Kopieren",
+    "claude.kopiert": "Kopiert.",
+    "claude.kopieren.fehler": "Kopieren ging nicht. Markiere die Adresse und kopiere sie selbst.",
 }
 
 
@@ -443,7 +467,8 @@ ZUSTIMMUNG = {
     "zustimmung.hinweis": "Nach dem Erlauben geht es zurück zu claude.ai.",
     "zustimmung.erlauben": "Erlauben",
     "zustimmung.abbrechen": "Abbrechen",
-    "zustimmung.fuss": "Den Zugang beendest du in claude.ai unter Einstellungen → Konnektoren.",
+    "zustimmung.fuss": "Trennen kannst du die Verbindung in BuHa unter Konto › Claude oder in claude.ai unter "
+                       "Einstellungen › Konnektoren.",
     "zustimmung.fehler": "Diese Anfrage kann BuHa nicht annehmen.",
 }
 
