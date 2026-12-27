@@ -1,0 +1,14 @@
+{
+  "fassung": 1,
+  "merkmale": [
+    "claude"
+  ],
+  "ausnahmen": [
+    {
+      "kennung": "PWA-11",
+      "grund": "Die App legt keine Belegdaten auf dem Gerät ab.",
+      "seit": "2026-12-27",
+      "beleg": "henemm-infra#1027"
+    }
+  ]
+}
