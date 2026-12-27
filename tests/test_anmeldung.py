@@ -203,7 +203,7 @@ async def test_ac2_freie_routen_ohne_sitzung(d):
     assert await (await d.holen("/api/texte/de")).json() == texte_de.TEXTE
 
 
-FREI = {"/", "/app/{pfad}", "/sw.js", "/manifest.webmanifest", "/api/gesundheit", "/api/texte/de",
+FREI = {"/", "/app/{pfad}", "/sw.js", "/manifest.webmanifest", "/api/gesundheit", "/api/texte/de", "/api/version",  # #236
         "/api/anmeldung/code", "/api/anmeldung/pruefen", "/api/anmeldung/abmelden",
         "/token", "/register", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server",  # #16
         "/authorize"}  # #66: GET und POST prüfen die Sitzung selbst
