@@ -1,0 +1,12 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-282
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 725 items / 715 deselected / 10 selected
+
+tests/test_oberflaeche.py ..........                                     [100%]
+
+Browserstarts: chromium=0, webkit=1, chromium-kanal=1
+====================== 10 passed, 715 deselected in 6.22s ======================
