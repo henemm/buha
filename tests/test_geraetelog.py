@@ -62,6 +62,8 @@ def test_286_pruefen_nimmt_gueltige_zeilen():
     koerper(geraet=12345678), {"geraet": GERAET, "zeilen": []}, {"geraet": GERAET, "zeilen": zeile()},
     koerper(*[zeile(i) for i in range(1, 502)]),
     koerper(zeile(s=0)), koerper(zeile(s=-1)), koerper(zeile(s=1.5)), koerper(zeile(s="1")), koerper(zeile(s=True)),
+    koerper(zeile(s=2 ** 63)), koerper(zeile(s=2 ** 70)), koerper(zeile(t=2 ** 63)),  # über der Grenze von SQLite
+    koerper(zeile(d={"zahl": 2 ** 63})), koerper(zeile(d={"zahl": -2 ** 63 - 1})),
     koerper(zeile(t=-1)), koerper(zeile(t=1.5)), koerper(zeile(t=None)), koerper(zeile(t=False)),
     koerper(zeile(k="unbekannt")), koerper(zeile(k=None)),
     koerper(zeile(d=[])), koerper(zeile(d="text")), koerper(zeile(d={"pfad": {"tief": 1}})), koerper(zeile(d={"liste": [1]})),
@@ -103,6 +105,18 @@ async def test_286_ac4_koerper_ausserhalb_der_grenzen_400(client, daten):
     await angemeldet(client)
     antwort = await senden(client, daten)
     assert antwort.status == 400 and await antwort.json() == {"fehler": "geraetelog"}
+    assert gespeichert(client.buha) == []
+
+
+def test_286_pruefen_nimmt_zahlen_bis_zur_grenze_von_sqlite():
+    assert geraetelog.pruefen(koerper(zeile(s=2 ** 63 - 1, t=2 ** 63 - 1, d={"zahl": 2 ** 63 - 1, "klein": -2 ** 63})))
+
+
+async def test_286_ac4_zu_grosse_zahl_400_statt_500(client):
+    await angemeldet(client)
+    for daten in (koerper(zeile(s=2 ** 70)), koerper(zeile(t=2 ** 63)), koerper(zeile(d={"zahl": 2 ** 63}))):
+        antwort = await senden(client, daten)
+        assert antwort.status == 400 and await antwort.json() == {"fehler": "geraetelog"}
     assert gespeichert(client.buha) == []
 
 

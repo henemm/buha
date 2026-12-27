@@ -8,6 +8,7 @@ import re
 ARTEN = frozenset({"start", "sichtbar", "verborgen", "online", "offline", "anfrage", "haengt", "stau", "fehler", "ablehnung"})
 ZEILEN_HOECHSTENS, FELDER_HOECHSTENS, TEXT_HOECHSTENS, DATEN_HOECHSTENS = 500, 8, 200, 2000
 AUFBEWAHREN = 60 * 86400
+GANZ_HOECHSTENS = 2 ** 63 - 1  # größte ganze Zahl in SQLite; darüber 400 statt OverflowError (500)
 _GERAET = re.compile(r"[A-Za-z0-9-]{8,64}")
 _FELD = re.compile(r"[a-z]{1,16}")
 TABELLE = """CREATE TABLE IF NOT EXISTS geraetelog(geraet TEXT, nr INTEGER, zeit INTEGER, art TEXT, daten TEXT, empfangen REAL,
@@ -19,13 +20,13 @@ def anlegen(db) -> None:
 
 
 def _ganz(wert, mindestens: int) -> bool:
-    return isinstance(wert, int) and not isinstance(wert, bool) and wert >= mindestens
+    return isinstance(wert, int) and not isinstance(wert, bool) and mindestens <= wert <= GANZ_HOECHSTENS
 
 
 def _wert_gut(wert) -> bool:
     if isinstance(wert, str):
         return len(wert) <= TEXT_HOECHSTENS
-    return wert is None or isinstance(wert, (bool, int))
+    return wert is None or isinstance(wert, bool) or _ganz(wert, -GANZ_HOECHSTENS - 1)
 
 
 def _zeile_gut(z) -> bool:
@@ -44,7 +45,8 @@ def _daten(d: dict) -> str:
 
 
 def pruefen(koerper) -> bool:
-    """Feste Grenzen: Gerät 8–64 Zeichen [A-Za-z0-9-], 1–500 Zeilen {s, t, k, d}, d flach mit höchstens 8 Feldern."""
+    """Feste Grenzen: Gerät 8–64 Zeichen [A-Za-z0-9-], 1–500 Zeilen {s, t, k, d}, d flach mit höchstens 8 Feldern;
+    ganze Zahlen höchstens 2^63−1."""
     if not isinstance(koerper, dict) or not isinstance(g := koerper.get("geraet"), str) or not _GERAET.fullmatch(g):
         return False
     zeilen = koerper.get("zeilen")
