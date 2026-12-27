@@ -11,7 +11,7 @@ beantwortet `{typ:'kennung'}` und `{typ:'wort'}`, Vorrat `buha-<Kennung>` enthä
 ist eine Prüfsumme über `web/` und `texte_de.TEXTE`; Karte `#neu` in `index.html` (`neuTitel`, `neuSatz`, `neuSpaeter`,
 `neuLaden`), Gestaltung `.neu` in `app.css`.
 
-## Lösung (Variante A: in der bestehenden Karte unten)
+## Lösung (Variante A: in der bestehenden Karte unten, vom PO gewählt am 27.12.2026)
 1. **Notizen im Textkatalog** `texte_de.TEXTE` (Muster Paula): je Auslieferung eine Notiz `notiz.<n>.satz` (ein Satz) und
    `notiz.<n>.punkt.<k>` (Einzelheiten, k lückenlos ab 1, auch keine), n lückenlos ab 1. Höchste Notiz = höchstes n.
    Erste Notiz (n = 1) beschreibt diese Neuerung (Wortlaut unten).
@@ -40,6 +40,9 @@ ist eine Prüfsumme über `web/` und `texte_de.TEXTE`; Karte `#neu` in `index.ht
    Neuladen sie nicht wiederholt; „OK“ schließt die Karte. Wartet zugleich eine neue Fassung, zeigt die Karte nur diese (5),
    ab demselben Merker, also inklusive der verpassten Notizen (Kotoba `noteUpdated`).
 7. Alle sichtbaren Wörter stehen im Textkatalog; `app.js` enthält keinen Wortlaut.
+8. **Für #266 lesbar:** Eine reine Funktion `notizenSeit(texte, von, bis)` in `app.js` liefert die Notizen mit Nummer > `von`
+   und ≤ `bis` als Liste `{nummer, satz, punkte}`, neueste zuerst; Karte 5 und 6 nutzen nur sie. Mit `von = 0` ist sie die
+   Liste aller Versionen, die #266 im Konto-Menü zeigt; dafür ändert sich am Katalog nichts.
 
 ### Sichtbare Texte (wörtlich, neue Schlüssel)
 - `notiz.mehr` „Mehr erfahren“, `notiz.weniger` „Weniger“, `notiz.standard` „Kleine Fehlerbehebungen und Verbesserungen.“
@@ -61,7 +64,8 @@ ist eine Prüfsumme über `web/` und `texte_de.TEXTE`; Karte `#neu` in `index.ht
 - **AC-8:** Given Merker 1 und die Seite startet mit einer Fassung mit höchster Notiz 3 (ohne vorherigen Tipp) / When die Seite geladen ist / Then zeigt die Karte unten „Aktualisiert“, „Du benutzt jetzt ‹Wort›.“, „2 Aktualisierungen auf einmal:“ mit den Sätzen der Notizen 3 und 2 und „OK“; der Merker ist 3; nach „OK“ ist die Karte weg, und nach erneutem Laden erscheint sie nicht wieder.
 - **AC-9:** Given kein Merker auf dem Gerät und die laufende Fassung hat höchste Notiz 1 / When die Seite geladen ist / Then erscheint einmal „Aktualisiert“ mit dem Satz von Notiz 1 und „Mehr erfahren“ (drei Punkte); danach ist der Merker 1.
 - **AC-10:** Given die Karten aus AC-3 und AC-8 in hell und dunkel / When ihre Texte geprüft werden / Then hat jede Schrift auf der Karte mindestens 4,5 : 1 Kontrast, die Karte bleibt unten mittig über dem Inhalt wie in #27 AC-12, und `app.js` enthält keinen der neuen Wortlaute.
-- **AC-11 (nachgelagert):** Given der ausgelieferte Stand auf dem Server / When der Dienst `/api/texte/de` liefert / Then enthält er `notiz.1.satz` und der Stand steht in `tests/notizen_stand.json` als letzter Eintrag (Beleg per `workflow.py nachweis`).
+- **AC-11:** Given ein erfundener Katalog mit den Notizen 1 bis 3 (Notiz 2 ohne Punkte) / When `notizenSeit(texte, 0, 3)` und `notizenSeit(texte, 1, 2)` laufen / Then liefert die erste die Notizen 3, 2, 1 mit Satz und Punkten in dieser Reihenfolge (Notiz 2 mit leerer Punkteliste), die zweite nur Notiz 2.
+- **AC-12 (nachgelagert):** Given der ausgelieferte Stand auf dem Server / When der Dienst `/api/texte/de` liefert / Then enthält er `notiz.1.satz` und der Stand steht in `tests/notizen_stand.json` als letzter Eintrag (Beleg per `workflow.py nachweis`).
 
 ## Was darf sich nicht ändern
 - Ablauf der neuen Fassung aus #27/#61: erster Besuch ohne Karte und ohne Neuladen, „Später“ blendet aus, „Aktualisieren“
@@ -70,15 +74,16 @@ ist eine Prüfsumme über `web/` und `texte_de.TEXTE`; Karte `#neu` in `index.ht
 - Keine echten Daten; Beispielnotizen in Tests sind erfunden.
 
 ## Nicht dabei
-- Variante B (Fenster mittig mit Abdunkelung): verworfen, sofern der PO nicht B wählt.
-- Eine eigene Seite „Alle Neuerungen“ oder ein Verlauf im Tastenkürzel-Blatt.
+- Variante B (Fenster mittig mit Abdunkelung): vom PO verworfen (27.12.2026).
+- Konto-Menü mit Version und „Was ist neu“ (alle Neuerungen jederzeit nachlesbar): #266, eigene Sitzung danach. Auch keine
+  eigene Seite „Alle Neuerungen“ und kein Verlauf im Tastenkürzel-Blatt in #238.
 - Notizen in anderen Sprachen; Versionswort selbst (#236).
 
 ## Test Plan
 Erfundene Daten, zuerst rot. `tests/test_notizen.py` (neu): AC-1, AC-2 (Prüfung als Kopie von Paula `test_dienst.py`
 `notizen_stand_pruefen`). `tests/test_oberflaeche.py` mit dem Aufbau `versionen` (`ausliefern` ergänzt um erfundene Notizen
-in `texte_de.TEXTE` per `monkeypatch`, Merker per `localStorage` gesetzt): AC-3 bis AC-10; Browsertests laufen nur in CI
-(am MacBook ausgenommen). AC-11 nach Auslieferung.
+in `texte_de.TEXTE` per `monkeypatch`, Merker per `localStorage` gesetzt): AC-3 bis AC-11 (AC-11 per `seite.evaluate`); Browsertests laufen nur in CI
+(am MacBook ausgenommen). AC-12 nach Auslieferung.
 
 ## Scope
 `src/belege/texte_de.py`, `src/belege/web/app.js`, `src/belege/web/index.html`, `src/belege/web/app.css`,
