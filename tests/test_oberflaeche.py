@@ -7689,7 +7689,13 @@ async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused
     await seite.route("**/api/version", lambda r: r.abort())
     await seite.goto(adresse + "/")
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-    await hilfe_oeffnen(seite)
+    dialog = seite.get_by_role("dialog", name="Tastenkürzel")
+    for _ in range(5):  # WebKit nimmt die Taste mitunter erst, wenn die Seite fertig fokussiert ist
+        await seite.keyboard.press("?")
+        if await dialog.is_visible():
+            break
+        await seite.wait_for_timeout(300)
+    await expect(dialog).to_be_visible()
     await expect(seite.locator("#version")).to_be_hidden()
     await kontext.close()
 
