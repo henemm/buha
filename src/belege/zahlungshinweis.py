@@ -29,6 +29,8 @@ _STAND = {"hinweis": "wartet", "vorschlag": "vorschlag", "uebernommen": "erledig
           "rueckfrage": "rueckfrage", "antwort": "wartet",
           "ticket": "ticket"}  # #244: Ticket zum fehlenden Abrufweg angelegt  # #206: Rückfrage von Claude, Antwort des Betreibers
 VERSUCHE = 3  # #206: so viele Fehler auf den jüngsten Eintrag, dann „ungedeutet“
+REGELN_MAX, ENTSCHEIDUNGEN_MAX = 30, 20  # #248: so viele Regeln und übernommene Vorschläge sieht Claude, die neuesten
+_ANHANG = "anhang:"  # #207: Hinweise zu Anhängen (anhanghinweis.PRAEFIX; Import wäre zirkulär)
 
 
 def _finanzamt(w: str) -> bool:
@@ -117,6 +119,43 @@ def lies(pfad: Path) -> dict[str, list[dict]]:
         alle.setdefault(f, []).append({"nr": nr, "art": art, "text": text, "aktion": json.loads(aktion) if aktion else None,
                                        "bezug": bezug, "zeitpunkt": zeit})
     return alle
+
+
+def fruehere(pfad: Path, ohne: str) -> dict:
+    """#248, nur lesend: Konto der Zahlung `ohne`, die Regeln „Kein Beleg nötig“ und die übernommenen Vorschläge anderer
+    Zahlungen (ohne Anhänge), je neueste zuerst. Fehlt die Datei oder eine Tabelle, sind die Werte leer, und nichts wird
+    angelegt."""
+    leer = {"konto": None, "regeln": [], "entscheidungen": []}
+    if not pfad.exists():
+        return leer
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    try:
+        da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        zeilen = db.execute(
+            "SELECT e.finom_id, v.aktion, (SELECT h.text FROM zahlung_hinweis h WHERE h.finom_id = v.finom_id "
+            "AND h.art IN ('hinweis', 'antwort') AND h.nr < v.nr ORDER BY h.nr DESC LIMIT 1) FROM zahlung_hinweis e "
+            "JOIN zahlung_hinweis v ON v.nr = e.bezug AND v.art = 'vorschlag' WHERE e.art = 'entscheidung' "
+            "AND e.text = 'uebernommen' AND e.finom_id != ? AND substr(e.finom_id, 1, ?) != ? ORDER BY e.nr DESC LIMIT ?",
+            (ohne, len(_ANHANG), _ANHANG, ENTSCHEIDUNGEN_MAX)).fetchall() if "zahlung_hinweis" in da else []
+        bank = {z[0]: z[1:] for z in db.execute(
+            "SELECT finom_id, substr(datum, 1, 10), gegenpartei, iban, zweck FROM transaktion WHERE finom_id IN (%s)"
+            % ", ".join("?" * (len(zeilen) + 1)), (ohne, *(z[0] for z in zeilen)))} if "transaktion" in da else {}
+    finally:
+        db.close()
+    regeln = [{"gegenpartei": r["name"], "grund": r["grund"],
+               "konto": r["schluessel"].removeprefix(zuordnung.KONTO) if r["schluessel"].startswith(zuordnung.KONTO) else None}
+              for r in zuordnung.lies_regeln(pfad)[:REGELN_MAX]]
+    return {"konto": zuordnung.iban(bank.get(ohne, (None,) * 4)[2]), "regeln": regeln,
+            "entscheidungen": [_entschieden(bank.get(f, (None,) * 4), json.loads(a), text) for f, a, text in zeilen]}
+
+
+def _entschieden(zahlung: tuple, aktion: dict, betreiber: str | None) -> dict:
+    """#248: eine übernommene Entscheidung für Claude: Zahlung (Tag, Gegenpartei, Konto, Zweck), Aktion und der letzte
+    Text des Betreibers davor."""
+    tag, name, konto, zweck = zahlung
+    return {"datum": tag, "gegenpartei": name, "konto": zuordnung.iban(konto), "verwendungszweck": zweck,
+            **{k: aktion[k] for k in ("aktion", "grund", "immer", "adresse", "adressen") if k in aktion},
+            "betreiber": betreiber}
 
 
 def vorschlag(pfad: Path, finom_id: str, nr: int) -> tuple[dict, bool] | None:
