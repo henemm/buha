@@ -119,7 +119,7 @@ Zeile erreichbar ist (#202; nur Oberfläche in `src/belege/web/`, keine Änderun
 - Jede Änderung läuft in der Sperre `daten/lauf.lock` (`flock`, dieselbe Datei wie `scripts/taeglicher-lauf.sh`);
   `zustand.json` wird darin frisch gelesen, geprüft und gespeichert. Läuft der tägliche Lauf, antwortet der Dienst mit
   409 `{"fehler": "lauf"}` und ändert nichts; die App meldet das und lässt die Ansicht stehen. Archiv-Fehler: 503 `archiv`.
-  Dieselbe Sperre nehmen die schreibenden Befehle `gmail`, `entscheiden`, `ordner`, `datei`, `index` (Abbruch mit Rückgabewert 3, nichts geändert);
+  Dieselbe Sperre nehmen die schreibenden Befehle `gmail`, `imap`, `entscheiden`, `ordner`, `datei`, `index` (Abbruch mit Rückgabewert 3, nichts geändert);
   das Skript des täglichen Laufs hält sie selbst und gibt das mit `BELEGE_SPERRE_GEHALTEN=1` an `belege` weiter (#52).
 - Mit `BUHA_NUR_LESEN=1` (Abnahme-Instanz, #62) antworten diese drei POSTs sofort mit 403 `{"fehler": "nur-lesen"}`, noch
   vor Sperre, Postfach und Archiv; alles Lesende bleibt. Siehe [betrieb.md](betrieb.md#abnahme-instanz).
@@ -348,6 +348,24 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
   „Belege“ mit der Herkunft „In BuHa nachgereicht“.
 - Oberfläche: Kasten „Beleg nachreichen“ in der Zahlungsansicht (`index.html`, `app.js`, `app.css`), Wortlaute unter
   `nachreichen.…` in `texte_de.py`. Nicht dabei: Hochladen ohne Zahlung, Lösen einer Zuordnung, Claude-Werkzeug dazu.
+
+### Beleg prüfen, Urteil ohne zu schreiben (#252)
+
+Schritt 1 von „Beleg an BuHa geben“ (Ablegen folgt mit #253, Oberfläche mit #254). Eine Datei ohne Vorwahl wird nach den
+Regeln des täglichen Laufs beurteilt; es wird nichts geschrieben. Spec:
+[docs/specs/eingang/beleg-pruefen.md](specs/eingang/beleg-pruefen.md).
+
+- `POST /api/beleg/pruefen` (`dienst.py`, Handler `beleg_pruefen`): Körper roh, Name URL-kodiert im Kopf `X-Dateiname`,
+  Grenzen und Formate wie beim Nachreichen (413 `gross`, 400 `format`). 503 `archiv` ohne Konfiguration oder bei
+  unlesbarem Index, 503 `bestand`, wenn `[erkennung] bestand` gesetzt, aber nicht lesbar ist. Keine Lauf-Sperre (nie 409),
+  und auch die Abnahme-Instanz (`BUHA_NUR_LESEN=1`) darf prüfen, weil nichts geändert wird.
+- Antwort `urteil`: `schon_da` (Grund `archiv`, `archiv_gleich` oder `datev`), `kein_beleg`, `zahlung` (genau eine
+  eindeutige offene Zahlung, mit `finom_id`; bei UNKLAR mit `unklar: true`) oder `ohne_zahlung`. Die erste zutreffende
+  Stufe gewinnt, in dieser Reihenfolge.
+- `belegpruefung.urteile` ist eine reine Funktion und ruft nur bestehende Regeln auf (`erkennung.beurteile`,
+  `auslesen.lies`, `zuordnung._eindeutig`, `_gleiches_dokument`); der Leser für Zahlungen, Paare und Angaben öffnet
+  `bewegungen.sqlite` nur mit `mode=ro`. Der DATEV-Bestand wird über `erkennung.bestand_zwischengespeichert` gehalten und
+  nur neu gelesen, wenn sich der Ordner ändert. Wortlaute unter `pruefen.…` in `texte_de.py`.
 
 ### Beleg per Klick zuordnen (#167, ADR-0025)
 
@@ -605,6 +623,9 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   das Repository. `daten/manifest.jsonl` ist nur ein lokaler, neu aufbaubarer Index.
 - **Nur lesender Gmail-Zugriff.** Kein Labeln, kein Verschieben; doppelte Läufe sind wegen der
   Hash-Prüfung unschädlich. Jeder Lauf sucht ab dem letzten Lauf minus drei Tage.
+  Dasselbe gilt für das Firmenpostfach (`belege imap`, `src/belege/eingang/imap.py`, ADR-0035, #255): IMAP über TLS,
+  nur EXAMINE und BODY.PEEK[], nichts wird markiert, verschoben oder gelöscht; je Mail dieselben Regeln wie bei Gmail,
+  Belege tragen `quelle = "imap"`. Ohne Abschnitt `[imap]` ist der Schritt aus.
 - **Format wird bei der Aufnahme erkannt** (ZUGFeRD/Factur-X, XRechnung CII/UBL, Profil). Die
   Kopfdaten der Rechnung werden erst in Phase 2 ausgelesen und *nicht* in die unveränderbaren
   Metadaten geschrieben, damit ein späterer Fehler im Auslesen nicht festgeschrieben ist.

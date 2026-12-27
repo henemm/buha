@@ -239,6 +239,14 @@ TEXTE = {
     "nachreichen.fehler.format": "Diese Datei passt nicht. Erlaubt sind PDF, Fotos und E-Rechnungen.",
     "nachreichen.fehler.gross": "Die Datei ist größer als 20 MB.",
     "nachreichen.fehler.vergeben": "Diese Datei gehört schon zu einer anderen Zahlung.",
+    # #252: Beleg an BuHa geben, Schritt 1: das Urteil über eine Datei
+    "pruefen.schon_da.archiv": "Diese Datei liegt schon im Archiv.",
+    "pruefen.schon_da.archiv_gleich": "Dieser Beleg liegt schon im Archiv (gleiche Rechnung).",
+    "pruefen.schon_da.datev": "Dieser Beleg liegt schon beim Steuerbüro.",
+    "pruefen.kein_beleg": "Das ist kein Beleg: {grund}",
+    "pruefen.zahlung": "Passt zu einer Zahlung.",
+    "pruefen.ohne_zahlung.beleg": "Beleg ohne passende Zahlung.",
+    "pruefen.ohne_zahlung.unklar": "Vielleicht ein Beleg ({regel}), ohne passende Zahlung.",
     # #158: Woher kommt der Beleg? (Entwurf A, ADR-0028)
     "belegquelle.titel": "Woher kommt der Beleg?",
     "belegquelle.satz": "Hier sucht das Programm jeden Tag nach Belegen von {name}.",

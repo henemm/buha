@@ -1,0 +1,134 @@
+"""Wegwerf-Test: Vorschaubilder #252 (Heute, Entwurf A, Alternative B). Alle Daten erfunden. Wird nach dem Bauen gelöscht."""
+import os
+import pathlib
+
+from playwright.async_api import expect
+
+from test_oberflaeche import zahlungen_beispiel, zahlung_waehlen, anhaenge_seite, browser  # noqa: F401
+
+ZIEL = pathlib.Path(os.environ.get("VORSCHAU_ZIEL", "/tmp"))
+
+CSS = r"""
+.v252-knopf{display:inline-flex;align-items:center;gap:7px;border:1.5px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  background:color-mix(in srgb,var(--accent) 8%,var(--surface));color:var(--accent);font-weight:700;border-radius:12px;
+  padding:7px 13px;min-height:40px;font-size:.9375rem;margin-left:auto}
+.v252-knopf svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.v252-schleier{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 72%,transparent);
+  backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.v252-ziel{width:min(560px,80vw);border:3px dashed var(--accent);border-radius:22px;padding:46px 30px;text-align:center;
+  background:color-mix(in srgb,var(--accent) 9%,var(--surface));box-shadow:0 18px 50px -20px rgba(20,30,25,.45)}
+.v252-ziel svg{width:44px;height:44px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.v252-ziel b{display:block;font-size:1.375rem;margin:10px 0 6px}
+.v252-ziel span{color:var(--muted)}
+.v252-blatt{width:min(520px,86vw);background:var(--surface);border-radius:18px;padding:22px 24px 20px;
+  box-shadow:0 24px 60px -22px rgba(20,30,25,.5)}
+.v252-blatt .datei{display:flex;gap:8px;align-items:baseline;color:var(--muted);font-size:.875rem;margin-bottom:14px}
+.v252-blatt .datei b{color:var(--ink);font-weight:600}
+.v252-blatt h3{margin:0 0 6px;font-size:1.1875rem;display:flex;align-items:center;gap:9px}
+.v252-blatt h3 i{width:12px;height:12px;border-radius:50%;flex:none;background:var(--accent)}
+.v252-blatt.offen h3 i{background:var(--orange)}
+.v252-blatt.nein h3 i{background:var(--muted)}
+.v252-blatt.da h3 i{background:var(--ok)}
+.v252-blatt p{margin:0 0 10px;color:var(--muted);line-height:1.45}
+.v252-zahlung{display:flex;justify-content:space-between;align-items:center;gap:14px;border:1px solid var(--line);
+  border-radius:12px;padding:11px 14px;margin:8px 0 12px}
+.v252-zahlung span{display:flex;flex-direction:column;gap:2px}
+.v252-zahlung small{color:var(--muted)}
+.v252-zahlung b.betrag{font-variant-numeric:tabular-nums}
+.v252-blatt .knoepfe{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.v252-blatt .warn{font-size:.8125rem;margin:12px 0 0}
+.v252-raster{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(6px);
+  display:grid;grid-template-columns:repeat(2,520px);gap:22px;justify-content:center;align-content:center}
+.v252-raster .v252-blatt{width:520px}
+.v252-leiste{position:fixed;left:0;right:0;bottom:104px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);z-index:20;
+  display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--surface);border-radius:14px;padding:8px 8px 8px 18px;
+  box-shadow:0 8px 24px -6px rgba(0,0,0,.4)}
+.v252-leiste span b{display:block}
+.v252-leiste span small{opacity:.75}
+.v252-leiste .btn.quiet{background:transparent;color:var(--surface);text-decoration:underline}
+.v252-markiert{outline:3px solid var(--accent);outline-offset:3px;border-radius:12px}
+"""
+
+KNOPF = ('<svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>'
+         'Beleg geben')
+ZIEL_SVG = '<svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>'
+DATEI = '<div class="datei"><b>rechnung-dezember.pdf</b><span>PDF · 38 KB</span></div>'
+
+FALL_ZAHLUNG = ('<div class="v252-blatt">' + DATEI +
+                '<h3><i></i>Passt zu einer Zahlung ohne Beleg</h3>'
+                '<div class="v252-zahlung"><span><b>Beispielbank AG</b><small>Kontoführung November · 27.11.</small></span>'
+                '<b class="betrag">−4,90 €</b></div>'
+                '<p>Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.</p>'
+                '<div class="knoepfe"><button class="btn quiet">Abbrechen</button>'
+                '<button class="btn">Ablegen und zuordnen</button></div>'
+                '<p class="warn">Abgelegte Belege bleiben für immer im Archiv. Prüfe, ob es die richtige Datei ist.</p></div>')
+FALL_DA = ('<div class="v252-blatt da">' + DATEI +
+           '<h3><i></i>Hast du schon</h3>'
+           '<p>Dieser Beleg liegt schon im Archiv: Beispielbank AG, Rechnung BB-4471 vom 27.11., 4,90 €. '
+           'Es ist nichts zu tun, er wird nicht noch einmal abgelegt.</p>'
+           '<div class="knoepfe"><button class="btn quiet">Beleg ansehen</button><button class="btn">Fertig</button></div></div>')
+FALL_OFFEN = ('<div class="v252-blatt offen">' + DATEI +
+              '<h3><i></i>Beleg, aber noch keine Zahlung dazu</h3>'
+              '<p>Muster Hosting GmbH, 119,00 € vom 18.12. Keine Zahlung ohne Beleg passt dazu. '
+              'BuHa merkt ihn sich bei den offenen Anhängen; kommt die Zahlung, kannst du ihn dort zuordnen.</p>'
+              '<div class="knoepfe"><button class="btn quiet">Abbrechen</button><button class="btn">Merken</button></div></div>')
+FALL_NEIN = ('<div class="v252-blatt nein">' + DATEI.replace("rechnung-dezember.pdf", "newsletter-winter.pdf") +
+             '<h3><i></i>Kein Beleg</h3>'
+             '<p>Die Datei sieht nicht nach einer Rechnung oder Quittung aus: Werbung ohne Betrag. '
+             'Sie kommt nicht ins Archiv.</p>'
+             '<div class="knoepfe"><button class="btn">Fertig</button></div></div>')
+
+
+async def _seite(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await zahlung_waehlen(seite, 0)
+    await expect(seite.locator("#zahlung .nachreichen")).to_be_visible()
+    await seite.evaluate("""css => { const s = new CSSStyleSheet(); s.replaceSync(css);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }""", CSS)
+    return seite
+
+
+async def _knopf(seite):
+    await seite.evaluate("""html => { const b = document.createElement('button'); b.className = 'v252-knopf';
+        b.innerHTML = html; const t = document.querySelector('#tasten'); t.parentNode.insertBefore(b, t); }""", KNOPF)
+
+
+async def _dazu(seite, html):
+    await seite.evaluate("""html => { const d = document.createElement('div'); d.innerHTML = html;
+        document.body.appendChild(d.firstElementChild); }""", html)
+
+
+async def test_heute(anhaenge_seite):
+    ZIEL.mkdir(parents=True, exist_ok=True)
+    seite = await _seite(anhaenge_seite)
+    await seite.evaluate("document.querySelector('#zahlung .nachreichen').classList.add('v252-markiert'); document.querySelector('#zahlung .nachreichen').scrollIntoView({block:'center'})")
+    await seite.screenshot(path=str(ZIEL / "heute.png"))
+
+
+async def _bild(anhaenge_seite, name, html, hoch=900):
+    seite = await _seite(anhaenge_seite)
+    await seite.set_viewport_size({"width": 1440, "height": hoch})
+    await _knopf(seite)
+    await _dazu(seite, html)
+    await seite.screenshot(path=str(ZIEL / name))
+
+
+async def test_ziehen(anhaenge_seite):
+    await _bild(anhaenge_seite, "entwurf-a-ziehen.png", '<div class="v252-schleier"><div class="v252-ziel">' + ZIEL_SVG +
+                '<b>Loslassen: BuHa prüft die Datei</b><span>Es wird noch nichts abgelegt.</span></div></div>')
+
+
+async def test_zahlung(anhaenge_seite):
+    await _bild(anhaenge_seite, "entwurf-a-zahlung.png", '<div class="v252-schleier">' + FALL_ZAHLUNG + '</div>')
+
+
+async def test_faelle(anhaenge_seite):
+    await _bild(anhaenge_seite, "entwurf-a-faelle.png",
+                '<div class="v252-raster">' + FALL_ZAHLUNG + FALL_DA + FALL_OFFEN + FALL_NEIN + '</div>', hoch=1000)
+
+
+async def test_alternative_b(anhaenge_seite):
+    await _bild(anhaenge_seite, "alternative-b.png",
+                '<div class="v252-leiste"><span><b>rechnung-dezember.pdf passt zu: Beispielbank AG, −4,90 €, 27.11.</b>'
+                '<small>Kommt unverändert und für immer ins Archiv.</small></span>'
+                '<button class="btn quiet">Abbrechen</button><button class="btn">Ablegen und zuordnen</button></div>')

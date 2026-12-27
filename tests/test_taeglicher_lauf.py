@@ -82,7 +82,7 @@ def test_finom_fehler_stempelt_nicht(lauf):
     rc, log, stempel = lauf(SCHEITERT="finom")
     assert rc == 1 and not stempel
     aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
-    assert aufrufe[:2] == ["belege gmail", "belege finom"]  # Gmail ist vorher gelaufen
+    assert aufrufe[:3] == ["belege gmail", "belege imap", "belege finom"]  # Gmail und Firmenpostfach (#255) vorher
 
 
 def test_finom_zugang_abgelaufen_exit_4_ohne_stempel(lauf):
@@ -104,7 +104,8 @@ def test_zuordnen_fehler_stempelt_nicht(lauf):
     rc, log, stempel = lauf(SCHEITERT="zuordnen")
     assert rc == 1 and not stempel
     aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
-    assert aufrufe[:4] == ["belege gmail", "belege finom", "belege nachsuchen", "belege zuordnen"]  # #159
+    assert aufrufe[:5] == ["belege gmail", "belege imap", "belege finom", "belege nachsuchen",
+                          "belege zuordnen"]  # #159, #255
 
 
 def test_zuordnen_nach_finom_mit_timeout_15m(lauf):
