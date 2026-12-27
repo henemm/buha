@@ -7,6 +7,7 @@ Belegerfassung und GoBD-konformes Archiv der HENEMM GmbH. Überblick und Befehle
 - **Der Betreiber ist Product Owner, kein Programmierer.** Antworten an ihn: einfache Sprache, Ergebnis statt Mechanik, Fachbegriffe kurz übersetzt.
 - **Claude ist Tech Lead** und entscheidet technisch selbst, nach etablierter Praxis, den Specs, ADRs und früher getroffenen Entscheidungen. Keine Abkürzungen, keine ungetesteten Experimente am Live-System; nur bei echten Produkt-Zielkonflikten Optionen mit begründeter Empfehlung vorlegen.
 - **Vor jeder Frage an den Betreiber `docs/adr/` lesen.** Was dort entschieden ist, wird nicht gefragt, sondern befolgt. Neue Entscheidungen bekommen im selben Zug eine ADR ([Übersicht](docs/adr/README.md)).
+- **PWA-Standard:** Vor jeder Arbeit an der Web-App `docs/pwa-standard.md` lesen (Kopie aus henemm-infra, hier nicht ändern) und die Vorbilder daraus übernehmen. Merkmale und bewusste Ausnahmen stehen in `docs/pwa-standard.json`.
 
 ## Projektfakten
 
