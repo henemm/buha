@@ -86,7 +86,8 @@ Betrieb auf dem Server (Dienst, nginx, Zertifikat, nächtliche Sicherung, Wieder
 Eine ungültige `BUHA_BASIS`, `BUHA_SMTP_PORT` oder `BUHA_NUR_LESEN` meldet `belege dienst` auf stderr und endet mit 2.
 
 Die Ansicht „Belege“ zeigt die archivierten Belege aus dem lokalen Index (nach Monat, mit Suche) und öffnet jedes
-Original unverändert in einem neuen Fenster; das Archiv wird dabei nur gelesen. Unter `POST /mcp` liegt der Konnektor für
+Original unverändert in einem neuen Fenster; das Archiv wird dabei nur gelesen. Die Ansicht „Aufgaben“ hat ein Suchfeld
+(Taste `/`, auf dem Gerät, ohne Serveraufruf; Wörter müssen alle passen, ein Betrag muss genau gleich sein, #251). Unter `POST /mcp` liegt der Konnektor für
 die Claude-App (MCP; lesend: `offene_anhaenge`, `belege_monat`, `beleg_lesen`, `weggelassene_anhaenge`; nach dem Ja des Nutzers:
 `anhang_archivieren`, `anhang_weglassen`, `anhang_zurueckholen` über denselben Weg wie die Knöpfe, #17, ADR-0010; Buchungen
 prüfen, #97: lesend `offene_buchungen`, `buchungsauswahl`, nach dem Ja des Nutzers `buchung_entscheiden` wie „Stimmt so“ und
