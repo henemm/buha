@@ -71,7 +71,12 @@ ersten Tag des Quartals nach dem letzten Datum, das das Kontoblatt des Steuerbü
 
 **Hinweise zu Zahlungen und offenen Anhängen (Claude).** Hinweise, die keine feste Regel deutet, kann Claude im Hintergrund des Dienstes
 deuten (`claude -p` mit Abo, auf dem Server muss `claude` angemeldet sein). Er schlägt nur vor oder fragt zurück;
-ausgeführt wird erst auf Klick. Ohne Abschnitt bleibt es aus:
+ausgeführt wird erst auf Klick. Bedienung: In der Aufgabenseite, Reiter „Zahlungen“, im Detail einer offenen Zahlung
+ohne Beleg im Kasten „Hinweis an Claude“ einen Satz schreiben (z. B. „Das ist die Miete für das Lager, Beleg kommt
+von hausverwaltung@beispiel.example“), Rückfragen im selben Feld beantworten und einen Vorschlag mit „Übernehmen“
+oder „Verwerfen“ entscheiden. Ohne `claude = true` deuten nur die festen Regeln;
+passt keine, bleibt der Hinweis auf „Claude liest …“ stehen. „Nicht gedeutet“ erscheint erst, wenn Claude dreimal
+scheitert. Ohne Abschnitt bleibt Claude aus:
 
 ```toml
 [hinweis]

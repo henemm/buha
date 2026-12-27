@@ -369,16 +369,24 @@ ohne Herunter- und Hochladen.
   Vorschlag, sonst 409 `nicht-offen`). Übernehmen führt über dieselben Wege wie `kein-beleg` und `quelle` aus und
   schreibt die Entscheidung erst nach Erfolg; Verwerfen führt nichts aus. Die Aufgabenliste trägt je Zahlung
   `hinweis_stand` und `hinweise`. `zuordnung.lies_ohne_beleg` liefert den übernommenen Hinweistext, die Zahlungsliste
-  des Quartalspakets hat dafür nach „Grund“ die Spalte „Hinweis“. Die Oberfläche folgt mit #208. Spec:
+  des Quartalspakets hat dafür nach „Grund“ die Spalte „Hinweis“. Die Oberfläche steht seit #208 (siehe unten). Spec:
   [docs/specs/fast/hinweis-zahlung.md](specs/fast/hinweis-zahlung.md).
+- **Oberfläche für Hinweise zu Zahlungen (#208, Teil von #204):** Im Detail einer offenen Zahlung ohne Beleg (Aufgabenseite,
+  Reiter „Zahlungen“) steht direkt unter den Angaben der Kasten „Hinweis an Claude“ (`web/app.js`, `index.html`,
+  `app.css`; Texte in `texte_de.py`). Der Betreiber schreibt einen Satz; der Verlauf erscheint als Gespräch: Hinweis,
+  Rückfrage von Claude (orange), Antwort, Vorschlag als Karte mit „Übernehmen“ und „Verwerfen“, Entscheidung. Rückfragen
+  beantwortet man im selben Feld. Die Listenzeile trägt eine Stand-Marke (Vorschlag, Rückfrage, „Claude liest …“, „Nicht
+  gedeutet“). Solange ein Hinweis `wartet`, sieht die Seite alle 10 Sekunden nach; überholte Antworten werden verworfen.
+  Ausgeführt wird nichts ohne „Übernehmen“. Es kommen keine neuen Schnittstellen hinzu, genutzt werden die Wege aus #205
+  und #206. Spec: [docs/specs/fast/hinweis-zahlung-oberflaeche.md](specs/fast/hinweis-zahlung-oberflaeche.md).
 - **Claude deutet Zahlungshinweise (#206, Teil von #204, ADR-0032):** Was die festen Regeln nicht deuten, deutet
   `src/belege/hinweis_claude.py` im Hintergrund des Dienstes (`dienst.py`) über `claude -p` (Abo). Claude bekommt Zahlung,
   bisherigen Verlauf und Kandidatenbelege und antwortet mit genau einem JSON-Objekt: Rückfrage, Antwort oder Vorschlag
   (z. B. „zuordnen“ zu einem Kandidaten). Die Antwort wird geprüft (Kandidat und Adresse müssen aus den Eingaben stammen),
   sonst entsteht kein Vorschlag. Claude führt nichts aus: Ein Vorschlag wird wie bei den Regeln erst per Klick
   übernommen. Pro Hinweis zählen Fehler bis `versuche`, danach bleibt er ungedeutet bis zum nächsten Hinweis. Konfiguration
-  im Abschnitt `[hinweis]` (`claude`, `modell`, `zeitgrenze`, `abstand`, `versuche`, Standard: aus). Die Oberfläche folgt
-  mit #208. Spec: [docs/specs/fast/hinweis-claude.md](specs/fast/hinweis-claude.md).
+  im Abschnitt `[hinweis]` (`claude`, `modell`, `zeitgrenze`, `abstand`, `versuche`, Standard: aus). Die Oberfläche für
+  Zahlungen steht seit #208. Spec: [docs/specs/fast/hinweis-claude.md](specs/fast/hinweis-claude.md).
 - **Hinweis zu einem offenen Anhang (#207, Teil von #204, ADR-0032):** Derselbe Ablauf für offene Anhänge:
   `POST /api/aufgaben/<sha256>/hinweis` `{"text"}` sowie `…/hinweis/<nr>/uebernehmen` und `…/verwerfen`, Antworten und
   Fehler wie bei der Zahlung, dazu 409 `zahlung` (die vorgeschlagene Zahlung ist nicht mehr offen).
