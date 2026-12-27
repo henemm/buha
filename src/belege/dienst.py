@@ -25,7 +25,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import anmeldung, archiv, buchungen, config, hinweis, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
+from . import anmeldung, archiv, buchungen, config, erkennung, hinweis, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, kern, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -406,6 +406,21 @@ def _datev_gedeckt(anfrage: web.Request) -> int:
         return 0
 
 
+def _automatik(k) -> list[dict]:
+    """#203: Stand der Erkennung der Finanzbehörden und Zahl der Zahlungen ab `[zuordnung] ab`, die sie träfe (weder
+    zugeordnet noch gedeckt noch einzeln erledigt, auch bei ausgeschalteter Regel); leer, wenn die Zahl 0 und die Regel an
+    ist. Eine unlesbare Datenbank ergibt nichts."""
+    if k is None or not k.zuordnung_ab:
+        return []
+    try:
+        an = "finanzamt" not in zuordnung.lies_automatik_aus(_bewegungen(k))
+        anzahl = sum(erkennung.finanzbehoerde(z["gegenpartei"], z["zweck"]) for z in
+                     zuordnung.lies_offene_zahlungen(_bewegungen(k), k.zuordnung_ab, "9999-12-31", regeln=False))
+    except (sqlite3.Error, OSError):
+        return []
+    return [{"art": "finanzamt", "an": an, "anzahl": anzahl}] if anzahl or not an else []
+
+
 async def aufgaben(anfrage: web.Request) -> web.Response:
     """Die offenen Anhänge der Merkliste, neueste zuerst; nur die festgelegten Felder (keine Mail-Kennungen, keine Pfade).
     Dazu `zahlungen` (#84): Zahlungen ohne Beleg, unabhängig von der Merkliste; `datev` (#156): Zahl der Zahlungen mit
@@ -428,9 +443,10 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand, stapel)
     await asyncio.to_thread(_quellen, k, zahlungen)
     await asyncio.to_thread(_hinweise, k, zahlungen)
+    automatik = await asyncio.to_thread(_automatik, k)
     return _json({"stapel": stapel, "weggelassen": weggelassen, "zahlungen": zahlungen, "buchungen": offen,
                   "auswahl": auswahl, "gebucht": gebucht, "regeln": await asyncio.to_thread(_regeln, k),
-                  **({"datev": datev} if datev else {})})
+                  **({"datev": datev} if datev else {}), **({"automatik": automatik} if automatik else {})})
 
 
 def _kandidaten(k, zustand: dict) -> tuple[list[dict], dict]:
@@ -973,6 +989,23 @@ async def zahlung_zurueck(anfrage: web.Request) -> web.Response:
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     if not weg:
+        raise web.HTTPNotFound()
+    return _json({"ok": True})
+
+
+async def automatik_schalten(anfrage: web.Request) -> web.Response:
+    """#203 POST /api/automatik/{art}/aus bzw. …/an: schaltet die Erkennung; wiederholt ebenfalls 200, unbekannt: 404."""
+    art, stand = anfrage.match_info["art"], anfrage.match_info["stand"]
+    if anfrage.app[KONFIG] is None or art not in zuordnung.AUTOMATIK or stand not in ("an", "aus"):
+        raise web.HTTPNotFound()
+    if anfrage.app[ANMELDUNG].e.nur_lesen:
+        raise web.HTTPForbidden(text=json.dumps({"fehler": "nur-lesen"}), content_type="application/json")
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    try:
+        ok = await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.automatik(art, stand == "an", jetzt))
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    if not ok:
         raise web.HTTPNotFound()
     return _json({"ok": True})
 
@@ -1570,6 +1603,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/zahlungen/{finom_id}/kein-beleg", zahlung_kein_beleg)
     app.router.add_post("/api/zahlungen/{finom_id}/zurueck", zahlung_zurueck)
     app.router.add_post("/api/regeln/{schluessel}/aufheben", regel_aufheben)
+    app.router.add_post("/api/automatik/{art}/{stand}", automatik_schalten)
     app.router.add_post("/api/zahlungen/{finom_id}/beleg", zahlung_beleg)
     app.router.add_post("/api/zahlungen/{finom_id}/zuordnen", zahlung_zuordnen)
     app.router.add_get("/api/zahlungen/{finom_id}/suche", zahlung_suche)

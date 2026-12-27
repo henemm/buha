@@ -167,6 +167,13 @@ TEXTE = {
                              "Du kannst die Regel unten in der Liste aufheben.",
     "regeln.titel": "Regeln: Kein Beleg nötig", "regeln.anzahl.eins": "1 Regel", "regeln.anzahl.viele": "{n} Regeln",
     "regeln.seit": "{grund} · seit {datum}", "regeln.aufheben": "Aufheben",
+    "automatik.finanzamt": "Zahlungen an Finanzbehörden",  # #203
+    "automatik.an.viele": "Automatisch erkannt · {n} Zahlungen", "automatik.an.eins": "Automatisch erkannt · 1 Zahlung",
+    "automatik.an.keine": "Automatisch erkannt", "automatik.ausschalten": "Ausschalten",
+    "automatik.aus.viele": "Ausgeschaltet · {n} Zahlungen stehen unter den Aufgaben",
+    "automatik.aus.eins": "Ausgeschaltet · 1 Zahlung steht unter den Aufgaben", "automatik.aus.keine": "Ausgeschaltet",
+    "automatik.einschalten": "Einschalten",
+    "automatik.erstattung": "Erstattung vom Finanzamt",  # Grund in der Übergabe; Ausgang: zahlung.grund.finanzamt
     "zahlung.kein.beleg": "Kein Beleg nötig",
     "zahlung.kein.beleg.hinweis": "Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.",
     "zahlung.erledigt": "Kein Beleg nötig: {name}",

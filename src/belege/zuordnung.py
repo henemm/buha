@@ -21,9 +21,9 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from . import __version__
+from . import __version__, texte_de
 from .auslesen import Angaben, Teil, lies
-from .erkennung import Regeln, normiert
+from .erkennung import Regeln, finanzbehoerde, normiert
 from .kontierung import namenswoerter
 
 PROGRAMM = f"belege {__version__}"
@@ -53,6 +53,9 @@ TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha25
             "zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
 DECKUNG = ("CREATE TABLE IF NOT EXISTS datev_deckung (finom_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE, "
            "betrag INTEGER NOT NULL, regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
+AUTOMATIK = ("finanzamt",)  # #203: Arten der festen Erkennung; eine Zeile in `automatik_aus` heißt ausgeschaltet
+AUTOMATIK_AUS = "CREATE TABLE IF NOT EXISTS automatik_aus (art TEXT PRIMARY KEY, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)"
+GRUND_FINANZAMT = (texte_de.TEXTE["zahlung.grund.finanzamt"], texte_de.TEXTE["automatik.erstattung"])  # Ausgang, Eingang
 
 
 def zahlungen(transaktionen: list[dict]) -> list[dict]:
@@ -74,6 +77,7 @@ def lies_offene_zahlungen(pfad: Path, ab: str, bis: str, regeln: bool = True) ->
         ohne = "".join(f" AND NOT EXISTS (SELECT 1 FROM {t} x WHERE x.finom_id = t.finom_id)"
                        for t in ("zuordnung", "ohne_beleg", "datev_deckung") if t in da)
         schluessel = {r[0] for r in db.execute("SELECT schluessel FROM ohne_beleg_regel")} if regeln and "ohne_beleg_regel" in da else set()
+        automatisch = regeln and _finanzamt_an(db, da)
         zeilen = db.execute(
             "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck FROM transaktion t "
             "WHERE status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 AND tag BETWEEN ? AND ?" + ohne
@@ -81,7 +85,26 @@ def lies_offene_zahlungen(pfad: Path, ab: str, bis: str, regeln: bool = True) ->
     finally:
         db.close()
     return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z} for f, d, b, g, z in zeilen
-            if not (schluessel and normiert(g or "") in schluessel)]  # #155: Regel je Gegenpartei, nur beim Lesen
+            if not (schluessel and normiert(g or "") in schluessel)  # #155: Regel je Gegenpartei, nur beim Lesen
+            and not (automatisch and finanzbehoerde(g or "", z or ""))]  # #203: Finanzbehörden, nur beim Lesen
+
+
+def _finanzamt_an(db: sqlite3.Connection, da: set[str]) -> bool:
+    """#203: die Erkennung der Finanzbehörden ist an, solange `automatik_aus` keine Zeile `finanzamt` hat."""
+    return "automatik_aus" not in da or db.execute("SELECT 1 FROM automatik_aus WHERE art = 'finanzamt'").fetchone() is None
+
+
+def lies_automatik_aus(pfad: Path) -> set[str]:
+    """#203: die ausgeschalteten Arten. Nur lesend: ohne Datei oder Tabelle leer (alles an)."""
+    if not pfad.exists():
+        return set()
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    try:
+        if "automatik_aus" not in {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return set()
+        return {z[0] for z in db.execute("SELECT art FROM automatik_aus")}
+    finally:
+        db.close()
 
 
 def lies_regeln(pfad: Path) -> list[dict]:
@@ -520,21 +543,23 @@ def _aus_json(text: str) -> Angaben:
 
 def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
     """#108: Zahlungen mit „Kein Beleg nötig“ nach Zahlungsdatum von `von` bis `bis` (beide eingeschlossen), nach Datum und
-    finom_id. Nur lesend: fehlt die Datei, `transaktion` oder `ohne_beleg`, ist die Liste leer, und nichts wird angelegt."""
+    finom_id; dazu (#203) die erkannten Finanzbehörden mit `regel: "automatisch"` (Zeitpunkt: der Zahltag). Nur lesend:
+    fehlt die Datei oder `transaktion`, ist die Liste leer, und nichts wird angelegt."""
     if not pfad.exists():
         return []
     db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
     try:
         da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-        if {"transaktion", "ohne_beleg"} - da:
+        if "transaktion" not in da:
             return []
         zeilen = db.execute(
             "SELECT t.finom_id, substr(t.datum, 1, 10) AS tag, t.betrag, t.gegenpartei, t.zweck, o.grund, o.zeitpunkt "
             "FROM ohne_beleg o JOIN transaktion t ON t.finom_id = o.finom_id WHERE tag BETWEEN ? AND ? "
-            "ORDER BY tag, t.finom_id", (str(von), str(bis))).fetchall()
+            "ORDER BY tag, t.finom_id", (str(von), str(bis))).fetchall() if "ohne_beleg" in da else []
         regeln = {r[0]: (r[1], r[2]) for r in db.execute("SELECT schluessel, grund, zeitpunkt FROM ohne_beleg_regel")} \
             if "ohne_beleg_regel" in da else {}
-        if regeln:  # #155: Zahlungen der Regel ohne Beleg, Einzeleintrag gilt vor der Regel
+        automatisch = _finanzamt_an(db, da)
+        if regeln or automatisch:  # #155, #203: Einzeleintrag, Beleg und Deckung gelten vor den Regeln
             frei = "".join(f" AND NOT EXISTS (SELECT 1 FROM {t} x WHERE x.finom_id = t.finom_id)"
                            for t in ("zuordnung", "ohne_beleg", "datev_deckung") if t in da)
             for f, tag, b, g, z in db.execute(
@@ -543,6 +568,8 @@ def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
                     (str(von), str(bis))).fetchall():
                 if (r := regeln.get(normiert(g or ""))) is not None:
                     zeilen.append((f, tag, b, g, z, r[0], r[1]))
+                elif automatisch and finanzbehoerde(g or "", z or ""):
+                    zeilen.append((f, tag, b, g, z, GRUND_FINANZAMT[b > 0], tag, "automatisch"))
             zeilen.sort(key=lambda z: (z[1], z[0]))
         hinweise = dict(db.execute(  # #205: der Hinweistext, dessen Vorschlag übernommen wurde (mehrere: der jüngste)
             "SELECT h.finom_id, h.text FROM zahlung_hinweis e JOIN zahlung_hinweis v ON v.nr = e.bezug "
@@ -550,7 +577,7 @@ def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
             "ORDER BY e.nr").fetchall()) if "zahlung_hinweis" in da else {}
     finally:
         db.close()
-    return [{**dict(zip(("finom_id", "datum", "betrag", "gegenpartei", "zweck", "grund", "zeitpunkt"), z)),
+    return [{**dict(zip(("finom_id", "datum", "betrag", "gegenpartei", "zweck", "grund", "zeitpunkt", "regel"), z)),
              "hinweis": hinweise.get(z[0], "")} for z in zeilen]
 
 
@@ -742,6 +769,22 @@ class Speicher:
         finally:
             db.close()
         return neu
+
+    def automatik(self, art: str, an: bool, jetzt: str) -> bool:
+        """#203: schaltet die Erkennung `art` an (Zeile löschen) oder aus (Zeile anlegen, Tabelle beim ersten Mal); wiederholt
+        ändert sich nichts. Belegt der Lauf die Datenbank länger als WARTEN Sekunden, kommt `sqlite3.OperationalError`."""
+        db = self._verbinde()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            if not an:
+                db.execute(AUTOMATIK_AUS)
+                db.execute("INSERT OR IGNORE INTO automatik_aus (art, zeitpunkt, programm) VALUES (?, ?, ?)", (art, jetzt, PROGRAMM))
+            elif db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'automatik_aus'").fetchone():
+                db.execute("DELETE FROM automatik_aus WHERE art = ?", (art,))
+            db.execute("COMMIT")
+        finally:
+            db.close()
+        return True
 
     def vergeben(self, sha256: str) -> bool:
         """True, wenn die Datei schon einer Zahlung zugeordnet ist."""

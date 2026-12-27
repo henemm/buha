@@ -118,7 +118,7 @@ async function aufgabenLaden(waehle = null) {
     if (weiter()) return;
     ansicht(true, 'aufgaben.titel');
     [stapel, zahlungen, offen, stapelDa, datev] = [antwort.stapel, antwort.zahlungen ?? [], waehle, true, antwort.datev ?? 0];
-    regeln = antwort.regeln ?? [];
+    [regeln, automatik] = [antwort.regeln ?? [], antwort.automatik ?? []];
     weggelassen = antwort.weggelassen ?? [];
     [buchungen, auswahl, gebucht, gebuchtAlle] = [antwort.buchungen ?? [], antwort.auswahl ?? auswahl, antwort.gebucht ?? [], false];
     anhaengeZeigen();
@@ -287,7 +287,7 @@ async function belegeLaden() {
 }
 
 // ---- Anhänge der Merkliste (#13): Liste, Anhang, archivieren oder weglassen; nichts davon wird auf dem Gerät gespeichert ----
-let stapel = [], weggelassen = [], zahlungen = [], regeln = [], datev = 0, stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
+let stapel = [], weggelassen = [], zahlungen = [], regeln = [], automatik = [], datev = 0, stapelDa = false, offen = null, zuletzt = null, nochmal = null, leisteUhr = 0;
 const tag = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 const anhAnzahl = n => (n === 1 ? T['anhaenge.anzahl.eins'] : T['anhaenge.anzahl.viele'].replace('{n}', n));
 const zahlAnzahl = n => (n === 1 ? T['zahlungen.anzahl.eins'] : T['zahlungen.anzahl.viele'].replace('{n}', n));
@@ -305,7 +305,7 @@ function anhaengeZeigen() {
   const n = offenGesamt();
   zahlSetzen(n);
   buchungenListe();
-  const da = n > 0 || gebucht.length > 0 || datev > 0 || regeln.length > 0;
+  const da = n > 0 || gebucht.length > 0 || datev > 0 || regeln.length + automatik.length > 0;
   $('#leer').hidden = da;
   $('#anhaenge').hidden = !da;
   document.body.classList.toggle('zeige-anhaenge', da);
@@ -328,25 +328,37 @@ function anhaengeZeigen() {
 /** #155: Regeln je Gegenpartei (ohne Beleg); keine Aufgabe, keine Pfeiltasten-Zeile, jede mit „Aufheben“. */
 const regelDatum = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
 function regelListe() {
-  $('#regelGruppe').hidden = !regeln.length;
-  $('#regelKopf span').textContent = regeln.length === 1 ? T['regeln.anzahl.eins'] : T['regeln.anzahl.viele'].replace('{n}', regeln.length);
+  const n = regeln.length + automatik.length; // #203: die Zeile der Erkennung zählt mit
+  $('#regelGruppe').hidden = !n;
+  $('#regelKopf span').textContent = n === 1 ? T['regeln.anzahl.eins'] : T['regeln.anzahl.viele'].replace('{n}', n);
   $('#regelMeldung').hidden = true;
-  $('#regelZeilen').replaceChildren(...regeln.map(regelZeile));
+  $('#regelZeilen').replaceChildren(...automatik.map(automatikZeile), ...regeln.map(regelZeile));
+}
+/** #203: feste Erkennung (Finanzbehörden) mit „Ausschalten“ bzw. „Einschalten“; danach wird die Aufgabenliste neu geladen. */
+function automatikZeile(a) {
+  const z = el('div', 'zeile'), txt = el('span', 'txt'), stand = a.an ? 'an' : 'aus';
+  const sub = T['automatik.' + stand + (a.anzahl === 0 ? '.keine' : a.anzahl === 1 ? '.eins' : '.viele')].replace('{n}', a.anzahl);
+  const knopf = el('button', 'btn quiet', T[a.an ? 'automatik.ausschalten' : 'automatik.einschalten']);
+  txt.append(el('b', 'name', T['automatik.' + a.art]), el('span', 'sub', sub));
+  knopf.type = 'button';
+  knopf.addEventListener('click', () => regelSenden('/api/automatik/' + a.art + (a.an ? '/aus' : '/an'), knopf, [200]));
+  z.append(txt, knopf);
+  return z;
 }
 function regelZeile(r) {
   const z = el('div', 'zeile'), txt = el('span', 'txt'), knopf = el('button', 'btn quiet', T['regeln.aufheben']);
   txt.append(el('b', 'name', r.name), el('span', 'sub', T['regeln.seit'].replace('{grund}', () => r.grund).replace('{datum}', regelDatum(r.zeitpunkt))));
   knopf.type = 'button';
-  knopf.addEventListener('click', () => regelAufheben(r, knopf));
+  knopf.addEventListener('click', () => regelSenden('/api/regeln/' + encodeURIComponent(r.schluessel) + '/aufheben', knopf, [200, 404]));
   z.append(txt, knopf);
   return z;
 }
-async function regelAufheben(r, knopf) {
+async function regelSenden(pfad, knopf, gut) {
   knopf.disabled = true;
   $('#regelMeldung').hidden = true;
-  const [status, fehler] = await postSenden('/api/regeln/' + encodeURIComponent(r.schluessel) + '/aufheben');
+  const [status, fehler] = await postSenden(pfad);
   if (status === 401) return anmeldungZeigen();
-  if (status !== 200 && status !== 404) {
+  if (!gut.includes(status)) {
     knopf.disabled = false;
     $('#regelMeldung').textContent = T[zahlungFehler(status, fehler)];
     $('#regelMeldung').hidden = false;

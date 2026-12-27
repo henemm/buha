@@ -181,7 +181,14 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zahlung.hinweis.grund": "Im Hinweis steht „{wort}“. Vorschlag: Kein Beleg nötig – {grund}.",
         "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
         "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig "
-                                   "{name} zuordnen."}
+                                   "{name} zuordnen.",
+        # #203: Zahlungen an Finanzbehörden in der Regelgruppe, Grund der Erstattung in der Übergabe
+        "automatik.finanzamt": "Zahlungen an Finanzbehörden",
+        "automatik.an.viele": "Automatisch erkannt · {n} Zahlungen", "automatik.an.eins": "Automatisch erkannt · 1 Zahlung",
+        "automatik.an.keine": "Automatisch erkannt", "automatik.ausschalten": "Ausschalten",
+        "automatik.aus.viele": "Ausgeschaltet · {n} Zahlungen stehen unter den Aufgaben",
+        "automatik.aus.eins": "Ausgeschaltet · 1 Zahlung steht unter den Aufgaben", "automatik.aus.keine": "Ausgeschaltet",
+        "automatik.einschalten": "Einschalten", "automatik.erstattung": "Erstattung vom Finanzamt"}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -3491,8 +3498,8 @@ async def _regeln_antwort(c):
 def _zahlungen_155():
     from conftest import zahlung
 
-    return [zahlung("A", "2026-11-30", -10000, "Finanzamt Beispielstadt", "Vorauszahlung"),
-            zahlung("B", "2026-11-20", -20000, "FINANZAMT Beispielstadt", "Vorauszahlung alt"),
+    return [zahlung("A", "2026-11-30", -10000, "Stadtkasse Beispielstadt", "Vorauszahlung"),
+            zahlung("B", "2026-11-20", -20000, "STADTKASSE Beispielstadt", "Vorauszahlung alt"),
             zahlung("C", "2026-11-25", -490, "Beispielbank AG", "Kontoführung"),
             zahlung("D", "2026-11-22", -100, None, "")]
 
@@ -3504,11 +3511,11 @@ async def test_155_ac1_immer_schreibt_einzeleintrag_und_regel_und_verbirgt_alle_
     assert antwort.status == 200 and await antwort.json() == {"ok": True}
     assert [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D"]
     assert [e[0] for e in _ohne_beleg(c)] == ["A"]
-    assert _regeln_db(c) == [("FINANZAMTBEISPIELSTADT", "Finanzamt Beispielstadt", "Zahlung ans Finanzamt", _regeln_db(c)[0][3])]
+    assert _regeln_db(c) == [("STADTKASSEBEISPIELSTADT", "Stadtkasse Beispielstadt", "Zahlung ans Finanzamt", _regeln_db(c)[0][3])]
     regeln = await _regeln_antwort(c)
     assert len(regeln) == 1 and set(regeln[0]) == {"schluessel", "name", "grund", "zeitpunkt"}
     assert (regeln[0]["schluessel"], regeln[0]["name"], regeln[0]["grund"]) == (
-        "FINANZAMTBEISPIELSTADT", "Finanzamt Beispielstadt", "Zahlung ans Finanzamt")
+        "STADTKASSEBEISPIELSTADT", "Stadtkasse Beispielstadt", "Zahlung ans Finanzamt")
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", regeln[0]["zeitpunkt"])
 
 
@@ -3517,7 +3524,7 @@ async def test_155_ac1_name_kommt_vom_server_nicht_aus_dem_koerper(zahlungen_cli
     antwort = await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True,
                                                                     "name": "Beispielbank AG", "schluessel": "X"})
     assert antwort.status == 200
-    assert [r["schluessel"] for r in await _regeln_antwort(c)] == ["FINANZAMTBEISPIELSTADT"]
+    assert [r["schluessel"] for r in await _regeln_antwort(c)] == ["STADTKASSEBEISPIELSTADT"]
 
 
 async def test_155_ac1_ohne_immer_bleibt_es_bei_der_einzelnen_zahlung(zahlungen_client):
@@ -3553,12 +3560,12 @@ async def test_155_ac1_zweite_regel_fuer_dieselbe_gegenpartei_aendert_die_erste_
 async def test_155_ac6_aufheben_loescht_die_regel_zahlungen_kommen_zurueck_einzeleintrag_bleibt(zahlungen_client):
     c = await zahlungen_client(_zahlungen_155())
     await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
-    antwort = await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")
+    antwort = await c.post_an("/api/regeln/STADTKASSEBEISPIELSTADT/aufheben")
     assert antwort.status == 200 and await antwort.json() == {"ok": True}
     assert await _regeln_antwort(c) == [] and _regeln_db(c) == []
     assert [z["finom_id"] for z in await _zahlungen(c)] == ["C", "D", "B"]  # A bleibt als Einzeleintrag weg
     assert [e[0] for e in _ohne_beleg(c)] == ["A"]
-    assert (await c.post_an("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben")).status == 404
+    assert (await c.post_an("/api/regeln/STADTKASSEBEISPIELSTADT/aufheben")).status == 404
 
 
 async def test_155_ac6_zu_langer_name_bekommt_keine_regel(zahlungen_client):
@@ -3615,7 +3622,7 @@ async def test_155_regeln_neueste_zuerst(zahlungen_client):
     c = await zahlungen_client(_zahlungen_155())
     await c.post_an("/api/zahlungen/C/kein-beleg", json={"grund": "bankgebuehr", "immer": True})
     await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
-    assert [r["name"] for r in await _regeln_antwort(c)] == ["Finanzamt Beispielstadt", "Beispielbank AG"]
+    assert [r["name"] for r in await _regeln_antwort(c)] == ["Stadtkasse Beispielstadt", "Beispielbank AG"]
 
 
 async def test_155_ac8_fremde_herkunft_ohne_anmeldung_und_nur_lesen_schreiben_nichts(zahlungen_client):
@@ -3623,7 +3630,7 @@ async def test_155_ac8_fremde_herkunft_ohne_anmeldung_und_nur_lesen_schreiben_ni
     await c.post_an("/api/zahlungen/A/kein-beleg", json={"grund": "finanzamt", "immer": True})
     nach = _regeln_db(c)
     schreibwege = (("/api/zahlungen/B/kein-beleg", {"grund": "finanzamt", "immer": True}),
-                   ("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben", None), ("/api/zahlungen/A/zurueck", {"immer": True}))
+                   ("/api/regeln/STADTKASSEBEISPIELSTADT/aufheben", None), ("/api/zahlungen/A/zurueck", {"immer": True}))
     for pfad, koerper in schreibwege:
         assert (await c.post(pfad, json=koerper, headers={**c.kopf, "Origin": "https://boese.example"})).status == 403, pfad
     c.session.cookie_jar.clear()
@@ -3633,7 +3640,7 @@ async def test_155_ac8_fremde_herkunft_ohne_anmeldung_und_nur_lesen_schreiben_ni
 
 
 @pytest.mark.parametrize("pfad,koerper", [("/api/zahlungen/A/kein-beleg", {"grund": "finanzamt", "immer": True}),
-                                          ("/api/regeln/FINANZAMTBEISPIELSTADT/aufheben", None),
+                                          ("/api/regeln/STADTKASSEBEISPIELSTADT/aufheben", None),
                                           ("/api/zahlungen/A/zurueck", {"immer": True})])
 async def test_155_ac8_nur_lesen_403_und_nichts_geschrieben(zahlungen_client, pfad, koerper):
     c = await zahlungen_client(_zahlungen_155(), BUHA_NUR_LESEN="1")

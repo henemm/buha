@@ -1244,9 +1244,9 @@ def _regel_db(tmp_path):
 
     pfad = tmp_path / "daten" / "bewegungen.sqlite"
     zahlungen_anlegen(pfad, [
-        zahlung("R-1", "2026-11-30", -10000, "Finanzamt Beispielstadt", "Vorauszahlung"),
-        zahlung("R-2", "2026-11-15", -20000, "FINANZAMT  BEISPIELSTADT", "Vorauszahlung Vorquartal"),
-        zahlung("R-BELEG", "2026-11-10", -30000, "Finanzamt Beispielstadt", "mit Beleg"),
+        zahlung("R-1", "2026-11-30", -10000, "Stadtkasse Beispielstadt", "Vorauszahlung"),
+        zahlung("R-2", "2026-11-15", -20000, "STADTKASSE  BEISPIELSTADT", "Vorauszahlung Vorquartal"),
+        zahlung("R-BELEG", "2026-11-10", -30000, "Stadtkasse Beispielstadt", "mit Beleg"),
         zahlung("R-ANDERE", "2026-11-20", -490, "Beispielbank AG", "Kontoführung"),
         zahlung("R-LEER", "2026-11-21", -100, None, ""),
     ], ("R-BELEG",))
@@ -1263,7 +1263,7 @@ def test_155_ac1_regel_trifft_jede_zahlung_der_gegenpartei_ohne_beleg_andere_ble
     assert s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True) is True
     assert _offen(s) == ["R-LEER", "R-ANDERE"]  # R-2 derselben normierten Gegenpartei fällt mit weg
     regeln = s.regeln()
-    assert regeln == [{"schluessel": "FINANZAMTBEISPIELSTADT", "name": "Finanzamt Beispielstadt",
+    assert regeln == [{"schluessel": "STADTKASSEBEISPIELSTADT", "name": "Stadtkasse Beispielstadt",
                        "grund": "Zahlung ans Finanzamt", "zeitpunkt": "2026-12-26T08:00:00+00:00"}]
 
 
@@ -1284,7 +1284,7 @@ def test_155_ac2_spaetere_zahlung_derselben_gegenpartei_ist_keine_aufgabe(tmp_pa
     s = zuordnung.Speicher(pfad)
     s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
     db = sqlite3.connect(pfad)
-    z = zahlung("R-SPAET", "2026-12-20", -5000, "Finanzamt Beispielstadt", "Vorauszahlung Dezember")
+    z = zahlung("R-SPAET", "2026-12-20", -5000, "Stadtkasse Beispielstadt", "Vorauszahlung Dezember")
     db.execute("INSERT INTO transaktion (finom_id, datum, betrag, waehrung, richtung, status, gegenpartei, iban, zweck, roh, "
                "erstmals, zuletzt) VALUES (?, ?, ?, 'EUR', 'Outgoing', 'Completed', ?, ?, ?, '{}', 'x', 'x')",
                (z["finom_id"], z["datum"], z["betrag"], z["gegenpartei"], z["iban"], z["zweck"]))
@@ -1330,14 +1330,14 @@ def test_155_ac1_erste_regel_gewinnt_und_zweiter_einzeleintrag_aendert_nichts(tm
     s = zuordnung.Speicher(_regel_db(tmp_path))
     assert s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True) is True
     assert s.kein_beleg("R-2", "Anderer Grund", "2026-12-26T09:00:00+00:00", immer=True) is True
-    assert [(r["name"], r["grund"]) for r in s.regeln()] == [("Finanzamt Beispielstadt", "Zahlung ans Finanzamt")]
+    assert [(r["name"], r["grund"]) for r in s.regeln()] == [("Stadtkasse Beispielstadt", "Zahlung ans Finanzamt")]
 
 
 def test_155_ac6_aufheben_loescht_nur_die_regel_einzeleintraege_bleiben(tmp_path):
     s = zuordnung.Speicher(_regel_db(tmp_path))
     s.kein_beleg("R-1", "Zahlung ans Finanzamt", "2026-12-26T08:00:00+00:00", immer=True)
-    assert s.regel_aufheben("FINANZAMTBEISPIELSTADT") is True
-    assert s.regel_aufheben("FINANZAMTBEISPIELSTADT") is False
+    assert s.regel_aufheben("STADTKASSEBEISPIELSTADT") is True
+    assert s.regel_aufheben("STADTKASSEBEISPIELSTADT") is False
     assert s.regeln() == []
     assert _offen(s) == ["R-LEER", "R-ANDERE", "R-2"]  # R-1 bleibt als Einzeleintrag weg
 
