@@ -118,9 +118,11 @@ und entscheidet sie mit denselben Funktionen wie der Notweg `belege entscheiden`
 Bereiche als Reiter statt als eine lange Seite, und jeder Bereich hat eine eigene Rollfläche, damit auch die letzte
 Zeile erreichbar ist (#202; nur Oberfläche in `src/belege/web/`, keine Änderung an der Schnittstelle):
 
-- `GET /api/aufgaben/<sha256>/datei`: der offene Anhang unverändert aus dem Postfach (Gmail, nur lesend), ohne etwas zu
-  archivieren oder zu ändern. Antworten: 404 unbekannt, 410 Mail nicht mehr im Postfach, 503 Postfach nicht erreichbar.
-- `POST /api/aufgaben/<sha256>/archivieren`: Anhang aus Gmail holen und ins Archiv legen (nur ergänzen), danach aus der
+- `GET /api/aufgaben/<sha256>/datei`: der offene Anhang unverändert aus dem Postfach (Gmail oder Firmenpostfach, nur lesend), ohne etwas zu
+  archivieren oder zu ändern. Antworten: 404 unbekannt, 410 Mail nicht mehr im Postfach, 503 Postfach nicht erreichbar
+  (auch: Firmenpostfach nicht eingerichtet). Anhänge aus dem Firmenpostfach tragen in der Merkliste eine `imap:`-Kennung
+  als `mail_id`; `vorlage.py` wählt danach die Quelle (#260).
+- `POST /api/aufgaben/<sha256>/archivieren`: Anhang aus dem Postfach (Gmail oder Firmenpostfach) holen und ins Archiv legen (nur ergänzen), danach aus der
   Merkliste streichen. `…/weglassen`: nie archivieren, nie wieder vorlegen. `…/zurueck`: macht ein Weglassen rückgängig
   (nur bei Stand „weggelassen“, solange die Mail noch im Postfach liegt). Nach einem Archivieren gibt es kein Rückgängig.
 - Jede Änderung läuft in der Sperre `daten/lauf.lock` (`flock`, dieselbe Datei wie `scripts/taeglicher-lauf.sh`);
@@ -632,7 +634,8 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   Hash-Prüfung unschädlich. Jeder Lauf sucht ab dem letzten Lauf minus drei Tage.
   Dasselbe gilt für das Firmenpostfach (`belege imap`, `src/belege/eingang/imap.py`, ADR-0035, #255): IMAP über TLS,
   nur EXAMINE und BODY.PEEK[], nichts wird markiert, verschoben oder gelöscht; je Mail dieselben Regeln wie bei Gmail,
-  Belege tragen `quelle = "imap"`. Ohne Abschnitt `[imap]` ist der Schritt aus.
+  Belege tragen `quelle = "imap"`. Ohne Abschnitt `[imap]` ist der Schritt aus. Unklare Anhänge landen wie bei Gmail
+  unter „Aufgaben“ (ansehen, archivieren, weglassen; `belege entscheiden` ebenso), #260.
 - **Format wird bei der Aufnahme erkannt** (ZUGFeRD/Factur-X, XRechnung CII/UBL, Profil). Die
   Kopfdaten der Rechnung werden erst in Phase 2 ausgelesen und *nicht* in die unveränderbaren
   Metadaten geschrieben, damit ein späterer Fehler im Auslesen nicht festgeschrieben ist.

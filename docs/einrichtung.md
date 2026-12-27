@@ -239,16 +239,22 @@ Lieferanten ins Archiv kommen. Er braucht `[zuordnung] ab` (sonst nur ein Hinwei
 Gmail nicht erreichbar oder die Anmeldung abgelaufen, gibt es wie bei `belege gmail` keinen Erfolgsstempel (ADR-0026).
 
 **Firmenpostfach.** Direkt nach `belege gmail` ruft der Lauf `belege imap` auf (höchstens 30 Minuten). Ohne
-Abschnitt `[imap]` endet er mit 0 und der Lauf geht weiter; ist das Postfach nicht erreichbar, scheitert die Anmeldung
-oder ist die Passwortdatei falsch, gibt es keinen Erfolgsstempel (Einrichtung: Abschnitt 7).
+Abschnitt `[imap]` endet er mit 0 und der Lauf geht weiter. Ist das Postfach nicht erreichbar, scheitert die Anmeldung,
+ist die Passwortdatei falsch oder reicht die Zeit nicht, laufen die übrigen Schritte (Bank, Nachsuche, Zuordnung,
+Kontierung, Relevanz, am Monatsersten die Prüfung) trotzdem; am Ende meldet der Lauf „Firmenpostfach nicht gelesen,
+kein Erfolgsstempel.“, endet mit 1 und erneuert den Erfolgsstempel nicht (#260, ADR-0035). Ein Fehler von
+`belege gmail` hält den Lauf dagegen sofort an (Einrichtung: Abschnitt 7).
 
 Die Web-App läuft als Systemdienst; Einrichtung, Neustart, nginx, Sicherung und Ausfallwarnung:
 [docs/betrieb.md](betrieb.md).
 
 ## 7. Firmenpostfach (IMAP)
 
-`belege imap` liest das Postfach der Firmenadresse auf dem eigenen Mailserver, nur lesend (ADR-0035). Eingeschaltet
-wird es auf dem Server erst mit #260, damit jeder Anhang unter „Aufgaben“ auch archiviert werden kann.
+`belege imap` liest das Postfach der Firmenadresse auf dem eigenen Mailserver, nur lesend (ADR-0035). Offene Anhänge
+aus dem Firmenpostfach lassen sich unter „Aufgaben“ ansehen und archivieren wie die aus Gmail, ebenso mit
+`belege entscheiden --nimm`; `belege relevanz --messen` holt sie von dort (#260). BuHa öffnet dafür je Anfrage eine
+eigene Verbindung mit demselben Abschnitt `[imap]` und schließt sie danach. Belege aus dem Firmenpostfach tragen in der
+Belegliste das Mail-Zeichen, als Herkunft steht „Firmenpostfach“. Nachsuche und Recherche bleiben bei Gmail.
 
 1. Passwort des Postfachs in eine eigene Datei neben `config.toml` legen, nur für den Eigentümer lesbar. Die Datei
    `imap-passwort` ist in `.gitignore` eingetragen und wird nie committet:
@@ -259,6 +265,7 @@ wird es auf dem Server erst mit #260, damit jeder Anhang unter „Aufgaben“ au
 2. In `config.toml` den Abschnitt `[imap]` aus `config.example.toml` übernehmen und anpassen (`host`, `benutzer`,
    `passwort_datei`, `ordner`). Das Passwort selbst gehört nie in `config.toml`.
 3. Probelauf, ändert nichts: `.venv/bin/belege imap --trocken`.
+4. Danach einmal echt: `.venv/bin/belege imap`; er muss mit 0 enden. Ab dann liest der tägliche Lauf das Postfach.
 
 Ist die Passwortdatei für andere lesbar oder fehlt sie, bricht der Befehl vor der Anmeldung ab und nennt nur die Datei.
 Fehlermeldungen nennen nur die Art des Fehlers, nie das Passwort oder Inhalte von Mails.

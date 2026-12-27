@@ -79,6 +79,7 @@ TEXTE = {
     "beleg.zahlung.vom": "Zahlung vom {datum}",
     "beleg.offen": "Noch offen",
     "quelle.gmail": "Gmail",
+    "quelle.imap": "Firmenpostfach",
     "quelle.ordner": "Ordner",
     "quelle.datei": "Datei",
     "quelle.nachgereicht": "In BuHa nachgereicht",
