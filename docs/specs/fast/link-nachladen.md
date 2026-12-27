@@ -47,6 +47,10 @@ Nicht dabei: Mails ohne Rechnungslink, Anmelden in Kundenportalen, Ändern oder 
 - **AC-9:** Given ein archivierter PDF-Anhang und eine archivierte Mail ohne Rechnungslink / When der Befehl läuft / Then wird kein Link abgerufen, und beide bleiben ohne Zusatz.
 - **AC-10:** Given die Sperre des Laufs ist belegt / When der Befehl startet / Then endet er mit Meldung und Exit-Code ≠ 0, ohne Archiv oder Datenbank anzufassen.
 
+## Klarstellungen
+
+- **Link-Datei liegt schon unter anderer Herkunft im Archiv** (gleiche Prüfsumme, etwa derselbe PDF-Anhang; Befund F001 der Prüfung): Sie wird nicht erneut abgelegt, es entsteht kein `<mail_id>/link`-Eintrag; behandelt wird sie wie „schon nachgeladen“ („nur Zuordnung ergänzt“ bzw. „schon vollständig“). Weil kein Eintrag sie markiert, ruft jeder Lauf diesen Link erneut nur lesend ab; geschrieben wird nichts. AC-5 gilt hier für „nichts geschrieben, schon vollständig“, nicht für „kein Abruf“.
+
 ## Was darf sich nicht ändern
 
 Täglicher Lauf samt Nachlauf (#235), Archivieren und Zuordnen mit Link-Fall (#249), bestehende Zeilen in `zuordnung`, `datev_deckung`, `ohne_beleg`, Archiv-Originale und Doppelschutz.

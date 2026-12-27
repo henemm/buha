@@ -206,3 +206,49 @@ def test_278_ac9_anhang_und_mail_ohne_link_bleiben_ohne_zusatz(tmp_path):
     assert b.lauf(abruf) == []
 
     assert abruf.aufrufe == [] and b.archivstand() == archiv and b.index.read_bytes() == index
+
+
+def test_278_link_datei_schon_als_anhang_im_archiv_nur_zuordnung_dann_vollstaendig(tmp_path):
+    """GIVEN die Datei hinter dem Link liegt schon als PDF-Anhang (andere quell_id) im Archiv, die Mail hängt an einer
+    Zahlung WHEN der Befehl zweimal läuft THEN Lauf 1 ergänzt die Zuordnung mit der Prüfsumme des Anhangs, ohne etwas
+    abzulegen; Lauf 2 meldet „schon vollständig“, der Index bleibt unverändert."""
+    b = Bestand(tmp_path)
+    mail = b.mail()
+    rechnung = text_pdf(RECHNUNG_249)
+    anhang = b.datei(rechnung, "m7/2")
+    b.zuordnen(("Z1", mail, 11900, "eindeutig"))
+    index = b.index.read_bytes()
+
+    assert b.lauf(abruf_249(rechnung)) == [(MAIL_NAME, "nur Zuordnung ergänzt")]
+    assert ("Z1", anhang, 11900, "eindeutig", JETZT, zuordnung.PROGRAMM) in b.zeilen()
+    zeilen = b.zeilen()
+
+    assert b.lauf(abruf_249(rechnung)) == [(MAIL_NAME, "schon vollständig")]
+    assert b.index.read_bytes() == index and b.zeilen() == zeilen
+
+
+def test_278_link_datei_als_anhang_schon_an_der_zahlung_schon_vollstaendig(tmp_path):
+    """GIVEN derselbe Anhang hängt schon an der Zahlung der Mail WHEN der Befehl läuft THEN „schon vollständig“,
+    nichts geschrieben."""
+    b = Bestand(tmp_path)
+    mail = b.mail()
+    rechnung = text_pdf(RECHNUNG_249)
+    anhang = b.datei(rechnung, "m7/2")
+    b.zuordnen(("Z1", mail, 11900, "eindeutig"), ("Z1", anhang, 11900, "eindeutig"))
+    archiv, index, zeilen = b.archivstand(), b.index.read_bytes(), b.zeilen()
+
+    assert b.lauf(abruf_249(rechnung)) == [(MAIL_NAME, "schon vollständig")]
+    assert b.archivstand() == archiv and b.index.read_bytes() == index and b.zeilen() == zeilen
+
+
+def test_278_doppelte_indexzeile_derselben_mail_nur_ein_abruf(tmp_path):
+    """GIVEN dieselbe Mail steht zweimal im Index WHEN der Befehl läuft THEN wird der Link nur einmal abgerufen und
+    nur einmal abgelegt."""
+    b = Bestand(tmp_path)
+    b.mail()
+    zeile = b.index.read_text(encoding="utf-8")
+    b.index.write_text(zeile + zeile, encoding="utf-8")
+    abruf = abruf_249(text_pdf(RECHNUNG_249))
+
+    assert b.lauf(abruf) == [(MAIL_NAME, "nachgeladen, ohne Zahlung"), (MAIL_NAME, "schon vollständig")]
+    assert abruf.aufrufe == [LINK_249] and b.quell_ids() == ["m1/mail", "m1/mail", "m1/link"]

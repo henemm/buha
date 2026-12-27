@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
-from . import bewegungen, buchungen, recherche, texte_de, zuordnung
+from . import bewegungen, buchungen, linkreparatur, recherche, texte_de, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
@@ -67,6 +67,24 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
     if not args.trocken and gmail.schliesst_an(zustand, seit):
         zustand["gmail_letzter_lauf"] = lauf_beginn
     kern.speichere_zustand(k.zustand_pfad, zustand)
+    return 0
+
+
+def cmd_link_nachladen(args, k: config.Konfiguration) -> int:
+    """#278: Rechnungen hinter den Links schon archivierter Mails nachladen und der Zahlung der Mail zuordnen."""
+    try:
+        ergebnisse = linkreparatur.nachladen(
+            archiv_mod.oeffne(k), k.index_pfad, zuordnung.Speicher(k.zustand_pfad.parent / "bewegungen.sqlite"),
+            linkabruf.lade, k.regeln, kern.jetzt_utc(), trocken=args.trocken)
+    except Exception as ex:  # Archiv- oder Datenbankfehler: was schon geschrieben ist, bleibt (nur ergänzt)
+        print(f"Fehler beim Nachladen: {ex}", file=sys.stderr)
+        return 1
+    if args.trocken:
+        print("Probelauf: nichts archiviert, nichts zugeordnet.")
+    for name, ergebnis in ergebnisse:
+        print(f"{name}: {ergebnis}")
+    for ergebnis, n in Counter(e for _, e in ergebnisse).most_common():
+        print(f"{n}× {ergebnis}")
     return 0
 
 
@@ -701,6 +719,11 @@ def baue_parser() -> argparse.ArgumentParser:
     s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
     s.set_defaults(func=cmd_gmail, schreibend=True)
+
+    s = sub.add_parser("link-nachladen", help="Rechnungen hinter den Links schon archivierter Mails nachladen und der "
+                                               "Zahlung der Mail zuordnen (#278; nur ergänzen)")
+    s.add_argument("--trocken", action="store_true", help="Links nur laden und anzeigen, nichts schreiben")
+    s.set_defaults(func=cmd_link_nachladen, schreibend=True)
 
     s = sub.add_parser("imap", help="Belege aus dem Firmenpostfach holen (IMAP, nur lesend; ohne [imap] aus)")
     s.add_argument("--seit", help="ab Datum JJJJ-MM-TT suchen (Standard: seit letztem Lauf)")
