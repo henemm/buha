@@ -17,7 +17,8 @@ LESEN = "Belege und offene Aufgaben lesen"
 AENDERN = "Offene Anhänge nach deinem Ja archivieren, weglassen oder zurückholen"
 NICHT = "Nichts löschen"
 HINWEIS = "Nach dem Erlauben geht es zurück zu claude.ai."
-FUSS = "Den Zugang beendest du in claude.ai unter Einstellungen → Konnektoren."
+FUSS = ("Trennen kannst du die Verbindung in BuHa unter Konto › Claude oder in claude.ai unter "
+        "Einstellungen › Konnektoren.")  # #284: neuer Wortlaut
 FEHLER = "Diese Anfrage kann BuHa nicht annehmen."
 CSP = ("default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; "
        "form-action 'self' https://claude.ai")
@@ -343,3 +344,24 @@ async def test_ac6_post_prueft_parameter_erneut(dienst_client, buha, fall):
     paare = (list(paare.items()) if isinstance(paare, dict) else paare) + [("wahl", "erlauben")]
     await _fehlerseite(await _post(c, paare, {**koepfe, "Origin": c.basis}))
     assert _codes(buha) == []
+
+
+# ---- #284 AC-7: der Fuß nennt das Trennen in BuHa ---------------------------------------------------------------------
+
+FUSS_284 = "Trennen kannst du die Verbindung in BuHa unter Konto › Claude oder in claude.ai unter Einstellungen › Konnektoren."
+
+
+async def test_284_ac7_fuss_nennt_trennen_in_buha(dienst_client, buha):
+    """GIVEN die Zustimmungsseite mit Sitzung THEN steht im Fuß wörtlich der neue Satz (Katalog und Seite)."""
+    import re
+
+    assert texte_de.ZUSTIMMUNG["zustimmung.fuss"] == FUSS_284
+    c = dienst_client
+    koepfe = await _sitzung(c, buha)
+    client_id = await claude_client(c)
+    _, challenge = pkce()
+    antwort = await _get(c, _parameter(client_id, challenge), koepfe)
+    text = await antwort.text()
+    assert antwort.status == 200, (antwort.status, text[:300])
+    fuesse = [html.unescape(f) for f in re.findall(r'<p class="z-fuss">(.*?)</p>', text, re.S)]
+    assert fuesse == [FUSS_284], fuesse

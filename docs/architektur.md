@@ -273,7 +273,14 @@ unbekannt, abgelaufen, widerrufen, Refresh-Token) antwortet der Dienst mit 401, 
   `POST /authorize` (Herkunft `BUHA_BASIS`, Sitzung Pflicht) prüft erneut und leitet nur auf den festen Rücksprung: mit
   `code`, `state` und `iss` (Erlauben) oder `error=access_denied` (Abbrechen). Wortlaute in `texte_de.ZUSTIMMUNG`.
   Das Verbinden in claude.ai selbst (mit echten Daten) ist nach #89 verschoben.
-  Den Zugang beendet man in claude.ai; der Notweg `belege claude-widerrufen` beendet alle Zugänge.
+  Den Zugang beendet man in claude.ai, im Fenster „Claude“ der Web-App (#284) oder per Notweg `belege claude-widerrufen` (alle Zugänge).
+- Fenster „Claude“ (#284, `web/app.js`, `index.html`, Texte `claude.…` in `texte_de.py`): ein Dialog, den jedes Element mit
+  `data-oeffnet="claude"` öffnet. Er listet die laufenden Verbindungen (Token-Familien mit noch gültigem, nicht widerrufenem
+  Refresh-Token; „Verbunden am“, „Zuletzt genutzt am“, neueste zuerst), lässt jede nach Rückfrage trennen und zeigt die Adresse
+  des Konnektors (`<BUHA_BASIS>/mcp`) mit Kopieren-Knopf samt Einrichtungsschritten. Endpunkte (nur mit Sitzung der Web-App):
+  `GET /api/claude` -> `{verbindungen: [{kennung, seit, zuletzt}], adresse}` (nie Token oder Hash; Adresse allein aus `BUHA_BASIS`) und
+  `POST /api/claude/<kennung>/trennen` (widerruft alle Tokens dieser Familie; unbekannt oder schon getrennt: 404). Technik:
+  `OAuthStore.verbindungen()` und `trennen()` in `oauth.py`.
 
 Schreibwerkzeuge folgen in #17.
 
