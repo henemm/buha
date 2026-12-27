@@ -7251,3 +7251,284 @@ async def test_244_ticket_im_verlauf_als_claude_zeile_ohne_knoepfe(anhaenge_seit
     await expect(zeile.get_by_text(TICKET_244, exact=True)).to_be_visible()
     await expect(zeile.locator("button")).to_have_count(0)
     await expect(hinweis_kasten(seite).get_by_text("Du · 20.12. 09:05")).to_have_count(0)
+
+# ==== #251 Suche in „Aufgaben“ (docs/specs/fast/aufgaben-suche.md): ein Feld über der Reiterleiste, Suche im Browser ====
+
+PLATZHALTER_251 = "Suchen: Name, Betreff, Zweck, Betrag"
+HILFE_SUCHE_251 = "In die Suche (Belege, Aufgaben)"
+
+
+def nichts_offenes_251(begriff):
+    return f"Nichts Offenes zu ‚{begriff}‘."
+
+
+def suchfeld_251(seite):
+    return seite.locator("#anhaenge").get_by_placeholder(PLATZHALTER_251, exact=True)
+
+
+def zahlungen_251():
+    """Fünf erfundene offene Zahlungen, neueste zuerst; Beträge für die Betragsregel (119,00 / 1.119,00 / 119,50)."""
+    from conftest import zahlung
+
+    return [zahlung("Z-A", tag_vor(10), -11900, "Beispiel Druckerei GmbH", "Visitenkarten Dezember"),
+            zahlung("Z-B", tag_vor(12), -111900, "Beispiel Möbelhaus KG", "Schreibtisch Eiche"),
+            zahlung("Z-C", tag_vor(14), -11950, "Beispiel Druckerei GmbH", "Flyer Januar"),
+            zahlung("Z-D", tag_vor(16), 250000, "Beispiel Kunde AG", "Rechnung 77 Dezember"),
+            zahlung("Z-E", tag_vor(18), -4990, "Beispiel Werkstatt GmbH", "Reparatur Auftrag")]
+
+
+def buchung_251(name, betrag, datum="2026-12-10"):
+    return {"lieferant": {"name": name, "nummer": 70001}, "konto": {"name": "Erfundenes Konto"}, "stufe": "unsicher",
+            "stufe_grund": "Erfundener Grund", "gruende": ["Erfundener Grund"], "datum": datum, "betrag": betrag,
+            "dateiname": name.lower().replace(" ", "-") + ".pdf"}
+
+
+GEBUCHT_251 = [dict(buchung_251(f"Beispiel Gebucht {i} GmbH", 2000 + i, f"2026-12-{20 - i:02d}"), stufe="sicher")
+               for i in range(1, 7)] + [dict(buchung_251("Beispiel Archivgut GmbH", 777, "2026-12-01"), stufe="sicher")]
+WEGGELASSEN_251 = [{"sha256": "e" * 64, "dateiname": "jahresgruss.jpg", "betreff": "Erfundene Jahresgrüße",
+                    "von": "Beispiel Kartenverlag <karte@verlag.beispiel>"}]
+
+
+def ergaenzen_251(weggelassen=WEGGELASSEN_251, buchungen=(buchung_251("Beispiel Hosting GmbH", 11900),),
+                  gebucht=GEBUCHT_251):
+    """Ergänzt die echte Antwort von /api/aufgaben um erfundene Weggelassene, Buchungen zum Prüfen und gebuchte."""
+    async def vorher(seite):
+        async def antwort(route):
+            echt = await route.fetch()
+            daten = await echt.json()
+            daten.update(weggelassen=list(weggelassen), buchungen=list(buchungen), gebucht=list(gebucht))
+            await route.fulfill(response=echt, json=daten)
+
+        await seite.route("**/api/aufgaben", antwort)
+
+    return vorher
+
+
+async def seite_251(anhaenge_seite, **kw):
+    seite = await anhaenge_seite(zahlungen=zahlungen_251(), vorher=ergaenzen_251(), **kw)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    return seite
+
+
+async def test_251_ac1_absender_und_gegenpartei_in_beiden_reitern(anhaenge_seite):
+    seite = await seite_251(anhaenge_seite)
+    feld = suchfeld_251(seite)
+    await expect(feld).to_be_visible()
+    await expect(feld).to_have_attribute("type", "search")
+    f, leiste = [await o.bounding_box() for o in (feld, seite.locator("#anhaenge [role=tablist]"))]
+    assert f["y"] + f["height"] <= leiste["y"] + 1  # über der Reiterleiste
+    anhaenge, zahlungen = aufgaben_reiter(seite, "Anhänge"), aufgaben_reiter(seite, "Zahlungen")
+    api = len([a for a in seite.anfragen if "/api/" in a])
+    await feld.press_sequentially("werkstatt")
+    await expect(anhang_zeilen(seite).locator(".txt b")).to_have_text(["Beispiel Werkstatt GmbH"])
+    await expect(seite.locator("#anhangAnzahl")).to_have_text("1 Anhang")
+    await expect(anhaenge).to_have_text(re.compile(r"^Anhänge\s*1$"))
+    await expect(zahlungen).to_have_text(re.compile(r"^Zahlungen\s*1$"))
+    await zahlungen.click()
+    await expect(zahlung_zeilen(seite).locator(".txt b")).to_have_text(["Beispiel Werkstatt GmbH"])
+    await expect(seite.locator("#zahlungAnzahl")).to_have_text("1 Zahlung")
+    await expect(buchung_zeilen(seite)).to_have_count(0)
+    # mehrere Wörter: alle müssen passen
+    await feld.fill("druckerei januar")
+    await expect(zahlung_zeilen(seite).locator(".txt span")).to_have_text(["Flyer Januar"])
+    await expect(zahlungen).to_have_text(re.compile(r"^Zahlungen\s*1$"))
+    await feld.fill("druckerei")
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await expect(seite.locator("#zahlungAnzahl")).to_have_text("2 Zahlungen")
+    await expect(zahlungen).to_have_text(re.compile(r"^Zahlungen\s*2$"))
+    await expect(anhaenge).to_have_text(re.compile(r"^Anhänge\s*0?$"))
+    await feld.fill("werkstatt reparatur")
+    await anhaenge.click()
+    await expect(anhang_zeilen(seite)).to_have_count(0)
+    await feld.fill("")
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await expect(anhaenge).to_have_text(re.compile(r"^Anhänge\s*3$"))
+    await expect(zahlungen).to_have_text(re.compile(r"^Zahlungen\s*5$"))
+    assert len([a for a in seite.anfragen if "/api/" in a]) == api  # die Suche ruft den Dienst nicht
+
+
+async def test_251_ac2_verwendungszweck_und_betrag(anhaenge_seite):
+    seite = await seite_251(anhaenge_seite)
+    await aufgaben_reiter(seite, "Zahlungen").click()
+    feld, betraege = suchfeld_251(seite), zahlung_zeilen(seite).locator(".betrag")
+    await feld.fill("visitenkarten")
+    await expect(betraege).to_have_text(["−119,00 €"])
+    await feld.fill("119")
+    await expect(betraege).to_have_text(["−119,00 €"])  # nicht −1.119,00 € und nicht −119,50 €
+    await expect(buchung_zeilen(seite).locator(".betrag")).to_have_text(["119,00 €"])  # die Buchung mit 119,00 €
+    await feld.fill("119,00")
+    await expect(betraege).to_have_text(["−119,00 €"])
+
+
+async def test_251_ac2_betragsregel_randfaelle(anhaenge_seite):
+    seite = await seite_251(anhaenge_seite)
+    await aufgaben_reiter(seite, "Zahlungen").click()
+    feld, betraege = suchfeld_251(seite), zahlung_zeilen(seite).locator(".betrag")
+    for begriff, erwartet in [("119", ["−119,00 €"]), ("119,00", ["−119,00 €"]), ("119.5", ["−119,50 €"]),
+                              ("119,50", ["−119,50 €"]), ("2500", ["+2.500,00 €"]),
+                              ("januar 119.5", ["−119,50 €"]), ("januar 119", []), ("11", [])]:
+        await feld.fill(begriff)
+        if erwartet:
+            await expect(betraege).to_have_text(erwartet)
+        else:
+            await expect(zahlung_zeilen(seite)).to_have_count(0)
+        assert "−1.119,00 €" not in await betraege.all_text_contents(), begriff
+    await feld.fill("")
+    await expect(zahlung_zeilen(seite)).to_have_count(5)
+
+
+async def test_251_ac3_nichts_offenes_zum_begriff(anhaenge_seite):
+    seite = await seite_251(anhaenge_seite)
+    feld, liste = suchfeld_251(seite), seite.locator("#anhangListe")
+    satz = liste.get_by_text(nichts_offenes_251("eiche"), exact=True)
+    await feld.fill("eiche")  # trifft nur eine Zahlung, im Reiter „Anhänge“ nichts
+    await expect(satz).to_be_visible()
+    await expect(anhang_zeilen(seite)).to_have_count(0)
+    await aufgaben_reiter(seite, "Zahlungen").click()  # dort ist eine offene Zahlung: kein Satz
+    await expect(zahlung_zeilen(seite).locator(".txt span")).to_have_text(["Schreibtisch Eiche"])
+    await expect(liste.get_by_text("Nichts Offenes zu", exact=False)).to_have_count(0)
+    await aufgaben_reiter(seite, "Anhänge").click()
+    await expect(satz).to_be_visible()
+    await feld.fill("bahn")
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    await expect(liste.get_by_text("Nichts Offenes zu", exact=False)).to_have_count(0)
+    await feld.fill("eiche")
+    await expect(satz).to_be_visible()
+    await feld.fill("")
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await expect(liste.get_by_text("Nichts Offenes zu", exact=False)).to_have_count(0)
+
+
+async def test_251_ac4_treffer_unter_weggelassen_und_gebucht_bleiben(anhaenge_seite):
+    seite = await seite_251(anhaenge_seite)
+    feld, liste = suchfeld_251(seite), seite.locator("#anhangListe")
+    weg = seite.locator("#weggelassenZeilen .zeile")
+    await feld.fill("kartenverlag")
+    await expect(liste.get_by_text(nichts_offenes_251("kartenverlag"), exact=True)).to_be_visible()
+    await expect(anhang_zeilen(seite)).to_have_count(0)
+    await expect(weg).to_have_count(1)
+    await expect(weg.first).to_be_visible()
+    await expect(weg.first).to_contain_text("Beispiel Kartenverlag")
+    # Gebucht: ohne Suche liegt „Archivgut“ hinter „Alle anzeigen“
+    await feld.fill("")
+    await aufgaben_reiter(seite, "Zahlungen").click()
+    await expect(gebucht_zeilen(seite)).to_have_count(5)
+    await expect(seite.locator("#gebuchtAlle")).to_be_visible()
+    await expect(gebucht_zeilen(seite).filter(has_text="Beispiel Archivgut GmbH")).to_have_count(0)
+    await feld.fill("archivgut")
+    await expect(liste.get_by_text(nichts_offenes_251("archivgut"), exact=True)).to_be_visible()
+    await expect(zahlung_zeilen(seite)).to_have_count(0)
+    await expect(buchung_zeilen(seite)).to_have_count(0)
+    await expect(gebucht_zeilen(seite).locator(".txt b")).to_have_text(["Beispiel Archivgut GmbH"])
+    await expect(gebucht_zeilen(seite).first).to_be_visible()
+    await expect(seite.locator("#gebuchtAlle")).to_be_hidden()
+    await feld.fill("gebucht")  # sechs Treffer: alle, nicht nur die neuesten fünf
+    await expect(gebucht_zeilen(seite)).to_have_count(6)
+    await expect(seite.locator("#gebuchtAlle")).to_be_hidden()
+
+
+async def test_251_ac5_ausgeblendete_wahl_springt_auf_den_ersten_treffer(anhaenge_seite):
+    seite = await seite_251(anhaenge_seite)
+    feld = suchfeld_251(seite)
+    await anhang_zeile(seite, "Beispiel Bahn").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    await feld.fill("ihr auftrag")  # nur der Anhang der Werkstatt
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    await expect(anhang_zeile(seite, "Beispiel Werkstatt GmbH")).to_have_class(GEWAEHLT)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await feld.fill("kartenverlag")  # nur ein Weggelassener: kein offener Anhang im Reiter
+    await expect(anhang_zeilen(seite)).to_have_count(0)
+    await expect(seite.locator("#anhang")).to_be_hidden()
+    await expect(seite.locator("#zahlung")).to_be_hidden()
+    await aufgaben_reiter(seite, "Zahlungen").click()
+    await zahlung_zeilen(seite).filter(has_text="Schreibtisch Eiche").click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−1.119,00 €")
+    await feld.fill("druckerei")
+    await expect(zahlung_zeilen(seite).first).to_have_class(GEWAEHLT)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,00 €")
+
+
+async def test_251_ac6_schraegstrich_esc_pfeile_und_tab(anhaenge_seite):
+    seite = await seite_251(anhaenge_seite)
+    feld, zahlungen = suchfeld_251(seite), aufgaben_reiter(seite, "Zahlungen")
+    await zahlungen.click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,00 €")
+    await seite.locator("#zahlung h2").click()  # Fokus aus der Reiterleiste, in kein Eingabefeld
+    await seite.keyboard.press("/")
+    await expect(feld).to_be_focused()
+    await expect(feld).to_have_value("")  # der Schrägstrich landet nicht im Feld
+    await seite.keyboard.type("druckerei")
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await seite.keyboard.press("Escape")
+    await expect(feld).not_to_be_focused()
+    await expect(feld).to_have_value("druckerei")
+    titel = seite.locator("#zahlung h2")
+    for taste, betrag in [("ArrowDown", "−119,50 €"), ("ArrowDown", "−119,50 €"), ("ArrowUp", "−119,00 €")]:
+        await seite.keyboard.press(taste)
+        await expect(titel).to_have_text(betrag)  # die ausgeblendete −1.119,00 € dazwischen wird übersprungen
+    await expect(zahlung_zeilen(seite).filter(has_text="Visitenkarten Dezember")).to_have_class(GEWAEHLT)
+    # Tab im Feld: normales Weiterspringen, kein Reiterwechsel
+    await seite.keyboard.press("/")
+    await expect(feld).to_be_focused()
+    await seite.keyboard.press("Tab")
+    await expect(feld).not_to_be_focused()
+    await expect(zahlungen).to_have_attribute("aria-selected", "true")
+    await expect(aufgaben_reiter(seite, "Anhänge")).to_have_attribute("aria-selected", "false")
+
+
+async def test_251_ac7_suche_bleibt_beim_neuladen_und_leert_sich_beim_seitenwechsel(anhaenge_seite):
+    seite = await anhaenge_seite(zahlungen=zahlungen_251())
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    feld = suchfeld_251(seite)
+    await feld.fill("ihr")  # Werkstatt („Ihr Auftrag“) und Bahn („Ihre Reiseunterlagen“), nicht Software
+    await expect(anhang_zeilen(seite).locator(".txt b")).to_have_text(["Beispiel Werkstatt GmbH", "Beispiel Bahn"])
+    abrufe = aufgaben_abrufe(seite)
+    await knopf(seite, "Archivieren").click()
+    await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
+    assert aufgaben_abrufe(seite) > abrufe  # die Liste ist neu geladen
+    await expect(anhang_zeilen(seite).locator(".txt b")).to_have_text(["Beispiel Bahn"])
+    await expect(feld).to_have_value("ihr")
+    await seite.locator("#nav").get_by_role("link", name="Belege").click()
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(1)
+    await seite.locator("#nav").get_by_role("link", name="Aufgaben").click()
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    await expect(feld).to_have_value("")
+
+
+async def test_251_ac8_schmal_suche_und_zurueck(anhaenge_seite):
+    seite = await seite_251(anhaenge_seite, groesse=HANDY)
+    feld, liste, detail = suchfeld_251(seite), seite.locator("#anhangListe"), seite.locator("#anhang")
+    await expect(feld).to_be_visible()
+    await expect(detail).to_be_hidden()
+    await feld.fill("bahn")
+    await expect(anhang_zeilen(seite).locator(".txt b")).to_have_text(["Beispiel Bahn"])
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    await anhang_zeile(seite, "Beispiel Bahn").click()
+    await expect(detail.locator("h2")).to_have_text("Beispiel Bahn")
+    await expect(liste).to_be_hidden()
+    await detail.get_by_role("button", name="Zurück zur Liste").click()
+    await expect(liste).to_be_visible()
+    await expect(detail).to_be_hidden()
+    await expect(feld).to_have_value("bahn")
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    await aufgaben_reiter(seite, "Zahlungen").click()
+    await feld.fill("druckerei")
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await zahlung_zeilen(seite).nth(1).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,50 €")
+    await seite.locator("#zahlung").get_by_role("button", name="Zurück zur Liste").click()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await expect(feld).to_be_visible()
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+
+
+async def test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen(anhaenge_seite):
+    from belege import texte_de
+
+    assert texte_de.TEXTE["hilfe.suche"] == HILFE_SUCHE_251
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    dialog = await hilfe_oeffnen(seite)
+    zeile = dialog.locator("li").filter(has_text=HILFE_SUCHE_251)
+    await expect(zeile).to_have_count(1)
+    await expect(zeile).to_contain_text("/")
