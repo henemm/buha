@@ -31,8 +31,10 @@ log = logging.getLogger(__name__)
 PUNKTE = {"betrag_exakt": 40, "betrag_umgerechnet": 25, "aussteller": 20, "nummer": 15, "tagesabstand": 10}  # Startwerte
 OHNE_BETRAG, ZWEITER, NAHE = 39, 59, 10  # Deckel ohne Betragstreffer; bei einem zweiten Kandidaten nahe am besten
 KURS_SPIELRAUM = Decimal("0.05")  # Abweichung vom EZB-Betrag (ADR-0021); alle Werte kalibriert die Messung (#175)
-MAX_KANDIDATEN = 12
+MAX_KANDIDATEN, MAX_DATEV = 12, 4  # DATEV-Kandidaten (#176) zusätzlich, hinter Postfach und Merkliste
 LINK, PORTAL, LIEFERANT = "Rechnung über den Link abrufen", "im Portal abrufen", "beim Lieferanten anfordern"
+DATEV = "Beleg liegt bei DATEV"  # nächster Schritt eines DATEV-Funds, per Regel (#176, ADR-0030)
+DATEV_TREFFER = ("betrag_exakt", "betrag_umgerechnet", "nummer", "aussteller")  # Tagesabstand allein reicht nicht
 FELDER = ("finom_id", "zeitpunkt", "ausgang", "quelle", "sha256", "mail_id", "teil_id", "sicherheit", "modell_wert", "deckel",
           "pruefungen", "stufe", "begruendung", "naechster_schritt", "kandidaten_hash", "modell")
 TABELLE = f"CREATE TABLE IF NOT EXISTS recherche ({', '.join(FELDER)})"
@@ -52,11 +54,27 @@ class Pruefung:
 
 @dataclass
 class Kandidat:
-    quelle: str  # postfach | merkliste (archiv folgt mit der Messung)
+    quelle: str  # postfach | merkliste | datev (archiv folgt mit der Messung)
     fund: gmail.Fund
     angaben: Angaben
     sha256: str
     text: str = ""
+
+
+@dataclass
+class DatevDatei:
+    """Datei aus dem eigenen Rest des DATEV-Bestands (#176); der Inhalt wird erst bei Bedarf gelesen."""
+    pfad: Path
+    sha256: str
+    angaben: Angaben
+
+    @property
+    def dateiname(self) -> str:
+        return self.pfad.name
+
+    @property
+    def daten(self) -> bytes:
+        return self.pfad.read_bytes()
 
 
 @dataclass
@@ -110,14 +128,68 @@ def _kandidat(f: gmail.Fund, quelle: str, regeln) -> Kandidat:
     return Kandidat(quelle, f, angaben, kern.sha256(f.daten), relevanz._text(f, art))
 
 
-def kandidaten(zahlung: dict, gelernt: dict, service, merkliste: dict, regeln) -> list[Kandidat]:
+def _vergeben(pfad: Path, frei) -> set[str]:
+    """Prüfsummen aus `zuordnung` und `datev_deckung` (ohne die Deckungen in `frei`), nur lesend; ohne Datei leer."""
+    if not pfad.exists():
+        return set()
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    try:
+        da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        zu = {z[0] for z in db.execute("SELECT sha256 FROM zuordnung")} if "zuordnung" in da else set()
+        gedeckt = {z[0] for z in db.execute("SELECT sha256 FROM datev_deckung")} if "datev_deckung" in da else set()
+    finally:
+        db.close()
+    return zu | (gedeckt - set(frei))
+
+
+def datev_bestand(k, frei=()) -> list[DatevDatei]:
+    """#176: eigener Rest des DATEV-Bestands `k.bestand` (rekursiv, ohne Punktnamen, jede Prüfsumme einmal), ohne Dateien
+    in `zuordnung`, `datev_deckung` (außer `frei`) und im Archiv-Index; Angaben nur für den Rest. Nur lesend; ohne
+    `[erkennung] bestand` leer, fehlt der Ordner oder ist er nicht lesbar: OSError."""
+    if not k.bestand:
+        return []
+    if not k.bestand.is_dir():
+        raise FileNotFoundError("Bestandsordner fehlt")
+    gesehen = _vergeben(k.zustand_pfad.parent / "bewegungen.sqlite", frei)
+    gesehen |= {e.sha256 for e in manifest.lese_index(k.index_pfad)}
+    rest = []
+    for pfad in sorted(p for p in k.bestand.rglob("*") if p.is_file() and not p.name.startswith(".")):
+        daten = pfad.read_bytes()
+        if (sha := kern.sha256(daten)) in gesehen:
+            continue
+        gesehen.add(sha)
+        try:
+            angaben = lies(daten, pfad.name, k.regeln)
+        except Exception:  # unlesbar: leere Angaben, damit kein Kandidat
+            angaben = Angaben()
+        rest.append(DatevDatei(pfad, sha, angaben))
+    return rest
+
+
+def _datev_kandidaten(zahlung: dict, datev, gelernt: dict, kurse, ohne: set) -> list[Kandidat]:
+    """Bestandsdateien mit Betrag, Nummer oder Aussteller als Treffer, höchster Deckel zuerst, höchstens MAX_DATEV."""
+    treffer = []
+    for d in (d for d in datev if d.sha256 not in ohne):
+        p = pruefe(zahlung, d.angaben, gelernt, kurse)
+        if any(p.pruefungen[n] for n in DATEV_TREFFER):
+            treffer.append((p.deckel, d))
+    ks = []
+    for _, d in sorted(treffer, key=lambda t: t[0], reverse=True)[:MAX_DATEV]:
+        f = gmail.Fund("", "", d.dateiname, d.daten, "", {}, False)
+        ks.append(Kandidat("datev", f, d.angaben, d.sha256, relevanz._text(f, mime_typ(f.daten, f.dateiname))))
+    return ks
+
+
+def kandidaten(zahlung: dict, gelernt: dict, service, merkliste: dict, regeln, datev=(), kurse=None) -> list[Kandidat]:
     """Treffer der Suchen je Zahlung; offene Einträge der Merkliste (`merkliste`: Prüfsumme -> Eintrag) mit Quelle
-    "merkliste". Jede Datei einmal, höchstens MAX_KANDIDATEN."""
+    "merkliste". Jede Datei einmal, höchstens MAX_KANDIDATEN; dahinter höchstens MAX_DATEV aus `datev` (datev_bestand),
+    eine Datei mit der Prüfsumme eines Postfach-Kandidaten zählt nur dort."""
     ks = {}
     for f in gmail.suche_funde(service, abfragen(zahlung, gelernt)):
         k = _kandidat(f, "merkliste" if kern.sha256(f.daten) in merkliste else "postfach", regeln)
         ks.setdefault(k.sha256, k)
-    return list(ks.values())[:MAX_KANDIDATEN]
+    ks = list(ks.values())[:MAX_KANDIDATEN]
+    return ks + _datev_kandidaten(zahlung, datev, gelernt, kurse, {k.sha256 for k in ks})
 
 
 def kandidaten_hash(ks: list[Kandidat]) -> str:
@@ -220,10 +292,13 @@ def _frage(k, zahlung: dict, ks: list[Kandidat], gelernt: dict, aufruf, kurse) -
     p.pruefungen["zweiter_nahe"] = len(d) > 1 and d[1] >= d[0] - NAHE
     deckel = min(p.deckel, ZWEITER) if p.pruefungen["zweiter_nahe"] else p.deckel
     sicherheit = min(a["modell_wert"], deckel)
-    if wahl.fund.teil_id == gmail.MAIL_TEIL and re.search(r"https?://", wahl.text):
+    if wahl.quelle == "datev":
+        zeile["naechster_schritt"] = DATEV  # Regel (#176): der Beleg liegt schon bei DATEV, kein Mailbezug
+    elif wahl.fund.teil_id == gmail.MAIL_TEIL and re.search(r"https?://", wahl.text):
         zeile["naechster_schritt"] = LINK  # Regel: Rechnung nur als Link; der Link wird weder geöffnet noch gespeichert
-    return {**zeile, "ausgang": "fund", "quelle": wahl.quelle, "sha256": wahl.sha256, "mail_id": wahl.fund.mail_id,
-            "teil_id": wahl.fund.teil_id, "sicherheit": sicherheit, "deckel": deckel, "pruefungen": json.dumps(p.pruefungen),
+    return {**zeile, "ausgang": "fund", "quelle": wahl.quelle, "sha256": wahl.sha256, "mail_id": wahl.fund.mail_id or None,
+            "teil_id": wahl.fund.teil_id or None, "sicherheit": sicherheit, "deckel": deckel,
+            "pruefungen": json.dumps(p.pruefungen),
             "stufe": stufe(sicherheit, k.recherche_schwelle_sicher, k.recherche_schwelle_mittel)}
 
 
@@ -250,6 +325,14 @@ def lies_funde(pfad: Path) -> dict[str, dict]:
     return {z["finom_id"]: dict(z) for z in zeilen}
 
 
+def _datev_oder_fehler(k, frei=()) -> list[DatevDatei] | None:
+    """Bestand einmal je Lauf lesen; fehlt der Ordner oder ist er nicht lesbar: None (der Aufrufer zählt einen Fehler)."""
+    try:
+        return datev_bestand(k, frei)
+    except OSError as ex:
+        return _fehler(f"Bestandsordner nicht lesbar ({type(ex).__name__})")  # nur die Art, nie der Pfad
+
+
 def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
     """Höchstens `max_je_lauf` offene Ausgaben ab [zuordnung] ab bis heute minus `tage_nachlauf`, neueste zuerst;
     unveränderte Kandidaten fragen nicht neu. Ohne `aufruf`: `relevanz.rufe`, zur Zeit des Aufrufs nachgeschlagen."""
@@ -260,12 +343,14 @@ def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
         return b
     gelernt, kurse = _gelernt(pfad), kurse_mod.lies(k.zustand_pfad.parent / kurse_mod.DATEI)
     merkliste = vorlage.mit_stand(kern.lade_zustand(k.zustand_pfad), vorlage.OFFEN)
-    db = sqlite3.connect(pfad, timeout=zuordnung.WARTEN, isolation_level=None)
+    if (datev := _datev_oder_fehler(k)) is None:
+        b.fehler, datev = b.fehler + 1, []  # Lauf geht ohne DATEV-Quelle weiter
+    db =sqlite3.connect(pfad, timeout=zuordnung.WARTEN, isolation_level=None)
     try:
         db.execute(TABELLE)
         for z in offen[:k.recherche_max_je_lauf]:
             try:
-                ks = kandidaten(z, gelernt, service, merkliste, k.regeln)
+                ks = kandidaten(z, gelernt, service, merkliste, k.regeln, datev, kurse)
             except Exception as ex:  # Gmail-Abfrage gescheitert: nur die Art
                 b.fehler += 1
                 _fehler(f"Postfach nicht erreichbar ({type(ex).__name__})")
@@ -291,7 +376,8 @@ def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
 
 MINDEST = 10  # richtige Funde, ab denen eine Schwelle gilt
 BODEN_SICHER = 60  # Deckel ohne Betragstreffer höchstens 39, mit nahem zweiten höchstens 59: „sicher“ erst ab 60
-GRUPPEN = {"nummer": "Regel-Paare", "eindeutig": "Regel-Paare", "manuell": "von Hand", "nachgereicht": "von Hand"}
+GRUPPEN = {"nummer": "Regel-Paare", "eindeutig": "Regel-Paare", "manuell": "von Hand", "nachgereicht": "von Hand",
+           "datev": "DATEV"}
 
 
 @dataclass
@@ -320,6 +406,35 @@ def _paare(pfad: Path, anzahl: int) -> list[tuple[dict, str, str]]:
     finally:
         db.close()
     return [({"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z}, s, r) for f, d, b, g, z, s, r in zeilen]
+
+
+def _datev_paare(pfad: Path, anzahl: int) -> list[tuple[dict, str, str]]:
+    """#176: Ausgaben aus `datev_deckung` (erledigt, EUR), neueste zuerst: (Zahlung, Prüfsumme der DATEV-Datei, "datev")."""
+    if not pfad.exists():
+        return []
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    try:
+        if not {"transaktion", "datev_deckung"} <= {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return []
+        zeilen = db.execute(
+            "SELECT t.finom_id, substr(t.datum, 1, 10) AS tag, t.betrag, t.gegenpartei, t.zweck, d.sha256 FROM datev_deckung d "
+            "JOIN transaktion t ON t.finom_id = d.finom_id WHERE t.status = 'Completed' AND t.waehrung = 'EUR' "
+            "AND t.betrag < 0 ORDER BY tag DESC, t.finom_id LIMIT ?", (anzahl,)).fetchall()
+    finally:
+        db.close()
+    return [({"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z}, s, "datev") for f, d, b, g, z, s in zeilen]
+
+
+def _datev_messung(k, pfad: Path, anzahl: int, m: Messung) -> tuple[list, list]:
+    """DATEV-Paare (Gruppe „DATEV“) und Bestandsrest, in dem ihre Deckungen frei sind; ohne Bestand beides leer, ist er
+    nicht lesbar: ein Fehler der Gruppe, die Messung geht ohne DATEV-Quelle weiter."""
+    if not k.bestand:
+        return [], []
+    paare = _datev_paare(pfad, anzahl)
+    if (datev := _datev_oder_fehler(k, {s for _, s, _ in paare})) is None:
+        m.zaehle("DATEV", "fehler")
+        return [], []
+    return paare, datev
 
 
 def _regel_wahl(zahlung: dict, ks: list[Kandidat], gelernt: dict, kurse) -> tuple | None:
@@ -351,15 +466,18 @@ def messen(k, service, *, anzahl: int = 40, aufruf=None) -> Messung:
     """Recherche an bestätigten Paaren messen (Gruppe P) und gegenprobieren ohne den wahren Beleg und seine Mail (G).
     Schreibt nichts, unabhängig von [recherche] aktiv. Namensbrücke je Paar ohne genau dieses Paar."""
     pfad, m = k.zustand_pfad.parent / "bewegungen.sqlite", Messung()
-    if not (paare := _paare(pfad, anzahl)):
+    datev_paare, datev = _datev_messung(k, pfad, anzahl, m)
+    if not (paare := _paare(pfad, anzahl) + datev_paare):
         return m
     stoff, kurse = _lernstoff(pfad), kurse_mod.lies(k.zustand_pfad.parent / kurse_mod.DATEI)
     merkliste = vorlage.mit_stand(kern.lade_zustand(k.zustand_pfad), vorlage.OFFEN)
     mails = {e.sha256: e.quell_id.split("/")[0] for e in manifest.lese_index(k.index_pfad) if e.quelle == "gmail" and e.quell_id}
+    gedeckt = {s for _, s, _ in datev_paare}
     for z, sha, regel in paare:
         gruppe, gelernt = GRUPPEN[regel], _lerne(stoff, ohne=z["finom_id"])
+        frei = [d for d in datev if d.sha256 == sha or d.sha256 not in gedeckt]  # nur die eigene Deckung zählt nicht
         try:
-            ks = kandidaten(z, gelernt, service, merkliste, k.regeln)
+            ks = kandidaten(z, gelernt, service, merkliste, k.regeln, frei, kurse)
         except Exception as ex:  # Gmail-Abfrage gescheitert: nur die Art
             _fehler(f"Postfach nicht erreichbar ({type(ex).__name__})")
             m.zaehle(gruppe, "fehler")
@@ -392,7 +510,7 @@ def bericht(m: Messung) -> list[str]:
     z = lambda g, a: m.zaehler.get((g, a), 0)  # noqa: E731
     zeilen = [f"P {g}: richtig {z(g, 'richtig')}, falsch {z(g, 'falsch')}, nicht gefunden {z(g, 'nicht_gefunden')}, "
               f"Fehler {z(g, 'fehler')}, wahrer Beleg unter Kandidaten {z(g, 'wahr_unter_kandidaten')}"
-              for g in ("Regel-Paare", "von Hand")]
+              for g in ("Regel-Paare", "von Hand", "DATEV")]
     zeilen.append(f"Gegenprobe (G): Fehlgriff {z('G', 'fehlgriff')}, nicht gefunden {z('G', 'nicht_gefunden')}, "
                   f"Fehler {z('G', 'fehler')}")
     zeilen.append("Band: Modell richtig/falsch/Fehlgriff G | Regel richtig/falsch/Fehlgriff G")
