@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1984,6 +1984,16 @@ async def mcp(anfrage: web.Request) -> web.Response:
     return _json(antwort)
 
 
+async def geraetelog_annehmen(anfrage: web.Request) -> web.Response:
+    """#286 POST /api/geraetelog: Zeilen der Spur eines Geräts; außerhalb der Grenzen 400 und nichts gespeichert."""
+    daten = await _lesen(anfrage, "json")
+    if not geraetelog.pruefen(daten):
+        return _abweisen(anfrage, _json({"fehler": "geraetelog"}, 400))
+    a = anfrage.app[ANMELDUNG]
+    geraetelog.speichern(a.db, daten["geraet"], daten["zeilen"], a.jetzt())
+    return _json({"ok": True})
+
+
 @frei
 async def manifest_datei(anfrage: web.Request) -> web.Response:
     """Beschreibung der installierbaren App."""
@@ -2042,6 +2052,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app = web.Application(middlewares=[ohne_packung, schutz], handler_args={"auto_decompress": False})  # 1 MB je Anfrage
     app[ANMELDUNG], app[VERSAND], app[KONFIG] = anmeldung.Anmeldung(einstellungen, jetzt), set(), konfig
     app[OAUTH] = oauth.Oauth(app[ANMELDUNG].db, jetzt)
+    geraetelog.anlegen(app[ANMELDUNG].db)
     app[HINWEIS] = {"sperre": threading.Lock(), "wecken": None, "entscheiden": asyncio.Lock()}
     app.cleanup_ctx.append(_hinweis_arbeit)
     app[POSTFACH] = {"bauen": postfach or (lambda: gmail.verbinde(konfig.gmail_credentials, konfig.gmail_token, browser=False))}
@@ -2087,6 +2098,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/buchungen/{sha256}/hinweis", buchung_hinweis)
     app.router.add_get("/sw.js", app_helfer)
     app.router.add_get("/api/belege", belege)
+    app.router.add_post("/api/geraetelog", geraetelog_annehmen)
     app.router.add_get("/api/belege/{sha256}/datei", beleg_datei)
     app.router.add_get("/manifest.webmanifest", manifest_datei)
     app.router.add_post("/mcp", mcp)

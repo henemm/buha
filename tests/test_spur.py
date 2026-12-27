@@ -84,7 +84,8 @@ def arten(z):
     return [x["art"] for x in z]
 
 
-async def aufgaben_da(seite):
+async def aufgaben_da(seite, timeout=5000):
+    await expect(seite.locator("#leer strong")).to_be_visible(timeout=timeout)  # der Wortlaut steht schon vor der Liste
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     await expect(seite.locator("#fehler")).to_be_hidden()
 
@@ -92,8 +93,8 @@ async def aufgaben_da(seite):
 # ---- AC-1: Fehler und Ablehnung kommen an -------------------------------------------------------------------------
 
 async def test_286_ac1_fehler_und_ablehnung_beim_dienst(spur_seite, buha):
-    seite = await spur_seite()
-    await aufgaben_da(seite)
+    seite = await spur_seite(zahlungen=[])  # mit Archiv: die Liste der Belege lädt
+    await expect(seite.locator("#anhangZeilen .zeile")).to_have_count(3)
     # Die App sendet nach dem ersten gelungenen Abruf von selbst: Start und Anfragen sind da.
     z = await warten_auf(buha, lambda z: {"start", "anfrage"} <= set(arten(z)))
     start = next(x for x in z if x["art"] == "start")["d"]
@@ -132,7 +133,7 @@ async def test_286_ac2_haengende_anfrage_steht_als_haengt(spur_seite, buha):
         await seite.route("**/api/aufgaben", zurueckhalten)
 
     seite = await spur_seite(vorher=vorher)
-    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt", timeout=12000)
+    await aufgaben_da(seite, timeout=12000)
     await seite.evaluate(SENDEN)
     haengt = [x["d"] for x in zeilen(buha) if x["art"] == "haengt"]
     assert len(haengt) == 1 and haengt[0]["pfad"] == "/api/aufgaben" and haengt[0]["dauer"] >= 5000, haengt
@@ -194,7 +195,7 @@ async def test_286_ac3_suche_und_kennungen_bleiben_auf_dem_geraet(spur_seite, bu
 
 def _beispiel(name: str) -> str:
     """Ein erfundener Wert für einen Platzhalter der Route, so wie Kennungen aussehen."""
-    return {"sha256": "ab12" * 16, "nr": "4711", "finom_id": ZAHLUNG, "schluessel": "beispiel regel"}.get(name, "beispielwert")
+    return {"sha256": "ab12" * 16, "nr": "4711", "finom_id": ZAHLUNG, "schluessel": "beispiel-regel"}.get(name, "beispielwert")
 
 
 async def test_286_ac3_spurpfad_und_spurtext_fuer_jede_route(spur_seite):
@@ -281,12 +282,22 @@ async def test_286_ac5_gescheitertes_senden_kommt_spaeter_mit_400_haelt_nicht_au
 
 
 async def test_286_ac5_dienst_antwortet_500_app_zeigt_aufgaben(spur_seite):
+    beantwortet = []
+
     async def vorher(seite):
-        await seite.route("**/api/geraetelog", lambda r: r.fulfill(status=500, body="kaputt"))
+        async def kaputt(route):
+            await route.fulfill(status=500, body="kaputt")
+            beantwortet.append(500)
+
+        await seite.route("**/api/geraetelog", kaputt)
 
     seite = await spur_seite(vorher=vorher)
-    async with seite.expect_response("**/api/geraetelog"):
-        await aufgaben_da(seite)
+    await aufgaben_da(seite)
+    for _ in range(50):
+        if beantwortet:
+            break
+        await seite.wait_for_timeout(100)
+    assert beantwortet == [500]
     await aufgaben_da(seite)
     assert seite.fehler == []
 
@@ -316,7 +327,7 @@ async def test_286_ac6_geraetespeicher_wird_gekuerzt_nummern_ueber_der_gesendete
     })();"""
     seite = await spur_seite(init=vorrat)
     await aufgaben_da(seite)
-    await seite.wait_for_function("JSON.parse(localStorage.getItem('buha.spur')).some(z => z.s > 5000)")
+    await seite.wait_for_function("() => JSON.parse(localStorage.getItem('buha.spur')).some(z => z.s > 5000)")
     gespeichert = await seite.evaluate("JSON.parse(localStorage.getItem('buha.spur'))")
     assert len(gespeichert) <= 3000
     assert min(x["t"] for x in gespeichert) >= time.time() * 1000 - 7 * 864e5

@@ -14,7 +14,7 @@ const WORT = '__WORT__'; // vom Dienst ersetzt, folgt nur aus KENNUNG
 const PRAEFIX = 'buha-';
 const VORRAT = PRAEFIX + KENNUNG;
 const GERUEST = '/';
-const DATEIEN = [GERUEST, '/app/app.js', '/app/installieren.js', '/app/viewport.js', '/app/tastatur.js', '/app/app.css', '/app/symbol.svg', '/app/symbol-192.png',
+const DATEIEN = [GERUEST, '/app/app.js', '/app/installieren.js', '/app/viewport.js', '/app/tastatur.js', '/app/spur.js', '/app/app.css', '/app/symbol.svg', '/app/symbol-192.png',
   '/app/schriften/bricolage-grotesque-latin-wght-normal.woff2', '/app/schriften/bricolage-grotesque-latin-ext-wght-normal.woff2',
   '/app/schriften/figtree-latin-wght-normal.woff2', '/app/schriften/figtree-latin-ext-wght-normal.woff2',
   '/api/texte/de'];
