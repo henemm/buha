@@ -944,3 +944,13 @@ def test_246_limited_im_fliesstext_bleibt_kein_aussteller():
     a = lies(text_pdf(["Beispiel Verein", "This offer is limited to the members of the club and for this year only",
                        "Date 2026-02-02", "Gesamt 10,00 EUR"]), "v.pdf")
     assert a.aussteller == "Beispiel Verein"
+
+
+def test_243_ac2_github_quittung_wird_ausgelesen():
+    """#243 AC-2: erfundene GitHub-Quittung: Aussteller GitHub, Datum, Betrag und Währung USD; die Firma ist Empfänger."""
+    from conftest import GITHUB_QUITTUNG
+
+    a = lies(text_pdf(GITHUB_QUITTUNG), "github-beispiel-receipt-2026-11-01.pdf", EIGENE)
+    assert a.aussteller == "GitHub, Inc." and a.art == "rechnung"
+    assert (a.datum, a.brutto, a.waehrung) == ("2026-11-01", Decimal("12.34"), "USD")
+    assert a.empfaenger == "Erfunden Kunde GmbH"
