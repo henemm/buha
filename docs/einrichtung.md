@@ -69,7 +69,7 @@ Fehlt der Eintrag, bleibt die Gruppe leer (nie „alle Zahlungen“). Das Datum 
 ersten Tag des Quartals nach dem letzten Datum, das das Kontoblatt des Steuerbüros gebucht hat; es gehört nur in
 `config.toml`, nicht ins Repo. Ohne verbundenes Finom (`belege finom`) gibt es keine Bewegungen und die Gruppe bleibt leer.
 
-**Hinweise zu Zahlungen (Claude).** Hinweise, die keine feste Regel deutet, kann Claude im Hintergrund des Dienstes
+**Hinweise zu Zahlungen und offenen Anhängen (Claude).** Hinweise, die keine feste Regel deutet, kann Claude im Hintergrund des Dienstes
 deuten (`claude -p` mit Abo, auf dem Server muss `claude` angemeldet sein). Er schlägt nur vor oder fragt zurück;
 ausgeführt wird erst auf Klick. Ohne Abschnitt bleibt es aus:
 

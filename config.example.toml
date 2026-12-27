@@ -49,8 +49,9 @@ tage_nachlauf = 7       # jüngere Zahlungen noch nicht: die Rechnung kann nachk
 # schwelle_mittel = 60
 
 [hinweis]
-# Hinweis zu einer Zahlung ohne Beleg (#206, ADR-0032): was keine Regel deutet, deutet Claude (`claude -p`, Abo) im
-# Hintergrund des Dienstes. Nur Vorschläge und Rückfragen, ausgeführt wird erst auf Klick. Ohne Abschnitt: aus.
+# Hinweis zu einer Zahlung ohne Beleg (#206) oder zu einem offenen Anhang (#207), ADR-0032: was keine Regel deutet,
+# deutet Claude (`claude -p`, Abo) im Hintergrund des Dienstes. Nur Vorschläge und Rückfragen, ausgeführt wird erst auf
+# Klick. Ohne Abschnitt: aus.
 claude = false
 modell = "sonnet"       # Modell für `claude -p`
 zeitgrenze = 120        # Sekunden je Aufruf
