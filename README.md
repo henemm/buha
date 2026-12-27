@@ -118,6 +118,8 @@ Metadaten unter `/.well-known/…`; #66: Zustimmungsseite `/authorize`, nach der
 .venv/bin/pytest
 ```
 
+Jede Änderung an `src/belege/web/` oder an den App-Texten braucht eine Änderungsnotiz (`notiz.<n>.satz` in `src/belege/texte_de.py`) und einen Eintrag in `tests/notizen_stand.json`; was einzutragen ist, sagt `tests/test_notizen.py`.
+
 Browser-Tests starten je Lauf und Browserart genau einen Browser (Vorrat in `tests/browser_vorrat.py`,
 Session-Fixture in `tests/conftest.py`); am Ende steht die Zeile `Browserstarts: …`. Neue Browser-Tests
 nutzen die Fixtures `browser` und `browser_22` aus `tests/conftest.py`, erzeugen frische Kontexte je Test und

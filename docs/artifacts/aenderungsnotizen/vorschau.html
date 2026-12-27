@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>BuHa #238 – Was ist neu: Entwurf</title>
+<meta name="claude:search" content="Entwurfsvorschau für eine Web-App: wie der Hinweis auf eine neue Version zeigt, was neu ist. Bildschirmbilder von heute neben zwei Varianten, eine Karte unten und ein Fenster in der Mitte. Auch Änderungsnotizen, Versionshinweis, What's new.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:"Figtree";font-weight:300 900;src:url(schriften/figtree-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;src:url(schriften/bricolage-grotesque-latin-wght-normal.woff2) format("woff2")}
+body{margin:0;background:#F2F4F0;color:#1A2521;font:400 15px/1.45 "Figtree",system-ui,sans-serif}
+main{max-width:1360px;margin:0 auto;padding:32px 24px 48px}
+h1{font:700 28px/1.2 "Bricolage Grotesque","Figtree",sans-serif;margin:0 0 6px}
+h2{font:700 19px/1.25 "Bricolage Grotesque","Figtree",sans-serif;margin:32px 0 4px}
+p{margin:0 0 12px;color:#4C5752;max-width:70ch}
+.reihe{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+figure{margin:0}
+img{width:100%;display:block;border-radius:12px;border:1px solid #D3D9D0;box-shadow:0 6px 16px -8px rgba(20,30,25,.18)}
+figcaption{margin-top:6px;font-size:14px;color:#4C5752}
+.empf{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:#1F6F5B;color:#fff;font:600 13px/1.6 "Figtree",sans-serif;vertical-align:middle}
+</style></head>
+<body><main>
+<h1>Was ist neu in der neuen Version?</h1>
+<p>Der Hinweis auf eine neue Version sagt bisher nur, dass es sie gibt. Künftig steht dort ein Satz, was sie bringt; nach dem Aktualisieren zeigt BuHa einmal, was seit deinem letzten Besuch neu ist. Zu entscheiden ist nur, wo das erscheint. Die Beispielsätze sind erfunden, bis auf den ersten, der diese Neuerung selbst beschreibt.</p>
+
+<h2>Heute</h2>
+<div class="reihe"><figure><img src="heute.png" alt="Heutiger Hinweis unten: Neue Version verfügbar, Versionsname, Später, Aktualisieren"><figcaption>Unten über der Leiste: Titel, Versionsname, zwei Knöpfe.</figcaption></figure></div>
+
+<h2>A · In der Karte unten, die es schon gibt <span class="empf">Empfehlung</span></h2>
+<p>Gleiche Stelle wie heute, nichts wird verdeckt. Ein Satz zur Neuerung, „Mehr erfahren“ klappt die Einzelheiten in der Karte auf. Nach dem Aktualisieren erscheint dieselbe Karte einmal als „Aktualisiert“; mehrere verpasste Versionen stehen zusammen darin (bis vier Sätze, darüber „und N weitere“).</p>
+<div class="reihe">
+<figure><img src="a-vorher.png" alt="Entwurf A vor dem Aktualisieren"><figcaption>Vor dem Aktualisieren: ein Satz, links „Mehr erfahren“.</figcaption></figure>
+<figure><img src="a-aufgeklappt.png" alt="Entwurf A aufgeklappt"><figcaption>„Mehr erfahren“ gedrückt: die Einzelheiten, Knopf wird zu „Weniger“.</figcaption></figure>
+<figure><img src="a-nachher-mehrere.png" alt="Entwurf A nach dem Aktualisieren"><figcaption>Nach dem Aktualisieren, drei Versionen verpasst: einmal „Aktualisiert“, mit OK weg.</figcaption></figure>
+</div>
+
+<h2>B · Als Fenster in der Mitte</h2>
+<p>Dieselben Texte, aber in einem Fenster mittig, der Rest abgedunkelt, die Einzelheiten gleich offen. Fällt mehr auf, unterbricht aber jedes Mal die Arbeit, auch wenn du „Später“ wählst. „Aktualisiert“ erscheint danach im selben Fenster.</p>
+<div class="reihe"><figure><img src="b-vorher.png" alt="Alternative B: Fenster mittig"><figcaption>Vor dem Aktualisieren, mittig mit Abdunkelung.</figcaption></figure></div>
+</main></body></html>

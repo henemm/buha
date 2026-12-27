@@ -12,7 +12,7 @@ pytest.importorskip("playwright")
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError  # noqa: E402
 from playwright.async_api import expect  # noqa: E402
 
-from belege import dienst, versionswort  # noqa: E402
+from belege import dienst, texte_de, versionswort  # noqa: E402
 
 HANDY, DESKTOP = (390, 844), (1280, 900)
 _STAND_ZU_BEGINN = dienst.STAND_DER_APP
@@ -199,7 +199,8 @@ async def warte_bis_wartet(seite, sekunden=15):
 @pytest.fixture
 async def versionen(request, aiohttp_server, aiohttp_unused_port, browser, tmp_path, monkeypatch, buha):
     """Dienst, eine Seite der App (Helfer bereit) und `ausliefern`, das eine neue Fassung bereitstellt: Kopie des
-    Web-Ordners mit Probe-Zeile in app.css (ohne `fehlt`), neuer Stand der App. `seite.ladungen` zählt jedes Laden.
+    Web-Ordners mit Probe-Zeile in app.css (ohne `fehlt`), neuer Stand der App; `notizen` ergänzt den Textkatalog der
+    neuen Fassung um erfundene Änderungsnotizen (#238). `seite.ladungen` zählt jedes Laden.
     Mit dem Parameter `{"uhr": True}` läuft die Seite mit der Playwright-Uhr (vor dem Laden installiert)."""
     quelle = dienst.WEB
     server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
@@ -214,7 +215,7 @@ async def versionen(request, aiohttp_server, aiohttp_unused_port, browser, tmp_p
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     await helfer_bereit(seite)
 
-    def ausliefern(wort, fehlt=None):
+    def ausliefern(wort, fehlt=None, notizen=None):
         kopie = tmp_path / wort
         shutil.copytree(quelle, kopie)
         with open(kopie / "app.css", "a", encoding="utf-8") as f:
@@ -223,6 +224,8 @@ async def versionen(request, aiohttp_server, aiohttp_unused_port, browser, tmp_p
             (kopie / fehlt).unlink()  # der Dienst antwortet für diese Datei mit 404
         monkeypatch.setattr(dienst, "WEB", kopie)
         monkeypatch.setattr(dienst, "STAND_DER_APP", stand_von(wort))
+        if notizen:
+            monkeypatch.setattr(texte_de, "TEXTE", {**texte_de.TEXTE, **notizen})
 
     yield seite, ausliefern
     await kontext.close()
@@ -7563,6 +7566,368 @@ async def test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen(anhaenge_seite)
     zeile = dialog.locator("li").filter(has_text=HILFE_SUCHE_251)
     await expect(zeile).to_have_count(1)
     await expect(zeile).to_contain_text("/")
+
+# ---- #236: Versionswort ---------------------------------------------------------------------------------------------
+
+async def test_versionswort_blatt_zeigt_laufende_fassung(buehne):
+    seite = await buehne()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)
+    wort = versionswort.name(dienst.STAND_DER_APP)
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.locator("#versionWort")).to_have_text(wort)
+    assert int(await seite.evaluate("getComputedStyle(document.querySelector('#versionWort')).fontWeight")) >= 600
+    await expect(dialog.locator("#version span")).to_have_text("So heißt die Version, die du gerade benutzt.")
+    assert not re.search(r"\d{4}|\d{1,2}\.\d{1,2}\.", await dialog.locator("#version").inner_text())  # kein Datum
+
+
+async def test_versionswort_hinweis_zeigt_neue_fassung(versionen):
+    seite, ausliefern = versionen
+    alt = versionswort.name(dienst.STAND_DER_APP)
+    ausliefern("eins")
+    neu = versionswort.name(stand_von("eins"))
+    assert alt != neu
+    await seite.evaluate(NACHSEHEN)
+    await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
+    await expect(seite.locator("#neuTitel")).to_have_text("Neue Version verfügbar")
+    await expect(seite.locator("#neuSatz")).to_have_text(f"{neu} · BuHa lädt dabei einmal neu.")
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.locator("#versionWort")).to_have_text(alt)  # das Blatt zeigt die laufende, nicht die wartende
+
+
+async def test_versionswort_nach_aktualisieren(versionen):
+    seite, ausliefern = versionen
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
+    async with seite.expect_navigation():
+        await seite.locator("#neuLaden").click()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)
+    await expect(seite.locator("#neu")).to_be_hidden()
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.locator("#versionWort")).to_have_text(versionswort.name(stand_von("eins")))
+
+
+async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused_port, browser, buha):
+    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
+    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                        service_workers="block")
+    await buha.anmelden_im_browser(kontext, adresse)
+    seite = await kontext.new_page()
+    await seite.goto(adresse + "/")
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.locator("#versionWort")).to_have_text(versionswort.name(dienst.STAND_DER_APP))
+    await kontext.close()
+    # Ohne jedes Wort bleibt die Zeile verborgen (nie ein leeres „·“).
+    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                        service_workers="block")
+    await buha.anmelden_im_browser(kontext, adresse)
+    seite = await kontext.new_page()
+    await seite.route("**/api/version", lambda r: r.abort())
+    await seite.goto(adresse + "/")
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await hilfe_oeffnen(seite)
+    await expect(seite.locator("#version")).to_be_hidden()
+    await kontext.close()
+
+
+# ---- #238: Änderungsnotizen in der Karte „Neue Version“ (docs/specs/fast/aenderungsnotizen.md) -------------------------
+# Die Notizen der wartenden Fassung kommen aus deren Vorrat; der Merker je Gerät liegt in localStorage. Alle Notizen hier
+# sind erfunden (`notizen_238`), nur Notiz 1 ist die echte aus dem Katalog.
+
+MERKER_238 = "buha-notiz-gesehen"
+MERKER_LESEN_238 = f"localStorage.getItem('{MERKER_238}')"
+STANDARD_238 = "Kleine Fehlerbehebungen und Verbesserungen."
+
+
+def satz_238(n):
+    return f"Beispiel: Neuerung Nummer {n}."
+
+
+def punkt_238(n, k):
+    return f"Beispiel: Einzelheit {k} zu Neuerung {n}."
+
+
+def notizen_238(von, bis, punkte=0):
+    """Erfundene Notizen von..bis, je mit `punkte` Einzelheiten."""
+    texte = {}
+    for n in range(von, bis + 1):
+        texte[f"notiz.{n}.satz"] = satz_238(n)
+        texte.update({f"notiz.{n}.punkt.{k}": punkt_238(n, k) for k in range(1, punkte + 1)})
+    return texte
+
+
+async def merker_abwarten_238(seite, wert, sekunden=5):
+    for _ in range(sekunden * 10):
+        if await seite.evaluate(MERKER_LESEN_238) == wert:
+            return
+        await asyncio.sleep(0.1)
+    assert await seite.evaluate(MERKER_LESEN_238) == wert
+
+
+async def merker_238(seite, wert):
+    await seite.evaluate("([k, w]) => localStorage.setItem(k, w)", [MERKER_238, wert])
+
+
+async def wartende_karte_238(seite, ausliefern, wort, notizen):
+    """Merker 1, dann eine neue Fassung mit `notizen` ausliefern; gibt die sichtbare Karte zurück."""
+    await merker_238(seite, "1")
+    ausliefern(wort, notizen=notizen)
+    await seite.evaluate(NACHSEHEN)
+    karte = seite.locator("#neu")
+    await expect(karte).to_be_visible(timeout=15000)
+    return karte
+
+
+async def karte_lesbar_238(seite):
+    """AC-10: jede Schrift der Karte mit mindestens 4,5 : 1 in hell und dunkel; Karte unten mittig wie #27 AC-12."""
+    karte = seite.locator("#neu")
+    for schema in ("hell", "dunkel"):
+        await seite.emulate_media(color_scheme="light" if schema == "hell" else "dark")
+        orte = karte.locator("strong, p, li, button")
+        geprueft = 0
+        for i in range(await orte.count()):
+            ort = orte.nth(i)
+            if await ort.is_visible():
+                assert await ort.evaluate(KONTRAST) >= 4.5, (schema, await ort.inner_text())
+                geprueft += 1
+        assert geprueft >= 3, schema
+    breite, hoehe = seite.viewport_size["width"], seite.viewport_size["height"]
+    kasten = await karte.bounding_box()
+    assert abs(kasten["x"] - (breite - kasten["x"] - kasten["width"])) <= 1  # mittig
+    nav = await seite.locator("#nav").bounding_box()
+    assert abs(hoehe - (kasten["y"] + kasten["height"]) - 96) <= 1 and kasten["y"] + kasten["height"] <= nav["y"]
+    assert kasten["width"] <= min(breite - 32, 26 * 16) + 0.5
+    assert await karte.evaluate("k => getComputedStyle(k).position") == "fixed"
+    assert await seite.evaluate("document.scrollingElement.scrollWidth <= innerWidth")
+
+
+async def ohne_helfer_238(aiohttp_server, aiohttp_unused_port, browser, buha):
+    """Angemeldete Seite ohne Helfer (Service Worker gesperrt): Die Texte kommen immer frisch vom Dienst."""
+    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
+    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                        service_workers="block")
+    await buha.anmelden_im_browser(kontext, adresse)
+    seite = await kontext.new_page()
+    await seite.goto(adresse + "/")
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    return kontext, seite
+
+
+async def test_238_ac3_karte_zeigt_notiz_der_wartenden_fassung(versionen):
+    seite, ausliefern = versionen
+    karte = await wartende_karte_238(seite, ausliefern, "zwei", notizen_238(2, 2, punkte=2))
+    await expect(seite.locator("#neuTitel")).to_have_text("Neue Version verfügbar")
+    await expect(seite.locator("#neuSatz")).to_have_text(f"{versionswort.name(stand_von('zwei'))} · BuHa lädt dabei einmal neu.")
+    await expect(karte.get_by_text(satz_238(2), exact=True)).to_be_visible()
+    await expect(karte.get_by_text(texte_de.TEXTE["notiz.1.satz"], exact=True)).to_have_count(0)
+    await expect(karte.locator("button")).to_have_text(["Mehr erfahren", "Später", "Aktualisieren"])
+    # Aus dem Vorrat der wartenden Fassung: Über fetch bekäme die Seite die Texte der laufenden, ohne Notiz 2.
+    assert await seite.evaluate("fetch('/api/texte/de').then(r => r.json()).then(t => t['notiz.2.satz'] ?? null)") is None
+    assert await seite.evaluate(MERKER_LESEN_238) == "1"
+
+
+async def test_238_ac4_mehr_erfahren_klappt_die_punkte_auf_und_zu(versionen):
+    seite, ausliefern = versionen
+    karte = await wartende_karte_238(seite, ausliefern, "zwei", notizen_238(2, 2, punkte=2))
+    mehr = seite.locator("#neuMehr")
+    await expect(mehr).to_have_text("Mehr erfahren")
+    await expect(mehr).to_have_attribute("aria-expanded", "false")
+    punkte = [karte.get_by_text(punkt_238(2, k), exact=True) for k in (1, 2)]
+    for punkt in punkte:
+        await expect(punkt).to_be_hidden()
+    await mehr.click()
+    await expect(mehr).to_have_text("Weniger")
+    await expect(mehr).to_have_attribute("aria-expanded", "true")
+    for punkt in punkte:
+        await expect(punkt).to_be_visible()
+    await expect(karte.get_by_text(satz_238(2), exact=True)).to_be_visible()
+    await mehr.click()
+    await expect(mehr).to_have_text("Mehr erfahren")
+    await expect(mehr).to_have_attribute("aria-expanded", "false")
+    for punkt in punkte:
+        await expect(punkt).to_be_hidden()
+
+
+async def test_238_ac4b_aufgeklappt_bleibt_nach_klick_auf_die_seite(versionen):
+    seite, ausliefern = versionen
+    karte = await wartende_karte_238(seite, ausliefern, "zwei", notizen_238(2, 2, punkte=2))
+    mehr = seite.locator("#neuMehr")
+    await mehr.click()
+    await expect(mehr).to_have_text("Weniger")
+    await seite.mouse.click(5, 5)  # irgendwo ausserhalb der Karte
+    await seite.wait_for_timeout(500)
+    await expect(mehr).to_have_text("Weniger")
+    await expect(karte.get_by_text(punkt_238(2, 1), exact=True)).to_be_visible()
+
+
+async def test_238_ac5_mehrere_notizen_neueste_zuerst(versionen):
+    seite, ausliefern = versionen
+    karte = await wartende_karte_238(seite, ausliefern, "sieben", notizen_238(2, 7, punkte=1))
+    await expect(karte.get_by_text("6 Aktualisierungen auf einmal:", exact=True)).to_be_visible()
+    await expect(karte.locator("#neuNotizen li:visible")).to_have_text([satz_238(n) for n in (7, 6, 5, 4)])
+    await expect(karte.get_by_text("und 2 weitere.", exact=True)).to_be_visible()
+    mehr = seite.locator("#neuMehr")
+    await mehr.click()
+    await expect(mehr).to_have_text("Weniger")
+    sichtbar = await karte.locator("#neuNotizen").inner_text()
+    stellen = [sichtbar.find(satz_238(n)) for n in (7, 6, 5, 4, 3, 2)]
+    assert -1 not in stellen and stellen == sorted(stellen), sichtbar  # alle sechs, neueste zuerst
+    for n in range(2, 8):
+        assert punkt_238(n, 1) in sichtbar, n
+
+
+async def test_238_ac6_ohne_neue_notiz_standardsatz_ohne_mehr(versionen):
+    seite, ausliefern = versionen
+    await merker_238(seite, "1")
+    ausliefern("eins")  # die neue Fassung bringt keine Notiz über dem Merker
+    await seite.evaluate(NACHSEHEN)
+    karte = seite.locator("#neu")
+    await expect(karte).to_be_visible(timeout=15000)
+    await expect(karte.get_by_text(STANDARD_238, exact=True)).to_be_visible()
+    await expect(seite.locator("#neuMehr")).to_have_count(0)
+    await expect(karte.locator("button")).to_have_text(["Später", "Aktualisieren"])
+
+
+async def test_238_ac6_vorrat_ohne_texte_standardsatz(versionen):
+    seite, ausliefern = versionen
+    karte = await wartende_karte_238(seite, ausliefern, "zwei", notizen_238(2, 2, punkte=2))
+    await expect(karte.get_by_text(satz_238(2), exact=True)).to_be_visible()
+    # Der Vorrat der wartenden Fassung verliert ihre Texte; beim nächsten Zeigen gelten keine Notizen.
+    await seite.evaluate("n => caches.open(n).then(c => c.delete('/api/texte/de'))", "buha-" + stand_von("zwei"))
+    await seite.locator("#neuSpaeter").click()
+    await expect(karte).to_be_hidden()
+    await seite.evaluate(ZURUECK)
+    await expect(karte).to_be_visible(timeout=15000)
+    await expect(karte.get_by_text(STANDARD_238, exact=True)).to_be_visible()
+    await expect(karte.get_by_text(satz_238(2), exact=True)).to_have_count(0)
+    await expect(seite.locator("#neuMehr")).to_have_count(0)
+
+
+async def test_238_ac7_aktualisieren_setzt_merker_ohne_karte_danach(versionen):
+    seite, ausliefern = versionen
+    karte = await wartende_karte_238(seite, ausliefern, "zwei", notizen_238(2, 2, punkte=2))
+    await expect(karte.get_by_text(satz_238(2), exact=True)).to_be_visible()
+    async with seite.expect_navigation():
+        await seite.locator("#neuLaden").click()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)
+    await seite.wait_for_timeout(4500)  # auch die Rückfallzeit lädt nicht noch einmal, und keine Karte „Aktualisiert“
+    assert len(seite.ladungen) == 2
+    assert await seite.evaluate(FRAGE_HELFER, "laeuft") == stand_von("zwei")
+    assert await seite.evaluate(MERKER_LESEN_238) == "2"
+    await expect(karte).to_be_hidden()
+
+
+async def test_238_ac8_karte_aktualisiert_nach_start_ohne_tipp(aiohttp_server, aiohttp_unused_port, browser, buha,
+                                                                monkeypatch):
+    kontext, seite = await ohne_helfer_238(aiohttp_server, aiohttp_unused_port, browser, buha)
+    karte = seite.locator("#neu")
+    await merker_abwarten_238(seite, "1")  # neues Gerät: Merker auf die eigene höchste Notiz, keine Karte
+    await expect(karte).to_be_hidden()
+    monkeypatch.setattr(texte_de, "TEXTE", {**texte_de.TEXTE, **notizen_238(2, 3)})  # die Fassung kam ohne Tipp
+    await seite.reload()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await expect(karte).to_be_visible(timeout=15000)
+    await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+    await expect(seite.locator("#neuSatz")).to_have_text(f"Du benutzt jetzt {versionswort.name(dienst.STAND_DER_APP)}.")
+    await expect(karte.get_by_text("2 Aktualisierungen auf einmal:", exact=True)).to_be_visible()
+    await expect(karte.locator("#neuNotizen li:visible")).to_have_text([satz_238(3), satz_238(2)])
+    await expect(karte.locator("button")).to_have_text(["OK"])
+    assert await seite.evaluate(MERKER_LESEN_238) == "3"
+    await karte.get_by_role("button", name="OK").click()
+    await expect(karte).to_be_hidden()
+    await seite.reload()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await seite.wait_for_timeout(1500)
+    await expect(karte).to_be_hidden()
+    await kontext.close()
+
+
+async def test_238_ac9_ohne_merker_mit_helfer_einmal_aktualisiert(versionen):
+    seite, _ = versionen
+    await seite.evaluate(f"localStorage.removeItem('{MERKER_238}')")
+    await seite.reload()  # der Helfer steuert die Seite schon: die App lief hier, nur der Merker fehlt
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    karte = seite.locator("#neu")
+    await expect(karte).to_be_visible(timeout=15000)
+    await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+    await expect(karte.get_by_text(texte_de.TEXTE["notiz.1.satz"], exact=True)).to_be_visible()
+    await expect(karte.locator("button")).to_have_text(["Mehr erfahren", "OK"])
+    await seite.locator("#neuMehr").click()
+    for k in (1, 2, 3):
+        await expect(karte.get_by_text(texte_de.TEXTE[f"notiz.1.punkt.{k}"], exact=True)).to_be_visible()
+    assert await seite.evaluate(MERKER_LESEN_238) == "1"
+    await seite.reload()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await seite.wait_for_timeout(1500)
+    await expect(karte).to_be_hidden()
+
+
+async def test_238_ac10_karte_vorher_lesbar_und_unten_mittig(versionen):
+    seite, ausliefern = versionen
+    karte = await wartende_karte_238(seite, ausliefern, "zwei", notizen_238(2, 2, punkte=2))
+    await seite.locator("#neuMehr").click()
+    await expect(karte.get_by_text(punkt_238(2, 2), exact=True)).to_be_visible()
+    await karte_lesbar_238(seite)
+
+
+async def test_238_ac10_karte_aktualisiert_lesbar_und_unten_mittig(aiohttp_server, aiohttp_unused_port, browser, buha,
+                                                                    monkeypatch):
+    kontext, seite = await ohne_helfer_238(aiohttp_server, aiohttp_unused_port, browser, buha)
+    monkeypatch.setattr(texte_de, "TEXTE", {**texte_de.TEXTE, **notizen_238(2, 3, punkte=1)})
+    await seite.reload()
+    karte = seite.locator("#neu")
+    await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert", timeout=15000)
+    await expect(seite.locator("#neuSatz")).to_be_visible()
+    await seite.locator("#neuMehr").click()
+    await expect(karte.get_by_text(punkt_238(3, 1), exact=True)).to_be_visible()
+    await karte_lesbar_238(seite)
+    await kontext.close()
+
+
+async def test_238_karte_aktualisiert_weg_beim_abmelden_merker_bleibt(aiohttp_server, aiohttp_unused_port, browser,
+                                                                     buha, monkeypatch):
+    """Spec #238, Klarstellung „Anmeldeseite“: Wechselt die Ansicht zur Anmeldung, verschwindet eine offene Karte
+    „Aktualisiert“; der Merker bleibt."""
+    kontext, seite = await ohne_helfer_238(aiohttp_server, aiohttp_unused_port, browser, buha)
+    await merker_abwarten_238(seite, "1")
+    monkeypatch.setattr(texte_de, "TEXTE", {**texte_de.TEXTE, **notizen_238(2, 3)})
+    await seite.reload()
+    karte = seite.locator("#neu")
+    await expect(karte).to_be_visible(timeout=15000)
+    await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+    await merker_abwarten_238(seite, "3")
+    await seite.get_by_role("button", name="Abmelden", exact=True).click()
+    await expect(seite.locator("h1")).to_have_text("Anmelden")
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate(MERKER_LESEN_238) == "3"
+    await kontext.close()
+
+
+def test_238_ac10_app_js_ohne_neue_wortlaute():
+    quelle = (dienst.WEB / "app.js").read_text(encoding="utf-8")
+    for wort in ("Mehr erfahren", "Kleine Fehlerbehebungen", "Aktualisierungen auf einmal", "weitere.", "Du benutzt jetzt",
+                 "Bei einer neuen Version", "Vor dem Aktualisieren", "Nach dem Aktualisieren", "Jede Version hat"):
+        assert wort not in quelle, wort
+    for wort in ("Weniger", "Aktualisiert", "OK"):
+        assert not any(q + wort + q in quelle for q in "'\"`"), wort
+
+
+async def test_238_ac11_notizen_seit_liefert_neueste_zuerst(buehne):
+    seite = await buehne()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    texte = {"notiz.1.satz": "Beispiel: erste.", "notiz.1.punkt.1": "Beispiel: eins-a.", "notiz.2.satz": "Beispiel: zweite.",
+             "notiz.3.satz": "Beispiel: dritte.", "notiz.3.punkt.1": "Beispiel: drei-a.", "notiz.3.punkt.2": "Beispiel: drei-b.",
+             "notiz.mehr": "Mehr erfahren", "app.name": "BuHa"}
+    alle, eine = await seite.evaluate("t => [notizenSeit(t, 0, 3), notizenSeit(t, 1, 2)]", texte)
+    assert alle == [{"nummer": 3, "satz": "Beispiel: dritte.", "punkte": ["Beispiel: drei-a.", "Beispiel: drei-b."]},
+                    {"nummer": 2, "satz": "Beispiel: zweite.", "punkte": []},
+                    {"nummer": 1, "satz": "Beispiel: erste.", "punkte": ["Beispiel: eins-a."]}]
+    assert eine == [{"nummer": 2, "satz": "Beispiel: zweite.", "punkte": []}]
+
 
 # ---- #239: Zeitgrenze für Anfragen (Vorbild Kotoba #72) -------------------------------------------------------------
 
