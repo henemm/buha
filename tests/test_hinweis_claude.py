@@ -22,12 +22,7 @@ import sys
 
 import pytest
 
-from belege import config
-
-try:
-    from belege import hinweis_claude
-except ImportError:  # RED: das Modul fehlt noch, die Tests scheitern einzeln statt beim Sammeln
-    hinweis_claude = None
+from belege import config, hinweis_claude
 
 NAME = "Beispiel Versand GmbH"
 ZAHLUNG = {"finom_id": "Z1", "datum": "2026-12-10", "betrag": -11900, "gegenpartei": NAME, "zweck": "Rechnung RE-2026-77"}

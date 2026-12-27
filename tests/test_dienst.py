@@ -5230,12 +5230,12 @@ async def test_206_ac2_rueckfrage_antwort_ueber_denselben_weg_naechster_aufruf_m
                                                                ("rueckfrage", FRAGE_206)]
     try:
         # WHEN der Betreiber per …/hinweis antwortet THEN als „antwort“ gespeichert, Stand „wartet“
-        antwort = await _hinweis_205(c, "Z1", "Die Rechnung aus dem Dezember, privat bezahlt")
+        antwort = await _hinweis_205(c, "Z1", "Die Rechnung aus dem Dezember im Postfach")
         assert antwort.status == 200
         daten = await antwort.json()
         assert daten["stand"] == "wartet"
-        assert [(e["art"], e["text"]) for e in daten["verlauf"]][-1] == ("antwort", "Die Rechnung aus dem Dezember, privat bezahlt")
-        assert _hinweise_db_205(c)[-1] == ("Z1", "antwort", "Die Rechnung aus dem Dezember, privat bezahlt", None,
+        assert [(e["art"], e["text"]) for e in daten["verlauf"]][-1] == ("antwort", "Die Rechnung aus dem Dezember im Postfach")
+        assert _hinweise_db_205(c)[-1] == ("Z1", "antwort", "Die Rechnung aus dem Dezember im Postfach", None,
                                             eintraege[1]["nr"])
         z1 = next(z for z in await _zahlungen(c) if z["finom_id"] == "Z1")
         assert z1["hinweis_stand"] == "wartet" and [e["art"] for e in z1["hinweise"]] == ["hinweis", "rueckfrage", "antwort"]
@@ -5248,7 +5248,7 @@ async def test_206_ac2_rueckfrage_antwort_ueber_denselben_weg_naechster_aufruf_m
                                        "modell": "sonnet"}
     assert len(claude.eingaben) == 2
     e = claude.eingaben[1]
-    teile = ["Das ist so ein Ding von neulich", FRAGE_206, "Die Rechnung aus dem Dezember, privat bezahlt"]
+    teile = ["Das ist so ein Ding von neulich", FRAGE_206, "Die Rechnung aus dem Dezember im Postfach"]
     assert e.index(teile[0]) < e.index(teile[1]) < e.index(teile[2])
     assert _zeile_206(e, teile[0]).startswith("Betreiber") and _zeile_206(e, teile[2]).startswith("Betreiber")
     assert _zeile_206(e, teile[1]).startswith("Claude")

@@ -24,7 +24,9 @@ ADRESSE = re.compile(r"[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,63}")  # #158: da
 _ADRESSE_GROSS = re.compile(ADRESSE.pattern, re.IGNORECASE)
 ADRESSE_MAX = 254
 _IMMER = {"immer", "alle", "jede", "jeden", "jedes", "stets", "monatlich", "regelmaessig"}
-_STAND = {"hinweis": "wartet", "vorschlag": "vorschlag", "uebernommen": "erledigt", "verworfen": "verworfen"}
+_STAND = {"hinweis": "wartet", "vorschlag": "vorschlag", "uebernommen": "erledigt", "verworfen": "verworfen",
+          "rueckfrage": "rueckfrage", "antwort": "wartet"}  # #206: Rückfrage von Claude, Antwort des Betreibers
+VERSUCHE = 3  # #206: so viele Fehler auf den jüngsten Eintrag, dann „ungedeutet“
 
 
 def _finanzamt(w: str) -> bool:
@@ -74,12 +76,24 @@ def deute(text: str, name: str | None) -> dict | None:
             "begruendung": begruendung + (t["zahlung.hinweis.immer"].format(name=name) if immer else "")}
 
 
-def stand(eintraege: list[dict]) -> str | None:
-    """Stand aus dem jüngsten Eintrag; ohne Einträge None."""
-    if not eintraege:
+def _juengster(eintraege: list[dict]) -> dict | None:
+    return next((e for e in reversed(eintraege) if e["art"] != "fehler"), None)
+
+
+def stand(eintraege: list[dict], versuche: int = VERSUCHE) -> str | None:
+    """Stand aus dem jüngsten Eintrag ohne `fehler`; ohne Einträge None. #206: Stehen auf einen wartenden Eintrag
+    `versuche` Fehler, ist der Stand „ungedeutet“."""
+    if (e := _juengster(eintraege)) is None:
         return None
-    e = eintraege[-1]
-    return _STAND.get(e["text"] if e["art"] == "entscheidung" else e["art"])
+    s = _STAND.get(e["text"] if e["art"] == "entscheidung" else e["art"])
+    fehler = sum(1 for f in eintraege if f["art"] == "fehler" and f.get("bezug") == e.get("nr"))
+    return "ungedeutet" if s == "wartet" and fehler >= versuche else s
+
+
+def wartende(pfad: Path, versuche: int = VERSUCHE) -> list[tuple[str, int]]:
+    """#206, nur lesend: (finom_id, nr des jüngsten Eintrags) der Zahlungen auf „wartet“, älteste zuerst."""
+    return sorted(((f, _juengster(e)["nr"]) for f, e in lies(pfad).items() if stand(e, versuche) == "wartet"),
+                  key=lambda x: x[1])
 
 
 def lies(pfad: Path) -> dict[str, list[dict]]:
@@ -121,11 +135,20 @@ def _einfuegen(db, finom_id: str, art: str, text: str, aktion, bezug, jetzt: str
                                                        PROGRAMM)).lastrowid
 
 
+def _letzter(db, finom_id: str):
+    """(nr, art) des jüngsten Eintrags ohne `fehler`, sonst None."""
+    return db.execute("SELECT nr, art FROM zahlung_hinweis WHERE finom_id = ? AND art != 'fehler' ORDER BY nr DESC LIMIT 1",
+                      (finom_id,)).fetchone()
+
+
 def speichere(pfad: Path, finom_id: str, text: str, deutung: dict | None, jetzt: str) -> None:
-    """Hinweis und, wenn die Regel trifft, den Vorschlag dazu in einem Schreibvorgang."""
+    """Hinweis und, wenn die Regel trifft, den Vorschlag dazu in einem Schreibvorgang. #206: Ist der jüngste Eintrag
+    eine Rückfrage, wird der Text als `antwort` darauf gespeichert."""
     db = _schreiben(pfad)
     try:
-        nr = _einfuegen(db, finom_id, "hinweis", text, None, None, jetzt)
+        letzter = _letzter(db, finom_id)
+        frage = letzter[0] if letzter is not None and letzter[1] == "rueckfrage" else None
+        nr = _einfuegen(db, finom_id, "antwort" if frage else "hinweis", text, None, frage, jetzt)
         if deutung is not None:
             _einfuegen(db, finom_id, "vorschlag", deutung["begruendung"], deutung["aktion"], nr, jetzt)
         db.execute("COMMIT")
@@ -143,6 +166,21 @@ def entscheide(pfad: Path, finom_id: str, nr: int, entscheidung: str, jetzt: str
         if juengster != (nr, "vorschlag"):
             return False
         _einfuegen(db, finom_id, "entscheidung", entscheidung, None, nr, jetzt)
+        db.execute("COMMIT")
+    finally:
+        db.close()
+    return True
+
+
+def speichere_ergebnis(pfad: Path, finom_id: str, nr: int, ergebnis: dict, jetzt: str) -> bool:
+    """#206: Ergebnis von Claude (`vorschlag`, `rueckfrage` oder `fehler`) zum Eintrag nr; False und nichts gespeichert,
+    wenn nr nicht mehr der jüngste Eintrag ohne `fehler` ist (im selben Schreibvorgang geprüft)."""
+    db = _schreiben(pfad)
+    try:
+        letzter = _letzter(db, finom_id)
+        if letzter is None or letzter[0] != nr:
+            return False
+        _einfuegen(db, finom_id, ergebnis["art"], ergebnis["text"], ergebnis.get("aktion"), nr, jetzt)
         db.execute("COMMIT")
     finally:
         db.close()
