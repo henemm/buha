@@ -25,7 +25,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import anmeldung, archiv, buchungen, config, hinweis, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zuordnung
+from . import anmeldung, archiv, buchungen, config, hinweis, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, kern, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -427,6 +427,7 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     zahlungen = await asyncio.to_thread(_offene_zahlungen, anfrage)
     await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand, stapel)
     await asyncio.to_thread(_quellen, k, zahlungen)
+    await asyncio.to_thread(_hinweise, k, zahlungen)
     return _json({"stapel": stapel, "weggelassen": weggelassen, "zahlungen": zahlungen, "buchungen": offen,
                   "auswahl": auswahl, "gebucht": gebucht, "regeln": await asyncio.to_thread(_regeln, k),
                   **({"datev": datev} if datev else {})})
@@ -631,6 +632,24 @@ def _quellen(k, zahlungen: list[dict]) -> None:
     wirksam = _wirksam(k) if mit else {}
     for z in mit:
         z["quellen"] = nachsuche.als_liste(wirksam, z["gegenpartei"])
+
+
+_VERLAUF_FELDER = ("nr", "art", "text", "aktion", "zeitpunkt")
+
+
+def _verlauf(eintraege: list[dict]) -> list[dict]:
+    return [{f: e[f] for f in _VERLAUF_FELDER} for e in eintraege]
+
+
+def _hinweise(k, zahlungen: list[dict]) -> None:
+    """#205: Zahlungen mit Einträgen tragen `hinweis_stand` und `hinweise`; Fehler beim Lesen ergeben keine."""
+    try:
+        alle = zahlungshinweis.lies(_bewegungen(k))
+    except (sqlite3.Error, OSError, ValueError):
+        return
+    for z in zahlungen:
+        if eintraege := alle.get(z["finom_id"]):
+            z["hinweis_stand"], z["hinweise"] = zahlungshinweis.stand(eintraege), _verlauf(eintraege)
 
 
 def _uebergabe_daten(anfrage: web.Request) -> dict:
@@ -978,8 +997,8 @@ async def regel_aufheben(anfrage: web.Request) -> web.Response:
 
 
 # #158: nur ganze Adressen, nichts, was die Gmail-Suche `from:(…)` verändern könnte (Leerzeichen, Klammern, Komma …)
-_ADRESSE = re.compile(r"[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,63}")
-ADRESSE_MAX = 254
+_ADRESSE = zahlungshinweis.ADRESSE  # #205: dasselbe Muster liest die Regel aus dem Hinweis
+ADRESSE_MAX = zahlungshinweis.ADRESSE_MAX
 _QUELLE_AKTIONEN = {"hinzu": "hinzu", "entfernen": "aus"}
 
 
@@ -1023,6 +1042,82 @@ async def zahlung_quelle(anfrage: web.Request) -> web.Response:
         return _json({"fehler": "zu-viele"}, 400)
     wirksam = await asyncio.to_thread(_wirksam, anfrage.app[KONFIG])
     return _json({"quellen": nachsuche.als_liste(wirksam, name)})
+
+
+def _hinweis_stand(k, f: str) -> dict:
+    eintraege = zahlungshinweis.lies(_bewegungen(k)).get(f, [])
+    return {"stand": zahlungshinweis.stand(eintraege), "verlauf": _verlauf(eintraege)}
+
+
+async def _offene_zahlung(anfrage: web.Request, f: str) -> dict:
+    z = next((z for z in await asyncio.to_thread(_offene_zahlungen, anfrage) if z["finom_id"] == f), None)
+    if z is None:
+        raise web.HTTPNotFound()
+    return z
+
+
+async def zahlung_hinweis(anfrage: web.Request) -> web.Response:
+    """#205 POST …/hinweis {"text": …}: speichert den Hinweis und, wenn die Regel trifft, den Vorschlag; führt nichts aus."""
+    f = await _zahlung_kennung(anfrage)
+    try:
+        daten = await anfrage.json()
+    except ValueError:
+        daten = None
+    text = daten.get("text") if isinstance(daten, dict) else None
+    text = text.strip() if isinstance(text, str) else ""
+    if not 1 <= len(text) <= zahlungshinweis.TEXT_MAX:
+        return _json({"fehler": "text"}, 400)
+    z = await _offene_zahlung(anfrage, f)
+    deutung = zahlungshinweis.deute(text, z.get("gegenpartei"))
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    try:
+        await asyncio.to_thread(_zahlung_schreiben, anfrage,
+                                lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    return _json(await asyncio.to_thread(_hinweis_stand, anfrage.app[KONFIG], f))
+
+
+def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None:
+    """#205: die Aktion eines Vorschlags über dieselben Wege wie die Knöpfe „Kein Beleg nötig“ und „Belegquelle“."""
+    f, name = z["finom_id"], z.get("gegenpartei") or ""
+    if aktion["aktion"] == "kein-beleg":
+        grund = _grund({"grund": aktion["grund"]})
+        if not _zahlung_schreiben(anfrage, lambda s: s.kein_beleg(f, grund, jetzt, aktion["immer"])):
+            raise web.HTTPNotFound()
+        return
+    if not nachsuche.mit_namen(name):
+        raise _Abbruch(400, "ohne-namen")
+    _zahlung_schreiben(anfrage, lambda s: nachsuche.quelle_aendern(s.pfad, name=name, adresse=aktion["adresse"],
+                                                                     art="hinzu", jetzt=jetzt) or True)
+
+
+async def zahlung_hinweis_entscheiden(anfrage: web.Request) -> web.Response:
+    """#205 POST …/hinweis/{nr}/uebernehmen | verwerfen: nur der offene Vorschlag (jüngster Eintrag), sonst 409
+    „nicht-offen“; unbekannte nr 404. Übernehmen führt erst aus, dann wird die Entscheidung gespeichert."""
+    f = await _zahlung_kennung(anfrage)
+    nr, weg = int(anfrage.match_info["nr"]), anfrage.match_info["weg"]
+    z = await _offene_zahlung(anfrage, f)
+    k = anfrage.app[KONFIG]
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+    try:
+        if (gefunden := await asyncio.to_thread(zahlungshinweis.vorschlag, _bewegungen(k), f, nr)) is None:
+            raise web.HTTPNotFound()
+        if not gefunden[1]:
+            raise _Abbruch(409, "nicht-offen")
+        if weg == "uebernehmen":
+            await asyncio.to_thread(_ausfuehren, anfrage, z, gefunden[0], jetzt)
+        entscheidung = "uebernommen" if weg == "uebernehmen" else "verworfen"
+        if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
+                                       lambda s: zahlungshinweis.entscheide(s.pfad, f, nr, entscheidung, jetzt)):
+            raise _Abbruch(409, "nicht-offen")
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    except ValueError as fehler:
+        return _json({"fehler": str(fehler) if str(fehler) in ("name-zu-lang", "zu-viele") else "ohne-namen"}, 400)
+    except (sqlite3.Error, OSError):
+        return _json({"fehler": "datenbank"}, 503)
+    return _json(await asyncio.to_thread(_hinweis_stand, k, f))
 
 
 NACHREICHEN_MAX = 20 * 1024 * 1024  # #85: höchstens 20 MB je nachgereichter Datei
@@ -1481,6 +1576,9 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_get("/api/zahlungen/{finom_id}/fund/{sha256}/datei", fund_datei)
     app.router.add_post("/api/zahlungen/{finom_id}/fund/{sha256}/ablehnen", fund_ablehnen)
     app.router.add_post("/api/zahlungen/{finom_id}/quelle", zahlung_quelle)
+    app.router.add_post("/api/zahlungen/{finom_id}/hinweis", zahlung_hinweis)
+    app.router.add_post("/api/zahlungen/{finom_id}/hinweis/{nr:[0-9]{1,18}}/{weg:uebernehmen|verwerfen}",
+                        zahlung_hinweis_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/privat", buchung_privat)
     app.router.add_post("/api/buchungen/{sha256}/hinweis", buchung_hinweis)

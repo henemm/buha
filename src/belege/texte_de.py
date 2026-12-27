@@ -159,6 +159,9 @@ TEXTE = {
     "zahlung.grund.privat": "Privat (Gesellschafter)",  # #7: Paket bucht gegen das Verrechnungskonto
     "zahlung.grund.anderer": "Anderer Grund",
     "zahlung.grund.platzhalter": "Grund in ein paar Worten",
+    "zahlung.hinweis.grund": "Im Hinweis steht „{wort}“. Vorschlag: Kein Beleg nötig – {grund}.",  # #205: Begründungen der Regel
+    "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
+    "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig {name} zuordnen.",
     "zahlung.immer": "Für alle Zahlungen an {name} merken",
     "zahlung.immer.hinweis": "Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
                              "Du kannst die Regel unten in der Liste aufheben.",

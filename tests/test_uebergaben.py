@@ -1268,3 +1268,53 @@ def test_156_ac4_gedeckte_zahlung_zaehlt_nicht_als_offen(tmp_path):
     zuordnung.Speicher(tmp_path / "bewegungen.sqlite").decke([("Z-OFFEN", "D-OFFEN", 2000, "name")],
                                                             "2026-12-22T08:00:00+00:00")
     assert _uebersicht(k)["offen"]["zahlungen"] == 0
+
+
+# ==== #205: Hinweistext in der Zahlungsliste ========================================================================
+
+def _kopf_zahlungsliste(ordner):
+    roh = (ordner / "Zahlungen_ohne_Beleg.csv").read_bytes().decode("utf-8-sig")
+    return next(csv.reader(io.StringIO(roh, newline=""), delimiter=";"))
+
+
+def _tabellen(pfad):
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        return {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        db.close()
+
+
+def test_205_ac9_uebernommener_hinweis_in_der_spalte_hinweis(tmp_path):
+    from belege import zahlungshinweis
+
+    _, _, k = _bestand(tmp_path)
+    pfad = tmp_path / "bewegungen.sqlite"
+    jetzt = "2026-12-20T08:00:00+00:00"
+    for text in ("Erst verworfen, Bankgebühr", "Kontoführungsgebühr der Bank"):  # mehrere: der jüngste übernommene
+        zahlungshinweis.speichere(pfad, "Z-OFFEN", text, zahlungshinweis.deute(text, "Beispielverein e. V."), jetzt)
+    verlauf = zahlungshinweis.lies(pfad)["Z-OFFEN"]
+    assert zahlungshinweis.entscheide(pfad, "Z-OFFEN", verlauf[1]["nr"], "verworfen", jetzt) is False  # nicht mehr offen
+    assert zahlungshinweis.entscheide(pfad, "Z-OFFEN", verlauf[3]["nr"], "uebernommen", jetzt)
+    zahlungshinweis.speichere(pfad, "Z-DEZEMBER", "Kommt noch", None, jetzt)  # ohne Übernahme: leer
+    assert zuordnung.Speicher(pfad).kein_beleg("Z-OFFEN", "Bankgebühr", jetzt)
+    _uebergib(k, "2026-4", JETZT)
+    ordner = tmp_path / "uebergaben" / "2026-Q4_1"
+    assert _kopf_zahlungsliste(ordner) == ["Datum", "Betrag", "Gegenpartei", "Verwendungszweck", "Grund", "Hinweis",
+                                           "Festgehalten am"]
+    assert [(z[0], z[4], z[5]) for z in _zahlungsliste(ordner)] == [
+        ("15.10.2026", "Bankgebühr", ""), ("20.11.2026", "Bankgebühr", "Kontoführungsgebühr der Bank"),
+        ("30.12.2026", "Versicherung ohne Rechnung", "")]
+    assert all(len(z) == 7 and z[6] for z in _zahlungsliste(ordner))
+
+
+def test_205_ac9_ohne_tabelle_kein_fehler_und_nichts_angelegt(tmp_path):
+    _, _, k = _bestand(tmp_path)
+    pfad = tmp_path / "bewegungen.sqlite"
+    assert "zahlung_hinweis" not in _tabellen(pfad)
+    vorher = [z["finom_id"] for z in zuordnung.lies_ohne_beleg(pfad, date(2026, 10, 1), date(2026, 12, 31))]
+    assert vorher == ["Z-OKTOBER", "Z-DEZEMBER"]
+    assert all(z["hinweis"] == "" for z in zuordnung.lies_ohne_beleg(pfad, date(2026, 10, 1), date(2026, 12, 31)))
+    _uebergib(k, "2026-4", JETZT)
+    assert [z[5] for z in _zahlungsliste(tmp_path / "uebergaben" / "2026-Q4_1")] == ["", ""]
+    assert "zahlung_hinweis" not in _tabellen(pfad)

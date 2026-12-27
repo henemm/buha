@@ -176,7 +176,12 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "recherche.datev": "Beleg liegt bei DATEV",
         "recherche.datev.hinweis": "Der Beleg bleibt bei DATEV, ins Archiv kommt nichts.",
         "recherche.datev.erledigt": "Zahlung bei DATEV gedeckt",
-        "recherche.datev.fehler": "Den Beleg gibt es im DATEV-Bestand nicht mehr."}
+        "recherche.datev.fehler": "Den Beleg gibt es im DATEV-Bestand nicht mehr.",
+        # #205: Begründungen der Regel zum Hinweis einer Zahlung (Wortlaut aus der Spec)
+        "zahlung.hinweis.grund": "Im Hinweis steht „{wort}“. Vorschlag: Kein Beleg nötig – {grund}.",
+        "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
+        "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig "
+                                   "{name} zuordnen."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -4792,3 +4797,165 @@ async def test_198_ac6_postfach_fund_ohne_mail_id_404_und_gmail_nie_gefragt(zahl
     assert gmail_spion_198 == []
     assert _stand_167(c) == vorher and _deckung_198(c) == []
     assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z1"]
+
+
+# ==== #205: Hinweis zu einer Zahlung, Regelweg und Vorschlag bestätigen ============================================
+
+LIEFERANT_205 = "Beispiel Lieferant GmbH"
+
+
+def _hinweise_db_205(c):
+    import sqlite3
+
+    db = sqlite3.connect(c.m.bewegungen)
+    try:
+        return db.execute("SELECT finom_id, art, text, aktion, bezug FROM zahlung_hinweis ORDER BY nr").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        db.close()
+
+
+def _hinweis_205(c, fid, text):
+    return c.post_an(f"/api/zahlungen/{fid}/hinweis", json={"text": text})
+
+
+def _entscheide_205(c, fid, nr, weg):
+    return c.post_an(f"/api/zahlungen/{fid}/hinweis/{nr}/{weg}")
+
+
+async def _client_205(zahlungen_client, **umgebung):
+    from conftest import zahlung
+
+    return await zahlungen_client([zahlung("Z1", "2026-11-30", -1200, LIEFERANT_205, "Rechnung 4711"),
+                                   zahlung("Z2", "2026-11-29", -300, LIEFERANT_205, "Rechnung 4712")], **umgebung)
+
+
+async def test_205_ac5_hinweis_mit_treffer_vorschlag_und_aufgabenliste(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    antwort = await _hinweis_205(c, "Z1", "  Steuervorauszahlung, braucht keinen Beleg  ")
+    assert antwort.status == 200
+    daten = await antwort.json()
+    assert daten["stand"] == "vorschlag"
+    assert [(e["art"], e["text"]) for e in daten["verlauf"]] == [
+        ("hinweis", "Steuervorauszahlung, braucht keinen Beleg"),
+        ("vorschlag", "Im Hinweis steht „Steuervorauszahlung“. Vorschlag: Kein Beleg nötig – Zahlung ans Finanzamt.")]
+    assert daten["verlauf"][1]["aktion"] == {"aktion": "kein-beleg", "grund": "finanzamt", "immer": False}
+    assert all(re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:]+\+00:00", e["zeitpunkt"]) for e in daten["verlauf"])
+    assert all(set(e) == {"nr", "art", "text", "aktion", "zeitpunkt"} for e in daten["verlauf"])
+    zahlungen = {z["finom_id"]: z for z in await _zahlungen(c)}
+    assert zahlungen["Z1"]["hinweis_stand"] == "vorschlag" and zahlungen["Z1"]["hinweise"] == daten["verlauf"]
+    assert "hinweis_stand" not in zahlungen["Z2"] and "hinweise" not in zahlungen["Z2"]
+    assert _ohne_beleg(c) == []  # nichts ausgeführt
+
+
+async def test_205_ac5_hinweis_ohne_treffer_wartet(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    daten = await (await _hinweis_205(c, "Z1", "Gehört zur Rechnung vom 3.12.")).json()
+    assert daten["stand"] == "wartet" and [e["art"] for e in daten["verlauf"]] == ["hinweis"]
+    assert daten["verlauf"][0]["aktion"] is None
+    assert (await _zahlungen(c))[0]["hinweis_stand"] == "wartet"
+
+
+async def test_205_ac6_uebernehmen_kein_beleg_mit_immer(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    daten = await (await _hinweis_205(c, "Z1", "Das ist jeden Monat die Steuer, alle Zahlungen an die merken")).json()
+    nr = daten["verlauf"][1]["nr"]
+    antwort = await _entscheide_205(c, "Z1", nr, "uebernehmen")
+    assert antwort.status == 200
+    daten = await antwort.json()
+    assert daten["stand"] == "erledigt" and daten["verlauf"][-1]["art"] == "entscheidung"
+    assert daten["verlauf"][-1]["text"] == "uebernommen"
+    assert [(z[0], z[1]) for z in _ohne_beleg(c)] == [("Z1", "Zahlung ans Finanzamt")]
+    assert [(z[1], z[2]) for z in _regeln_db(c)] == [(LIEFERANT_205, "Zahlung ans Finanzamt")]
+    assert await _zahlungen(c) == []  # Z2 verbirgt die Regel
+
+
+async def test_205_ac6_uebernehmen_kein_beleg_einzeln(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    nr = (await (await _hinweis_205(c, "Z1", "Privat bezahlt")).json())["verlauf"][1]["nr"]
+    assert (await _entscheide_205(c, "Z1", nr, "uebernehmen")).status == 200
+    assert [(z[0], z[1]) for z in _ohne_beleg(c)] == [("Z1", "Privat (Gesellschafter)")] and _regeln_db(c) == []
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def test_205_ac6_uebernehmen_quelle_zahlung_bleibt_offen(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    daten = await (await _hinweis_205(c, "Z1", "Die Rechnung kommt immer per Mail von Buchhaltung@Lieferant.example")).json()
+    assert daten["verlauf"][1]["aktion"] == {"aktion": "quelle", "adresse": "buchhaltung@lieferant.example"}
+    antwort = await _entscheide_205(c, "Z1", daten["verlauf"][1]["nr"], "uebernehmen")
+    assert antwort.status == 200 and (await antwort.json())["stand"] == "erledigt"
+    assert [(z[1], z[2], z[3]) for z in _belegquelle_158(c)] == [("buchhaltung@lieferant.example", "hinzu", LIEFERANT_205)]
+    z1 = next(z for z in await _zahlungen(c) if z["finom_id"] == "Z1")
+    assert z1["hinweis_stand"] == "erledigt" and _ohne_beleg(c) == []
+
+
+async def test_205_ac7_verwerfen_und_nicht_offen(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    nr = (await (await _hinweis_205(c, "Z1", "Privat bezahlt")).json())["verlauf"][1]["nr"]
+    antwort = await _entscheide_205(c, "Z1", nr, "verwerfen")
+    assert antwort.status == 200 and (await antwort.json())["stand"] == "verworfen"
+    assert _ohne_beleg(c) == [] and "Z1" in [z["finom_id"] for z in await _zahlungen(c)]
+    for weg in ("uebernehmen", "verwerfen"):
+        antwort = await _entscheide_205(c, "Z1", nr, weg)
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "nicht-offen"}
+    nr2 = (await (await _hinweis_205(c, "Z1", "Bankgebühr")).json())["verlauf"][-1]["nr"]
+    assert (await (await _hinweis_205(c, "Z1", "Doch nicht, kommt noch")).json())["stand"] == "wartet"
+    antwort = await _entscheide_205(c, "Z1", nr2, "uebernehmen")
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "nicht-offen"}
+    assert _ohne_beleg(c) == [] and _hinweise_db_205(c)[-1][1:3] == ("hinweis", "Doch nicht, kommt noch")
+
+
+@pytest.mark.parametrize("koerper", [{"text": ""}, {"text": "   "}, {"text": "x" * 501}, {"text": 5}, {}, [], "text"])
+async def test_205_ac8_falscher_text_400(zahlungen_client, koerper):
+    c = await _client_205(zahlungen_client)
+    antwort = await c.post_an("/api/zahlungen/Z1/hinweis", json=koerper)
+    assert antwort.status == 400 and await antwort.json() == {"fehler": "text"}
+    assert _hinweise_db_205(c) == []
+
+
+async def test_205_ac8_500_zeichen_gehen(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    assert (await _hinweis_205(c, "Z1", "x" * 500)).status == 200
+
+
+async def test_205_ac8_unbekannt_nicht_offen_unbekannte_nr_404(zahlungen_client):
+    c = await _client_205(zahlungen_client)
+    assert (await c.post_an("/api/zahlungen/Z2/kein-beleg", json={"grund": "bankgebuehr"})).status == 200
+    for fid in ("GIBTSNICHT", "Z2"):
+        assert (await _hinweis_205(c, fid, "Privat bezahlt")).status == 404, fid
+    assert _hinweise_db_205(c) == []
+    nr = (await (await _hinweis_205(c, "Z1", "Privat bezahlt")).json())["verlauf"][0]["nr"]
+    vorher = _hinweise_db_205(c)
+    for fid, n in (("Z1", nr), ("Z1", nr + 99), ("Z2", nr + 1)):  # ein Hinweis ist kein Vorschlag; fremde Zahlung
+        for weg in ("uebernehmen", "verwerfen"):
+            assert (await _entscheide_205(c, fid, n, weg)).status == 404, (fid, n, weg)
+    assert _hinweise_db_205(c) == vorher and [(z[0]) for z in _ohne_beleg(c)] == ["Z2"]
+
+
+async def test_205_ac8_nur_lesen_403_nichts_gespeichert(zahlungen_client):
+    c = await _client_205(zahlungen_client, BUHA_NUR_LESEN="1")
+    vorher = c.m.bewegungen.read_bytes()
+    antwort = await _hinweis_205(c, "Z1", "Privat bezahlt")
+    assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    for weg in ("uebernehmen", "verwerfen"):
+        assert (await _entscheide_205(c, "Z1", 1, weg)).status == 403
+    assert c.m.bewegungen.read_bytes() == vorher and _hinweise_db_205(c) == []
+
+
+async def test_205_ac8_lauf_belegt_409(zahlungen_client, monkeypatch):
+    import sqlite3
+
+    from belege import zuordnung
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    c = await _client_205(zahlungen_client)
+    sperre = sqlite3.connect(c.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")  # der tägliche Lauf schreibt gerade
+    try:
+        antwort = await _hinweis_205(c, "Z1", "Privat bezahlt")
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    assert _hinweise_db_205(c) == []
