@@ -90,6 +90,12 @@ Entscheidungen, Suche, Prüfen, Anmeldung. Lang, 120 s: Beleg hochladen (bis 20 
 Dienst packt das Quartal erst). Downloads sind Links, kein Abruf der App. Der Service Worker (`sw.js`) hat keine Grenze: sein
 Netzabruf betrifft nur Gerüst und Texte, die erst nach dem Vorrat kommen.
 
+**Verbindung kommt von selbst zurück (#240, Muster von Kotoba `outbox.js`, ADR-0033):** Scheitert das Laden einer Liste
+(Aufgaben, Belege, Übergabe) am Netz, also ohne Antwort des Dienstes, fragt die Seite nach 30 s noch einmal, solange sie sichtbar
+ist, und sofort bei `online` oder beim Zurückkehren in die App (`visibilitychange`; unter iOS oft das einzige Zeichen). Gelingt
+es, verschwindet die Fehlerzeile und die Liste steht da, ohne Neuladen. Eine Antwort des Dienstes (etwa 503) wird nicht
+wiederholt, sie bleibt bei „Erneut versuchen“. Steht die Fehlerzeile nicht mehr, weil inzwischen etwas geladen ist, lädt nichts neu.
+
 Zwischenspeicher: `localStorage`-Schlüssel `buha-anmeldung` mit genau `{adresse, bis}` (`bis` = Anfordern + 10 Minuten,
 Gerätuhr), nie Code oder Token. Steht beim Start oder beim Wechsel in die Anmeldung ein gültiger Eintrag da, zeigt die App
 Schritt 2 (übersteht Neuladen und das Beenden der App im Hintergrund am iPhone); abgelaufen oder unlesbar wird er
@@ -376,7 +382,9 @@ ohne Herunter- und Hochladen.
 - **Hinweis zu einer Zahlung (#205, Teil von #204):** Zu einer offenen Zahlung ohne Beleg lässt sich ein freier Hinweis
   speichern; `src/belege/zahlungshinweis.py` deutet ihn nach festen Regeln, ohne Sprachmodell, zu einem Vorschlag mit
   Begründung (Wortlaut in `texte_de.py`): eine E-Mail-Adresse wird zur Belegquelle der Gegenpartei, Wörter für Finanzamt,
-  privat, Bankgebühr oder Umbuchung zu „Kein Beleg nötig“ (mit Wort wie „immer“ auch als Regel der Gegenpartei). Im
+  privat, Bankgebühr oder Umbuchung zu „Kein Beleg nötig“ (mit Wort wie „immer“ auch als Regel der Gegenpartei; seit #248 hängt sie am Gegenkonto (IBAN) und gilt für alle
+  offenen und künftigen Zahlungen von und an dieses Konto, egal wie der Name geschrieben ist, ohne Gegenkonto weiter
+  nach normiertem Namen). Im
   Zweifel (Verneinung, mehrere Gründe oder Adressen, kein Treffer) entsteht kein Vorschlag, der Stand bleibt `wartet`.
   Speicher ist die Tabelle `zahlung_hinweis` in `bewegungen.sqlite`, nur anfügend (`hinweis`, `vorschlag`,
   `entscheidung`); der Stand (`wartet`, `vorschlag`, `erledigt`, `verworfen`) folgt aus dem jüngsten Eintrag. Wege in
@@ -399,7 +407,9 @@ ohne Herunter- und Hochladen.
   und #206. Spec: [docs/specs/fast/hinweis-zahlung-oberflaeche.md](specs/fast/hinweis-zahlung-oberflaeche.md).
 - **Claude deutet Zahlungshinweise (#206, Teil von #204, ADR-0032):** Was die festen Regeln nicht deuten, deutet
   `src/belege/hinweis_claude.py` im Hintergrund des Dienstes (`dienst.py`) über `claude -p` (Abo). Claude bekommt Zahlung,
-  bisherigen Verlauf und Kandidatenbelege und antwortet mit genau einem JSON-Objekt: Rückfrage, Antwort oder Vorschlag
+  bisherigen Verlauf, Kandidatenbelege und (seit #248) die bestehenden Regeln samt Konto sowie frühere Entscheidungen
+  anderer Zahlungen (ADR-0032); hat der Betreiber dieselbe Gegenpartei oder dasselbe Konto schon so entschieden,
+  schlägt Claude `immer` vor, statt erneut zu fragen. Claude antwortet mit genau einem JSON-Objekt: Rückfrage, Antwort oder Vorschlag
   (z. B. „zuordnen“ zu einem Kandidaten). Die Antwort wird geprüft (Kandidat und Adresse müssen aus den Eingaben stammen),
   sonst entsteht kein Vorschlag. Claude führt nichts aus: Ein Vorschlag wird wie bei den Regeln erst per Klick
   übernommen. Pro Hinweis zählen Fehler bis `versuche`, danach bleibt er ungedeutet bis zum nächsten Hinweis. Konfiguration
@@ -621,6 +631,16 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 - **Auslieferung von selbst (#51, ADR-0009).** `scripts/auslieferung.sh` läuft alle 5 Minuten auf dem Server, holt `main`,
   liefert nur nach grünen Tests aus (nur fast-forward) und nimmt einen gescheiterten Stand zurück; Ablauf, Pause und
   Stand-Dateien in [betrieb.md](betrieb.md#auslieferung).
+- **Rechnung hinter einem Link (#235, ADR-0034).** `eingang/linkabruf.py` lädt einen Rechnungslink (Regel
+  `erkennung.rechnungslinks`) mit `http.client` selbst: Weiterleitungen werden selbst verfolgt und jedes Ziel vorher
+  aufgelöst und geprüft (nur `https`, nur öffentliche Adressen); die Verbindung geht an die geprüfte IP, Zertifikat und
+  SNI gelten dem Namen. `belege gmail` und `belege nachsuchen` übergeben den Abruf an `gmail.importiere`.
+  Nur lesender GET ohne Anmeldung, mit Größen- und Zeitgrenze; Abbestell-, Tracking-, Signatur- und Social-Media-Links
+  zählen nicht als Rechnungslinks. Erkennt die Belegerkennung die geladene Datei (PDF oder E-Rechnung XML), wird sie
+  zusammen mit der Mail archiviert (`<mail_id>/link` und `<mail_id>/mail`). Sonst bleibt die Mail offen mit genauem
+  Grund („Rechnung nur im Kundenportal“ bei Anmeldeseite oder 401/403, „Rechnung per Link nicht erreichbar“,
+  „Link-Datei: <Grund der Erkennung>“); offene Einträge mit altem Grund bekommen den neuen, weggelassene bleiben
+  unverändert. Der Probelauf (`--trocken`) ruft Links lesend ab.
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)

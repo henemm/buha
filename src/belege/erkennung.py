@@ -19,6 +19,7 @@ import tempfile
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .formate import mime_typ
 
@@ -297,6 +298,13 @@ def _nach_inhalt(dateiname: str, text: str, regeln: Regeln) -> Urteil:
 # ---- Rechnung im Mailtext (#154, ADR-0022): Mails ohne Anhang nach Betreff, Text und Kopfzeilen ----
 WERBEWORT = re.compile(r"\b(?:Rabatt|Angebot|Aktion|Newsletter)\w*", re.I)
 LINK = re.compile(r"https?://\S+", re.I)
+PER_LINK = "Rechnung per Link, nicht geladen"
+# #235: Rechnungslink = https, Rechnungswort in Pfad oder Abfrage, kein Nie-öffnen-Merkmal (Abbestellen, Tracking …)
+RECHNUNGSLINK_WORT = re.compile(r"rechnung|invoice|receipt|beleg|quittung|download|pdf", re.I)
+NIE_OEFFNEN = re.compile(r"unsubscribe|abbestell|abmeld|opt-?out|newsletter|notification|preferences|einstellungen"
+                         r"|/lnk/|/wf/click|/ls/click", re.I)
+NIE_OEFFNEN_PFADTEIL = re.compile(r"(?:^|/)(?:click|track|tracking)(?:/|$)", re.I)
+MAX_LINKS = 3
 MAIL_NUMMER = re.compile(
     r"(?:Rechnungs-?(?:nummer|nr\.?)|Rechnung Nr\.?|Beleg-?(?:nummer|nr\.?)|Invoice (?:number|no\.?)"
     r"|Receipt (?:number|no\.?))[ \t]*:?[ \t]*([A-Z0-9/-]*\d[A-Z0-9/-]*)",
@@ -349,6 +357,25 @@ def mail_text(daten: bytes) -> str:
         return ""
 
 
+def rechnungslinks(text: str) -> list[str]:
+    """#235: Links im Text, die nach Rechnung aussehen; höchstens MAX_LINKS, in Reihenfolge des Textes, ohne Doppel."""
+    links: list[str] = []
+    for roh in LINK.findall(text):
+        url = roh.rstrip(".,;:!?)]>\"'")
+        if url not in links and _rechnungslink(url):
+            links.append(url)
+    return links[:MAX_LINKS]
+
+
+def _rechnungslink(url: str) -> bool:
+    try:
+        teile = urlsplit(url)
+    except ValueError:  # kaputte Adresse
+        return False
+    return (teile.scheme.lower() == "https" and bool(RECHNUNGSLINK_WORT.search(f"{teile.path}?{teile.query}"))
+            and not NIE_OEFFNEN.search(url) and not NIE_OEFFNEN_PFADTEIL.search(teile.path))
+
+
 def beurteile_mail(betreff: str, text: str, regeln: Regeln, bekannt: Bekannt, *, massenmail: bool = False) -> Urteil:
     """BELEG nur, wenn alles zusammen passt: Belegwort im Betreff, Betrag und Nummer im Text, keine Massenmail,
     keine Werbung, kein fremder Empfänger. Im Zweifel UNKLAR; ohne Belegwort im Betreff und ohne Angaben KEIN_BELEG."""
@@ -369,7 +396,7 @@ def beurteile_mail(betreff: str, text: str, regeln: Regeln, bekannt: Bekannt, *,
     if _fremder_empfaenger(text, regeln.empfaenger):
         return Urteil(UNKLAR, "anderer Rechnungsempfänger")
     if not (betrag and nummer):
-        if LINK.search(text):
-            return Urteil(UNKLAR, "Rechnung per Link, nicht geladen")
+        if rechnungslinks(text):
+            return Urteil(UNKLAR, PER_LINK)
         return Urteil(UNKLAR, "Belegwort ohne Betrag oder Nummer")
     return Urteil(BELEG, "Rechnung im Mailtext")

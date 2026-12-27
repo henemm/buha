@@ -250,8 +250,8 @@ async def test_27_ac5_ohne_netz_startet_das_geruest(buehne):
     farben = await seite.evaluate(
         "[getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('h1')).color]")
     assert farben == [GRUND["hell"], TINTE["hell"]]
-    await seite.context.set_offline(False)
-    await knopf.click()
+    await seite.context.set_offline(False)  # #240: das Netz ist zurück, die Liste kommt ohne Tippen
+    await expect(seite.locator("#leer")).to_be_visible()
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     await expect(seite.locator("#fehler")).to_be_hidden()
 
@@ -7431,3 +7431,72 @@ async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused
     await hilfe_oeffnen(seite)
     await expect(seite.locator("#version")).to_be_hidden()
     await kontext.close()
+
+
+# ---- #240: Verbindung kommt von selbst zurück (Vorbild Kotoba outbox.js, 30 s nur bei sichtbarer Seite) ----------------
+
+async def _tot(seite):
+    """Der Dienst stellt sich tot: jede Abfrage der Liste scheitert wie ohne Netz."""
+    await seite.clock.install()
+    await seite.route("**/api/aufgaben", lambda r: r.abort())
+
+
+async def _keine_verbindung(seite):
+    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler")).to_be_visible()
+
+
+async def _liste_da(seite):
+    await expect(seite.locator("#leer")).to_be_visible()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await expect(seite.locator("#fehler")).to_be_hidden()
+
+
+async def test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst(buehne):
+    seite = await buehne(vorher=_tot)
+    await _keine_verbindung(seite)
+    await seite.clock.fast_forward(31000)  # noch tot: es bleibt bei der Fehlerzeile und wird später wieder versucht
+    await _keine_verbindung(seite)
+    await seite.unroute("**/api/aufgaben")  # der Dienst ist wieder da
+    await seite.clock.fast_forward(29000)
+    await _keine_verbindung(seite)  # vor den 30 s wird nicht gefragt
+    await seite.clock.fast_forward(2000)
+    await _liste_da(seite)
+    await expect(seite.locator("#fehler")).to_be_hidden()
+
+
+@pytest.mark.parametrize("ereignis", ["online", "visibilitychange"])
+async def test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort(buehne, ereignis):
+    seite = await buehne(vorher=_tot)
+    await _keine_verbindung(seite)
+    await seite.unroute("**/api/aufgaben")
+    ziel = "window" if ereignis == "online" else "document"
+    await seite.evaluate(f"{ziel}.dispatchEvent(new Event('{ereignis}'))")
+    await _liste_da(seite)
+
+
+async def test_240_ac3_im_hintergrund_wird_nicht_gefragt_erst_beim_zurueckkehren(buehne):
+    seite = await buehne(vorher=_tot)
+    await _keine_verbindung(seite)
+    await seite.evaluate("Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true})")
+    await seite.unroute("**/api/aufgaben")
+    vorher = len(seite.anfragen)
+    await seite.clock.fast_forward(61000)
+    assert not any(a.endswith("/api/aufgaben") for a in seite.anfragen[vorher:])  # verborgen: keine Anfrage
+    await _keine_verbindung(seite)
+    await seite.evaluate("Object.defineProperty(document, 'visibilityState', {value: 'visible', configurable: true});"
+                         "document.dispatchEvent(new Event('visibilitychange'))")
+    await _liste_da(seite)
+
+
+async def test_240_ac4_eine_antwort_des_dienstes_wird_nicht_wiederholt(buehne):
+    """503 ist kein Netzfehler: der Dienst antwortet, nur die Merkliste fehlt; das bleibt bei „Erneut versuchen“."""
+    async def kaputt(seite):
+        await seite.clock.install()
+        await seite.route("**/api/aufgaben", lambda r: r.fulfill(status=503, json={"fehler": "merkliste"}))
+
+    seite = await buehne(vorher=kaputt)
+    await expect(seite.locator("#fehler")).to_be_visible()
+    vorher = len(seite.anfragen)
+    await seite.clock.fast_forward(61000)
+    assert not any(a.endswith("/api/aufgaben") for a in seite.anfragen[vorher:])

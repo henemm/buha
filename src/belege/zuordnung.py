@@ -63,6 +63,27 @@ DECKUNG = ("CREATE TABLE IF NOT EXISTS datev_deckung (finom_id TEXT PRIMARY KEY,
 AUTOMATIK = ("finanzamt",)  # #203: Arten der festen Erkennung; eine Zeile in `automatik_aus` heißt ausgeschaltet
 AUTOMATIK_AUS = "CREATE TABLE IF NOT EXISTS automatik_aus (art TEXT PRIMARY KEY, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)"
 GRUND_FINANZAMT = (texte_de.TEXTE["zahlung.grund.finanzamt"], texte_de.TEXTE["automatik.erstattung"])  # Ausgang, Eingang
+_IBAN = re.compile(r"[A-Z0-9]{15,34}")
+KONTO = "iban:"  # #248: Schlüssel einer Regel am Gegenkonto; aus normiert() entsteht nie ein Doppelpunkt
+
+
+def iban(wert: str | None) -> str | None:
+    """#248: die IBAN der Gegenpartei ohne Leerraum und groß; None, wenn sie nicht aus 15 bis 34 Buchstaben und Ziffern
+    besteht."""
+    kern = "".join((wert or "").split()).upper()
+    return kern if _IBAN.fullmatch(kern) else None
+
+
+def regel_schluessel(name: str | None, konto: str | None) -> str:
+    """#248: Schlüssel der Regel „Kein Beleg nötig“ für alle: `iban:<IBAN>` mit gültigem Gegenkonto, sonst der normierte
+    Name (#155)."""
+    return KONTO + k if (k := iban(konto)) else normiert(name or "")
+
+
+def _passende_regel(schluessel, name: str | None, konto: str | None) -> str | None:
+    """#248: der Schlüssel der Regel, die die Zahlung erledigt (Konto vor Name), sonst None."""
+    k = iban(konto)
+    return next((s for s in (KONTO + k if k else "", normiert(name or "")) if s and s in schluessel), None)
 
 
 def zahlungen(transaktionen: list[dict]) -> list[dict]:
@@ -86,13 +107,13 @@ def lies_offene_zahlungen(pfad: Path, ab: str, bis: str, regeln: bool = True) ->
         schluessel = {r[0] for r in db.execute("SELECT schluessel FROM ohne_beleg_regel")} if regeln and "ohne_beleg_regel" in da else set()
         automatisch = regeln and _finanzamt_an(db, da)
         zeilen = db.execute(
-            "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck FROM transaktion t "
+            "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck, iban FROM transaktion t "
             "WHERE status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 AND tag BETWEEN ? AND ?" + ohne
             + " ORDER BY tag DESC, finom_id", (ab, bis)).fetchall()
     finally:
         db.close()
-    return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z} for f, d, b, g, z in zeilen
-            if not (schluessel and normiert(g or "") in schluessel)  # #155: Regel je Gegenpartei, nur beim Lesen
+    return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z} for f, d, b, g, z, i in zeilen
+            if not (schluessel and _passende_regel(schluessel, g, i))  # #155, #248: Regel je Gegenpartei oder Konto, nur beim Lesen
             and not (automatisch and finanzbehoerde(g or "", z or ""))]  # #203: Finanzbehörden, nur beim Lesen
 
 
@@ -600,12 +621,12 @@ def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
         if regeln or automatisch:  # #155, #203: Einzeleintrag, Beleg und Deckung gelten vor den Regeln
             frei = "".join(f" AND NOT EXISTS (SELECT 1 FROM {t} x WHERE x.finom_id = t.finom_id)"
                            for t in ("zuordnung", "ohne_beleg", "datev_deckung") if t in da)
-            for f, tag, b, g, z in db.execute(
-                    "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck FROM transaktion t "
+            for f, tag, b, g, z, i in db.execute(
+                    "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck, iban FROM transaktion t "
                     "WHERE status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 AND tag BETWEEN ? AND ?" + frei,
                     (str(von), str(bis))).fetchall():
-                if (r := regeln.get(normiert(g or ""))) is not None:
-                    zeilen.append((f, tag, b, g, z, r[0], r[1]))
+                if (s := _passende_regel(regeln, g, i)) is not None:  # #248: Konto vor Name
+                    zeilen.append((f, tag, b, g, z, *regeln[s]))
                 elif automatisch and finanzbehoerde(g or "", z or ""):
                     zeilen.append((f, tag, b, g, z, GRUND_FINANZAMT[b > 0], tag, "automatisch"))
             zeilen.sort(key=lambda z: (z[1], z[0]))
@@ -696,6 +717,12 @@ def _gleiches_dokument(kandidat: dict, a: Angaben) -> bool:
 def _gegenpartei(db: sqlite3.Connection, finom_id: str) -> str:
     z = db.execute("SELECT gegenpartei FROM transaktion WHERE finom_id = ?", (finom_id,)).fetchone()
     return (z[0] or "").strip() if z else ""
+
+
+def _schluessel(db: sqlite3.Connection, finom_id: str) -> str:
+    """#248: der Schlüssel, unter dem `kein_beleg` mit `immer` die Regel dieser Zahlung anlegt."""
+    z = db.execute("SELECT iban FROM transaktion WHERE finom_id = ?", (finom_id,)).fetchone()
+    return regel_schluessel(_gegenpartei(db, finom_id), z[0] if z else None)
 
 
 class Speicher:
@@ -829,7 +856,7 @@ class Speicher:
         return weg
 
     def kein_beleg(self, finom_id: str, grund: str, jetzt: str, immer: bool = False) -> bool:
-        """Trägt „Kein Beleg nötig“ ein; mit `immer` (#155) zusätzlich die Regel für die Gegenpartei dieser Zahlung (Name aus
+        """Trägt „Kein Beleg nötig“ ein; mit `immer` (#155) zusätzlich die Regel für die Gegenpartei dieser Zahlung (#248: am Gegenkonto, wenn sie eines hat; Name aus
         der Datenbank; ohne Namen `ValueError("ohne-namen")`, nichts geschrieben; eine vorhandene Regel bleibt); False, wenn die Zahlung schon eingetragen ist oder der Lauf ihr inzwischen
         einen Beleg zugeordnet hat (#99, im selben Schreibvorgang geprüft). Belegt der Lauf die Datenbank länger als
         WARTEN Sekunden, kommt `sqlite3.OperationalError`."""
@@ -847,7 +874,7 @@ class Speicher:
                              (finom_id, grund, jetzt, PROGRAMM, finom_id)).rowcount == 1
             if immer and neu:
                 db.execute("INSERT OR IGNORE INTO ohne_beleg_regel (schluessel, name, grund, zeitpunkt, programm) "
-                           "VALUES (?, ?, ?, ?, ?)", (normiert(name), name, grund, jetzt, PROGRAMM))
+                           "VALUES (?, ?, ?, ?, ?)", (_schluessel(db, finom_id), name, grund, jetzt, PROGRAMM))
             db.execute("COMMIT")
         finally:
             db.close()
@@ -909,7 +936,7 @@ class Speicher:
             db.execute("BEGIN IMMEDIATE")
             weg = db.execute("DELETE FROM ohne_beleg WHERE finom_id = ?", (finom_id,)).rowcount == 1
             if immer and weg:
-                db.execute("DELETE FROM ohne_beleg_regel WHERE schluessel = ?", (normiert(_gegenpartei(db, finom_id)),))
+                db.execute("DELETE FROM ohne_beleg_regel WHERE schluessel = ?", (_schluessel(db, finom_id),))
             db.execute("COMMIT")
         finally:
             db.close()
