@@ -349,6 +349,24 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
 - Oberfläche: Kasten „Beleg nachreichen“ in der Zahlungsansicht (`index.html`, `app.js`, `app.css`), Wortlaute unter
   `nachreichen.…` in `texte_de.py`. Nicht dabei: Hochladen ohne Zahlung, Lösen einer Zuordnung, Claude-Werkzeug dazu.
 
+### Beleg prüfen, Urteil ohne zu schreiben (#252)
+
+Schritt 1 von „Beleg an BuHa geben“ (Ablegen folgt mit #253, Oberfläche mit #254). Eine Datei ohne Vorwahl wird nach den
+Regeln des täglichen Laufs beurteilt; es wird nichts geschrieben. Spec:
+[docs/specs/eingang/beleg-pruefen.md](specs/eingang/beleg-pruefen.md).
+
+- `POST /api/beleg/pruefen` (`dienst.py`, Handler `beleg_pruefen`): Körper roh, Name URL-kodiert im Kopf `X-Dateiname`,
+  Grenzen und Formate wie beim Nachreichen (413 `gross`, 400 `format`). 503 `archiv` ohne Konfiguration oder bei
+  unlesbarem Index, 503 `bestand`, wenn `[erkennung] bestand` gesetzt, aber nicht lesbar ist. Keine Lauf-Sperre (nie 409),
+  und auch die Abnahme-Instanz (`BUHA_NUR_LESEN=1`) darf prüfen, weil nichts geändert wird.
+- Antwort `urteil`: `schon_da` (Grund `archiv`, `archiv_gleich` oder `datev`), `kein_beleg`, `zahlung` (genau eine
+  eindeutige offene Zahlung, mit `finom_id`; bei UNKLAR mit `unklar: true`) oder `ohne_zahlung`. Die erste zutreffende
+  Stufe gewinnt, in dieser Reihenfolge.
+- `belegpruefung.urteile` ist eine reine Funktion und ruft nur bestehende Regeln auf (`erkennung.beurteile`,
+  `auslesen.lies`, `zuordnung._eindeutig`, `_gleiches_dokument`); der Leser für Zahlungen, Paare und Angaben öffnet
+  `bewegungen.sqlite` nur mit `mode=ro`. Der DATEV-Bestand wird über `erkennung.bestand_zwischengespeichert` gehalten und
+  nur neu gelesen, wenn sich der Ordner ändert. Wortlaute unter `pruefen.…` in `texte_de.py`.
+
 ### Beleg per Klick zuordnen (#167, ADR-0025)
 
 Liegt der Beleg zu einer Zahlung ohne Beleg schon im System, ordnet man ihn in der Zahlungsansicht mit einem Klick zu,
