@@ -98,3 +98,8 @@ Aktualisiert); Kommentar an #238 mit gewählter Variante; Meldung an den Leitsta
 - Jede künftige Änderung an `web/` oder an den App-Texten ändert `STAND_DER_APP` und braucht damit eine neue Notiz; der Test
   aus AC-2 sagt, was einzutragen ist. Mehrere Notizen in einer Auslieferung sind erlaubt (Nummer springt).
 - Der Merker gehört dem Gerät, nicht der Anmeldung; geht er verloren, erscheint höchstens einmal „Aktualisiert“.
+- Erster Besuch (Tech Lead, 27.12.2026, damit #27 AC-7 „erster Besuch ohne Karte“ gilt): Fehlt der Merker und steuert beim
+  Laden noch kein Helfer die Seite (`navigator.serviceWorker.controller` leer), ist es ein neues Gerät: Merker = eigene
+  höchste Notiz, keine Karte. Nur mit steuerndem Helfer (die App lief hier schon) gilt Punkt 4 (höchste − 1) und damit AC-9.
+- Umsetzung baut auf dem Stand von PR #258 auf (zusammengeführt in diesen Zweig); ausgeliefert wird erst nach #258, dann mit
+  dem Hauptstand abgeglichen und `tests/notizen_stand.json` auf den endgültigen Stand gesetzt.
