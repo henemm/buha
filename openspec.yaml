@@ -2,8 +2,8 @@
 qa_gate:
   # Der Testlauf braucht die lokale Umgebung .venv mit den Gruppen web und dev
   # (siehe README) und die Browser von Playwright.
-  # VORÜBERGEHEND (henemm-infra#1019): Browsertests auf dem MacBook pausiert; die CI läuft voll. Zurücknehmen, sobald die Pause endet.
-  test_command: ".venv/bin/python -m pytest tests/ -q --no-header -rfE --tb=short --ignore=tests/test_oberflaeche.py --ignore=tests/test_viewport.py --ignore=tests/test_rueckweg.py --ignore=tests/test_anmeldeseite.py"
+  # Auflage (henemm-infra#1019, #263): ein Browser je Art und Testlauf, keine Läufe in Dauerschleife.
+  test_command: ".venv/bin/python -m pytest tests/ -q --no-header -rfE --tb=short"
   # Die ganze Suite braucht rund 11 Minuten (Stand 25.12.2026, #55); 540 s brach
   # jeden Lauf ab. Unter Last durch parallele Sitzungen dauerte er über 25 Minuten
   # (#82); der Aufruf von qa_gate.py --run läuft daher im Hintergrund.

@@ -2,7 +2,7 @@
 // Liste unter /api/aufgaben geht nie über den Vorrat. Hier steht kein Wortlaut.
 //
 // Aufbau:
-//  - Der Dienst setzt den Stand der App ein (dienst.helfer_quelltext). Jede neue Fassung ist damit ein neuer Helfer
+//  - Der Dienst setzt Stand und Versionswort der App ein (dienst.helfer_quelltext, #236). Jede neue Fassung ist damit ein neuer Helfer
 //    mit eigenem Vorrat „buha-<Stand>“; die laufende Fassung bedient sich nur aus ihrem eigenen Vorrat.
 //  - Eine neue Fassung wartet, bis man in der App auf #neuLaden tippt (Nachricht „uebernehmen“). Ohne Tipp
 //    übernimmt sie der Browser erst, wenn keine Seite der App mehr offen ist.
@@ -10,6 +10,7 @@
 //    Die erste Installation darf unvollständig sein, der Rest füllt sich beim Benutzen.
 
 const KENNUNG = '__KENNUNG__'; // vom Dienst ersetzt
+const WORT = '__WORT__'; // vom Dienst ersetzt, folgt nur aus KENNUNG
 const PRAEFIX = 'buha-';
 const VORRAT = PRAEFIX + KENNUNG;
 const GERUEST = '/';
@@ -49,6 +50,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('message', e => {
   if (e.data?.typ === 'kennung') e.ports[0]?.postMessage(KENNUNG);
+  if (e.data?.typ === 'wort') e.ports[0]?.postMessage(WORT);
   if (e.data?.typ === 'uebernehmen') self.skipWaiting();
 });
 

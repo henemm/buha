@@ -1773,7 +1773,38 @@ const wartet = () => {
   const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
   return w && betreut && w !== betreut && w.state === 'installed' ? w : null;
 };
-const neueVersionZeigen = () => { $('#neu').hidden = !wartet(); };
+// #236: Versionswort. Der wartende Helfer kennt das Wort der neuen Fassung, der steuernde das der laufenden.
+/** Wort eines Helfers; null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
+function helferWort(w) {
+  if (!w) return Promise.resolve(null);
+  return new Promise(fertig => {
+    const k = new MessageChannel();
+    k.port1.onmessage = m => fertig(typeof m.data === 'string' && m.data ? m.data : null);
+    setTimeout(() => fertig(null), 1500);
+    try { w.postMessage({ typ: 'wort' }, [k.port2]); } catch { fertig(null); }
+  });
+}
+/** Wort der laufenden Fassung: vom steuernden Helfer, sonst über /api/version; ohne Wort null. */
+async function laufendesWort() {
+  const wort = await helferWort(navigator.serviceWorker?.controller);
+  if (wort) return wort;
+  try {
+    return (await holen('/api/version')).wort || null;
+  } catch { return null; }
+}
+/** Zeile unten im Blatt; ohne Wort bleibt sie verborgen. */
+async function versionZeigen() {
+  const wort = await laufendesWort();
+  $('#versionWort').textContent = wort ?? '';
+  $('#version').hidden = !wort;
+}
+const neueVersionZeigen = () => {
+  const w = wartet();
+  $('#neu').hidden = !w;
+  if (w) helferWort(w).then(wort => {
+    if (T['neu.satz']) $('#neuSatz').textContent = wort ? T['version.satz'].replace('{wort}', wort) : T['neu.satz'];
+  });
+};
 function uebernehmen() {
   gewollt = true;
   const w = wartet();
@@ -1832,6 +1863,7 @@ let vorFokus = null;
 function hilfeZeigen(von) {
   vorFokus = von instanceof Element ? von : document.activeElement; // WebKit fokussiert beim Klick keinen Knopf
   $('#hilfe').showModal();
+  versionZeigen();
   return true;
 }
 $('#hilfe').addEventListener('close', () => {

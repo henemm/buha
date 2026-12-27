@@ -1,6 +1,7 @@
 """Die Web-App BuHa im echten Browser (Playwright, Chromium und WebKit). Alle Daten sind erfunden."""
 import asyncio
 import contextlib
+import hashlib
 import json
 import re
 import shutil
@@ -11,9 +12,21 @@ pytest.importorskip("playwright")
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError  # noqa: E402
 from playwright.async_api import expect  # noqa: E402
 
-from belege import dienst  # noqa: E402
+from belege import dienst, versionswort  # noqa: E402
 
 HANDY, DESKTOP = (390, 844), (1280, 900)
+_STAND_ZU_BEGINN = dienst.STAND_DER_APP
+
+
+def stand_von(wort):
+    """Gültiger Hex-Stand einer vorgespielten neuen Fassung (#236); das Versionswort weicht von dem der echten
+    Fassung ab, sonst ließe sich „neues Wort“ nicht von „altem Wort“ unterscheiden."""
+    for salz in range(1000):
+        stand = hashlib.sha256(f"{wort}{salz}".encode()).hexdigest()[:16]
+        if versionswort.name(stand) != versionswort.name(_STAND_ZU_BEGINN):
+            return stand
+    raise AssertionError("kein abweichender Stand gefunden")
+
 GRUND = {"hell": "rgb(242, 244, 240)", "dunkel": "rgb(17, 22, 20)"}  # #165: wie Paula
 TINTE = {"hell": "rgb(26, 37, 33)", "dunkel": "rgb(233, 238, 235)"}
 
@@ -207,7 +220,7 @@ async def versionen(request, aiohttp_server, aiohttp_unused_port, browser, tmp_p
         if fehlt:
             (kopie / fehlt).unlink()  # der Dienst antwortet für diese Datei mit 404
         monkeypatch.setattr(dienst, "WEB", kopie)
-        monkeypatch.setattr(dienst, "STAND_DER_APP", "probe-" + wort)
+        monkeypatch.setattr(dienst, "STAND_DER_APP", stand_von(wort))
 
     yield seite, ausliefern
     await kontext.close()
@@ -266,10 +279,11 @@ async def test_27_ac8_neue_fassung_wird_angekuendigt_alte_laeuft_weiter(versione
     await seite.evaluate(NACHSEHEN)
     await expect(karte).to_be_visible(timeout=15000)
     await expect(seite.locator("#neuTitel")).to_have_text("Neue Version verfügbar")
-    await expect(seite.locator("#neuSatz")).to_have_text("BuHa lädt dabei einmal neu.")
+    await expect(seite.locator("#neuSatz")).to_have_text(  # #236: mit dem Wort der neuen Fassung
+        f"{versionswort.name(stand_von('eins'))} · BuHa lädt dabei einmal neu.")
     await expect(karte.locator("button")).to_have_text(["Später", "Aktualisieren"])
-    assert await seite.evaluate(FRAGE_HELFER, "wartet") == "probe-eins"
-    assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt != "probe-eins"
+    assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("eins")
+    assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt != stand_von("eins")
     assert not await seite.evaluate(GELADEN)
     assert len(seite.ladungen) == 1
 
@@ -285,10 +299,10 @@ async def test_27_ac9_aktualisieren_laedt_genau_einmal_neu(versionen):
     await helfer_bereit(seite)
     await seite.wait_for_timeout(4500)  # auch die Rückfallzeit von 4 Sekunden lädt nicht noch einmal
     assert len(seite.ladungen) == 2
-    assert await seite.evaluate(FRAGE_HELFER, "laeuft") == "probe-eins"
+    assert await seite.evaluate(FRAGE_HELFER, "laeuft") == stand_von("eins")
     assert await seite.evaluate(GELADEN)
     await expect(seite.locator("#neu")).to_be_hidden()
-    assert await seite.evaluate(VORRAETE) == ["buha-probe-eins"]
+    assert await seite.evaluate(VORRAETE) == ["buha-" + stand_von("eins")]
 
 
 async def test_27_ac10_spaeter_blendet_aus_bis_neu_laden_oder_zurueckkehren(versionen):
@@ -335,7 +349,7 @@ async def test_27_ac11_unvollstaendige_fassung_wird_verworfen(versionen):
     ausliefern("zwei")
     await seite.evaluate(NACHSEHEN)
     await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
-    assert await seite.evaluate(FRAGE_HELFER, "wartet") == "probe-zwei"
+    assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("zwei")
 
 
 async def test_27_ac12_karte_unten_mittig_ueber_dem_inhalt(versionen):
@@ -390,7 +404,7 @@ async def test_27_ac8_app_sieht_selbst_nach_beim_zurueckkehren(versionen):
     await seite.clock.run_for(61_000)
     await seite.evaluate(RUECKKEHR)
     await expect(karte).to_be_visible(timeout=15000)
-    assert await seite.evaluate(FRAGE_HELFER, "wartet") == "probe-eins"
+    assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("eins")
     assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt and not await seite.evaluate(GELADEN)
     assert len(seite.ladungen) == 1
 
@@ -407,7 +421,7 @@ async def test_27_ac8_app_sieht_selbst_nach_alle_30_minuten(versionen):
     await expect(karte).to_be_hidden()
     await seite.clock.run_for(2 * 60_000)  # ohne Zurückkehren, nur durch das Intervall
     await expect(karte).to_be_visible(timeout=15000)
-    assert await seite.evaluate(FRAGE_HELFER, "wartet") == "probe-eins"
+    assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("eins")
     assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt and not await seite.evaluate(GELADEN)
 
 
@@ -7614,6 +7628,78 @@ async def test_239_ac3_der_upload_darf_laenger_dauern_als_zehn_sekunden(haengen,
     await expect(ablegen_knopf(seite)).to_be_enabled()
 
 
+# ---- #236: Versionswort ---------------------------------------------------------------------------------------------
+
+async def test_versionswort_blatt_zeigt_laufende_fassung(buehne):
+    seite = await buehne()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)
+    wort = versionswort.name(dienst.STAND_DER_APP)
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.locator("#versionWort")).to_have_text(wort)
+    assert int(await seite.evaluate("getComputedStyle(document.querySelector('#versionWort')).fontWeight")) >= 600
+    await expect(dialog.locator("#version span")).to_have_text("So heißt die Version, die du gerade benutzt.")
+    assert not re.search(r"\d{4}|\d{1,2}\.\d{1,2}\.", await dialog.locator("#version").inner_text())  # kein Datum
+
+
+async def test_versionswort_hinweis_zeigt_neue_fassung(versionen):
+    seite, ausliefern = versionen
+    alt = versionswort.name(dienst.STAND_DER_APP)
+    ausliefern("eins")
+    neu = versionswort.name(stand_von("eins"))
+    assert alt != neu
+    await seite.evaluate(NACHSEHEN)
+    await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
+    await expect(seite.locator("#neuTitel")).to_have_text("Neue Version verfügbar")
+    await expect(seite.locator("#neuSatz")).to_have_text(f"{neu} · BuHa lädt dabei einmal neu.")
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.locator("#versionWort")).to_have_text(alt)  # das Blatt zeigt die laufende, nicht die wartende
+
+
+async def test_versionswort_nach_aktualisieren(versionen):
+    seite, ausliefern = versionen
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
+    async with seite.expect_navigation():
+        await seite.locator("#neuLaden").click()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)
+    await expect(seite.locator("#neu")).to_be_hidden()
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.locator("#versionWort")).to_have_text(versionswort.name(stand_von("eins")))
+
+
+async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused_port, browser, buha):
+    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
+    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                        service_workers="block")
+    await buha.anmelden_im_browser(kontext, adresse)
+    seite = await kontext.new_page()
+    await seite.goto(adresse + "/")
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.locator("#versionWort")).to_have_text(versionswort.name(dienst.STAND_DER_APP))
+    await kontext.close()
+    # Ohne jedes Wort bleibt die Zeile verborgen (nie ein leeres „·“).
+    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                        service_workers="block")
+    await buha.anmelden_im_browser(kontext, adresse)
+    seite = await kontext.new_page()
+    await seite.route("**/api/version", lambda r: r.abort())
+    await seite.goto(adresse + "/")
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    dialog = seite.get_by_role("dialog", name="Tastenkürzel")
+    for _ in range(5):  # WebKit nimmt die Taste mitunter erst, wenn die Seite fertig fokussiert ist
+        await seite.keyboard.press("?")
+        if await dialog.is_visible():
+            break
+        await seite.wait_for_timeout(300)
+    await expect(dialog).to_be_visible()
+    await expect(seite.locator("#version")).to_be_hidden()
+    await kontext.close()
+
+
 # ---- #240: Verbindung kommt von selbst zurück (Vorbild Kotoba outbox.js, 30 s nur bei sichtbarer Seite) ----------------
 
 async def _tot(seite):
@@ -7681,3 +7767,25 @@ async def test_240_ac4_eine_antwort_des_dienstes_wird_nicht_wiederholt(buehne):
     vorher = len(seite.anfragen)
     await seite.clock.fast_forward(61000)
     assert not any(a.endswith("/api/aufgaben") for a in seite.anfragen[vorher:])
+
+
+# ==== #283 (PWA-13): über alle Ansichten geht keine Anfrage an einen fremden Server ==================================
+
+async def test_283_alle_ansichten_laden_nur_vom_eigenen_dienst(anhaenge_seite):
+    from conftest import zahlung
+
+    seite = await anhaenge_seite(zahlungen=[zahlung("f-283", "2026-12-10", -4200, zweck="Erfundene Rechnung")], helfer=True)
+    await expect(seite.locator("#anhangZeilen .zeile").first).to_be_visible()
+    for nav, titel in (("#navBelege", "Belege"), ("#navUebergabe", None), ("#navAufgaben", "Aufgaben")):
+        await seite.locator(nav).click()
+        if titel:
+            await expect(seite.locator("h1")).to_have_text(titel)
+        await seite.wait_for_load_state("networkidle")
+    zeilen = seite.locator("#anhangZeilen .zeile")
+    await zeilen.nth(1).click()  # ein anderer Anhang: Vorschau und Angaben laden mit
+    await seite.wait_for_load_state("networkidle")
+    fremd = [a for a in seite.anfragen if not a.startswith(seite.adresse + "/") and not a.startswith("data:")
+             and not a.startswith("blob:")]
+    assert fremd == []
+    assert any(a.endswith(".woff2") for a in seite.anfragen)  # die Schriften kommen vom Dienst
+    assert len(seite.anfragen) > 5  # es wurde wirklich etwas geladen, die Prüfung ist nicht leer
