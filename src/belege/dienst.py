@@ -28,7 +28,7 @@ from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
 from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, belegpruefung, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
-from .eingang import gmail, imap, kern, nachsuche
+from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
 
@@ -59,6 +59,7 @@ OAUTH = web.AppKey("oauth", oauth.Oauth)
 HINWEIS = web.AppKey("hinweis", dict)  # #206: {"sperre": threading.Lock, "wecken": asyncio.Event oder None}; #216: "entscheiden": asyncio.Lock
 POSTFACH = web.AppKey("postfach", dict)  # {"bauen": Funktion ohne Argument, "dienst": Gmail-Dienst erst beim ersten Bedarf}
 FIRMENPOSTFACH = web.AppKey("firmenpostfach", object)  # #260: Funktion ohne Argument, liefert je Anfrage ein imap.Bedarf
+LINKABRUF = web.AppKey("linkabruf", object)  # #249: lädt die Rechnung hinter einem Link (linkabruf.lade)
 _KENNUNG = re.compile(r"[0-9a-f]{64}")
 _CSP_DATEI = "default-src 'none'; frame-ancestors 'none'"
 _CSP_EINBETTEN = "default-src 'none'; frame-ancestors 'self'"  # #22: Belegdatei in der Prüfansicht von BuHa selbst
@@ -632,12 +633,32 @@ async def fund_ablehnen(anfrage: web.Request) -> web.Response:
     return _json({"ok": True})
 
 
-def _fund_ablegen(k, datei: gmail.Fund) -> None:
-    """#177: ein Postfach-Fund unverändert ins Archiv, wie beim Archivieren aus der Merkliste (nur ergänzen)."""
+def _fund_ablegen(k, *funde: gmail.Fund) -> None:
+    """#177: ein Postfach-Fund unverändert ins Archiv, wie beim Archivieren aus der Merkliste (nur ergänzen); #249: bei
+    einem Link-Fall erst die Datei, dann die Mail."""
     try:
-        vorlage.nimm_fund(archiv.oeffne(k), datei, gmail.Bericht(), k.index_pfad)
+        vorlage.lege_ab(archiv.oeffne(k), list(funde), k.index_pfad)
     except Exception as ex:
         raise _Abbruch(503, "archiv") from ex
+
+
+def _mit_rechnung(app: web.Application, k, datei: gmail.Fund) -> list[gmail.Fund]:
+    """#249, vor der Schreib-Transaktion: bei einem Link-Fall [Datei aus dem Link, Mail], sonst [datei]; lässt sich
+    keine Rechnung laden, 422 „link“ mit dem Grund."""
+    try:
+        return vorlage.mit_rechnung(datei, app[LINKABRUF], k.regeln)
+    except vorlage.LinkFehler as ex:
+        raise _Abbruch(422, "link", grund=ex.grund) from ex
+
+
+def _aus_der_merkliste(app: web.Application, k, zustand: dict, eintrag: dict, h: str):
+    """(Prüfsumme, Name, ablegen) zu einem Eintrag der Merkliste. #249: eine Mail wird vor der Schreib-Transaktion
+    geholt; ein Link-Fall bringt die Rechnung aus dem Link mit, ihre Prüfsumme wird zugeordnet."""
+    if eintrag.get("teil_id") != gmail.MAIL_TEIL:
+        return h, eintrag["dateiname"], lambda: _archivieren(app, k, zustand, h)
+    funde = _mit_rechnung(app, k, _hole(app, eintrag, h))
+    name = funde[0].dateiname if len(funde) > 1 else eintrag["dateiname"]
+    return kern.sha256(funde[0].daten), name, lambda: (_fund_ablegen(k, *funde), vorlage.liste(zustand).pop(h))
 
 
 async def zahlung_suche(anfrage: web.Request) -> web.Response:
@@ -1228,7 +1249,7 @@ async def _vorschlag_entscheiden(anfrage: web.Request, f: str, ausfuehren) -> we
                 raise _Abbruch(409, "nicht-offen")
             await asyncio.to_thread(_entscheidung_ausfuehren, anfrage, f, nr, weg, gefunden[0], jetzt, ausfuehren)
     except _Abbruch as ab:
-        return _json({"fehler": ab.fehler}, ab.status)
+        return _json({"fehler": ab.fehler, **ab.mehr}, ab.status)
     except ValueError as fehler:
         return _json({"fehler": str(fehler) if str(fehler) in ("name-zu-lang", "zu-viele") else "ohne-namen"}, 400)
     except (sqlite3.Error, OSError):
@@ -1393,28 +1414,28 @@ async def beleg_pruefen(anfrage: web.Request) -> web.Response:
 
 
 def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
-              hinweis: dict | None = None) -> tuple[str, bool]:
+              hinweis: dict | None = None) -> tuple[str, bool, str]:
     """#167, in der Sperre des Laufs: ein offener Anhang (oder eine Mail) kommt beim Zuordnen unverändert ins Archiv
     (in derselben Schreib-Transaktion, Merkliste erst nach dem Commit gespeichert); ein archivierter Beleg ohne Zahlung
     bekommt nur die Zeile; #198: ein DATEV-Fund wird nur in `datev_deckung` bestätigt. Gibt (Dateiname, DATEV) zurück.
     #247: Mit der Aktion `hinweis` eines Hinweis-Vorschlags auch ein weggelassener Anhang (wie ein offener) und eine
-    Mail aus dem Postfach (`mail_id`, die Prüfsumme muss stimmen)."""
+    Mail aus dem Postfach (`mail_id`, die Prüfsumme muss stimmen). #249: Gibt dazu die zugeordnete Prüfsumme zurück; bei
+    einem Link-Fall die der Rechnung aus dem Link (Abruf vor der Schreib-Transaktion)."""
     app, k = anfrage.app, anfrage.app[KONFIG]
-    hinweis = hinweis or {}
+    hinweis, ziel = hinweis or {}, h
     with _sperre(k):
         zustand = _merkliste(k)
         eintrag = vorlage.mit_stand(zustand, vorlage.OFFEN).get(h)
         if eintrag is None and hinweis.get("quelle") == "weggelassen":
             eintrag = vorlage.mit_stand(zustand, vorlage.WEGLASSEN).get(h)
         if eintrag is not None:
-            name = eintrag["dateiname"]
-            ablegen = lambda: _archivieren(app, k, zustand, h)  # noqa: E731
+            ziel, name, ablegen = _aus_der_merkliste(app, k, zustand, eintrag, h)
         elif (fund := _fund_von(k, zustand, f, h)) is not None and fund["quelle"] == "datev":
             if (pfad := recherche.bestand_datei(k, h)) is None:
                 raise _Abbruch(410, "bestand")
             if not _zahlung_schreiben(anfrage, lambda s: s.decke_einzeln(f, h, betrag, jetzt)):
                 raise _Abbruch(409, "vergeben")
-            return pfad.name, True
+            return pfad.name, True, h
         else:
             try:
                 name = next((e.dateiname for e in manifest.lese_index(k.index_pfad) if e.sha256 == h), None)
@@ -1423,17 +1444,17 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
             if fund is None and hinweis.get("quelle") == "postfach" and hinweis.get("mail_id"):
                 fund = {"mail_id": hinweis["mail_id"]}  # #247: aus der Suche vor dem Aufruf, vom Programm gespeichert
             if name is None and fund is not None:
-                datei = _hole(app, fund, h)  # #177: ein Postfach-Fund kommt beim Zuordnen aus Gmail ins Archiv
-                name, ablegen = datei.dateiname, lambda: _fund_ablegen(k, datei)
+                funde = _mit_rechnung(app, k, _hole(app, fund, h))  # #177: ein Postfach-Fund kommt aus Gmail ins Archiv
+                ziel, name, ablegen = kern.sha256(funde[0].daten), funde[0].dateiname, lambda: _fund_ablegen(k, *funde)
             elif name is None or _zahlung_schreiben(anfrage, lambda s: h in {x[1] for x in s.gedeckte()}):
                 raise web.HTTPNotFound()  # #167: ein durch DATEV gedeckter Beleg ist kein Kandidat
             else:
                 ablegen = None
-        if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen, regel="manuell")):
+        if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, ziel, betrag, jetzt, ablegen=ablegen, regel="manuell")):
             raise _Abbruch(409, "vergeben")
         if eintrag is not None:
             kern.speichere_zustand(k.zustand_pfad, zustand)
-    return name, False
+    return name, False, ziel
 
 
 async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
@@ -1451,9 +1472,9 @@ async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
         raise web.HTTPNotFound()
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     try:
-        name, datev = await asyncio.to_thread(_zuordnen, anfrage, f, h, abs(zahlung["betrag"]), jetzt)
+        name, datev, h = await asyncio.to_thread(_zuordnen, anfrage, f, h, abs(zahlung["betrag"]), jetzt)
     except _Abbruch as ab:
-        return _json({"fehler": ab.fehler}, ab.status)
+        return _json({"fehler": ab.fehler, **ab.mehr}, ab.status)
     return _json({"ok": True, "sha256": h, "dateiname": name, **({"datev": True} if datev else {})})
 
 
@@ -1554,11 +1575,11 @@ async def _hinweis_arbeit(app: web.Application):
 
 
 class _Abbruch(Exception):
-    """Ein Weg der Aufgaben endet mit Status und Fehlerwort ({"fehler": …})."""
+    """Ein Weg der Aufgaben endet mit Status und Fehlerwort ({"fehler": …}); #249: `mehr` steht mit in der Antwort."""
 
-    def __init__(self, status: int, fehler: str):
+    def __init__(self, status: int, fehler: str, **mehr):
         super().__init__(fehler)
-        self.status, self.fehler = status, fehler
+        self.status, self.fehler, self.mehr = status, fehler, mehr
 
 
 def _merkliste(k) -> dict:
@@ -1655,7 +1676,9 @@ def _archivieren(app: web.Application, k, zustand: dict, h: str) -> None:
         raise _Abbruch(503, "archiv") from ex
     try:
         with _firmenpostfach(app) as postfach:
-            bericht = vorlage.archiviere(zustand, h, service, ziel, k.index_pfad, postfach)
+            bericht = vorlage.archiviere(zustand, h, service, ziel, k.index_pfad, postfach, app[LINKABRUF], k.regeln)
+    except vorlage.LinkFehler as ex:  # #249: keine Rechnung hinter dem Link, nichts archiviert
+        raise _Abbruch(422, "link", grund=ex.grund) from ex
     except vorlage.ArchivFehler as ex:
         raise _Abbruch(503, "archiv") from ex
     except Exception as ex:
@@ -1689,7 +1712,7 @@ def _entscheiden_fuer_claude(app: web.Application, k):
         try:
             _aendern(app, k, h, weg)
         except _Abbruch as ab:
-            raise konnektor.Fehler(ab.fehler) from ab
+            raise konnektor.Fehler(ab.fehler, **ab.mehr) from ab
         except web.HTTPNotFound:  # zwischen Finden und Sperre entschieden (Web-App oder anderes Gespräch)
             raise konnektor.Fehler("stand") from None
     return entscheiden
@@ -1703,7 +1726,7 @@ async def aufgabe_entscheiden(anfrage: web.Request) -> web.Response:
     try:
         await asyncio.to_thread(_aendern, anfrage.app, k, h, anfrage.match_info["weg"])
     except _Abbruch as ab:
-        return _json({"fehler": ab.fehler}, ab.status)
+        return _json({"fehler": ab.fehler, **ab.mehr}, ab.status)
     return _json({"ok": True})
 
 
@@ -1892,6 +1915,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.cleanup_ctx.append(_hinweis_arbeit)
     app[POSTFACH] = {"bauen": postfach or (lambda: gmail.verbinde(konfig.gmail_credentials, konfig.gmail_token, browser=False))}
     app[FIRMENPOSTFACH] = firmenpostfach or (lambda: imap.Bedarf(getattr(konfig, "imap", None)))
+    app[LINKABRUF] = linkabruf.lade
 
     async def aufraeumen(app: web.Application) -> None:
         await asyncio.gather(*app[VERSAND])  # laufenden Mailversand abwarten
