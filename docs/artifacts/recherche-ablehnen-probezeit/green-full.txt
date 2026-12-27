@@ -1,0 +1,133 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+........................................................................ [ 10%]
+........................................................................ [ 13%]
+........................................................................ [ 16%]
+........................................................................ [ 19%]
+........................................................................ [ 21%]
+...................................F.................................... [ 24%]
+........................................................................ [ 27%]
+........................................................................ [ 30%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 38%]
+........................................................................ [ 41%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 54%]
+........................................................................ [ 57%]
+........................................................................ [ 60%]
+........................................................................ [ 63%]
+........................................................................ [ 65%]
+........................................................................ [ 68%]
+...............................................................s........ [ 71%]
+........................................................................ [ 73%]
+........................................................................ [ 76%]
+........................................................................ [ 79%]
+.................................................................ss..... [ 82%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 95%]
+........................................................................ [ 98%]
+....................................                                     [100%]
+=================================== FAILURES ===================================
+_____________ test_ac3_katalog_enthaelt_die_festgelegten_wortlaute _____________
+
+client = <aiohttp.test_utils.TestClient object at 0x10a85e9d0>
+
+    async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
+        erwartet = {
+            "app.name": "BuHa", "aufgaben.titel": "Aufgaben", "aufgaben.leer.titel": "Alles erledigt",
+            "aufgaben.leer.satz": "Im Moment wartet nichts auf dich.", "fehler.verbindung": "Keine Verbindung.",
+            "fehler.nochmal": "Erneut versuchen",
+            # #27, AC-13: die vier Wortlaute der Karte „Neue Version verfügbar“
+            "neu.titel": "Neue Version verfügbar", "neu.satz": "BuHa lädt dabei einmal neu.", "neu.spaeter": "Später",
+            "neu.laden": "Aktualisieren",
+            # #11: Mail mit dem Code und die beiden Fehlersätze der Anmeldung
+            "mail.code.betreff": "{code} ist dein BuHa-Code", "mail.code.titel": "Dein Anmeldecode für BuHa",
+            "mail.code.code": "Dein Code: {code}",
+            "mail.code.hinweis": "Gib ihn dort ein, wo du ihn angefordert hast. Er gilt 10 Minuten.",
+            "mail.code.nicht.titel": "Nicht angefordert?",
+            "mail.code.nicht.satz": "Dann kannst du diese Mail löschen. Ohne den Code geschieht nichts. Gib ihn an niemanden weiter.",
+            "anmeldung.fehler.code": "Der Code stimmt nicht oder ist abgelaufen. Bitte einen neuen anfordern.",
+            "anmeldung.fehler.zuviele": "Zu viele Codes in kurzer Zeit. Bitte in einer Viertelstunde noch einmal versuchen.",
+            # #32, AC-13: Anmeldeseite und „Abmelden“
+            "anmeldung.adresse.titel": "Anmelden",
+            "anmeldung.adresse.einleitung": "Mit deiner E-Mail-Adresse. Du bekommst einen Code per Mail, ein Passwort brauchst du nicht.",
+            "anmeldung.adresse.label": "E-Mail-Adresse",
+            "anmeldung.adresse.platzhalter": "name@beispiel.de",
+            "anmeldung.adresse.knopf": "Code per Mail schicken",
+            "anmeldung.code.titel": "Code eingeben",
+            "anmeldung.code.hinweis": "Gehört {adresse} zu BuHa, kommt gleich eine Mail mit einem sechsstelligen Code. Er gilt 10 Minuten.",
+            "anmeldung.code.label": "Code aus der Mail",
+            "anmeldung.code.knopf": "Anmelden",
+            "anmeldung.code.spam": "Keine Mail da? Schau im Spam-Ordner nach.",
+            "anmeldung.code.neu": "Neuen Code schicken",
+            "anmeldung.code.andere": "Andere Adresse",
+            "aufgaben.abmelden": "Abmelden", **NEUE_WORTLAUTE_12, **NEUE_WORTLAUTE_13, **NEUE_WORTLAUTE_57,
+            **NEUE_WORTLAUTE_84, **NEUE_WORTLAUTE_22, **NEUE_WORTLAUTE_109, **NEUE_WORTLAUTE_110, **NEUE_WORTLAUTE_101,
+            **NEUE_WORTLAUTE_5, **NEUE_WORTLAUTE_16, **NEUE_WORTLAUTE_156, **NEUE_WORTLAUTE_163, **NEUE_WORTLAUTE_155,
+            **NEUE_WORTLAUTE_158,  # #158: Kasten „Woher kommt der Beleg?“
+            # #99: Fehler bei einer Zahlung ohne Beleg nennen den wirklichen Grund
+            "zahlung.fehler.datenbank": "Die Bankumsätze sind gerade nicht erreichbar. Versuche es später noch einmal.",
+            "fehler.nur_lesen": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen.",
+            "fehler.unerwartet": "Das hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.",
+            # #85: Beleg nachreichen (Wortlaut aus der Spec, siehe test_85_texte_wortlaut)
+            "quelle.nachgereicht": "In BuHa nachgereicht", "nachreichen.titel": "Beleg nachreichen",
+            "nachreichen.ziehen": "Datei hierher ziehen", "nachreichen.arten": "PDF, Foto oder E-Rechnung",
+            "nachreichen.waehlen": "Datei auswählen",
+            "nachreichen.hinweis": "Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.",
+            "nachreichen.andere": "Andere Datei", "nachreichen.ablegen": "Beleg ablegen",
+            "nachreichen.warnung": "Abgelegte Belege bleiben für immer im Archiv. Prüfe, ob es die richtige Datei ist.",
+            "nachreichen.erledigt": "Beleg abgelegt: {name}",
+            "nachreichen.fehler.format": "Diese Datei passt nicht. Erlaubt sind PDF, Fotos und E-Rechnungen.",
+            "nachreichen.fehler.gross": "Die Datei ist größer als 20 MB.",
+            "nachreichen.fehler.vergeben": "Diese Datei gehört schon zu einer anderen Zahlung.",
+            # #15 Auslieferung 2: Hinweisfeld in der Prüfansicht
+            "pruefen.hw.feld": "Hinweis", "pruefen.hw.platzhalter": "z. B. Software, Telefon, Bewirtung",
+            "pruefen.hw.konto.steuer": "Konto und Steuer oben eingetragen: {konto}, {steuer}.",
+            "pruefen.hw.konto": "Konto oben eingetragen: {konto}. Die Steuer bleibt, wie sie war.",
+            "pruefen.hw.keins": "Dazu finde ich kein Konto – bitte oben wählen.",
+            "pruefen.hw.mehrere": "Das passt zu mehreren Konten – bitte oben wählen.",
+            # #167: Beleg mit einem Klick zuordnen (Wortlaut aus der Spec)
+            "zuordnen.titel": "Passt einer dieser Belege?", "zuordnen.untertitel": "Vorschläge nach Betrag, Datum und Absender.",
+            "zuordnen.quelle.anhang": "Offener Anhang", "zuordnen.quelle.mail": "Mail ohne Anhang",
+            "zuordnen.quelle.beleg": "Im Archiv", "zuordnen.grund.betrag": "Betrag gleich",
+            "zuordnen.grund.nummer": "Nummer im Zweck", "zuordnen.grund.name": "Absender passt",
+            "zuordnen.tage.gleich": "Am selben Tag", "zuordnen.tage.spaeter.eins": "1 Tag später",
+            "zuordnen.tage.spaeter.viele": "{n} Tage später", "zuordnen.tage.frueher.eins": "1 Tag früher",
+            "zuordnen.tage.frueher.viele": "{n} Tage früher", "zuordnen.ansehen": "Ansehen", "zuordnen.knopf": "Zuordnen",
+            "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
+            "zuordnen.erledigt": "Beleg zugeordnet: {name}",
+            "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
+            "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr.",
+            "anhang.ohne_zahlung": "Ohne Zahlung archivieren", "zuordnen.zahlung.titel": "Gehört zu einer Zahlung?",
+            "zuordnen.zahlung.untertitel": "Zahlungen ohne Beleg, die zu diesem Anhang passen.",
+            "zuordnen.zahlung.marke": "Zahlung",
+            "zuordnen.zahlung.hinweis": "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.",
+            # #170: Suche (Wortlaut aus der Spec)
+            "suche.platzhalter": "Andere Anhänge, Mails und Belege durchsuchen", "suche.leer": "Nichts gefunden.",
+            "suche.fehler": "Die Suche hat nicht geklappt. Bitte versuche es noch einmal.",
+            # #177: Funde der Belegrecherche im Kasten (Wortlaut aus der Spec)
+            "recherche.sicher": "Sicher", "recherche.sicherheit": "Sicherheit {n} von 100",
+            "recherche.postfach": "Im Postfach gefunden",
+            "recherche.schwach": "Mögliche Rechnung, aber zu unsicher zum Zuordnen: {begruendung}",
+            "recherche.keiner": "Die Recherche hat keinen passenden Beleg gefunden.",
+            "recherche.schritt": "Nächster Schritt: {schritt}"}
+>       assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
+E       AssertionError: assert {'app.name': ...f dich.', ...} == {'app.name': ...f dich.', ...}
+E         
+E         Omitting 321 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {'recherche.ablehnen': 'Ablehnen'}
+E         Use -v to get more diff
+
+tests/test_dienst.py:173: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dienst.py::test_ac3_katalog_enthaelt_die_festgelegten_wortlaute
+1 failed, 2624 passed, 3 skipped in 599.34s (0:09:59)

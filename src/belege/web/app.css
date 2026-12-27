@@ -213,6 +213,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .vorschlag .marken{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .vorschlag .marke.leise{color:var(--muted);border-color:var(--line)}
 .vorschlag .rechts{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.vorschlag .aktionen{display:flex;gap:8px}  /* #179: Ablehnen neben Zuordnen */
 .vorschlag .betrag{font-weight:600;font-variant-numeric:tabular-nums}
 .vorschlag time{color:var(--muted);font-size:.875rem}
 .vorschlag .verweis{color:var(--accent);font-weight:600;font-size:.875rem}

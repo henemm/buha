@@ -545,3 +545,73 @@ def bericht(m: Messung) -> list[str]:
               else "Modell vorn")
     zeilen.append(f"Vergleich (richtige ab „sicher“): Modell {richtige['Modell']}, Regel {richtige['Regel']}: {urteil}")
     return [*zeilen, "Nichts geändert."]
+
+
+# ---- #179: Fund ablehnen und Zählung für die Probezeit (docs/specs/fast/recherche-ablehnen.md) -------------------------
+
+ABLEHNUNG_FELDER = ("finom_id", "sha256", "kandidaten_hash", "stufe", "sicherheit", "zeitpunkt")
+TABELLE_ABLEHNUNG = f"CREATE TABLE IF NOT EXISTS ablehnung ({', '.join(ABLEHNUNG_FELDER)})"
+STUFEN = ("sicher", "mittel")
+
+
+def lehne_ab(pfad: Path, zeile: dict, *, zeitpunkt: str | None = None) -> bool:
+    """Lehnt den Fund einer Zeile der Tabelle `recherche` ab (nur einfügen). True, wenn eine Zeile geschrieben wurde; False
+    bei Stufe außer sicher/mittel oder wenn es die Ablehnung für (Zahlung, Beleg, kandidaten_hash) schon gibt."""
+    if zeile.get("stufe") not in STUFEN or not zeile.get("sha256"):
+        return False
+    db = sqlite3.connect(pfad, timeout=zuordnung.WARTEN, isolation_level=None)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(TABELLE_ABLEHNUNG)
+        schluessel = (zeile["finom_id"], zeile["sha256"], zeile["kandidaten_hash"])
+        if db.execute("SELECT 1 FROM ablehnung WHERE finom_id = ? AND sha256 = ? AND kandidaten_hash = ?", schluessel).fetchone():
+            db.execute("ROLLBACK")
+            return False
+        db.execute(f"INSERT INTO ablehnung VALUES ({', '.join('?' * len(ABLEHNUNG_FELDER))})",
+                   [*schluessel, zeile["stufe"], zeile["sicherheit"], zeitpunkt or kern.jetzt_utc()])
+        db.execute("COMMIT")
+        return True
+    finally:
+        db.close()
+
+
+def lies_ablehnungen(pfad: Path) -> set[tuple]:
+    """(finom_id, sha256, kandidaten_hash) aller Ablehnungen, nur lesend; ohne Datei oder Tabelle leer."""
+    if not Path(pfad).is_file():
+        return set()
+    try:
+        db = sqlite3.connect(f"{Path(pfad).resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+        try:
+            return set(db.execute("SELECT finom_id, sha256, kandidaten_hash FROM ablehnung"))
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return set()
+
+
+def zaehle(pfad: Path, seit: str | None = None) -> dict[str, tuple[int, int]]:
+    """Je Stufe (abgelehnt, vorgeschlagen): Ablehnungen und verschiedene Paare (Zahlung, Beleg), die die Recherche in dieser
+    Stufe vorgeschlagen hat; `seit` (JJJJ-MM-TT) nach dem Zeitpunkt der Zeile. Nur lesend, ohne Datei oder Tabelle 0."""
+    erg = {s: (0, 0) for s in STUFEN}
+    if not Path(pfad).is_file():
+        return erg
+    von = "" if seit is None else seit
+    try:
+        db = sqlite3.connect(f"{Path(pfad).resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    except sqlite3.Error:
+        return erg
+    try:
+        for s in STUFEN:
+            try:
+                ab = db.execute("SELECT COUNT(*) FROM ablehnung WHERE stufe = ? AND zeitpunkt >= ?", (s, von)).fetchone()[0]
+            except sqlite3.Error:
+                ab = 0
+            try:
+                vor = db.execute("SELECT COUNT(DISTINCT finom_id || '/' || sha256) FROM recherche WHERE ausgang = 'fund' "
+                                 "AND stufe = ? AND zeitpunkt >= ?", (s, von)).fetchone()[0]
+            except sqlite3.Error:
+                vor = 0
+            erg[s] = (ab, vor)
+    finally:
+        db.close()
+    return erg

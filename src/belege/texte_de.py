@@ -231,6 +231,8 @@ TEXTE = {
     "recherche.datev.hinweis": "Der Beleg bleibt bei DATEV, ins Archiv kommt nichts.",
     "recherche.datev.erledigt": "Zahlung bei DATEV gedeckt",
     "recherche.datev.fehler": "Den Beleg gibt es im DATEV-Bestand nicht mehr.",
+    # #179: Fund ablehnen
+    "recherche.ablehnen": "Ablehnen",
     # #22: Buchungen prüfen (Gruppe, Prüfansicht, Sicherheitsstufe, Zoom)
     "buchungen.titel": "Buchungen zum Prüfen",
     "buchungen.anzahl.viele": "{n} Buchungen",
