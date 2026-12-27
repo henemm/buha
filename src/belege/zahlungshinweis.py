@@ -59,18 +59,20 @@ def deute(text: str, name: str | None) -> dict | None:
     text = unicodedata.normalize("NFC", text)
     name = name or ""
     mit_namen = nachsuche.mit_namen(name)
-    adressen = [a for a in ADRESSE.findall(text.lower()) if len(a) <= ADRESSE_MAX]
+    # #247: mehrere Adressen ohne Doppel werden ein Vorschlag, höchstens EIGENE_MAX
+    adressen = list(dict.fromkeys(a for a in ADRESSE.findall(text.lower()) if len(a) <= ADRESSE_MAX))[:nachsuche.EIGENE_MAX]
     woerter = re.findall(r"[^\W\d_]+", _ADRESSE_GROSS.sub(" ", text))  # Wörter ohne die Adressen
     gefaltet = {w.lower().translate(_FALTEN) for w in woerter}
     treffer = _treffer(woerter)
-    if "nicht" in gefaltet or len(adressen) + len(treffer) != 1:
+    if "nicht" in gefaltet or (adressen and treffer) or (not adressen and len(treffer) != 1):
         return None
     t = texte_de.TEXTE
     if adressen:
         if not mit_namen:
             return None
-        return {"aktion": {"aktion": "quelle", "adresse": adressen[0]},
-                "begruendung": t["zahlung.hinweis.adresse"].format(adresse=adressen[0], name=name)}
+        text = (t["zahlung.hinweis.adresse"].format(adresse=adressen[0], name=name) if len(adressen) == 1 else
+                t["zahlung.hinweis.adressen"].format(adressen=", ".join(adressen), name=name))
+        return {"aktion": {"aktion": "quelle", "adressen": adressen}, "begruendung": text}
     (grund, wort), = treffer.items()
     immer = mit_namen and bool(gefaltet & _IMMER)
     begruendung = t["zahlung.hinweis.grund"].format(wort=wort, grund=t[f"zahlung.grund.{grund}"])
