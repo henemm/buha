@@ -54,3 +54,8 @@ Tech Lead, 27.12.2026, nach der ersten Gegenprüfung:
 
 - **Grenze für `s` und `t`:** `pruefen` nimmt nur ganze Zahlen bis 2^63−1 an (größte Zahl, die SQLite speichert). Größere Werte sind „außerhalb der Grenzen“: 400 `{"fehler": "geraetelog"}`, nichts gespeichert; nie 500, sonst hielte das Paket auf dem Gerät alle späteren auf. Dasselbe gilt für ganze Zahlen in `d`.
 - **Dateinamen in Meldungen:** `spurText` ersetzt jedes Wort mit Dateiendung (Buchstaben, Ziffern, `_`, `-`, `.` vor einer Endung aus 2–4 Buchstaben oder Ziffern, etwa `.pdf`, `.xml`, `.jpg`, `.zip`), samt eines davorstehenden Pfads, durch `{datei}`. Ausgenommen sind nur die eigenen Dateien der App (`app.js`, `spur.js`, `sw.js`, `viewport.js`), damit `fehler` weiter `app.js:<Zeile>` trägt. Das Entfernen einer Abfrage bleibt „bis zum Leerzeichen“.
+
+Tech Lead, 27.12.2026, nach der zweiten Gegenprüfung:
+
+- **Nie 500 auf einen Körper:** `pruefen` weist jeden Körper ab, den `speichern` nicht ablegen kann: `k` muss Text sein, Texte müssen sich als UTF-8 schreiben lassen (kein allein stehendes Surrogat). Die App schreibt solche Texte nicht: `spurText` kürzt nie mitten durch ein Zeichenpaar (Emoji) und entfernt allein stehende Surrogate.
+- **Dateinamen:** „Buchstaben“ heißt alle Buchstaben und Ziffern (Unicode, also auch Umlaute), dazu `_`, `-`, `.`, `(`, `)`. Ein Satzzeichen direkt nach der Endung („…pdf.“, „…pdf,“) hindert das Ersetzen nicht. Dateinamen mit Leerzeichen werden nur ab dem letzten Wort ersetzt; das genügt, weil Ziffernfolgen ab 4 Ziffern ohnehin `{n}` werden und app.js Pfade URL-kodiert. Dass auch „v1.23“, „12.50“ oder Teile von Adressen zu `{datei}` werden, ist gewollt (lieber zu viel als zu wenig entfernt).
