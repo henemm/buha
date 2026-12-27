@@ -1709,19 +1709,19 @@ const wartet = () => {
   return w && betreut && w !== betreut && w.state === 'installed' ? w : null;
 };
 // #236: Versionswort. Der wartende Helfer kennt das Wort der neuen Fassung, der steuernde das der laufenden.
-/** Wort eines Helfers; null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
-function helferWort(w) {
+/** Antwort eines Helfers auf {typ} ('wort' oder 'kennung'); null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
+function helferFrage(w, typ) {
   if (!w) return Promise.resolve(null);
   return new Promise(fertig => {
     const k = new MessageChannel();
     k.port1.onmessage = m => fertig(typeof m.data === 'string' && m.data ? m.data : null);
     setTimeout(() => fertig(null), 1500);
-    try { w.postMessage({ typ: 'wort' }, [k.port2]); } catch { fertig(null); }
+    try { w.postMessage({ typ }, [k.port2]); } catch { fertig(null); }
   });
 }
 /** Wort der laufenden Fassung: vom steuernden Helfer, sonst über /api/version; ohne Wort null. */
 async function laufendesWort() {
-  const wort = await helferWort(navigator.serviceWorker?.controller);
+  const wort = await helferFrage(navigator.serviceWorker?.controller, 'wort');
   if (wort) return wort;
   try {
     const antwort = await fetch('/api/version', { cache: 'no-store' });
@@ -1734,21 +1734,136 @@ async function versionZeigen() {
   $('#versionWort').textContent = wort ?? '';
   $('#version').hidden = !wort;
 }
+// #238: Änderungsnotizen. Der Katalog hält je Auslieferung notiz.<n>.satz und notiz.<n>.punkt.<k>; der Merker je Gerät
+// die höchste Notiz, die dieses Gerät gezeigt bekam. Die Karte #neu zeigt entweder die wartende Fassung oder, nach dem
+// Start, was die eigene Fassung seit dem Merker bringt.
+const GESEHEN = 'buha-notiz-gesehen', NEU_SPAETER = $('#neuSpaeter'), NEU_LADEN = $('#neuLaden');
+let merkerHier = null, karteArt = null, wartendeHoechste = null; // karteArt: 'neu' oder 'aktualisiert'
+/** Notizen mit Nummer > von und ≤ bis als [{nummer, satz, punkte}], neueste zuerst (mit von = 0 alle, #266). */
+function notizenSeit(texte, von, bis) {
+  const liste = [];
+  for (let n = 1; texte[`notiz.${n}.satz`]; n++) {
+    const punkte = [];
+    for (let k = 1; texte[`notiz.${n}.punkt.${k}`]; k++) punkte.push(texte[`notiz.${n}.punkt.${k}`]);
+    if (n > von && n <= bis) liste.unshift({ nummer: n, satz: texte[`notiz.${n}.satz`], punkte });
+  }
+  return liste;
+}
+globalThis.notizenSeit = notizenSeit;
+const hoechsteNotiz = texte => notizenSeit(texte, 0, Infinity)[0]?.nummer ?? 0;
+function merkerRoh() {
+  try { return localStorage.getItem(GESEHEN) ?? merkerHier; } catch { return merkerHier; }
+}
+/** Der Merker; fehlt er (oder ist keine Zahl), gilt die eigene höchste Notiz − 1, ist er größer, die eigene. */
+function merker() {
+  const eigene = hoechsteNotiz(T), roh = merkerRoh();
+  return Math.min(/^\d+$/.test(roh ?? '') ? Number(roh) : eigene - 1, eigene);
+}
+function merkerSetzen(n) {
+  merkerHier = String(n);
+  try { localStorage.setItem(GESEHEN, merkerHier); } catch {}
+}
+/** Neues Gerät (kein Merker und noch kein steuernder Helfer): ab der eigenen höchsten Notiz, ohne Karte. */
+function merkerStarten() {
+  if (!/^\d+$/.test(merkerRoh() ?? '') && !navigator.serviceWorker?.controller) merkerSetzen(hoechsteNotiz(T));
+}
+function liste(zeilen, klasse) {
+  const ul = el('ul', klasse);
+  ul.append(...zeilen.map(z => (typeof z === 'string' ? el('li', null, z) : z)));
+  return ul;
+}
+/** Neuerungen in die Karte: eine → ihr Satz, mehrere → Anzahl und bis zu vier Sätze, keine → Standardsatz. Den Knopf
+ *  für die Einzelheiten gibt es nur, wenn es welche gibt (Punkte oder mehr als vier Notizen). */
+function neuerungenSetzen(notizen, knoepfe) {
+  const [erste] = notizen, viele = notizen.length > 1;
+  const kopf = el('p', 'notiz', viele ? T['notiz.mehrere'].replace('{n}', notizen.length) : erste ? erste.satz : T['notiz.standard']);
+  const kurz = el('div'), einzeln = el('div');
+  if (viele) {
+    kurz.append(liste(notizen.slice(0, 4).map(n => n.satz)));
+    if (notizen.length > 4) kurz.append(el('p', 'notiz', T['notiz.weitere'].replace('{n}', notizen.length - 4)));
+    einzeln.append(liste(notizen.map(n => {
+      const li = el('li', null, n.satz);
+      if (n.punkte.length) li.append(liste(n.punkte, 'punkte'));
+      return li;
+    })));
+  } else if (erste?.punkte.length) einzeln.append(liste(erste.punkte, 'punkte'));
+  einzeln.hidden = true;
+  $('#neuNotizen').replaceChildren(kopf, kurz, einzeln);
+  const mehr = notizen.length > 4 || notizen.some(n => n.punkte.length);
+  $('#neuZeile').replaceChildren(...(mehr ? [mehrKnopf(kurz, einzeln)] : []), ...knoepfe);
+}
+function mehrKnopf(kurz, einzeln) {
+  const k = el('button', 'mehr', T['notiz.mehr']);
+  Object.assign(k, { type: 'button', id: 'neuMehr' });
+  k.setAttribute('aria-expanded', 'false');
+  k.onclick = () => {
+    const offen = einzeln.hidden;
+    einzeln.hidden = !offen;
+    kurz.hidden = offen;
+    k.textContent = T[offen ? 'notiz.weniger' : 'notiz.mehr'];
+    k.setAttribute('aria-expanded', String(offen));
+  };
+  return k;
+}
+/** Textkatalog der wartenden Fassung aus ihrem Vorrat; nie über fetch, den beantwortet noch der laufende Helfer. */
+async function wartendeTexte(w) {
+  const kennung = await helferFrage(w, 'kennung');
+  try {
+    if (!kennung || !(await caches.has('buha-' + kennung))) return null;
+    const antwort = await (await caches.open('buha-' + kennung)).match('/api/texte/de');
+    return antwort ? await antwort.json() : null;
+  } catch { return null; }
+}
+/** Karte nach dem Start: Die eigene Fassung bringt Notizen über dem Merker; sie erscheinen einmal. */
+async function aktualisiertZeigen() {
+  const eigene = hoechsteNotiz(T), von = merker();
+  if (karteArt || eigene <= von) return;
+  merkerSetzen(eigene); // erneutes Laden wiederholt sie nicht
+  karteArt = 'aktualisiert';
+  const ok = el('button', 'btn', T['notiz.ok']);
+  ok.type = 'button';
+  ok.onclick = () => { $('#neu').hidden = true; karteArt = null; };
+  $('#neuTitel').textContent = T['notiz.aktualisiert'];
+  $('#neuSatz').hidden = true;
+  neuerungenSetzen(notizenSeit(T, von, eigene), [ok]);
+  $('#neu').hidden = false;
+  const wort = await laufendesWort();
+  if (karteArt !== 'aktualisiert' || !wort) return;
+  $('#neuSatz').textContent = T['notiz.jetzt'].replace('{wort}', wort);
+  $('#neuSatz').hidden = false;
+}
 const neueVersionZeigen = () => {
   const w = wartet();
-  $('#neu').hidden = !w;
-  if (w) helferWort(w).then(wort => {
-    if (T['neu.satz']) $('#neuSatz').textContent = wort ? T['version.satz'].replace('{wort}', wort) : T['neu.satz'];
+  if (!w) {
+    if (karteArt === 'neu') { $('#neu').hidden = true; karteArt = null; }
+    return aktualisiertZeigen();
+  }
+  if (karteArt !== 'neu') {
+    karteArt = 'neu';
+    $('#neuTitel').textContent = T['neu.titel'];
+    $('#neuSatz').hidden = false;
+    $('#neuNotizen').replaceChildren();
+    $('#neuZeile').replaceChildren(NEU_SPAETER, NEU_LADEN);
+  }
+  $('#neu').hidden = false;
+  Promise.all([helferFrage(w, 'wort'), wartendeTexte(w)]).then(([wort, texte]) => {
+    if (!T['neu.satz'] || karteArt !== 'neu') return;
+    $('#neuSatz').textContent = wort ? T['version.satz'].replace('{wort}', wort) : T['neu.satz'];
+    wartendeHoechste = texte ? hoechsteNotiz(texte) : null;
+    neuerungenSetzen(texte ? notizenSeit(texte, merker(), wartendeHoechste) : [], [NEU_SPAETER, NEU_LADEN]);
   });
 };
 function uebernehmen() {
   gewollt = true;
+  if (wartendeHoechste !== null) merkerSetzen(wartendeHoechste); // was gerade zu lesen war, erscheint nicht noch einmal
   const w = wartet();
   if (!w) return location.reload();
   w.postMessage({ typ: 'uebernehmen' });
   setTimeout(() => location.reload(), 4000); // falls der Wechsel ausbleibt, lädt die Seite trotzdem neu
 }
 function helferStarten() {
+  merkerStarten();
+  if (!navigator.serviceWorker?.controller) aktualisiertZeigen(); // ohne steuernden Helfer wartet keine Fassung
   if (!navigator.serviceWorker) return;
   let neuGeladen = false;
   // Neu laden nur nach dem Tipp, nicht beim ersten Besuch (da übernimmt der Helfer nur die Seite).
@@ -1771,7 +1886,7 @@ function helferStarten() {
     document.addEventListener('visibilitychange', nachsehen);
     addEventListener('pageshow', nachsehen);
     setInterval(nachsehen, 30 * 60e3);
-  }).catch(() => {});
+  }).catch(() => aktualisiertZeigen());
 }
 $('#neuLaden').onclick = uebernehmen;
 $('#neuSpaeter').onclick = () => { $('#neu').hidden = true; }; // die alte Fassung läuft weiter

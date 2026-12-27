@@ -115,6 +115,8 @@ Metadaten unter `/.well-known/…`; #66: Zustimmungsseite `/authorize`, nach der
 .venv/bin/pytest
 ```
 
+Jede Änderung an `src/belege/web/` oder an den App-Texten braucht eine Änderungsnotiz (`notiz.<n>.satz` in `src/belege/texte_de.py`) und einen Eintrag in `tests/notizen_stand.json`; was einzutragen ist, sagt `tests/test_notizen.py`.
+
 ## Lizenz
 
 BuHa stammt von der HENEMM GmbH und steht unter der [GNU Affero General Public License 3.0](LICENSE).

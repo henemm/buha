@@ -216,7 +216,15 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
                                "„Übernehmen“ klickst.",
         # #236: Versionswort im Hinweis und im Tastenkürzel-Blatt
         "version.satz": "{wort} · BuHa lädt dabei einmal neu.", "version.zeile": "So heißt die Version, die du gerade benutzt.",
-        **WORTLAUTE_219}  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
+        **WORTLAUTE_219,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang
+        # #238: Änderungsnotizen in der Karte und die erste Notiz
+        "notiz.mehr": "Mehr erfahren", "notiz.weniger": "Weniger", "notiz.standard": "Kleine Fehlerbehebungen und Verbesserungen.",
+        "notiz.mehrere": "{n} Aktualisierungen auf einmal:", "notiz.weitere": "und {n} weitere.",
+        "notiz.aktualisiert": "Aktualisiert", "notiz.jetzt": "Du benutzt jetzt {wort}.", "notiz.ok": "OK",
+        "notiz.1.satz": "Bei einer neuen Version siehst du jetzt, was neu ist.",
+        "notiz.1.punkt.1": "Vor dem Aktualisieren steht hier ein Satz dazu; „Mehr erfahren“ zeigt die Einzelheiten.",
+        "notiz.1.punkt.2": "Nach dem Aktualisieren zeigt BuHa einmal, was seit deinem letzten Besuch neu ist.",
+        "notiz.1.punkt.3": "Jede Version hat einen Namen aus zwei Wörtern; du findest ihn unter „Tastenkürzel“."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
