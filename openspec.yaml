@@ -8,3 +8,10 @@ qa_gate:
   # jeden Lauf ab. Unter Last durch parallele Sitzungen dauerte er über 25 Minuten
   # (#82); der Aufruf von qa_gate.py --run läuft daher im Hintergrund.
   run_timeout: 3600
+adversary_coverage_gate:
+  enabled: true
+  # Chronik-Dateien (#1456): ihr geänderter Inhalt verlangt keine neue Gegenprüfung.
+  # tests/notizen_stand.json hält den Stand der App je Änderungsnotiz fest (#238); der
+  # Schlüssel ändert sich bei jedem Abgleich mit dem Hauptstand, der Web-Dateien
+  # oder Texte berührt, und test_notizen.py sagt den neuen Wert selbst an.
+  chronicle_paths: ["tests/notizen_stand.json"]

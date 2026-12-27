@@ -332,6 +332,25 @@ async def test_27_ac10_spaeter_blendet_aus_bis_neu_laden_oder_zurueckkehren(vers
     assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt
 
 
+async def test_241_karte_nicht_ueber_ungespeicherten_eingaben(versionen):
+    """#241 (PWA-04): Solange ein Eingabefeld ungespeicherten Text hält, erscheint die Karte nicht; danach kommt sie."""
+    seite, ausliefern = versionen
+    karte = seite.locator("#neu")
+    await seite.evaluate("""() => { const f = document.createElement('input'); f.id = 'probefeld'; f.type = 'text';
+      document.body.append(f); }""")
+    await seite.locator("#probefeld").fill("angefangener Hinweis")
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    assert await seite.evaluate("new Promise(f => { const p = () => navigator.serviceWorker.getRegistration()"
+                                ".then(r => r.waiting ? f(true) : setTimeout(p, 50)); p(); })")
+    await seite.evaluate(ZURUECK)
+    await seite.wait_for_timeout(500)
+    await expect(karte).to_be_hidden()  # die neue Fassung ist bereit, die Karte bleibt aus
+    await seite.locator("#probefeld").fill("")  # Text weg (gespeichert oder geleert)
+    await expect(karte).to_be_visible(timeout=5000)
+    await seite.locator("#probefeld").fill("wieder etwas")  # wieder angefangen: Karte geht weg
+    await expect(karte).to_be_hidden()
+
 async def test_27_ac11_unvollstaendige_fassung_wird_verworfen(versionen):
     seite, ausliefern = versionen
     alt = await seite.evaluate(FRAGE_HELFER, "laeuft")

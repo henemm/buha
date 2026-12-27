@@ -1779,9 +1779,13 @@ $('#zurueck').addEventListener('click', () => document.body.classList.remove('be
 // Eine neue Fassung wartet im Helfer (sw.js), bis man auf #neuLaden tippt; ohne Tipp lädt die Seite nie neu.
 let helfer = null, gewollt = false;
 // WebKit nennt nach der ersten Installation kurz den schon aktiven Helfer als wartenden (#61); der zählt nicht.
+// #241 (PWA-04): Solange ein sichtbares Eingabefeld ungespeicherten Text hält, kommt kein Hinweis und kein Neuladen;
+// Suchfelder zählen nicht (ein Filter, kein Text zum Sichern).
+const eingabeOffen = () => [...document.querySelectorAll('input, textarea')].some(f =>
+  !['search', 'checkbox', 'radio', 'file', 'hidden', 'button', 'submit'].includes(f.type) && f.value.trim() && f.offsetParent);
 const wartet = () => {
   const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
-  return w && betreut && w !== betreut && w.state === 'installed' ? w : null;
+  return w && betreut && !eingabeOffen() && w !== betreut && w.state === 'installed' ? w : null;
 };
 // #236: Versionswort. Der wartende Helfer kennt das Wort der neuen Fassung, der steuernde das der laufenden.
 /** Antwort eines Helfers auf {typ} ('wort' oder 'kennung'); null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
@@ -1980,9 +1984,12 @@ function helferStarten() {
   }).catch(() => { helferFertig = true; aktualisiertZeigen(); });
 }
 $('#neuLaden').onclick = uebernehmen;
-$('#neuSpaeter').onclick = () => { $('#neu').hidden = true; }; // die alte Fassung läuft weiter
+// Nach dem Speichern oder Leeren erscheint die Karte; beim Tippen geht sie wieder weg.
+let spaeter = false; // das Ausblenden per Knopf gilt, bis man in die App zurückkehrt
+for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => { if (!spaeter) neueVersionZeigen(); });
+$('#neuSpaeter').onclick = () => { spaeter = true; $('#neu').hidden = true; }; // die alte Fassung läuft weiter
 // #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') neueVersionZeigen(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { spaeter = false; neueVersionZeigen(); } });
 
 // ---- Tastatur (#57): Liste, Öffnen, Suche, Entscheiden, Übersicht; Buchstaben-Kürzel abschaltbar ---------------------
 /** {x} im Wortlaut wird zum Tastenzeichen x, der Rest bleibt Text. */
