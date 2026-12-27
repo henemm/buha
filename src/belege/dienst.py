@@ -28,7 +28,7 @@ from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
 from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, belegpruefung, buchungen, config, erkennung, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
-from .eingang import gmail, kern, nachsuche
+from .eingang import gmail, imap, kern, nachsuche
 from .eingang import finom
 from .formate import erkenne
 
@@ -58,6 +58,7 @@ KONFIG = web.AppKey("konfig", object)  # config.Konfiguration oder None (ohne co
 OAUTH = web.AppKey("oauth", oauth.Oauth)
 HINWEIS = web.AppKey("hinweis", dict)  # #206: {"sperre": threading.Lock, "wecken": asyncio.Event oder None}; #216: "entscheiden": asyncio.Lock
 POSTFACH = web.AppKey("postfach", dict)  # {"bauen": Funktion ohne Argument, "dienst": Gmail-Dienst erst beim ersten Bedarf}
+FIRMENPOSTFACH = web.AppKey("firmenpostfach", object)  # #260: Funktion ohne Argument, liefert je Anfrage ein imap.Bedarf
 _KENNUNG = re.compile(r"[0-9a-f]{64}")
 _CSP_DATEI = "default-src 'none'; frame-ancestors 'none'"
 _CSP_EINBETTEN = "default-src 'none'; frame-ancestors 'self'"  # #22: Belegdatei in der Prüfansicht von BuHa selbst
@@ -1590,11 +1591,27 @@ def _postfach(app: web.Application):
     return p["dienst"]
 
 
-def _hole(app: web.Application, eintrag: dict, h: str) -> gmail.Fund:
-    service = _postfach(app)
+def _gmail_fuer(app: web.Application, mail_id: str):
+    """#260: Der Gmail-Dienst nur für Gmail-Kennungen; ein gestörtes Gmail stört das Firmenpostfach nicht."""
+    return None if mail_id.startswith(imap.PRAEFIX) else _postfach(app)
+
+
+@contextlib.contextmanager
+def _firmenpostfach(app: web.Application):
+    """#260: Eigene IMAP-Verbindung je Anfrage (erst beim ersten Bedarf), am Ende der Anfrage geschlossen."""
+    postfach = app[FIRMENPOSTFACH]()
     try:
-        fund = gmail.hole(service, eintrag["mail_id"], h)
-    except Exception as ex:  # Gmail antwortet mit einem Fehler (außer „nicht gefunden“) oder ist nicht erreichbar
+        yield postfach
+    finally:
+        postfach.schliesse()
+
+
+def _hole(app: web.Application, eintrag: dict, h: str) -> gmail.Fund:
+    service = _gmail_fuer(app, eintrag["mail_id"])
+    try:
+        with _firmenpostfach(app) as postfach:
+            fund = imap.hole_vorgemerkt(service, postfach, eintrag["mail_id"], h)
+    except Exception as ex:  # Postfach antwortet mit einem Fehler (außer „nicht gefunden“) oder ist nicht erreichbar
         raise _Abbruch(503, "postfach") from ex
     if fund is None:
         raise _Abbruch(410, "weg")
@@ -1629,14 +1646,16 @@ def _sperre(k):
 
 
 def _archivieren(app: web.Application, k, zustand: dict, h: str) -> None:
-    """Wie `belege entscheiden --nimm`: aus Gmail holen, ins Archiv (nur ergänzen), aus der Merkliste streichen."""
-    service = _postfach(app)
+    """Wie `belege entscheiden --nimm`: aus Gmail oder dem Firmenpostfach (#260) holen, ins Archiv (nur ergänzen), aus der
+    Merkliste streichen."""
+    service = _gmail_fuer(app, vorlage.liste(zustand)[h]["mail_id"])
     try:
         ziel = archiv.oeffne(k)
     except Exception as ex:
         raise _Abbruch(503, "archiv") from ex
     try:
-        bericht = vorlage.archiviere(zustand, h, service, ziel, k.index_pfad)
+        with _firmenpostfach(app) as postfach:
+            bericht = vorlage.archiviere(zustand, h, service, ziel, k.index_pfad, postfach)
     except vorlage.ArchivFehler as ex:
         raise _Abbruch(503, "archiv") from ex
     except Exception as ex:
@@ -1853,15 +1872,18 @@ async def app_datei(anfrage: web.Request) -> web.StreamResponse:
     return web.FileResponse(pfad, headers=kopf)
 
 
-def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=None, postfach=None) -> web.Application:
+def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=None, postfach=None,
+              firmenpostfach=None) -> web.Application:
     """`einstellungen` ist Pflicht (Tests fassen nie die echte Datenbank an); `jetzt` ist die Uhr; `konfig` das Archiv;
-    `postfach` liefert den Gmail-Dienst (Vorgabe gmail.verbinde ohne Browser, Tests geben eine Attrappe)."""
+    `postfach` liefert den Gmail-Dienst (Vorgabe gmail.verbinde ohne Browser, Tests geben eine Attrappe);
+    `firmenpostfach` liefert je Anfrage ein `imap.Bedarf` (Vorgabe aus `[imap]`, #260)."""
     app = web.Application(middlewares=[ohne_packung, schutz], handler_args={"auto_decompress": False})  # 1 MB je Anfrage
     app[ANMELDUNG], app[VERSAND], app[KONFIG] = anmeldung.Anmeldung(einstellungen, jetzt), set(), konfig
     app[OAUTH] = oauth.Oauth(app[ANMELDUNG].db, jetzt)
     app[HINWEIS] = {"sperre": threading.Lock(), "wecken": None, "entscheiden": asyncio.Lock()}
     app.cleanup_ctx.append(_hinweis_arbeit)
     app[POSTFACH] = {"bauen": postfach or (lambda: gmail.verbinde(konfig.gmail_credentials, konfig.gmail_token, browser=False))}
+    app[FIRMENPOSTFACH] = firmenpostfach or (lambda: imap.Bedarf(getattr(konfig, "imap", None)))
 
     async def aufraeumen(app: web.Application) -> None:
         await asyncio.gather(*app[VERSAND])  # laufenden Mailversand abwarten

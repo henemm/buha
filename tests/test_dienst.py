@@ -216,7 +216,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
                                "„Übernehmen“ klickst.",
         **WORTLAUTE_219, **WORTLAUTE_251,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang; #251: Suche in Aufgaben
-        **WORTLAUTE_252}  # #252: Urteil „Beleg prüfen“
+        **WORTLAUTE_252, **WORTLAUTE_260}  # #252: Urteil „Beleg prüfen“; #260: Herkunft „Firmenpostfach“
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -6925,3 +6925,105 @@ async def test_247_ac4_quelle_zu_viele_adressen_nichts_geschrieben_entscheidung_
     assert antwort.status == 400 and await antwort.json() == {"fehler": "zu-viele"}
     assert _belegquelle_158(c) == vorher and len(vorher) == nachsuche.EIGENE_MAX - 1
     assert _eintraege_206(c)[-1]["nr"] == nr and zahlungshinweis.stand(_eintraege_206(c)) == "vorschlag"
+
+
+# ==== #260: Firmenpostfach-Anhänge unter Aufgaben (docs/specs/fast/firmenpostfach-aufgaben.md) =====================
+
+WORTLAUTE_260 = {"quelle.imap": "Firmenpostfach"}
+
+
+@pytest.fixture
+async def firmen_client(aiohttp_client, aiohttp_unused_port, buha, merkliste, tmp_path, monkeypatch):
+    """BuHa mit einem offenen `imap:`-Anhang (ERF-255.pdf) und einem Gmail-Anhang; das Firmenpostfach ist die Attrappe
+    aus test_imap, `c.imap` die Konfiguration (None: `[imap]` fehlt), `c.imap_server` der IMAP-Server."""
+    import imaplib
+
+    from belege import config
+    from belege.eingang import imap
+    from conftest import anhaenge_standard, anhang
+    from test_imap import BENUTZER, HOST, PASSWORT, RECHNUNG_PDF, UV, Firmenpostfach, rechnung_mail
+
+    server = Firmenpostfach()
+    uid = server.lege_ab("INBOX", rechnung_mail())
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", server.fabrik)
+    datei = tmp_path / "imap-passwort"
+    datei.write_text(PASSWORT + "\n", encoding="utf-8")
+    datei.chmod(0o600)
+    gmail_anhang = anhaenge_standard()[0]
+    m = merkliste([anhang("ERF-255.pdf", von="Beispiel Druck GmbH <rechnung@druck.example>", betreff="Ihre Rechnung",
+                          datum="2026-12-22", grund="Belegmerkmal ohne Betrag", daten=RECHNUNG_PDF,
+                          mail_id=f"imap:INBOX:{UV}:{uid}"), gmail_anhang])
+    port = aiohttp_unused_port()
+    app = dienst.app_bauen(buha.einstellungen(port), jetzt=buha.uhr, konfig=m.konfig, postfach=m.postfach,
+                           firmenpostfach=lambda: imap.Bedarf(c.imap))
+    c = await aiohttp_client(app, server_kwargs={"port": port})
+    c.basis, c.m, c.imap_server = f"http://127.0.0.1:{port}", m, server
+    c.imap = config.ImapKonfig(host=HOST, benutzer=BENUTZER, passwort_datei=datei)
+    c.kopf = {"Cookie": f"buha={await buha.anmelden(c, c.basis)}"}
+    c.post_an = lambda pfad: c.post(pfad, headers={**c.kopf, "Origin": c.basis})
+    c.sha_imap, c.sha_gmail = m.sha("ERF-255.pdf"), m.sha(gmail_anhang["dateiname"])
+    return c
+
+
+async def test_260_ac3_ansehen_aus_dem_firmenpostfach_trotz_gestoertem_gmail(firmen_client):
+    from test_imap import RECHNUNG_PDF
+
+    c = firmen_client
+    c.m.kaputt = True  # der Aufbau des Gmail-Dienstes scheitert
+    antwort = await c.get(f"/api/aufgaben/{c.sha_imap}/datei", headers=c.kopf)
+    assert antwort.status == 200 and await antwort.read() == RECHNUNG_PDF
+    assert c.m.verbindungen == 0  # Gmail nicht gebaut
+    assert len(c.imap_server.verbindungen) == 1 and c.imap_server.befehle[-1] == "LOGOUT"
+
+
+async def test_260_ac4_archivieren_aus_dem_firmenpostfach(firmen_client):
+    from belege import archiv
+    from test_imap import RECHNUNG_PDF
+
+    c = firmen_client
+    c.m.kaputt = True
+    antwort = await c.post_an(f"/api/aufgaben/{c.sha_imap}/archivieren")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(c.sha_imap)) == RECHNUNG_PDF
+    [eintrag] = c.m.index()
+    assert eintrag.quelle == "imap"
+    assert c.sha_imap not in c.m.zustand()["anhaenge"]
+    assert c.imap_server.befehle[-1] == "LOGOUT"
+
+
+@pytest.mark.parametrize("fall,status,fehler", [
+    ("mail-weg", 410, "weg"), ("uidvalidity", 410, "weg"), ("nicht-erreichbar", 503, "postfach"),
+    ("anmeldung", 503, "postfach"), ("ohne-imap", 503, "postfach")])
+async def test_260_ac5_firmenpostfach_fehler_lassen_offen(firmen_client, fall, status, fehler):
+    from test_imap import PASSWORT
+
+    c = firmen_client
+    if fall == "mail-weg":
+        c.imap_server.ordner["INBOX"][1].clear()
+    elif fall == "uidvalidity":
+        c.imap_server.ordner["INBOX"][0] = 1600000000
+    elif fall == "nicht-erreichbar":
+        c.imap_server.fehler_verbindung = ConnectionRefusedError(61, "Connection refused")
+    elif fall == "anmeldung":
+        c.imap.passwort_datei.write_text("falsch-erfunden\n", encoding="utf-8")
+    else:
+        c.imap = None
+    vorher = c.m.zustand_roh()
+    for anfrage in (c.get(f"/api/aufgaben/{c.sha_imap}/datei", headers=c.kopf),
+                    c.post_an(f"/api/aufgaben/{c.sha_imap}/archivieren")):
+        antwort = await anfrage
+        text = await antwort.text()
+        assert antwort.status == status and json.loads(text) == {"fehler": fehler}
+        assert PASSWORT not in text and "falsch-erfunden" not in text
+    assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == []
+
+
+async def test_260_ac6_gmail_anhang_wie_bisher_ohne_imap_verbindung(firmen_client):
+    c = firmen_client
+    antwort = await c.get(f"/api/aufgaben/{c.sha_gmail}/datei", headers=c.kopf)
+    assert antwort.status == 200
+    antwort = await c.post_an(f"/api/aufgaben/{c.sha_gmail}/archivieren")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    [eintrag] = c.m.index()
+    assert eintrag.quelle == "gmail" and c.sha_gmail not in c.m.zustand()["anhaenge"]
+    assert c.imap_server.verbindungen == []

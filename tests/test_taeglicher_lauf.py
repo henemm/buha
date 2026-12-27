@@ -42,6 +42,7 @@ exit 0
             "OFFEN": "", "SCHEITERT": "", "TAG": "15", **umgebung,
         }
         erg = subprocess.run([str(SKRIPT)], env=env, capture_output=True, text=True)
+        starte.ausgabe = erg.stdout + erg.stderr
         return erg.returncode, protokoll.read_text(), stempel.exists()
 
     return starte
@@ -128,3 +129,27 @@ def test_159_ac10_nachsuchen_fehler_stempelt_nicht(lauf):
     rc, log, stempel = lauf(SCHEITERT="nachsuchen")
     assert rc != 0 and not stempel
     assert "belege zuordnen" not in log
+
+
+# ---- #260 AC-10: ein Fehler des Firmenpostfachs hält die übrigen Schritte nicht an ----------------------------
+
+@pytest.mark.parametrize("code", ["1", "124"], ids=["fehler", "zeitgrenze"])
+def test_260_ac10_imap_fehler_laesst_die_uebrigen_schritte_laufen_ohne_stempel(lauf, code):
+    rc, log, stempel = lauf(SCHEITERT="imap", CODE=code, TAG="01")
+    assert rc == 1 and not stempel
+    aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
+    assert aufrufe == ["belege gmail", "belege imap", "belege finom", "belege nachsuchen", "belege zuordnen",
+                       "belege kontieren", "belege relevanz", "belege pruefen"]
+
+
+def test_260_ac10_imap_fehler_meldet_kein_erfolgsstempel(lauf):
+    rc, _, stempel = lauf(SCHEITERT="imap")
+    assert rc == 1 and not stempel
+    assert "Firmenpostfach nicht gelesen, kein Erfolgsstempel." in lauf.ausgabe
+    assert "Lauf erfolgreich." not in lauf.ausgabe
+
+
+def test_260_ac10_gmail_fehler_haelt_den_lauf_sofort_an(lauf):
+    rc, log, stempel = lauf(SCHEITERT="gmail")
+    assert rc == 1 and not stempel
+    assert [z for z in log.splitlines() if z.startswith("belege ")] == ["belege gmail"]
