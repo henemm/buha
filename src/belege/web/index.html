@@ -78,10 +78,12 @@
     <section id="anhaenge" class="belege" hidden>
       <p class="einl" data-t="aufgaben.einleitung"></p>
       <div id="anhangListe" class="liste">
+        <label class="suche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg><input id="aufSuche" type="search" autocomplete="off" data-tp="aufgaben.suche"></label>
         <div id="aufReiter" class="aufreiter" role="tablist">
           <button type="button" role="tab" id="reiterAnhaenge" aria-controls="tabAnhaenge" aria-selected="true"><span data-t="reiter.anhaenge"></span> <i id="reiterAnhangZahl"></i></button>
           <button type="button" role="tab" id="reiterZahlungen" aria-controls="tabZahlungen" aria-selected="false" tabindex="-1"><span data-t="reiter.zahlungen"></span> <i id="reiterZahlungZahl"></i></button>
         </div>
+        <p id="aufLeer" class="hinweis" role="status" hidden></p>
         <div id="tabAnhaenge" role="tabpanel" aria-labelledby="reiterAnhaenge">
         <div id="anhangGruppe">
           <div class="monat"><b data-t="anhaenge.titel"></b><span id="anhangAnzahl"></span></div>
