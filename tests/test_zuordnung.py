@@ -4,6 +4,8 @@ import sqlite3
 import stat
 from decimal import Decimal
 
+import pytest
+
 from belege import zuordnung
 from belege.auslesen import Angaben
 from belege.zuordnung import ordne_zu
@@ -1814,3 +1816,120 @@ def test_246_monatsabo_bei_datev_neuer_aussteller_limited_deckt_die_zahlung():
     zahlungen = [zahlung("Z10", "10-11"), zahlung("Z11", "11-11"), zahlung("Z12", "12-11")]  # D8, D9: Zahlung vor dem Start
     assert zuordnung.ordne_datev_zu(zahlungen, [], [*alt, ("D12", neu)], {"Z10", "D10", "Z11", "D11"}) == \
         [("Z12", "D12", 1000, "name")]
+
+
+# ==== #248: Regel „Kein Beleg nötig“ hängt am Konto (docs/specs/fast/hinweis-entscheidungen.md, AC-1 bis AC-3) ========
+# Erfundene Konten: DE00 1234 5678 9012 3456 78 (Erika Muster in drei Schreibweisen) und DE00987654321098765432.
+
+KONTO_248 = "DE00123456789012345678"
+ANDERES_KONTO_248 = "DE00987654321098765432"
+JETZT_248 = "2026-12-27T08:00:00+00:00"
+PRIVAT_248 = "Privat (Gesellschafter)"
+
+
+def _konto_db_248(tmp_path, zusatz=()):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "daten" / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [
+        zahlung("K-1", "2026-11-30", -50000, "Erika Muster", "Gesellschafterdarlehen", iban="DE00 1234 5678 9012 3456 78"),
+        zahlung("K-2", "2026-11-20", -30000, "E. Muster", "Darlehen Rate", iban=KONTO_248),
+        zahlung("K-3", "2026-11-10", -20000, "Muster Erika", "Darlehen Rate", iban="DE00 1234 5678 9012 3456 78"),
+        zahlung("K-ANDERS", "2026-11-25", -1000, "Erika Muster", "Erstattung", iban=ANDERES_KONTO_248),
+        *zusatz])
+    return pfad
+
+
+def _einlesen_248(pfad, z):
+    """Eine danach eingelesene Zahlung (wie der tägliche Lauf sie in `transaktion` schreibt)."""
+    db = sqlite3.connect(pfad)
+    db.execute("INSERT INTO transaktion (finom_id, datum, betrag, waehrung, richtung, status, gegenpartei, iban, zweck, roh, "
+               "erstmals, zuletzt) VALUES (?, ?, ?, 'EUR', 'Outgoing', 'Completed', ?, ?, ?, '{}', 'x', 'x')",
+               (z["finom_id"], z["datum"], z["betrag"], z["gegenpartei"], z["iban"], z["zweck"]))
+    db.commit()
+    db.close()
+
+
+def test_ac1_kontoregel_gilt_fuer_alle_schreibweisen_des_kontos_248(tmp_path):
+    """AC-1: GIVEN drei Zahlungen vom Konto DE00 1234 5678 9012 3456 78 unter „Erika Muster“, „E. Muster“ und „Muster
+    Erika“ und eine Zahlung „Erika Muster“ von einem anderen Konto / WHEN „Kein Beleg nötig“ mit `immer` zur ersten /
+    THEN genau die Regel `iban:DE00123456789012345678` mit Name „Erika Muster“, die beiden anderen Zahlungen dieses
+    Kontos sind nicht mehr offen, die Zahlung vom anderen Konto bleibt offen."""
+    s = zuordnung.Speicher(_konto_db_248(tmp_path))
+    assert _offen(s) == ["K-1", "K-ANDERS", "K-2", "K-3"]
+    assert s.kein_beleg("K-1", PRIVAT_248, JETZT_248, immer=True) is True
+    assert s.regeln() == [{"schluessel": "iban:" + KONTO_248, "name": "Erika Muster", "grund": PRIVAT_248,
+                           "zeitpunkt": JETZT_248}]
+    assert _offen(s) == ["K-ANDERS"]
+
+
+def test_ac1_spaeter_eingelesene_zahlung_des_kontos_mit_neuer_schreibweise_ist_nicht_offen_248(tmp_path):
+    """AC-1: GIVEN die Kontoregel aus „Kein Beleg nötig“ mit `immer` / WHEN danach eine Zahlung desselben Kontos mit
+    neuer Schreibweise eingelesen wird / THEN erscheint sie nicht als offen, die Zahlung vom anderen Konto schon."""
+    from conftest import zahlung
+
+    pfad = _konto_db_248(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    s.kein_beleg("K-1", PRIVAT_248, JETZT_248, immer=True)
+    _einlesen_248(pfad, zahlung("K-NEU", "2026-12-05", -10000, "MUSTER, ERIKA DR.", "Darlehen Dezember",
+                                iban="DE00 1234 5678 9012 3456 78"))
+    assert "K-NEU" not in _offen(s) and _offen(s) == ["K-ANDERS"]
+
+
+@pytest.mark.parametrize("iban", [None, "", "DE00 12", "DE00-1234-5678-9012-3456-78"])
+def test_ac2_ohne_gueltige_iban_regel_wie_bisher_nach_namen_248(tmp_path, iban):
+    """AC-2: GIVEN eine Zahlung ohne (gültige) IBAN / WHEN „Kein Beleg nötig“ mit `immer` / THEN entsteht wie bisher die
+    Regel unter dem normierten Namen, und sie trifft dieselbe Gegenpartei auch ohne IBAN."""
+    from conftest import zahlung
+
+    pfad = _konto_db_248(tmp_path, zusatz=(zahlung("N-1", "2026-11-28", -700, "Beispiel Kiosk", "Kaffee", iban=iban),
+                                           zahlung("N-2", "2026-11-27", -800, "BEISPIEL  KIOSK", "Kaffee")))
+    s = zuordnung.Speicher(pfad)
+    assert s.kein_beleg("N-1", "Bankgebühr", JETZT_248, immer=True) is True
+    assert [(r["schluessel"], r["name"]) for r in s.regeln()] == [("BEISPIELKIOSK", "Beispiel Kiosk")]
+    assert "N-2" not in _offen(s) and "K-2" in _offen(s)
+
+
+def test_ac2_zurueck_mit_immer_loescht_die_kontoregel_248(tmp_path):
+    """AC-2: GIVEN die Kontoregel aus „Kein Beleg nötig“ mit `immer` zu K-1 / WHEN `zurueck(K-1, immer=True)` / THEN ist
+    die Kontoregel weg, und alle Zahlungen des Kontos sind wieder offen."""
+    s = zuordnung.Speicher(_konto_db_248(tmp_path))
+    s.kein_beleg("K-1", PRIVAT_248, JETZT_248, immer=True)
+    assert [r["schluessel"] for r in s.regeln()] == ["iban:" + KONTO_248] and _offen(s) == ["K-ANDERS"]
+    assert s.zurueck("K-1", immer=True) is True
+    assert s.regeln() == []
+    assert _offen(s) == ["K-1", "K-ANDERS", "K-2", "K-3"]
+
+
+def test_ac2_kontoregel_aufheben_ueber_den_schluessel_248(tmp_path):
+    """AC-2 (Aufheben unverändert): GIVEN die Kontoregel / WHEN `regel_aufheben("iban:…")` / THEN ist sie weg, und K-2
+    und K-3 sind wieder offen (K-1 bleibt als Einzeleintrag erledigt)."""
+    s = zuordnung.Speicher(_konto_db_248(tmp_path))
+    s.kein_beleg("K-1", PRIVAT_248, JETZT_248, immer=True)
+    assert s.regel_aufheben("iban:" + KONTO_248) is True
+    assert s.regeln() == [] and _offen(s) == ["K-ANDERS", "K-2", "K-3"]
+
+
+def test_ac3_uebergabe_liest_alle_zahlungen_des_kontos_mit_grund_und_zeitpunkt_der_regel_248(tmp_path):
+    """AC-3: GIVEN eine Kontoregel / WHEN die Übergabe der Zahlungen ohne Beleg gelesen wird / THEN stehen alle Zahlungen
+    des Kontos mit Grund und Zeitpunkt der Regel darin, auch die mit anderer Schreibweise; das andere Konto nicht."""
+    pfad = _konto_db_248(tmp_path)
+    s = zuordnung.Speicher(pfad)
+    s.kein_beleg("K-1", PRIVAT_248, JETZT_248, immer=True)
+    ohne = zuordnung.lies_ohne_beleg(pfad, "2026-11-01", "2026-11-30")
+    assert [(z["finom_id"], z["gegenpartei"], z["grund"], z["zeitpunkt"]) for z in ohne] == [
+        ("K-3", "Muster Erika", PRIVAT_248, JETZT_248), ("K-2", "E. Muster", PRIVAT_248, JETZT_248),
+        ("K-1", "Erika Muster", PRIVAT_248, JETZT_248)]
+
+
+def test_ac3_konto_vor_name_bei_grund_und_zeitpunkt_248(tmp_path):
+    """AC-3: GIVEN eine ältere Namensregel „E. Muster“ (Zahlung ohne IBAN) und danach die Kontoregel / WHEN die Übergabe
+    gelesen wird / THEN trägt K-2 („E. Muster“ vom Konto) Grund und Zeitpunkt der Kontoregel."""
+    from conftest import zahlung
+
+    pfad = _konto_db_248(tmp_path, zusatz=(zahlung("N-E", "2026-10-15", -500, "E. Muster", "Bar"),))
+    s = zuordnung.Speicher(pfad)
+    s.kein_beleg("N-E", "Bankgebühr", "2026-12-26T08:00:00+00:00", immer=True)
+    s.kein_beleg("K-1", PRIVAT_248, JETZT_248, immer=True)
+    ohne = {z["finom_id"]: (z["grund"], z["zeitpunkt"]) for z in zuordnung.lies_ohne_beleg(pfad, "2026-11-01", "2026-11-30")}
+    assert ohne["K-2"] == (PRIVAT_248, JETZT_248)

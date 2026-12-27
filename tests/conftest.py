@@ -429,10 +429,11 @@ class Merkliste:
 
 
 def zahlung(finom_id: str, datum: str, betrag: int, gegenpartei: str | None = "Beispiel Software GmbH", zweck: str = "",
-            status: str = "Completed", waehrung: str = "EUR") -> dict:
-    """Eine erfundene Zahlung (Betrag in Cent, Ausgang negativ; `datum` JJJJ-MM-TT)."""
+            status: str = "Completed", waehrung: str = "EUR", iban: str | None = None) -> dict:
+    """Eine erfundene Zahlung (Betrag in Cent, Ausgang negativ; `datum` JJJJ-MM-TT). #248: ohne `iban` keine IBAN der
+    Gegenpartei (Regeln dann nach Namen); erfundene IBANs nur der Form DE00…"""
     return {"finom_id": finom_id, "datum": datum + "T09:00:00+00:00", "betrag": betrag, "waehrung": waehrung,
-            "status": status, "gegenpartei": gegenpartei, "zweck": zweck, "iban": "DE00000000000000000000"}
+            "status": status, "gegenpartei": gegenpartei, "zweck": zweck, "iban": iban}
 
 
 def zahlungen_anlegen(pfad, liste: list[dict], zugeordnet: tuple = ()) -> None:

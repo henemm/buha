@@ -6262,3 +6262,46 @@ async def test_244_ohne_ticket_repo_oder_token_gibt_es_die_aktion_nicht(zahlunge
     await _hinweis_205(c, "Z1", "Die Rechnung gibt es nur im Kundenbereich von Beispiel Bank")
     await _warte_206(c, "rueckfrage")
     assert '"abrufweg"' not in claude.eingaben[0]
+
+
+# ==== #248: Regel am Konto, Claude kennt bisherige Entscheidungen (docs/specs/fast/hinweis-entscheidungen.md, AC-6) ===
+# `hinweis_durchgang` reicht `fruehere=zahlungshinweis.fruehere(pfad, finom_id)` an `hinweis_claude.deute`. Alle Namen
+# und IBANs erfunden; Test-Claude ist eine Attrappe.
+
+KONTO_248 = "DE00123456789012345678"
+
+
+async def test_ac6_claude_kennt_fruehere_entscheidung_und_regel_gilt_fuer_das_konto_248(zahlungen_client, monkeypatch):
+    from conftest import zahlung
+
+    # GIVEN Zahlung A per Hinweis einzeln entschieden, zwei weitere offene Zahlungen desselben Kontos unter anderer
+    # Schreibweise, eine Zahlung desselben Namens von einem anderen Konto; Test-Claude antwortet kein-beleg/privat/immer
+    claude = _claude_206(monkeypatch, {"aktion": "kein-beleg", "grund": "privat", "immer": True,
+                                       "begruendung": "Wie bei der früheren Zahlung privat."})
+    c = await zahlungen_client([
+        zahlung("ZA", "2026-11-30", -50000, "Erika Muster", "Gesellschafterdarlehen", iban=KONTO_248),
+        zahlung("ZB", "2026-11-20", -30000, "E. Muster", "Darlehen Rate", iban=KONTO_248),
+        zahlung("ZC", "2026-11-10", -20000, "Muster Erika", "Darlehen Rate", iban="DE00 1234 5678 9012 3456 78"),
+        zahlung("ZX", "2026-11-25", -1000, "Erika Muster", "Erstattung", iban="DE00987654321098765432")],
+        hinweis={"claude": True})
+    daten = await (await _hinweis_205(c, "ZA", "Privat, Gesellschafterdarlehen")).json()
+    assert daten["stand"] == "vorschlag" and daten["verlauf"][1]["aktion"]["immer"] is False
+    assert (await _entscheide_205(c, "ZA", daten["verlauf"][1]["nr"], "uebernehmen")).status == 200
+    assert _regeln_db(c) == [] and [z["finom_id"] for z in await _zahlungen(c)] == ["ZX", "ZB", "ZC"]
+    # WHEN zu ZB der Hinweis „Gilt das nicht für alle?“ kommt, arbeitet die Hintergrundarbeit ihn ab
+    assert (await _hinweis_205(c, "ZB", "Gilt das nicht für alle?")).status == 200
+    v = (await _warte_206(c, "vorschlag", fid="ZB"))[-1]
+    # THEN bekam Test-Claude die frühere Entscheidung samt Konto, und die Begründung nennt das Konto
+    (eingabe,) = claude.eingaben
+    assert json.loads(_zeile_206(eingabe, "Zahlung: ").removeprefix("Zahlung: "))["konto"] == KONTO_248
+    (ent,) = [json.loads(z.removeprefix("Entscheidung: ")) for z in eingabe.splitlines() if z.startswith("Entscheidung: ")]
+    assert (ent["gegenpartei"], ent["konto"], ent["verwendungszweck"], ent["aktion"], ent["grund"], ent["immer"],
+            ent["betreiber"]) == ("Erika Muster", KONTO_248, "Gesellschafterdarlehen", "kein-beleg", "privat", False,
+                                  "Privat, Gesellschafterdarlehen")
+    assert v["aktion"]["immer"] is True
+    assert v["text"].endswith(" Gilt für alle Zahlungen von und an dieses Konto (E. Muster).")
+    # WHEN der Betreiber übernimmt THEN sind beide offenen Zahlungen des Kontos erledigt, das andere Konto bleibt offen
+    antwort = await _entscheide_205(c, "ZB", v["nr"], "uebernehmen")
+    assert antwort.status == 200, await antwort.text()
+    assert [(z[0], z[1]) for z in _regeln_db(c)] == [("iban:" + KONTO_248, "E. Muster")]
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["ZX"]
