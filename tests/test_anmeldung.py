@@ -17,6 +17,7 @@ from aiohttp import web
 
 from belege import cli, dienst, texte_de
 from conftest import ADRESSE, code_aus
+from test_dienst import _ohne_stand  # #280: die Aufgabenliste trägt zusätzlich `stand`
 
 FREMD = "fremd@beispiel.example"
 CODE_FEHLER = "Der Code stimmt nicht oder ist abgelaufen. Bitte einen neuen anfordern."
@@ -167,7 +168,7 @@ async def test_ac1_ohne_sitzung_gesperrt(d):
 async def test_ac1_mit_sitzung_offen(d):
     token = await d.anmelden()
     antwort = await d.holen("/api/aufgaben", token=token)
-    assert antwort.status == 200 and await antwort.json() == {"stapel": [], "zahlungen": []}
+    assert antwort.status == 200 and _ohne_stand(await antwort.json()) == {"stapel": [], "zahlungen": []}
     assert antwort.headers["Cache-Control"] == "no-store"
     for pfad in ("/api/gibtsnicht", "/irgendwas"):
         antwort = await d.holen(pfad, token=token)
@@ -304,7 +305,7 @@ async def test_ac5_danach_aufgabenliste_erreichbar(d):
     await gesperrt(await d.holen("/api/aufgaben"))
     token = await d.anmelden()
     antwort = await d.holen("/api/aufgaben", token=token)
-    assert antwort.status == 200 and await antwort.json() == {"stapel": [], "zahlungen": []}
+    assert antwort.status == 200 and _ohne_stand(await antwort.json()) == {"stapel": [], "zahlungen": []}
 
 
 # ---- AC-6: Form des Cookies und Prüfung von BUHA_BASIS -------------------------------------------------------------
@@ -536,7 +537,7 @@ async def test_ac10_sitzung_gilt_364_tage(d):
     token = await d.anmelden()
     d.uhr.vor(364 * TAG)
     antwort = await d.holen("/api/aufgaben", token=token)
-    assert antwort.status == 200 and await antwort.json() == {"stapel": [], "zahlungen": []}
+    assert antwort.status == 200 and _ohne_stand(await antwort.json()) == {"stapel": [], "zahlungen": []}
 
 
 async def test_ac10_verlaengerung_nach_24_stunden(d):
@@ -592,7 +593,7 @@ async def test_ac11_anderes_geraet_bleibt_angemeldet(d):
     assert (await d.post("/api/anmeldung/abmelden", token=erstes)).status == 200
     await gesperrt(await d.holen("/api/aufgaben", token=erstes))
     antwort = await d.holen("/api/aufgaben", token=zweites)
-    assert antwort.status == 200 and await antwort.json() == {"stapel": [], "zahlungen": []}
+    assert antwort.status == 200 and _ohne_stand(await antwort.json()) == {"stapel": [], "zahlungen": []}
 
 
 async def test_ac11_ohne_sitzung_gleiche_antwort(d):

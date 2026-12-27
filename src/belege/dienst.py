@@ -90,6 +90,16 @@ def _json(daten, status: int = 200) -> web.Response:
     return web.json_response(daten, status=status, headers=_NO_STORE)
 
 
+def _mit_stand(anfrage: web.Request, daten: dict) -> web.Response:
+    """#280 (PWA-05): `stand` ist ein Prüfwert über den Inhalt (erste 16 Hex von SHA-256 über das sortierte JSON); nennt
+    `?seit=` denselben Stand, antwortet der Dienst 304 ohne Inhalt, sonst 200 mit allen Feldern und `stand`."""
+    roh = json.dumps(daten, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    stand = hashlib.sha256(roh).hexdigest()[:16]
+    if anfrage.query.get("seit") == stand:
+        return web.Response(status=304, headers=_NO_STORE)
+    return _json({**daten, "stand": stand})
+
+
 def _cookie(antwort: web.StreamResponse, e: anmeldung.Einstellungen, token: str, max_age=anmeldung.SITZUNG_GILT) -> None:
     """Form des Cookies allein aus BUHA_BASIS, nie aus der Anfrage (nginx verdeckt das Schema)."""
     sicher = e.cookie.startswith("__Host-")
@@ -444,7 +454,7 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     Dazu `zahlungen` (#84): Zahlungen ohne Beleg, unabhängig von der Merkliste; `datev` (#156): Zahl der Zahlungen mit
     Beleg im DATEV-Bestand, nur wenn es welche gibt."""
     if (k := anfrage.app[KONFIG]) is None:
-        return _json({"stapel": [], "zahlungen": []})
+        return _mit_stand(anfrage, {"stapel": [], "zahlungen": []})
     try:
         zustand = await asyncio.to_thread(_merkliste, k)
     except _Abbruch as ab:
@@ -463,9 +473,9 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     await asyncio.to_thread(_quellen, k, zahlungen)
     await asyncio.to_thread(_hinweise, k, zahlungen, stapel)
     automatik = await asyncio.to_thread(_automatik, k)
-    return _json({"stapel": stapel, "weggelassen": weggelassen, "zahlungen": zahlungen, "buchungen": offen,
-                  "auswahl": auswahl, "gebucht": gebucht, "regeln": await asyncio.to_thread(_regeln, k),
-                  **({"datev": datev} if datev else {}), **({"automatik": automatik} if automatik else {})})
+    return _mit_stand(anfrage, {"stapel": stapel, "weggelassen": weggelassen, "zahlungen": zahlungen, "buchungen": offen,
+                                "auswahl": auswahl, "gebucht": gebucht, "regeln": await asyncio.to_thread(_regeln, k),
+                                **({"datev": datev} if datev else {}), **({"automatik": automatik} if automatik else {})})
 
 
 def _kandidaten(k, zustand: dict) -> tuple[list[dict], dict]:
@@ -753,7 +763,7 @@ async def uebergabe(anfrage: web.Request) -> web.Response:
     if anfrage.app[KONFIG] is None:
         return _json({"fehler": "archiv"}, 503)
     try:
-        return _json(await asyncio.to_thread(_uebergabe_daten, anfrage))
+        return _mit_stand(anfrage, await asyncio.to_thread(_uebergabe_daten, anfrage))
     except (sqlite3.Error, OSError):
         return _json({"fehler": "datenbank"}, 503)
 
@@ -1809,7 +1819,7 @@ async def belege(anfrage: web.Request) -> web.Response:
     for b in liste:
         if (t := teile.get(b["sha256"])) is not None:
             b["teilzahlung"] = {**t, "offen": t["rechnungsbetrag"] - sum(z["betrag"] for z in t["zahlungen"])}
-    return _json({"belege": liste})
+    return _mit_stand(anfrage, {"belege": liste})
 
 
 def _datei_koepfe(format: str, mime: str, dateiname: str, einbetten: bool = False) -> dict:
