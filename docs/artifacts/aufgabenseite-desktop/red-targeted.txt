@@ -1,0 +1,935 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 576 items / 556 deselected / 20 selected
+
+tests/test_oberflaeche.py FFFFFFFFFFFFFFFFFFFF                           [100%]
+
+=================================== FAILURES ===================================
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Zahlungen"))
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Zahlungen"))
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   AssertionError: <Locator frame=<Frame name= url='http://127.0.0.1:56726/'> selector='#anhang h2'>
+    assert False
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5831: AssertionError: <Locator frame=<Frame name= url='http://127.0.0.1:56726/'> selector='#anhang h2'>
+E   AssertionError: <Locator frame=<Frame name= url='http://127.0.0.1:56735/'> selector='#anhang h2'>
+    assert False
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5831: AssertionError: <Locator frame=<Frame name= url='http://127.0.0.1:56735/'> selector='#anhang h2'>
+E   AssertionError: Locator expected to have attribute 'true'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_attribute" locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Anhänge")) with timeout 5000ms
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Anhänge"))
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 5":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+      - button "Zurückholen"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Betreff
+      - definition: Ihr Auftrag 2026-118
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispiel Kunde GmbH Zahlung Rechnung 77 Absender passt 31 Tage früher +2.500,00 €
+      - time: 17.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5839: AssertionError: Locator expected to have attribute 'true'
+E   AssertionError: Locator expected to have attribute 'true'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_attribute" locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Anhänge")) with timeout 5000ms
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Anhänge"))
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 5":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+      - button "Zurückholen"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Betreff
+      - definition: Ihr Auftrag 2026-118
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispiel Kunde GmbH Zahlung Rechnung 77 Absender passt 31 Tage früher +2.500,00 €
+      - time: 17.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5839: AssertionError: Locator expected to have attribute 'true'
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Zahlungen"))
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Zahlungen"))
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#anhaenge [role=tablist]") with timeout 5000ms
+      - waiting for locator("#anhaenge [role=tablist]")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 5":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+      - button "Zurückholen"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Betreff
+      - definition: Ihr Auftrag 2026-118
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispiel Kunde GmbH Zahlung Rechnung 77 Absender passt 31 Tage früher +2.500,00 €
+      - time: 17.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5886: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#anhaenge [role=tablist]") with timeout 5000ms
+      - waiting for locator("#anhaenge [role=tablist]")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 5":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+      - button "Zurückholen"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Betreff
+      - definition: Ihr Auftrag 2026-118
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispiel Kunde GmbH Zahlung Rechnung 77 Absender passt 31 Tage früher +2.500,00 €
+      - time: 17.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5886: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to have attribute 'true'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_attribute" locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Anhänge")) with timeout 5000ms
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Anhänge"))
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 6":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Buchungen zum Prüfen 1 Buchung
+      - 'button "Beispiel Buchung GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 11,90 €"':
+        - text: "Beispiel Buchung GmbH Vorschlag: Erfundenes Konto"
+        - emphasis:
+          - img "Unsicher"
+          - text: Unsicher
+        - text: Erfundener Grund
+        - time: 10.12.
+        - text: 11,90 €
+      - text: Weggelassene Beispiel Absender Erfundene Grüße gruss-beispiel.jpg
+      - button "Zurückholen"
+      - text: Ohne Prüfung gebucht 1 Buchung
+      - 'button "Beispiel Gebucht GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 11,90 €"':
+        - text: "Beispiel Gebucht GmbH Vorschlag: Erfundenes Konto"
+        - emphasis:
+          - img "Unsicher"
+          - text: Unsicher
+        - text: Erfundener Grund
+        - time: 10.12.
+        - text: 11,90 €
+      - text: "Regeln: Kein Beleg nötig 1 Regel Beispiel Regel AG Bankgebühr · seit 01.12.2026"
+      - button "Aufheben"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Betreff
+      - definition: Ihr Auftrag 2026-118
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispiel Kunde GmbH Zahlung Rechnung 77 Absender passt 31 Tage früher +2.500,00 €
+      - time: 17.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5905: AssertionError: Locator expected to have attribute 'true'
+E   AssertionError: Locator expected to have attribute 'true'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_attribute" locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Anhänge")) with timeout 5000ms
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Anhänge"))
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 6":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Buchungen zum Prüfen 1 Buchung
+      - 'button "Beispiel Buchung GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 11,90 €"':
+        - text: "Beispiel Buchung GmbH Vorschlag: Erfundenes Konto"
+        - emphasis:
+          - img "Unsicher"
+          - text: Unsicher
+        - text: Erfundener Grund
+        - time: 10.12.
+        - text: 11,90 €
+      - text: Weggelassene Beispiel Absender Erfundene Grüße gruss-beispiel.jpg
+      - button "Zurückholen"
+      - text: Ohne Prüfung gebucht 1 Buchung
+      - 'button "Beispiel Gebucht GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 11,90 €"':
+        - text: "Beispiel Gebucht GmbH Vorschlag: Erfundenes Konto"
+        - emphasis:
+          - img "Unsicher"
+          - text: Unsicher
+        - text: Erfundener Grund
+        - time: 10.12.
+        - text: 11,90 €
+      - text: "Regeln: Kein Beleg nötig 1 Regel Beispiel Regel AG Bankgebühr · seit 01.12.2026"
+      - button "Aufheben"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Betreff
+      - definition: Ihr Auftrag 2026-118
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispiel Kunde GmbH Zahlung Rechnung 77 Absender passt 31 Tage früher +2.500,00 €
+      - time: 17.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5905: AssertionError: Locator expected to have attribute 'true'
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#anhaenge").get_by_text("Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg.", exact=True) with timeout 5000ms
+      - waiting for locator("#anhaenge").get_by_text("Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg.", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 6":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Buchungen zum Prüfen 1 Buchung
+      - 'button "Beispiel Buchung GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 11,90 €"':
+        - text: "Beispiel Buchung GmbH Vorschlag: Erfundenes Konto"
+        - emphasis:
+          - img "Unsicher"
+          - text: Unsicher
+        - text: Erfundener Grund
+        - time: 10.12.
+        - text: 11,90 €
+      - text: Weggelassene Beispiel Absender Erfundene Grüße gruss-beispiel.jpg
+      - button "Zurückholen"
+      - text: Ohne Prüfung gebucht 1 Buchung
+      - 'button "Beispiel Gebucht GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 11,90 €"':
+        - text: "Beispiel Gebucht GmbH Vorschlag: Erfundenes Konto"
+        - emphasis:
+          - img "Unsicher"
+          - text: Unsicher
+        - text: Erfundener Grund
+        - time: 10.12.
+        - text: 11,90 €
+      - text: "Regeln: Kein Beleg nötig 1 Regel Beispiel Regel AG Bankgebühr · seit 01.12.2026"
+      - button "Aufheben"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Betreff
+      - definition: Ihr Auftrag 2026-118
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispiel Kunde GmbH Zahlung Rechnung 77 Absender passt 31 Tage früher +2.500,00 €
+      - time: 17.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5920: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#anhaenge").get_by_text("Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg.", exact=True) with timeout 5000ms
+      - waiting for locator("#anhaenge").get_by_text("Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg.", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 6":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Buchungen zum Prüfen 1 Buchung
+      - 'button "Beispiel Buchung GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 11,90 €"':
+        - text: "Beispiel Buchung GmbH Vorschlag: Erfundenes Konto"
+        - emphasis:
+          - img "Unsicher"
+          - text: Unsicher
+        - text: Erfundener Grund
+        - time: 10.12.
+        - text: 11,90 €
+      - text: Weggelassene Beispiel Absender Erfundene Grüße gruss-beispiel.jpg
+      - button "Zurückholen"
+      - text: Ohne Prüfung gebucht 1 Buchung
+      - 'button "Beispiel Gebucht GmbH Vorschlag: Erfundenes Konto Unsicher Unsicher Erfundener Grund 10.12. 11,90 €"':
+        - text: "Beispiel Gebucht GmbH Vorschlag: Erfundenes Konto"
+        - emphasis:
+          - img "Unsicher"
+          - text: Unsicher
+        - text: Erfundener Grund
+        - time: 10.12.
+        - text: 11,90 €
+      - text: "Regeln: Kein Beleg nötig 1 Regel Beispiel Regel AG Bankgebühr · seit 01.12.2026"
+      - button "Aufheben"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Betreff
+      - definition: Ihr Auftrag 2026-118
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Gehört zu einer Zahlung?" [level=3]
+      - paragraph: Zahlungen ohne Beleg, die zu diesem Anhang passen.
+      - text: Beispiel Kunde GmbH Zahlung Rechnung 77 Absender passt 31 Tage früher +2.500,00 €
+      - time: 17.11.2026
+      - button "Ansehen"
+      - button "Zuordnen"
+      - paragraph: Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.
+      - button "Ohne Zahlung archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5920: AssertionError: Locator expected to be visible
+E   AssertionError: assert [['Warum offe...rag-118.pdf']] == [['Warum offe...rag-118.pdf']]
+      
+      At index 3 diff: ['Betreff', 'Ihr Auftrag 2026-118'] != ['Datei', 'scan-auftrag-118.pdf']
+      Left contains one more item: ['Datei', 'scan-auftrag-118.pdf']
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5937: AssertionError: assert [['Warum offe...rag-118.pdf']] == [['Warum offe...rag-118.pdf']]
+E   AssertionError: assert [['Warum offe...rag-118.pdf']] == [['Warum offe...rag-118.pdf']]
+      
+      At index 3 diff: ['Betreff', 'Ihr Auftrag 2026-118'] != ['Datei', 'scan-auftrag-118.pdf']
+      Left contains one more item: ['Datei', 'scan-auftrag-118.pdf']
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5937: AssertionError: assert [['Warum offe...rag-118.pdf']] == [['Warum offe...rag-118.pdf']]
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#anhaenge [role=tablist]") with timeout 5000ms
+      - waiting for locator("#anhaenge [role=tablist]")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 5":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+      - button "Zurückholen"
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5950: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("#anhaenge [role=tablist]") with timeout 5000ms
+      - waiting for locator("#anhaenge [role=tablist]")
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 5":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - paragraph: Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.
+      - text: Offene Anhänge 3 Anhänge
+      - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+        - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+        - time: 18.12.
+      - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+        - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+        - time: 15.12.
+      - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+        - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+        - time: 09.12.
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+      - button "Zurückholen"
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5950: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to have attribute 'true'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_attribute" locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Zahlungen")) with timeout 5000ms
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Zahlungen"))
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 2":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Zahlung ohne Beleg
+      - heading "−4,90 €" [level=2]
+      - paragraph: Beispielbank AG · 27.11.2026
+      - term: Empfänger
+      - definition: Beispielbank AG
+      - term: Verwendungszweck
+      - definition: Kontoführung November
+      - term: Bezahlt am
+      - definition: 27.11.2026
+      - heading "Passt einer dieser Belege?" [level=3]
+      - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+      - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+      - heading "Beleg nachreichen" [level=3]
+      - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+      - button "Datei auswählen"
+      - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+      - heading "Woher kommt der Beleg?" [level=3]
+      - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+      - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+      - button "Hinzufügen"
+      - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+      - heading "Kein Beleg nötig?" [level=3]
+      - radiogroup:
+        - radio "Bankgebühr"
+        - text: Bankgebühr
+        - radio "Umbuchung zwischen eigenen Konten"
+        - text: Umbuchung zwischen eigenen Konten
+        - radio "Zahlung ans Finanzamt"
+        - text: Zahlung ans Finanzamt
+        - radio "Anderer Grund"
+        - text: Anderer Grund
+      - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+      - text: Für alle Zahlungen an Beispielbank AG merken
+      - button "Kein Beleg nötig" [disabled]
+      - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5975: AssertionError: Locator expected to have attribute 'true'
+E   AssertionError: Locator expected to have attribute 'true'
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_have_attribute" locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Zahlungen")) with timeout 5000ms
+      - waiting for locator("#anhaenge").get_by_role("tab", name=re.compile(r"^Zahlungen"))
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 2":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - text: Zahlungen ohne Beleg 2 Zahlungen
+      - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+        - text: Beispielbank AG Kontoführung November
+        - time: 27.11.
+        - text: −4,90 €
+      - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+        - text: Beispiel Kunde GmbH Rechnung 77
+        - time: 17.11.
+        - text: +2.500,00 €
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel.
+      - paragraph: Zahlung ohne Beleg
+      - heading "−4,90 €" [level=2]
+      - paragraph: Beispielbank AG · 27.11.2026
+      - term: Empfänger
+      - definition: Beispielbank AG
+      - term: Verwendungszweck
+      - definition: Kontoführung November
+      - term: Bezahlt am
+      - definition: 27.11.2026
+      - heading "Passt einer dieser Belege?" [level=3]
+      - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+      - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+      - heading "Beleg nachreichen" [level=3]
+      - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+      - button "Datei auswählen"
+      - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+      - heading "Woher kommt der Beleg?" [level=3]
+      - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+      - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+      - button "Hinzufügen"
+      - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+      - heading "Kein Beleg nötig?" [level=3]
+      - radiogroup:
+        - radio "Bankgebühr"
+        - text: Bankgebühr
+        - radio "Umbuchung zwischen eigenen Konten"
+        - text: Umbuchung zwischen eigenen Konten
+        - radio "Zahlung ans Finanzamt"
+        - text: Zahlung ans Finanzamt
+        - radio "Anderer Grund"
+        - text: Anderer Grund
+      - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+      - text: Für alle Zahlungen an Beispielbank AG merken
+      - button "Kein Beleg nötig" [disabled]
+      - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+/Users/hem/Developer/buha/.claude/worktrees/issue-202-aufgabenseite-desktop/tests/test_oberflaeche.py:5975: AssertionError: Locator expected to have attribute 'true'
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_202_ac1_reiter_zahlungen_zeigt_die_erste_zahlung_ohne_rollen[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac1_reiter_zahlungen_zeigt_die_erste_zahlung_ohne_rollen[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac2_letzte_zeile_und_detail_zugleich_sichtbar[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac2_letzte_zeile_und_detail_zugleich_sichtbar[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac3_tab_wechselt_den_reiter_pfeile_bleiben_im_reiter[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac3_tab_wechselt_den_reiter_pfeile_bleiben_im_reiter[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac4_tab_im_textfeld_wechselt_den_reiter_nicht[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac4_tab_im_textfeld_wechselt_den_reiter_nicht[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac5_reiterleiste_mit_rollen_und_zaehlern[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac5_reiterleiste_mit_rollen_und_zaehlern[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac6_weggelassene_unter_anhaengen_der_rest_unter_zahlungen[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac6_weggelassene_unter_anhaengen_der_rest_unter_zahlungen[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac7_einleitung_hinweis_und_einheitliche_abschnittskoepfe[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac7_einleitung_hinweis_und_einheitliche_abschnittskoepfe[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac8_keine_doppelten_angaben_im_detail[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac8_keine_doppelten_angaben_im_detail[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac9_schmal_reiter_ueber_der_liste_und_zurueck[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac9_schmal_reiter_ueber_der_liste_und_zurueck[webkit]
+FAILED tests/test_oberflaeche.py::test_202_ac10_ohne_offene_anhaenge_ist_zahlungen_gewaehlt[chromium]
+FAILED tests/test_oberflaeche.py::test_202_ac10_ohne_offene_anhaenge_ist_zahlungen_gewaehlt[webkit]
+================ 20 failed, 556 deselected in 194.22s (0:03:14) ================

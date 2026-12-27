@@ -786,7 +786,8 @@ async def anhang_angaben(seite):
 
 
 ZAHL = "#navAufgaben .zahl"
-EINLEITUNG = "Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen."
+EINLEITUNG = ("Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg "
+              "erkannt hat, und Zahlungen ohne Beleg.")  # #202: steht über Liste und Detail
 HINWEIS_ANSEHEN = "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts."
 HINWEIS_ENTSCHEIDEN = ("Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, "
                        "der Anhang erscheint nicht wieder.")
@@ -824,8 +825,8 @@ async def test_13_ac8_aufgaben_mit_zahl_liste_und_oberstem_anhang(anhaenge_seite
     await expect(detail.get_by_text(HINWEIS_ENTSCHEIDEN, exact=True)).to_be_visible()
     assert await anhang_angaben(seite) == [
         ["Warum offen", "Scan ohne lesbaren Text"], ["Eingegangen", "18.12.2026"],
-        ["Von", "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"], ["Betreff", "Ihr Auftrag 2026-118"],
-        ["Datei", "scan-auftrag-118.pdf"]]
+        ["Von", "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"],
+        ["Datei", "scan-auftrag-118.pdf"]]  # #202: der Betreff steht in der Unterzeile
     for name in ("Archivieren", "Weglassen"):
         await expect(knopf(seite, name)).to_be_enabled()
         assert (await knopf(seite, name).bounding_box())["height"] >= 44, name
@@ -1227,7 +1228,7 @@ async def test_46_f003_kaputte_merkliste_beim_entscheiden_eigener_satz(anhaenge_
 
 # ==== #57: Tastaturbedienung (Entwurf A: Tastenzeichen an den Knöpfen) =============================================
 
-LISTHINWEIS = "Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel."
+LISTHINWEIS = "Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen."  # #202
 FOKUS_TEXT = "document.activeElement ? document.activeElement.textContent : ''"
 
 
@@ -1653,6 +1654,12 @@ def zahlung_zeilen(seite):
     return seite.locator("#zahlungZeilen .zeile")
 
 
+async def zahlung_waehlen(seite, i):
+    """#202: Zahlungen stehen im Reiter „Zahlungen“; erst der Reiter, dann die Zeile."""
+    await seite.locator("#reiterZahlungen").click()
+    await zahlung_zeilen(seite).nth(i).click()
+
+
 def kein_beleg_knopf(seite):
     return seite.locator("#zahlung").get_by_role("button", name="Kein Beleg nötig", exact=True)
 
@@ -1692,10 +1699,8 @@ async def test_84_ac7_liste_mit_zahl_gruppe_und_zeilen(anhaenge_seite):
     await expect(zeilen.locator("time")).to_have_text([kurz(tag_vor(30)), kurz(tag_vor(40))])
     await expect(zeilen.locator(".betrag")).to_have_text(["−4,90 €", "+2.500,00 €"])
     await expect(zeilen.locator(".sym svg")).to_have_count(2)
-    # Die Gruppe steht unter den Anhängen; oben bleibt der Anhang gewählt.
-    zeilen_anhang = await seite.locator("#anhangZeilen").bounding_box()
-    kopf = await seite.locator("#zahlungKopf").bounding_box()
-    assert kopf["y"] >= zeilen_anhang["y"] + zeilen_anhang["height"] - 1
+    # #202: Die Gruppe steht im Reiter „Zahlungen“; gewählt ist der Reiter „Anhänge“ mit dem obersten Anhang.
+    await expect(seite.locator("#zahlungKopf")).to_be_hidden()
     await expect(anhang_zeilen(seite).nth(0)).to_have_class(re.compile(r"\bgewaehlt\b"))
     await expect(seite.locator("#anhang")).to_be_visible()
     await expect(seite.locator("#zahlung")).to_be_hidden()
@@ -1720,8 +1725,7 @@ async def test_84_ac7_zahlung_antippen_zeigt_alle_angaben_ausgang_und_eingang(an
     await expect(detail.locator(".dkopf")).to_have_text("Zahlung ohne Beleg")
     await expect(detail.locator("h2")).to_have_text("−4,90 €")
     await expect(detail.locator(".dsub")).to_have_text(f"Beispielbank AG · {lang(tag_vor(30))}")
-    assert await zahlung_angaben(seite) == [["Empfänger", "Beispielbank AG"], ["Verwendungszweck", "Kontoführung November"],
-                                            ["Bezahlt am", lang(tag_vor(30))]]
+    assert await zahlung_angaben(seite) == [["Verwendungszweck", "Kontoführung November"]]  # #202: Rest in der Unterzeile
     # #85: der Kasten „Beleg nachreichen“ ersetzt den Hinweis aufs Belegpostfach (Spec, Entwurf A)
     await expect(detail.get_by_text("Fehlt der Beleg, schicke ihn an das Belegpostfach.", exact=False)).to_have_count(0)
     await expect(detail.get_by_text("Kein Beleg nötig?", exact=True)).to_be_visible()
@@ -1730,8 +1734,7 @@ async def test_84_ac7_zahlung_antippen_zeigt_alle_angaben_ausgang_und_eingang(an
     await zahlung_zeilen(seite).nth(1).click()
     await expect(detail.locator("h2")).to_have_text("+2.500,00 €")
     await expect(detail.locator(".dsub")).to_have_text(f"Beispiel Kunde GmbH · {lang(tag_vor(40))}")
-    assert await zahlung_angaben(seite) == [["Auftraggeber", "Beispiel Kunde GmbH"], ["Verwendungszweck", "Rechnung 77"],
-                                            ["Bezahlt am", lang(tag_vor(40))]]
+    assert await zahlung_angaben(seite) == [["Verwendungszweck", "Rechnung 77"]]
     await expect(zahlung_zeilen(seite).nth(1)).to_have_class(re.compile(r"\bgewaehlt\b"))
     await expect(zahlung_zeilen(seite).nth(0)).not_to_have_class(re.compile(r"\bgewaehlt\b"))
 
@@ -1742,7 +1745,7 @@ async def test_84_ac7_ohne_gegenpartei_ohne_namen_und_ohne_zweck_keine_zeile(anh
     seite = await anhaenge_seite([], zahlungen=[zahlung("Z-X", tag_vor(30), -1250, None, "")])
     await expect(zahlung_zeilen(seite).locator(".txt b")).to_have_text("Ohne Namen")
     await expect(seite.locator("#zahlung .dsub")).to_have_text(f"Ohne Namen · {lang(tag_vor(30))}")
-    assert await zahlung_angaben(seite) == [["Empfänger", "Ohne Namen"], ["Bezahlt am", lang(tag_vor(30))]]
+    assert await zahlung_angaben(seite) == []  # #202: Name und Datum stehen in der Unterzeile
 
 
 async def test_84_ac8_knopf_gesperrt_bis_ein_grund_gewaehlt_ist(anhaenge_seite):
@@ -1819,7 +1822,7 @@ async def test_84_ac9_freier_text_wird_gespeichert_und_taste_z_macht_rueckgaengi
 
 async def test_84_ac9_mit_anhaengen_waehlt_die_naechste_zahlung_oder_die_vorherige(anhaenge_seite):
     seite = await anhaenge_seite(zahlungen=zahlungen_beispiel())
-    await zahlung_zeilen(seite).nth(1).click()
+    await zahlung_waehlen(seite, 1)
     await seite.locator("#zahlung").get_by_role("radio", name="Zahlung ans Finanzamt", exact=True).check()
     await kein_beleg_knopf(seite).click()
     await expect(zahlung_zeilen(seite)).to_have_count(1)
@@ -1827,10 +1830,10 @@ async def test_84_ac9_mit_anhaengen_waehlt_die_naechste_zahlung_oder_die_vorheri
     await expect(seite.locator(ZAHL)).to_have_text("4")
 
 
-async def test_84_ac10_ohne_anhaenge_keine_einleitung_zahlung_gewaehlt_dann_alles_erledigt(anhaenge_seite):
+async def test_84_ac10_ohne_anhaenge_zahlung_gewaehlt_dann_alles_erledigt(anhaenge_seite):
     seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel()[:1])
     await expect(zahlung_zeilen(seite)).to_have_count(1)
-    await expect(seite.get_by_text(EINLEITUNG, exact=True)).to_be_hidden()
+    await expect(seite.get_by_text(EINLEITUNG, exact=True)).to_be_visible()  # #202: nennt beide Aufgabenarten
     await expect(seite.locator("#anhangListe .monat b")).to_be_hidden()
     await expect(seite.locator("#anhang")).to_be_hidden()
     await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
@@ -1853,13 +1856,15 @@ async def test_84_ac10_mit_anhaengen_und_zahlungen_bleibt_die_einleitung(anhaeng
     await expect(seite.locator("#anhangListe .monat b")).to_be_visible()
 
 
-async def test_84_ac11_pfeil_runter_geht_von_der_anhang_zeile_zur_zahlung_und_w_laesst_nichts_weg(anhaenge_seite):
+async def test_84_ac11_tab_geht_von_der_anhang_zeile_zur_zahlung_und_w_laesst_nichts_weg(anhaenge_seite):
     anhaenge = [a for a in __import__("conftest").anhaenge_standard() if a["dateiname"] == "scan-auftrag-118.pdf"]
     seite = await anhaenge_seite(anhaenge, zahlungen=zahlungen_beispiel()[:1])
     await expect(anhang_zeilen(seite)).to_have_count(1)
     await expect(zahlung_zeilen(seite)).to_have_count(1)
     await expect(anhang_zeilen(seite).nth(0)).to_have_class(re.compile(r"\bgewaehlt\b"))
-    await seite.keyboard.press("ArrowDown")
+    await seite.keyboard.press("ArrowDown")  # #202: ↑ ↓ bleiben im Reiter „Anhänge“
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await seite.keyboard.press("Tab")  # #202: Tab wechselt zum Reiter „Zahlungen“
     await expect(seite.locator("#zahlung .dkopf")).to_have_text("Zahlung ohne Beleg")
     await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
     await expect(seite.locator("#anhang")).to_be_hidden()
@@ -1874,13 +1879,12 @@ async def test_84_ac11_pfeil_runter_geht_von_der_anhang_zeile_zur_zahlung_und_w_
     assert seite.m.zustand()["anhaenge"][sha]["stand"] == "offen"
     await seite.keyboard.press("ArrowDown")  # am Ende bleibt sie stehen
     await expect(zahlung_zeilen(seite).nth(0)).to_have_class(re.compile(r"\bgewaehlt\b"))
-    await seite.keyboard.press("k")
+    await seite.keyboard.press("k")  # #202: auch nach oben bleibt sie im Reiter
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(seite.locator("#anhang")).to_be_hidden()
+    await seite.keyboard.press("Shift+Tab")
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
     await expect(seite.locator("#zahlung")).to_be_hidden()
-    await seite.keyboard.press("End")
-    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
-    await seite.keyboard.press("Home")
-    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
 
 
 async def test_84_ac11_enter_in_der_zahlung_oeffnet_nichts_und_kein_buchstabe_fuer_kein_beleg(anhaenge_seite):
@@ -2112,7 +2116,8 @@ async def test_99_ac2_waehrend_archivieren_laeuft_bleibt_die_auswahl(anhaenge_se
     async with seite.expect_request("**/api/aufgaben/*/archivieren"):
         await seite.locator("#archivieren").click()
     await anhang_zeilen(seite).nth(1).click()
-    await zahlung_zeilen(seite).nth(0).click()
+    await seite.locator("#reiterZahlungen").click()  # #202: auch der Reiter wechselt nicht, solange die Anfrage läuft
+    await expect(seite.locator("#reiterAnhaenge")).to_have_attribute("aria-selected", "true")
     await expect(anhang_zeilen(seite).nth(0)).to_have_class(re.compile(r"\bgewaehlt\b"))
     await expect(seite.locator("#zahlung")).to_be_hidden()
     frei.set()
@@ -2292,6 +2297,7 @@ async def test_22_ac6_gruppe_unter_zahlungen_mit_zeilen_und_zahl(pruef_seite):
     anhaenge = [a for a in __import__("conftest").anhaenge_standard() if a["dateiname"] == "scan-auftrag-118.pdf"]
     seite = await pruef_seite(anhaenge=anhaenge, zahlungen=zahlungen_beispiel())
     await expect(seite.locator(ZAHL)).to_have_text("6")
+    await seite.locator("#reiterZahlungen").click()  # #202: Buchungen stehen im Reiter „Zahlungen“
     kopf = seite.locator("#buchungKopf")
     await expect(kopf.locator("b")).to_have_text("Buchungen zum Prüfen")
     await expect(kopf.locator("span")).to_have_text("3 Buchungen")
@@ -2763,7 +2769,7 @@ async def test_22_zahl_zaehlt_buchungen_nach_entscheiden_waehrend_ansichtswechse
         await seite.route("**/weglassen", langsam)
         await seite.locator("#weglassen").click()
     else:
-        await zahlung_zeilen(seite).nth(0).click()
+        await zahlung_waehlen(seite, 0)
         await seite.route("**/kein-beleg", langsam)
         await seite.locator("#zahlung").get_by_role("radio", name="Bankgebühr", exact=True).check()
         await kein_beleg_knopf(seite).click()
@@ -4714,6 +4720,7 @@ async def test_165_ac6_nichts_wird_von_der_leiste_verdeckt(anhaenge_seite, groes
     seite = await anhaenge_seite(viele_anhaenge(25), groesse=groesse)
     await expect(anhang_zeilen(seite)).to_have_count(25)
     await seite.evaluate("scrollTo(0, document.scrollingElement.scrollHeight)")
+    await seite.evaluate("(l => l.scrollTop = l.scrollHeight)(document.querySelector('#anhangListe'))")  # #202
     nav = await seite.locator("#nav").bounding_box()
     letzte = await anhang_zeilen(seite).last.bounding_box()
     assert letzte["y"] + letzte["height"] <= nav["y"]  # die letzte Zeile lässt sich ganz über die Leiste rollen
@@ -4782,7 +4789,7 @@ async def test_167_ac8_kasten_mit_herkunft_marken_ansehen_zuordnen_ueber_nachrei
     # GIVEN eine Zahlung mit drei Vorschlägen: offener Anhang, Mail ohne Anhang, archivierter Beleg
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167(),
                                  vorher=vorbereiten_167(mail=True, archiv=True))
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     # WHEN die Zahlung gewählt ist (die neueste ist es schon), THEN steht der Kasten
     kasten = vorschlaege_kasten(seite)
     await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
@@ -4818,7 +4825,7 @@ async def test_167_ac8_ohne_vorschlaege_ohne_zeilen_mit_suchfeld(anhaenge_seite)
     # GIVEN Z-AUS hat Vorschläge, Z-EIN (Eingang, anderer Betrag und Name) keine (#170: der Kasten steht trotzdem)
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(),
                                  vorher=vorbereiten_167())
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     await expect(vorschlaege_kasten(seite)).to_have_count(1)
     await expect(vorschlaege_kasten(seite).locator(".vorschlag")).to_have_count(1)
     # WHEN die zweite Zahlung gewählt wird
@@ -4843,7 +4850,7 @@ def suche_zeile(seite, text):
 async def test_170_ac4_ac5_suchfeld_unter_den_vorschlaegen_treffer_und_nichts_gefunden(anhaenge_seite):
     # GIVEN eine Zahlung ohne Vorschläge (die Anhänge tragen keine Angaben) und zwei offene Anhänge
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167())
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     # THEN steht der Kasten mit Suchfeld, ohne Zeilen
     await expect(vorschlaege_kasten(seite).get_by_text("Passt einer dieser Belege?", exact=True)).to_be_visible()
     await expect(suchfeld_170(seite)).to_be_visible()
@@ -4870,7 +4877,7 @@ async def test_170_ac5_suchfehler_als_satz_im_kasten(anhaenge_seite):
             status=500, content_type="application/json", body=json.dumps({"fehler": "intern"})))
 
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     await suchfeld_170(seite).fill("werkstatt")
     await expect(vorschlaege_kasten(seite).get_by_text("Die Suche hat nicht geklappt. Bitte versuche es noch einmal.",
                                                        exact=True)).to_be_visible()
@@ -4888,7 +4895,7 @@ async def test_170_ac5_alte_antworten_werden_verworfen(anhaenge_seite):
 
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167(),
                                  vorher=vorher)
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     await suchfeld_170(seite).fill("werkstatt")
     await seite.wait_for_timeout(600)  # über die Wartezeit hinaus: die erste Anfrage läuft
     await suchfeld_170(seite).fill("bahn")
@@ -4902,7 +4909,7 @@ async def test_170_ac5_alte_antworten_werden_verworfen(anhaenge_seite):
 async def test_170_ac6_zuordnen_ueber_treffer_zahlung_und_anhang_verschwinden(anhaenge_seite):
     # GIVEN ein Suchtreffer (offener Anhang)
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167())
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     sha = seite.m.sha("scan-auftrag-118.pdf")
     await suchfeld_170(seite).fill("werkstatt")
     # WHEN „Zuordnen“ geklickt wird
@@ -4919,7 +4926,7 @@ async def test_167_ac9_zuordnen_zahlung_und_anhang_verschwinden_leiste_datei_im_
     # GIVEN ein offener Anhang als Vorschlag zur ersten Zahlung
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorbereiten_167())
     await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(1)
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     sha = seite.m.sha("scan-auftrag-118.pdf")
     # WHEN „Zuordnen“ geklickt wird
     await zuordnen_knoepfe(seite).click()
@@ -4943,7 +4950,7 @@ async def test_167_ac9_abweisung_satz_im_kasten_zahlung_bleibt_gewaehlt(anhaenge
             status=status, content_type="application/json", body=json.dumps({"fehler": fehler})))
 
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     await zuordnen_knoepfe(seite).click()
     await expect(vorschlaege_kasten(seite).get_by_text(satz, exact=True)).to_be_visible()
     await expect(zahlung_zeilen(seite)).to_have_count(2)
@@ -4963,7 +4970,7 @@ async def test_167_ac9_waehrend_der_anfrage_sind_alle_zuordnen_knoepfe_gesperrt(
         await seite.route("**/api/zahlungen/*/zuordnen", langsam)
 
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     await expect(zuordnen_knoepfe(seite)).to_have_count(2)
     await vorschlag_zeile(seite, "scan-auftrag-118.pdf").get_by_role("button", name="Zuordnen", exact=True).click()
     for i in range(2):
@@ -5519,7 +5526,7 @@ async def test_177_ac10_sicher_oben_mittel_mit_sicherheit_schwach_nur_hinweis_oh
                                  vorher=vorher)
     kasten, zeilen = vorschlaege_kasten(seite), vorschlaege_kasten(seite).locator(".vorschlag")
     # WHEN die Zahlung mit dem sicheren Fund gewählt ist, THEN steht er mit Marke „Sicher“ ganz oben
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
     await expect(zeilen).to_have_count(2)
     await expect(zeilen.nth(0)).to_contain_text("reiseunterlagen.pdf")
@@ -5646,7 +5653,7 @@ async def test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vor
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"),
                                  zahlungen=[zahlungen_177()[0], zahlungen_177()[1]], vorher=vorher)
     zeilen = vorschlaege_kasten(seite).locator(".vorschlag")
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
     await expect(zeilen).to_have_count(2)
     # THEN steht in der Zeile des Funds „Ablehnen“ neben „Zuordnen“, die Regel-Zeile hat nur „Zuordnen“
@@ -5670,7 +5677,7 @@ async def test_179_ac5_knopf_ablehnen_neben_zuordnen_fund_verschwindet_regel_vor
     assert ablehnungen_179(seite) == [("Z-S", seite.m.sha("reiseunterlagen.pdf"), "sicher", 92)]
     # WHEN neu geladen wird, THEN kommt er nicht zurück
     await seite.reload()
-    await zahlung_zeilen(seite).nth(0).click()
+    await zahlung_waehlen(seite, 0)
     await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
     await expect(zeilen).to_have_count(2)
     await expect(vorschlag_zeile(seite, "Sicherheit 92 von 100")).to_have_count(0)
@@ -5829,3 +5836,220 @@ def test_203_wortlaute_im_katalog():
 
     werte = set(texte_de.TEXTE.values())
     assert [w for w in NEUE_WORTLAUTE_203 if w not in werte] == []
+
+
+# ==== #202: Aufgabenseite am Desktop (Entwurf A): Reiter „Anhänge / Zahlungen“, Liste und Detail rollen je für sich ====
+
+EINLEITUNG_202 = ("Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg "
+                  "erkannt hat, und Zahlungen ohne Beleg.")
+LISTHINWEIS_202 = "Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen."
+GEWAEHLT = re.compile(r"\bgewaehlt\b")
+
+
+def aufgaben_reiter(seite, name):
+    return seite.locator("#anhaenge").get_by_role("tab", name=re.compile("^" + name))
+
+
+def viele_zahlungen(n):
+    from conftest import zahlung
+
+    return [zahlung(f"Z-{i:02d}", tag_vor(20 + i), -(1000 + i), f"Beispiel Laden {i:02d}", f"Einkauf {i:02d}")
+            for i in range(n)]
+
+
+async def leiste_oben(seite):
+    """Oberkante der Glas-Leiste: bis dorthin muss alles Wichtige sichtbar sein."""
+    return (await seite.locator("#nav").bounding_box())["y"]
+
+
+async def ganz_sichtbar(seite, ort):
+    box, unten = await ort.bounding_box(), await leiste_oben(seite)
+    return box is not None and box["y"] >= 0 and box["y"] + box["height"] <= unten
+
+
+async def alles_ergaenzen(seite):
+    """Ergänzt die echte Antwort um erfundene Weggelassene, eine Buchung, eine gebuchte Buchung und eine Regel."""
+    buchung = {"lieferant": {"name": "Beispiel Buchung GmbH", "nummer": 70001}, "konto": {"name": "Erfundenes Konto"},
+               "stufe": "unsicher", "stufe_grund": "Erfundener Grund", "datum": "2026-12-10", "betrag": 1190,
+               "dateiname": "buchung-beispiel.pdf"}
+
+    async def antwort(route):
+        echt = await route.fetch()
+        daten = await echt.json()
+        daten.update(weggelassen=[{"sha256": "f" * 64, "dateiname": "gruss-beispiel.jpg", "betreff": "Erfundene Grüße",
+                                   "von": "Beispiel Absender <gruss@beispiel.example>"}],
+                     buchungen=[buchung], gebucht=[dict(buchung, lieferant={"name": "Beispiel Gebucht GmbH"})],
+                     regeln=[{"schluessel": "beispiel-regel", "name": "Beispiel Regel AG", "grund": "Bankgebühr",
+                              "zeitpunkt": "2026-12-01T10:00:00+00:00"}])
+        await route.fulfill(response=echt, json=daten)
+
+    await seite.route("**/api/aufgaben", antwort)
+
+
+async def test_202_ac1_reiter_zahlungen_zeigt_die_erste_zahlung_ohne_rollen(anhaenge_seite):
+    seite = await anhaenge_seite(viele_anhaenge(16), zahlungen=viele_zahlungen(6))
+    await expect(anhang_zeilen(seite)).to_have_count(16)
+    await aufgaben_reiter(seite, "Zahlungen").click()
+    erste = zahlung_zeilen(seite).first
+    await expect(erste).to_be_visible()
+    assert await seite.evaluate("scrollY") == 0
+    assert await seite.evaluate("document.querySelector('#anhangListe').scrollTop") == 0
+    assert await ganz_sichtbar(seite, erste)
+
+
+async def test_202_ac2_letzte_zeile_und_detail_zugleich_sichtbar(anhaenge_seite):
+    seite = await anhaenge_seite(viele_anhaenge(24))
+    zeilen = anhang_zeilen(seite)
+    await expect(zeilen).to_have_count(24)
+    await zeilen.nth(23).click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Firma 23")
+    for ort in (zeilen.nth(23), seite.locator("#anhang h2"), knopf(seite, "Archivieren")):
+        assert await ganz_sichtbar(seite, ort), ort
+    assert await seite.evaluate("scrollY") == 0  # die Seite selbst rollt nicht, nur die Liste
+
+
+async def test_202_ac3_tab_wechselt_den_reiter_pfeile_bleiben_im_reiter(anhaenge_seite):
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel())
+    anhaenge, zahlungen = aufgaben_reiter(seite, "Anhänge"), aufgaben_reiter(seite, "Zahlungen")
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await expect(anhaenge).to_have_attribute("aria-selected", "true")
+    await seite.keyboard.press("Tab")
+    await expect(zahlungen).to_have_attribute("aria-selected", "true")
+    await expect(anhaenge).to_have_attribute("aria-selected", "false")
+    await expect(anhang_zeilen(seite).first).to_be_hidden()
+    titel = seite.locator("#zahlung h2")
+    await expect(titel).to_have_text("−4,90 €")
+    for taste, text, i in [("ArrowDown", "+2.500,00 €", 1), ("ArrowDown", "+2.500,00 €", 1),
+                           ("ArrowUp", "−4,90 €", 0), ("ArrowUp", "−4,90 €", 0)]:
+        await seite.keyboard.press(taste)
+        await expect(titel).to_have_text(text)
+        await expect(zahlung_zeilen(seite).nth(i)).to_have_class(GEWAEHLT)
+    await expect(seite.locator("#anhang")).to_be_hidden()
+    await seite.keyboard.press("Shift+Tab")
+    await expect(anhaenge).to_have_attribute("aria-selected", "true")
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await seite.keyboard.press("ArrowDown")
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    # ← → auf der fokussierten Reiterleiste (ARIA-Muster)
+    await anhaenge.focus()
+    await seite.keyboard.press("ArrowRight")
+    await expect(zahlungen).to_have_attribute("aria-selected", "true")
+    await expect(zahlungen).to_be_focused()
+    await seite.keyboard.press("ArrowLeft")
+    await expect(anhaenge).to_have_attribute("aria-selected", "true")
+    await expect(anhaenge).to_be_focused()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+
+
+async def test_202_ac4_tab_im_textfeld_wechselt_den_reiter_nicht(anhaenge_seite):
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel())
+    zahlungen = aufgaben_reiter(seite, "Zahlungen")
+    await zahlungen.click()
+    await seite.locator("#zahlung").get_by_role("radio", name="Anderer Grund", exact=True).check()
+    feld = seite.locator("#zahlung").get_by_placeholder("Grund in ein paar Worten")
+    await feld.fill("Erfundener Grund")
+    await feld.focus()
+    await seite.keyboard.press("Tab")
+    await expect(feld).not_to_be_focused()
+    await expect(zahlungen).to_have_attribute("aria-selected", "true")
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(feld).to_have_value("Erfundener Grund")
+
+
+async def test_202_ac5_reiterleiste_mit_rollen_und_zaehlern(anhaenge_seite):
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel())
+    leiste = seite.locator("#anhaenge [role=tablist]")
+    await expect(leiste).to_be_visible()
+    reiter = leiste.get_by_role("tab")
+    await expect(reiter).to_have_count(2)
+    await expect(reiter).to_have_text([re.compile(r"^Anhänge\s*3$"), re.compile(r"^Zahlungen\s*2$")])
+    await expect(reiter.nth(0)).to_have_attribute("aria-selected", "true")
+    await expect(reiter.nth(1)).to_have_attribute("aria-selected", "false")
+    for i in range(2):
+        ziel = await reiter.nth(i).get_attribute("aria-controls")
+        await expect(seite.locator("#" + ziel)).to_have_attribute("role", "tabpanel")
+    assert await leiste.evaluate("e => getComputedStyle(e).position") == "sticky"
+    liste = await seite.locator("#anhangListe").bounding_box()
+    assert (await leiste.bounding_box())["y"] <= (await anhang_zeilen(seite).first.bounding_box())["y"]
+    assert (await leiste.bounding_box())["y"] >= liste["y"] - 1
+
+
+async def test_202_ac6_weggelassene_unter_anhaengen_der_rest_unter_zahlungen(anhaenge_seite):
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel(), vorher=alles_ergaenzen)
+    nur_zahlungen = [seite.locator(s) for s in ("#zahlungGruppe", "#buchungGruppe", "#gebuchtGruppe", "#regelGruppe")]
+    weggelassen = seite.locator("#weggelassenGruppe")
+    await expect(aufgaben_reiter(seite, "Anhänge")).to_have_attribute("aria-selected", "true")
+    await expect(anhang_zeilen(seite).first).to_be_visible()
+    await expect(weggelassen).to_be_visible()
+    for gruppe in nur_zahlungen:
+        await expect(gruppe).to_be_hidden()
+    await aufgaben_reiter(seite, "Zahlungen").click()
+    await expect(weggelassen).to_be_hidden()
+    await expect(anhang_zeilen(seite).first).to_be_hidden()
+    for gruppe in nur_zahlungen:
+        await expect(gruppe).to_be_visible()
+
+
+async def test_202_ac7_einleitung_hinweis_und_einheitliche_abschnittskoepfe(anhaenge_seite):
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel(), vorher=alles_ergaenzen)
+    einleitung = seite.locator("#anhaenge").get_by_text(EINLEITUNG_202, exact=True)
+    await expect(einleitung).to_be_visible()
+    e, liste, detail = [await o.bounding_box() for o in (einleitung, seite.locator("#anhangListe"),
+                                                         seite.locator("#anhang"))]
+    assert e["y"] + e["height"] <= min(liste["y"], detail["y"]) + 1  # über Liste und Detail
+    # ganze Breite, eingerückt wie die Köpfe (4 px)
+    assert e["x"] <= liste["x"] + 5 and e["x"] + e["width"] >= detail["x"] + detail["width"] - 5
+    await expect(seite.locator("#anhangListe").get_by_text(LISTHINWEIS_202, exact=True)).to_be_visible()
+    koepfe = await seite.evaluate("""[...document.querySelectorAll('#anhaenge .zkopf, #anhaenge .monat')].map(k => {
+        const b = k.querySelector('b'); return [k.id, getComputedStyle(k).textTransform, getComputedStyle(b).textTransform,
+        getComputedStyle(b).fontSize]; })""")
+    assert len(koepfe) >= 6
+    assert all(k[1] == "none" and k[2] == "none" for k in koepfe), koepfe
+    assert len({k[3] for k in koepfe}) == 1, koepfe
+
+
+async def test_202_ac8_keine_doppelten_angaben_im_detail(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await expect(seite.locator("#anhang .dsub")).to_have_text("Ihr Auftrag 2026-118")
+    assert await anhang_angaben(seite) == [
+        ["Warum offen", "Scan ohne lesbaren Text"], ["Eingegangen", "18.12.2026"],
+        ["Von", "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"], ["Datei", "scan-auftrag-118.pdf"]]
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    detail = seite.locator("#zahlung")
+    await expect(detail.locator("h2")).to_have_text("−4,90 €")
+    await expect(detail.locator(".dsub")).to_have_text(f"Beispielbank AG · {lang(tag_vor(30))}")
+    assert await zahlung_angaben(seite) == [["Verwendungszweck", "Kontoführung November"]]
+
+
+async def test_202_ac9_schmal_reiter_ueber_der_liste_und_zurueck(anhaenge_seite):
+    seite = await anhaenge_seite(zahlungen=zahlungen_beispiel(), groesse=HANDY)
+    leiste, detail = seite.locator("#anhaenge [role=tablist]"), seite.locator("#anhang")
+    await expect(leiste).to_be_visible()
+    l, z = [await o.bounding_box() for o in (leiste, anhang_zeilen(seite).first)]
+    assert l["y"] + l["height"] <= z["y"] + 1
+    await expect(detail).to_be_hidden()
+    await anhang_zeile(seite, "Beispiel Bahn").click()
+    await expect(detail.locator("h2")).to_have_text("Beispiel Bahn")
+    await expect(detail.locator("h2")).to_be_visible()
+    await expect(anhang_zeilen(seite).first).to_be_hidden()
+    await expect(leiste).to_be_hidden()
+    await detail.get_by_role("button", name="Zurück zur Liste").click()
+    await expect(leiste).to_be_visible()
+    await expect(anhang_zeilen(seite).first).to_be_visible()
+    await expect(detail).to_be_hidden()
+    await aufgaben_reiter(seite, "Zahlungen").click()
+    await zahlung_zeilen(seite).nth(1).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(seite.locator("#zahlung h2")).to_be_visible()
+    await seite.locator("#zahlung").get_by_role("button", name="Zurück zur Liste").click()
+    await expect(zahlung_zeilen(seite).nth(1)).to_be_visible()
+    await expect(aufgaben_reiter(seite, "Zahlungen")).to_have_attribute("aria-selected", "true")
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+
+
+async def test_202_ac10_ohne_offene_anhaenge_ist_zahlungen_gewaehlt(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await expect(aufgaben_reiter(seite, "Zahlungen")).to_have_attribute("aria-selected", "true")
+    await expect(aufgaben_reiter(seite, "Anhänge")).to_have_attribute("aria-selected", "false")
+    await expect(zahlung_zeilen(seite).first).to_be_visible()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")

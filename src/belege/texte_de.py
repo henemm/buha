@@ -72,7 +72,11 @@ TEXTE = {
     "art.bild": "Bild",
     "art.sonstig": "Datei",
     # #13: Offene Anhänge entscheiden
-    "aufgaben.einleitung": "Diese Anhänge hat das Programm nicht sicher als Beleg erkannt. Entscheide, ob sie ins Archiv kommen.",
+    "aufgaben.einleitung": "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg "
+    "erkannt hat, und Zahlungen ohne Beleg.",
+    # #202: Reiter über der Liste
+    "reiter.anhaenge": "Anhänge",
+    "reiter.zahlungen": "Zahlungen",
     "anhaenge.titel": "Offene Anhänge",
     "anhaenge.anzahl.eins": "1 Anhang",
     "anhaenge.anzahl.viele": "{n} Anhänge",
@@ -104,7 +108,7 @@ TEXTE = {
     "taste.esc": "Esc",
     "taste.a": "A",
     "taste.w": "W",
-    "liste.hinweis": "Mit {↑} {↓} durch die Liste, {?} zeigt alle Kürzel.",
+    "liste.hinweis": "Mit {↑} {↓} durch die Liste, {?} zeigt alle Kürzel, {Tab} wechselt zwischen Anhängen und Zahlungen.",
     "frage.titel": "Wirklich archivieren?",
     "frage.satz": "Das lässt sich nicht rückgängig machen.",
     "frage.ja": "Ja, archivieren",
