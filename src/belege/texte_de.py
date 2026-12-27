@@ -6,6 +6,9 @@ TEXTE = {
     "aufgaben.leer.titel": "Alles erledigt",
     "aufgaben.leer.satz": "Im Moment wartet nichts auf dich.",
     "fehler.verbindung": "Keine Verbindung.",
+    # #281: Fehlerzeile beim Laden einer Ansicht: das eigene Netz fehlt oder BuHa selbst ist gestört
+    "fehler.netz": "Kein Netz. BuHa versucht es von selbst wieder.",
+    "fehler.dienst": "BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.",
     "fehler.nochmal": "Erneut versuchen",
     "neu.titel": "Neue Version verfügbar",
     "neu.satz": "BuHa lädt dabei einmal neu.",
@@ -283,6 +286,8 @@ TEXTE = {
     "suche.leer": "Nichts gefunden.",
     "suche.fehler": "Die Suche hat nicht geklappt. Bitte versuche es noch einmal.",
     "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr.",
+    "link.fehler": "Die Rechnung hinter dem Link ließ sich nicht laden: {grund}. Die Mail bleibt offen. Lade die Rechnung "
+                   "selbst herunter und reiche sie an der Zahlung nach.",  # #249: Fehlerwort `link` samt Grund
     "zuordnen.zahlung.titel": "Gehört zu einer Zahlung?",  # #171: Kasten beim offenen Anhang
     "zuordnen.zahlung.untertitel": "Zahlungen ohne Beleg, die zu diesem Anhang passen.",
     "zuordnen.zahlung.marke": "Zahlung",
@@ -518,6 +523,7 @@ KONNEKTOR = {
     "konnektor.fehler.weg": TEXTE["anhang.fehler.weg"],
     "konnektor.fehler.postfach": TEXTE["anhang.fehler.postfach"],
     "konnektor.fehler.merkliste": TEXTE["aufgaben.fehler.merkliste"],
+    "konnektor.fehler.link": TEXTE["link.fehler"],
     "konnektor.angabe.monat": "Monat als JJJJ-MM, zum Beispiel 2026-12.",
     "konnektor.angabe.kennung": "Kennung des Belegs, mindestens die ersten 6 Zeichen, wie sie belege_monat zeigt.",
     "konnektor.aus.offen.eins": "1 offener Anhang",

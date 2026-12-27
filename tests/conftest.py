@@ -517,6 +517,48 @@ def merkliste(tmp_path):
                                            anhaenge_standard() if anhaenge is None else anhaenge)
 
 
+# ==== #249: Link-Fall (Mail ohne Anhang mit Rechnungslink), erfundener Abruf statt Netz ============================
+
+LINK_249 = "https://shop.example/receipts/abc/download"
+TEXT_249 = f"Guten Tag,\nIhre Quittung steht zum Herunterladen bereit:\n{LINK_249}\nIhr Beispiel Shop\n"
+RECHNUNG_249 = ["Beispiel Shop GmbH", "Musterweg 1, 12345 Musterstadt", "Rechnungsnummer: RE-249",
+                "Rechnungsdatum 01.12.2026", "Summe 119,00 EUR"]
+KUNDENPORTAL_249 = "Rechnung nur im Kundenportal"
+
+
+def link_fall(m: "Merkliste", mail_id: str = "m-link-249", text: str = TEXT_249, merken: bool = True,
+              betreff: str = "Ihre Quittung") -> str:
+    """Eine erfundene Mail ohne Anhang mit Rechnungslink in der Gmail-Attrappe; mit `merken` offen in der Merkliste
+    (teil_id "mail"). Gibt die Prüfsumme der Mail zurück."""
+    import hashlib
+
+    from test_gmail import eml, mail_ohne_anhang
+
+    roh = eml(betreff, text)
+    m.service.nachrichten[mail_id], m.service.rohmails[mail_id] = mail_ohne_anhang(betreff, text), roh
+    sha = hashlib.sha256(roh).hexdigest()
+    if merken:
+        zustand = m.zustand()
+        zustand.setdefault("anhaenge", {})[sha] = {
+            "stand": "offen", "grund": "Rechnung per Link, nicht geladen", "dateiname": "Mail_2027-01-01_Ihre_Quittung.eml",
+            "datum": "2027-01-01", "von": "rechnung@lieferant.example", "betreff": betreff, "mail_id": mail_id,
+            "teil_id": "mail"}
+        with open(m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+            json.dump(zustand, f, indent=2, ensure_ascii=False)
+    return sha
+
+
+def abruf_249(daten: bytes | None = None, grund: str = KUNDENPORTAL_249):
+    """Erfundener Linkabruf: liefert `daten` als PDF, ohne `daten` den Grund; `abruf.aufrufe` hält die Adressen."""
+    from belege.eingang import linkabruf
+
+    def abruf(url, **_):
+        abruf.aufrufe.append(url)
+        return linkabruf.Ergebnis(daten, ".pdf", "") if daten is not None else linkabruf.Ergebnis(None, "", grund)
+    abruf.aufrufe = []
+    return abruf
+
+
 # ==== Buchungen prüfen (#22): erfundene Vorschläge über buchungen.Speicher (#96), Belege im lokalen Archiv ===========
 
 NAMEN_22 = [(70101, "Beispiel Hosting GmbH", "lieferant"), (70102, "Beispiel Mobilfunk AG", "lieferant"),

@@ -316,6 +316,8 @@ def test_235_ac9_offener_eintrag_traegt_den_neuen_grund_weggelassener_bleibt(tmp
 
 # ==== #260: Firmenpostfach-Anhänge archivieren (docs/specs/fast/firmenpostfach-aufgaben.md) =========================
 
+
+
 class _KeinGmail:
     """Gmail darf für `imap:`-Kennungen nicht gefragt werden."""
 
@@ -468,3 +470,81 @@ def test_253_relevanz_messen_laesst_hochgeladene_aus(umgebung, tmp_path, monkeyp
     rc, aus = umgebung("relevanz", "--messen")
     assert rc == 0, aus.err
     assert gefragt == [] and "Gruppe b (vom Menschen weggelassen, bekannt irrelevant): 0 vorgelegt" in aus.out
+
+
+# ==== #249: Link-Fall nur mit der Rechnung aus dem Link archivieren (docs/specs/fast/link-fall-zuordnen.md) ==========
+
+def _link_fall_249(text=None):
+    """Postfach-Attrappe mit einer erfundenen Mail ohne Anhang (m1) und ihr offener Eintrag in der Merkliste."""
+    from conftest import TEXT_249
+    from test_gmail import postfach_154
+
+    service = postfach_154(m1=("Ihre Quittung", text or TEXT_249))
+    h = cli.kern.sha256(service.rohmails["m1"])
+    zustand = {"anhaenge": {h: {"stand": "offen", "grund": erkennung.PER_LINK, "dateiname": "Mail.eml",
+                                "datum": "2027-01-01", "von": "x", "betreff": "Ihre Quittung", "mail_id": "m1",
+                                "teil_id": "mail"}}}
+    return service, zustand, h
+
+
+def test_249_ac1_link_fall_kommt_mit_der_rechnung_ins_archiv(tmp_path):
+    from conftest import LINK_249, RECHNUNG_249, abruf_249, text_pdf
+
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv, dokument_schluessel
+
+    service, zustand, h = _link_fall_249()
+    rechnung, archiv = text_pdf(RECHNUNG_249), LokalesArchiv(tmp_path / "archiv")
+    abruf = abruf_249(rechnung)
+    b = vorlage.archiviere(zustand, h, service, archiv, tmp_path / "m.jsonl", linkabruf=abruf)
+    assert [e.quell_id for e in b.neu] == ["m1/link", "m1/mail"]  # erst die Datei, dann die Mail
+    assert b.neu[0].dateiname == "Link_2027-01-01_Ihre_Quittung.pdf" and b.neu[1].sha256 == h
+    assert archiv.lese(dokument_schluessel(b.neu[0].sha256)) == rechnung
+    assert zustand["anhaenge"] == {} and abruf.aufrufe == [LINK_249]
+
+
+def test_249_ac4_nicht_ladbar_linkfehler_nichts_archiviert_bleibt_offen(tmp_path):
+    from conftest import abruf_249
+
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+
+    service, zustand, h = _link_fall_249()
+    archiv, vorher = LokalesArchiv(tmp_path / "archiv"), json.dumps(zustand)
+    with pytest.raises(vorlage.LinkFehler) as fehler:
+        vorlage.archiviere(zustand, h, service, archiv, tmp_path / "m.jsonl", linkabruf=abruf_249())
+    assert fehler.value.grund == "Rechnung nur im Kundenportal"
+    assert list(archiv.liste("")) == [] and json.dumps(zustand) == vorher
+
+
+def test_249_ac7_mail_mit_betrag_und_nummer_allein_archiviert(tmp_path):
+    from conftest import LINK_249, abruf_249
+
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+
+    text = f"Guten Tag,\nRechnungsnummer: RE-249\nSumme 119,00 EUR\nAls PDF: {LINK_249}\n"
+    service, zustand, h = _link_fall_249(text)
+    abruf = abruf_249()
+    b = vorlage.archiviere(zustand, h, service, LokalesArchiv(tmp_path / "archiv"), tmp_path / "m.jsonl", linkabruf=abruf)
+    assert [e.quell_id for e in b.neu] == ["m1/mail"] and abruf.aufrufe == [LINK_249] and zustand["anhaenge"] == {}
+
+
+def test_249_ac8_anhang_und_mail_ohne_link_wie_bisher_ohne_abruf(tmp_path):
+    from conftest import abruf_249
+
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+
+    abruf, archiv = abruf_249(b"%PDF-1.4 nie geladen"), LokalesArchiv(tmp_path / "archiv")
+    service = FakeGmail({"m2": mail("re.pdf", RECHNUNG)}, {})
+    zustand = {"anhaenge": {cli.kern.sha256(RECHNUNG): {"stand": "offen", "mail_id": "m2", "teil_id": "1"}}}
+    b = vorlage.archiviere(zustand, cli.kern.sha256(RECHNUNG), service, archiv, None, linkabruf=abruf)
+    assert [e.quell_id for e in b.neu] == ["m2/1"]
+    service, zustand, h = _link_fall_249("Guten Tag,\nIhre Quittung folgt per Post.\n")
+    b = vorlage.archiviere(zustand, h, service, archiv, None, linkabruf=abruf)
+    assert [e.quell_id for e in b.neu] == ["m1/mail"] and abruf.aufrufe == []
+    # ohne `linkabruf` (Vorgabe) bleibt auch ein Link-Fall wie bisher: die Mail allein
+    service, zustand, h = _link_fall_249()
+    b = vorlage.archiviere(zustand, h, service, LokalesArchiv(tmp_path / "archiv2"), None)
+    assert [e.quell_id for e in b.neu] == ["m1/mail"]

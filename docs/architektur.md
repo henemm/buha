@@ -79,7 +79,7 @@ kein Skript; Texte aus dem Katalog mit `html.escape`). Mit `BUHA_MAIL_DATEI` tr�
 **Anmeldeseite in der Web-App (#32):** `index.html` enthält neben der Liste die Ansicht „Anmeldung“ mit zwei Formularen
 (Schritt 1 Adresse, Schritt 2 Code) und einer Meldungszeile; `app.js` schaltet mit `hidden` um. `holen()` wirft bei 401
 `NichtAngemeldet` (dann zeigt die App die Anmeldung), bei jedem anderen Fehler und ohne Netz einen gewöhnlichen Fehler
-(Fehlerzeile „Keine Verbindung.“, auch beim Start aus dem Vorrat). `senden(pfad, körper)` schickt die drei Anmelde-Aufrufe
+(Fehlerzeile beim Laden der Ansichten seit #281 „Kein Netz …“ bzw. „BuHa ist gerade gestört …“, auch beim Start aus dem Vorrat). `senden(pfad, körper)` schickt die drei Anmelde-Aufrufe
 als `POST` mit JSON und gibt den Status zurück (200 weiter, 401 Fehler „Code“, 429 „zu viele“, sonst und bei Netzfehler
 „Keine Verbindung.“). Der Knopf „Abmelden“ steht in der Kopfzeile der Liste.
 
@@ -91,10 +91,14 @@ Dienst packt das Quartal erst). Downloads sind Links, kein Abruf der App. Der Se
 Netzabruf betrifft nur Gerüst und Texte, die erst nach dem Vorrat kommen.
 
 **Verbindung kommt von selbst zurück (#240, Muster von Kotoba `outbox.js`, ADR-0033):** Scheitert das Laden einer Liste
-(Aufgaben, Belege, Übergabe) am Netz, also ohne Antwort des Dienstes, fragt die Seite nach 30 s noch einmal, solange sie sichtbar
+(Aufgaben, Belege, Übergabe), fragt die Seite nach 30 s noch einmal, solange sie sichtbar
 ist, und sofort bei `online` oder beim Zurückkehren in die App (`visibilitychange`; unter iOS oft das einzige Zeichen). Gelingt
-es, verschwindet die Fehlerzeile und die Liste steht da, ohne Neuladen. Eine Antwort des Dienstes (etwa 503) wird nicht
-wiederholt, sie bleibt bei „Erneut versuchen“. Steht die Fehlerzeile nicht mehr, weil inzwischen etwas geladen ist, lädt nichts neu.
+es, verschwindet die Fehlerzeile und die Liste steht da, ohne Neuladen. Seit #281 trennt die Fehlerzeile die Fälle (`ladeSatz()`
+in `app.js`): ohne Antwort des Dienstes (kein Status: Abbruch, Zeitgrenze, kein Netz) steht „Kein Netz. BuHa versucht es von selbst
+wieder.“ (`fehler.netz`), bei einer Antwort mit Fehler ohne bekanntes Fehlerwort (etwa 502 mit HTML, 503 ohne Wort, 503 `datenbank`)
+„BuHa ist gerade gestört, an deinem Netz liegt es nicht. …“ (`fehler.dienst`); beide fragen von selbst wieder nach. Ein bekanntes
+Fehlerwort (503 `archiv`, `merkliste`) zeigt seinen eigenen Satz und wird nicht wiederholt, es bleibt bei „Erneut versuchen“. Die
+Zeile verschwindet erst mit einer echten Antwort. Steht die Fehlerzeile nicht mehr, weil inzwischen etwas geladen ist, lädt nichts neu.
 
 Zwischenspeicher: `localStorage`-Schlüssel `buha-anmeldung` mit genau `{adresse, bis}` (`bis` = Anfordern + 10 Minuten,
 Gerätuhr), nie Code oder Token. Steht beim Start oder beim Wechsel in die Anmeldung ein gültiger Eintrag da, zeigt die App
@@ -685,6 +689,12 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 - **Abrufweg je Anbieter (#243, ADR-0036).** Rechnungen, die nicht von selbst ins Belegpostfach kommen, holt der erste
   tragfähige Weg aus der Rangfolge Mail, Link in der Mail, Schnittstelle, Kundenbereich; alle Wege enden in
   `eingang.kern.nimm_auf`. Rangfolge und Anbieterliste: [abrufwege.md](abrufwege.md).
+- **Link-Fall beim Archivieren und Zuordnen (#249, ADR-0037).** Archivieren (Knopf, `belege entscheiden --nimm`,
+  Konnektor) und Zuordnen (Knopf, Hinweis-Vorschläge, Postfach-Fund) einer Mail mit Rechnungslink laden die Rechnung mit
+  derselben Hilfe wie der tägliche Lauf (`gmail.mit_link`, über `vorlage.mit_rechnung`) und legen Datei und Mail ab; der
+  Zahlung gehört die Prüfsumme der Datei. Der Abruf läuft in der Sperre des Laufs, vor der Schreib-Transaktion. Lässt
+  sich keine Rechnung laden, antwortet der Dienst 422 `{"fehler": "link", "grund": …}` und nichts wird archiviert;
+  trägt die Mail selbst Betrag und Nummer, kommt sie wie bisher allein ins Archiv.
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)

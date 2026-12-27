@@ -29,6 +29,8 @@ def stand_von(wort):
 
 GRUND = {"hell": "rgb(242, 244, 240)", "dunkel": "rgb(17, 22, 20)"}  # #165: wie Paula
 TINTE = {"hell": "rgb(26, 37, 33)", "dunkel": "rgb(233, 238, 235)"}
+KEIN_NETZ = "Kein Netz. BuHa versucht es von selbst wieder."  # #281: Ladezeile ohne Antwort des Dienstes
+GESTOERT = "BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder."
 
 
 async def dienst_starten(aiohttp_server, aiohttp_unused_port, buha):
@@ -91,7 +93,7 @@ async def test_ac4_scheitert_der_abruf_kommt_fehlerzeile_und_nochmal_laedt_neu(b
         await seite.route("**/api/aufgaben", lambda r: r.abort())
 
     seite = await buehne(vorher=sperren)
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     knopf = seite.get_by_role("button", name="Erneut versuchen")
     await expect(knopf).to_be_visible()
     assert (await knopf.bounding_box())["height"] >= 44
@@ -233,9 +235,10 @@ async def test_27_ac5_ohne_netz_startet_das_geruest(buehne):
     await seite.context.set_offline(True)
     await seite.reload()
     await expect(seite.locator("h1")).to_have_text("Aufgaben")
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     knopf = seite.get_by_role("button", name="Erneut versuchen")
     await expect(knopf).to_be_visible()
+    await expect(seite.locator("#anmeldung")).to_be_hidden()  # #281 AC-1: weder leere Seite noch Anmeldung
     assert await seite.evaluate("document.fonts.ready.then(f => [...f].some(s => s.family.includes('Bricolage') "
                                 "&& s.status === 'loaded'))")
     assert await seite.evaluate("getComputedStyle(document.querySelector('h1')).fontFamily.replaceAll('\"', '').startsWith('Bricolage')")
@@ -328,6 +331,25 @@ async def test_27_ac10_spaeter_blendet_aus_bis_neu_laden_oder_zurueckkehren(vers
     await expect(karte).to_be_visible()
     assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt
 
+
+async def test_241_karte_nicht_ueber_ungespeicherten_eingaben(versionen):
+    """#241 (PWA-04): Solange ein Eingabefeld ungespeicherten Text hält, erscheint die Karte nicht; danach kommt sie."""
+    seite, ausliefern = versionen
+    karte = seite.locator("#neu")
+    await seite.evaluate("""() => { const f = document.createElement('input'); f.id = 'probefeld'; f.type = 'text';
+      document.body.append(f); }""")
+    await seite.locator("#probefeld").fill("angefangener Hinweis")
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    assert await seite.evaluate("new Promise(f => { const p = () => navigator.serviceWorker.getRegistration()"
+                                ".then(r => r.waiting ? f(true) : setTimeout(p, 50)); p(); })")
+    await seite.evaluate(ZURUECK)
+    await seite.wait_for_timeout(500)
+    await expect(karte).to_be_hidden()  # die neue Fassung ist bereit, die Karte bleibt aus
+    await seite.locator("#probefeld").fill("")  # Text weg (gespeichert oder geleert)
+    await expect(karte).to_be_visible(timeout=5000)
+    await seite.locator("#probefeld").fill("wieder etwas")  # wieder angefangen: Karte geht weg
+    await expect(karte).to_be_hidden()
 
 async def test_27_ac11_unvollstaendige_fassung_wird_verworfen(versionen):
     seite, ausliefern = versionen
@@ -675,7 +697,7 @@ async def test_12_ac8_netzfehler_und_erneut_versuchen(belege_seite):
         await seite.route("**/api/belege", lambda r: r.abort())
 
     seite = await belege_seite(vorher=sperren)
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     knopf = seite.get_by_role("button", name="Erneut versuchen")
     await expect(knopf).to_be_visible()
     await expect(seite.locator("#leer")).to_be_hidden()
@@ -1232,7 +1254,7 @@ async def test_46_f003_kaputte_merkliste_beim_laden_eigener_satz(anhaenge_seite)
     await seite.route("**/api/belege", lambda r: r.abort())
     await seite.locator("#navAufgaben").click()
     await seite.locator("#navBelege").click()
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
 
 
 async def test_46_f003_kaputte_merkliste_beim_entscheiden_eigener_satz(anhaenge_seite):
@@ -7600,7 +7622,7 @@ async def test_239_ac1_haengende_aufgabenliste_endet_nach_zehn_sekunden_mit_noch
     await expect(seite.locator("#fehler")).to_be_hidden()  # vor der Grenze wird gewartet
     await seite.clock.fast_forward(1500)
     await expect(seite.locator("#fehler")).to_be_visible()
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     knopf = seite.get_by_role("button", name="Erneut versuchen")
     await expect(knopf).to_be_visible()
     haengen.clear()  # der Dienst antwortet wieder
@@ -7722,7 +7744,7 @@ async def _tot(seite):
 
 
 async def _keine_verbindung(seite):
-    await expect(seite.locator("#fehler span")).to_have_text("Keine Verbindung.")
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     await expect(seite.locator("#fehler")).to_be_visible()
 
 
@@ -7802,6 +7824,102 @@ async def test_283_alle_ansichten_laden_nur_vom_eigenen_dienst(anhaenge_seite):
     assert fremd == []
     assert any(a.endswith(".woff2") for a in seite.anfragen)  # die Schriften kommen vom Dienst
     assert len(seite.anfragen) > 5  # es wurde wirklich etwas geladen, die Prüfung ist nicht leer
+
+
+# ---- #281: „Kein Netz“ und „BuHa gestört“ getrennt; beides fragt nach 30 s nach, weg erst mit einer Antwort -----------
+
+HTML_502 = "<html><body><h1>502 Bad Gateway</h1></body></html>"  # so antwortet der Webserver, wenn BuHa nicht läuft
+ARCHIV_WEG = "Das Archiv ist gerade nicht erreichbar."
+GESTOERT_FAELLE = {
+    "aufgaben-502-html": ("/api/aufgaben", 502, "text/html", HTML_502),
+    "aufgaben-503-ohne-wort": ("/api/aufgaben", 503, "application/json", "{}"),
+}
+
+
+def _antwort(pfad, status, art, koerper, uhr=False):
+    async def vorher(seite):
+        if uhr:
+            await seite.clock.install()
+        await seite.route("**" + pfad, lambda r: r.fulfill(status=status, content_type=art, body=koerper))
+    return vorher
+
+
+def _abfragen_nach(seite, vorher, ende):
+    return [a for a in seite.anfragen[vorher:] if a.split("?")[0].endswith(ende)]
+
+
+async def _ansicht_oeffnen(seite, pfad):
+    """Erst stehen die Aufgaben da, dann zu den Belegen bzw. zur Übergabe über die Leiste."""
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await seite.locator("#navBelege" if pfad == "/api/belege" else "#navUebergabe").click()
+
+
+async def _gestoert_mit_nochmal(seite):
+    await expect(seite.locator("#fehler span")).to_have_text(GESTOERT)
+    await expect(seite.get_by_role("button", name="Erneut versuchen")).to_be_visible()
+    await expect(seite.locator("#anmeldung")).to_be_hidden()
+
+
+@pytest.mark.parametrize("fall", GESTOERT_FAELLE)
+async def test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz(buehne, fall):
+    seite = await buehne(vorher=_antwort(*GESTOERT_FAELLE[fall]))
+    await _gestoert_mit_nochmal(seite)
+
+
+async def test_281_ac2_belege_datenbank_gestoert_ist_nicht_das_archiv(belege_seite):
+    # ohne Helfer: WebKit leitet Anfragen des Helfers an `route` vorbei
+    seite = await belege_seite(vorher=_antwort("/api/belege", 503, "application/json", '{"fehler": "datenbank"}'))
+    await expect(seite.locator("h1")).to_have_text("Belege")
+    await _gestoert_mit_nochmal(seite)
+
+
+async def test_281_ac3_gestoert_fragt_nach_dreissig_sekunden_von_selbst(buehne):
+    seite = await buehne(vorher=_antwort("/api/aufgaben", 502, "text/html", HTML_502, uhr=True))
+    await expect(seite.locator("#fehler span")).to_have_text(GESTOERT)
+    await seite.unroute("**/api/aufgaben")  # BuHa läuft wieder
+    vorher = len(seite.anfragen)
+    await seite.clock.fast_forward(29000)
+    assert not _abfragen_nach(seite, vorher, "/api/aufgaben")  # vor den 30 s wird nicht gefragt
+    await expect(seite.locator("#fehler span")).to_have_text(GESTOERT)
+    await seite.clock.fast_forward(2000)
+    await _liste_da(seite)
+
+
+async def test_281_ac4_netz_zurueck_zeile_bleibt_bis_der_dienst_antwortet(buehne):
+    seite = await buehne(vorher=lambda s: s.route("**/api/aufgaben", lambda r: r.abort()))
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
+    frei = asyncio.Event()
+
+    async def aufhalten(route):
+        await frei.wait()
+        await route.continue_()
+
+    await seite.unroute("**/api/aufgaben")
+    await seite.route("**/api/aufgaben", aufhalten)
+    vorher = len(seite.anfragen)
+    await seite.evaluate("window.dispatchEvent(new Event('online'))")
+    for _ in range(100):
+        if _abfragen_nach(seite, vorher, "/api/aufgaben"):
+            break
+        await asyncio.sleep(0.05)
+    assert _abfragen_nach(seite, vorher, "/api/aufgaben"), "online fragt nicht nach"
+    await asyncio.sleep(0.3)  # die Anfrage läuft, der Dienst hat noch nicht geantwortet
+    assert await seite.locator("#fehler").is_visible()
+    await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
+    await expect(seite.locator("#leer")).to_be_hidden()
+    frei.set()
+    await _liste_da(seite)
+
+
+@pytest.mark.parametrize("pfad", ["/api/belege", "/api/uebergabe"])
+async def test_281_ac5_archiv_weg_eigener_satz_ohne_nachfrage(buehne, pfad):
+    seite = await buehne(vorher=_antwort(pfad, 503, "application/json", '{"fehler": "archiv"}', uhr=True))
+    await _ansicht_oeffnen(seite, pfad)
+    await expect(seite.locator("#fehler span")).to_have_text(ARCHIV_WEG)
+    vorher = len(seite.anfragen)
+    await seite.clock.fast_forward(61000)
+    assert not _abfragen_nach(seite, vorher, pfad)  # wie #240: bleibt bei „Erneut versuchen“
+    await expect(seite.locator("#fehler span")).to_have_text(ARCHIV_WEG)
 
 
 # ==== #282 (PWA-09): Speichern bleibt bei offener Tastatur sichtbar ================================================
@@ -7898,3 +8016,36 @@ async def test_282_ac5_ohne_visual_viewport_startet_die_app(pruef_seite):
     await asyncio.sleep(0.4)
     assert not await seite.evaluate("document.documentElement.classList.contains('tastatur')")
     assert fehler == []
+
+
+# ==== #249: Ablehnung eines Link-Falls zeigt den Grund (docs/specs/fast/link-fall-zuordnen.md) =====================
+
+SATZ_249 = ("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung nur im Kundenportal. Die Mail bleibt offen. "
+            "Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.")
+LINK_422_249 = {"status": 422, "content_type": "application/json",
+                "body": json.dumps({"fehler": "link", "grund": "Rechnung nur im Kundenportal"})}
+
+
+async def test_249_ac6_archivieren_abgelehnt_zeigt_text_samt_grund(anhaenge_seite):
+    async def vorher(seite):
+        await seite.route("**/api/aufgaben/*/archivieren", lambda r: r.fulfill(**LINK_422_249))
+
+    seite = await anhaenge_seite(vorher=vorher)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await knopf(seite, "Archivieren").click()
+    await expect(seite.locator("#anhang").get_by_text(SATZ_249, exact=True)).to_be_visible()
+    await expect(seite.locator("#anhang").get_by_text("Keine Verbindung.", exact=True)).to_have_count(0)
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+
+
+async def test_249_ac6_zuordnen_abgelehnt_zeigt_text_samt_grund(anhaenge_seite):
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        await seite.route("**/api/zahlungen/*/zuordnen", lambda r: r.fulfill(**LINK_422_249))
+
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_167(), vorher=vorher)
+    await zahlung_waehlen(seite, 0)
+    await zuordnen_knoepfe(seite).click()
+    await expect(vorschlaege_kasten(seite).get_by_text(SATZ_249, exact=True)).to_be_visible()
+    await expect(vorschlaege_kasten(seite).get_by_text("Keine Verbindung.", exact=True)).to_have_count(0)
+    await expect(zahlung_zeilen(seite)).to_have_count(2)

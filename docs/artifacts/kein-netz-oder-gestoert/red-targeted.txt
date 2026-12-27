@@ -1,0 +1,475 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-281
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 778 items / 732 deselected / 46 selected
+
+tests/test_oberflaeche.py FFFFFF..FF..FFFFFFFFFFFF..FFFFFFFFFF.F.F       [ 86%]
+tests/test_anmeldeseite.py FFFFFF                                        [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:83: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:83: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:225: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:225: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:656: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:656: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        - locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Die Liste der offenen Anhänge ist beschädigt. Das…</span>
+        - unexpected value "Die Liste der offenen Anhänge ist beschädigt. Das Archiv ist davon nicht betroffen."
+        13 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:1213: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:1213: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7579: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7579: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7579: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7579: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7629: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7629: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7629: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7629: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7629: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7629: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7629: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7629: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7725: AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7725: AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+    Actual value: Das Archiv ist gerade nicht erreichbar. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        - locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+        - unexpected value "Keine Verbindung."
+        13 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Das Archiv ist gerade nicht erreichbar.</span>
+           - unexpected value "Das Archiv ist gerade nicht erreichbar."
+    
+    Aria snapshot:
+    - text: Das Archiv ist gerade nicht erreichbar.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7725: AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7725: AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7725: AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+    Actual value: Das Archiv ist gerade nicht erreichbar. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Das Archiv ist gerade nicht erreichbar.</span>
+           - unexpected value "Das Archiv ist gerade nicht erreichbar."
+    
+    Aria snapshot:
+    - text: Das Archiv ist gerade nicht erreichbar.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7725: AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7732: AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7732: AssertionError: Locator expected to have text 'BuHa ist gerade gestört, an deinem Netz liegt es nicht. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7744: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7744: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Das Archiv ist gerade nicht erreichbar.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7772: AssertionError: Locator expected to have text 'Das Archiv ist gerade nicht erreichbar.'
+E   AssertionError: Locator expected to have text 'Das Archiv ist gerade nicht erreichbar.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_oberflaeche.py:7772: AssertionError: Locator expected to have text 'Das Archiv ist gerade nicht erreichbar.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_anmeldeseite.py:185: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_anmeldeseite.py:185: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_anmeldeseite.py:220: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_anmeldeseite.py:220: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_anmeldeseite.py:561: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+E   AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+    Actual value: Keine Verbindung. 
+    Call log:
+      - Expect "to_have_text" locator("#fehler span") with timeout 5000ms
+      - waiting for locator("#fehler span")
+        14 × locator resolved to <span id="fehlerText" data-t="fehler.verbindung">Keine Verbindung.</span>
+           - unexpected value "Keine Verbindung."
+    
+    Aria snapshot:
+    - text: Keine Verbindung.
+/Users/hem/Developer/buha/.claude/worktrees/issue-281/tests/test_anmeldeseite.py:561: AssertionError: Locator expected to have text 'Kein Netz. BuHa versucht es von selbst wieder.'
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_ac4_scheitert_der_abruf_kommt_fehlerzeile_und_nochmal_laedt_neu[chromium]
+FAILED tests/test_oberflaeche.py::test_ac4_scheitert_der_abruf_kommt_fehlerzeile_und_nochmal_laedt_neu[webkit]
+FAILED tests/test_oberflaeche.py::test_27_ac5_ohne_netz_startet_das_geruest[chromium]
+FAILED tests/test_oberflaeche.py::test_27_ac5_ohne_netz_startet_das_geruest[webkit]
+FAILED tests/test_oberflaeche.py::test_12_ac8_netzfehler_und_erneut_versuchen[chromium]
+FAILED tests/test_oberflaeche.py::test_12_ac8_netzfehler_und_erneut_versuchen[webkit]
+FAILED tests/test_oberflaeche.py::test_46_f003_kaputte_merkliste_beim_laden_eigener_satz[chromium]
+FAILED tests/test_oberflaeche.py::test_46_f003_kaputte_merkliste_beim_laden_eigener_satz[webkit]
+FAILED tests/test_oberflaeche.py::test_239_ac1_haengende_aufgabenliste_endet_nach_zehn_sekunden_mit_nochmal[chromium-kopf]
+FAILED tests/test_oberflaeche.py::test_239_ac1_haengende_aufgabenliste_endet_nach_zehn_sekunden_mit_nochmal[chromium-halb]
+FAILED tests/test_oberflaeche.py::test_239_ac1_haengende_aufgabenliste_endet_nach_zehn_sekunden_mit_nochmal[webkit-kopf]
+FAILED tests/test_oberflaeche.py::test_239_ac1_haengende_aufgabenliste_endet_nach_zehn_sekunden_mit_nochmal[webkit-halb]
+FAILED tests/test_oberflaeche.py::test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst[chromium]
+FAILED tests/test_oberflaeche.py::test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst[webkit]
+FAILED tests/test_oberflaeche.py::test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort[chromium-online]
+FAILED tests/test_oberflaeche.py::test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort[chromium-visibilitychange]
+FAILED tests/test_oberflaeche.py::test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort[webkit-online]
+FAILED tests/test_oberflaeche.py::test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort[webkit-visibilitychange]
+FAILED tests/test_oberflaeche.py::test_240_ac3_im_hintergrund_wird_nicht_gefragt_erst_beim_zurueckkehren[chromium]
+FAILED tests/test_oberflaeche.py::test_240_ac3_im_hintergrund_wird_nicht_gefragt_erst_beim_zurueckkehren[webkit]
+FAILED tests/test_oberflaeche.py::test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz[chromium-aufgaben-502-html]
+FAILED tests/test_oberflaeche.py::test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz[chromium-aufgaben-503-ohne-wort]
+FAILED tests/test_oberflaeche.py::test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz[chromium-belege-503-datenbank]
+FAILED tests/test_oberflaeche.py::test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz[webkit-aufgaben-502-html]
+FAILED tests/test_oberflaeche.py::test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz[webkit-aufgaben-503-ohne-wort]
+FAILED tests/test_oberflaeche.py::test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz[webkit-belege-503-datenbank]
+FAILED tests/test_oberflaeche.py::test_281_ac3_gestoert_fragt_nach_dreissig_sekunden_von_selbst[chromium]
+FAILED tests/test_oberflaeche.py::test_281_ac3_gestoert_fragt_nach_dreissig_sekunden_von_selbst[webkit]
+FAILED tests/test_oberflaeche.py::test_281_ac4_netz_zurueck_zeile_bleibt_bis_der_dienst_antwortet[chromium]
+FAILED tests/test_oberflaeche.py::test_281_ac4_netz_zurueck_zeile_bleibt_bis_der_dienst_antwortet[webkit]
+FAILED tests/test_oberflaeche.py::test_281_ac5_archiv_weg_eigener_satz_ohne_nachfrage[chromium-/api/uebergabe]
+FAILED tests/test_oberflaeche.py::test_281_ac5_archiv_weg_eigener_satz_ohne_nachfrage[webkit-/api/uebergabe]
+FAILED tests/test_anmeldeseite.py::test_ac2_401_zeigt_anmeldung_netzfehler_zeigt_keine_verbindung[chromium]
+FAILED tests/test_anmeldeseite.py::test_ac2_401_zeigt_anmeldung_netzfehler_zeigt_keine_verbindung[webkit]
+FAILED tests/test_anmeldeseite.py::test_ac2_start_ohne_netz_zeigt_keine_verbindung[chromium]
+FAILED tests/test_anmeldeseite.py::test_ac2_start_ohne_netz_zeigt_keine_verbindung[webkit]
+FAILED tests/test_anmeldeseite.py::test_ac10_beendete_sitzung_fuehrt_zur_anmeldeseite[chromium]
+FAILED tests/test_anmeldeseite.py::test_ac10_beendete_sitzung_fuehrt_zur_anmeldeseite[webkit]
+=========== 38 failed, 8 passed, 732 deselected in 199.32s (0:03:19) ===========

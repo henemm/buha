@@ -128,7 +128,7 @@ function anmeldungZeigen() {
 let ladung = 0; // nur die Antwort des letzten Ladens zählt; ein früherer Wechsel der Ansicht wird verworfen
 async function aufgabenLaden(waehle = null) {
   const nr = ++ladung;
-  $('#leer').hidden = $('#fehler').hidden = true;
+  $('#leer').hidden = true; // #281: die Fehlerzeile bleibt, bis der Dienst antwortet
   try {
     const antwort = await holen('/api/aufgaben');
     if (nr !== ladung) return;
@@ -143,10 +143,7 @@ async function aufgabenLaden(waehle = null) {
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
-    ansicht(true, 'aufgaben.titel');
-    $('#fehlerText').textContent = T[fehler.fehler === 'merkliste' ? 'aufgaben.fehler.merkliste' : 'fehler.verbindung'];
-    $('#fehler').hidden = false;
-    wiederPlanen(fehler);
+    ladeFehler(fehler, 'aufgaben.titel');
   }
 }
 
@@ -281,10 +278,9 @@ function belegZeigen(b) {
   angabenSetzen('#belegHerkunft', [['beleg.quelle', T['quelle.' + b.quelle] ?? b.quelle], ['beleg.von', b.von],
     ['beleg.betreff', b.betreff], ['beleg.datei', b.dateiname + ' · ' + groesse(b.groesse)], ['beleg.art', art(b)]]);
 }
-/** Wie die Aufgaben; 503 heißt: das Archiv ist nicht erreichbar. Beim Öffnen ist der neueste Beleg gewählt. */
+/** Wie die Aufgaben; 503 `archiv` heißt: das Archiv ist nicht erreichbar, andere Störungen siehe ladeFehler. Beim Öffnen ist der neueste Beleg gewählt. */
 async function belegeLaden() {
   const nr = ++ladung;
-  $('#fehler').hidden = true;
   try {
     const antwort = await holen('/api/belege');
     if (nr !== ladung) return;
@@ -299,10 +295,7 @@ async function belegeLaden() {
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
-    ansicht(true, 'belege.titel');
-    $('#fehlerText').textContent = T[fehler.status === 503 ? 'belege.fehler.archiv' : 'fehler.verbindung'];
-    $('#fehler').hidden = false;
-    wiederPlanen(fehler);
+    ladeFehler(fehler, 'belege.titel');
   }
 }
 
@@ -619,6 +612,11 @@ async function postSenden(pfad, koerper) {
 const anhangSenden = (sha, weg) => postSenden('/api/aufgaben/' + sha + '/' + weg);
 const zahlungPfad = (z, weg) => '/api/zahlungen/' + encodeURIComponent(z.finom_id) + '/' + weg;
 const FEHLER = { 409: 'anhang.fehler.lauf', 410: 'anhang.fehler.weg' };
+/** #249: Fehlerwort `link`: der Satz samt Grund aus der Antwort, unter eigenem Schlüssel für die Meldungen. */
+function linkFehler(daten) {
+  T['link.fehler.grund'] = T['link.fehler'].replace('{grund}', () => daten?.grund ?? '');
+  return 'link.fehler.grund';
+}
 const FEHLER_503 = { archiv: 'belege.fehler.archiv', merkliste: 'aufgaben.fehler.merkliste' };
 async function entscheiden(weg) {
   const a = stapel.find(x => x.sha256 === offen);
@@ -627,7 +625,7 @@ async function entscheiden(weg) {
   $('#archivieren').disabled = $('#weglassen').disabled = true;
   anhangMeldung();
   const nr = ladung; // wechselt die Ansicht während der Anfrage, ändert sich nur der Stand, nicht das Bild
-  const [status, fehler] = await anhangSenden(a.sha256, weg);
+  const [status, fehler, daten] = await anhangSenden(a.sha256, weg);
   $('#archivieren').disabled = $('#weglassen').disabled = false;
   if (status === 401) return anmeldungZeigen();
   const i = stapel.findIndex(x => x.sha256 === a.sha256);
@@ -638,6 +636,7 @@ async function entscheiden(weg) {
   }
   if (status === 404) return aufgabenLaden();
   if (status !== 200) {
+    if (fehler === 'link') return anhangMeldung(linkFehler(daten));
     return anhangMeldung(FEHLER[status] ?? (status === 503 ? (FEHLER_503[fehler] ?? 'anhang.fehler.postfach')
       : 'fehler.verbindung'), status === 0);
   }
@@ -879,7 +878,7 @@ async function zuordnen(p, v, vomAnhang = false) {
   }
   if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
   if (status === 404) return aufgabenLaden();
-  const meldung = ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
+  const meldung = fehler === 'link' ? linkFehler(daten) : ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
   if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung);
   offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
@@ -1001,10 +1000,11 @@ async function hinweisPost(p, weg, koerper) {
   return antwort;
 }
 /** Fehler wie bei den vorhandenen Knöpfen; 404 und ein überholter Vorschlag laden die Liste neu. */
-function hinweisFehler(p, status, fehler) {
+function hinweisFehler(p, status, fehler, daten) {
   if (status === 401) return anmeldungZeigen();
   if (status === 404 || (status === 409 && (fehler === 'nicht-offen' || fehler === 'zahlung'))) return aufgabenLaden(offen);
   if (offen !== hinweisKennung(p)) return;
+  if (fehler === 'link') return hinweisMeldung(linkFehler(daten));
   hinweisMeldung(ZUORDNEN_FEHLER[fehler] ?? QUELLE_FEHLER[fehler] ?? (status === 409 ? 'anhang.fehler.lauf'
     : status === 410 ? 'zuordnen.fehler.weg' : status === 403 ? 'fehler.nur_lesen' : status === 400 ? 'fehler.unerwartet'
     : zahlungFehler(status, fehler)));
@@ -1022,7 +1022,7 @@ async function hinweisEntscheiden(p, e, weg) {
   if (hinweisLaeuft) return;
   const nr = ladung, a = e.aktion ?? {};
   const [status, fehler, daten] = await hinweisPost(p, 'hinweis/' + e.nr + '/' + weg);
-  if (status !== 200) return hinweisFehler(p, status, fehler);
+  if (status !== 200) return hinweisFehler(p, status, fehler, daten);
   if (weg === 'verwerfen' || a.aktion === 'quelle') {
     hinweisStand(p, daten.stand, daten.verlauf);
     return a.aktion === 'quelle' && weg === 'uebernehmen' && aufgabenLaden(hinweisKennung(p)); // die neue Belegquelle im Kasten
@@ -1649,7 +1649,6 @@ function reiter(q) {
 }
 async function uebergabeLaden(bleib = null) {
   const nr = ++ladung;
-  $('#fehler').hidden = true;
   try {
     const antwort = await holen('/api/uebergabe');
     if (nr !== ladung) return;
@@ -1665,9 +1664,7 @@ async function uebergabeLaden(bleib = null) {
   } catch (fehler) {
     if (nr !== ladung) return;
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
-    ansicht(true, 'uebergabe.titel');
-    $('#fehler').hidden = false;
-    wiederPlanen(fehler);
+    ladeFehler(fehler, 'uebergabe.titel');
   }
 }
 
@@ -1745,14 +1742,24 @@ for (const [id, ziel] of [['#navAufgaben', '/'], ['#navBelege', '/#belege'], ['#
 addEventListener('popstate', seiteLaden);
 
 // ---- #240: Verbindung kommt von selbst zurück (Vorbild Kotoba outbox.js) -------------------------------------------
-// Scheitert das Laden am Netz (kein Status: Abbruch, Zeitgrenze), fragt die Seite nach 30 s noch einmal, solange sie
-// sichtbar ist, und sofort bei `online` oder beim Zurückkehren in die App (unter iOS oft das einzige Zeichen). Eine
-// Antwort des Dienstes (etwa 503) wird nicht wiederholt; dafür bleibt der Knopf zum Wiederholen.
+// Scheitert das Laden am Netz (kein Status: Abbruch, Zeitgrenze) oder ist BuHa gestört (#281), fragt die Seite nach 30 s
+// noch einmal, solange sie sichtbar ist, und sofort bei `online` oder beim Zurückkehren in die App (unter iOS oft das
+// einzige Zeichen). Ein bekanntes Fehlerwort (archiv, merkliste) wird nicht wiederholt; dafür bleibt der Knopf.
 const WIEDER_MS = 30e3;
 let netzFehlt = false, wiederUhr = 0;
+/** #281: Satz der Fehlerzeile: kein Status heißt kein Netz, ein bekanntes Fehlerwort seinen Satz, sonst BuHa gestört. */
+const bekannt = fehler => fehler.status === 503 ? FEHLER_503[fehler.fehler] : undefined;
+const ladeSatz = fehler => fehler.status === undefined ? 'fehler.netz' : bekannt(fehler) ?? 'fehler.dienst';
+/** Fehlerzeile der drei Loader (Aufgaben, Belege, Übergabe); sie verschwindet erst mit einer Antwort des Dienstes. */
+function ladeFehler(fehler, titel) {
+  ansicht(true, titel);
+  $('#fehlerText').textContent = T[ladeSatz(fehler)];
+  $('#fehler').hidden = false;
+  wiederPlanen(fehler);
+}
 function wiederPlanen(fehler) {
   clearTimeout(wiederUhr);
-  netzFehlt = fehler.status === undefined;
+  netzFehlt = bekannt(fehler) === undefined;
   if (netzFehlt) wiederUhr = setTimeout(wiederLaden, WIEDER_MS);
 }
 function wiederLaden() {
@@ -1771,9 +1778,13 @@ $('#zurueck').addEventListener('click', () => document.body.classList.remove('be
 // Eine neue Fassung wartet im Helfer (sw.js), bis man auf #neuLaden tippt; ohne Tipp lädt die Seite nie neu.
 let helfer = null, gewollt = false;
 // WebKit nennt nach der ersten Installation kurz den schon aktiven Helfer als wartenden (#61); der zählt nicht.
+// #241 (PWA-04): Solange ein sichtbares Eingabefeld ungespeicherten Text hält, kommt kein Hinweis und kein Neuladen;
+// Suchfelder zählen nicht (ein Filter, kein Text zum Sichern).
+const eingabeOffen = () => [...document.querySelectorAll('input, textarea')].some(f =>
+  !['search', 'checkbox', 'radio', 'file', 'hidden', 'button', 'submit'].includes(f.type) && f.value.trim() && f.offsetParent);
 const wartet = () => {
   const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
-  return w && betreut && w !== betreut && w.state === 'installed' ? w : null;
+  return w && betreut && !eingabeOffen() && w !== betreut && w.state === 'installed' ? w : null;
 };
 // #236: Versionswort. Der wartende Helfer kennt das Wort der neuen Fassung, der steuernde das der laufenden.
 /** Wort eines Helfers; null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
@@ -1840,9 +1851,12 @@ function helferStarten() {
   }).catch(() => {});
 }
 $('#neuLaden').onclick = uebernehmen;
-$('#neuSpaeter').onclick = () => { $('#neu').hidden = true; }; // die alte Fassung läuft weiter
+// Nach dem Speichern oder Leeren erscheint die Karte; beim Tippen geht sie wieder weg.
+let spaeter = false; // das Ausblenden per Knopf gilt, bis man in die App zurückkehrt
+for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => { if (!spaeter) neueVersionZeigen(); });
+$('#neuSpaeter').onclick = () => { spaeter = true; $('#neu').hidden = true; }; // die alte Fassung läuft weiter
 // #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') neueVersionZeigen(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { spaeter = false; neueVersionZeigen(); } });
 
 // ---- Tastatur (#57): Liste, Öffnen, Suche, Entscheiden, Übersicht; Buchstaben-Kürzel abschaltbar ---------------------
 /** {x} im Wortlaut wird zum Tastenzeichen x, der Rest bleibt Text. */
