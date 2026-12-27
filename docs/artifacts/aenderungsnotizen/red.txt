@@ -1,0 +1,33 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-238-aenderungsnotizen
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 5 items
+
+tests/test_notizen.py FF.F.                                              [100%]
+
+=================================== FAILURES ===================================
+E   assert 0 >= 1
+     +  where 0 = hoechste_notiz()
+/Users/hem/Developer/buha/.claude/worktrees/issue-238-aenderungsnotizen/tests/test_notizen.py:73: assert 0 >= 1
+E   AssertionError: assert {'notiz.mehr'...e': None, ...} == {'notiz.mehr'...einmal:', ...}
+      
+      Differing items:
+      {'notiz.mehrere': None} != {'notiz.mehrere': '{n} Aktualisierungen auf einmal:'}
+      {'notiz.aktualisiert': None} != {'notiz.aktualisiert': 'Aktualisiert'}
+      {'notiz.weitere': None} != {'notiz.weitere': 'und {n} weitere.'}
+      {'notiz.jetzt': None} != {'notiz.jetzt': 'Du benutzt jetzt {wort}.'}
+      {'notiz.weniger': None} != {'notiz.weniger': 'Weniger'}...
+      
+      ...Full output truncated, use '-vv' to show
+/Users/hem/Developer/buha/.claude/worktrees/issue-238-aenderungsnotizen/tests/test_notizen.py:84: AssertionError: assert {'notiz.mehr'...e': None, ...} == {'notiz.mehr'...einmal:', ...}
+E   AssertionError: Die App hat einen neuen Stand ohne Notiz: Schreibe die Notiz 1 in den Textkatalog src/belege/texte_de.py (notiz.1.satz und bei Bedarf notiz.1.punkt.1, einfache Sprache) und trage in tests/notizen_stand.json als letzten Eintrag "9321fd2516f05577": 1 ein. Ist der bisher letzte Eintrag noch nicht ausgeliefert, ersetze ihn stattdessen durch "9321fd2516f05577": 1.
+    assert not ['Die App hat einen neuen Stand ohne Notiz: Schreibe die Notiz 1 in den Textkatalog src/belege/texte_de.py (notiz.1.sa...": 1 ein. Ist der bisher letzte Eintrag noch nicht ausgeliefert, ersetze ihn stattdessen durch "9321fd2516f05577": 1.']
+/Users/hem/Developer/buha/.claude/worktrees/issue-238-aenderungsnotizen/tests/test_notizen.py:114: AssertionError: Die App hat einen neuen Stand ohne Notiz: Schreibe die Notiz 1 in den Textkatalog src/belege/texte_de.py (notiz.1.satz und bei Bedarf notiz.1.punkt.1, einfache Sprache) und trage in tests/notizen_stand.json als letzten Eintrag "9321fd2516f05577": 1 ein. Ist der bisher letzte Eintrag noch nicht ausgeliefert, ersetze ihn stattdessen durch "9321fd2516f05577": 1.
+=========================== short test summary info ============================
+FAILED tests/test_notizen.py::test_ac1_notizen_im_katalog_sind_lueckenlos - a...
+FAILED tests/test_notizen.py::test_ac1_sichtbare_texte_der_karte_stehen_im_katalog
+FAILED tests/test_notizen.py::test_jede_app_version_hat_eine_notiz - Assertio...
+========================= 3 failed, 2 passed in 0.11s ==========================

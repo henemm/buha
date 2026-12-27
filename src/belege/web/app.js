@@ -117,7 +117,9 @@ function ansicht(liste, titel, schritt) {
   $('#schritt2').hidden = schritt !== 2;
   meldung();
   knoepfe();
-  queueMicrotask(hinweiseZeigen); // erst wenn der Aufrufer seinen Bereich wieder zeigt: ausgeblendete Eingaben zählen nicht als offen
+  anmeldungGesehen(liste);
+  // erst wenn der Aufrufer seinen Bereich wieder zeigt: ausgeblendete Eingaben zählen nicht als offen
+  queueMicrotask(() => { if (helferFertig || ohneHelferBeimLaden) hinweiseZeigen(); });
 }
 const schritt1 = () => ansicht(false, 'anmeldung.adresse.titel', 1);
 function schritt2(a) {
@@ -1841,19 +1843,19 @@ const wartet = () => {
   return w && betreut && !eingabeOffen() && w !== betreut && w.state === 'installed' ? w : null;
 };
 // #236: Versionswort. Der wartende Helfer kennt das Wort der neuen Fassung, der steuernde das der laufenden.
-/** Wort eines Helfers; null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
-function helferWort(w) {
+/** Antwort eines Helfers auf {typ} ('wort' oder 'kennung'); null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
+function helferFrage(w, typ) {
   if (!w) return Promise.resolve(null);
   return new Promise(fertig => {
     const k = new MessageChannel();
     k.port1.onmessage = m => fertig(typeof m.data === 'string' && m.data ? m.data : null);
     setTimeout(() => fertig(null), 1500);
-    try { w.postMessage({ typ: 'wort' }, [k.port2]); } catch { fertig(null); }
+    try { w.postMessage({ typ }, [k.port2]); } catch { fertig(null); }
   });
 }
 /** Wort der laufenden Fassung: vom steuernden Helfer, sonst über /api/version; ohne Wort null. */
 async function laufendesWort() {
-  const wort = await helferWort(navigator.serviceWorker?.controller);
+  const wort = await helferFrage(navigator.serviceWorker?.controller, 'wort');
   if (wort) return wort;
   try {
     return (await holen('/api/version')).wort || null;
@@ -1865,28 +1867,165 @@ async function versionZeigen() {
   $('#versionWort').textContent = wort ?? '';
   $('#version').hidden = !wort;
 }
-const neueVersionZeigen = () => {
+// #238: Änderungsnotizen. Der Katalog hält je Auslieferung notiz.<n>.satz und notiz.<n>.punkt.<k>; der Merker je Gerät
+// die höchste Notiz, die dieses Gerät gezeigt bekam. Die Karte #neu zeigt entweder die wartende Fassung oder, nach dem
+// Start, was die eigene Fassung seit dem Merker bringt.
+const GESEHEN = 'buha-notiz-gesehen', NEU_SPAETER = $('#neuSpaeter'), NEU_LADEN = $('#neuLaden');
+let merkerHier = null, karteArt = null, karteFuer = null, wartendeHoechste = null; // karteArt: 'neu' oder 'aktualisiert'
+// Merker und „Aktualisiert“ erst, wenn die App angemeldet erscheint; neues Gerät nach dem Zustand beim Laden.
+const ohneHelferBeimLaden = !navigator.serviceWorker?.controller;
+let angemeldet = false, helferFertig = false; // helferFertig: register() aufgelöst oder gescheitert
+/** Notizen mit Nummer > von und ≤ bis als [{nummer, satz, punkte}], neueste zuerst (mit von = 0 alle, #266). */
+function notizenSeit(texte, von, bis) {
+  const liste = [];
+  for (let n = 1; texte[`notiz.${n}.satz`]; n++) {
+    const punkte = [];
+    for (let k = 1; texte[`notiz.${n}.punkt.${k}`]; k++) punkte.push(texte[`notiz.${n}.punkt.${k}`]);
+    if (n > von && n <= bis) liste.unshift({ nummer: n, satz: texte[`notiz.${n}.satz`], punkte });
+  }
+  return liste;
+}
+globalThis.notizenSeit = notizenSeit;
+const hoechsteNotiz = texte => notizenSeit(texte, 0, Infinity)[0]?.nummer ?? 0;
+function merkerRoh() {
+  try { return localStorage.getItem(GESEHEN) ?? merkerHier; } catch { return merkerHier; }
+}
+/** Der Merker; fehlt er (oder ist keine Zahl), gilt die eigene höchste Notiz − 1, ist er größer, die eigene. */
+function merker() {
+  const eigene = hoechsteNotiz(T), roh = merkerRoh();
+  return Math.min(/^\d+$/.test(roh ?? '') ? Number(roh) : eigene - 1, eigene);
+}
+function merkerSetzen(n) {
+  merkerHier = String(n);
+  try { localStorage.setItem(GESEHEN, merkerHier); } catch {}
+}
+/** Neues Gerät (kein Merker und noch kein steuernder Helfer): ab der eigenen höchsten Notiz, ohne Karte. */
+function merkerStarten() {
+  if (angemeldet && !/^\d+$/.test(merkerRoh() ?? '') && ohneHelferBeimLaden) merkerSetzen(hoechsteNotiz(T));
+}
+/** Aus ansicht(): beim Wechsel zur angemeldeten App Merker setzen und nachholen, was beim Start wartete. */
+function anmeldungGesehen(liste) {
+  if (!liste) {
+    angemeldet = false;
+    if (karteArt === 'aktualisiert') { $('#neu').hidden = true; karteArt = null; } // der Merker bleibt
+    return;
+  }
+  if (angemeldet) return;
+  angemeldet = true;
+  merkerStarten();
+  if (helferFertig || ohneHelferBeimLaden) neueVersionZeigen();
+}
+function liste(zeilen, klasse) {
+  const ul = el('ul', klasse);
+  ul.append(...zeilen.map(z => (typeof z === 'string' ? el('li', null, z) : z)));
+  return ul;
+}
+/** Neuerungen in die Karte: eine → ihr Satz, mehrere → Anzahl und bis zu vier Sätze, keine → Standardsatz. Den Knopf
+ *  für die Einzelheiten gibt es nur, wenn es welche gibt (Punkte oder mehr als vier Notizen). */
+function neuerungenSetzen(notizen, knoepfe) {
+  const [erste] = notizen, viele = notizen.length > 1;
+  const kopf = el('p', 'notiz', viele ? T['notiz.mehrere'].replace('{n}', notizen.length) : erste ? erste.satz : T['notiz.standard']);
+  const kurz = el('div'), einzeln = el('div');
+  if (viele) {
+    kurz.append(liste(notizen.slice(0, 4).map(n => n.satz)));
+    if (notizen.length > 4) kurz.append(el('p', 'notiz', T['notiz.weitere'].replace('{n}', notizen.length - 4)));
+    einzeln.append(liste(notizen.map(n => {
+      const li = el('li', null, n.satz);
+      if (n.punkte.length) li.append(liste(n.punkte, 'punkte'));
+      return li;
+    })));
+  } else if (erste?.punkte.length) einzeln.append(liste(erste.punkte, 'punkte'));
+  einzeln.hidden = true;
+  $('#neuNotizen').replaceChildren(kopf, kurz, einzeln);
+  const mehr = notizen.length > 4 || notizen.some(n => n.punkte.length);
+  $('#neuZeile').replaceChildren(...(mehr ? [mehrKnopf(kurz, einzeln)] : []), ...knoepfe);
+}
+function mehrKnopf(kurz, einzeln) {
+  const k = el('button', 'mehr', T['notiz.mehr']);
+  Object.assign(k, { type: 'button', id: 'neuMehr' });
+  k.setAttribute('aria-expanded', 'false');
+  k.onclick = () => {
+    const offen = einzeln.hidden;
+    einzeln.hidden = !offen;
+    kurz.hidden = offen;
+    k.textContent = T[offen ? 'notiz.weniger' : 'notiz.mehr'];
+    k.setAttribute('aria-expanded', String(offen));
+  };
+  return k;
+}
+/** Textkatalog der wartenden Fassung aus ihrem Vorrat; nie über fetch, den beantwortet noch der laufende Helfer. */
+async function wartendeTexte(w) {
+  const kennung = await helferFrage(w, 'kennung');
+  try {
+    if (!kennung || !(await caches.has('buha-' + kennung))) return null;
+    const antwort = await (await caches.open('buha-' + kennung)).match('/api/texte/de');
+    return antwort ? await antwort.json() : null;
+  } catch { return null; }
+}
+/** Karte nach dem Start: Die eigene Fassung bringt Notizen über dem Merker; sie erscheinen einmal. */
+async function aktualisiertZeigen() {
+  if (!angemeldet) return;
+  const eigene = hoechsteNotiz(T), von = merker();
+  if (karteArt || eigene <= von) return;
+  merkerSetzen(eigene); // erneutes Laden wiederholt sie nicht
+  karteArt = 'aktualisiert';
+  const ok = el('button', 'btn', T['notiz.ok']);
+  ok.type = 'button';
+  ok.onclick = () => { $('#neu').hidden = true; karteArt = null; };
+  $('#neuTitel').textContent = T['notiz.aktualisiert'];
+  $('#neuSatz').hidden = true;
+  neuerungenSetzen(notizenSeit(T, von, eigene), [ok]);
+  $('#neu').hidden = false;
+  const wort = await laufendesWort();
+  if (karteArt !== 'aktualisiert' || !wort) return;
+  $('#neuSatz').textContent = T['notiz.jetzt'].replace('{wort}', wort);
+  $('#neuSatz').hidden = false;
+}
+const versionskarteZeigen = () => {
   const w = wartet();
-  $('#neu').hidden = !w;
-  installierenPruefen(); // #285: Die Versionskarte hat Vorrang
-  if (w) helferWort(w).then(wort => {
-    if (T['neu.satz']) $('#neuSatz').textContent = wort ? T['version.satz'].replace('{wort}', wort) : T['neu.satz'];
+  if (!w) {
+    if (karteArt === 'neu') { $('#neu').hidden = true; karteArt = null; }
+    return aktualisiertZeigen();
+  }
+  if (karteArt === 'neu' && karteFuer === w) { $('#neu').hidden = false; return; } // schon gebaut: Klicks bauen nichts neu
+  if (karteArt !== 'neu') {
+    karteArt = 'neu';
+    $('#neuTitel').textContent = T['neu.titel'];
+    $('#neuSatz').hidden = false;
+    $('#neuNotizen').replaceChildren();
+    $('#neuZeile').replaceChildren(NEU_SPAETER, NEU_LADEN);
+  }
+  karteFuer = w;
+  $('#neu').hidden = false;
+  Promise.all([helferFrage(w, 'wort'), wartendeTexte(w)]).then(([wort, texte]) => {
+    if (!T['neu.satz'] || karteArt !== 'neu') return;
+    $('#neuSatz').textContent = wort ? T['version.satz'].replace('{wort}', wort) : T['neu.satz'];
+    wartendeHoechste = texte ? hoechsteNotiz(texte) : null;
+    neuerungenSetzen(texte ? notizenSeit(texte, merker(), wartendeHoechste) : [], [NEU_SPAETER, NEU_LADEN]);
   });
+};
+const neueVersionZeigen = () => {
+  versionskarteZeigen();
+  installierenPruefen(); // #285: Die Versionskarte hat Vorrang, auch als „Aktualisiert“
 };
 function uebernehmen() {
   gewollt = true;
+  if (wartendeHoechste !== null) merkerSetzen(wartendeHoechste); // was gerade zu lesen war, erscheint nicht noch einmal
   const w = wartet();
   if (!w) return location.reload();
   w.postMessage({ typ: 'uebernehmen' });
   setTimeout(() => location.reload(), 4000); // falls der Wechsel ausbleibt, lädt die Seite trotzdem neu
 }
 function helferStarten() {
+  merkerStarten();
+  if (ohneHelferBeimLaden) aktualisiertZeigen(); // ohne steuernden Helfer wartet keine Fassung
   if (!navigator.serviceWorker) return;
   let neuGeladen = false;
   // Neu laden nur nach dem Tipp, nicht beim ersten Besuch (da übernimmt der Helfer nur die Seite).
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (gewollt && !neuGeladen) { neuGeladen = true; location.reload(); } });
   navigator.serviceWorker.register('/sw.js').then(reg => {
     helfer = reg;
+    helferFertig = true;
     neueVersionZeigen();
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
@@ -1903,7 +2042,7 @@ function helferStarten() {
     document.addEventListener('visibilitychange', nachsehen);
     addEventListener('pageshow', nachsehen);
     setInterval(nachsehen, 30 * 60e3);
-  }).catch(() => {});
+  }).catch(() => { helferFertig = true; neueVersionZeigen(); });
 }
 $('#neuLaden').onclick = uebernehmen;
 // Nach dem Speichern oder Leeren erscheint die Karte; beim Tippen geht sie wieder weg.
@@ -1911,7 +2050,7 @@ let spaeter = false; // das Ausblenden per Knopf gilt, bis man in die App zurüc
 /** BED-02: #neu geht vor; ist es per #neuSpaeter ausgeblendet, rückt der Hinweis zum Installieren nach (#285). */
 const hinweiseZeigen = () => (spaeter ? installierenPruefen() : neueVersionZeigen());
 for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => hinweiseZeigen());
-$('#neuSpaeter').onclick = () => { spaeter = true; $('#neu').hidden = true; hinweiseZeigen(); }; // die alte Fassung läuft weiter
+$('#neuSpaeter').onclick = () => { spaeter = true; karteFuer = null; $('#neu').hidden = true; hinweiseZeigen(); }; // die alte Fassung läuft weiter
 // #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { spaeter = false; neueVersionZeigen(); } });
 

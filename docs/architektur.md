@@ -36,6 +36,13 @@ unvollständig geladenes Update wird verworfen. Die Symbole `symbol-*.png` erzeu
 Auf dem Handy zeigt `installieren.js` einmal je Gerät eine Karte, wie die App auf den Startbildschirm kommt; die Karte
 „Neue Version“ hat Vorrang (#285, [ADR-0038](adr/0038-hilfe-zum-installieren.md)).
 
+**Änderungsnotizen (#238):** Die Karte „Neue Version verfügbar“ nennt, was neu ist; nach dem Aktualisieren zeigt die App
+einmal die Karte „Aktualisiert“ mit den Notizen seit dem zuletzt gesehenen Stand (Merker im Browser, erst nach der
+Anmeldung). Die Notizen stehen im Textkatalog `src/belege/texte_de.py`: `notiz.<n>.satz` (ein Satz in einfacher Sprache)
+und optional `notiz.<n>.punkt.<k>` (Stichpunkte), fortlaufend nummeriert. Bei jeder Änderung an `src/belege/web/` oder an den
+App-Texten legt man die nächste Nummer an und hält sie in `tests/notizen_stand.json` fest; `tests/test_notizen.py` sagt,
+was fehlt. Notizen enthalten nie echte Belegdaten. Das Versionswort kommt aus #236 (`/api/version`).
+
 **Tastaturbedienung (#57):** Am Desktop lassen sich Belege und offene Anhänge ohne Maus bedienen (Steuerung in `app.js`,
 Dialog und Tastenzeichen in `index.html` und `app.css`, Wortlaute im Textkatalog). Pfeil runter/hoch oder J/K wählen den
 nächsten/vorherigen Eintrag, Pos1/Ende den ersten/letzten, Enter oder O öffnen Original bzw. Anhang, `/` springt ins

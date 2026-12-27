@@ -18,6 +18,7 @@ from conftest import ADRESSE, code_aus  # noqa: E402
 HANDY = (390, 844)
 TASTATUR = (390, 500)  # iPhone mit offener Tastatur
 SCHLUESSEL = "buha-anmeldung"
+MERKER = "buha-notiz-gesehen"  # #238: gehört dem Gerät, darf nach der Anmeldung liegen bleiben
 ZEHN_MINUTEN = 10 * 60_000
 TAG = 86400
 KEIN_NETZ = "Kein Netz. BuHa versucht es von selbst wieder."  # #281: Ladezeile ohne Antwort des Dienstes
@@ -345,17 +346,17 @@ async def test_ac4_eintrag_wird_bei_anmeldung_und_anderer_adresse_geloescht(bueh
     code = await code_anfordern(seite, buehne.buha)
     await code_eingeben(seite, code)
     await liste(seite)
-    assert await seite.evaluate(SPEICHER) == {}
+    assert set(await seite.evaluate(SPEICHER)) <= {MERKER}
     # Sitzung vorhanden, Eintrag noch da: die Liste zeigt sich, der Eintrag wird gelöscht.
     await seite.evaluate("s => localStorage.setItem(s, JSON.stringify({ adresse: 'x@beispiel.example', bis: Date.now() + 60e3 }))",
                          SCHLUESSEL)
     await seite.reload()
     await liste(seite)
-    assert await seite.evaluate(SPEICHER) == {}
+    assert set(await seite.evaluate(SPEICHER)) <= {MERKER}
     # Abmelden: kein Eintrag.
     await knopf(seite, "Abmelden").click()
     await schritt_1(seite)
-    assert await seite.evaluate(SPEICHER) == {}
+    assert set(await seite.evaluate(SPEICHER)) <= {MERKER}
 
 
 # ---- AC-5 -----------------------------------------------------------------------------------------------------------
@@ -663,3 +664,26 @@ async def test_ac14_felder_fuer_vorschlag_des_iphone(buehne):
     await expect(feld).to_have_attribute("autocomplete", "one-time-code")
     await expect(feld).to_have_attribute("inputmode", "numeric")
     await expect(feld).to_have_attribute("maxlength", "12")
+
+
+# ---- #238: Merker und „Aktualisiert“ erst nach der Anmeldung ---------------------------------------------------------
+
+async def test_238_anmeldeseite_ohne_merker_erst_nach_anmeldung(buehne):
+    """Spec #238, Klarstellung „Anmeldeseite“: Solange die Anmeldung zu sehen ist, kein Merker und keine Karte; erst die
+    angemeldete App setzt den Merker eines neuen Geräts (eigene höchste Notiz), weiter ohne Karte."""
+    hoechste = max(int(k.split(".")[1]) for k in texte_de.TEXTE if re.fullmatch(r"notiz\.\d+\.satz", k))
+    seite = await buehne.oeffnen()
+    await schritt_1(seite)
+    await seite.wait_for_timeout(1500)  # Zeit für den Start der Notizen
+    assert MERKER not in await seite.evaluate(SPEICHER)
+    await expect(seite.locator("#neu")).to_be_hidden()
+    code = await code_anfordern(seite, buehne.buha)
+    assert MERKER not in await seite.evaluate(SPEICHER)
+    await code_eingeben(seite, code)
+    await liste(seite)
+    for _ in range(50):
+        if (await seite.evaluate(SPEICHER)).get(MERKER) == str(hoechste):
+            break
+        await seite.wait_for_timeout(100)
+    assert (await seite.evaluate(SPEICHER)).get(MERKER) == str(hoechste)
+    await expect(seite.locator("#neu")).to_be_hidden()

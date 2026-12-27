@@ -239,6 +239,14 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
                        "Rechnung selbst herunter und reiche sie an der Zahlung nach.",
         **WORTLAUTE_219, **WORTLAUTE_251,  # #219: Zeile „Zahlung im Konto“ beim offenen Anhang; #251: Suche in Aufgaben
         **WORTLAUTE_252, **WORTLAUTE_260,  # #252: Urteil „Beleg prüfen“; #260: Herkunft „Firmenpostfach“
+        # #238: Änderungsnotizen in der Karte und die erste Notiz
+        "notiz.mehr": "Mehr erfahren", "notiz.weniger": "Weniger", "notiz.standard": "Kleine Fehlerbehebungen und Verbesserungen.",
+        "notiz.mehrere": "{n} Aktualisierungen auf einmal:", "notiz.weitere": "und {n} weitere.",
+        "notiz.aktualisiert": "Aktualisiert", "notiz.jetzt": "Du benutzt jetzt {wort}.", "notiz.ok": "OK",
+        "notiz.1.satz": "Bei einer neuen Version siehst du jetzt, was neu ist.",
+        "notiz.1.punkt.1": "Vor dem Aktualisieren steht hier ein Satz dazu; „Mehr erfahren“ zeigt die Einzelheiten.",
+        "notiz.1.punkt.2": "Nach dem Aktualisieren zeigt BuHa einmal, was seit deinem letzten Besuch neu ist.",
+        "notiz.1.punkt.3": "Jede Version hat einen Namen aus zwei Wörtern; du findest ihn unter „Tastenkürzel“.",
         **WORTLAUTE_284}  # #284: Fenster „Claude“
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
