@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>BuHa #284 – Claude verbinden und trennen: Entwurf</title>
+<meta name="claude:search" content="Entwurfsvorschau für eine Web-App: Verbindungen von Claude in der App sehen, trennen und neu einrichten. Fenster mit Liste der Verbindungen, Trennen mit Rückfrage und Anleitung mit Adresse zum Kopieren. Einstieg im Konto-Menü oder eigener Knopf.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:"Figtree";font-weight:300 900;src:url(schriften/figtree-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;src:url(schriften/bricolage-grotesque-latin-wght-normal.woff2) format("woff2")}
+body{margin:0;background:#F2F4F0;color:#1A2521;font:400 15px/1.45 "Figtree",system-ui,sans-serif}
+main{max-width:1360px;margin:0 auto;padding:32px 24px 48px}
+h1{font:700 28px/1.2 "Bricolage Grotesque","Figtree",sans-serif;margin:0 0 6px}
+h2{font:700 19px/1.25 "Bricolage Grotesque","Figtree",sans-serif;margin:32px 0 4px}
+p{margin:0 0 12px;color:#4C5752;max-width:80ch}
+.reihe{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+figure{margin:0}
+img{width:100%;display:block;border-radius:12px;border:1px solid #D3D9D0;box-shadow:0 6px 16px -8px rgba(20,30,25,.18)}
+figcaption{margin-top:6px;font-size:14px;color:#4C5752}
+.empf{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:#1F6F5B;color:#fff;font:600 13px/1.6 "Figtree",sans-serif;vertical-align:middle}
+</style></head>
+<body><main>
+<h1>Claude in BuHa verbinden und trennen</h1>
+<p>Heute gibt es in BuHa keinen Ort für Claude: Wie man Claude verbindet, steht nirgends, und trennen lässt sich eine Verbindung nur in claude.ai. Künftig öffnet sich ein Fenster „Claude“: oben jede bestehende Verbindung mit Datum und dem Knopf „Trennen“ (mit Rückfrage), darunter die fünf Schritte zum Verbinden mit der Adresse zum Kopieren. Zu entscheiden ist nur, wo man das Fenster öffnet. Alle Beispieldaten sind erfunden.</p>
+
+<h2>Heute</h2>
+<div class="reihe"><figure><img src="heute.png" alt="Heute: oben rechts Tastenkürzel und Abmelden, kein Ort für Claude"><figcaption>Oben rechts nur „Tastenkürzel“ und „Abmelden“. Zu Claude gibt es nichts in der App.</figcaption></figure>
+<figure><img src="a-fenster.png" alt="Das neue Fenster Claude"><figcaption>Neu, in beiden Varianten gleich: Fenster „Claude“. Die zweite Verbindung zeigt die Rückfrage nach „Trennen“.</figcaption></figure></div>
+
+<h2>A · Eintrag „Claude“ im Konto-Menü <span class="empf">Empfehlung</span></h2>
+<p>Das Konto-Menü aus dem Vorhaben „Konto-Menü“ bekommt einen Eintrag „Claude“ zwischen „Was ist neu“ und „Abmelden“. Die Kopfzeile bleibt so ruhig wie geplant; man braucht das Fenster selten, meist nur beim Einrichten.</p>
+<div class="reihe"><figure><img src="a-menue.png" alt="Entwurf A: Konto-Menü mit Eintrag Claude"><figcaption>Konto gedrückt: Version, „Was ist neu“, „Claude“, „Abmelden“.</figcaption></figure></div>
+
+<h2>B · Eigener Knopf „Claude“ in der Kopfzeile</h2>
+<p>Ein Klick weniger und unabhängig vom Konto-Menü. Dafür ein dritter Knopf oben rechts für etwas, das man selten braucht.</p>
+<div class="reihe"><figure><img src="b-knopf.png" alt="Alternative B: Knopf Claude neben Tastenkürzel"><figcaption>Knopf „Claude“ zwischen „Tastenkürzel“ und „Abmelden“; er öffnet dasselbe Fenster.</figcaption></figure></div>
+</main></body></html>
