@@ -133,6 +133,14 @@
         <h2 id="zahlungTitel" class="gross"></h2>
         <p id="zahlungSub" class="dsub"></p>
         <dl id="zahlungAngaben" class="angaben"></dl>
+        <div id="hinweisKasten" class="kasten hinweise">
+          <div class="hinweis-kopf"><h3 data-t="zhinweis.titel"></h3><i id="zhinweisMarke" class="marke hinweis-marke" hidden></i></div>
+          <ol class="hinweis-verlauf"></ol>
+          <textarea id="zhinweisText" class="feld" rows="2" maxlength="500" autocomplete="off"></textarea>
+          <div id="zhinweisMeldung" class="meldung" role="alert" hidden></div>
+          <div class="knoepfe"><button type="button" id="zhinweisSenden" class="btn primaer" disabled></button></div>
+          <p class="hinweis hinweis-erklaerung" data-t="zhinweis.erklaerung"></p>
+        </div>
         <div class="kasten nachreichen">
           <h3 data-t="nachreichen.titel"></h3>
           <div id="ablage" class="ablage">

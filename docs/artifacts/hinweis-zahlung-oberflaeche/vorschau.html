@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>#208 Hinweis zu Zahlung – Heute und Entwürfe</title>
+<style>
+body{margin:0;padding:32px 40px;background:#f2f4f0;color:#1a2521;font:15px/1.45 -apple-system,system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 4px} h2{font-size:20px;margin:36px 0 6px} p{margin:4px 0 12px;max-width:110ch}
+.reihe{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+figure{margin:0} img{width:100%;border-radius:10px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 6px 18px rgba(20,30,25,.12)}
+figcaption{font-size:13px;color:#5b6862;margin-top:6px}
+.gemeinsam{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.gemeinsam li{margin:2px 0}
+.empf{display:inline-block;background:#1f6f55;color:#fff;border-radius:99px;padding:1px 10px;font-size:13px;font-weight:600;margin-left:8px;vertical-align:2px}
+</style></head><body>
+<h1>Hinweis zu einer Zahlung: Feld, Verlauf und Vorschlag (1440 × 900)</h1>
+<p>Alle Daten sind erfunden. Die Bilder stammen aus der echten App mit dem neuen Aufbau der Aufgabenseite (Reiter „Anhänge / Zahlungen“); die Entwürfe sind in die laufende Seite eingesetzt.</p>
+
+<h2>Heute</h2>
+<p>Zu einer Zahlung ohne Beleg kann man Claude nichts mitteilen. Was man weiß („kommt monatlich, braucht keinen Beleg“, „Rechnung liegt im Postfach“), hat keinen Platz.</p>
+<div class="reihe">
+<figure><img src="heute.png"><figcaption>Zahlung gewählt: kein Hinweisfeld</figcaption></figure>
+</div>
+
+<h2>Beide Entwürfe gemeinsam</h2>
+<div class="gemeinsam"><ul>
+<li>In der Liste steht neben dem Datum, wo Claude gerade ist: „Vorschlag“ (grün), „Rückfrage“ (orange), „Claude liest …“ (grau).</li>
+<li>Ein Vorschlag wird nie von selbst ausgeführt, nur mit „Übernehmen“; „Verwerfen“ lehnt ihn ab.</li>
+<li>Fragt Claude zurück, antwortet man im selben Feld.</li>
+<li>Satz unter dem Feld: „Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.“</li>
+</ul></div>
+
+<h2>Entwurf A: Gespräch oben <span class="empf">Empfehlung</span></h2>
+<p>Der Kasten „Hinweis an Claude“ steht direkt unter den Angaben der Zahlung. Darin der Verlauf wie ein kurzes Gespräch (Du / Claude mit Zeit), ein Vorschlag als hervorgehobene Karte mit Begründung, Datei und „Ansehen“, eine Rückfrage orange. Frage, Antwort und Entscheidung stehen an einer Stelle und sind ohne Rollen sichtbar.</p>
+<div class="reihe">
+<figure><img src="a-vorschlag.png"><figcaption>Claude schlägt einen Beleg vor</figcaption></figure>
+<figure><img src="a-rueckfrage.png"><figcaption>Claude fragt zurück: Feld wird „Deine Antwort an Claude …“</figcaption></figure>
+<figure><img src="a-wartet.png"><figcaption>Hinweis gesendet, Claude liest noch</figcaption></figure>
+</div>
+
+<h2>Entwurf B: Vorschlag oben, Feld unten</h2>
+<p>Ein Vorschlag erscheint als Banner unter den Angaben. Das Hinweisfeld samt einklappbarem Verlauf ist der letzte Kasten ganz unten, nach „Kein Beleg nötig?“. Oben bleibt es ruhig, aber zum Schreiben und für eine Rückfrage muss man ganz nach unten rollen; Frage und Antwort stehen getrennt vom Vorschlag.</p>
+<div class="reihe">
+<figure><img src="b-oben.png"><figcaption>Vorschlag als Banner oben</figcaption></figure>
+<figure><img src="b-unten.png"><figcaption>Feld und Verlauf ganz unten</figcaption></figure>
+</div>
+</body></html>

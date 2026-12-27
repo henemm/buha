@@ -13,7 +13,7 @@
 
 :root{
   --bg:#F2F4F0; --surface:#FFFFFF; --col:#E8EBE5; --ink:#1A2521; --muted:#4C5752; --line:#D3D9D0;
-  --accent:#1F6F5B; --on-accent:#FFFFFF; --warn:#C2412D; --ok:#1F6B45;
+  --accent:#1F6F5B; --on-accent:#FFFFFF; --warn:#C2412D; --ok:#1F6B45; --orange:#B4530A;
   --f-display:"Bricolage Grotesque","Figtree",system-ui,sans-serif; --f-text:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
   --shadow:0 1px 2px rgba(20,30,25,.06),0 6px 16px -8px rgba(20,30,25,.18);
   /* #165, ADR-0024: Glas-Leiste wie Paula, Inbox und Frieda */
@@ -23,10 +23,10 @@
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#111614; --surface:#1D2523; --col:#171D1B; --ink:#E9EEEB; --muted:#98A49F; --line:#2B3532;
-  --accent:#62C7AB; --on-accent:#0F1513; --warn:#F2735F; --ok:#6FD6A0; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; } }
+  --accent:#62C7AB; --on-accent:#0F1513; --warn:#F2735F; --ok:#6FD6A0; --orange:#F0A04B; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; } }
 :root[data-theme="dark"]{
   --bg:#111614; --surface:#1D2523; --col:#171D1B; --ink:#E9EEEB; --muted:#98A49F; --line:#2B3532;
-  --accent:#62C7AB; --on-accent:#0F1513; --warn:#F2735F; --ok:#6FD6A0; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; }
+  --accent:#62C7AB; --on-accent:#0F1513; --warn:#F2735F; --ok:#6FD6A0; --orange:#F0A04B; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark; }
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -214,6 +214,26 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .feld[hidden]{display:none}
 .kasten .knoepfe{margin-top:10px}
 .kasten .hinweis{margin:10px 2px 0}
+/* Hinweis an Claude (#208, Entwurf A): Kopf mit Marke, Gesprächszeilen, Vorschlagskarte, Rückfrage, Schlusszeile */
+.hinweis-marke.stand-vorschlag{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.hinweis-marke.stand-rueckfrage{color:var(--orange);border-color:color-mix(in srgb,var(--orange) 50%,transparent)}
+.hinweis-marke.stand-wartet,.hinweis-marke.stand-ungedeutet{color:var(--muted);border-color:var(--line)}
+.zeile .datum{display:flex;align-items:center;gap:6px}
+.hinweis-kopf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.hinweis-kopf h3{margin:0}
+.hinweis-verlauf{list-style:none;margin:8px 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+.hinweis-verlauf li{padding:8px 12px;border-radius:12px;background:var(--col);overflow-wrap:anywhere}
+.hinweis-verlauf li .wer{display:block;font-size:.8125rem;color:var(--muted);font-weight:600}
+.hinweis-verlauf li p{margin:2px 0 0}
+.hinweis-verlauf li.claude{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.hinweis-verlauf li.rueckfrage{background:color-mix(in srgb,var(--orange) 10%,var(--surface));border-left:3px solid var(--orange)}
+.hinweis-verlauf li.karte{background:var(--surface);border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);box-shadow:var(--shadow)}
+.hinweis-verlauf li.leise{background:none;padding:0 12px;color:var(--muted);font-size:.8125rem}
+.hinweis-verlauf li.wartet,.hinweis-verlauf li.ungedeutet{background:none;border:1px dashed var(--line);color:var(--muted);font-size:.875rem}
+.hinweis-verlauf .hinweis-datei{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.875rem}
+.hinweis-verlauf .verweis{color:var(--accent);font-weight:600}
+.hinweis-verlauf .knoepfe{display:flex;gap:8px;margin-top:8px}
+#zhinweisText{resize:vertical;min-height:64px}
 /* Nachreichen (#85, Entwurf A): Ablagefeld, gewählte Datei */
 .ablage{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed var(--line);border-radius:14px;padding:20px 16px 18px;margin:10px 0;text-align:center;background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
 .ablage.ueber{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
