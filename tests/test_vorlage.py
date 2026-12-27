@@ -312,3 +312,58 @@ def test_235_ac9_offener_eintrag_traegt_den_neuen_grund_weggelassener_bleibt(tmp
     assert zustand["anhaenge"][h_offen]["grund"] == "Rechnung nur im Kundenportal"
     assert zustand["anhaenge"][h_offen]["stand"] == "offen"
     assert zustand["anhaenge"][h_weg] == vorher_weg
+
+
+# ==== #260: Firmenpostfach-Anhänge archivieren (docs/specs/fast/firmenpostfach-aufgaben.md) =========================
+
+class _KeinGmail:
+    """Gmail darf für `imap:`-Kennungen nicht gefragt werden."""
+
+    def __getattr__(self, name):
+        raise AssertionError("Gmail gefragt")
+
+
+def _imap_merkliste():
+    from test_imap import BENUTZER, PASSWORT, RECHNUNG_PDF, UV, Firmenpostfach, rechnung_mail
+
+    server = Firmenpostfach()
+    uid = server.lege_ab("INBOX", rechnung_mail())
+    h = cli.kern.sha256(RECHNUNG_PDF)
+    zustand = {"anhaenge": {h: {"stand": "offen", "grund": "Belegmerkmal ohne Betrag", "dateiname": "ERF-255.pdf",
+                                "datum": "2026-12-22", "von": "x", "betreff": "y", "mail_id": f"imap:INBOX:{UV}:{uid}",
+                                "teil_id": "2"}}}
+
+    def postfach():
+        conn = server.fabrik()
+        conn.login(BENUTZER, PASSWORT)
+        return conn
+    return server, zustand, h, postfach
+
+
+def test_260_ac1_archiviere_holt_imap_anhang_aus_dem_firmenpostfach(tmp_path):
+    from belege import manifest, vorlage
+    from belege.archiv import LokalesArchiv, dokument_schluessel
+    from test_imap import RECHNUNG_PDF
+
+    server, zustand, h, postfach = _imap_merkliste()
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    bericht = vorlage.archiviere(zustand, h, _KeinGmail(), archiv, tmp_path / "m.jsonl", postfach)
+    assert bericht is not None and bericht.neu
+    assert archiv.lese(dokument_schluessel(h)) == RECHNUNG_PDF
+    (e,) = manifest.lese_index(tmp_path / "m.jsonl")
+    assert e.quelle == "imap" and e.sha256 == h
+    assert h not in zustand["anhaenge"]
+    assert server.verbindungen
+
+
+def test_260_ac2_archiviere_ohne_postfach_meldet_fehler_und_laesst_offen(tmp_path):
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+    from belege.eingang import imap
+
+    _, zustand, h, _ = _imap_merkliste()
+    with pytest.raises(imap.Fehler, match="nicht eingerichtet"):
+        vorlage.archiviere(zustand, h, _KeinGmail(), LokalesArchiv(tmp_path / "archiv"), tmp_path / "m.jsonl")
+    assert zustand["anhaenge"][h]["stand"] == "offen"
+    assert not (tmp_path / "archiv").exists() or not list((tmp_path / "archiv").rglob("*.*"))
+    assert not (tmp_path / "m.jsonl").exists()
