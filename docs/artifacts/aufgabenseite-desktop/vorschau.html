@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>#202 Aufgabenseite am Desktop – Heute und Entwürfe</title>
+<style>
+body{margin:0;padding:32px 40px;background:#f2f4f0;color:#1a2521;font:15px/1.45 -apple-system,system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 4px} h2{font-size:20px;margin:36px 0 6px} p{margin:4px 0 12px;max-width:110ch}
+.reihe{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+figure{margin:0} img{width:100%;border-radius:10px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 6px 18px rgba(20,30,25,.12)}
+figcaption{font-size:13px;color:#5b6862;margin-top:6px}
+.gemeinsam{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.gemeinsam li{margin:2px 0}
+.empf{display:inline-block;background:#1f6f55;color:#fff;border-radius:99px;padding:1px 10px;font-size:13px;font-weight:600;margin-left:8px;vertical-align:2px}
+</style></head><body>
+<h1>Aufgabenseite am Desktop (1440 × 900)</h1>
+<p>Alle Daten sind erfunden. Die Bilder stammen aus der echten App, die Entwürfe sind in die laufende Seite eingesetzt.</p>
+
+<h2>Heute</h2>
+<p>Eine lange Liste: die Zahlungen ohne Beleg stehen erst unter allen Anhängen. Wer die letzte Zeile wählt, sieht das Detail nicht mehr, es steht oben.</p>
+<div class="reihe">
+<figure><img src="heute-oben.png"><figcaption>Beim Öffnen: Zahlungen nicht zu sehen</figcaption></figure>
+<figure><img src="heute-letzte-zeile.png"><figcaption>Letzte Zeile gewählt: Detail weggerollt</figcaption></figure>
+</div>
+
+<h2>Beide Entwürfe gemeinsam</h2>
+<div class="gemeinsam"><ul>
+<li>Liste und Detail rollen getrennt und enden über der Leiste unten; das Detail bleibt immer neben der Auswahl.</li>
+<li>Einleitung über die ganze Breite: „Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg.“</li>
+<li>Abschnittsköpfe einheitlich in normaler Schrift, Zähler klein daneben.</li>
+<li>Keine doppelten Angaben im Detail: beim Anhang fällt „Betreff“ weg (steht unter dem Titel), bei der Zahlung „Empfänger“ und „Bezahlt am“ (stehen im Kopf).</li>
+</ul></div>
+
+<h2>Entwurf A: Reiter „Anhänge / Zahlungen“ <span class="empf">Empfehlung</span></h2>
+<p>Oben in der Liste ein Umschalter mit Zähler. Es ist immer nur eine Art zu sehen, die Liste bleibt kurz. Mit der Tab-Taste wechselt man zwischen den Reitern; ↑ ↓ bleiben in der gewählten Liste. Weggelassene und Regeln stehen unter ihrem Reiter.</p>
+<div class="reihe">
+<figure><img src="a-anhaenge.png"><figcaption>Beim Öffnen: beide Zähler sichtbar</figcaption></figure>
+<figure><img src="a-letzte-zeile.png"><figcaption>Letzte Zeile gewählt: Detail daneben</figcaption></figure>
+<figure><img src="a-zahlungen.png"><figcaption>Reiter „Zahlungen“</figcaption></figure>
+</div>
+
+<h2>Entwurf B: eine Liste mit Sprungmarken</h2>
+<p>Alles bleibt in einer Liste, aber die Liste rollt für sich. Oben zwei Marken mit Zähler springen zum Abschnitt, der Abschnittskopf bleibt beim Rollen oben stehen. Man sieht mehr auf einmal, muss bei vielen Anhängen aber weiter rollen.</p>
+<div class="reihe">
+<figure><img src="b-oben.png"><figcaption>Beim Öffnen</figcaption></figure>
+<figure><img src="b-letzte-zeile.png"><figcaption>Letzte Anhang-Zeile: Zahlungen darunter sichtbar</figcaption></figure>
+<figure><img src="b-zahlung.png"><figcaption>Zahlung gewählt</figcaption></figure>
+</div>
+</body></html>
