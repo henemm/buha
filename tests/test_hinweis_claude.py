@@ -24,7 +24,7 @@ import sys
 
 import pytest
 
-from belege import config, hinweis_claude
+from belege import config, hinweis_claude, texte_de
 
 NAME = "Beispiel Versand GmbH"
 ZAHLUNG = {"finom_id": "Z1", "datum": "2026-12-10", "betrag": -11900, "gegenpartei": NAME, "zweck": "Rechnung RE-2026-77"}
@@ -330,6 +330,107 @@ def test_244_ticket_token_gelangt_nie_zu_claude(monkeypatch):
     a = _Attrappe(_aus(ABRUF))
     v = hinweis_claude.deute(ZAHLUNG, HINWEIS_ABRUF, [], aufruf=a, ticket=True)
     assert v["art"] == "ticket" and hinweis_claude.TICKET_TOKEN not in a.aufrufe[0]["env"]
+
+
+# ==== #248: Claude kennt bisherige Entscheidungen (docs/specs/fast/hinweis-entscheidungen.md, AC-5, AC-6) ==========
+# Schnittstelle: `eingabe`, `deute` und `pruefe` mit dem Schlüsselwort `fruehere=None` (Ergebnis von
+# `zahlungshinweis.fruehere`). Alle Namen und IBANs erfunden.
+
+KONTO_248 = "DE00123456789012345678"
+REGEL_KONTO_248 = {"gegenpartei": "Beispiel Vermieter GmbH", "konto": "DE00987654321098765432",
+                   "grund": "Privat (Gesellschafter)"}
+REGEL_NAME_248 = {"gegenpartei": "Beispiel Kiosk", "konto": None, "grund": "Bankgebühr"}
+ENTSCHEIDUNG_248 = {"datum": "2026-11-30", "gegenpartei": "Erika Muster", "konto": KONTO_248,
+                    "verwendungszweck": "Gesellschafterdarlehen", "aktion": "kein-beleg", "grund": "privat",
+                    "immer": False, "betreiber": "Privat, Gesellschafterdarlehen"}
+FRUEHERE_248 = {"konto": KONTO_248, "regeln": [REGEL_KONTO_248, REGEL_NAME_248], "entscheidungen": [ENTSCHEIDUNG_248]}
+BLOCK_248 = "Bisherige Entscheidungen des Betreibers:"
+
+
+def _json_zeilen(e: str, vorne: str) -> list[dict]:
+    return [json.loads(z.removeprefix(vorne)) for z in e.splitlines() if z.startswith(vorne)]
+
+
+def test_ac5_eingabe_mit_konto_und_block_nach_den_kandidaten_248():
+    """AC-5: GIVEN `fruehere` mit Konto, zwei Regeln und einer Entscheidung / WHEN `eingabe(..., fruehere=…)` / THEN trägt
+    die Zeile `Zahlung:` das Konto, nach den Kandidaten steht der Block mit je einer Zeile `Regel:` und `Entscheidung:`
+    als JSON-Text."""
+    e = hinweis_claude.eingabe(ZAHLUNG, HINWEIS, KANDIDATEN, fruehere=FRUEHERE_248)
+    assert e.startswith(hinweis_claude.ANWEISUNG)
+    (zahlung,) = _json_zeilen(e, "Zahlung: ")
+    assert zahlung["konto"] == KONTO_248 and zahlung["gegenpartei"] == NAME
+    zeilen = e.splitlines()
+    letzter_kandidat = max(i for i, z in enumerate(zeilen) if z.startswith("Kandidat "))
+    assert zeilen.index(BLOCK_248) > letzter_kandidat
+    assert _json_zeilen(e, "Regel: ") == [REGEL_KONTO_248, REGEL_NAME_248]
+    assert _json_zeilen(e, "Entscheidung: ") == [ENTSCHEIDUNG_248]
+    assert all(zeilen.index(BLOCK_248) < i for i, z in enumerate(zeilen) if z.startswith(("Regel: ", "Entscheidung: ")))
+    assert "Bisherige Entscheidungen: keine" not in e
+
+
+def test_ac5_anweisung_nennt_immer_bei_frueherer_entscheidung_248():
+    """AC-5: GIVEN die feste Anweisung / THEN sagt sie, dass `immer` auch gilt, wenn unter ‚Bisherige Entscheidungen‘
+    eine Zahlung derselben Gegenpartei oder desselben Kontos schon so entschieden ist, und dass nicht erneut gefragt wird."""
+    a = " ".join(hinweis_claude.ANWEISUNG.split())
+    for satz in ("ist wahr, wenn der Betreiber sagt oder erkennbar meint, dass es für alle Zahlungen dieser Gegenpartei "
+                 "gilt, oder wenn er unter ‚Bisherige Entscheidungen‘ eine Zahlung derselben Gegenpartei oder desselben "
+                 "Kontos schon so entschieden hat.",
+                 "Mit Konto gilt die Regel für alle Zahlungen von und an dieses Konto.",
+                 "Was dort schon entschieden ist, fragst du nicht erneut."):
+        assert satz in a, satz
+
+
+def test_ac5_ohne_eintraege_bisherige_entscheidungen_keine_248():
+    """AC-5: GIVEN `fruehere` ohne Regeln und Entscheidungen / WHEN `eingabe` / THEN „Bisherige Entscheidungen: keine“,
+    keine Zeile `Regel:` oder `Entscheidung:`, die Zeile `Zahlung:` trägt `konto`."""
+    e = hinweis_claude.eingabe(ZAHLUNG, HINWEIS, KANDIDATEN, fruehere={"konto": None, "regeln": [], "entscheidungen": []})
+    assert "Bisherige Entscheidungen: keine" in e.splitlines() and BLOCK_248 not in e.splitlines()
+    assert _json_zeilen(e, "Regel: ") == [] and _json_zeilen(e, "Entscheidung: ") == []
+    (zahlung,) = _json_zeilen(e, "Zahlung: ")
+    assert "konto" in zahlung and zahlung["konto"] is None
+
+
+def test_ac5_ohne_fruehere_fehlt_beides_248():
+    """AC-5: GIVEN kein `fruehere` / WHEN `eingabe` / THEN fehlen Konto und Block, die Eingabe ist wie bisher."""
+    e = hinweis_claude.eingabe(ZAHLUNG, HINWEIS, KANDIDATEN)
+    assert hinweis_claude.eingabe(ZAHLUNG, HINWEIS, KANDIDATEN, fruehere=None) == e
+    assert "Bisherige Entscheidungen" not in e.split(hinweis_claude.ANWEISUNG, 1)[1]
+    (zahlung,) = _json_zeilen(e, "Zahlung: ")
+    assert "konto" not in zahlung
+
+
+def test_ac5_felder_des_blocks_auf_200_zeichen_248():
+    """AC-5: GIVEN eine Entscheidung mit sehr langem Text des Betreibers / WHEN `eingabe` / THEN ist das Feld auf 200
+    Zeichen gekürzt."""
+    lang = {**ENTSCHEIDUNG_248, "betreiber": "Privat " + "x" * 400, "verwendungszweck": "y" * 300}
+    e = hinweis_claude.eingabe(ZAHLUNG, HINWEIS, KANDIDATEN, fruehere={**FRUEHERE_248, "entscheidungen": [lang]})
+    (ent,) = _json_zeilen(e, "Entscheidung: ")
+    assert len(ent["betreiber"]) == 200 and len(ent["verwendungszweck"]) == 200
+
+
+def test_ac5_deute_reicht_fruehere_in_die_eingabe_und_protokolliert_kein_konto_248(caplog):
+    """AC-5: GIVEN `fruehere` / WHEN `deute(..., fruehere=…)` / THEN bekommt Claude genau die Eingabe mit dem Block; bei
+    einem Fehler nennt das Protokoll kein Konto."""
+    a = _Attrappe(_aus({"aktion": "rueckfrage", "frage": "Welche?"}))
+    hinweis_claude.deute(ZAHLUNG, HINWEIS, KANDIDATEN, modell="sonnet", zeitgrenze=30, aufruf=a, fruehere=FRUEHERE_248)
+    assert a.aufrufe[0]["eingabe"] == hinweis_claude.eingabe(ZAHLUNG, HINWEIS, KANDIDATEN, fruehere=FRUEHERE_248)
+    with caplog.at_level(logging.DEBUG):
+        hinweis_claude.deute(ZAHLUNG, HINWEIS, KANDIDATEN, modell="sonnet", zeitgrenze=30,
+                             aufruf=_Attrappe("kein json"), fruehere=FRUEHERE_248)
+    assert "kein-json" in caplog.text and KONTO_248 not in caplog.text
+
+
+def test_ac6_begruendung_mit_immer_und_konto_248():
+    """AC-6 (Einheit): GIVEN `fruehere` mit Konto und Claude antwortet `kein-beleg`/`privat`/`immer` wahr / WHEN `pruefe`
+    / THEN endet die Begründung mit „Gilt für alle Zahlungen von und an dieses Konto (Name).“; ohne Konto wie bisher."""
+    assert texte_de.TEXTE["zahlung.hinweis.immer.konto"] == " Gilt für alle Zahlungen von und an dieses Konto ({name})."
+    innen = {"aktion": "kein-beleg", "grund": "privat", "immer": True, "begruendung": "Wie bei der früheren Zahlung."}
+    v = hinweis_claude.pruefe(_aus(innen), ZAHLUNG, HINWEIS, KANDIDATEN, "sonnet", fruehere=FRUEHERE_248)
+    assert v["art"] == "vorschlag" and v["aktion"]["immer"] is True
+    assert v["text"] == f"Wie bei der früheren Zahlung. Gilt für alle Zahlungen von und an dieses Konto ({NAME})."
+    ohne = hinweis_claude.pruefe(_aus(innen), ZAHLUNG, HINWEIS, KANDIDATEN, "sonnet",
+                                 fruehere={**FRUEHERE_248, "konto": None})
+    assert ohne["text"] == "Wie bei der früheren Zahlung." + texte_de.TEXTE["zahlung.hinweis.immer"].format(name=NAME)
 
 
 # ==== #247: BuHa sucht selbst, Zeile „Gesucht wurde“, Form `quelle` mit `adressen` ==================================
