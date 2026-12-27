@@ -44,7 +44,9 @@ NEUE_WORTLAUTE = {
 }
 
 STATUS_AUFGABEN = "fetch('/api/aufgaben', { cache: 'no-store' }).then(r => r.status)"
-SPEICHER = "Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))"
+# #286: die Spur der App (Schlüssel buha.spur*) liegt daneben und zählt hier nicht mit.
+SPEICHER = ("Object.fromEntries(Object.keys(localStorage).filter(k => !k.startsWith('buha.spur'))"
+            ".map(k => [k, localStorage.getItem(k)]))")
 EINTRAG = f"JSON.parse(localStorage.getItem('{SCHLUESSEL}'))"
 JETZT = "Date.now()"
 
