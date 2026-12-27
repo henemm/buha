@@ -1,0 +1,31 @@
+# ADR-0030: DATEV-Bestand als Kandidatenquelle der Recherche, Funde nur als Vorschlag „Beleg liegt bei DATEV“
+
+- **Status:** gilt (Schritt 1c; `[recherche] aktiv = false` bis zur Messung, Einschalten in #178)
+- **Datum:** 2026-12-27
+- **Quelle:** Issue #176 (Epic #152), Spec `docs/specs/eingang/beleg-recherche-datev.md`; baut auf [ADR-0029](0029-belegrecherche-durch-claude.md) und [ADR-0002](0002-datev-bestand-nur-lernmaterial.md) auf, berührt [ADR-0008](0008-archiv-unveraenderbar.md)
+- **Entscheidung von:** Betreiber (Anforderung „die Recherche findet auch Belege, die schon bei DATEV liegen“), Umsetzung Tech Lead
+
+## Kontext
+
+Ein großer Teil der Belege liegt schon bei DATEV (Bestandsordner `[erkennung] bestand`). Die Recherche aus ADR-0029 sieht nur Postfach und Merkliste. Die feste Regel `zuordnung.ordne_datev_zu` (#156) deckt Zahlungen, deren DATEV-Beleg eindeutig passt, schon ohne Modell; alle danach noch offenen Zahlungen bleiben ohne Hinweis auf einen DATEV-Beleg (Nulllinie). Der DATEV-Bestand ist nur Lernmaterial und kommt nie ins Archiv (ADR-0002).
+
+## Entscheidung
+
+- **Eigener Rest des Bestands:** Je Lauf einmal liest das Programm den Bestandsordner (rekursiv, ohne Dateien mit Punktnamen, jede Prüfsumme einmal). Dateien, deren Prüfsumme in `zuordnung`, in `datev_deckung` oder im Archiv-Index steht, fallen weg; nur für den Rest werden die Angaben gelesen. Unlesbare Dateien haben leere Angaben und werden kein Kandidat; eine eigene Texterkennung gibt es dafür nicht.
+- **Auswahl je Zahlung:** Eine Bestandsdatei wird Kandidat, wenn Betrag (exakt oder umgerechnet), Rechnungsnummer oder Aussteller passen; der Tagesabstand allein reicht nicht. Höchstens 4 je Zahlung, höchster Deckel zuerst, hinter den Kandidaten aus Postfach und Merkliste (höchstens 12 wie bisher). Eine Datei, die auch als Mailanhang gefunden wurde, zählt nur dort.
+- **Modell und Sicherheit unverändert:** Aufruf, Antwortformat, Deckel und Sicherheit = min(Einschätzung, Deckel) wie in ADR-0029. Dateitexte aus dem Bestand sind Daten, keine Anweisungen; sie gehen gekürzt (4000 Zeichen) wie Mailanhänge an Claude (Abo, ADR-0023). Eine Zahlung ohne Postfach-Kandidaten, aber mit DATEV-Kandidaten, geht zum Modell.
+- **Fund nur als Vorschlag:** Zeile in `recherche` mit Quelle `datev`, Prüfsumme der Bestandsdatei, ohne Mail-Kennung und Teil; den nächsten Schritt setzt das Programm per Regel auf „Beleg liegt bei DATEV“. Nichts kommt ins Archiv, in `zuordnung`, `ohne_beleg`, Merkliste oder `datev_deckung`; der Bestandsordner wird nur gelesen. Die spätere Bestätigung (#198) führt zu einem Eintrag wie in `datev_deckung`, nie ins Archiv.
+- **Kandidatenhash:** Die DATEV-Kandidaten gehen wie die übrigen in den Hash; ohne DATEV-Kandidaten bleibt er gleich, bestehende Zeilen werden nicht neu gefragt.
+- **Keine neue Konfiguration:** Die Quelle ist an, wenn `[erkennung] bestand` gesetzt ist. Fehlt der Ordner oder ist er nicht lesbar, zählt das als ein Fehler (nur die Art im Protokoll, nie der Pfad), und Lauf und Messung gehen ohne DATEV-Quelle weiter.
+
+## Messung
+
+`belege recherche --messen` bekommt die Gruppe „DATEV“ neben „Regel-Paare“ und „von Hand“: Zahlungen aus `datev_deckung` (erledigte Ausgaben in EUR, neueste zuerst, höchstens N), wahre Prüfsumme ist die gedeckte Datei. Für die gemessene Zahlung zählt ihre eigene Deckung nicht als vergeben, die Deckungen aller anderen schon. Die Gegenprobe läuft ohne die wahre Datei (auch nicht als gleicher Mailanhang); jeder Fund ist ein Fehlgriff. Die Funde gehen in dieselben Bänder, dieselbe Regel-Spalte und dieselbe Schwellenregel wie in ADR-0029; die Ausgabe nennt nur Zahlen, und die Messung schreibt nichts. Auch „Regel-Paare“ und „von Hand“ sehen in der Messung die DATEV-Kandidaten wie der Lauf im Betrieb; ihre Zahlen können sich gegenüber #175 verschieben. Bevor die Quelle im Betrieb zählt, wird die Messung mit DATEV-Paaren auf dem Server gefahren; ins Issue kommt nur das Urteil in Worten.
+
+## Alternative
+
+DATEV-Belege weiter nur über die feste Regel (#156): sicher, aber Zahlungen, deren DATEV-Beleg keine Regel eindeutig erkennt, bleiben ohne Hinweis. DATEV-Funde direkt in `datev_deckung` schreiben: wäre eine Zuordnung ohne Bestätigung; verworfen. Eigene Texterkennung für Scans aus dem Bestand: mehr Treffer, aber eigener Aufwand und eigene Fehlerquelle; zurückgestellt, bis die Messung den Bedarf zeigt.
+
+## Folgen
+
+Für offene Ausgaben können Vorschläge „Beleg liegt bei DATEV“ entstehen, ohne dass etwas archiviert, zugeordnet oder angezeigt wird. Rechenzeit: Angaben des Bestandsrests werden je Lauf einmal gelesen; ist das zu langsam, folgt ein Cache als eigener Schritt. Scans ohne lesbaren Text werden nie Kandidat; die Messung zeigt das als „wahrer Beleg nicht unter Kandidaten“. Anzeige und Bestätigen folgen in #198, Einschalten in #178. Vor dem Einschalten muss der Funde-Kasten (#177) DATEV-Funde ohne Mail behandeln: Sie haben keine `mail_id` und würden sonst als Postfach-Fund erscheinen.
