@@ -20,7 +20,7 @@ Ein großer Teil der Belege liegt schon bei DATEV (Bestandsordner `[erkennung] b
 
 ## Messung
 
-`belege recherche --messen` bekommt die Gruppe „DATEV“ neben „Regel-Paare“ und „von Hand“: Zahlungen aus `datev_deckung` (erledigte Ausgaben in EUR, neueste zuerst, höchstens N), wahre Prüfsumme ist die gedeckte Datei. Für die gemessene Zahlung zählt ihre eigene Deckung nicht als vergeben, die Deckungen aller anderen schon. Die Gegenprobe läuft ohne die wahre Datei (auch nicht als gleicher Mailanhang); jeder Fund ist ein Fehlgriff. Die Funde gehen in dieselben Bänder, dieselbe Regel-Spalte und dieselbe Schwellenregel wie in ADR-0029; die Ausgabe nennt nur Zahlen, und die Messung schreibt nichts. Bevor die Quelle im Betrieb zählt, wird die Messung mit DATEV-Paaren auf dem Server gefahren; ins Issue kommt nur das Urteil in Worten.
+`belege recherche --messen` bekommt die Gruppe „DATEV“ neben „Regel-Paare“ und „von Hand“: Zahlungen aus `datev_deckung` (erledigte Ausgaben in EUR, neueste zuerst, höchstens N), wahre Prüfsumme ist die gedeckte Datei. Für die gemessene Zahlung zählt ihre eigene Deckung nicht als vergeben, die Deckungen aller anderen schon. Die Gegenprobe läuft ohne die wahre Datei (auch nicht als gleicher Mailanhang); jeder Fund ist ein Fehlgriff. Die Funde gehen in dieselben Bänder, dieselbe Regel-Spalte und dieselbe Schwellenregel wie in ADR-0029; die Ausgabe nennt nur Zahlen, und die Messung schreibt nichts. Auch „Regel-Paare“ und „von Hand“ sehen in der Messung die DATEV-Kandidaten wie der Lauf im Betrieb; ihre Zahlen können sich gegenüber #175 verschieben. Bevor die Quelle im Betrieb zählt, wird die Messung mit DATEV-Paaren auf dem Server gefahren; ins Issue kommt nur das Urteil in Worten.
 
 ## Alternative
 
@@ -28,4 +28,4 @@ DATEV-Belege weiter nur über die feste Regel (#156): sicher, aber Zahlungen, de
 
 ## Folgen
 
-Für offene Ausgaben können Vorschläge „Beleg liegt bei DATEV“ entstehen, ohne dass etwas archiviert, zugeordnet oder angezeigt wird. Rechenzeit: Angaben des Bestandsrests werden je Lauf einmal gelesen; ist das zu langsam, folgt ein Cache als eigener Schritt. Scans ohne lesbaren Text werden nie Kandidat; die Messung zeigt das als „wahrer Beleg nicht unter Kandidaten“. Anzeige und Bestätigen folgen in #198, Einschalten in #178.
+Für offene Ausgaben können Vorschläge „Beleg liegt bei DATEV“ entstehen, ohne dass etwas archiviert, zugeordnet oder angezeigt wird. Rechenzeit: Angaben des Bestandsrests werden je Lauf einmal gelesen; ist das zu langsam, folgt ein Cache als eigener Schritt. Scans ohne lesbaren Text werden nie Kandidat; die Messung zeigt das als „wahrer Beleg nicht unter Kandidaten“. Anzeige und Bestätigen folgen in #198, Einschalten in #178. Vor dem Einschalten muss der Funde-Kasten (#177) DATEV-Funde ohne Mail behandeln: Sie haben keine `mail_id` und würden sonst als Postfach-Fund erscheinen.

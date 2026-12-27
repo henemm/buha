@@ -46,7 +46,6 @@ Ein großer Teil der Belege liegt bei DATEV (Bestandsordner `[erkennung] bestand
 **Messung (`messen`, `bericht`):** Neue Gruppe „DATEV“ neben „Regel-Paare“ und „von Hand“.
 - **P:** Zahlungen aus `datev_deckung` (nur erledigte Ausgaben in EUR, neueste zuerst, höchstens N wie bisher je Gruppe), wahre Prüfsumme ist die gedeckte DATEV-Datei. Die Zahlung wird recherchiert, als wäre sie nicht gedeckt: Für diese eine Zahlung zählt ihre Deckung nicht als „vergeben“, alle anderen schon. Namensbrücke ohne dieses Paar wie bisher.
 - **G (Gegenprobe):** dieselbe Zahlung ohne die wahre Datei unter den Kandidaten; jeder Fund ist ein Fehlgriff. Das gilt für die ganze Kandidatenmenge, also auch für Postfach-Treffer, die dieselbe Datei sind (gleiche Prüfsumme).
-- **Klarstellung (Prüfung 2026-12-27):** Auch die Gruppen „Regel-Paare“ und „von Hand“ sehen in der Messung die DATEV-Kandidaten, wie der Lauf im Betrieb; ihre Zahlen können sich gegenüber #175 verschieben.
 - Die Funde gehen in dieselben Bänder, dieselbe Regel-Spalte und dieselbe Schwellenregel wie die übrigen Gruppen (Gesamtmenge P und G). Die Ausgabe nennt die Gruppe „DATEV“ mit richtig, falsch, nicht gefunden, Fehler und „wahrer Beleg unter Kandidaten“, nur Zahlen. Nichts wird geändert.
 
 **Datenschutz im Ablauf:** DATEV-Dateien gehen wie Mailanhänge an Claude (Abo, ADR-0023), gekürzt auf 4000 Zeichen Text je Kandidat; sonst unverändert. Protokolle und Bericht nennen nur Art und Zahl, nie Dateiname, Pfad, Betrag oder Gegenpartei.
