@@ -1967,3 +1967,10 @@ def test_246_serie_ohne_namenstreffer_bleibt_offen():
     belege = [("D1", _serie_246("QWERTZUI-0001", "2026-11-03", "NORDWIND LTD.")),
               ("D2", _serie_246("QWERTZUI-0002", "2026-12-03", "BRIGHTFIELD PRIVATE LIMITED"))]
     assert zuordnung.ordne_datev_zu([_zahlung_246("Z12", "12-03")], [], belege, set()) == []
+
+
+def test_243_ac3_github_quittung_findet_ihre_eur_abbuchung():
+    """#243 AC-3: USD-Quittung von „GitHub, Inc.“ und EUR-Abbuchung „GITHUB, INC.“ einen Tag später im Kursband: ein Paar."""
+    quittung = b("G1", brutto="12.34", datum="2026-11-01", aussteller="GitHub, Inc.", waehrung="USD")
+    abbuchung = t("Z1", betrag=-1105, datum="2026-11-02T09:00:00+00:00", gegen="GITHUB, INC.")
+    assert ordne_zu([abbuchung], [quittung], set()) == [("Z1", "G1", 1105, "name")]
