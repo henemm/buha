@@ -1,0 +1,9 @@
+== vorher 476da48
+762 passed, 1 skipped in 578.32s (0:09:38)
+== nachher f2b9aef
+Browserstarts: chromium=1, webkit=1, chromium-kanal=1
+768 passed, 1 skipped in 274.06s (0:04:34)
+== nachher nur die vier Browserdateien
+Browserstarts: chromium=1, webkit=1, chromium-kanal=1
+762 passed, 1 skipped in 273.12s (0:04:33)
+ENDE
