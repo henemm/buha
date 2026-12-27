@@ -225,12 +225,27 @@ async def test_286_ac3_spurtext_regeln(spur_seite):
               m.spurText('Fassung 3f2a9c1e-5b7d-4e2a-9c1e-5b7d4e2a9c1e weg'), m.spurPfad('Begriff'), m.spurPfad('/api/aufgaben?q=a'),
               m.spurText('Rechnung_Beispiel_GmbH.pdf fehlt'), m.spurText('Laden von /belege/Beispiel.pdf scheiterte'),
               m.spurText('beispiel-lieferant.xml, scan.JPG und archiv.zip?x=1 weg'),
-              m.spurText('Fehler in app.js, spur.js, sw.js und viewport.js'), m.spurText('Ende. Neuer Satz')];
+              m.spurText('Fehler in app.js, spur.js, sw.js und viewport.js'), m.spurText('Ende. Neuer Satz'),
+              m.spurText('Siehe Beispiel_Rechnung.pdf.'), m.spurText('Rechnung_ä.pdf und ä.pdf fehlen'),
+              m.spurText('Müller_Rechnung.pdf fehlt'), m.spurText('Rechnung(1).pdf, Anlage.xml; Ende'),
+              m.spurText('Fehler in app.js:12')];
     }""")
     assert texte == ["Fehler bei {adresse} in Zeile {n}", "Kennung {x} fehlt", "Abruf /x scheiterte", 200, "undefined",
                      "Fassung {x} weg", "{x}", "/api/aufgaben",
                      "{datei} fehlt", "Laden von {datei} scheiterte", "{datei}, {datei} und {datei} weg",
-                     "Fehler in app.js, spur.js, sw.js und viewport.js", "Ende. Neuer Satz"]
+                     "Fehler in app.js, spur.js, sw.js und viewport.js", "Ende. Neuer Satz",
+                     "Siehe {datei}.", "{datei} und {datei} fehlen", "{datei} fehlt", "{datei}, {datei}; Ende",
+                     "Fehler in app.js:12"]
+
+
+async def test_286_spurtext_kuerzt_nie_mitten_durch_ein_zeichenpaar(spur_seite):
+    seite = await spur_seite(anmelden=False)
+    texte = await seite.evaluate(r"""async () => {
+      const m = await import('/app/spur.js'), lose = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+      const proben = ['z'.repeat(199) + '\u{1F600}x', 'z'.repeat(198) + '\u{1F600}x', 'a\uD800b', 'a\uDC00b', '\u{1F600}'];
+      return proben.map(p => { const t = m.spurText(p); return [t.length, lose.test(t), t.endsWith('\u{1F600}')]; });
+    }""")
+    assert texte == [[199, False, False], [200, False, True], [2, False, False], [2, False, False], [2, False, True]]
 
 
 # ---- AC-5: die Spur stört nie ------------------------------------------------------------------------------------
