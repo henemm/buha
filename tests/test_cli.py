@@ -1438,3 +1438,71 @@ def test_249_entscheiden_nimm_nicht_ladbarer_link_meldet_den_grund_ohne_tracebac
     assert texte_de.TEXTE["link.fehler"].format(grund="Rechnung nur im Kundenportal") in aus.err
     assert json.loads((tmp_path / "z.json").read_text(encoding="utf-8")) == json.loads(zustand)  # Inhalt unverändert
     assert not (tmp_path / "m.jsonl").exists() and not list(tmp_path.glob("archiv/dokumente/*"))
+
+
+# ==== #278: belege link-nachladen ===================================================================================
+
+def _linkfall_278(tmp_path, monkeypatch):
+    import fcntl  # noqa: F401  (Sperre in AC-10)
+
+    from conftest import RECHNUNG_249, TEXT_249, abruf_249, text_pdf
+    from test_gmail import eml
+
+    from belege import zuordnung
+    from belege.eingang import linkabruf
+
+    monkeypatch.delenv("BELEGE_SPERRE_GEHALTEN", raising=False)
+    (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
+    roh = eml("Ihre Quittung", TEXT_249)
+    nimm_auf(LokalesArchiv(tmp_path / "archiv"), roh, dateiname="Mail_2027-01-01_Ihre_Quittung.eml", quelle="gmail",
+             quell_id="m1/mail", quell_info={"betreff": "Ihre Quittung"}, empfangen_am="2027-01-01T10:00:00+01:00",
+             index_pfad=tmp_path / "manifest.jsonl")
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").speichere(
+        {}, [("Z1", hashlib.sha256(roh).hexdigest(), 11900, "eindeutig")], "2027-01-02T05:17:00+00:00")
+    abruf = abruf_249(text_pdf(RECHNUNG_249))
+    monkeypatch.setattr(linkabruf, "lade", abruf)
+    return ["--config", str(tmp_path / "config.toml")], abruf
+
+
+def _stand_278(tmp_path) -> tuple:
+    ordner = tmp_path / "archiv"
+    archiv = {str(p.relative_to(ordner)): p.read_bytes() for p in sorted(ordner.rglob("*")) if p.is_file()}
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    zeilen = sorted(tuple(z) for z in db.execute("SELECT * FROM zuordnung"))
+    db.close()
+    return archiv, (tmp_path / "manifest.jsonl").read_bytes(), zeilen
+
+
+def test_278_ac2_link_nachladen_trocken_ueber_den_befehl(tmp_path, capsys, monkeypatch):
+    """AC-2: `belege link-nachladen --trocken` zeigt das Vorhaben und lässt Archiv, Index und Datenbank gleich."""
+    cfg, abruf = _linkfall_278(tmp_path, monkeypatch)
+    vorher = _stand_278(tmp_path)
+    assert main(cfg + ["link-nachladen", "--trocken"]) == 0
+    aus = capsys.readouterr().out
+    assert "Mail_2027-01-01_Ihre_Quittung.eml" in aus and "nachgeladen, an 1 Zahlung(en)" in aus
+    assert _stand_278(tmp_path) == vorher and len(abruf.aufrufe) == 1
+
+
+def test_278_link_nachladen_echt_dann_schon_vollstaendig(tmp_path, capsys, monkeypatch):
+    """Echter Lauf legt ab und ordnet zu; der zweite Lauf meldet „schon vollständig“ und ändert nichts."""
+    cfg, abruf = _linkfall_278(tmp_path, monkeypatch)
+    assert main(cfg + ["link-nachladen"]) == 0
+    assert "nachgeladen, an 1 Zahlung(en)" in capsys.readouterr().out
+    assert [e.quell_id for e in manifest.lese_index(tmp_path / "manifest.jsonl")] == ["m1/mail", "m1/link"]
+    vorher = _stand_278(tmp_path)
+    assert main(cfg + ["link-nachladen"]) == 0
+    assert "schon vollständig" in capsys.readouterr().out
+    assert _stand_278(tmp_path) == vorher and len(abruf.aufrufe) == 1
+
+
+def test_278_ac10_link_nachladen_bei_belegter_sperre(tmp_path, capsys, monkeypatch):
+    """AC-10: Sperre belegt → Meldung, Exit-Code ≠ 0, nichts abgerufen, nichts geändert."""
+    import fcntl
+
+    cfg, abruf = _linkfall_278(tmp_path, monkeypatch)
+    vorher = _stand_278(tmp_path)
+    with open(tmp_path / "lauf.lock", "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert main(cfg + ["link-nachladen"]) != 0
+    assert "lauf.lock ist belegt" in capsys.readouterr().err
+    assert abruf.aufrufe == [] and _stand_278(tmp_path) == vorher

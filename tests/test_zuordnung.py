@@ -1974,3 +1974,61 @@ def test_243_ac3_github_quittung_findet_ihre_eur_abbuchung():
     quittung = b("G1", brutto="12.34", datum="2026-11-01", aussteller="GitHub, Inc.", waehrung="USD")
     abbuchung = t("Z1", betrag=-1105, datum="2026-11-02T09:00:00+00:00", gegen="GITHUB, INC.")
     assert ordne_zu([abbuchung], [quittung], set()) == [("Z1", "G1", 1105, "name")]
+
+
+# ==== #278: Speicher.ergaenze_wie, die nachgeladene Datei an dieselben Zahlungen wie die Mail =====================
+
+def _ergaenze_278(tmp_path, *paare):
+    from belege import zuordnung
+
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    s.speichere({}, list(paare), "2027-01-02T05:17:00+00:00")
+    return s
+
+
+def _zeilen_278(s) -> list[tuple]:
+    db = sqlite3.connect(s.pfad)
+    try:
+        return sorted(tuple(z) for z in db.execute("SELECT finom_id, sha256, betrag, regel, zeitpunkt FROM zuordnung"))
+    finally:
+        db.close()
+
+
+def test_278_ergaenze_wie_fuegt_zeile_wie_die_mail_ein(tmp_path):
+    """AC-1: gleiche Zahlung, gleicher Betrag, gleiche Regel; die Zeile der Mail bleibt."""
+    from belege import zuordnung
+
+    s = _ergaenze_278(tmp_path, ("Z1", "MAIL", 11900, "eindeutig"))
+    assert s.ergaenze_wie("MAIL", "DATEI", "2027-02-01T06:00:00+00:00") == 1
+    assert _zeilen_278(s) == [("Z1", "DATEI", 11900, "eindeutig", "2027-02-01T06:00:00+00:00"),
+                              ("Z1", "MAIL", 11900, "eindeutig", "2027-01-02T05:17:00+00:00")]
+    db = sqlite3.connect(s.pfad)
+    assert db.execute("SELECT programm FROM zuordnung WHERE sha256 = 'DATEI'").fetchone()[0] == zuordnung.PROGRAMM
+    db.close()
+
+
+def test_278_ergaenze_wie_datei_einer_anderen_zahlung_nichts_eingefuegt(tmp_path):
+    """AC-6: gehört die Datei schon einer anderen Zahlung, wird nichts eingefügt."""
+    s = _ergaenze_278(tmp_path, ("Z1", "MAIL", 11900, "eindeutig"), ("Z9", "DATEI", 11900, "manuell"))
+    vorher = _zeilen_278(s)
+    assert s.ergaenze_wie("MAIL", "DATEI", "2027-02-01T06:00:00+00:00") == 0
+    assert _zeilen_278(s) == vorher
+
+
+def test_278_ergaenze_wie_teilzahlungen_je_zahlung_mit_teilbetrag(tmp_path):
+    """AC-8: je Zeile der Mail eine Zeile mit ihrem Teilbetrag und Regel `teil`."""
+    s = _ergaenze_278(tmp_path, ("Z1", "MAIL", 5000, "teil"), ("Z2", "MAIL", 6900, "teil"))
+    assert s.ergaenze_wie("MAIL", "DATEI", "2027-02-01T06:00:00+00:00") == 2
+    assert [z[:4] for z in _zeilen_278(s) if z[1] == "DATEI"] == [("Z1", "DATEI", 5000, "teil"),
+                                                                  ("Z2", "DATEI", 6900, "teil")]
+
+
+def test_278_ergaenze_wie_wiederholt_ohne_doppel_und_ohne_aenderung(tmp_path):
+    """Wiederholung: vorhandene gleiche Zeilen bleiben unverändert, nichts doppelt; Mail ohne Zuordnung: 0."""
+    s = _ergaenze_278(tmp_path, ("Z1", "MAIL", 5000, "teil"), ("Z2", "MAIL", 6900, "teil"))
+    s.ergaenze_wie("MAIL", "DATEI", "2027-02-01T06:00:00+00:00")
+    vorher = _zeilen_278(s)
+    assert s.ergaenze_wie("MAIL", "DATEI", "2027-03-01T06:00:00+00:00") == 0
+    assert _zeilen_278(s) == vorher
+    assert s.ergaenze_wie("ANDERE", "NOCH-EINE", "2027-03-01T06:00:00+00:00") == 0
+    assert _zeilen_278(s) == vorher

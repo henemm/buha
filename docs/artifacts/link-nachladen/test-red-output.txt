@@ -1,0 +1,73 @@
+FFFFFFFFFFFFFFFF                                                         [100%]
+=================================== FAILURES ===================================
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:67: ImportError: cannot import name 'linkreparatur' from 'belege' (/Users/hem/Developer/buha/.claude/worktrees/issue-278/src/belege/__init__.py)
+E   argparse.ArgumentError: argument befehl: invalid choice: 'link-nachladen' (choose from 'gmail', 'imap', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,imap,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'link-nachladen' (choose from 'gmail', 'imap', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:2772: SystemExit: 2
+E   argparse.ArgumentError: argument befehl: invalid choice: 'link-nachladen' (choose from 'gmail', 'imap', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,imap,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'link-nachladen' (choose from 'gmail', 'imap', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:2772: SystemExit: 2
+E   argparse.ArgumentError: argument befehl: invalid choice: 'link-nachladen' (choose from 'gmail', 'imap', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+
+During handling of the above exception, another exception occurred:
+E   SystemExit: 2
+----------------------------- Captured stderr call -----------------------------
+usage: belege [-h] [--config CONFIG]
+              {gmail,imap,nachsuchen,relevanz,recherche,finom,zuordnen,kontieren,entscheiden,ordner,datei,format,auslesen,vorschlagen,pruefen,index,datev-export,datev-uebergabe,liste,dienst,claude-widerrufen} ...
+belege: error: argument befehl: invalid choice: 'link-nachladen' (choose from 'gmail', 'imap', 'nachsuchen', 'relevanz', 'recherche', 'finom', 'zuordnen', 'kontieren', 'entscheiden', 'ordner', 'datei', 'format', 'auslesen', 'vorschlagen', 'pruefen', 'index', 'datev-export', 'datev-uebergabe', 'liste', 'dienst', 'claude-widerrufen')
+/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:2772: SystemExit: 2
+E   AttributeError: 'Speicher' object has no attribute 'ergaenze_wie'
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_zuordnung.py:2002: AttributeError: 'Speicher' object has no attribute 'ergaenze_wie'
+E   AttributeError: 'Speicher' object has no attribute 'ergaenze_wie'
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_zuordnung.py:2014: AttributeError: 'Speicher' object has no attribute 'ergaenze_wie'
+E   AttributeError: 'Speicher' object has no attribute 'ergaenze_wie'
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_zuordnung.py:2021: AttributeError: 'Speicher' object has no attribute 'ergaenze_wie'
+E   AttributeError: 'Speicher' object has no attribute 'ergaenze_wie'
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_zuordnung.py:2029: AttributeError: 'Speicher' object has no attribute 'ergaenze_wie'
+=========================== short test summary info ============================
+FAILED tests/test_linkreparatur.py::test_278_ac1_rechnung_nachgeladen_und_an_die_zahlung_der_mail
+FAILED tests/test_linkreparatur.py::test_278_ac2_trocken_zeigt_vorhaben_und_schreibt_nichts
+FAILED tests/test_linkreparatur.py::test_278_ac3_nicht_ladbar_nichts_geschrieben_mit_grund
+FAILED tests/test_linkreparatur.py::test_278_ac4_link_schon_im_archiv_nur_zuordnung_ergaenzt
+FAILED tests/test_linkreparatur.py::test_278_ac5_zweiter_lauf_schon_vollstaendig
+FAILED tests/test_linkreparatur.py::test_278_ac6_datei_gehoert_schon_einer_anderen_zahlung
+FAILED tests/test_linkreparatur.py::test_278_ac7_ohne_zuordnung_nur_archiviert
+FAILED tests/test_linkreparatur.py::test_278_ac8_teilzahlungen_je_zahlung_eine_zeile_mit_teilbetrag
+FAILED tests/test_linkreparatur.py::test_278_ac9_anhang_und_mail_ohne_link_bleiben_ohne_zusatz
+FAILED tests/test_cli.py::test_278_ac2_link_nachladen_trocken_ueber_den_befehl
+FAILED tests/test_cli.py::test_278_link_nachladen_echt_dann_schon_vollstaendig
+FAILED tests/test_cli.py::test_278_ac10_link_nachladen_bei_belegter_sperre - ...
+FAILED tests/test_zuordnung.py::test_278_ergaenze_wie_fuegt_zeile_wie_die_mail_ein
+FAILED tests/test_zuordnung.py::test_278_ergaenze_wie_datei_einer_anderen_zahlung_nichts_eingefuegt
+FAILED tests/test_zuordnung.py::test_278_ergaenze_wie_teilzahlungen_je_zahlung_mit_teilbetrag
+FAILED tests/test_zuordnung.py::test_278_ergaenze_wie_wiederholt_ohne_doppel_und_ohne_aenderung
+16 failed, 227 deselected in 1.12s
