@@ -1,6 +1,6 @@
 # ADR-0032: Claude deutet Hinweise zu Zahlungen im Hintergrund, nur als Vorschlag oder Rückfrage
 
-- **Status:** gilt (`[hinweis] claude = false` bis `claude` auf dem Server angemeldet ist)
+- **Status:** gilt (`[hinweis] claude = false` bis die Prüfung `scripts/claude-pruefen.sh` auf dem Server „ok“ meldet, #222)
 - **Datum:** 2026-12-27
 - **Quelle:** Issue #206 (Epic #204), Spec `docs/specs/fast/hinweis-claude.md`; baut auf #205 und ADR-0023/ADR-0029 auf;
   ergänzt um offene Anhänge: Issue #207, Spec `docs/specs/fast/anhang-hinweis.md`
@@ -47,6 +47,14 @@ Die feste Regel aus #205 deutet nur Adressen und feste Gründe; alles andere ble
 - **Feste Liste:** `archivieren`, `weglassen` (mit Grund, gespeichert als `weglass_grund`), `zuordnen` und `quelle`
   (Nummer einer vorgelegten Zahlung; die Adresse ist immer der Absender des Anhangs) oder `rueckfrage`. Ausgeführt wird
   erst nach Klick, über die Wege der Knöpfe; die Zahlung muss dann noch offen sein.
+
+## Claude im gehärteten Dienst (#222)
+
+Der Dienst läuft mit `ProtectHome=tmpfs`; damit `claude -p` dort läuft, hat BuHa eine **eigene schmale Anmeldung**: ein
+langlebiges Token aus `claude setup-token`, nur in der Umgebungsdatei (`CLAUDE_CODE_OAUTH_TOKEN`), dazu die eine Datei
+`claude` lesend eingebunden, `CLAUDE_CONFIG_DIR` unter `daten/` und `MemoryMax=1G`. Verworfen: die volle `~/.claude` und
+`~/.local` einbinden (der Dienst sähe alle Anmeldungen und Verläufe aller Projekte) und die Deutung aus dem Dienst lösen
+(kippt diese ADR). Anmelden, Prüfen und Rückbau: `docs/betrieb.md`, Abschnitt „Claude im Dienst“.
 
 ## Folgen
 

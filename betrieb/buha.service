@@ -19,6 +19,10 @@ EnvironmentFile=/home/buha/.config/buha/buha.env
 # Schlüssel des Dienst-Accounts für das GCS-Archiv (nur der Pfad, liegt lesbar im Klon); ohne ihn findet der Dienst
 # hinter ProtectHome=tmpfs keine Google-Anmeldung und jedes Belegbild endet mit {"fehler": "archiv"} (#14).
 Environment=GOOGLE_APPLICATION_CREDENTIALS=/home/buha/henemm-buchfuhrung/belege-job.key.json
+# Claude im Dienst (#222, ADR-0032): eigene schmale Anmeldung nur für BuHa. Das Token aus `claude setup-token` steht nur in der
+# Umgebungsdatei (Schlüssel CLAUDE_CODE_OAUTH_TOKEN), der Ordner mit dem Zwischenspeicher liegt im schreibbaren daten/.
+Environment=CLAUDE_CONFIG_DIR=/home/buha/henemm-buchfuhrung/daten/claude
+Environment=PATH=/home/buha/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/home/buha/henemm-buchfuhrung/.venv/bin/belege dienst
 Restart=on-failure
 RestartSec=5
@@ -28,6 +32,8 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=tmpfs
 BindReadOnlyPaths=/home/buha/henemm-buchfuhrung
+# Genau die eine Datei `claude` (nicht ~/.local, nicht ~/.claude); das "-" lässt den Dienst auch ohne Claude starten.
+BindReadOnlyPaths=-/home/buha/.local/bin/claude
 BindPaths=/home/buha/henemm-buchfuhrung/daten /home/buha/henemm-buchfuhrung/token.json
 PrivateTmp=yes
 PrivateDevices=yes
@@ -37,7 +43,8 @@ ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
 UMask=0077
-MemoryMax=300M
+# 1G: `claude -p` läuft kurz und einzeln im Hintergrund; 300M reichten dafür nicht.
+MemoryMax=1G
 
 [Install]
 WantedBy=multi-user.target

@@ -1,0 +1,51 @@
+FF..FF....                                                               [100%]
+=================================== FAILURES ===================================
+__________ test_222_ac1_dienstdatei_bindet_nur_die_eine_datei_claude ___________
+
+    def test_222_ac1_dienstdatei_bindet_nur_die_eine_datei_claude():
+        zeilen = _dienst_zeilen()
+        binds = [z for z in zeilen if z.startswith("BindReadOnlyPaths=")]
+>       assert "BindReadOnlyPaths=-/home/buha/.local/bin/claude" in binds
+E       AssertionError: assert 'BindReadOnlyPaths=-/home/buha/.local/bin/claude' in ['BindReadOnlyPaths=/home/buha/henemm-buchfuhrung']
+
+tests/test_dienst.py:5957: AssertionError
+__________ test_222_ac1_config_ordner_unter_daten_und_speichergrenze ___________
+
+    def test_222_ac1_config_ordner_unter_daten_und_speichergrenze():
+        zeilen = _dienst_zeilen()
+>       assert "Environment=CLAUDE_CONFIG_DIR=/home/buha/henemm-buchfuhrung/daten/claude" in zeilen
+E       AssertionError: assert 'Environment=CLAUDE_CONFIG_DIR=/home/buha/henemm-buchfuhrung/daten/claude' in ['[Unit]', 'Description=BuHa - Web-App der Belegablage (lauscht nur lokal auf 127.0.0.1:8437, davor nginx)', 'After=network-online.target', 'Wants=network-online.target', 'StartLimitIntervalSec=600', 'StartLimitBurst=5', ...]
+
+tests/test_dienst.py:5967: AssertionError
+_______________ test_222_ac3_token_landet_einmal_mit_rechten_600 _______________
+
+tmp_path = PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmqzfgs1h0000gn/T/pytest-of-hem/pytest-10623/test_222_ac3_token_landet_einm0')
+
+    def test_222_ac3_token_landet_einmal_mit_rechten_600(tmp_path):
+        erg, env = _anmeldung(tmp_path, _ERFUNDENES_TOKEN, "BUHA_ADRESSE=x@example.com\nCLAUDE_CODE_OAUTH_TOKEN=alt\n")
+>       assert erg.returncode == 0, erg.stderr
+E       AssertionError: bash: /Users/hem/Developer/buha/.claude/worktrees/iridescent-launching-squid/scripts/claude-anmeldung.sh: No such file or directory
+E         
+E       assert 127 == 0
+E        +  where 127 = CompletedProcess(args=['bash', '/Users/hem/Developer/buha/.claude/worktrees/iridescent-launching-squid/scripts/claude-.../Developer/buha/.claude/worktrees/iridescent-launching-squid/scripts/claude-anmeldung.sh: No such file or directory\n').returncode
+
+tests/test_dienst.py:6005: AssertionError
+________________ test_222_ac3_neue_datei_wird_mit_600_angelegt _________________
+
+tmp_path = PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmqzfgs1h0000gn/T/pytest-of-hem/pytest-10623/test_222_ac3_neue_datei_wird_m0')
+
+    def test_222_ac3_neue_datei_wird_mit_600_angelegt(tmp_path):
+        erg, env = _anmeldung(tmp_path, _ERFUNDENES_TOKEN)
+>       assert erg.returncode == 0, erg.stderr
+E       AssertionError: bash: /Users/hem/Developer/buha/.claude/worktrees/iridescent-launching-squid/scripts/claude-anmeldung.sh: No such file or directory
+E         
+E       assert 127 == 0
+E        +  where 127 = CompletedProcess(args=['bash', '/Users/hem/Developer/buha/.claude/worktrees/iridescent-launching-squid/scripts/claude-.../Developer/buha/.claude/worktrees/iridescent-launching-squid/scripts/claude-anmeldung.sh: No such file or directory\n').returncode
+
+tests/test_dienst.py:6016: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dienst.py::test_222_ac1_dienstdatei_bindet_nur_die_eine_datei_claude
+FAILED tests/test_dienst.py::test_222_ac1_config_ordner_unter_daten_und_speichergrenze
+FAILED tests/test_dienst.py::test_222_ac3_token_landet_einmal_mit_rechten_600
+FAILED tests/test_dienst.py::test_222_ac3_neue_datei_wird_mit_600_angelegt - ...
+4 failed, 6 passed, 535 deselected in 0.40s
