@@ -26,7 +26,8 @@ _ADRESSE_GROSS = re.compile(ADRESSE.pattern, re.IGNORECASE)
 ADRESSE_MAX = 254
 _IMMER = {"immer", "alle", "jede", "jeden", "jedes", "stets", "monatlich", "regelmaessig"}
 _STAND = {"hinweis": "wartet", "vorschlag": "vorschlag", "uebernommen": "erledigt", "verworfen": "verworfen",
-          "rueckfrage": "rueckfrage", "antwort": "wartet"}  # #206: Rückfrage von Claude, Antwort des Betreibers
+          "rueckfrage": "rueckfrage", "antwort": "wartet",
+          "ticket": "ticket"}  # #244: Ticket zum fehlenden Abrufweg angelegt  # #206: Rückfrage von Claude, Antwort des Betreibers
 VERSUCHE = 3  # #206: so viele Fehler auf den jüngsten Eintrag, dann „ungedeutet“
 
 

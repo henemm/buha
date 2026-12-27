@@ -180,6 +180,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "recherche.datev.fehler": "Den Beleg gibt es im DATEV-Bestand nicht mehr.",
         # #205: Begründungen der Regel zum Hinweis einer Zahlung (Wortlaut aus der Spec)
         "zahlung.hinweis.grund": "Im Hinweis steht „{wort}“. Vorschlag: Kein Beleg nötig – {grund}.",
+        "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} ist angelegt; der Beleg kommt nach dem Einbau von selbst.",
+        "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} gibt es schon und ist ergänzt; der Beleg kommt nach dem Einbau von selbst.",
+        "zhinweis.ticket": "Claude · {zeit} · Ticket",
         "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
         "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig "
                                    "{name} zuordnen.",
@@ -6209,3 +6212,53 @@ async def test_219_ac6_fehlende_datenbank_kein_konto(zahlungen_client):
     assert len(daten["stapel"]) == 3
     assert all("konto" not in s for s in daten["stapel"])
     assert not c.m.bewegungen.exists()  # Lesen legt nichts an
+
+
+# --- #244: fehlt ein Abrufweg, legt der Dienst ein Ticket an, die Antwort verweist weder auf Selbstladen noch Entwicklung ---
+
+async def _client_244(zahlungen_client, name="rechnung-0312.pdf"):
+    c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-100, gegen="Andere Bank", zweck="x")],
+                               anhaenge=[_a167(name, datum="2026-12-03")],
+                               hinweis={"claude": True, "ticket_repo": "beispiel/buha-test"})
+    _angaben_167(c, name, 11900, datum="2026-12-03")
+    return c
+
+
+class _Ticket244:
+    def __init__(self, offen=()):
+        self.offen, self.aufrufe = list(offen), []
+
+    def __call__(self, methode, url, daten, token):
+        self.aufrufe.append((methode, url, daten, token))
+        return 200, (self.offen if methode == "GET" else {"number": 301})
+
+
+async def test_244_fehlender_abrufweg_ticket_angelegt_antwort_ohne_umweg(zahlungen_client, monkeypatch):
+    from belege import abrufweg_ticket
+
+    github = _Ticket244()
+    monkeypatch.setattr(abrufweg_ticket, "_anfrage", github)
+    claude = _claude_206(monkeypatch, {"aktion": "abrufweg", "anbieter": "Beispiel Bank",
+                                       "begruendung": "Die Rechnung liegt nur im Kundenbereich."})
+    c = await _client_244(zahlungen_client)
+    monkeypatch.setenv("BUHA_TICKET_TOKEN", "erfundenes-token")  # nach dem Start: die Einstellungen räumen BUHA_* leer
+    assert (await _hinweis_205(c, "Z1", "Die Rechnung gibt es nur im Kundenbereich von Beispiel Bank")).status == 200
+    eintraege = await _warte_206(c, "ticket")
+    e = eintraege[-1]
+    assert e["art"] == "ticket" and e["aktion"]["nummer"] == 301 and "#301" in e["text"]
+    assert not any(w in e["text"].lower() for w in ("herunterladen", "entwicklung", "beauftrag"))
+    assert [a[0] for a in github.aufrufe] == ["GET", "POST"] and github.aufrufe[-1][2]["title"].endswith("Beispiel Bank")
+    assert '"aktion": "abrufweg"' in claude.eingaben[0]
+    z1 = next(z for z in await _zahlungen(c) if z["finom_id"] == "Z1")
+    assert z1["hinweis_stand"] == "ticket" and z1["hinweise"][-1]["art"] == "ticket"
+    await _durchgang_206(c)
+    assert len(claude.eingaben) == 1  # kein zweiter Aufruf, kein zweites Ticket
+
+
+async def test_244_ohne_ticket_repo_oder_token_gibt_es_die_aktion_nicht(zahlungen_client, monkeypatch):
+    monkeypatch.delenv("BUHA_TICKET_TOKEN", raising=False)
+    claude = _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": FRAGE_206})
+    c = await _client_244(zahlungen_client)
+    await _hinweis_205(c, "Z1", "Die Rechnung gibt es nur im Kundenbereich von Beispiel Bank")
+    await _warte_206(c, "rueckfrage")
+    assert '"abrufweg"' not in claude.eingaben[0]

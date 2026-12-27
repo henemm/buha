@@ -57,6 +57,7 @@ modell = "sonnet"       # Modell für `claude -p`
 zeitgrenze = 120        # Sekunden je Aufruf
 abstand = 60            # Sekunden zwischen zwei Durchgängen (nach jedem Hinweis sofort)
 versuche = 3            # Fehler je Hinweis, danach „ungedeutet“ bis zum nächsten Hinweis
+# ticket_repo = "henemm/buha"  # #244: fehlt ein Abrufweg, legt der Dienst hier ein Ticket an (Token: BUHA_TICKET_TOKEN)
 
 [zuordnung]
 # Zahlungen ohne Beleg erscheinen in BuHa unter „Aufgaben“ erst ab diesem Tag (JJJJ-MM-TT), mindestens 7 Tage alt.

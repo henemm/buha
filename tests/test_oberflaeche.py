@@ -7229,3 +7229,25 @@ async def test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_
     assert await farbe_219(zeile.locator("b")) == AKZENT[schema]
     for ort in (zeile.locator("b"), zeile.locator("small"), seite.locator("#anhangAngaben dt").nth(1)):
         assert await ort.evaluate(KONTRAST) >= 4.5, (schema, str(ort))
+
+
+# --- #244: Eintrag „Ticket“ im Verlauf (Claude hat für einen fehlenden Abrufweg ein Ticket angelegt) ---
+
+TICKET_244 = "Für Beispiel Bank fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #301 ist angelegt; der Beleg kommt nach dem Einbau von selbst."
+
+
+async def ticket_244(seite):
+    hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", OFFEN_208, regel=False)
+    ergebnis_ablegen_208(seite.m.bewegungen, "Z-AUS", "ticket", TICKET_244,
+                         {"aktion": "abrufweg", "anbieter": "Beispiel Bank", "von": "claude", "nummer": 301},
+                         zeit="2026-12-20T08:05:00+00:00")
+
+
+async def test_244_ticket_im_verlauf_als_claude_zeile_ohne_knoepfe(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=ticket_244)
+    zeile = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.claude")
+    await expect(zeile).to_have_count(1)
+    await expect(zeile.get_by_text("Claude · 20.12. 09:05 · Ticket", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text(TICKET_244, exact=True)).to_be_visible()
+    await expect(zeile.locator("button")).to_have_count(0)
+    await expect(hinweis_kasten(seite).get_by_text("Du · 20.12. 09:05")).to_have_count(0)
