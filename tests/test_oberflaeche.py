@@ -6487,3 +6487,133 @@ async def test_208_ac9_ohne_hinweis_bleiben_die_uebrigen_kaesten_wie_sie_sind(an
     oben, unten = await hinweis_kasten(seite).bounding_box(), await vorschlaege_kasten(seite).bounding_box()
     assert oben["y"] + oben["height"] <= unten["y"]
     await expect(hinweis_verlauf(seite)).to_have_count(0)
+
+
+# ---- #208 Nachprüfung (Befunde B1–B3): Marke als kleine Pille, Quelle übernehmen, Nachsehen ruht, Fehler, Wettlauf ----
+
+async def marke_masse_208(marke):
+    return await marke.evaluate("e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return {display: "
+                                "s.display, oben: parseFloat(s.paddingTop), hoehe: r.height, sw: e.scrollWidth, "
+                                "cw: e.clientWidth}; }")
+
+
+async def test_208_b1_marke_vorschlag_ist_eine_kleine_pille_in_liste_und_kopf(anhaenge_seite):
+    # GIVEN ein offener Vorschlag (nach AC-2); die Marke darf keine Regel der Vorschlagsliste (`.vorschlag`) erben
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=vorschlag_kein_beleg_208())
+    for marke in (zahlung_zeilen(seite).nth(0).locator(".hinweis-marke"), hinweis_kasten(seite).locator(".hinweis-marke")):
+        await expect(marke).to_have_text("Vorschlag")
+        m = await marke_masse_208(marke)
+        assert m["display"] != "flex", m
+        assert m["oben"] < 4 and m["hoehe"] < 24, m
+        assert 0 < m["sw"] <= m["cw"], m  # der Text ist nicht abgeschnitten
+
+
+async def test_208_b2_uebernehmen_quelle_zahlung_bleibt_und_die_quelle_steht_im_kasten(anhaenge_seite):
+    # GIVEN eine Zahlung an Muster Hosting mit Belegquelle; der Hinweis nennt eine Adresse (die Regel schlägt „quelle“ vor)
+    seite = await anhaenge_seite([], zahlungen=zahlungen_158(), vorher=gelernt_158())
+    await zahlung_zeilen(seite).nth(0).click()
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,00 €")
+    zeilen = await zahlung_zeilen(seite).count()
+    await feld_fuellen_208(seite, f"Die Rechnungen kommen von {EIGEN_158}")
+    await hinweis_knopf(seite).click()
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
+    await expect(quell_zeilen(seite).filter(has_text=EIGEN_158)).to_have_count(0)
+    # WHEN „Übernehmen“
+    await kasten_knopf_208(seite, "Übernehmen").click()
+    # THEN bleibt die Zahlung gewählt, der Verlauf zeigt „Übernommen · {zeit}“, die Quelle steht im Kasten „Belegquelle“
+    await expect(hinweis_verlauf(seite).last).to_have_text(re.compile(rf"^\s*Übernommen · {UHR_208}\s*$"))
+    await expect(hinweis_verlauf(seite).last).to_have_class(re.compile(r"\bleise\b"))
+    await expect(quell_zeilen(seite).filter(has_text=EIGEN_158)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−119,00 €")
+    await expect(zahlung_zeilen(seite)).to_have_count(zeilen)
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_have_count(0)
+    assert [(a, art) for _, a, art in belegquelle_zeilen(seite) if a == EIGEN_158] == [(EIGEN_158, "hinzu")]
+    assert hinweise_db_208(seite, "H1")[-1]["text"] == "uebernommen"
+
+
+async def sichtbarkeit_208(seite, zustand):
+    await seite.evaluate("z => { Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => z}); "
+                         "document.dispatchEvent(new Event('visibilitychange')); }", zustand)
+
+
+async def keine_abrufe_208(seite, abrufe, ms=30_000):
+    await seite.clock.run_for(ms)
+    await seite.wait_for_timeout(300)  # ein gestarteter Abruf wäre jetzt als Anfrage gezählt
+    assert aufgaben_abrufe(seite) == abrufe
+
+
+async def test_208_b2_nachsehen_ruht_ohne_wartet_und_bei_verdeckter_seite(anhaenge_seite):
+    async def vorher(seite):
+        hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", REGEL_208)
+        await seite.clock.install()
+
+    # GIVEN Stand „vorschlag“ (kein „wartet“): kein Nachsehen
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=vorher)
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
+    await keine_abrufe_208(seite, aufgaben_abrufe(seite))
+    # GIVEN „wartet“, aber die Seite ist verdeckt: kein Nachsehen
+    await feld_fuellen_208(seite, OFFEN_208)
+    await hinweis_knopf(seite).click()
+    await expect(hinweis_kasten(seite).locator("li.wartet")).to_have_count(1)
+    await sichtbarkeit_208(seite, "hidden")
+    await keine_abrufe_208(seite, aufgaben_abrufe(seite))
+    # WHEN die Seite wieder sichtbar ist THEN sieht sie innerhalb von 10 s nach
+    await sichtbarkeit_208(seite, "visible")
+    async with seite.expect_request("**/api/aufgaben"):
+        await seite.clock.run_for(10_000)
+
+
+@pytest.mark.parametrize("antwort, satz", [
+    (None, "Keine Verbindung."),
+    ((410, {"fehler": "weg"}), "Den Anhang gibt es im Postfach nicht mehr."),
+    ((503, {"fehler": "datenbank"}), DATENBANK),
+])
+async def test_208_b2_fehler_im_kasten_und_der_text_bleibt(anhaenge_seite, antwort, satz):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+
+    async def abfangen(route):
+        if antwort is None:
+            return await route.abort()
+        await route.fulfill(status=antwort[0], content_type="application/json", body=json.dumps(antwort[1]))
+
+    await seite.route("**/api/zahlungen/Z-AUS/hinweis", abfangen)
+    await feld_fuellen_208(seite, OFFEN_208)
+    await hinweis_knopf(seite).click()
+    await expect(hinweis_kasten(seite).locator("#zhinweisMeldung")).to_have_text(satz)
+    await expect(hinweis_feld(seite)).to_have_value(OFFEN_208)
+    await expect(hinweis_knopf(seite)).to_be_enabled()
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+    assert hinweise_db_208(seite) == []
+
+
+async def test_208_b3_nachsehen_verwirft_eine_antwort_von_vor_dem_senden(anhaenge_seite):
+    async def vorher(seite):
+        hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", OFFEN_208, regel=False)
+        await seite.clock.install()
+
+    # GIVEN Stand „wartet“; das Nachsehen startet, seine Antwort (Stand von vorher) wird zurückgehalten
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=vorher)
+    await expect(hinweis_kasten(seite).locator("li.wartet")).to_have_count(1)
+    gehalten = asyncio.get_running_loop().create_future()
+
+    async def halten(route):
+        if gehalten.done():  # nur das erste Nachsehen wird zurückgehalten
+            return await route.continue_()
+        gehalten.set_result((route, await route.fetch()))
+
+    await seite.route("**/api/aufgaben", halten)
+    await seite.clock.run_for(10_000)
+    route, alt = await asyncio.wait_for(gehalten, 10)
+    # WHEN währenddessen ein Hinweis gesendet wird (die Regel trifft: Stand „vorschlag“) und danach die alte Antwort kommt
+    await feld_fuellen_208(seite, REGEL_208)
+    await hinweis_knopf(seite).click()
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
+    async with seite.expect_event("requestfinished"):
+        await route.fulfill(response=alt)
+    await seite.unroute("**/api/aufgaben")
+    await seite.wait_for_timeout(300)
+    # THEN bleibt der neue Stand stehen
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Vorschlag")
+    await expect(zahlung_zeilen(seite).nth(0).locator(".hinweis-marke")).to_have_text("Vorschlag")
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
+    await expect(hinweis_kasten(seite).locator("li.wartet")).to_have_count(0)

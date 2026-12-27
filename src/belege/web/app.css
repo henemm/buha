@@ -215,9 +215,9 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .kasten .knoepfe{margin-top:10px}
 .kasten .hinweis{margin:10px 2px 0}
 /* Hinweis an Claude (#208, Entwurf A): Kopf mit Marke, Gesprächszeilen, Vorschlagskarte, Rückfrage, Schlusszeile */
-.hinweis-marke.vorschlag{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
-.hinweis-marke.rueckfrage{color:var(--orange);border-color:color-mix(in srgb,var(--orange) 50%,transparent)}
-.hinweis-marke.wartet,.hinweis-marke.ungedeutet{color:var(--muted);border-color:var(--line)}
+.hinweis-marke.stand-vorschlag{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.hinweis-marke.stand-rueckfrage{color:var(--orange);border-color:color-mix(in srgb,var(--orange) 50%,transparent)}
+.hinweis-marke.stand-wartet,.hinweis-marke.stand-ungedeutet{color:var(--muted);border-color:var(--line)}
 .zeile .datum{display:flex;align-items:center;gap:6px}
 .hinweis-kopf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
 .hinweis-kopf h3{margin:0}

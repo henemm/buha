@@ -830,7 +830,7 @@ async function ablehnen(p, v) {
   }
 }
 // ---- Hinweis zur Zahlung (#208, Entwurf A): Verlauf, Feld, Vorschlag übernehmen oder verwerfen ---------
-let hinweisLaeuft = false, hinweisFuer = null;
+let hinweisLaeuft = false, hinweisFuer = null, hinweisSchreibNr = 0; // jeder Schreibweg zählt hoch (Nachsehen verwirft dann)
 const HINWEIS_MARKEN = ['vorschlag', 'rueckfrage', 'wartet', 'ungedeutet'];
 const HINWEIS_PLATZ = { rueckfrage: 'zhinweis.platzhalter.rueckfrage', wartet: 'zhinweis.platzhalter.wartet', vorschlag: 'zhinweis.platzhalter.vorschlag' };
 const fUhr = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', ...BERLIN });
@@ -838,7 +838,7 @@ const hinweisZeit = s => fTag.format(new Date(s)) + ' ' + fUhr.format(new Date(s
 const mitZeit = (schluessel, e) => T[schluessel].replace('{zeit}', () => hinweisZeit(e.zeitpunkt));
 /** Marke des Stands (Listenzeile und Kopf des Kastens); `erledigt`, `verworfen` und ohne Stand: keine. */
 function hinweisMarke(stand) {
-  return HINWEIS_MARKEN.includes(stand) ? el('i', 'marke hinweis-marke ' + stand, T['zhinweis.marke.' + stand]) : null;
+  return HINWEIS_MARKEN.includes(stand) ? el('i', 'marke hinweis-marke stand-' + stand, T['zhinweis.marke.' + stand]) : null;
 }
 function hinweisMeldung(schluessel) {
   $('#zhinweisMeldung').hidden = !schluessel;
@@ -885,7 +885,7 @@ function hinweisEintrag(p, e, offenerVorschlag) {
 function hinweisZeigen(p) {
   if (!p) return;
   const stand = p.hinweis_stand, verlauf = p.hinweise ?? [], marke = $('#zhinweisMarke');
-  marke.className = 'marke hinweis-marke' + (stand ? ' ' + stand : '');
+  marke.className = 'marke hinweis-marke' + (stand ? ' stand-' + stand : '');
   marke.hidden = !HINWEIS_MARKEN.includes(stand);
   marke.textContent = marke.hidden ? '' : T['zhinweis.marke.' + stand];
   const zeilen = verlauf.map((e, i) => hinweisEintrag(p, e, stand === 'vorschlag' && i === verlauf.length - 1));
@@ -904,6 +904,7 @@ function hinweisStand(p, stand, verlauf) {
 }
 async function hinweisPost(p, weg, koerper) {
   hinweisLaeuft = true;
+  hinweisSchreibNr++;
   hinweisMeldung();
   hinweisKnopf();
   const antwort = await postSenden(zahlungPfad(p, weg), koerper);
@@ -955,10 +956,10 @@ async function hinweisEntscheiden(p, e, weg) {
 async function hinweiseNachsehen() {
   if (document.visibilityState !== 'visible' || hinweisLaeuft || $('#anhaenge').hidden
     || !zahlungen.some(z => z.hinweis_stand === 'wartet')) return;
-  const nr = ladung;
+  const nr = ladung, schreibNr = hinweisSchreibNr;
   let antwort;
   try { antwort = await holen('/api/aufgaben'); } catch { return; }
-  if (nr !== ladung || hinweisLaeuft) return;
+  if (nr !== ladung || hinweisLaeuft || schreibNr !== hinweisSchreibNr) return; // inzwischen geschrieben: Antwort veraltet
   const neu = new Map((antwort.zahlungen ?? []).map(z => [z.finom_id, z]));
   for (const p of zahlungen) {
     const z = neu.get(p.finom_id);
