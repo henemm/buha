@@ -93,6 +93,18 @@ def text_pdf(zeilen: list[str]) -> bytes:
     return bytes(buf)
 
 
+# #243: erfundene GitHub-Quittung im Aufbau der echten (Zeilenfolge, Total in USD, Rechnungsangabe der Firma)
+GITHUB_QUITTUNG = [
+    "Thanks for your purchase!", "Questions? Visit https://support.github.com/contact.",
+    "Date 2026-11-01 11:59PM PST", "Account billed beispiel (inhaber@beispiel.example)", "VAT/GST Identification",
+    "Number", "DE999999999", "Transaction ID ch_ERFUNDEN0000000000000001", "Charged to Visa (4*** **** **** 0000)",
+    "Extra billing information", "(Added by beispiel)", "Erfunden Kunde GmbH", "Description Amount",
+    "GitHub Actions Usage $12.34 USD Oct 1, 2026 - Oct 31, 2026", "Total $12.34 USD*", "GitHub, Inc.",
+    "88 Colin P. Kelly Jr. Street", "San Francisco, CA 94107", "United States", "https://support.github.com/contact",
+    "* VAT/GST paid directly by GitHub, where applicable",
+]
+
+
 @pytest.fixture
 def zugferd_pdf() -> bytes:
     return pdf(("factur-x.xml", CII.format(profil=EN16931).encode()))
