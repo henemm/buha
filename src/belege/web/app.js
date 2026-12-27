@@ -144,6 +144,7 @@ async function aufgabenLaden(waehle = null) {
     ansicht(true, 'aufgaben.titel');
     $('#fehlerText').textContent = T[fehler.fehler === 'merkliste' ? 'aufgaben.fehler.merkliste' : 'fehler.verbindung'];
     $('#fehler').hidden = false;
+    wiederPlanen(fehler);
   }
 }
 
@@ -299,6 +300,7 @@ async function belegeLaden() {
     ansicht(true, 'belege.titel');
     $('#fehlerText').textContent = T[fehler.status === 503 ? 'belege.fehler.archiv' : 'fehler.verbindung'];
     $('#fehler').hidden = false;
+    wiederPlanen(fehler);
   }
 }
 
@@ -1638,6 +1640,7 @@ async function uebergabeLaden(bleib = null) {
     if (fehler instanceof NichtAngemeldet) return anmeldungZeigen();
     ansicht(true, 'uebergabe.titel');
     $('#fehler').hidden = false;
+    wiederPlanen(fehler);
   }
 }
 
@@ -1710,6 +1713,26 @@ for (const [id, ziel] of [['#navAufgaben', '/'], ['#navBelege', '/#belege'], ['#
   $(id).addEventListener('click', e => { e.preventDefault(); gehe(ziel); });
 }
 addEventListener('popstate', seiteLaden);
+
+// ---- #240: Verbindung kommt von selbst zurück (Vorbild Kotoba outbox.js) -------------------------------------------
+// Scheitert das Laden am Netz (kein Status: Abbruch, Zeitgrenze), fragt die Seite nach 30 s noch einmal, solange sie
+// sichtbar ist, und sofort bei `online` oder beim Zurückkehren in die App (unter iOS oft das einzige Zeichen). Eine
+// Antwort des Dienstes (etwa 503) wird nicht wiederholt; dafür bleibt der Knopf zum Wiederholen.
+const WIEDER_MS = 30e3;
+let netzFehlt = false, wiederUhr = 0;
+function wiederPlanen(fehler) {
+  clearTimeout(wiederUhr);
+  netzFehlt = fehler.status === undefined;
+  if (netzFehlt) wiederUhr = setTimeout(wiederLaden, WIEDER_MS);
+}
+function wiederLaden() {
+  if (!netzFehlt || document.visibilityState !== 'visible') return;
+  netzFehlt = false;
+  clearTimeout(wiederUhr);
+  if (!$('#fehler').hidden) seiteLaden(); // die Fehlerzeile steht noch: sonst ist schon wieder etwas geladen
+}
+addEventListener('online', wiederLaden);
+document.addEventListener('visibilitychange', wiederLaden);
 $('#suche').addEventListener('input', listeZeigen);
 $('#zurueck').addEventListener('click', () => document.body.classList.remove('beleg-offen'));
 
