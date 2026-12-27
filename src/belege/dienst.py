@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import anhanghinweis, anmeldung, archiv, buchungen, config, erkennung, hinweis, hinweis_claude, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, buchungen, config, erkennung, hinweis, hinweis_claude, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, kern, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1426,6 +1426,19 @@ def _anhang_deuten(app: web.Application, h: str, eintraege: list[dict]) -> dict 
                                modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze)
 
 
+def _ticket_melden(k, ergebnis: dict) -> dict:
+    """#244: Das Ticket zum Abrufweg anlegen oder ergänzen; das Ergebnis ist der Eintrag `ticket` mit der Nummer, bei einem
+    Fehler (nur die Art) `fehler`."""
+    anbieter = ergebnis["aktion"]["anbieter"]
+    try:
+        nummer, neu = abrufweg_ticket.melde(k.hinweis_ticket_repo, os.environ.get(hinweis_claude.TICKET_TOKEN, ""), anbieter)
+    except (OSError, ValueError) as ex:
+        log.warning("Ticket zum Abrufweg gescheitert (%s)", type(ex).__name__)  # nur die Art, nie Inhalte
+        return {"art": "fehler", "text": "ticket"}
+    text = texte_de.TEXTE["zahlung.hinweis.ticket" if neu else "zahlung.hinweis.ticket.vorhanden"]
+    return {"art": "ticket", "text": text.format(anbieter=anbieter, nr=nummer), "aktion": {**ergebnis["aktion"], "nummer": nummer}}
+
+
 def hinweis_durchgang(app: web.Application) -> None:
     """#206, im Thread: jede offene Zahlung und (#207) jeder offene Anhang auf „wartet“ einmal an Claude, älteste zuerst; das
     Ergebnis nur, wenn der Eintrag noch der jüngste ist. Belegt der Lauf die Datenbank, bleibt alles stehen (kein Fehler gezählt)."""
@@ -1445,8 +1458,11 @@ def hinweis_durchgang(app: web.Application) -> None:
             for f, nr in wartend:
                 eintraege = zahlungshinweis.lies(pfad).get(f, [])
                 if f in offen:
+                    ticket = bool(k.hinweis_ticket_repo and os.environ.get(hinweis_claude.TICKET_TOKEN))
                     ergebnis = hinweis_claude.deute(offen[f], eintraege, _hinweis_kandidaten(offen[f], zustand),
-                                                    modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze)
+                                                    modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze, ticket=ticket)
+                    if ergebnis["art"] == "ticket":
+                        ergebnis = _ticket_melden(k, ergebnis)
                 elif (ergebnis := _anhang_deuten(app, f.removeprefix(anhanghinweis.PRAEFIX), eintraege)) is None:
                     continue
                 jetzt = datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")

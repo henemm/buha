@@ -238,7 +238,11 @@ Dafür hat er eine **eigene, schmale Anmeldung**, getrennt von der Anmeldung der
   oder die Art des Fehlers (kein Programm, keine Anmeldung, Zeit, Speicher), nie Inhalte oder das Token.
 - **Einschalten erst nach „ok“:** neue Dienstdatei übernehmen (`sudo cp betrieb/buha.service /etc/systemd/system/` und
   `sudo systemctl daemon-reload`), `[hinweis] claude = true` in `config.toml`, `sudo systemctl restart buha`.
-- **Rückbau:** die Zeile `CLAUDE_CODE_OAUTH_TOKEN=` aus der Umgebungsdatei entfernen, `[hinweis] claude = false`, Dienst neu starten.
+- **Ticket bei fehlendem Abrufweg (#244):** Mit `[hinweis] ticket_repo = "henemm/buha"` und der Umgebungsvariable `BUHA_TICKET_TOKEN`
+  (GitHub-Token nur mit dem Recht „Issues: lesen und schreiben“ auf dieses eine Repo, nur in der Umgebungsdatei) legt der
+  Dienst selbst ein Ticket „Abrufweg für Rechnungen von <Firma>“ an oder ergänzt das offene. Fehlt eines von beiden, kennt
+  Claude die Aktion nicht und fragt wie bisher zurück. `claude -p` bekommt das Token nie.
+- **Rückbau:** die Zeile `CLAUDE_CODE_OAUTH_TOKEN= aus der Umgebungsdatei entfernen, `[hinweis] claude = false`, Dienst neu starten.
 
 ## Ausfallwarnung
 

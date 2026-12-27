@@ -80,6 +80,7 @@ class Konfiguration:
     hinweis_zeitgrenze: int = 120  # Sekunden je Aufruf
     hinweis_abstand: int = 60  # Sekunden zwischen zwei Durchgängen der Hintergrundarbeit
     hinweis_versuche: int = 3  # Fehler auf denselben Eintrag, dann „ungedeutet“
+    hinweis_ticket_repo: str = ""  # #244: „Besitzer/Repo“ für Tickets bei fehlendem Abrufweg; leer: aus (Token in BUHA_TICKET_TOKEN)
 
     def __post_init__(self):
         if self.datev is None:
@@ -146,6 +147,7 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
     h = roh.get("hinweis", {})
     k.hinweis_claude = bool(h.get("claude", k.hinweis_claude))
     k.hinweis_modell = str(h.get("modell", k.hinweis_modell))
+    k.hinweis_ticket_repo = str(h.get("ticket_repo", k.hinweis_ticket_repo)).strip()
     for n in ("zeitgrenze", "abstand", "versuche"):
         setattr(k, "hinweis_" + n, int(h.get(n, getattr(k, "hinweis_" + n))))
     d = roh.get("datev", {})

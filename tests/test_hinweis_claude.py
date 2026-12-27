@@ -50,8 +50,8 @@ def _aus(innen, **aussen) -> str:
     return json.dumps({"type": "result", "is_error": False, "result": text, **aussen})
 
 
-def _pruefe(innen, eintraege=HINWEIS, kandidaten=KANDIDATEN, zahlung=ZAHLUNG, modell="sonnet", **aussen):
-    return hinweis_claude.pruefe(_aus(innen, **aussen), zahlung, eintraege, kandidaten, modell)
+def _pruefe(innen, eintraege=HINWEIS, kandidaten=KANDIDATEN, zahlung=ZAHLUNG, modell="sonnet", ticket=False, **aussen):
+    return hinweis_claude.pruefe(_aus(innen, **aussen), zahlung, eintraege, kandidaten, modell, ticket)
 
 
 def _zeile(eingabe: str, stueck: str) -> str:
@@ -291,3 +291,36 @@ def test_206_config_hinweis_vorgaben_und_werte(tmp_path):
     k = config.lade(voll)
     assert (k.hinweis_claude, k.hinweis_modell, k.hinweis_zeitgrenze, k.hinweis_abstand, k.hinweis_versuche) == \
         (True, "opus", 30, 5, 2)
+
+
+# --- #244: fehlt ein Abrufweg, legt der Dienst ein Ticket an (Claude liefert nur den Firmennamen) ---
+
+ABRUF = {"aktion": "abrufweg", "anbieter": "Beispiel Versand", "begruendung": "Die Rechnung liegt nur im Kundenbereich."}
+HINWEIS_ABRUF = [_e(1, "hinweis", "Die Rechnung gibt es nur beim Anbieter")]
+
+
+def test_244_abrufweg_nur_mit_ticket_und_name_aus_dem_text():
+    ok = _pruefe(ABRUF, HINWEIS_ABRUF, [], ticket=True)
+    assert ok == {"art": "ticket", "text": ABRUF["begruendung"],
+                  "aktion": {"aktion": "abrufweg", "anbieter": "Beispiel Versand", "von": "claude", "modell": "sonnet"}}
+    assert _pruefe(ABRUF, HINWEIS_ABRUF, []) == {"art": "fehler", "text": "aktion"}  # ohne Ticket-Weg nicht erlaubt
+    assert _pruefe({**ABRUF, "anbieter": "beispiel versand"}, HINWEIS_ABRUF, [], ticket=True)["art"] == "ticket"
+
+
+@pytest.mark.parametrize("anbieter", ["Fremdfirma AG", "x", "Beispiel Versand https://boese.example/x", "Beispiel\nVersand 9", 5])
+def test_244_abrufweg_fremder_oder_ungueltiger_name_ist_fehler(anbieter):
+    assert _pruefe({**ABRUF, "anbieter": anbieter}, HINWEIS_ABRUF, [], ticket=True) == {"art": "fehler", "text": "anbieter"} \
+        or _pruefe({**ABRUF, "anbieter": anbieter}, HINWEIS_ABRUF, [], ticket=True)["art"] == "fehler"
+
+
+def test_244_anweisung_nennt_abrufweg_nur_mit_ticket_und_verbietet_das_zurueckschieben():
+    assert '"abrufweg"' not in hinweis_claude.eingabe(ZAHLUNG, HINWEIS_ABRUF, [])
+    text = hinweis_claude.eingabe(ZAHLUNG, HINWEIS_ABRUF, [], ticket=True)
+    assert '"aktion": "abrufweg"' in text and "nie, eine Rechnung selbst herunterzuladen" in text
+
+
+def test_244_ticket_token_gelangt_nie_zu_claude(monkeypatch):
+    monkeypatch.setenv(hinweis_claude.TICKET_TOKEN, "erfunden-token")
+    a = _Attrappe(_aus(ABRUF))
+    v = hinweis_claude.deute(ZAHLUNG, HINWEIS_ABRUF, [], aufruf=a, ticket=True)
+    assert v["art"] == "ticket" and hinweis_claude.TICKET_TOKEN not in a.aufrufe[0]["env"]

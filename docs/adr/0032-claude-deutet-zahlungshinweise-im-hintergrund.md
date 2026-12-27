@@ -48,6 +48,17 @@ Die feste Regel aus #205 deutet nur Adressen und feste Gründe; alles andere ble
   (Nummer einer vorgelegten Zahlung; die Adresse ist immer der Absender des Anhangs) oder `rueckfrage`. Ausgeführt wird
   erst nach Klick, über die Wege der Knöpfe; die Zahlung muss dann noch offen sein.
 
+### Ergänzung: fehlender Abrufweg, der Dienst legt ein Ticket an (#244)
+
+- **Neue Aktion `abrufweg`** (nur bei Zahlungen, nur wenn `[hinweis] ticket_repo` und `BUHA_TICKET_TOKEN` gesetzt sind):
+  Claude liefert nur den Firmennamen (Form geprüft, muss im Text des Betreibers, in Gegenpartei, Verwendungszweck oder als
+  Absender eines Kandidaten stehen). Das Ticket legt **der Dienst** an (`abrufweg_ticket`), nicht Claude: Claude bleibt
+  ohne Werkzeug. Gibt es ein offenes Ticket mit gleichem Titel, wird es ergänzt, sonst entsteht eins.
+- **Ausnahme von „nichts ohne Klick“:** Ein Ticket ändert weder Archiv noch Buchungen und Zahlungen; Inhalt ist nur der
+  Firmenname. Der Verlauf zeigt den Eintrag `ticket` (Stand `ticket`) mit der Nummer; der Betreiber muss nichts tun.
+- **Grenzen:** Token nur mit Recht auf Tickets dieses Repos, nur in der Umgebungsdatei, nie in der Umgebung von `claude -p`.
+  Verworfen: ein Werkzeug für Claude (kippt „kein Werkzeug“) und ein Knopf „Ticket anlegen“ (schiebt die Arbeit zurück).
+
 ## Claude im gehärteten Dienst (#222)
 
 Der Dienst läuft mit `ProtectHome=tmpfs`; damit `claude -p` dort läuft, hat BuHa eine **eigene schmale Anmeldung**: ein
