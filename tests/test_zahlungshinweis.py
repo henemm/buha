@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from belege import texte_de, zahlungshinweis
+from belege import texte_de, zahlungshinweis, zuordnung
 from belege.eingang.nachsuche import EIGENE_MAX
 from belege.zahlungshinweis import deute, stand
 
@@ -280,3 +280,140 @@ def test_206_wartende_ohne_datei_oder_tabelle(tmp_path):
     pfad = _db(tmp_path)
     assert zahlungshinweis.wartende(pfad) == [] and zahlungshinweis.wartende(tmp_path / "fehlt.sqlite") == []
     assert not (tmp_path / "fehlt.sqlite").exists()
+
+
+# ==== #248: frühere Entscheidungen für Claude (docs/specs/fast/hinweis-entscheidungen.md, AC-4, AC-7) ==============
+# Schnittstelle: `fruehere(pfad, ohne) -> {"konto", "regeln", "entscheidungen"}`, nur lesend; REGELN_MAX = 30,
+# ENTSCHEIDUNGEN_MAX = 20. Alle Namen und IBANs erfunden.
+
+KONTO_248 = "DE00123456789012345678"
+VERMIETER_KONTO_248 = "DE00987654321098765432"
+LEER_248 = {"konto": None, "regeln": [], "entscheidungen": []}
+
+
+def _zahlungen_248(tmp_path, zusatz=()):
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [
+        zahlung("Z-A", "2026-11-30", -50000, "Erika Muster", "Gesellschafterdarlehen", iban=KONTO_248),
+        zahlung("Z-B", "2026-11-20", -30000, "E. Muster", "Darlehen Rate", iban=KONTO_248),
+        zahlung("Z-V", "2026-11-18", -900, "Beispiel Laden", "Einkauf", iban=VERMIETER_KONTO_248),
+        zahlung("Z-W", "2026-11-17", -800, "Beispiel Kiosk", "Kaffee"),
+        *zusatz])
+    return pfad
+
+
+def _regeln_248(pfad, regeln):
+    """Regeln direkt in `ohne_beleg_regel`: (schluessel, name, grund, zeitpunkt)."""
+    db = sqlite3.connect(pfad)
+    for t in zuordnung.TABELLEN:
+        db.execute(t)
+    db.executemany("INSERT INTO ohne_beleg_regel (schluessel, name, grund, zeitpunkt, programm) VALUES (?, ?, ?, ?, 'test')",
+                   regeln)
+    db.commit()
+    db.close()
+
+
+def _uebernommen_248(pfad, fid, text, name, weg="uebernommen"):
+    """Hinweis mit Regel-Vorschlag und Entscheidung `weg`; gibt die nr des Vorschlags zurück."""
+    zahlungshinweis.speichere(pfad, fid, text, deute(text, name), JETZT)
+    nr = zahlungshinweis.lies(pfad)[fid][-1]["nr"]
+    assert zahlungshinweis.entscheide(pfad, fid, nr, weg, JETZT) is True
+    return nr
+
+
+def test_ac4_fruehere_konto_regeln_und_uebernommene_entscheidung_248(tmp_path):
+    """AC-4: GIVEN eine übernommene Einzelentscheidung `kein-beleg`/`privat` zu Zahlung A (Hinweis „Privat,
+    Gesellschafterdarlehen“), eine Kontoregel und eine Namensregel, dazu eine Entscheidung zu B, ein Anhang-Hinweis, ein
+    verworfener und ein offener Vorschlag / WHEN `fruehere(pfad, B)` / THEN Konto von B, beide Regeln (Konto bzw. None)
+    und genau die Entscheidung zu A mit Gegenpartei, Konto, Zweck, Aktion, Grund, `immer` falsch und Text des Betreibers."""
+    pfad = _zahlungen_248(tmp_path)
+    _regeln_248(pfad, [("BEISPIELKIOSK", "Beispiel Kiosk", "Bankgebühr", "2026-12-20T08:00:00+00:00"),
+                       ("iban:" + VERMIETER_KONTO_248, "Beispiel Vermieter GmbH", "Privat (Gesellschafter)",
+                        "2026-12-21T08:00:00+00:00")])
+    _uebernommen_248(pfad, "Z-A", "Privat, Gesellschafterdarlehen", "Erika Muster")
+    _uebernommen_248(pfad, "Z-B", "Kontoführungsgebühr der Bank", "E. Muster")  # die Zahlung B selbst fehlt
+    _uebernommen_248(pfad, "anhang:" + "a" * 64, "Privat bezahlt", "Erika Muster")  # Anhänge fehlen
+    _uebernommen_248(pfad, "Z-V", "Privat bezahlt", "Beispiel Laden", weg="verworfen")  # verworfen zählt nicht
+    zahlungshinweis.speichere(pfad, "Z-W", "Privat bezahlt", deute("Privat bezahlt", "Beispiel Kiosk"), JETZT)  # offen
+    vorher = pfad.read_bytes()
+    f = zahlungshinweis.fruehere(pfad, "Z-B")
+    assert f["konto"] == KONTO_248
+    assert f["regeln"] == [
+        {"gegenpartei": "Beispiel Vermieter GmbH", "konto": VERMIETER_KONTO_248, "grund": "Privat (Gesellschafter)"},
+        {"gegenpartei": "Beispiel Kiosk", "konto": None, "grund": "Bankgebühr"}]
+    assert f["entscheidungen"] == [{"datum": "2026-11-30", "gegenpartei": "Erika Muster", "konto": KONTO_248,
+                                    "verwendungszweck": "Gesellschafterdarlehen", "aktion": "kein-beleg", "grund": "privat",
+                                    "immer": False, "betreiber": "Privat, Gesellschafterdarlehen"}]
+    assert pfad.read_bytes() == vorher  # nur lesend
+
+
+def test_ac4_betreiber_ist_der_letzte_text_vor_dem_vorschlag_248(tmp_path):
+    """AC-4: GIVEN zu Zahlung V ein Hinweis, eine Rückfrage und eine Antwort mit Adresse, deren Vorschlag `quelle`
+    übernommen wurde / WHEN `fruehere(pfad, B)` / THEN trägt die Entscheidung die Antwort als Text des Betreibers, die
+    Adresse und weder Grund noch `immer`."""
+    pfad = _zahlungen_248(tmp_path)
+    zahlungshinweis.speichere(pfad, "Z-V", "Kommt noch", None, JETZT)
+    nr = zahlungshinweis.lies(pfad)["Z-V"][0]["nr"]
+    zahlungshinweis.speichere_ergebnis(pfad, "Z-V", nr, {"art": "rueckfrage", "text": "Von wem kommt der Beleg?"}, JETZT)
+    antwort = "Belege kommen von buchhaltung@laden.example"
+    zahlungshinweis.speichere(pfad, "Z-V", antwort, deute(antwort, "Beispiel Laden"), JETZT)
+    v = zahlungshinweis.lies(pfad)["Z-V"][-1]["nr"]
+    assert zahlungshinweis.entscheide(pfad, "Z-V", v, "uebernommen", JETZT) is True
+    (e,) = zahlungshinweis.fruehere(pfad, "Z-B")["entscheidungen"]
+    assert e["betreiber"] == antwort and e["aktion"] == "quelle" and e["adressen"] == ["buchhaltung@laden.example"]
+    assert e["gegenpartei"] == "Beispiel Laden" and e["konto"] == VERMIETER_KONTO_248
+    assert "grund" not in e and "immer" not in e
+
+
+def test_ac4_hoechstens_20_entscheidungen_und_30_regeln_die_neuesten_248(tmp_path):
+    """AC-4: GIVEN 25 übernommene Entscheidungen und 35 Regeln / WHEN `fruehere` / THEN nur die 20 neuesten
+    Entscheidungen und die 30 neuesten Regeln, neueste zuerst."""
+    from conftest import zahlung
+
+    pfad = _zahlungen_248(tmp_path, zusatz=[zahlung(f"Z-{i:02d}", "2026-10-01", -100 - i, f"Beispiel Firma {i:02d}", "x")
+                                            for i in range(25)])
+    _regeln_248(pfad, [(f"REGEL{i:02d}", f"Regel {i:02d}", "Bankgebühr", f"2026-12-20T08:{i:02d}:00+00:00")
+                       for i in range(35)])
+    for i in range(25):
+        _uebernommen_248(pfad, f"Z-{i:02d}", "Privat bezahlt", f"Beispiel Firma {i:02d}")
+    assert (zahlungshinweis.REGELN_MAX, zahlungshinweis.ENTSCHEIDUNGEN_MAX) == (30, 20)
+    f = zahlungshinweis.fruehere(pfad, "Z-B")
+    assert [e["gegenpartei"] for e in f["entscheidungen"]] == [f"Beispiel Firma {i:02d}" for i in range(24, 4, -1)]
+    assert [r["gegenpartei"] for r in f["regeln"]] == [f"Regel {i:02d}" for i in range(34, 4, -1)]
+
+
+def test_ac7_fruehere_ohne_datei_oder_tabellen_leer_und_legt_nichts_an_248(tmp_path):
+    """AC-7: GIVEN keine Datei bzw. eine Datenbank ohne Tabellen / WHEN `fruehere` / THEN leere Werte, keine Datei und
+    keine Tabelle angelegt."""
+    fehlt = tmp_path / "fehlt.sqlite"
+    assert zahlungshinweis.fruehere(fehlt, "Z1") == LEER_248 and not fehlt.exists()
+    pfad = _db(tmp_path)
+    assert zahlungshinweis.fruehere(pfad, "Z1") == LEER_248
+    db = sqlite3.connect(pfad)
+    assert db.execute("SELECT name FROM sqlite_master").fetchall() == []
+    db.close()
+
+
+def test_ac7_fruehere_nur_mit_transaktion_ohne_regeln_und_hinweise_248(tmp_path):
+    """AC-7: GIVEN nur die Tabelle `transaktion` (keine `zahlung_hinweis`, keine `ohne_beleg_regel`) / WHEN `fruehere` /
+    THEN keine Regeln und keine Entscheidungen, das Konto der Zahlung (unbekannte Zahlung: None), nichts angelegt."""
+    from conftest import zahlung
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    db = sqlite3.connect(pfad)
+    from belege import bewegungen
+
+    db.execute(bewegungen.TABELLE)
+    z = zahlung("Z-B", "2026-11-20", -30000, "E. Muster", "Darlehen Rate", iban=KONTO_248)
+    db.execute("INSERT INTO transaktion (finom_id, datum, betrag, waehrung, richtung, status, gegenpartei, iban, zweck, roh, "
+               "erstmals, zuletzt) VALUES (?, ?, ?, 'EUR', 'Outgoing', 'Completed', ?, ?, ?, '{}', 'x', 'x')",
+               (z["finom_id"], z["datum"], z["betrag"], z["gegenpartei"], z["iban"], z["zweck"]))
+    db.commit()
+    db.close()
+    assert zahlungshinweis.fruehere(pfad, "Z-B") == {**LEER_248, "konto": KONTO_248}
+    assert zahlungshinweis.fruehere(pfad, "Z-FEHLT") == LEER_248
+    db = sqlite3.connect(pfad)
+    assert [z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")] == ["transaktion"]
+    db.close()

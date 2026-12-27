@@ -229,8 +229,7 @@ async def test_ac2_start_ohne_netz_zeigt_keine_verbindung(buehne):
     await expect(nochmal).to_be_visible()
     await expect(adressfeld(seite)).to_be_hidden()
     await expect(seite.locator("h1")).not_to_have_text("Anmelden")
-    await seite.context.set_offline(False)
-    await nochmal.click()
+    await seite.context.set_offline(False)  # #240: das Netz ist zurück, die Anmeldung kommt ohne Tippen
     await schritt_1(seite)
 
 
