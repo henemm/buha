@@ -36,3 +36,7 @@ App-Code geschätzt 45 Zeilen in 2 Dateien: `src/belege/dienst.py`, `src/belege/
 ## Definition of Done
 
 Alle AC belegt, betroffene Tests grün, gleichzeitiger Ablauf im lokal gestarteten Dienst mit erfundenen Daten durchgespielt; ausgeliefert und auf dem Server aktiv.
+
+## Klarstellungen
+
+- Während `archivieren` oder `weglassen` läuft, ist die Bankdatenbank für andere Schreiber gesperrt. Dauert die Aktion länger als die Wartezeit (5 s), bekommt ein gleichzeitiger anderer Schreibzugriff 409 `lauf` und kann wiederholt werden. Das ist hingenommen: ein Betreiber, seltene Klicks, nichts geht verloren.
