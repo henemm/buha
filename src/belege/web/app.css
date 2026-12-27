@@ -219,7 +219,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .dsub{overflow-wrap:anywhere}
 .detail h2.gross{font-size:2.25rem}
 .kasten{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:16px 18px;margin-top:18px}
-.kasten h3{margin:0 0 4px;font-size:1.0625rem}
+.kasten h2,.kasten h3{margin:0 0 4px;font-size:1.0625rem}
 .wahl{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 10px}
 .wahl label{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:8px 14px;font-weight:600;min-height:44px;box-sizing:border-box}
 .wahl label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent)}
@@ -392,7 +392,7 @@ select.feld{appearance:auto;margin:0}
 .kasten .kz b{font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .kasten .kz a{color:var(--accent);font-weight:600}
 .kasten.offen{box-shadow:inset 3px 0 0 var(--warn),var(--shadow)}
-.kasten.offen h3{color:var(--warn)}
+.kasten.offen h2,.kasten.offen h3{color:var(--warn)}
 .kasten .unter{margin:2px 0 8px;color:var(--muted);font-size:.875rem}
 @media (max-width:719px){ .zwei{grid-template-columns:minmax(0,1fr)} }
 /* #110: Knopfzeile und bisherige Übergaben */
