@@ -631,6 +631,16 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 - **Auslieferung von selbst (#51, ADR-0009).** `scripts/auslieferung.sh` läuft alle 5 Minuten auf dem Server, holt `main`,
   liefert nur nach grünen Tests aus (nur fast-forward) und nimmt einen gescheiterten Stand zurück; Ablauf, Pause und
   Stand-Dateien in [betrieb.md](betrieb.md#auslieferung).
+- **Rechnung hinter einem Link (#235, ADR-0034).** `eingang/linkabruf.py` lädt einen Rechnungslink (Regel
+  `erkennung.rechnungslinks`) mit `http.client` selbst: Weiterleitungen werden selbst verfolgt und jedes Ziel vorher
+  aufgelöst und geprüft (nur `https`, nur öffentliche Adressen); die Verbindung geht an die geprüfte IP, Zertifikat und
+  SNI gelten dem Namen. `belege gmail` und `belege nachsuchen` übergeben den Abruf an `gmail.importiere`.
+  Nur lesender GET ohne Anmeldung, mit Größen- und Zeitgrenze; Abbestell-, Tracking-, Signatur- und Social-Media-Links
+  zählen nicht als Rechnungslinks. Erkennt die Belegerkennung die geladene Datei (PDF oder E-Rechnung XML), wird sie
+  zusammen mit der Mail archiviert (`<mail_id>/link` und `<mail_id>/mail`). Sonst bleibt die Mail offen mit genauem
+  Grund („Rechnung nur im Kundenportal“ bei Anmeldeseite oder 401/403, „Rechnung per Link nicht erreichbar“,
+  „Link-Datei: <Grund der Erkennung>“); offene Einträge mit altem Grund bekommen den neuen, weggelassene bleiben
+  unverändert. Der Probelauf (`--trocken`) ruft Links lesend ab.
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)

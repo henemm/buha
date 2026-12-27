@@ -545,3 +545,129 @@ def test_173_ac15_hoechstens_begrenzt_die_mails():
                    for i in range(5)}
     funde = gmail.suche_funde(SuchGmail(nachrichten, {}), ['"Musterhandel GmbH"'], hoechstens=3)
     assert len({f.mail_id for f in funde}) == 3
+
+
+# ==== #235: Rechnung hinter einem Link laden (docs/specs/fast/rechnung-per-link-laden.md) ========================
+# Alle Mails, Adressen und Rechnungen erfunden. Der Abruf ist `linkabruf.lade` über ein erfundenes Netz (ohne Netz).
+
+QUITTUNG_BETREFF = "Ihre Quittung"
+QUITTUNG_LINK = "https://api.lieferant.example/receipts/abc/download"
+QUITTUNG_TEXT = f"Guten Tag,\nIhre Quittung steht zum Herunterladen bereit:\n{QUITTUNG_LINK}\nIhre Lieferant AG\n"
+RECHNUNG_ZEILEN_235 = ["Lieferant AG", "Muster GmbH, Musterweg 1, 12345 Musterstadt", "Rechnungsnummer: 4711",
+                       "Rechnungsdatum 15.01.2027", "Summe 119,00 EUR"]
+
+
+def _netz_235(antwort):
+    from test_linkabruf import OEFFENTLICH, Netz
+
+    return Netz({"api.lieferant.example": [OEFFENTLICH]}, {("api.lieferant.example", "/receipts/abc/download"): antwort})
+
+
+def _abruf_235(netz):
+    from belege.eingang import linkabruf
+
+    def abruf(url):
+        return linkabruf.lade(url, aufloesen=netz.aufloesen, oeffnen=netz.oeffnen)
+    return abruf
+
+
+def _lauf_235(service, archiv, tmp_path, netz, **kw):
+    return _lauf_154(service, archiv, tmp_path, suche_mail=SUCHE_MAIL, linkabruf=_abruf_235(netz), **kw)
+
+
+def test_235_ac1_quittung_per_link_wird_mit_der_mail_archiviert(tmp_path):
+    from conftest import text_pdf
+    from test_linkabruf import Antwort
+
+    from belege import vorlage
+
+    rechnung = text_pdf(RECHNUNG_ZEILEN_235)
+    service = postfach_154(m1=(QUITTUNG_BETREFF, QUITTUNG_TEXT))
+    archiv, netz = LokalesArchiv(tmp_path / "archiv"), _netz_235(Antwort(daten=rechnung))
+    zustand = {"anhaenge": {gmail.sha256(service.rohmails["m1"]): {
+        "stand": "offen", "grund": "Rechnung per Link, nicht geladen", "dateiname": "Mail.eml", "datum": "2027-01-01",
+        "von": "x", "betreff": QUITTUNG_BETREFF, "mail_id": "m1", "teil_id": "mail"}}}
+    b = _lauf_235(service, archiv, tmp_path, netz)
+    assert sorted(e.quell_id for e in b.neu) == ["m1/link", "m1/mail"]
+    link = next(e for e in b.neu if e.quell_id == "m1/link")
+    assert link.dateiname == "Link_2027-01-01_Ihre_Quittung.pdf"
+    assert archiv.lese(dokument_schluessel(link.sha256)) == rechnung
+    mail = next(e for e in b.neu if e.quell_id == "m1/mail")
+    assert mail.dateiname.endswith(".eml") and archiv.lese(dokument_schluessel(mail.sha256)) == service.rohmails["m1"]
+    assert b.unklar == []
+    vorlage.aktualisiere(zustand, b, archiv)
+    assert vorlage.mit_stand(zustand, vorlage.OFFEN) == {}  # die Mail ist nicht mehr offen
+
+
+def test_235_ac2_kundenportal_bleibt_offen(tmp_path):
+    from test_linkabruf import ANMELDESEITE, Antwort
+
+    for antwort in (Antwort(daten=ANMELDESEITE), Antwort(401), Antwort(403)):
+        service = postfach_154(m1=(QUITTUNG_BETREFF, QUITTUNG_TEXT))
+        archiv = LokalesArchiv(tmp_path / f"archiv{antwort.status}{len(antwort._rest)}")
+        b = _lauf_235(service, archiv, tmp_path, _netz_235(antwort))
+        assert not b.neu and list(archiv.liste("")) == []
+        assert [(f.mail_id, f.teil_id, g) for f, g in b.unklar] == [("m1", "mail", "Rechnung nur im Kundenportal")]
+
+
+def test_235_ac3_nur_abbestell_einstellungs_und_trackinglinks_werden_nicht_abgerufen(tmp_path):
+    text = ("Ihre Rechnung steht bereit.\nAbbestellen: https://api.lieferant.example/rechnung/unsubscribe\n"
+            "Einstellungen: https://api.lieferant.example/einstellungen?beleg=1\n"
+            "https://api.lieferant.example/ls/click?upn=rechnung-pdf\n")
+    service = postfach_154(m1=("Ihre Rechnung", text))
+    netz = _netz_235(None)
+    b = _lauf_235(service, LokalesArchiv(tmp_path / "archiv"), tmp_path, netz)
+    assert netz.aufgeloest == [] and netz.verbindungen == []
+    assert [g for _, g in b.unklar] == ["Belegwort ohne Betrag oder Nummer"]
+
+
+def test_235_ac7_geladene_datei_ohne_beleg_bleibt_offen(tmp_path):
+    from conftest import text_pdf
+    from test_linkabruf import Antwort
+
+    werbung = text_pdf(["Lieferant AG", "Willkommen bei der Lieferant AG, schön dass Sie da sind.",
+                        "Hier finden Sie unser ganzes Sortiment für Ihr Büro."])
+    service = postfach_154(m1=(QUITTUNG_BETREFF, QUITTUNG_TEXT))
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    b = _lauf_235(service, archiv, tmp_path, _netz_235(Antwort(daten=werbung)))
+    assert not b.neu and list(archiv.liste("")) == []
+    assert [(f.teil_id, g) for f, g in b.unklar] == [("mail", "Link-Datei: kein Belegmerkmal")]
+
+
+def test_235_ac8_wiederholter_lauf_legt_keinen_zweiten_beleg_an(tmp_path):
+    from conftest import text_pdf
+    from test_linkabruf import Antwort
+
+    rechnung = text_pdf(RECHNUNG_ZEILEN_235)
+    service = postfach_154(m1=(QUITTUNG_BETREFF, QUITTUNG_TEXT))
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    _lauf_235(service, archiv, tmp_path, _netz_235(Antwort(daten=rechnung)))
+    vorher = sorted(archiv.liste(""))
+    b = _lauf_235(service, archiv, tmp_path, _netz_235(Antwort(daten=rechnung)))
+    assert not b.neu and sorted(archiv.liste("")) == vorher
+    assert "m1/mail" in [e.quell_id for e in b.doppelt]
+
+    # die Datei liegt schon im Archiv, die Mail noch nicht: nur die Mail kommt dazu (Hash-Doppelschutz)
+    archiv2 = LokalesArchiv(tmp_path / "archiv2")
+    gmail.nimm_fund(archiv2, gmail.Fund("m0", "1", "r.pdf", rechnung, "2027-01-01T00:00:00+00:00",
+                                        {"betreff": "x"}, False), gmail.Bericht(), None)
+    b = _lauf_235(service, archiv2, tmp_path, _netz_235(Antwort(daten=rechnung)))
+    assert [e.quell_id for e in b.neu] == ["m1/mail"] and len(b.doppelt) == 1
+
+
+def test_235_ac10_e_rechnung_per_link_wird_als_xml_archiviert(tmp_path, ubl_xml):
+    from test_linkabruf import Antwort
+
+    service = postfach_154(m1=(QUITTUNG_BETREFF, QUITTUNG_TEXT))
+    archiv = LokalesArchiv(tmp_path / "archiv")
+    b = _lauf_235(service, archiv, tmp_path, _netz_235(Antwort(daten=ubl_xml)))
+    link = next(e for e in b.neu if e.quell_id == "m1/link")
+    assert link.dateiname == "Link_2027-01-01_Ihre_Quittung.xml"
+    assert archiv.lese(dokument_schluessel(link.sha256)) == ubl_xml
+    assert "m1/mail" in [e.quell_id for e in b.neu]
+
+
+def test_235_ohne_linkabruf_kein_abruf(tmp_path):
+    service = postfach_154(m1=(QUITTUNG_BETREFF, QUITTUNG_TEXT))
+    b = _lauf_154(service, LokalesArchiv(tmp_path / "archiv"), tmp_path, suche_mail=SUCHE_MAIL)
+    assert [g for _, g in b.unklar] == ["Rechnung per Link, nicht geladen"]
