@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>#219 Zahlung im Konto – Entwurf</title>
+<style>
+  :root { --grund: #f2f3ee; --karte: #ffffff; --text: #1b2a24; --leise: #5b6660; --gruen: #1f6b55; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 48px 48px; background: var(--grund); color: var(--text);
+         font: 16px/1.45 -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; width: 2220px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  .unter { color: var(--leise); margin: 0 0 28px; max-width: 1500px; }
+  .raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .karte { background: var(--karte); border-radius: 18px; padding: 20px 22px 22px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .karte h2 { font-size: 19px; margin: 0 0 4px; }
+  .karte p { margin: 0 0 14px; color: var(--leise); font-size: 15px; min-height: 44px; }
+  .karte img { width: 100%; border-radius: 10px; border: 1px solid #e2e4dd; display: block; }
+  .marke { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; margin-left: 8px; vertical-align: 2px; background: #e4e6df; }
+  .regel { display: flex; flex-direction: column; justify-content: center; }
+  .regel ol { margin: 8px 0 0; padding-left: 22px; }
+  .regel li { margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<h1>Offener Anhang: eine Zeile „Zahlung im Konto“</h1>
+<p class="unter">Das Konto beantwortet nur eine Frage: Brauche ich diesen Beleg? Die Antwort steht direkt unter „Warum offen“, mit der Folge für die Entscheidung. Kein Zeitraum, keine Gründeliste. Alle Daten sind erfunden.</p>
+
+<div class="raster">
+  <div class="karte">
+    <h2>Heute <span class="marke">Ist-Stand</span></h2>
+    <p>Ohne passende Zahlung steht nichts da. Man weiß nicht, ob geprüft wurde.</p>
+    <img src="ausschnitt-heute.png" alt="Heute">
+  </div>
+  <div class="karte">
+    <h2>1 · Passende Zahlung ohne Beleg</h2>
+    <p>Name, Betrag, Datum, dann die Folge. Zuordnen weiter im Kasten darunter, wie heute.</p>
+    <img src="ausschnitt-c-treffer.png" alt="Passende Zahlung ohne Beleg">
+  </div>
+  <div class="karte">
+    <h2>2 · Passende Zahlung schon belegt</h2>
+    <p>Welcher Beleg schon an der Zahlung hängt, dann die Folge.</p>
+    <img src="ausschnitt-c-belegt.png" alt="Schon belegt">
+  </div>
+  <div class="karte regel">
+    <h2>Welche Zeile wann</h2>
+    <ol>
+      <li>Eine Zahlung ohne Beleg passt → grün, „unten archivieren und zuordnen“.</li>
+      <li>Nur eine schon belegte Zahlung passt → rot, „wahrscheinlich doppelt, weglassen“.</li>
+      <li>Nichts passt → „Keine passende“.</li>
+      <li>Der Anhang ist neuer als die Kontodaten → „Noch nicht prüfbar“ mit dem Datum, bis zu dem das Konto reicht.</li>
+      <li>Kein Konto abgeglichen → keine Zeile.</li>
+    </ol>
+  </div>
+  <div class="karte">
+    <h2>3 · Keine passende Zahlung</h2>
+    <p>Nur das Ergebnis, ohne Erklärung.</p>
+    <img src="ausschnitt-c-keine.png" alt="Keine passende">
+  </div>
+  <div class="karte">
+    <h2>4 · Noch nicht prüfbar</h2>
+    <p>Nur wenn der Anhang neuer ist als die Kontodaten. Dann erklärt das Datum etwas.</p>
+    <img src="ausschnitt-c-spaeter.png" alt="Noch nicht prüfbar">
+  </div>
+</div>
+</body>
+</html>

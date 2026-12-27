@@ -444,7 +444,7 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     offen, auswahl, gebucht = await asyncio.to_thread(_offene_buchungen, k)
     datev = await asyncio.to_thread(_datev_gedeckt, anfrage)
     zahlungen = await asyncio.to_thread(_offene_zahlungen, anfrage)
-    await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand, stapel)
+    await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand, stapel, _bis_zahlungen(anfrage))
     await asyncio.to_thread(_quellen, k, zahlungen)
     await asyncio.to_thread(_hinweise, k, zahlungen, stapel)
     automatik = await asyncio.to_thread(_automatik, k)
@@ -478,10 +478,11 @@ def _kandidaten(k, zustand: dict) -> tuple[list[dict], dict]:
     return liste, gelernt
 
 
-def _vorschlaege(k, zahlungen: list[dict], zustand: dict, stapel: list[dict]) -> None:
+def _vorschlaege(k, zahlungen: list[dict], zustand: dict, stapel: list[dict], bis: str | None = None) -> None:
     """#167: jede Zahlung trägt `vorschlaege` (höchstens drei, siehe `zuordnung.vorschlaege`); #171: jeder Eintrag im
-    Stapel trägt `zahlungen` (die Umkehrung, `zuordnung.zahlungsvorschlaege`)."""
-    kandidaten, gelernt = _kandidaten(k, zustand) if zahlungen else ([], {})
+    Stapel trägt `zahlungen` (die Umkehrung, `zuordnung.zahlungsvorschlaege`); #219: mit `bis` dazu `konto`."""
+    mit_konto = bool(bis and k.zuordnung_ab and stapel)
+    kandidaten, gelernt = _kandidaten(k, zustand) if zahlungen or mit_konto else ([], {})
     funde = _funde(k, zustand) if zahlungen else {}
     for z in zahlungen:
         z["vorschlaege"] = zuordnung.vorschlaege(z, kandidaten, gelernt)
@@ -491,6 +492,31 @@ def _vorschlaege(k, zahlungen: list[dict], zustand: dict, stapel: list[dict]) ->
     offen = {c["sha256"]: c for c in kandidaten if c["quelle"] != "beleg"}
     for s in stapel:
         s["zahlungen"] = zuordnung.zahlungsvorschlaege(offen[s["sha256"]], zahlungen, gelernt) if s["sha256"] in offen else []
+    if mit_konto:
+        _konto(k, offen, gelernt, stapel, bis)
+
+
+def _konto(k, offen: dict, gelernt: dict, stapel: list[dict], bis: str) -> None:
+    """#219: jeder Eintrag im Stapel trägt `konto`, die Lage ohne offene Treffer: {"bis"} (Datum nach `bis`), {"belegt":
+    Dateiname aus dem Index} (`zuordnung.belegt_mit`), sonst {}. Nur lesend; eine fehlende Datenbank (keine Kontodaten)
+    und Fehler beim Lesen ergeben kein `konto`."""
+    if not _bewegungen(k).exists():
+        return
+    try:
+        belegte = zuordnung.lies_belegte_zahlungen(_bewegungen(k), k.zuordnung_ab, bis)
+        namen = {e.sha256: e.dateiname for e in manifest.lese_index(k.index_pfad)} if belegte else {}
+    except (sqlite3.Error, OSError, ValueError):
+        return
+    belegte = [b for b in belegte if b["sha256"] in namen]
+    for s in stapel:
+        if (c := offen.get(s["sha256"])) is None:
+            continue
+        if (c.get("datum") or "")[:10] > bis:
+            s["konto"] = {"bis": bis}
+        elif (b := zuordnung.belegt_mit(c, belegte, gelernt)) is not None:
+            s["konto"] = {"belegt": namen[b["sha256"]]}
+        else:
+            s["konto"] = {}
 
 
 _ZUORDENBAR = ("sicher", "mittel")  # #177: nur diese Stufen bekommen „Zuordnen“; die Stufe kommt allein aus der Tabelle
