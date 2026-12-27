@@ -193,7 +193,22 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "automatik.an.keine": "Automatisch erkannt", "automatik.ausschalten": "Ausschalten",
         "automatik.aus.viele": "Ausgeschaltet · {n} Zahlungen stehen unter den Aufgaben",
         "automatik.aus.eins": "Ausgeschaltet · 1 Zahlung steht unter den Aufgaben", "automatik.aus.keine": "Ausgeschaltet",
-        "automatik.einschalten": "Einschalten", "automatik.erstattung": "Erstattung vom Finanzamt"}
+        "automatik.einschalten": "Einschalten", "automatik.erstattung": "Erstattung vom Finanzamt",
+        # #208: Hinweis an Claude im Zahlungsdetail (Wortlaut aus der Spec, Entwurf A)
+        "zhinweis.titel": "Hinweis an Claude", "zhinweis.du": "Du · {zeit}", "zhinweis.antwort": "Du · {zeit} · Antwort",
+        "zhinweis.rueckfrage": "Claude · {zeit} · Rückfrage", "zhinweis.vorschlag": "Vorschlag · {zeit}",
+        "zhinweis.vorschlag.claude": "Claude · {zeit} · Vorschlag", "zhinweis.uebernommen": "Übernommen · {zeit}",
+        "zhinweis.verworfen": "Verworfen · {zeit}",
+        "zhinweis.wartet": "Claude liest den Hinweis. Du kannst weiterarbeiten, der Vorschlag erscheint hier.",
+        "zhinweis.ungedeutet": "Claude konnte den Hinweis nicht deuten. Schreib ihn anders oder entscheide unten selbst.",
+        "zhinweis.marke.vorschlag": "Vorschlag", "zhinweis.marke.rueckfrage": "Rückfrage",
+        "zhinweis.marke.wartet": "Claude liest …", "zhinweis.marke.ungedeutet": "Nicht gedeutet",
+        "zhinweis.platzhalter": "Hinweis an Claude …", "zhinweis.platzhalter.rueckfrage": "Deine Antwort an Claude …",
+        "zhinweis.platzhalter.wartet": "Weiterer Hinweis …", "zhinweis.platzhalter.vorschlag": "Anderer Hinweis …",
+        "zhinweis.senden": "Senden", "zhinweis.antworten": "Antworten", "zhinweis.uebernehmen": "Übernehmen",
+        "zhinweis.verwerfen": "Verwerfen",
+        "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
+                               "„Übernehmen“ klickst."}
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 

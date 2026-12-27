@@ -5607,12 +5607,17 @@ WERKZEUGWORT = re.compile(r"\b(git|github|commit|branch|merge|rebase|pull reques
                           r"workflow|claude|sha-?256|json|sqlite|api|issue|spec)\b", re.I)
 
 
+def ohne_claude_208(schluessel, wert):
+    """#208: Der Kasten „Hinweis an Claude“ nennt Claude beim Namen (Spec, Wortlaut vom PO); nur dort zählt es nicht."""
+    return re.sub(r"\bClaude\b", "", wert) if schluessel.startswith("zhinweis.") else wert
+
+
 def test_177_ac12_neue_texte_im_katalog_und_kein_werkzeugwort():
     from belege import texte_de
 
     werte = set(texte_de.TEXTE.values())
     assert [w for w in NEUE_WORTLAUTE_177 if w not in werte] == []
-    assert [(k, v) for k, v in texte_de.TEXTE.items() if WERKZEUGWORT.search(v)] == []
+    assert [(k, v) for k, v in texte_de.TEXTE.items() if WERKZEUGWORT.search(ohne_claude_208(k, v))] == []
 
 
 # ==== #179: Fund ablehnen (docs/specs/fast/recherche-ablehnen.md, AC-5) ================================================
@@ -5766,7 +5771,7 @@ def test_198_ac8_neue_texte_im_katalog_und_kein_werkzeugwort():
 
     werte = set(texte_de.TEXTE.values())
     assert [w for w in NEUE_WORTLAUTE_198 if w not in werte] == []
-    assert [(k, v) for k, v in texte_de.TEXTE.items() if WERKZEUGWORT.search(v)] == []
+    assert [(k, v) for k, v in texte_de.TEXTE.items() if WERKZEUGWORT.search(ohne_claude_208(k, v))] == []
 
 
 # ==== #203: Zahlungen an Finanzbehörden als Zeile der Regelgruppe (docs/specs/fast/finanzamt-regel.md) ==============

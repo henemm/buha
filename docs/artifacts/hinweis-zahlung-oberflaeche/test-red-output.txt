@@ -1,0 +1,1648 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFF                                               [100%]
+=================================== FAILURES ===================================
+_ test_208_ac1_kasten_unter_den_angaben_ohne_marke_mit_feld_und_gesperrtem_knopf[chromium] _
+tests/test_oberflaeche.py:6136: in test_208_ac1_kasten_unter_den_angaben_ohne_marke_mit_feld_und_gesperrtem_knopf
+    await expect(kasten).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac1_kasten_unter_den_angaben_ohne_marke_mit_feld_und_gesperrtem_knopf[webkit] _
+tests/test_oberflaeche.py:6136: in test_208_ac1_kasten_unter_den_angaben_ohne_marke_mit_feld_und_gesperrtem_knopf
+    await expect(kasten).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac2_senden_zeigt_hinweis_und_vorschlagskarte_marke_und_leeres_feld[chromium] _
+tests/test_oberflaeche.py:6167: in test_208_ac2_senden_zeigt_hinweis_und_vorschlagskarte_marke_und_leeres_feld
+    await feld_fuellen_208(seite, REGEL_208)
+tests/test_oberflaeche.py:6095: in feld_fuellen_208
+    await expect(hinweis_feld(seite)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten #zhinweisText")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac2_senden_zeigt_hinweis_und_vorschlagskarte_marke_und_leeres_feld[webkit] _
+tests/test_oberflaeche.py:6167: in test_208_ac2_senden_zeigt_hinweis_und_vorschlagskarte_marke_und_leeres_feld
+    await feld_fuellen_208(seite, REGEL_208)
+tests/test_oberflaeche.py:6095: in feld_fuellen_208
+    await expect(hinweis_feld(seite)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten #zhinweisText")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_________ test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf[chromium] __________
+tests/test_oberflaeche.py:6211: in test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf
+    await expect(hinweis_verlauf(seite).nth(0).get_by_text("Du · 20.12. 09:00", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li").first.get_by_text("Du · 20.12. 09:00", exact=True) with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li").first.get_by_text("Du · 20.12. 09:00", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+__________ test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf[webkit] ___________
+tests/test_oberflaeche.py:6211: in test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf
+    await expect(hinweis_verlauf(seite).nth(0).get_by_text("Du · 20.12. 09:00", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li").first.get_by_text("Du · 20.12. 09:00", exact=True) with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li").first.get_by_text("Du · 20.12. 09:00", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen[chromium] __
+tests/test_oberflaeche.py:6226: in test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen
+    await expect(kasten_knopf_208(seite, "Verwerfen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten").get_by_role("button", name="Verwerfen", exact=True) with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").get_by_role("button", name="Verwerfen", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+__ test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen[webkit] ___
+tests/test_oberflaeche.py:6226: in test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen
+    await expect(kasten_knopf_208(seite, "Verwerfen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten").get_by_role("button", name="Verwerfen", exact=True) with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").get_by_role("button", name="Verwerfen", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac4_wartet_und_der_vorschlag_von_claude_erscheint_beim_naechsten_nachsehen[chromium] _
+tests/test_oberflaeche.py:6256: in test_208_ac4_wartet_und_der_vorschlag_von_claude_erscheint_beim_naechsten_nachsehen
+    await feld_fuellen_208(seite, OFFEN_208)
+tests/test_oberflaeche.py:6095: in feld_fuellen_208
+    await expect(hinweis_feld(seite)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten #zhinweisText")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 1"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Muster Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Muster Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+E     - time: 26.11.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac4_wartet_und_der_vorschlag_von_claude_erscheint_beim_naechsten_nachsehen[webkit] _
+tests/test_oberflaeche.py:6256: in test_208_ac4_wartet_und_der_vorschlag_von_claude_erscheint_beim_naechsten_nachsehen
+    await feld_fuellen_208(seite, OFFEN_208)
+tests/test_oberflaeche.py:6095: in feld_fuellen_208
+    await expect(hinweis_feld(seite)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten #zhinweisText")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 1"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Muster Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Muster Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+E     - time: 26.11.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+__ test_208_ac5_rueckfrage_orange_antworten_und_danach_claude_liest[chromium] __
+tests/test_oberflaeche.py:6306: in test_208_ac5_rueckfrage_orange_antworten_und_danach_claude_liest
+    await expect(frage).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.rueckfrage") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.rueckfrage")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+___ test_208_ac5_rueckfrage_orange_antworten_und_danach_claude_liest[webkit] ___
+tests/test_oberflaeche.py:6306: in test_208_ac5_rueckfrage_orange_antworten_und_danach_claude_liest
+    await expect(frage).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.rueckfrage") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.rueckfrage")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+___ test_208_ac6_claude_vorschlag_zuordnen_uebernehmen_und_ansehen[chromium] ___
+tests/test_oberflaeche.py:6342: in test_208_ac6_claude_vorschlag_zuordnen_uebernehmen_und_ansehen
+    await expect(karte.get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.karte").get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True) with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.karte").get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 1"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Muster Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Muster Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+E     - time: 26.11.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+____ test_208_ac6_claude_vorschlag_zuordnen_uebernehmen_und_ansehen[webkit] ____
+tests/test_oberflaeche.py:6342: in test_208_ac6_claude_vorschlag_zuordnen_uebernehmen_und_ansehen
+    await expect(karte.get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.karte").get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True) with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").locator("ol.hinweis-verlauf > li.karte").get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 3":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 1"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Muster Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Muster Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - paragraph: Vorschläge nach Betrag, Datum und Absender.
+E     - text: Beispiel Werkstatt GmbH Offener Anhang Ihr Auftrag 2026-118 · scan-auftrag-118.pdf Betrag gleich 1 Tag später 4,90 €
+E     - time: 26.11.2026
+E     - link "Ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - button "Zuordnen"
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+___ test_208_ac7_ungedeutet_marke_zeile_und_neuer_hinweis_moeglich[chromium] ___
+tests/test_oberflaeche.py:6373: in test_208_ac7_ungedeutet_marke_zeile_und_neuer_hinweis_moeglich
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Nicht gedeutet")
+E   AssertionError: Locator expected to have text 'Nicht gedeutet'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#hinweisKasten").locator(".hinweis-marke") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").locator(".hinweis-marke")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+____ test_208_ac7_ungedeutet_marke_zeile_und_neuer_hinweis_moeglich[webkit] ____
+tests/test_oberflaeche.py:6373: in test_208_ac7_ungedeutet_marke_zeile_und_neuer_hinweis_moeglich
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Nicht gedeutet")
+E   AssertionError: Locator expected to have text 'Nicht gedeutet'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#hinweisKasten").locator(".hinweis-marke") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").locator(".hinweis-marke")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_____ test_208_ac8_html_im_hinweis_erscheint_woertlich_als_text[chromium] ______
+tests/test_oberflaeche.py:6393: in test_208_ac8_html_im_hinweis_erscheint_woertlich_als_text
+    await feld_fuellen_208(seite, text)
+tests/test_oberflaeche.py:6095: in feld_fuellen_208
+    await expect(hinweis_feld(seite)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten #zhinweisText")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+______ test_208_ac8_html_im_hinweis_erscheint_woertlich_als_text[webkit] _______
+tests/test_oberflaeche.py:6393: in test_208_ac8_html_im_hinweis_erscheint_woertlich_als_text
+    await feld_fuellen_208(seite, text)
+tests/test_oberflaeche.py:6095: in feld_fuellen_208
+    await expect(hinweis_feld(seite)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten #zhinweisText")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac8_lauf_belegt_die_datenbank_meldung_im_kasten_text_bleibt[chromium] _
+tests/test_oberflaeche.py:6408: in test_208_ac8_lauf_belegt_die_datenbank_meldung_im_kasten_text_bleibt
+    await expect(hinweis_feld(seite)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten #zhinweisText")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac8_lauf_belegt_die_datenbank_meldung_im_kasten_text_bleibt[webkit] _
+tests/test_oberflaeche.py:6408: in test_208_ac8_lauf_belegt_die_datenbank_meldung_im_kasten_text_bleibt
+    await expect(hinweis_feld(seite)).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten #zhinweisText") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten #zhinweisText")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+__ test_208_ac8_uebernehmen_mit_409_nicht_offen_laedt_die_liste_neu[chromium] __
+tests/test_oberflaeche.py:6430: in test_208_ac8_uebernehmen_mit_409_nicht_offen_laedt_die_liste_neu
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten").get_by_role("button", name="Übernehmen", exact=True) with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").get_by_role("button", name="Übernehmen", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+___ test_208_ac8_uebernehmen_mit_409_nicht_offen_laedt_die_liste_neu[webkit] ___
+tests/test_oberflaeche.py:6430: in test_208_ac8_uebernehmen_mit_409_nicht_offen_laedt_die_liste_neu
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten").get_by_role("button", name="Übernehmen", exact=True) with timeout 5000ms
+E     - waiting for locator("#hinweisKasten").get_by_role("button", name="Übernehmen", exact=True)
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+__ test_208_ac9_nur_lesen_meldung_im_kasten_und_nichts_gespeichert[chromium] ___
+tests/test_oberflaeche.py:6451: in test_208_ac9_nur_lesen_meldung_im_kasten_und_nichts_gespeichert
+    await expect(hinweis_kasten(seite)).to_be_visible()  # die Seite kennt das Leserecht nicht vorab
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+___ test_208_ac9_nur_lesen_meldung_im_kasten_und_nichts_gespeichert[webkit] ____
+tests/test_oberflaeche.py:6451: in test_208_ac9_nur_lesen_meldung_im_kasten_und_nichts_gespeichert
+    await expect(hinweis_kasten(seite)).to_be_visible()  # die Seite kennt das Leserecht nicht vorab
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#hinweisKasten") with timeout 5000ms
+E     - waiting for locator("#hinweisKasten")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 2":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "? Tastenkürzel"
+E     - button "Abmelden"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - tablist:
+E       - tab "Anhänge 0"
+E       - tab "Zahlungen 2" [selected]
+E     - tabpanel "Zahlungen 2":
+E       - text: Zahlungen ohne Beleg 2 Zahlungen
+E       - button "Beispielbank AG Kontoführung November 27.11. −4,90 €":
+E         - text: Beispielbank AG Kontoführung November
+E         - time: 27.11.
+E         - text: −4,90 €
+E       - button "Beispiel Kunde GmbH Rechnung 77 17.11. +2.500,00 €":
+E         - text: Beispiel Kunde GmbH Rechnung 77
+E         - time: 17.11.
+E         - text: +2.500,00 €
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Zahlung ohne Beleg
+E     - heading "−4,90 €" [level=2]
+E     - paragraph: Beispielbank AG · 27.11.2026
+E     - term: Verwendungszweck
+E     - definition: Kontoführung November
+E     - heading "Passt einer dieser Belege?" [level=3]
+E     - searchbox "Andere Anhänge, Mails und Belege durchsuchen"
+E     - paragraph: Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.
+E     - heading "Beleg nachreichen" [level=3]
+E     - text: Datei hierher ziehen PDF, Foto oder E-Rechnung
+E     - button "Datei auswählen"
+E     - paragraph: Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.
+E     - heading "Woher kommt der Beleg?" [level=3]
+E     - paragraph: Noch ist keine Absenderadresse für Beispielbank AG bekannt.
+E     - textbox "Weitere Absenderadresse, z. B. rechnung@firma.de"
+E     - button "Hinzufügen"
+E     - paragraph: Gilt für alle Zahlungen an Beispielbank AG. Eine neue Adresse wird beim nächsten täglichen Lauf durchsucht.
+E     - heading "Kein Beleg nötig?" [level=3]
+E     - radiogroup:
+E       - radio "Bankgebühr"
+E       - text: Bankgebühr
+E       - radio "Umbuchung zwischen eigenen Konten"
+E       - text: Umbuchung zwischen eigenen Konten
+E       - radio "Zahlung ans Finanzamt"
+E       - text: Zahlung ans Finanzamt
+E       - radio "Anderer Grund"
+E       - text: Anderer Grund
+E     - checkbox "Für alle Zahlungen an Beispielbank AG merken"
+E     - text: Für alle Zahlungen an Beispielbank AG merken
+E     - button "Kein Beleg nötig" [disabled]
+E     - paragraph: Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.
+_ test_208_ac9_ohne_hinweis_bleiben_die_uebrigen_kaesten_wie_sie_sind[chromium] _
+tests/test_oberflaeche.py:6480: in test_208_ac9_ohne_hinweis_bleiben_die_uebrigen_kaesten_wie_sie_sind
+    await expect(seite.locator("#zahlungAngaben + #hinweisKasten")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlungAngaben + #hinweisKasten") with timeout 5000ms
+E     - waiting for locator("#zahlungAngaben + #hinweisKasten")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_208_ac9_ohne_hinweis_bleiben_die_uebrigen_kaesten_wie_sie_sind[webkit] __
+tests/test_oberflaeche.py:6480: in test_208_ac9_ohne_hinweis_bleiben_die_uebrigen_kaesten_wie_sie_sind
+    await expect(seite.locator("#zahlungAngaben + #hinweisKasten")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#zahlungAngaben + #hinweisKasten") with timeout 5000ms
+E     - waiting for locator("#zahlungAngaben + #hinweisKasten")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_208_ac1_kasten_unter_den_angaben_ohne_marke_mit_feld_und_gesperrtem_knopf[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac1_kasten_unter_den_angaben_ohne_marke_mit_feld_und_gesperrtem_knopf[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac2_senden_zeigt_hinweis_und_vorschlagskarte_marke_und_leeres_feld[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac2_senden_zeigt_hinweis_und_vorschlagskarte_marke_und_leeres_feld[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac4_wartet_und_der_vorschlag_von_claude_erscheint_beim_naechsten_nachsehen[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac4_wartet_und_der_vorschlag_von_claude_erscheint_beim_naechsten_nachsehen[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac5_rueckfrage_orange_antworten_und_danach_claude_liest[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac5_rueckfrage_orange_antworten_und_danach_claude_liest[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac6_claude_vorschlag_zuordnen_uebernehmen_und_ansehen[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac6_claude_vorschlag_zuordnen_uebernehmen_und_ansehen[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac7_ungedeutet_marke_zeile_und_neuer_hinweis_moeglich[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac7_ungedeutet_marke_zeile_und_neuer_hinweis_moeglich[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac8_html_im_hinweis_erscheint_woertlich_als_text[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac8_html_im_hinweis_erscheint_woertlich_als_text[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac8_lauf_belegt_die_datenbank_meldung_im_kasten_text_bleibt[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac8_lauf_belegt_die_datenbank_meldung_im_kasten_text_bleibt[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac8_uebernehmen_mit_409_nicht_offen_laedt_die_liste_neu[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac8_uebernehmen_mit_409_nicht_offen_laedt_die_liste_neu[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac9_nur_lesen_meldung_im_kasten_und_nichts_gespeichert[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac9_nur_lesen_meldung_im_kasten_und_nichts_gespeichert[webkit]
+FAILED tests/test_oberflaeche.py::test_208_ac9_ohne_hinweis_bleiben_die_uebrigen_kaesten_wie_sie_sind[chromium]
+FAILED tests/test_oberflaeche.py::test_208_ac9_ohne_hinweis_bleiben_die_uebrigen_kaesten_wie_sie_sind[webkit]
+26 failed, 581 deselected in 149.90s (0:02:29)

@@ -457,7 +457,9 @@ function zahlungZeile(p) {
   const sym = el('span', 'sym geld'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
   sym.append($('#symGeld').content.cloneNode(true));
   txt.append(el('b', null, zahlungName(p)), el('span', null, p.zweck || ''));
-  rechts.append(el('time', null, tag(p.datum)), el('span', 'betrag', geld(p.betrag)));
+  const datum = el('span', 'datum'), marke = hinweisMarke(p.hinweis_stand); // #208: Stand des Hinweises neben dem Datum
+  datum.append(...(marke ? [marke] : []), el('time', null, tag(p.datum)));
+  rechts.append(datum, el('span', 'betrag', geld(p.betrag)));
   z.append(sym, txt, rechts);
   z.addEventListener('click', () => zeileWaehlen(z, p.finom_id));
   return z;
@@ -495,6 +497,9 @@ function zahlungZeigen(p) {
   immerZeigen(p);
   grundPruefen();
   if (p?.finom_id !== dateiFuer) dateiSetzen(null, p?.finom_id); // Wechsel der Zahlung leert die Wahl (#85)
+  if (p?.finom_id !== hinweisFuer) { hinweisFuer = p?.finom_id; $('#zhinweisText').value = ''; } // #208: je Zahlung leer
+  hinweisMeldung();
+  hinweisZeigen(p);
   vorschlaegeZeigen(p);
   quelleZeigen(p);
   if (!p) return;
@@ -636,6 +641,8 @@ function rechercheHinweis(h) {
 }
 /** Je Zeile Titel, Herkunft, Marken, Betrag, Datum, Ansehen, Zuordnen (Vorschlag oder Suchtreffer); #177: Fund der Recherche
  *  mit Marke, Sicherheit und Begründung; ein reiner Postfach-Fund trägt als Titel den Fundort. */
+const dateiWeg = (p, v) => (v.quelle === 'postfach' || v.quelle === 'datev' ? zahlungPfad(p, 'fund/' + v.sha256 + '/datei')
+  : (v.quelle === 'beleg' ? '/api/belege/' : '/api/aufgaben/') + v.sha256 + '/datei');
 function vorschlagZeile(p, v) {
   const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
   const datev = v.quelle === 'datev', postfach = v.quelle === 'postfach' || datev, r = v.recherche;
@@ -648,8 +655,7 @@ function vorschlagZeile(p, v) {
   for (const g of v.gruende) marken.append(el('i', 'marke', T['zuordnen.grund.' + g]));
   if (v.tage != null) marken.append(el('i', 'marke leise', tageText(v.tage)));
   const ansehen = el('a', 'verweis', T['zuordnen.ansehen']), knopf = el('button', 'btn', T['zuordnen.knopf']);
-  ansehen.href = postfach ? zahlungPfad(p, 'fund/' + v.sha256 + '/datei')
-    : (v.quelle === 'beleg' ? '/api/belege/' : '/api/aufgaben/') + v.sha256 + '/datei';
+  ansehen.href = dateiWeg(p, v);
   [ansehen.target, ansehen.rel, knopf.type, knopf.disabled] = ['_blank', 'noopener', 'button', zuordnenLaeuft];
   knopf.addEventListener('click', () => zuordnen(p, v));
   rechts.append(el('span', 'betrag', v.betrag != null ? fGeld.format(v.betrag / 100) + ' €' : ''),
@@ -823,6 +829,150 @@ async function ablehnen(p, v) {
     vorschlaegeZeigen(p);
   }
 }
+// ---- Hinweis zur Zahlung (#208, Entwurf A): Verlauf, Feld, Vorschlag übernehmen oder verwerfen ---------
+let hinweisLaeuft = false, hinweisFuer = null;
+const HINWEIS_MARKEN = ['vorschlag', 'rueckfrage', 'wartet', 'ungedeutet'];
+const HINWEIS_PLATZ = { rueckfrage: 'zhinweis.platzhalter.rueckfrage', wartet: 'zhinweis.platzhalter.wartet', vorschlag: 'zhinweis.platzhalter.vorschlag' };
+const fUhr = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', ...BERLIN });
+const hinweisZeit = s => fTag.format(new Date(s)) + ' ' + fUhr.format(new Date(s));
+const mitZeit = (schluessel, e) => T[schluessel].replace('{zeit}', () => hinweisZeit(e.zeitpunkt));
+/** Marke des Stands (Listenzeile und Kopf des Kastens); `erledigt`, `verworfen` und ohne Stand: keine. */
+function hinweisMarke(stand) {
+  return HINWEIS_MARKEN.includes(stand) ? el('i', 'marke hinweis-marke ' + stand, T['zhinweis.marke.' + stand]) : null;
+}
+function hinweisMeldung(schluessel) {
+  $('#zhinweisMeldung').hidden = !schluessel;
+  $('#zhinweisMeldung').textContent = schluessel ? T[schluessel] : '';
+}
+function hinweisKnopf() {
+  $('#zhinweisSenden').disabled = hinweisLaeuft || !$('#zhinweisText').value.trim();
+  for (const k of document.querySelectorAll('#hinweisKasten .hinweis-verlauf button')) k.disabled = hinweisLaeuft;
+}
+/** Ein Vorschlag: Kopf, Begründung, bei `zuordnen` Datei und „Ansehen“; als jüngster offener Eintrag mit den Knöpfen. */
+function hinweisVorschlag(p, e, li, offenerVorschlag) {
+  const a = e.aktion ?? {};
+  li.append(el('span', 'wer', mitZeit(a.von === 'claude' ? 'zhinweis.vorschlag.claude' : 'zhinweis.vorschlag', e)), el('p', null, e.text));
+  if (a.aktion === 'zuordnen') {
+    const datei = el('p', 'hinweis-datei'), ansehen = el('a', 'verweis', T['zuordnen.ansehen']);
+    [ansehen.href, ansehen.target, ansehen.rel] = [dateiWeg(p, a), '_blank', 'noopener'];
+    datei.append(el('span', null, a.dateiname || ''), ' ', ansehen);
+    li.append(datei);
+  }
+  if (!offenerVorschlag) return;
+  li.classList.add('karte');
+  const reihe = el('div', 'knoepfe'), ja = el('button', 'btn primaer', T['zhinweis.uebernehmen']);
+  const nein = el('button', 'btn quiet', T['zhinweis.verwerfen']);
+  [ja.type, nein.type] = ['button', 'button'];
+  ja.addEventListener('click', () => hinweisEntscheiden(p, e, 'uebernehmen'));
+  nein.addEventListener('click', () => hinweisEntscheiden(p, e, 'verwerfen'));
+  reihe.append(ja, nein);
+  li.append(reihe);
+}
+/** Eine Gesprächszeile; Texte aus Hinweis, Antwort, Rückfrage und Begründung nur als Text (el setzt textContent). */
+function hinweisEintrag(p, e, offenerVorschlag) {
+  const li = el('li', e.art === 'vorschlag' && e.aktion?.von === 'claude' ? 'claude' : e.art === 'rueckfrage' ? 'claude rueckfrage' : null);
+  if (e.art === 'entscheidung') {
+    li.className = 'leise';
+    li.textContent = mitZeit(e.text === 'uebernommen' ? 'zhinweis.uebernommen' : 'zhinweis.verworfen', e);
+  } else if (e.art === 'vorschlag') hinweisVorschlag(p, e, li, offenerVorschlag);
+  else {
+    const kopf = e.art === 'antwort' ? 'zhinweis.antwort' : e.art === 'rueckfrage' ? 'zhinweis.rueckfrage' : 'zhinweis.du';
+    li.append(el('span', 'wer', mitZeit(kopf, e)), el('p', null, e.text));
+  }
+  return li;
+}
+/** Kasten zeichnen: Marke, Verlauf, Platzhalter und Knopf je Stand; der Text im Feld bleibt unberührt. */
+function hinweisZeigen(p) {
+  if (!p) return;
+  const stand = p.hinweis_stand, verlauf = p.hinweise ?? [], marke = $('#zhinweisMarke');
+  marke.className = 'marke hinweis-marke' + (stand ? ' ' + stand : '');
+  marke.hidden = !HINWEIS_MARKEN.includes(stand);
+  marke.textContent = marke.hidden ? '' : T['zhinweis.marke.' + stand];
+  const zeilen = verlauf.map((e, i) => hinweisEintrag(p, e, stand === 'vorschlag' && i === verlauf.length - 1));
+  if (stand === 'wartet' || stand === 'ungedeutet') zeilen.push(el('li', stand, T['zhinweis.' + stand]));
+  $('#hinweisKasten .hinweis-verlauf').replaceChildren(...zeilen);
+  $('#zhinweisText').placeholder = T[HINWEIS_PLATZ[stand] ?? 'zhinweis.platzhalter'];
+  $('#zhinweisSenden').textContent = T[stand === 'rueckfrage' ? 'zhinweis.antworten' : 'zhinweis.senden'];
+  hinweisKnopf();
+}
+/** Neuer Stand einer Zahlung (Antwort eines Schreibwegs oder Nachsehen): Listenzeile und, falls gewählt, Kasten neu. */
+function hinweisStand(p, stand, verlauf) {
+  [p.hinweis_stand, p.hinweise] = [stand, verlauf];
+  const alt = document.querySelector(`#zahlungZeilen .zeile[data-kennung="${CSS.escape(p.finom_id)}"]`);
+  alt?.replaceWith(zahlungZeile(p));
+  if (offen === p.finom_id) hinweisZeigen(p);
+}
+async function hinweisPost(p, weg, koerper) {
+  hinweisLaeuft = true;
+  hinweisMeldung();
+  hinweisKnopf();
+  const antwort = await postSenden(zahlungPfad(p, weg), koerper);
+  hinweisLaeuft = false;
+  hinweisKnopf();
+  return antwort;
+}
+/** Fehler wie bei den vorhandenen Knöpfen; 404 und ein überholter Vorschlag laden die Liste neu. */
+function hinweisFehler(p, status, fehler) {
+  if (status === 401) return anmeldungZeigen();
+  if (status === 404 || (status === 409 && fehler === 'nicht-offen')) return aufgabenLaden(offen);
+  if (offen !== p.finom_id) return;
+  hinweisMeldung(ZUORDNEN_FEHLER[fehler] ?? QUELLE_FEHLER[fehler] ?? (status === 409 ? 'anhang.fehler.lauf'
+    : status === 410 ? 'zuordnen.fehler.weg' : status === 403 ? 'fehler.nur_lesen' : status === 400 ? 'fehler.unerwartet'
+    : zahlungFehler(status, fehler)));
+}
+async function hinweisSenden() {
+  const p = zahlungen.find(x => x.finom_id === offen), text = $('#zhinweisText').value.trim();
+  if (!p || !text || hinweisLaeuft) return;
+  const [status, fehler, daten] = await hinweisPost(p, 'hinweis', { text });
+  if (status !== 200) return hinweisFehler(p, status, fehler);
+  if (offen === p.finom_id) $('#zhinweisText').value = '';
+  hinweisStand(p, daten.stand, daten.verlauf);
+}
+/** Übernehmen oder Verwerfen; ist die Zahlung danach erledigt, wie nach den Knöpfen kein-beleg bzw. zuordnen. */
+async function hinweisEntscheiden(p, e, weg) {
+  if (hinweisLaeuft) return;
+  const nr = ladung, a = e.aktion ?? {};
+  const [status, fehler, daten] = await hinweisPost(p, 'hinweis/' + e.nr + '/' + weg);
+  if (status !== 200) return hinweisFehler(p, status, fehler);
+  if (weg === 'verwerfen' || a.aktion === 'quelle') {
+    hinweisStand(p, daten.stand, daten.verlauf);
+    return a.aktion === 'quelle' && weg === 'uebernehmen' && aufgabenLaden(p.finom_id); // die neue Belegquelle im Kasten
+  }
+  const i = zahlungen.findIndex(x => x.finom_id === p.finom_id);
+  if (i >= 0) zahlungen.splice(i, 1);
+  if (a.aktion === 'zuordnen') {
+    stapel = stapel.filter(x => x.sha256 !== a.sha256);
+    for (const z of zahlungen) z.vorschlaege = (z.vorschlaege ?? []).filter(x => x.sha256 !== a.sha256);
+  }
+  if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
+  offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
+  anhaengeZeigen();
+  if (a.aktion === 'zuordnen') return leisteNachgereicht(a.dateiname, 'zuordnen.erledigt');
+  if (a.immer) await aufgabenLaden(offen);
+  leisteZahlung(p, a.immer);
+}
+/** Nachsehen alle 10 s, solange eine Zahlung auf „wartet“ steht und die Seite sichtbar ist; nur Stand und Verlauf. */
+async function hinweiseNachsehen() {
+  if (document.visibilityState !== 'visible' || hinweisLaeuft || $('#anhaenge').hidden
+    || !zahlungen.some(z => z.hinweis_stand === 'wartet')) return;
+  const nr = ladung;
+  let antwort;
+  try { antwort = await holen('/api/aufgaben'); } catch { return; }
+  if (nr !== ladung || hinweisLaeuft) return;
+  const neu = new Map((antwort.zahlungen ?? []).map(z => [z.finom_id, z]));
+  for (const p of zahlungen) {
+    const z = neu.get(p.finom_id);
+    if (z && (z.hinweis_stand !== p.hinweis_stand || JSON.stringify(z.hinweise) !== JSON.stringify(p.hinweise))) {
+      hinweisStand(p, z.hinweis_stand, z.hinweise);
+    }
+  }
+}
+setInterval(hinweiseNachsehen, 10e3);
+$('#zhinweisText').addEventListener('input', hinweisKnopf);
+$('#zhinweisText').addEventListener('keydown', e => {
+  if (NATIV[e.key] && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); hinweisSenden(); } // mit Befehlstaste
+});
+$('#zhinweisSenden').addEventListener('click', hinweisSenden);
 // ---- Nachreichen (#85, Entwurf A): Datei wählen, prüfen, ablegen ------ -------------------------------------------
 const NACHREICHEN_MAX = 20 * 1024 * 1024;
 let datei = null, dateiFuer = null, ablegenLaeuft = false;
