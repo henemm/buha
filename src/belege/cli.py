@@ -240,6 +240,10 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
 def cmd_recherche(args, k: config.Konfiguration) -> int:
     """#173: Belegrecherche durch Claude für offene Ausgaben; Funde nur in der Tabelle recherche, Bericht nur Zahlen.
     #175: `--messen` misst an bestätigten Paaren, unabhängig vom Schalter, und ändert nichts."""
+    if args.ablehnungen:  # #179: nur lesend, ohne Gmail, unabhängig vom Schalter `aktiv`
+        for stufe, (ab, vor) in recherche.zaehle(k.zustand_pfad.parent / "bewegungen.sqlite", args.seit).items():
+            print(f"{stufe}: {ab} von {vor} abgelehnt")
+        return 0
     if args.messen:
         service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
         text = "\n".join(recherche.bericht(recherche.messen(k, service, anzahl=args.anzahl)))
@@ -640,6 +644,9 @@ def baue_parser() -> argparse.ArgumentParser:
                                                          "nur Zahlen, nichts ändern")
     s.add_argument("--anzahl", type=int, default=40, help="höchstens so viele Paare messen (Vorgabe 40)")
     s.add_argument("--ablage", help="mit --messen: Ausgabe zusätzlich in <Ordner>/recherche-messung-<Datum>.txt ablegen")
+    s.add_argument("--ablehnungen", action="store_true", help="abgelehnte Funde je Stufe zählen (Probezeit); nur Zahlen, "
+                                                              "nur lesend")
+    s.add_argument("--seit", metavar="JJJJ-MM-TT", help="mit --ablehnungen: nur ab diesem Datum zählen")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
     s.set_defaults(func=cmd_recherche, schreibend=True)
 
