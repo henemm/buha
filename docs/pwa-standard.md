@@ -1,6 +1,6 @@
 # PWA-Standard für Hennings Web-Apps
 
-Stand: 2026-12-27 · Fassung 1 · Quelle: `henemm-infra/claude-global/pwa-standard.md` (nur dort ändern) · Herleitung: henemm-infra#1023
+Stand: 2026-12-27 · Fassung 2 · Quelle: `henemm-infra/claude-global/pwa-standard.md` (nur dort ändern) · Herleitung: henemm-infra#1023, Bedienkonzept: #1035
 
 Verbindlich für jede Web-App: `event-planer` (Paula plant), `frieda-reist` (Frieda), `kotoba_line`, `gregor_zwanzig`, `buha`, `unified-inbox-app` und jede neue.
 
@@ -9,7 +9,7 @@ Verbindlich für jede Web-App: `event-planer` (Paula plant), `frieda-reist` (Fri
 1. **Vor der Arbeit** an einer Web-App die betroffenen Zeilen unten lesen, dann das Vorbild im Code. Fremden Code zu lesen ist erlaubt und erwünscht; die Regel „Nur das eigene Projekt“ meint fremde Sitzungen. Im Vorbild-Repo nichts ändern.
 2. **Vorbild lesen:** `repo:pfad#Name` heißt: Repo unter `github.com/henemm/`, Datei auf dem neuesten `main`, darin nach dem Namen suchen. Die Repos sind öffentlich: `gh api repos/henemm/<repo>/contents/<pfad> -H "Accept: application/vnd.github.raw"`.
 3. **Muster übernehmen, nicht neu erfinden.** Bei gleichem Aufbau den Code kopieren und die Herkunft im Kommentar nennen. `gregor_zwanzig` (SvelteKit) übernimmt die Regel, nicht die Datei. Was schon funktioniert und die Anforderung erfüllt, wird nicht umgebaut.
-4. **Kennung nennen** (`PWA-05`) in Issue, Spec und Test. Kennungen bleiben fest und werden nie neu vergeben.
+4. **Kennung nennen** (`PWA-05`, `BED-01`) in Issue, Spec und Test. Kennungen bleiben fest und werden nie neu vergeben.
 5. **Abweichung** nur als eingetragene Ausnahme (unten). Was bloß noch fehlt, ist eine Lücke und gehört in ein Issue.
 
 ## Muss
@@ -18,7 +18,7 @@ Verbindlich für jede Web-App: `event-planer` (Paula plant), `frieda-reist` (Fri
 |---|---|---|---|
 | PWA-01 | Installierbar: Manifest mit `id`, `name`, `short_name`, `lang`, `start_url`, `scope`, `display: standalone`, Farben; Symbole 192 und 512, dazu ein eigenes maskierbares und `apple-touch-icon` | `event-planer:paula/dienst.py#_manifest` | Vollständigstes Manifest mit fester Kennung |
 | PWA-02 | Service Worker mit eigenem Vorrat je Version; die Version entsteht von selbst aus dem Inhalt; ein halb geladenes Update wird verworfen, die alte Version bleibt | `event-planer:paula/web/sw.js#VORRAT`, `event-planer:paula/dienst.py#_stand_der_app`; große Inhalte: `frieda-reist:engine/sw.vorlage.js#arbeiter` | Kein Handgriff beim Ausliefern, kein Mischstand; Frieda lädt nur Geändertes neu |
-| PWA-03 | Neue Version **vor** dem Tipp vollständig laden, dann Hinweis zeigen, erst auf Tipp wechseln. Gesucht wird bei jeder Rückkehr und alle 30 Minuten | `unified-inbox-app:inbox/oberflaeche/version.js#starten`, `event-planer:paula/web/app.js#neueVersionZeigen` | Als eigenes Modul am saubersten gekapselt; der Wechsel klappt so auch bei schlechtem Netz |
+| PWA-03 | Neue Version **vor** dem Tipp vollständig laden, dann Hinweis zeigen, erst auf Tipp wechseln. Gesucht wird bei jeder Rückkehr und alle 30 Minuten | `unified-inbox-app:inbox/oberflaeche/version.js#starten`, `event-planer:paula/web/app.js#neueVersionZeigen` | Als eigenes Modul am saubersten gekapselt; der Wechsel klappt so auch bei schlechtem Netz. Ort des Hinweises: BED-01, nicht die Leiste oben |
 | PWA-04 | Angefangene Eingaben überleben das Update: kein Hinweis und kein Neuladen, solange etwas ungespeichert ist | `event-planer:paula/web/app.js#eingabeOffen`; mit laufendem Speichern: `gregor_zwanzig:frontend/src/lib/pwa/serviceWorkerUpdate.ts#awaitPendingSave` | Eine Zeile genügt; Gregor wartet das Speichern ab |
 | PWA-05 | Bei Rückkehr in die App (`visibilitychange`, `focus`, `online`) kommen frische Daten von selbst, ohne Neuladen und ohne beim Tippen zu stören | `event-planer:paula/web/app.js#frisch`, `event-planer:paula/web/app.js#mindestStand`, `event-planer:paula/dienst.py#stand` | Einzige vollständige Lösung: fragt nur „gibt es Neues?“, alte Antworten überschreiben nichts Neues |
 | PWA-06 | Jeder Netzabruf hat eine Zeitgrenze (Richtwert 10 s), auch für den Inhalt der Antwort | `buha:src/belege/web/app.js#anfrage`; mit Gerätedaten nach 1,5 s: `kotoba_line:client/src/api.js#answerSoon` | 14 Zeilen, deckt auch hängende Inhalte ab |
@@ -56,7 +56,7 @@ Fehlt es, ist das keine Lücke, die eine Auslieferung aufhält.
 
 | Kennung | Anforderung | Vorbild | Warum dieses |
 |---|---|---|---|
-| PWA-24 | Hilfe zum Installieren für iPhone und Android, nur einmal | `event-planer:paula/web/app.js#tippFaellig`, `kotoba_line:client/src/install.js#offerInstall` | Paula drängt sich nie vor den Update-Hinweis; Kotoba ist besser gekapselt |
+| PWA-24 | Hilfe zum Installieren für iPhone und Android; von selbst nur einmal, danach im Konto-Menü (BED-09) | `event-planer:paula/web/app.js#tippFaellig`, `kotoba_line:client/src/install.js#offerInstall` | Paula drängt sich nie vor den Update-Hinweis; Kotoba ist besser gekapselt, öffnet aber ein Fenster: als Karte zeigen (BED-01) |
 | PWA-25 | Fehler und Hänger vom Gerät an den eigenen Dienst melden, ohne Inhalte | `kotoba_line:client/src/trace.js#startTrace`, `kotoba_line:server/src/routes/device-log.js` | Einzige Lösung, erkennt auch Hänger |
 | PWA-26 | Barrierefreiheit im Browser-Test prüfen (axe) | `unified-inbox-app:tests/test_oberflaeche_anmelden_code.py#axe_modul` | Läuft in den vorhandenen Tests mit |
 | PWA-27 | „Was ist neu“ in Alltagssprache | `event-planer:paula/web/app.js#notizenVon`, `kotoba_line:client/src/whats-new.js#notesSince` | Paula zeigt es schon vor dem Tipp |
@@ -64,6 +64,34 @@ Fehlt es, ist das keine Lücke, die eine Auslieferung aufhält.
 ## Kann
 
 Noch in keiner App vorhanden, daher ohne Vorbild; wer es zuerst baut, wird eingetragen: PWA-28 Zahl am App-Symbol · PWA-29 Kurzbefehle am Symbol · PWA-30 Teilen in die App hinein · PWA-31 eigener Startbildschirm auf iOS.
+
+## Bedienkonzept
+
+Wo und wie etwas in einer Web-App erscheint, steht hier und ist keine Frage an Henning (seine Vorgabe vom 27.12.2026, henemm-infra#1035). Gilt für alle Web-Apps, am Handy und am Rechner.
+
+- **Anwenden:** Entwürfe, die nur diese Regeln umsetzen, gehen nicht zur Auswahl an Henning. Vorgelegt wird nur, was neu ist und hier keine Regel hat.
+- **Regel fehlt:** Eine reine Ortsfrage entscheidet Claude im Sinne des Konzepts und trägt sie hier nach. Passt eine Regel für eine App nicht, wird die Regel hier geändert, statt still abzuweichen. Was Henning für eine App ausdrücklich entschieden hat, bleibt dort.
+- **Bestand:** Weicht eine App heute ab, ist das eine Lücke für ein Issue, kein Anlass für einen Umbau nebenbei. Das Vorbild gilt für die genannte Stelle, nicht für die ganze App. `BED-` steht nicht in `docs/pwa-standard.json`, das Prüfskript kennt nur `PWA-`.
+
+| Kennung | Was | Regel | Vorbild |
+|---|---|---|---|
+| BED-01 | Hinweis, der warten kann (Neue Version, Installieren, Tipp, Angebot) | Karte am unteren Rand, über der Navigation: Titel, ein Satz, höchstens zwei Knöpfe. „Später“ blendet aus; eine neue Version meldet sich beim nächsten Öffnen wieder, alles andere nicht | `event-planer:paula/web/app.js#hinweisZeichnen`, `event-planer:paula/web/app.css#.neu` |
+| BED-02 | Mehrere Hinweise | Nie zwei zugleich, nie über einem offenen Fenster oder ungespeicherten Eingaben (PWA-04). Rangfolge: Neue Version, „Aktualisiert“, Installieren, übrige Angebote | `event-planer:paula/web/app.js#tippFaellig`, `event-planer:paula/web/app.js#eingabeOffen` |
+| BED-03 | Zustand, der anhält (ohne Netz, Dienst gestört) | Schmale Zeile oben unter der Kopfzeile, nicht schließbar, verschwindet von selbst; keine Karte | `event-planer:paula/web/app.js#netzZeigen` |
+| BED-04 | Bestätigung einer Handlung („Archiviert“) | Kurze Zeile am unteren Rand, verschwindet nach einigen Sekunden, mit „Rückgängig“, wo es geht. Sie darf kurz über einer Karte liegen | `unified-inbox-app:inbox/oberflaeche/app.js#hinweisZeigen` |
+| BED-05 | Fehler einer Eingabe oder Handlung | Direkt am Feld oder Knopf, bleibt bis zur Lösung, mit „Nochmal“, wo es hilft; nie als Fenster | `unified-inbox-app:inbox/oberflaeche/hinweise.js#ort` |
+| BED-06 | Rückfrage | Nur vor Unumkehrbarem und vor dem Verlust von Eingaben: Fenster in der Mitte, der Knopf nennt die Folge, der Fokus liegt auf der folgenlosen Wahl. Umkehrbares geschieht sofort, mit „Rückgängig“ (BED-04). Kein `confirm()` des Browsers | `event-planer:paula/web/app.js#verlassen`; Fokus: `unified-inbox-app:inbox/oberflaeche/app.js#pflegeBlatt` |
+| BED-07 | Fenster und Blätter | Öffnen sich nur, wenn der Nutzer tippt, nie von selbst. Am Rechner in der Mitte, am Handy als Blatt von unten; Titel links, Schließen rechts, Esc schließt. Nie zwei Blätter übereinander, nur eine Rückfrage darf darüber liegen | `event-planer:paula/web/app.js#oeffnen`, `event-planer:paula/web/app.css#dialog` |
+| BED-08 | Kopfzeile | Links Name oder Titel, rechts höchstens Hilfe/Tastenkürzel und ganz außen Konto. Suche, Filter und Ansichtswahl stehen bei der Liste | `buha:src/belege/web/index.html#tasten`; Ort rechts oben: `unified-inbox-app:inbox/oberflaeche/app.js#kopfSetup` |
+| BED-09 | Seltene Funktionen | Im Konto-Menü hinter einem runden Knopf oben rechts, in dieser Reihenfolge: Einstellungen (Mitteilungen, Sprache, Darstellung), Claude-Verbindungen, Geräte und Zugänge, Als App installieren, Was ist neu, eigene Daten und Datenschutz, Abmelden, Konto löschen, zuletzt Version mit „Nach neuer Version suchen“. Kein eigener Punkt in der Navigation | `event-planer:paula/web/app.js#einstellungen`, `event-planer:paula/web/app.js#versionBlock` |
+| BED-10 | Navigation zwischen Bereichen | Am Handy schwebende Leiste unten, Symbol über dem Wort, höchstens sechs Punkte. Am Rechner Seitenleiste links; bis drei Bereiche darf die Leiste unten bleiben. Bei nur einem Bereich keine Leiste | `unified-inbox-app:inbox/oberflaeche/app.js#rahmen`; bis drei Bereiche: `buha:src/belege/web/app.css#.top nav` |
+| BED-11 | Suche und Filter | Als Feld über der Liste, die sie betreffen. Eine Suche über alles ist ein eigener Bereich der Navigation | `buha:src/belege/web/index.html#aufSuche`; über alles: `unified-inbox-app:inbox/oberflaeche/app.js#seiteSuche` |
+| BED-12 | Neues anlegen | Am Handy runder Plus-Knopf unten rechts, über der Navigation; Karten aus BED-01 verdecken ihn nicht. Am Rechner ein Feld oder Knopf an der Liste | `event-planer:paula/web/index.html#fab` |
+| BED-13 | Handlungen an einem Eintrag | Häufige als sichtbare Knöpfe am Eintrag, seltene hinter „⋯“. Wischen und Tasten sind nur Abkürzungen, nie der einzige Weg | `unified-inbox-app:inbox/oberflaeche/app.js#handgriffLeiste`, `unified-inbox-app:inbox/oberflaeche/app.js#vorgangMenue` |
+| BED-14 | Einzelheiten zu einem Eintrag | Am Handy eigene Ansicht mit „Zurück“ oben links, am Rechner neben der Liste | `unified-inbox-app:inbox/oberflaeche/app.js#seiteGeteilt`, `buha:src/belege/web/index.html#zurueck` |
+| BED-15 | Knöpfe | Je Ansicht, Karte oder Fenster ein gefüllter Hauptknopf, rechts; „Später“ und „Abbrechen“ zurückhaltend links davon. Speichern bleibt im Bild (PWA-09) | `event-planer:paula/web/index.html#neu-zeile` |
+| BED-16 | Leere Liste | Ein Satz an Stelle der Liste, dazu der Weg zum ersten Eintrag, wenn es einen gibt | `unified-inbox-app:inbox/oberflaeche/hinweise.js#leerstelle` |
+| BED-17 | Erlaubnis für Mitteilungen | Die Frage des Browsers kommt erst nach dem Einschalten im Konto-Menü, nie beim Start. Apps, die vor allem am Rechner benutzt werden, brauchen keine Mitteilungen aufs Handy | `event-planer:paula/web/app.js#erinnerungen` |
 
 ## Merkmale und Ausnahmen je Projekt
 
