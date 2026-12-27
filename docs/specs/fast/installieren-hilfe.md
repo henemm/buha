@@ -40,3 +40,9 @@ App-Code: neue Datei `src/belege/web/installieren.js`; `app.js` (Aufrufe), `inde
 
 - Neue und betroffene Tests grün; Durchlauf in der lokal gestarteten App mit erfundenen Daten, Bild hell im Issue.
 - Ausgeliefert und auf dem Server eingeschaltet; Issue geschlossen.
+
+## Klarstellungen
+
+- Die ADR trägt die Nummer 0038 (0036 und 0037 wurden inzwischen anderweitig vergeben).
+- AC-1 gilt auch im Querformat: Die Karte rollt, wenn der Platz nicht reicht. Als Safari zählt nur dessen eigene Kennung.
+- Erneutes Aufrufen im Konto-Menü und das Zurückhalten bei offenen Eingaben (PWA-Standard Fassung 2, PWA-24/BED-02) sind nicht Teil dieses Issues.
