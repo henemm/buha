@@ -130,6 +130,10 @@ und der nächste Lauf fragt erneut. Stufen erst mit `schwelle_sicher`/`schwelle_
 Aufruf: `belege recherche [--ohne-browser]`; Schalter `[recherche] aktiv`, standardmäßig aus. Protokoll und Ausgabe
 nennen nie Absender, Betreff oder Inhalte.
 
+Auch der Rest des DATEV-Bestands (`[erkennung] bestand`, nur lesend; Dateien, die schon zugeordnet, gedeckt oder im Archiv sind,
+fallen weg) liefert Kandidaten (höchstens 4 je Zahlung, nur bei Treffer in Betrag, Rechnungsnummer oder Aussteller). Ein
+Fund ist nur ein Vorschlag „Beleg liegt bei DATEV“ (Quelle `datev`); nichts kommt ins Archiv (#176, ADR-0030).
+
 ### Buchungen prüfen (#22)
 
 Unter „Aufgaben“ steht die Gruppe der unsicheren Buchungsvorschläge aus `daten/buchungen.sqlite` (#96, nur über
