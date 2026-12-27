@@ -11,12 +11,14 @@ import logging
 import os
 import re
 import sqlite3
+import threading
 import time
 import unicodedata
 from datetime import datetime, timedelta
 from email.utils import parseaddr
 from html import escape
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import quote, unquote_to_bytes, urlencode
 from zoneinfo import ZoneInfo
 
@@ -25,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import anmeldung, archiv, buchungen, config, erkennung, hinweis, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
+from . import anmeldung, archiv, buchungen, config, erkennung, hinweis, hinweis_claude, konnektor, manifest, oauth, recherche, texte_de, uebergaben, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, kern, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -54,6 +56,7 @@ ANMELDUNG = web.AppKey("anmeldung", anmeldung.Anmeldung)
 VERSAND = web.AppKey("versand", set)
 KONFIG = web.AppKey("konfig", object)  # config.Konfiguration oder None (ohne config.toml: Belege antworten 503)
 OAUTH = web.AppKey("oauth", oauth.Oauth)
+HINWEIS = web.AppKey("hinweis", dict)  # #206: {"sperre": threading.Lock, "wecken": asyncio.Event oder None}
 POSTFACH = web.AppKey("postfach", dict)  # {"bauen": Funktion ohne Argument, "dienst": Gmail-Dienst erst beim ersten Bedarf}
 _KENNUNG = re.compile(r"[0-9a-f]{64}")
 _CSP_DATEI = "default-src 'none'; frame-ancestors 'none'"
@@ -654,7 +657,7 @@ _VERLAUF_FELDER = ("nr", "art", "text", "aktion", "zeitpunkt")
 
 
 def _verlauf(eintraege: list[dict]) -> list[dict]:
-    return [{f: e[f] for f in _VERLAUF_FELDER} for e in eintraege]
+    return [{f: e[f] for f in _VERLAUF_FELDER} for e in eintraege if e["art"] != "fehler"]  # #206: Fehler nicht
 
 
 def _hinweise(k, zahlungen: list[dict]) -> None:
@@ -665,7 +668,7 @@ def _hinweise(k, zahlungen: list[dict]) -> None:
         return
     for z in zahlungen:
         if eintraege := alle.get(z["finom_id"]):
-            z["hinweis_stand"], z["hinweise"] = zahlungshinweis.stand(eintraege), _verlauf(eintraege)
+            z["hinweis_stand"], z["hinweise"] = zahlungshinweis.stand(eintraege, k.hinweis_versuche), _verlauf(eintraege)
 
 
 def _uebergabe_daten(anfrage: web.Request) -> dict:
@@ -1079,7 +1082,7 @@ async def zahlung_quelle(anfrage: web.Request) -> web.Response:
 
 def _hinweis_stand(k, f: str) -> dict:
     eintraege = zahlungshinweis.lies(_bewegungen(k)).get(f, [])
-    return {"stand": zahlungshinweis.stand(eintraege), "verlauf": _verlauf(eintraege)}
+    return {"stand": zahlungshinweis.stand(eintraege, k.hinweis_versuche), "verlauf": _verlauf(eintraege)}
 
 
 async def _offene_zahlung(anfrage: web.Request, f: str) -> dict:
@@ -1108,12 +1111,18 @@ async def zahlung_hinweis(anfrage: web.Request) -> web.Response:
                                 lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
+    if (wecken := anfrage.app[HINWEIS]["wecken"]) is not None:
+        wecken.set()  # #206: die Hintergrundarbeit sieht sofort nach
     return _json(await asyncio.to_thread(_hinweis_stand, anfrage.app[KONFIG], f))
 
 
 def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None:
-    """#205: die Aktion eines Vorschlags über dieselben Wege wie die Knöpfe „Kein Beleg nötig“ und „Belegquelle“."""
+    """#205: die Aktion eines Vorschlags über dieselben Wege wie die Knöpfe „Kein Beleg nötig“ und „Belegquelle“;
+    #206: „zuordnen“ wie der Knopf „Zuordnen“."""
     f, name = z["finom_id"], z.get("gegenpartei") or ""
+    if aktion["aktion"] == "zuordnen":
+        _zuordnen(anfrage, f, aktion["sha256"], abs(z["betrag"]), jetzt)
+        return
     if aktion["aktion"] == "kein-beleg":
         grund = _grund({"grund": aktion["grund"]})
         if not _zahlung_schreiben(anfrage, lambda s: s.kein_beleg(f, grund, jetzt, aktion["immer"])):
@@ -1274,6 +1283,65 @@ async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     return _json({"ok": True, "sha256": h, "dateiname": name, **({"datev": True} if datev else {})})
+
+
+def _hinweis_kandidaten(z: dict, zustand: dict) -> list[dict]:
+    """#206: die Vorschläge der Zahlung (samt Recherche-Fund) als Kandidaten für Claude, Absender aus der Merkliste."""
+    von = {h: a.get("von") for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()}
+    return [{"sha256": v["sha256"], "quelle": v["quelle"], "absender": von.get(v["sha256"]) or v.get("titel"),
+             **{n: v.get(n) for n in ("betreff", "dateiname", "datum", "betrag")}} for v in z["vorschlaege"]]
+
+
+def hinweis_durchgang(app: web.Application) -> None:
+    """#206, im Thread: jede offene Zahlung auf „wartet“ einmal an Claude, älteste zuerst; das Ergebnis nur, wenn der
+    Eintrag noch der jüngste ist. Belegt der Lauf die Datenbank, bleibt alles stehen (kein Fehler gezählt)."""
+    k = app[KONFIG]
+    if k is None or not k.hinweis_claude:
+        return
+    with app[HINWEIS]["sperre"]:
+        try:
+            pfad = _bewegungen(k)
+            wartend = zahlungshinweis.wartende(pfad, k.hinweis_versuche)
+            offen = {z["finom_id"]: z for z in _offene_zahlungen(SimpleNamespace(app=app))} if wartend else {}
+            wartend = [(f, nr) for f, nr in wartend if f in offen]
+            if not wartend:
+                return
+            zustand = _merkliste(k)
+            _vorschlaege(k, [offen[f] for f, _ in wartend], zustand, [])
+            for f, nr in wartend:
+                eintraege = zahlungshinweis.lies(pfad).get(f, [])
+                ergebnis = hinweis_claude.deute(offen[f], eintraege, _hinweis_kandidaten(offen[f], zustand),
+                                                modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze)
+                jetzt = datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+                zahlungshinweis.speichere_ergebnis(pfad, f, nr, ergebnis, jetzt)
+        except (sqlite3.Error, OSError, ValueError, _Abbruch) as ex:
+            log.warning("Hinweis-Durchgang angehalten (%s)", type(ex).__name__)  # nur die Art, nie Inhalte
+
+
+async def _hinweis_arbeit(app: web.Application):
+    """#206: Hintergrundaufgabe, solange `[hinweis] claude`: ein Durchgang beim Start, nach jedem Hinweis sofort,
+    sonst alle `abstand` Sekunden."""
+    k = app[KONFIG]
+    if k is None or not k.hinweis_claude:
+        yield
+        return
+    wecken = app[HINWEIS]["wecken"] = asyncio.Event()
+
+    async def schleife():
+        while True:
+            wecken.clear()
+            try:
+                await asyncio.to_thread(hinweis_durchgang, app)
+            except Exception as ex:  # die Aufgabe läuft weiter; nur die Art ins Protokoll
+                log.warning("Hinweis-Durchgang gescheitert (%s)", type(ex).__name__)
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(wecken.wait(), k.hinweis_abstand)
+
+    aufgabe = asyncio.create_task(schleife())
+    yield
+    aufgabe.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await aufgabe
 
 
 class _Abbruch(Exception):
@@ -1583,6 +1651,8 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app = web.Application(middlewares=[ohne_packung, schutz], handler_args={"auto_decompress": False})  # 1 MB je Anfrage
     app[ANMELDUNG], app[VERSAND], app[KONFIG] = anmeldung.Anmeldung(einstellungen, jetzt), set(), konfig
     app[OAUTH] = oauth.Oauth(app[ANMELDUNG].db, jetzt)
+    app[HINWEIS] = {"sperre": threading.Lock(), "wecken": None}
+    app.cleanup_ctx.append(_hinweis_arbeit)
     app[POSTFACH] = {"bauen": postfach or (lambda: gmail.verbinde(konfig.gmail_credentials, konfig.gmail_token, browser=False))}
 
     async def aufraeumen(app: web.Application) -> None:

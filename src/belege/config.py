@@ -75,6 +75,11 @@ class Konfiguration:
     recherche_tage_nachlauf: int = 7  # jüngere Zahlungen noch nicht: die Rechnung kann nachkommen (zuordnung.VOR)
     recherche_schwelle_sicher: int | None = None  # leer: nichts ist „sicher“, bis die Messung einen Wert zeigt
     recherche_schwelle_mittel: int | None = None
+    hinweis_claude: bool = False  # #206: Hinweise zu Zahlungen, die keine Regel deutet, von Claude deuten lassen
+    hinweis_modell: str = "sonnet"
+    hinweis_zeitgrenze: int = 120  # Sekunden je Aufruf
+    hinweis_abstand: int = 60  # Sekunden zwischen zwei Durchgängen der Hintergrundarbeit
+    hinweis_versuche: int = 3  # Fehler auf denselben Eintrag, dann „ungedeutet“
 
     def __post_init__(self):
         if self.datev is None:
@@ -138,6 +143,11 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
         setattr(k, "recherche_" + n, int(r.get(n, getattr(k, "recherche_" + n))))
     for n in ("schwelle_sicher", "schwelle_mittel"):
         setattr(k, "recherche_" + n, None if r.get(n) in (None, "") else int(r[n]))
+    h = roh.get("hinweis", {})
+    k.hinweis_claude = bool(h.get("claude", k.hinweis_claude))
+    k.hinweis_modell = str(h.get("modell", k.hinweis_modell))
+    for n in ("zeitgrenze", "abstand", "versuche"):
+        setattr(k, "hinweis_" + n, int(h.get(n, getattr(k, "hinweis_" + n))))
     d = roh.get("datev", {})
     k.datev = DatevKonfig(
         beraternummer=d.get("beraternummer"),
