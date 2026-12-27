@@ -409,7 +409,7 @@ ohne Herunter- und Hochladen.
   `weglass_grund` in der Merkliste und bei den Weggelassenen, „Zurückholen“ entfernt ihn. `archivieren` und `weglassen`
   schreiben nicht in die Bankdatenbank; ihre Schreibsperre wird deshalb vor der Aktion genommen (ist sie belegt: 409
   `lauf`, nichts ausgeführt, #216). Die Aufgabenliste trägt je
-  offenem Anhang `hinweis_stand` und `hinweise`. Die Oberfläche folgt mit #215. Spec:
+  offenem Anhang `hinweis_stand` und `hinweise`. Die Oberfläche der Web-App (#215) zeigt den Hinweis beim offenen Anhang wie bei der Zahlung. Spec:
   [docs/specs/fast/anhang-hinweis.md](specs/fast/anhang-hinweis.md).
 - **Zahlungen an Finanzbehörden (#203, ADR-0031):** `erkennung.finanzbehoerde(gegenpartei, zweck)` erkennt nach festen
   Regeln (Wortliste und Muster, kein Modell) Zahlungen an und Erstattungen von Finanzbehörden; Steuerberatungen und

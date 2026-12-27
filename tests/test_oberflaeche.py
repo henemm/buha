@@ -6724,14 +6724,15 @@ async def test_212_ac3_kurzer_inhalt_knopfreihe_direkt_unter_dem_letzten_inhalt(
     # GIVEN ein offener Anhang mit kurzem Inhalt (keine Vorschläge)
     seite = await seite_212(anhaenge_seite, zahlungen=False)
     await expect(zahlung_kasten_171(seite)).to_have_count(0)
-    assert not (await detail_212(seite))["laeuft_ueber"]
-    # THEN heißt der Knopf „Archivieren“ und die Reihe steht direkt unter den Angaben, nicht am unteren Rand
-    await expect(knopf(seite, "Archivieren")).to_be_visible()
-    angaben = await seite.locator("#anhangAngaben").bounding_box()
+    # seit #215 ist der Kasten „Hinweis an Claude“ Teil des Inhalts; läuft die Spalte dadurch über, klebt die Reihe unten
+    # (#212) und steht nach dem Rollen ans Ende direkt unter dem Kasten
+    await seite.locator("#anhang").evaluate("d => d.scrollTop = d.scrollHeight")
+    await seite.wait_for_timeout(100)
+    kasten = await seite.locator("#hinweisKasten").bounding_box()
     reihe = await seite.locator("#entscheiden").bounding_box()
-    abstand = reihe["y"] - (angaben["y"] + angaben["height"])
+    abstand = reihe["y"] - (kasten["y"] + kasten["height"])
     assert 0 <= abstand <= 40, abstand
-    assert reihe["y"] + reihe["height"] < (await detail_212(seite))["unten"] - 100
+    assert await im_detail_sichtbar_212(seite, seite.locator("#entscheiden"))
 
 
 async def test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich(anhaenge_seite):
@@ -6748,6 +6749,311 @@ async def test_212_ac4_rueckfrage_bei_langem_inhalt_im_sichtbaren_bereich(anhaen
         assert await im_detail_sichtbar_212(seite, ort), name
         assert await oben_auf_212(seite, ort), name
 
+
+# ==== #215 Hinweis an Claude beim offenen Anhang (docs/specs/fast/hinweis-anhang-oberflaeche.md) ========================
+# Derselbe Kasten `#hinweisKasten` wie bei der Zahlung (#208): bei gewähltem Anhang steht er direkt nach `#anhangAngaben`,
+# bei gewählter Zahlung direkt nach `#zahlungAngaben`. Einträge unter „anhang:“ + Prüfsumme legt der Test direkt an.
+
+ANHANG_215 = "scan-auftrag-118.pdf"
+WEG_215 = "Privates Foto"
+WEG_BEGR_215 = "Im Hinweis steht „Foto“. Vorschlag: Weglassen."
+ARCH_215 = "Das ist die Rechnung"
+ZUORD_215 = "Gehört zur Zahlung an Beispielbank"
+
+
+def anhaenge_215(*namen):
+    return _standard_167(*(namen or (ANHANG_215, "vertrag-2027.pdf")))
+
+
+def anhang_schluessel_215(seite, name=ANHANG_215):
+    from belege import anhanghinweis
+
+    return anhanghinweis.schluessel(seite.m.sha(name))
+
+
+def anhang_hinweis_215(seite, name, text, zeit=ZEIT_208):
+    """Ein Hinweis zum Anhang wie über den Dienst (mit dem Vorschlag der Regel, falls sie trifft)."""
+    from belege import anhanghinweis, zahlungshinweis
+
+    offene = [{"finom_id": z["finom_id"], "gegenpartei": z["gegenpartei"], "betrag": z["betrag"], "datum": z["datum"]}
+              for z in seite.m.zahlungen_liste] if hasattr(seite.m, "zahlungen_liste") else [
+        {"finom_id": "Z-AUS", "gegenpartei": "Beispielbank AG", "betrag": -490, "datum": tag_vor(30)}]
+    zahlungshinweis.speichere(seite.m.bewegungen, anhang_schluessel_215(seite, name), text, anhanghinweis.regel(text, offene), zeit)
+
+
+def vorher_215(*hinweise, **kw):
+    """`vorher` für `anhaenge_seite`: Angaben der Anhänge wie #167, dann Hinweise (Name, Text)."""
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        for name, text in hinweise:
+            anhang_hinweis_215(seite, name, text)
+    return vorher
+
+
+async def seite_215(anhaenge_seite, *hinweise, namen=None, **kw):
+    seite = await anhaenge_seite(anhaenge_215(*(namen or ())), zahlungen=zahlungen_167(), vorher=vorher_215(*hinweise), **kw)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    return seite
+
+
+def marke_zeile_215(seite, text="Ihr Auftrag 2026-118"):
+    return anhang_zeile(seite, text).locator(".hinweis-marke")
+
+
+async def test_215_ac1_kasten_nach_den_angaben_des_anhangs_ohne_marke_und_nur_einer(anhaenge_seite):
+    # GIVEN ein offener Anhang ohne Hinweis
+    seite = await seite_215(anhaenge_seite)
+    kasten = hinweis_kasten(seite)
+    # THEN steht der Kasten direkt nach den Angaben des Anhangs, ohne Marke, mit Feld, gesperrtem „Senden“, Erklärsatz
+    await expect(kasten).to_be_visible()
+    await expect(seite.locator("#anhangAngaben + #hinweisKasten")).to_have_count(1)
+    await expect(seite.locator("#hinweisKasten")).to_have_count(1)
+    await expect(kasten.locator("h3")).to_have_text("Hinweis an Claude")
+    await expect(kasten.locator(".hinweis-marke")).to_be_hidden()
+    await expect(marke_zeile_215(seite)).to_have_count(0)
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Hinweis an Claude …")
+    await expect(hinweis_knopf(seite)).to_have_text("Senden")
+    await expect(hinweis_knopf(seite)).to_be_disabled()
+    await expect(kasten.locator(".hinweis-erklaerung")).to_have_text(ERKLAERUNG_208)
+    # WHEN eine Zahlung gewählt wird THEN steht er (weiter nur einer) nach deren Angaben
+    await zahlung_waehlen(seite, 0)
+    await expect(seite.locator("#zahlungAngaben + #hinweisKasten")).to_have_count(1)
+    await expect(seite.locator("#hinweisKasten")).to_have_count(1)
+    await expect(kasten).to_be_visible()
+
+
+async def test_215_ac2_senden_zeigt_hinweis_und_vorschlagskarte_anhang_bleibt_offen(anhaenge_seite):
+    seite = await seite_215(anhaenge_seite)
+    sha = seite.m.sha(ANHANG_215)
+    await feld_fuellen_208(seite, WEG_215)
+    zeilen, abrufe = await anhang_zeilen(seite).count(), aufgaben_abrufe(seite)
+    # WHEN „Senden“
+    async with seite.expect_response(f"**/api/aufgaben/{sha}/hinweis"):
+        await hinweis_knopf(seite).click()
+    # THEN „Du · {zeit}“ und die Karte „Vorschlag · {zeit}“ mit Begründung und Knöpfen
+    verlauf = hinweis_verlauf(seite)
+    await expect(verlauf).to_have_count(2)
+    await expect(verlauf.nth(0).get_by_text(re.compile(rf"^Du · {UHR_208}$"))).to_have_count(1)
+    await expect(verlauf.nth(0).get_by_text(WEG_215, exact=True)).to_be_visible()
+    karte = verlauf.nth(1)
+    await expect(karte).to_have_class(re.compile(r"\bkarte\b"))
+    await expect(karte.get_by_text(re.compile(rf"^Vorschlag · {UHR_208}$"))).to_have_count(1)
+    await expect(karte.get_by_text(WEG_BEGR_215, exact=True)).to_be_visible()
+    await expect(karte.get_by_role("button", name="Übernehmen", exact=True)).to_be_visible()
+    await expect(karte.get_by_role("button", name="Verwerfen", exact=True)).to_be_visible()
+    # Marke in Kopf und Anhangszeile, Feld leer, nichts ausgeführt, nicht neu geladen
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Vorschlag")
+    await expect(marke_zeile_215(seite)).to_have_text("Vorschlag")
+    await expect(marke_zeile_215(seite)).to_have_class(re.compile(r"\bvorschlag\b"))
+    await expect(hinweis_feld(seite)).to_have_value("")
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Anderer Hinweis …")
+    await expect(anhang_zeilen(seite)).to_have_count(zeilen)
+    assert seite.m.zustand()["anhaenge"][sha]["stand"] == "offen" and seite.m.archiv_dateien() == []
+    assert aufgaben_abrufe(seite) == abrufe
+    assert [e["art"] for e in hinweise_db_208(seite, anhang_schluessel_215(seite))] == ["hinweis", "vorschlag"]
+
+
+async def test_215_ac3_uebernehmen_weglassen_wie_der_knopf(anhaenge_seite):
+    seite = await seite_215(anhaenge_seite, (ANHANG_215, WEG_215))
+    sha = seite.m.sha(ANHANG_215)
+    await expect(marke_zeile_215(seite)).to_have_text("Vorschlag")
+    await kasten_knopf_208(seite, "Übernehmen").click()
+    # THEN wie nach „Weglassen“: Zeile weg, nächster Anhang gewählt, Leiste mit „Rückgängig“
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Software Ltd.")
+    await expect(seite.get_by_text(f"Weggelassen: {ANHANG_215}", exact=True)).to_be_visible()
+    await expect(seite.get_by_role("button", name="Rückgängig", exact=True)).to_be_visible()
+    assert seite.m.zustand()["anhaenge"][sha]["stand"] == "weglassen"
+    await expect(hinweis_verlauf(seite)).to_have_count(0)  # der nächste Anhang hat keinen Hinweis
+
+
+async def test_215_ac3_uebernehmen_archivieren_wie_der_knopf(anhaenge_seite):
+    seite = await seite_215(anhaenge_seite, (ANHANG_215, ARCH_215))
+    sha = seite.m.sha(ANHANG_215)
+    await kasten_knopf_208(seite, "Übernehmen").click()
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
+    await expect(seite.get_by_text(f"Archiviert: {ANHANG_215}", exact=True)).to_be_visible()
+    assert [e.sha256 for e in seite.m.index()] == [sha]
+
+
+async def test_215_ac3_verwerfen_anhang_bleibt_verlauf_endet_mit_verworfen(anhaenge_seite):
+    seite = await seite_215(anhaenge_seite, (ANHANG_215, WEG_215))
+    await kasten_knopf_208(seite, "Verwerfen").click()
+    verlauf = hinweis_verlauf(seite)
+    await expect(verlauf).to_have_count(3)
+    await expect(verlauf.nth(2)).to_have_class(re.compile(r"\bleise\b"))
+    await expect(verlauf.nth(2)).to_have_text(re.compile(rf"^\s*Verworfen · {UHR_208}\s*$"))
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_have_count(0)
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_be_hidden()
+    await expect(marke_zeile_215(seite)).to_have_count(0)
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(1)
+    assert seite.m.zustand()["anhaenge"][seite.m.sha(ANHANG_215)]["stand"] == "offen"
+
+
+async def test_215_ac4_zuordnen_zeigt_zahlung_und_uebernehmen_ordnet_zu(anhaenge_seite):
+    seite = await seite_215(anhaenge_seite, (ANHANG_215, ZUORD_215))
+    karte = hinweis_verlauf(seite).nth(1)
+    # THEN nennt die Karte Gegenpartei, Betrag und Datum der Zahlung (kein „Ansehen“-Verweis)
+    await expect(karte).to_contain_text("Beispielbank AG")
+    await expect(karte).to_contain_text("−4,90 €")
+    await expect(karte).to_contain_text(lang(tag_vor(30)))
+    await expect(karte.get_by_role("link", name="Ansehen", exact=True)).to_have_count(0)
+    # WHEN „Übernehmen“ THEN fallen Anhang und Zahlung weg
+    await kasten_knopf_208(seite, "Übernehmen").click()
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(0)
+    await expect(seite.get_by_text(f"Beleg zugeordnet: {ANHANG_215}", exact=True)).to_be_visible()
+    assert zuordnung_zeilen(seite) == [("Z-AUS", "manuell")]
+    await seite.locator("#reiterZahlungen").click()
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+
+
+async def test_215_ac5_rueckfrage_orange_antworten_dann_claude_liest(anhaenge_seite):
+    async def vorher(seite):
+        await vorher_215((ANHANG_215, OFFEN_208))(seite)
+        ergebnis_ablegen_208(seite.m.bewegungen, anhang_schluessel_215(seite), "rueckfrage", FRAGE_208,
+                             zeit="2026-12-20T08:05:00+00:00")
+
+    seite = await anhaenge_seite(anhaenge_215(), zahlungen=zahlungen_167(), vorher=vorher)
+    frage = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.rueckfrage")
+    await expect(frage.get_by_text("Claude · 20.12. 09:05 · Rückfrage", exact=True)).to_be_visible()
+    await expect(frage.get_by_text(FRAGE_208, exact=True)).to_be_visible()
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Rückfrage")
+    await expect(marke_zeile_215(seite)).to_have_class(re.compile(r"\brueckfrage\b"))
+    await expect(hinweis_feld(seite)).to_have_attribute("placeholder", "Deine Antwort an Claude …")
+    await expect(hinweis_knopf(seite)).to_have_text("Antworten")
+    await feld_fuellen_208(seite, "Die vom 3.12., sie liegt im Postfach")
+    await hinweis_knopf(seite).click()
+    antwort = hinweis_verlauf(seite).filter(has_text="Die vom 3.12., sie liegt im Postfach")
+    await expect(antwort.get_by_text(re.compile(rf"^Du · {UHR_208} · Antwort$"))).to_have_count(1)
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Claude liest …")
+    await expect(marke_zeile_215(seite)).to_have_text("Claude liest …")
+
+
+async def test_215_ac6_wartet_und_der_vorschlag_erscheint_beim_naechsten_nachsehen(anhaenge_seite):
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        await seite.clock.install()
+
+    seite = await anhaenge_seite(anhaenge_215(), zahlungen=zahlungen_167(), vorher=vorher)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await feld_fuellen_208(seite, OFFEN_208)
+    await hinweis_knopf(seite).click()
+    await expect(hinweis_kasten(seite).locator("li.wartet")).to_have_text(WARTET_208)
+    await expect(marke_zeile_215(seite)).to_have_text("Claude liest …")
+    # WHEN der Dienst inzwischen einen Vorschlag gespeichert hat und ein Text halb geschrieben ist
+    await seite.evaluate("window.nichtNeuGeladen215 = true")
+    await feld_fuellen_208(seite, "Und außerdem")
+    ergebnis_ablegen_208(seite.m.bewegungen, anhang_schluessel_215(seite), "vorschlag", CLAUDE_BEGR_208,
+                         {"aktion": "archivieren", "von": "claude", "modell": "sonnet"})
+    await expect(kasten_knopf_208(seite, "Übernehmen")).to_have_count(0)  # erst beim nächsten Nachsehen
+    await seite.clock.run_for(10_000)
+    # THEN erscheint er ohne Neuladen; der halb geschriebene Text bleibt
+    karte = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.karte")
+    await expect(karte.get_by_text("Claude · 20.12. 09:00 · Vorschlag", exact=True)).to_be_visible()
+    await expect(karte.get_by_text(CLAUDE_BEGR_208, exact=True)).to_be_visible()
+    await expect(marke_zeile_215(seite)).to_have_text("Vorschlag")
+    assert await seite.evaluate("window.nichtNeuGeladen215 === true")
+    await expect(hinweis_feld(seite)).to_have_value("Und außerdem")
+
+
+async def test_215_ac7_ungedeutet_marke_und_hinweissatz(anhaenge_seite):
+    async def vorher(seite):
+        from belege import zahlungshinweis
+
+        await vorher_215((ANHANG_215, OFFEN_208))(seite)
+        for _ in range(zahlungshinweis.VERSUCHE):
+            ergebnis_ablegen_208(seite.m.bewegungen, anhang_schluessel_215(seite), "fehler", "zeitgrenze")
+
+    seite = await anhaenge_seite(anhaenge_215(), zahlungen=zahlungen_167(), vorher=vorher)
+    await expect(hinweis_kasten(seite).locator(".hinweis-marke")).to_have_text("Nicht gedeutet")
+    await expect(marke_zeile_215(seite)).to_have_class(re.compile(r"\bungedeutet\b"))
+    await expect(hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.ungedeutet")).to_have_text(UNGEDEUTET_208)
+    await expect(hinweis_kasten(seite).get_by_text("zeitgrenze")).to_have_count(0)
+
+
+async def test_215_ac7_quelle_uebernommen_anhang_bleibt_offen(anhaenge_seite):
+    async def vorher(seite):
+        await vorher_215((ANHANG_215, OFFEN_208))(seite)
+        ergebnis_ablegen_208(seite.m.bewegungen, anhang_schluessel_215(seite), "vorschlag", CLAUDE_BEGR_208,
+                             {"aktion": "quelle", "adresse": "rechnung@beispiel.example", "name": "Beispielbank AG",
+                              "finom_id": "Z-AUS", "gegenpartei": "Beispielbank AG", "betrag": -490,
+                              "datum": tag_vor(30), "von": "claude", "modell": "sonnet"})
+
+    seite = await anhaenge_seite(anhaenge_215(), zahlungen=zahlungen_167(), vorher=vorher)
+    abrufe = aufgaben_abrufe(seite)
+    await kasten_knopf_208(seite, "Übernehmen").click()
+    await expect(hinweis_verlauf(seite).last).to_have_text(re.compile(rf"^\s*Übernommen · {UHR_208}\s*$"))
+    await expect(anhang_zeile(seite, "Ihr Auftrag 2026-118")).to_have_count(1)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    assert aufgaben_abrufe(seite) > abrufe  # Liste neu geladen
+    assert seite.m.zustand()["anhaenge"][seite.m.sha(ANHANG_215)]["stand"] == "offen"
+
+
+async def test_215_ac8_html_im_hinweis_erscheint_woertlich(anhaenge_seite):
+    seite = await seite_215(anhaenge_seite)
+    text = "Rechnung <b>fett</b> und <script>window.boese215 = 1</script> <img src=x onerror=\"window.boese215 = 2\">"
+    await feld_fuellen_208(seite, text)
+    await hinweis_knopf(seite).click()
+    await expect(hinweis_kasten(seite).get_by_text(text, exact=True)).to_be_visible()
+    await expect(hinweis_kasten(seite).locator("ol.hinweis-verlauf").locator("b, script, img")).to_have_count(0)
+    assert await seite.evaluate("window.boese215 === undefined")
+
+
+async def test_215_ac8_lauf_belegt_meldung_im_kasten_text_bleibt(anhaenge_seite, monkeypatch):
+    import sqlite3
+
+    from belege import zuordnung
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.2)
+    seite = await seite_215(anhaenge_seite)
+    sperre = sqlite3.connect(seite.m.bewegungen, isolation_level=None)
+    sperre.execute("BEGIN IMMEDIATE")
+    try:
+        await feld_fuellen_208(seite, OFFEN_208)
+        await hinweis_knopf(seite).click()
+        await expect(hinweis_kasten(seite).locator("#zhinweisMeldung")).to_have_text(LAUF)
+    finally:
+        sperre.execute("ROLLBACK")
+        sperre.close()
+    await expect(hinweis_feld(seite)).to_have_value(OFFEN_208)
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+    assert hinweise_db_208(seite, anhang_schluessel_215(seite)) == []
+
+
+async def test_215_ac8_nur_lesen_meldung_nichts_gespeichert(anhaenge_seite, buha, monkeypatch):
+    echt = buha.einstellungen
+    monkeypatch.setattr(buha, "einstellungen", lambda port, **werte: echt(port, BUHA_NUR_LESEN="1", **werte))
+    seite = await seite_215(anhaenge_seite)
+    await feld_fuellen_208(seite, OFFEN_208)
+    async with seite.expect_response("**/api/aufgaben/*/hinweis") as r:
+        await hinweis_knopf(seite).click()
+    assert (await r.value).status == 403
+    await expect(hinweis_kasten(seite).locator("#zhinweisMeldung")).to_have_text(NUR_LESEN)
+    await expect(hinweis_feld(seite)).to_have_value(OFFEN_208)
+    assert hinweise_db_208(seite, anhang_schluessel_215(seite)) == []
+
+
+async def test_215_ac9_je_gegenstand_eigener_text_und_verlauf(anhaenge_seite):
+    # GIVEN Anhang A (Text im Feld), Anhang B mit Hinweis, Zahlung mit Hinweis
+    async def vorher(seite):
+        await vorher_215(("vertrag-2027.pdf", WEG_215))(seite)
+        hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", REGEL_208)
+
+    seite = await anhaenge_seite(anhaenge_215(), zahlungen=zahlungen_167(), vorher=vorher)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await feld_fuellen_208(seite, "halber Text")
+    # WHEN Anhang B gewählt wird THEN ist das Feld leer und B zeigt seinen eigenen Verlauf
+    await anhang_zeile(seite, "Vertrag und Konditionen 2027").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Software Ltd.")
+    await expect(hinweis_feld(seite)).to_have_value("")
+    await expect(hinweis_kasten(seite).get_by_text(WEG_215, exact=True)).to_be_visible()
+    await feld_fuellen_208(seite, "noch ein Text")
+    # WHEN eine Zahlung gewählt wird THEN ebenso, mit deren Verlauf
+    await zahlung_waehlen(seite, 0)
+    await expect(hinweis_feld(seite)).to_have_value("")
+    await expect(hinweis_kasten(seite).get_by_text(REGEL_208, exact=True)).to_be_visible()
+    await expect(hinweis_kasten(seite).get_by_text(WEG_215, exact=True)).to_have_count(0)
 
 # ==== #219: Offener Anhang sagt, ob eine Zahlung im Konto ihn braucht (AC-7 bis AC-11) =============================
 # Zeile `dt` „Zahlung im Konto“ / `dd.konto` in `#anhangAngaben` direkt nach „Warum offen“. Fall 1 (offene Zahlung
