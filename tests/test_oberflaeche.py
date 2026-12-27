@@ -7751,6 +7751,18 @@ async def test_238_ac4_mehr_erfahren_klappt_die_punkte_auf_und_zu(versionen):
         await expect(punkt).to_be_hidden()
 
 
+async def test_238_ac4b_aufgeklappt_bleibt_nach_klick_auf_die_seite(versionen):
+    seite, ausliefern = versionen
+    karte = await wartende_karte_238(seite, ausliefern, "zwei", notizen_238(2, 2, punkte=2))
+    mehr = seite.locator("#neuMehr")
+    await mehr.click()
+    await expect(mehr).to_have_text("Weniger")
+    await seite.mouse.click(5, 5)  # irgendwo ausserhalb der Karte
+    await seite.wait_for_timeout(500)
+    await expect(mehr).to_have_text("Weniger")
+    await expect(karte.get_by_text(punkt_238(2, 1), exact=True)).to_be_visible()
+
+
 async def test_238_ac5_mehrere_notizen_neueste_zuerst(versionen):
     seite, ausliefern = versionen
     karte = await wartende_karte_238(seite, ausliefern, "sieben", notizen_238(2, 7, punkte=1))

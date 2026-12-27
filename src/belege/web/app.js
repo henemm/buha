@@ -1816,7 +1816,7 @@ async function versionZeigen() {
 // die höchste Notiz, die dieses Gerät gezeigt bekam. Die Karte #neu zeigt entweder die wartende Fassung oder, nach dem
 // Start, was die eigene Fassung seit dem Merker bringt.
 const GESEHEN = 'buha-notiz-gesehen', NEU_SPAETER = $('#neuSpaeter'), NEU_LADEN = $('#neuLaden');
-let merkerHier = null, karteArt = null, wartendeHoechste = null; // karteArt: 'neu' oder 'aktualisiert'
+let merkerHier = null, karteArt = null, karteFuer = null, wartendeHoechste = null; // karteArt: 'neu' oder 'aktualisiert'
 // Merker und „Aktualisiert“ erst, wenn die App angemeldet erscheint; neues Gerät nach dem Zustand beim Laden.
 const ohneHelferBeimLaden = !navigator.serviceWorker?.controller;
 let angemeldet = false, helferFertig = false; // helferFertig: register() aufgelöst oder gescheitert
@@ -1932,6 +1932,7 @@ const neueVersionZeigen = () => {
     if (karteArt === 'neu') { $('#neu').hidden = true; karteArt = null; }
     return aktualisiertZeigen();
   }
+  if (karteArt === 'neu' && karteFuer === w) { $('#neu').hidden = false; return; } // schon gebaut: Klicks bauen nichts neu
   if (karteArt !== 'neu') {
     karteArt = 'neu';
     $('#neuTitel').textContent = T['neu.titel'];
@@ -1939,6 +1940,7 @@ const neueVersionZeigen = () => {
     $('#neuNotizen').replaceChildren();
     $('#neuZeile').replaceChildren(NEU_SPAETER, NEU_LADEN);
   }
+  karteFuer = w;
   $('#neu').hidden = false;
   Promise.all([helferFrage(w, 'wort'), wartendeTexte(w)]).then(([wort, texte]) => {
     if (!T['neu.satz'] || karteArt !== 'neu') return;
@@ -1987,7 +1989,7 @@ $('#neuLaden').onclick = uebernehmen;
 // Nach dem Speichern oder Leeren erscheint die Karte; beim Tippen geht sie wieder weg.
 let spaeter = false; // das Ausblenden per Knopf gilt, bis man in die App zurückkehrt
 for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => { if (!spaeter) neueVersionZeigen(); });
-$('#neuSpaeter').onclick = () => { spaeter = true; $('#neu').hidden = true; }; // die alte Fassung läuft weiter
+$('#neuSpaeter').onclick = () => { spaeter = true; karteFuer = null; $('#neu').hidden = true; }; // die alte Fassung läuft weiter
 // #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { spaeter = false; neueVersionZeigen(); } });
 
