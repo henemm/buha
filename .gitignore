@@ -8,6 +8,8 @@ __pycache__/
 config.toml
 credentials.json
 token.json
+imap-passwort
+*.passwort
 *.key.json
 
 # Lokale Arbeitsdaten

@@ -15,7 +15,7 @@ from pathlib import Path
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
 from . import bewegungen, buchungen, recherche, zuordnung
-from .eingang import gmail, kern, nachsuche, ordner
+from .eingang import gmail, imap, kern, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
 from .pruefung import pruefe
@@ -62,12 +62,20 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
     )
     vorlage.aktualisiere(zustand, b, archiv, k.regeln)
+    _zeige_bericht(b, zustand, args.trocken)
+    if not args.trocken and gmail.schliesst_an(zustand, seit):
+        zustand["gmail_letzter_lauf"] = lauf_beginn
+    kern.speichere_zustand(k.zustand_pfad, zustand)
+    return 0
+
+
+def _zeige_bericht(b: gmail.Bericht, zustand: dict, trocken: bool) -> None:
     print(f"{b.mails} Mails, {len(b.neu)} neu archiviert, {len(b.doppelt)} schon vorhanden")
     if b.relevanz:
         print(_relevanz_bericht(b.relevanz.values()))
     for e in b.neu:
         print("  neu   " + _kurz(e))
-    if args.trocken:
+    if trocken:
         print(f"Probelauf: {len(b.vorgesehen)} Anhänge würden archiviert:")
         for f in b.vorgesehen:
             print(f"  - {kern.sha256(f.daten)[:vorlage.KURZ]}  {f.empfangen[:10]}  {f.dateiname}"
@@ -81,8 +89,43 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         print(f"{len(b.ohne_anhang)} Mails ohne passenden Anhang – Beleg ggf. im Portal holen:")
         for tag, von, betreff in b.ohne_anhang:
             print(f"  - {tag}  {von}  {betreff}")
-    if not args.trocken and gmail.schliesst_an(zustand, seit):
-        zustand["gmail_letzter_lauf"] = lauf_beginn
+
+
+def cmd_imap(args, k: config.Konfiguration) -> int:
+    """#255: Belege aus dem Firmenpostfach (IMAP, nur lesend) mit denselben Regeln wie `gmail`; `--trocken` ändert nichts."""
+    if k.imap is None:
+        print("Firmenpostfach nicht eingerichtet ([imap] fehlt in config.toml). Nichts geändert.")
+        return 0
+    zustand = kern.lade_zustand(k.zustand_pfad)
+    seit = date.fromisoformat(args.seit) if args.seit else gmail.startdatum(zustand, schluessel=imap.STEMPEL)
+    lauf_beginn = kern.jetzt_utc()
+    try:
+        conn = imap.verbinde(k.imap)
+    except imap.Fehler as ex:
+        print(f"Fehler: {ex}. Nichts geändert.", file=sys.stderr)
+        return 1
+    try:
+        archiv = archiv_mod.oeffne(k)
+        b = imap.importiere(
+            conn, archiv, ordner=k.imap.ordner, seit=seit, endungen=k.endungen, min_bildgroesse_kb=k.min_bildgroesse_kb,
+            index_pfad=k.index_pfad, regeln=k.regeln, stichwoerter=k.imap.stichwoerter, trocken=args.trocken,
+            bestand=erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None,
+            weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
+            relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
+            geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")})
+    except imap.LESEFEHLER as ex:  # nur die Art des Fehlers, nie Inhalte
+        print(f"Fehler beim Lesen des Firmenpostfachs: {ex if isinstance(ex, imap.Fehler) else type(ex).__name__}. "
+              "Kein neuer Stand gespeichert.", file=sys.stderr)
+        return 1
+    finally:
+        imap.schliesse(conn)
+    if not args.trocken:
+        vorlage.aktualisiere(zustand, b, archiv, k.regeln)
+    _zeige_bericht(b, zustand, args.trocken)
+    if args.trocken:
+        return 0
+    if gmail.schliesst_an(zustand, seit, schluessel=imap.STEMPEL):
+        zustand[imap.STEMPEL] = lauf_beginn
     kern.speichere_zustand(k.zustand_pfad, zustand)
     return 0
 
@@ -221,17 +264,23 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
     urteile, fehlt = [], 0
     if offen:
         service, stufe = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser), _stufe(k)
+        postfach = imap.Bedarf(k.imap)  # #255: Firmenpostfach erst beim ersten `imap:`-Eintrag verbinden
         try:
             for h, a in offen:
                 if len(urteile) >= k.relevanz_max_je_lauf:
                     break
-                fund = gmail.hole(service, a["mail_id"], h)
+                fund = imap.hole_vorgemerkt(service, postfach, a["mail_id"], h)
                 if fund is None:  # nicht mehr im Postfach: bleibt offen ohne Marke
                     fehlt += 1
                     continue
                 urteile.append(stufe.beurteile(fund, a["grund"]))
                 vorlage.uebernimm(a, urteile[-1])
+        except imap.IMAPFEHLER as ex:
+            print(f"Fehler beim Lesen des Firmenpostfachs: {ex if isinstance(ex, imap.Fehler) else type(ex).__name__}",
+                  file=sys.stderr)
+            return 1
         finally:
+            postfach.schliesse()
             kern.speichere_zustand(k.zustand_pfad, zustand)
     print(_relevanz_bericht(urteile, fehlt))
     return 0
@@ -625,6 +674,11 @@ def baue_parser() -> argparse.ArgumentParser:
     s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
     s.set_defaults(func=cmd_gmail, schreibend=True)
+
+    s = sub.add_parser("imap", help="Belege aus dem Firmenpostfach holen (IMAP, nur lesend; ohne [imap] aus)")
+    s.add_argument("--seit", help="ab Datum JJJJ-MM-TT suchen (Standard: seit letztem Lauf)")
+    s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren, nichts speichern")
+    s.set_defaults(func=cmd_imap, schreibend=True)
 
     s = sub.add_parser("nachsuchen", help="je offener Zahlung bei den bisherigen Absendern ihrer Gegenpartei im Zeitfenster "
                                            "um den Zahltag suchen und Funde wie `gmail` aufnehmen (#159)")

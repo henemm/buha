@@ -19,6 +19,16 @@ suche_mail = "-has:attachment -in:sent -in:drafts -in:spam -in:trash (Rechnung O
 credentials = "credentials.json"   # OAuth-Client (Desktop-App) aus der Google Cloud Console
 token = "token.json"               # entsteht beim ersten Anmelden
 
+# Firmenpostfach per IMAP, nur lesend (`belege imap`, #255, ADR-0034). Ohne Abschnitt: aus.
+# Das Passwort steht nur in der Passwortdatei (Rechte 600, nie committen), nie hier.
+# [imap]
+# host = "mail.example.com"
+# port = 993                         # IMAP über TLS, Zertifikat wird geprüft
+# benutzer = "belege@example.com"
+# passwort_datei = "imap-passwort"
+# ordner = ["INBOX"]                 # nur diese Ordner werden gelesen
+# stichwoerter = ["Rechnung", "Invoice", "Beleg", "Quittung", "Receipt", "Gutschrift"]  # Mails ohne Anhang
+
 [eingang]
 endungen = ["pdf", "xml", "jpg", "jpeg", "png", "heic", "tif", "tiff"]
 # Kleinere Bilder sind fast immer Logos aus Mail-Signaturen
