@@ -1,0 +1,37 @@
+/* Entwurf #238: Szenen über dem heutigen Bildschirm. Farben, Schriften und Karte wie src/belege/web/app.css. */
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;src:url(schriften/bricolage-grotesque-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:300 900;src:url(schriften/figtree-latin-wght-normal.woff2) format("woff2")}
+:root{
+  --bg:#F2F4F0; --surface:#FFFFFF; --col:#E8EBE5; --ink:#1A2521; --muted:#4C5752; --line:#D3D9D0;
+  --accent:#1F6F5B; --on-accent:#FFFFFF;
+  --f-text:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:1440px;height:900px;overflow:hidden}
+body{position:relative;background:var(--bg) url(heute.png) 0 0/1440px 900px no-repeat;color:var(--ink);font:400 15px/1.4 var(--f-text)}
+button{font:inherit;cursor:pointer}
+/* deckt die heutige Karte ab */
+.deckel{position:absolute;left:530px;top:660px;width:380px;height:152px;background:var(--bg)}
+.btn{border:0;background:var(--accent);color:var(--on-accent);border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
+.btn.quiet{background:var(--col);color:var(--ink)}
+/* Karte wie .neu, unten über der Leiste (bottom = --ueber-leiste = 96px) */
+.neu{position:absolute;left:0;right:0;bottom:96px;margin:0 auto;width:fit-content;max-width:26rem;z-index:7;display:flex;flex-direction:column;gap:6px;
+  background:var(--surface);color:var(--ink);border-radius:16px;padding:12px 12px 12px 16px;box-shadow:0 8px 24px -6px rgba(0,0,0,.4)}
+.neu p{margin:0;color:var(--muted)}
+.neu .wort{color:var(--accent);font-weight:600}
+.neu p.notiz{color:var(--ink)}
+.neu ul{margin:2px 0 4px;padding-left:20px;color:var(--ink)}
+.neu ul li+li{margin-top:4px}
+.neu ul.punkte{color:var(--muted)}
+.neu-zeile{display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.neu-zeile .mehr{margin-right:auto;border:0;background:none;color:var(--accent);font-weight:600;min-height:44px;padding:0 4px}
+/* Alternative B: Dialog mittig wie .dialog (#hilfe) */
+.abdunkeln{position:absolute;inset:0;background:rgba(20,25,40,.35)}
+.dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:480px;background:var(--surface);color:var(--ink);border-radius:18px;
+  box-shadow:0 20px 50px -10px rgba(0,0,0,.45);padding:22px 26px;display:flex;flex-direction:column;gap:10px}
+.dialog h2{margin:0;font:700 1.25rem/1.25 "Bricolage Grotesque",var(--f-text)}
+.dialog p{margin:0;color:var(--muted)}
+.dialog p.notiz{color:var(--ink)}
+.dialog ul{margin:0;padding-left:20px;color:var(--muted)}
+.dialog ul li+li{margin-top:4px}
+.dialog .neu-zeile{margin-top:6px}
