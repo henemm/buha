@@ -300,7 +300,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.22.punkt.1": "Schreib im Hinweis zur Zahlung zum Beispiel „Eigenbeleg für Parken am Bahnhof“. Er wird sofort erstellt und liegt dann für immer im Archiv.",
         "notiz.22.punkt.2": "Ist etwas unklar, fragt BuHa nach oder schlägt ihn erst vor.",
         "notiz.22.punkt.3": "Vorsteuer wird dabei nicht abgezogen, dafür braucht es eine echte Rechnung.",
-        "notiz.23.satz": "Sagst du im Hinweis, dass es keine Rechnung gibt, fragt Claude nicht mehr danach, sondern schlägt dir einen Eigenbeleg vor.",  # #361
+        "notiz.23.satz": "Sagst du im Hinweis, dass es keine Rechnung gibt, fragt BuHa nicht mehr danach, sondern schlägt dir einen Eigenbeleg vor.",  # #361
         "notiz.23.punkt.1": "Findet BuHa zu einer Ausgabe keinen Beleg, nennt es jetzt auch den Weg zum Eigenbeleg.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
