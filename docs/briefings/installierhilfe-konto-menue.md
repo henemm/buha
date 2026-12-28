@@ -1,7 +1,7 @@
 ---
 spec_file: docs/specs/fast/installierhilfe-konto-menue.md
-spec_sha256: 404d51fbe90490502fcb0917e5c1ccabe26c7e908f212c39742374310343a961
-spec_frozen_sha256: 926ec5195375d1ef05f456702b502caba6cd9c63f9f62ce0c14b25b513866ba7
+spec_sha256: 9bc8a6ae26a30fdebbb133a44aa6d734dae71630c851e299f269a8cafe08aaec
+spec_frozen_sha256: b3eb79cdfcdc98b2bd9e86208b0cb745264b066e455ee1ac297bbd664060a377
 ---
 
 # PO-Briefing: installierhilfe-konto-menue
@@ -31,7 +31,7 @@ Automatische Browsertests prüfen Reihenfolge, Gerätevarianten, Installieren-Kn
 ## Kritische Anmerkungen
 
 - Am Rechner gibt es nur Safari-am-Mac-Satz und einen allgemeinen Satz, nicht je einen pro Browser wie im Issue gesagt.
-- Zusätzlich zur Anfrage: neuer Eintrag in „Was ist neu“ (Notiz 7) und Titel „BuHa als App installieren“ am Rechner.
+- Zusätzlich zur Anfrage: neuer Eintrag in „Was ist neu“ (Notiz 8) und Titel „BuHa als App installieren“ am Rechner.
 
 ## Freigabe-Frage
 
