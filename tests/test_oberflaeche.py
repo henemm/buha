@@ -204,7 +204,8 @@ async def versionen(request, aiohttp_server, aiohttp_unused_port, browser, tmp_p
     Mit dem Parameter `{"uhr": True}` läuft die Seite mit der Playwright-Uhr (vor dem Laden installiert)."""
     quelle = dienst.WEB
     server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
-    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE")
+    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                        user_agent=getattr(request, "param", {}).get("ua"))  # #285
     await buha.anmelden_im_browser(kontext, adresse)  # #11: über den echten Weg, die Sperre bleibt an
     seite = await kontext.new_page()
     seite.ladungen = []
@@ -7638,6 +7639,16 @@ async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused
 # sind erfunden (`notizen_238`), nur Notiz 1 ist die echte aus dem Katalog.
 
 MERKER_238 = "buha-notiz-gesehen"
+
+
+@pytest.fixture(autouse=True)
+def nur_notiz_eins(request, monkeypatch):
+    """Die Prüfungen zu #238 erfinden die Notizen ab Nummer 2 selbst: Der Katalog endet für sie bei Notiz 1, auch wenn
+    spätere Auslieferungen eigene Notizen mitbringen."""
+    if request.node.name.startswith("test_238_"):
+        texte = {k: v for k, v in texte_de.TEXTE.items() if not re.match(r"notiz\.([2-9]|\d\d)", k)}
+        monkeypatch.setattr(texte_de, "TEXTE", texte)
+
 MERKER_LESEN_238 = f"localStorage.getItem('{MERKER_238}')"
 STANDARD_238 = "Kleine Fehlerbehebungen und Verbesserungen."
 
@@ -8415,6 +8426,223 @@ async def test_249_ac6_zuordnen_abgelehnt_zeigt_text_samt_grund(anhaenge_seite):
     await expect(vorschlaege_kasten(seite).get_by_text(SATZ_249, exact=True)).to_be_visible()
     await expect(vorschlaege_kasten(seite).get_by_text("Keine Verbindung.", exact=True)).to_have_count(0)
     await expect(zahlung_zeilen(seite)).to_have_count(2)
+
+
+# ==== #285: Hilfe zum Installieren (PWA-24), Karte unten ===============================================================
+# Kennung des Geräts je Test gesetzt; das Installationsangebot des Browsers ist ein nachgestelltes Ereignis.
+_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+IPHONE_SAFARI = _IOS + "Version/18.0 Mobile/15E148 Safari/604.1"
+IPHONE_CHROME = _IOS + "CriOS/130.0.6723.90 Mobile/15E148 Safari/604.1"
+IPHONE_YANDEX = _IOS + "Version/18.0 YaBrowser/24.10.5.100.10 SA/3 Mobile/15E148 Safari/604.1"
+ANDROID = ("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) "
+           "Chrome/130.0.0.0 Mobile Safari/537.36")
+ANGEBOT = """() => { const e = new Event('beforeinstallprompt', { cancelable: true });
+  window.angebote = 0; e.prompt = () => { window.angebote++; return Promise.resolve(); };
+  dispatchEvent(e); return e.defaultPrevented; }"""
+
+
+@pytest.fixture
+async def handy(aiohttp_server, aiohttp_unused_port, browser, buha):
+    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
+    kontexte = []
+
+    async def oeffnen(ua, anmelden=True, skript=None):
+        kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
+                                            user_agent=ua, has_touch=True, service_workers="block")
+        kontexte.append(kontext)
+        if anmelden:
+            await buha.anmelden_im_browser(kontext, adresse)
+        seite = await kontext.new_page()
+        if skript:
+            await seite.add_init_script(skript)
+        await seite.goto(adresse + "/")
+        await geladen(seite, anmelden)
+        return seite
+
+    yield oeffnen
+    for k in kontexte:
+        await k.close()
+
+
+async def geladen(seite, angemeldet=True):
+    await expect(seite.locator("#leer strong" if angemeldet else "#schritt1")).to_be_visible()
+
+
+async def test_285_ac1_iphone_safari_zeigt_drei_schritte_ueber_der_leiste(handy):
+    seite = await handy(IPHONE_SAFARI)
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    await expect(karte.locator("strong")).to_have_text("BuHa auf den Startbildschirm")
+    await expect(karte.locator("p")).to_have_text("Dann öffnet sich BuHa wie eine eigene App, ohne Adresszeile.")
+    await expect(karte.locator("li:visible")).to_have_text([
+        "In Safari auf „Teilen“ tippen. Fehlt der Knopf, lange auf die Adresszeile drücken.",
+        "„Zum Home-Bildschirm“ wählen.", "Auf „Hinzufügen“ tippen."])
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+    kasten, nav = await karte.bounding_box(), await seite.locator("#nav").bounding_box()
+    assert kasten["y"] >= 0 and kasten["y"] + kasten["height"] <= nav["y"]
+    assert abs(kasten["x"] - (HANDY[0] - kasten["x"] - kasten["width"])) <= 1
+
+
+async def test_285_ac2_verstanden_gilt_auch_nach_neuem_laden(handy):
+    seite = await handy(IPHONE_SAFARI)
+    await seite.locator("#installieren").get_by_role("button", name="Verstanden").click()
+    await expect(seite.locator("#installieren")).to_be_hidden()
+    await seite.reload()
+    await geladen(seite)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+@pytest.mark.parametrize("knopf,aufrufe", [("Installieren", 1), ("Später", 0)])
+async def test_285_ac3_android_mit_angebot(handy, knopf, aufrufe):
+    seite = await handy(ANDROID)
+    assert await seite.evaluate(ANGEBOT) is True  # der Browser zeigt keine eigene Leiste daneben
+    karte = seite.locator("#installieren")
+    await expect(karte.locator("button:visible")).to_have_text(["Später", "Installieren"])
+    await expect(karte.locator("li:visible")).to_have_count(0)
+    await karte.get_by_role("button", name=knopf).click()
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate("window.angebote") == aufrufe
+    await seite.reload()
+    await geladen(seite)
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate(ANGEBOT) is False  # erledigt: der Browser darf selbst wieder anbieten
+
+
+async def test_285_ac4_android_ohne_angebot_zeigt_schritte(handy):
+    seite = await handy(ANDROID)
+    karte = seite.locator("#installieren")
+    await expect(karte.locator("li:visible")).to_have_text([
+        "Oben rechts auf die drei Punkte tippen.",
+        "„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen."])
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+
+
+@pytest.mark.parametrize("skript", [
+    "Object.defineProperty(navigator, 'standalone', { get: () => true })",
+    "{ const m = matchMedia.bind(window); window.matchMedia = q => q === '(display-mode: standalone)' "
+    "? { matches: true, addEventListener() {} } : m(q); }"])
+async def test_285_ac5_nicht_in_der_installierten_app(handy, skript):
+    seite = await handy(IPHONE_SAFARI, skript=skript)
+    await expect(seite.locator("#installieren")).to_have_count(1)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+@pytest.mark.parametrize("versionen", [{"ua": IPHONE_SAFARI}], indirect=True)
+async def test_285_ac6_versionskarte_hat_vorrang(versionen):
+    seite, ausliefern = versionen
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
+    await expect(karte).to_be_hidden()
+    await seite.locator("#neuSpaeter").click()
+    await expect(karte).to_be_visible()
+
+
+@pytest.mark.parametrize("versionen", [{"ua": IPHONE_SAFARI}], indirect=True)
+async def test_285_ac6_karte_aktualisiert_hat_vorrang(versionen):
+    """„Aktualisiert“ (#238) steht in derselben Karte wie die neue Version: erst nach „OK“ rückt der Hinweis nach."""
+    seite, _ = versionen
+    karte, neu = seite.locator("#installieren"), seite.locator("#neu")
+    await seite.evaluate("localStorage.setItem('buha-notiz-gesehen', '0')")
+    await seite.reload()
+    await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+    await expect(neu).to_be_visible()
+    await expect(karte).to_be_hidden()
+    await neu.get_by_role("button", name="OK").click()
+    await expect(neu).to_be_hidden()
+    await expect(karte).to_be_visible()
+
+
+@pytest.mark.parametrize("ua,anmelden", [(None, True), (IPHONE_CHROME, True), (IPHONE_SAFARI, False), (ANDROID, False)])
+async def test_285_ac7_kein_hinweis(handy, ua, anmelden):
+    seite = await handy(ua, anmelden=anmelden)
+    await expect(seite.locator("#installieren")).to_have_count(1)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+async def test_285_f001_iphone_quer_karte_ganz_im_bild(handy):
+    """Quer ist die Seite niedriger als die Karte: Titel und Knopf bleiben sichtbar, die Schritte lassen sich rollen."""
+    seite = await handy(IPHONE_SAFARI)
+    await seite.set_viewport_size({"width": 844, "height": 340})
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    kasten, nav = await karte.bounding_box(), await seite.locator("#nav").bounding_box()
+    assert kasten["y"] >= 0 and kasten["y"] + kasten["height"] <= nav["y"]
+    for teil in (karte.locator("strong"), karte.get_by_role("button", name="Verstanden")):
+        b = await teil.bounding_box()
+        assert kasten["y"] <= b["y"] and b["y"] + b["height"] <= kasten["y"] + kasten["height"], (b, kasten)
+    await karte.evaluate("k => k.scrollTop = k.scrollHeight")
+    letzter = await karte.locator("li:visible").last.bounding_box()
+    knopf = await karte.get_by_role("button", name="Verstanden").bounding_box()
+    assert letzter["y"] + letzter["height"] <= knopf["y"]  # am Ende verdeckt der Knopf keinen Schritt
+
+
+async def test_285_f002_yandex_auf_dem_iphone_ohne_hinweis(handy):
+    seite = await handy(IPHONE_YANDEX)  # nennt sich auch „Version/“ und „Safari“
+    await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+# BED-02 (docs/pwa-standard.md): nie über ungespeicherten Eingaben, und „Neue Version“ geht vor. Das Probefeld steht in
+# #leer, einem Bereich, den die App beim Laden kurz aus- und wieder einblendet.
+PROBEFELD_285 = """() => { const f = document.createElement('input'); f.id = 'probefeld'; f.type = 'text';
+  document.querySelector('#leer').append(f); }"""
+NEU_GELADEN_285 = """() => new Promise(f => { const l = document.querySelector('#leer');
+  new MutationObserver(() => { if (!l.hidden) setTimeout(f, 100); }).observe(l, { attributes: true });
+  dispatchEvent(new PopStateEvent('popstate')); })"""
+WARTET_285 = ("new Promise(f => { const p = () => navigator.serviceWorker.getRegistration()"
+              ".then(r => r.waiting ? f(true) : setTimeout(p, 50)); p(); })")
+
+
+@pytest.mark.parametrize("ua", [IPHONE_SAFARI, ANDROID], ids=["iphone", "android"])
+async def test_285_bed02_nicht_ueber_ungespeicherten_eingaben(handy, ua):
+    seite = await handy(ua)
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    await seite.evaluate(PROBEFELD_285)
+    await seite.locator("#probefeld").fill("angefangener Hinweis")
+    await expect(karte).to_be_hidden()
+    await seite.evaluate(NEU_GELADEN_285)  # die Liste lädt neu, der Text steht noch da
+    await expect(seite.locator("#probefeld")).to_have_value("angefangener Hinweis")
+    await expect(karte).to_be_hidden()
+    if ua == ANDROID:
+        assert await seite.evaluate(ANGEBOT) is True  # das Angebot wird gemerkt, die Karte bleibt aus
+        await expect(karte).to_be_hidden()
+    await seite.locator("#probefeld").fill("")
+    await expect(karte).to_be_visible()
+
+
+@pytest.mark.parametrize("versionen", [{"ua": IPHONE_SAFARI}], indirect=True)
+@pytest.mark.parametrize("weg", ["geleert", "bereich verlassen"])
+async def test_285_bed02_nach_der_eingabe_kommt_zuerst_die_neue_version(versionen, weg):
+    seite, ausliefern = versionen
+    karte, neu = seite.locator("#installieren"), seite.locator("#neu")
+    await expect(karte).to_be_visible()
+    await seite.evaluate(PROBEFELD_285)
+    await seite.locator("#probefeld").fill("angefangener Hinweis")
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    assert await seite.evaluate(WARTET_285)
+    await seite.evaluate(ZURUECK)
+    await seite.wait_for_timeout(300)
+    await expect(neu).to_be_hidden()
+    await expect(karte).to_be_hidden()  # die Version wartet nur wegen der Eingabe: keine der beiden Karten
+    if weg == "geleert":
+        await seite.locator("#probefeld").fill("")
+    else:
+        await seite.evaluate("history.pushState(null, '', '/#belege'); dispatchEvent(new PopStateEvent('popstate'))")
+        await expect(seite.locator("#navBelege")).to_have_attribute("aria-current", "page")
+    await expect(neu).to_be_visible()
+    await expect(karte).to_be_hidden()
+    if weg == "geleert":  # nach „Später“ rückt der Hinweis nach, auch er weicht der Eingabe
+        await seite.locator("#neuSpaeter").click()
+        await expect(karte).to_be_visible()
+        await seite.locator("#probefeld").fill("noch etwas")
+        await expect(karte).to_be_hidden()
+        await seite.locator("#probefeld").fill("")
+        await expect(karte).to_be_visible()
+        await expect(neu).to_be_hidden()  # „Später“ gilt weiter
 
 
 # ---- #280: frische Daten bei Rückkehr in die App (PWA-05): still nachfragen, nur bei Änderung neu zeichnen -------------

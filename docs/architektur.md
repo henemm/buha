@@ -33,6 +33,8 @@ BuHa ist installierbar: `/manifest.webmanifest` beschreibt die App (Name, Farben
 mit Gerüst, Skript, Gestaltung, Symbol, Schriften und Texten; so startet das Gerüst ohne Netz. `/api/aufgaben` geht nie
 über den Vorrat. Eine neue Fassung wartet, bis man in der Karte „Neue Version verfügbar“ auf „Aktualisieren“ tippt; ein
 unvollständig geladenes Update wird verworfen. Die Symbole `symbol-*.png` erzeugt `werkzeuge/symbole.py` aus `symbol.svg`.
+Auf dem Handy zeigt `installieren.js` einmal je Gerät eine Karte, wie die App auf den Startbildschirm kommt; die Karte
+„Neue Version“ hat Vorrang (#285, [ADR-0038](adr/0038-hilfe-zum-installieren.md)).
 
 **Änderungsnotizen (#238):** Die Karte „Neue Version verfügbar“ nennt, was neu ist; nach dem Aktualisieren zeigt die App
 einmal die Karte „Aktualisiert“ mit den Notizen seit dem zuletzt gesehenen Stand (Merker im Browser, erst nach der

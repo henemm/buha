@@ -1,5 +1,6 @@
 // Die Web-App: Sie zeigt nur Texte aus dem Textkatalog (/api/texte/de); hier steht kein sichtbarer Wortlaut.
 
+import { eingabePruefenMit, installierenPruefen } from '/app/installieren.js';
 import { hoeheBeobachten } from '/app/viewport.js';
 import { tastaturBeobachten } from '/app/tastatur.js';
 
@@ -117,6 +118,8 @@ function ansicht(liste, titel, schritt) {
   meldung();
   knoepfe();
   anmeldungGesehen(liste);
+  // erst wenn der Aufrufer seinen Bereich wieder zeigt: ausgeblendete Eingaben zählen nicht als offen
+  queueMicrotask(() => { if (helferFertig || ohneHelferBeimLaden) hinweiseZeigen(); });
 }
 const schritt1 = () => ansicht(false, 'anmeldung.adresse.titel', 1);
 function schritt2(a) {
@@ -1834,6 +1837,7 @@ let helfer = null, gewollt = false;
 // Suchfelder zählen nicht (ein Filter, kein Text zum Sichern).
 const eingabeOffen = () => [...document.querySelectorAll('input, textarea')].some(f =>
   !['search', 'checkbox', 'radio', 'file', 'hidden', 'button', 'submit'].includes(f.type) && f.value.trim() && f.offsetParent);
+eingabePruefenMit(eingabeOffen);
 const wartet = () => {
   const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
   return w && betreut && !eingabeOffen() && w !== betreut && w.state === 'installed' ? w : null;
@@ -1977,7 +1981,7 @@ async function aktualisiertZeigen() {
   $('#neuSatz').textContent = T['notiz.jetzt'].replace('{wort}', wort);
   $('#neuSatz').hidden = false;
 }
-const neueVersionZeigen = () => {
+const versionskarteZeigen = () => {
   const w = wartet();
   if (!w) {
     if (karteArt === 'neu') { $('#neu').hidden = true; karteArt = null; }
@@ -1999,6 +2003,10 @@ const neueVersionZeigen = () => {
     wartendeHoechste = texte ? hoechsteNotiz(texte) : null;
     neuerungenSetzen(texte ? notizenSeit(texte, merker(), wartendeHoechste) : [], [NEU_SPAETER, NEU_LADEN]);
   });
+};
+const neueVersionZeigen = () => {
+  versionskarteZeigen();
+  installierenPruefen(); // #285: Die Versionskarte hat Vorrang, auch als „Aktualisiert“
 };
 function uebernehmen() {
   gewollt = true;
@@ -2034,13 +2042,15 @@ function helferStarten() {
     document.addEventListener('visibilitychange', nachsehen);
     addEventListener('pageshow', nachsehen);
     setInterval(nachsehen, 30 * 60e3);
-  }).catch(() => { helferFertig = true; aktualisiertZeigen(); });
+  }).catch(() => { helferFertig = true; neueVersionZeigen(); });
 }
 $('#neuLaden').onclick = uebernehmen;
 // Nach dem Speichern oder Leeren erscheint die Karte; beim Tippen geht sie wieder weg.
 let spaeter = false; // das Ausblenden per Knopf gilt, bis man in die App zurückkehrt
-for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => { if (!spaeter) neueVersionZeigen(); });
-$('#neuSpaeter').onclick = () => { spaeter = true; karteFuer = null; $('#neu').hidden = true; }; // die alte Fassung läuft weiter
+/** BED-02: #neu geht vor; ist es per #neuSpaeter ausgeblendet, rückt der Hinweis zum Installieren nach (#285). */
+const hinweiseZeigen = () => (spaeter ? installierenPruefen() : neueVersionZeigen());
+for (const art of ['input', 'focusout', 'click']) document.addEventListener(art, () => hinweiseZeigen());
+$('#neuSpaeter').onclick = () => { spaeter = true; karteFuer = null; $('#neu').hidden = true; hinweiseZeigen(); }; // die alte Fassung läuft weiter
 // #neuSpaeter gilt bis zum nächsten Öffnen: Beim Zurückkehren in die App kommt die Karte wieder.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { spaeter = false; neueVersionZeigen(); } });
 

@@ -1,6 +1,6 @@
 # ADR-0033: Die Web-App baut auf den erprobten PWAs des Betreibers auf
 
-- **Status:** gilt
+- **Status:** gilt; der Punkt „Installieren-Hinweis nicht übernommen“ ist aufgehoben durch [ADR-0038](0038-hilfe-zum-installieren.md)
 - **Datum:** 2026-12-27
 - **Quelle:** Issue #234 (globale Regel `henemm/henemm-infra#1014`)
 - **Entscheidung von:** Betreiber. Nur der Betreiber hebt diese ADR auf.
@@ -20,4 +20,4 @@ Wer an der Web-App von BuHa baut oder einen PWA-Fehler behebt, liest zuerst nach
 ## Folgen
 
 - Jede neue Lücke zu den vier Apps wird ein eigenes Issue unter #234, ein Schritt je Issue.
-- Bewusst nicht übernommen (mit Grund im Abgleich): Installieren-Hinweis, Offline-Warteschlange für Entscheidungen, Release-Mitteilung per Push.
+- Bewusst nicht übernommen (mit Grund im Abgleich): ~~Installieren-Hinweis~~ (seit [ADR-0038](0038-hilfe-zum-installieren.md) übernommen), Offline-Warteschlange für Entscheidungen, Release-Mitteilung per Push.

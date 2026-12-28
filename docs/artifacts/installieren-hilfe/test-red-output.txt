@@ -1,0 +1,283 @@
+FFFFFFFFFF....FFFFFFFFFF                                                 [100%]
+=================================== FAILURES ===================================
+__ test_285_ac1_iphone_safari_zeigt_drei_schritte_ueber_der_leiste[chromium] ___
+tests/test_oberflaeche.py:7837: in test_285_ac1_iphone_safari_zeigt_drei_schritte_ueber_der_leiste
+    await expect(karte).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+___ test_285_ac1_iphone_safari_zeigt_drei_schritte_ueber_der_leiste[webkit] ____
+tests/test_oberflaeche.py:7837: in test_285_ac1_iphone_safari_zeigt_drei_schritte_ueber_der_leiste
+    await expect(karte).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_________ test_285_ac2_verstanden_gilt_auch_nach_neuem_laden[chromium] _________
+tests/test_oberflaeche.py:7851: in test_285_ac2_verstanden_gilt_auch_nach_neuem_laden
+    await seite.locator("#installieren").get_by_role("button", name="Verstanden").click()
+.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#installieren").get_by_role("button", name="Verstanden")
+__________ test_285_ac2_verstanden_gilt_auch_nach_neuem_laden[webkit] __________
+tests/test_oberflaeche.py:7851: in test_285_ac2_verstanden_gilt_auch_nach_neuem_laden
+    await seite.locator("#installieren").get_by_role("button", name="Verstanden").click()
+.venv/lib/python3.12/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for locator("#installieren").get_by_role("button", name="Verstanden")
+__________ test_285_ac3_android_mit_angebot[chromium-Installieren-1] ___________
+tests/test_oberflaeche.py:7861: in test_285_ac3_android_mit_angebot
+    assert await seite.evaluate(ANGEBOT) is True  # der Browser zeigt keine eigene Leiste daneben
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert False is True
+____________ test_285_ac3_android_mit_angebot[chromium-Sp\xe4ter-0] ____________
+tests/test_oberflaeche.py:7861: in test_285_ac3_android_mit_angebot
+    assert await seite.evaluate(ANGEBOT) is True  # der Browser zeigt keine eigene Leiste daneben
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert False is True
+___________ test_285_ac3_android_mit_angebot[webkit-Installieren-1] ____________
+tests/test_oberflaeche.py:7861: in test_285_ac3_android_mit_angebot
+    assert await seite.evaluate(ANGEBOT) is True  # der Browser zeigt keine eigene Leiste daneben
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert False is True
+_____________ test_285_ac3_android_mit_angebot[webkit-Sp\xe4ter-0] _____________
+tests/test_oberflaeche.py:7861: in test_285_ac3_android_mit_angebot
+    assert await seite.evaluate(ANGEBOT) is True  # der Browser zeigt keine eigene Leiste daneben
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert False is True
+__________ test_285_ac4_android_ohne_angebot_zeigt_schritte[chromium] __________
+tests/test_oberflaeche.py:7877: in test_285_ac4_android_ohne_angebot_zeigt_schritte
+    await expect(karte.locator("li:visible")).to_have_text([
+E   AssertionError: Locator expected to have text '['Oben rechts auf die drei Punkte tippen.', '„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.']'
+E   Actual value: [] 
+E   Call log:
+E     - Expect "to_have_text" locator("#installieren").locator("li:visible") with timeout 5000ms
+E     - waiting for locator("#installieren").locator("li:visible")
+E       14 × locator resolved to 0 elements
+___________ test_285_ac4_android_ohne_angebot_zeigt_schritte[webkit] ___________
+tests/test_oberflaeche.py:7877: in test_285_ac4_android_ohne_angebot_zeigt_schritte
+    await expect(karte.locator("li:visible")).to_have_text([
+E   AssertionError: Locator expected to have text '['Oben rechts auf die drei Punkte tippen.', '„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.']'
+E   Actual value: [] 
+E   Call log:
+E     - Expect "to_have_text" locator("#installieren").locator("li:visible") with timeout 5000ms
+E     - waiting for locator("#installieren").locator("li:visible")
+E       14 × locator resolved to 0 elements
+_________ test_285_ac6_versionskarte_hat_vorrang[chromium-versionen0] __________
+tests/test_oberflaeche.py:7896: in test_285_ac6_versionskarte_hat_vorrang
+    await expect(karte).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+__________ test_285_ac6_versionskarte_hat_vorrang[webkit-versionen0] ___________
+tests/test_oberflaeche.py:7896: in test_285_ac6_versionskarte_hat_vorrang
+    await expect(karte).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+________________ test_285_ac7_kein_hinweis[chromium-None-True] _________________
+tests/test_oberflaeche.py:7908: in test_285_ac7_kein_hinweis
+    await expect(seite.locator("#installieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_________________ test_285_ac7_kein_hinweis[chromium-ua1-True] _________________
+tests/test_oberflaeche.py:7908: in test_285_ac7_kein_hinweis
+    await expect(seite.locator("#installieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+________________ test_285_ac7_kein_hinweis[chromium-ua2-False] _________________
+tests/test_oberflaeche.py:7908: in test_285_ac7_kein_hinweis
+    await expect(seite.locator("#installieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+________________ test_285_ac7_kein_hinweis[chromium-ua3-False] _________________
+tests/test_oberflaeche.py:7908: in test_285_ac7_kein_hinweis
+    await expect(seite.locator("#installieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_________________ test_285_ac7_kein_hinweis[webkit-None-True] __________________
+tests/test_oberflaeche.py:7908: in test_285_ac7_kein_hinweis
+    await expect(seite.locator("#installieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+__________________ test_285_ac7_kein_hinweis[webkit-ua1-True] __________________
+tests/test_oberflaeche.py:7908: in test_285_ac7_kein_hinweis
+    await expect(seite.locator("#installieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_________________ test_285_ac7_kein_hinweis[webkit-ua2-False] __________________
+tests/test_oberflaeche.py:7908: in test_285_ac7_kein_hinweis
+    await expect(seite.locator("#installieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_________________ test_285_ac7_kein_hinweis[webkit-ua3-False] __________________
+tests/test_oberflaeche.py:7908: in test_285_ac7_kein_hinweis
+    await expect(seite.locator("#installieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#installieren") with timeout 5000ms
+E     - waiting for locator("#installieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_285_ac1_iphone_safari_zeigt_drei_schritte_ueber_der_leiste[chromium]
+FAILED tests/test_oberflaeche.py::test_285_ac1_iphone_safari_zeigt_drei_schritte_ueber_der_leiste[webkit]
+FAILED tests/test_oberflaeche.py::test_285_ac2_verstanden_gilt_auch_nach_neuem_laden[chromium]
+FAILED tests/test_oberflaeche.py::test_285_ac2_verstanden_gilt_auch_nach_neuem_laden[webkit]
+FAILED tests/test_oberflaeche.py::test_285_ac3_android_mit_angebot[chromium-Installieren-1]
+FAILED tests/test_oberflaeche.py::test_285_ac3_android_mit_angebot[chromium-Sp\xe4ter-0]
+FAILED tests/test_oberflaeche.py::test_285_ac3_android_mit_angebot[webkit-Installieren-1]
+FAILED tests/test_oberflaeche.py::test_285_ac3_android_mit_angebot[webkit-Sp\xe4ter-0]
+FAILED tests/test_oberflaeche.py::test_285_ac4_android_ohne_angebot_zeigt_schritte[chromium]
+FAILED tests/test_oberflaeche.py::test_285_ac4_android_ohne_angebot_zeigt_schritte[webkit]
+FAILED tests/test_oberflaeche.py::test_285_ac6_versionskarte_hat_vorrang[chromium-versionen0]
+FAILED tests/test_oberflaeche.py::test_285_ac6_versionskarte_hat_vorrang[webkit-versionen0]
+FAILED tests/test_oberflaeche.py::test_285_ac7_kein_hinweis[chromium-None-True]
+FAILED tests/test_oberflaeche.py::test_285_ac7_kein_hinweis[chromium-ua1-True]
+FAILED tests/test_oberflaeche.py::test_285_ac7_kein_hinweis[chromium-ua2-False]
+FAILED tests/test_oberflaeche.py::test_285_ac7_kein_hinweis[chromium-ua3-False]
+FAILED tests/test_oberflaeche.py::test_285_ac7_kein_hinweis[webkit-None-True]
+FAILED tests/test_oberflaeche.py::test_285_ac7_kein_hinweis[webkit-ua1-True]
+FAILED tests/test_oberflaeche.py::test_285_ac7_kein_hinweis[webkit-ua2-False]
+FAILED tests/test_oberflaeche.py::test_285_ac7_kein_hinweis[webkit-ua3-False]
+20 failed, 4 passed, 725 deselected in 144.34s (0:02:24)
