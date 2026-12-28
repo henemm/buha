@@ -1204,9 +1204,11 @@ async def _hinweis_speichern(anfrage: web.Request, f: str, text: str, deutung: d
                 raise _Abbruch(503, "datenbank")  # es gibt noch keine Bankdatenbank, und hier wird keine angelegt
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
+    # #319: den Stand lesen, bevor die Hintergrundarbeit geweckt wird, sonst zeigt die Antwort schon ihren Vorschlag
+    stand = await asyncio.to_thread(_hinweis_stand, anfrage.app[KONFIG], f)
     if (wecken := anfrage.app[HINWEIS]["wecken"]) is not None:
         wecken.set()  # #206: die Hintergrundarbeit sieht sofort nach
-    return _json(await asyncio.to_thread(_hinweis_stand, anfrage.app[KONFIG], f))
+    return _json(stand)
 
 
 def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None:
