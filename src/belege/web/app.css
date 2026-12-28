@@ -164,12 +164,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Installiert (ohne einfahrbare Leiste) ist lvh die verlässliche Höhe (Kotoba, am Gerät gemessen) */
 @media (display-mode:standalone){ body{min-height:max(100dvh,100lvh,var(--viewport-h,0px))} }
 @media (max-width:899px){ .beleg-offen #anhaenge > .einl{display:none} }
-/* Am Desktop rollen Liste und Detail je für sich und enden über der Glas-Leiste; die Seite selbst rollt nicht */
+/* Am Desktop rollen Liste und Detail je für sich; die Seite selbst rollt nicht. #370: beide reichen bis an den Fensterrand
+   und rollen unter der Glas-Leiste durch, der Abstand in Leistenhöhe liegt innen in den rollenden Spalten */
 @media (min-width:900px){
-  .zeige-anhaenge .page{height:100vh;height:100dvh;height:max(100dvh,var(--viewport-h,0px));display:flex;flex-direction:column;padding-bottom:var(--ueber-leiste)}
+  .zeige-anhaenge .page{height:100vh;height:100dvh;height:max(100dvh,var(--viewport-h,0px));display:flex;flex-direction:column;padding-bottom:0}
   .zeige-anhaenge main{flex:1;min-height:0;display:flex;flex-direction:column}
   #anhaenge{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr)}
-  #anhangListe,#anhaenge > .detail{grid-row:2;align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:28px}
+  #anhangListe,#anhaenge > .detail{grid-row:2;align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:var(--ueber-leiste)}
   #anhaenge > .detail{grid-column:2;padding-top:0}
   /* #212 (Entwurf A): Knopfreihe und Rückfrage kleben unten in der rollenden Spalte, als Glas wie die Leiste */
   #anhang #entscheiden,#anhang #frage{position:sticky;bottom:0;z-index:3;padding:8px;border-radius:16px;background:var(--glas);
@@ -355,7 +356,8 @@ html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;b
 .zoom{display:flex;align-items:center;gap:6px}
 #zoomWert{min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
 .b-flaeche{height:calc(100vh - 210px);min-height:320px;overflow:auto;background:var(--col);border-radius:14px}
-@media (min-width:900px){ .mit-leiste .b-flaeche{height:calc(100vh - 266px - var(--ueber-leiste))} } /* #165: endet über der Glas-Leiste */
+/* #370: am Desktop reicht die Vorschau bis an den Fensterrand; innen Abstand in Leistenhöhe, der Beleg endet über der Leiste */
+@media (min-width:900px){ .mit-leiste .b-flaeche{height:calc(100vh - 253px);padding-bottom:var(--ueber-leiste)} }
 .vorschau{display:block;border:0;width:100%;height:100%;background:#fff}
 img.vorschau{height:auto}
 .b-flaeche .angaben{margin:0 14px 14px}
