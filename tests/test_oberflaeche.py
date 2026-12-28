@@ -9092,6 +9092,7 @@ async def test_266_ac2_menue_mit_versionskopf_und_drei_punkten(buehne, monkeypat
     wort = versionswort.name(stand_von("konto"))
     seite = await buehne(DESKTOP)
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)  # #237 K4: erst mit angemeldetem Helfer ist der Versionsknopf der erste Punkt
     menue = await konto_oeffnen(seite)
     await expect(konto_knopf(seite)).to_have_attribute("aria-expanded", "true")
     await expect(menue.get_by_text("Version", exact=True)).to_be_visible()
@@ -9114,6 +9115,7 @@ async def test_266_ac2_menue_mit_versionskopf_und_drei_punkten(buehne, monkeypat
 async def test_266_ac3_tastatur_oeffnen_wandern_und_esc(buehne):
     seite = await buehne(DESKTOP)
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)  # #237 K4: erst mit angemeldetem Helfer ist der Versionsknopf der erste Punkt
     konto, menue = konto_knopf(seite), konto_menue(seite)
     # #237 K4: mit Helfer ist der Versionsknopf der erste Punkt.
     # Enter öffnet, Fokus auf dem ersten Punkt; Pfeil runter wandert; Esc schließt und gibt den Fokus zurück.
@@ -9161,6 +9163,7 @@ async def test_266_ac3_tastatur_oeffnen_wandern_und_esc(buehne):
 async def test_266_ac4_klick_ausserhalb_und_tab_schliessen_kuerzel_ruhen(buehne):
     seite = await buehne(DESKTOP)  # #237 K4: mit Helfer ist der Versionsknopf der erste Punkt
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)  # #237 K4: erst mit angemeldetem Helfer ist der Versionsknopf der erste Punkt
     hilfe = seite.get_by_role("dialog", name="Tastenkürzel")
     await hilfe_oeffnen(seite)  # die Seite nimmt Tasten an (WebKit, siehe #236 Rückfall)
     await seite.keyboard.press("Escape")
@@ -9288,6 +9291,7 @@ async def test_266_ac9_tastenkuerzel_blatt_ohne_versionswort(buehne):
 async def test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen(buehne):
     seite = await buehne(DESKTOP)  # #237 K4: mit Helfer ist der Versionsknopf der erste Punkt
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)  # #237 K4: erst mit angemeldetem Helfer ist der Versionsknopf der erste Punkt
     konto = konto_knopf(seite)
     # Wie #237 später: ein Block mit eigenem Menüpunkt in einem verborgenen Vorfahren vor dem ersten Punkt, dazu ein
     # selbst verborgener Punkt vor „Abmelden“.
