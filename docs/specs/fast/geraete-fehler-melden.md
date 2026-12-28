@@ -64,3 +64,10 @@ Tech Lead, 27.12.2026, nach der dritten Gegenprüfung (Entscheidung: weiter, Reg
 
 - **Dateinamen, endgültig:** `spurText` formt den Text zuerst nach NFC um. Ein Dateiname ist jede Folge von Zeichen ohne Leerraum und ohne die Trenner `/ \ : ; , " ' < > | ? #` vor einer Endung aus 2–4 Buchstaben oder Ziffern; er wird samt davorstehendem Pfad `{datei}`. Damit sind zerlegte Umlaute, Emoji und jedes andere Schriftzeichen im Namen erfasst. Die vier eigenen Dateien und `app.js:<Zeile>` bleiben wie im Block davor.
 - **Eigene Dateien:** Ausgenommen sind alle Skripte der App unter `src/belege/web/` (Stand jetzt `app.js`, `spur.js`, `sw.js`, `viewport.js`, `tastatur.js`); ein Test hält die Liste mit den vorhandenen Dateien gleich.
+
+Tech Lead, 28.12.2026, nach dem Qualitätstor:
+
+- **Änderungsnotiz (Regel aus #238 geht vor „kein neuer Text“):** Jede Änderung an `web/` braucht eine neue Notiz in „Was ist neu“. Die Spur bekommt deshalb `notiz.6` mit genau diesem Wortlaut, sonst kein neuer Text:
+  - `notiz.6.satz`: „BuHa merkt sich jetzt Fehler und Hänger auf deinem Gerät und meldet sie, damit sie behoben werden können.“
+  - `notiz.6.punkt.1`: „Dabei gehen keine Belegdaten mit: keine Absender, Beträge, Dateinamen oder Suchbegriffe.“
+  - `tests/notizen_stand.json` endet mit dem neuen Stand der App und der Nummer 6.
