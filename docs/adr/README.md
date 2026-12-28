@@ -44,3 +44,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0036](0036-abrufweg-je-anbieter.md) | Abrufweg je Anbieter: Mail vor Schnittstelle vor Kundenbereich; Anbieterliste in [abrufwege.md](../abrufwege.md) | 2026-12-27 |
 | [0037](0037-link-fall-nur-mit-der-rechnung.md) | Archivieren und Zuordnen einer Mail mit Rechnungslink nur mit der Rechnung aus dem Link, sonst Ablehnung mit Grund; baut auf [ADR-0034](0034-rechnung-per-link-laden.md) auf | 2026-12-27 |
 | [0038](0038-hilfe-zum-installieren.md) | BuHa zeigt auf dem Handy einmal, wie die App auf den Startbildschirm kommt; hebt diesen Punkt aus [ADR-0033](0033-web-app-baut-auf-den-erprobten-pwas-auf.md) auf | 2026-12-27 |
+| [0039](0039-pruefungen-reparieren-ohne-rueckfrage.md) | Reparaturen an den eigenen Prüfungen (wackelnde Tests, Prüftechnik) startet der Leitstand ohne Rückfrage; alles Sichtbare fragt weiter den Betreiber | 2026-12-28 |

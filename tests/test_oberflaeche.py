@@ -3742,7 +3742,10 @@ async def test_7b_ac6_fehler_schalter_springt_zurueck(pruef_seite):
 async def test_7b_ac7_stimmt_so_aendert_die_markierung_nicht(pruef_seite):
     seite = await pruef_seite()
     await oeffne_pruefen(seite)
-    await privat_schalter(seite).click()
+    # Erst die Antwort auf das Speichern der Markierung abwarten: Das Häkchen springt sofort,
+    # der Server ist dann noch nicht fertig, und „Stimmt so“ würde mit dem Speichern wetteifern (#307).
+    async with seite.expect_response(lambda a: a.url.endswith("/privat") and a.request.method == "POST"):
+        await privat_schalter(seite).click()
     await expect(privat_schalter(seite)).to_have_attribute("aria-checked", "true")
     await stimmt(seite).click()
     await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
