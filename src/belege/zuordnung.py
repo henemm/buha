@@ -900,7 +900,7 @@ def _teil_passt(db: sqlite3.Connection, z: sqlite3.Row, geloest: dict, orte: dic
     marken = ", ".join("?" * len(rechnung))
     jetzt = db.execute(f"SELECT finom_id, betrag, regel FROM zuordnung WHERE sha256 IN ({marken})", tuple(rechnung)).fetchall()
     zurueck = [g for p, g in geloest.items() if p[1] in rechnung]
-    angaben = db.execute("SELECT angaben FROM beleg_angaben WHERE sha256 = ?", (z["sha256"],)).fetchone()
+    angaben = db.execute("SELECT angaben FROM beleg_angaben WHERE sha256 = ? AND programm = ?", (z["sha256"], PROGRAMM)).fetchone()
     if z["regel"] != "teil" or angaben is None or any(x["regel"] != "teil" for x in jetzt + zurueck) or \
             {f for s in rechnung for f in orte.get(s, ())} - {x["finom_id"] for x in jetzt}:
         return False
@@ -910,6 +910,16 @@ def _teil_passt(db: sqlite3.Connection, z: sqlite3.Row, geloest: dict, orte: dic
         return False
     je_zahlung = {x["finom_id"]: x["betrag"] for x in jetzt + zurueck}  # Mail und Datei an einer Zahlung zählen einmal
     return a.brutto is not None and a.brutto > 0 and a.waehrung == "EUR" and sum(je_zahlung.values()) <= _cent(a)
+
+
+def _versperrt(db: sqlite3.Connection, z: sqlite3.Row, eigene: set[str], geloest: dict, orte: dict[str, set[str]],
+               exemplare: dict[str, set[str]]) -> bool:
+    """#375: Die Rechnung der Paarzeile `z` liegt inzwischen anders, als sie beim Lösen lag. #384: Eine Teilzahlung prüft jede
+    geltende Zuordnung der Rechnung gegen den Rechnungsbetrag (`_teil_passt`), auch die, die schon beim Lösen bestand."""
+    woanders = _woanders(orte, exemplare, z["sha256"], eigene)
+    if z["regel"] == "teil" and woanders:
+        return not _teil_passt(db, z, geloest, orte, exemplare)
+    return woanders > z["b_vergeben"]
 
 
 def _zu_loesen(db: sqlite3.Connection, sha256: str, grund: str) -> list[tuple]:
@@ -952,8 +962,7 @@ def _ruecknahme(db: sqlite3.Connection, vorgang: int, sha256: str) -> tuple[bool
             _belegung(db, f, z[0]) for z in db.execute("SELECT sha256 FROM zuordnung WHERE finom_id = ?", (f,)).fetchall()}
         if len(belegung) > 1 or any(
                 juengste[f, z["sha256"]]["vorgang"] != vorgang or (f in erledigt and not z["z_erledigt"])
-                or _woanders(orte, exemplare, z["sha256"], {p[0] for p in zeilen if p[1] == z["sha256"]}) > z["b_vergeben"]
-                and not _teil_passt(db, z, geloest, orte, exemplare) for z in gruppe):
+                or _versperrt(db, z, {p[0] for p in zeilen if p[1] == z["sha256"]}, geloest, orte, exemplare) for z in gruppe):
             continue
         falsch = [z for p, z in juengste.items() if p[0] == f and z["grund"] == FALSCHE_ZAHLUNG and z["vorgang"] > vorgang]
         if dazu := [z for z in falsch if _belegung(db, f, z["sha256"]) in belegung]:  # Mail zur Datei: gehört auch nicht hierher

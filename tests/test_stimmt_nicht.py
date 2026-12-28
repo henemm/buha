@@ -573,3 +573,13 @@ def test_ruecknahme_der_teilzahlung_nicht_neben_einer_deckung(tmp_path):  # #384
     db.close()
     assert s.stimmt_nicht_zurueck("B1", "j3") is None
     assert _offen(s) == ["Z1"]
+
+
+@pytest.mark.parametrize("dazu, wieder", [(False, ["Z1"]), (True, None)])
+def test_ruecknahme_prueft_auch_die_teilzahlung_an_der_anderen_datei_von_damals(tmp_path, dazu, wieder):  # #384, Gegenprüfung F001
+    s, _ = _teil(tmp_path, [5000, 3000, 3000], erste=(("Z1", "B1"), ("Z2", "B1b")), exemplar=True)
+    s.stimmt_nicht("B1", "falsche_zahlung", "j1")  # B1b lag schon an Z2
+    if dazu:
+        s.speichere({}, [("Z3", "B1b", 3000, "teil")], "j2")
+    assert s.stimmt_nicht_zurueck("B1", "j3") == wieder
+    assert sum(zuordnung.lies_euro(s.pfad).values()) <= 8000
