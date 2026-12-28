@@ -37,6 +37,7 @@ ANLAGE_GRENZE, GWG_GRENZE = Decimal(800), Decimal("250")  # #6: Netto über 800 
 AUFWAND_SKR04, AUFWAND_SKR03 = range(5000, 8000), range(4000, 5000)  # Aufwandskonten je Kontenrahmen
 WIEDERKEHREND = re.compile(r"\b(abo|abonnement|subscription|lizenz\w*|licen[cs]e|miete|mietvertrag|leasing|pacht)\b", re.I)
 KURSDIFFERENZ_KONTEN = {2150, 2660, 4840, 6880}  # #83: SKR03 Aufwand, Ertrag; SKR04 Ertrag, Aufwand
+SACHKONTEN_BIS = 10000  # #373: SKR03/SKR04 Sachkonten vierstellig, darüber Personenkonten
 KURSDIFFERENZ_NAME = re.compile(r"kursdifferenz|währungsumrechnung", re.I)
 GLEICHER_BETRAG = Decimal("0.05")  # frühere Buchung des Lieferanten ±5 % im Brutto: wiederkehrende Leistung
 
@@ -156,10 +157,15 @@ def ist_kursdifferenz(gegenkonto: int, name: str) -> bool:
     return gegenkonto in KURSDIFFERENZ_KONTEN or bool(KURSDIFFERENZ_NAME.search(name))
 
 
+def ist_personenkonto(konto: int) -> bool:
+    """#373: Debitor oder Kreditor (ab 10000); als Gegenkonto eine Umbuchung, kein Sachkonto für die Auswahl „Konto“."""
+    return konto >= SACHKONTEN_BIS
+
+
 def lerne(buchungen: list[Buchung]) -> Regelwerk:
     regeln, namen_datum = Regelwerk(), {}
     for b in buchungen:
-        if ist_kursdifferenz(b.gegenkonto, b.gegenkonto_name):
+        if ist_kursdifferenz(b.gegenkonto, b.gegenkonto_name) or ist_personenkonto(b.gegenkonto):
             continue
         if b.gegenkonto_name and b.datum >= namen_datum.get(b.gegenkonto, ""):
             namen_datum[b.gegenkonto] = b.datum
