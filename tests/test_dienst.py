@@ -189,9 +189,10 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "recherche.datev.fehler": "Den Beleg gibt es im DATEV-Bestand nicht mehr.",
         # #205: Begründungen der Regel zum Hinweis einer Zahlung (Wortlaut aus der Spec)
         "zahlung.hinweis.grund": "Im Hinweis steht „{wort}“. Vorschlag: Kein Beleg nötig – {grund}.",
-        "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} ist angelegt; der Beleg kommt nach dem Einbau von selbst.",
-        "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} gibt es schon und ist ergänzt; der Beleg kommt nach dem Einbau von selbst.",
-        "zhinweis.ticket": "Claude · {zeit} · Ticket",
+        "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist vorgemerkt; der Beleg kommt nach dem Einbau von selbst.",  # #401
+        "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist schon vorgemerkt, diese Zahlung auch; der Beleg kommt nach dem Einbau von selbst.",
+        "zahlung.hinweis.ausweg": "Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über „Beleg nachreichen“ hoch oder entscheide unten selbst.",  # #401
+        "zhinweis.claude": "Claude · {zeit}",
         "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
         "zahlung.hinweis.immer.konto": " Gilt für alle Zahlungen von und an dieses Konto ({name}).",  # #248
         "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig "
@@ -6358,7 +6359,7 @@ async def test_244_fehlender_abrufweg_ticket_angelegt_antwort_ohne_umweg(zahlung
     assert (await _hinweis_205(c, "Z1", "Die Rechnung gibt es nur im Kundenbereich von Beispiel Bank")).status == 200
     eintraege = await _warte_206(c, "ticket")
     e = eintraege[-1]
-    assert e["art"] == "ticket" and e["aktion"]["nummer"] == 301 and "#301" in e["text"]
+    assert e["art"] == "ticket" and e["aktion"]["nummer"] == 301 and "301" not in e["text"]  # #401: ohne Nummer
     assert not any(w in e["text"].lower() for w in ("herunterladen", "entwicklung", "beauftrag"))
     assert [a[0] for a in github.aufrufe] == ["GET", "POST"] and github.aufrufe[-1][2]["title"].endswith("Beispiel Bank")
     assert '"aktion": "abrufweg"' in claude.eingaben[0]
