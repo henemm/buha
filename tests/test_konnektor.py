@@ -604,6 +604,16 @@ async def test_97_ac3_auswahl_ganz_und_mit_suche(mcp_client):
     assert all(s in konten for s in td.STEUER.values())
 
 
+
+async def test_372_auswahl_lieferanten_alphabetisch(mcp_client):
+    """#372: buchungsauswahl nennt die Lieferanten in derselben alphabetischen Reihenfolge wie BuHa, Konten nach Nummer."""
+    c = await _buchungen_client(mcp_client)
+    ganz = await c.ruf("buchungsauswahl")
+    zeilen = [z for z in ganz.splitlines() if z.startswith("• 70") or z.startswith("• 4")]
+    assert zeilen == ["• 70103 Beispiel Baumarkt KG", "• 70104 Beispiel Feinkost GmbH", "• 70101 Beispiel Hosting GmbH",
+                      "• 70102 Beispiel Mobilfunk AG", "• 4650 Bewirtung", "• 4920 Telefon und Internet",
+                      "• 4930 Bürobedarf", "• 4964 Software und Lizenzen"]
+
 async def test_97_ac3_ohne_datenbank_alle_steuer_moeglichkeiten(mcp_client):
     from belege import texte_de as td
 

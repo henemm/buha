@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import unicodedata
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -202,6 +203,12 @@ def _pruefe_teile(teile: list[dict], mehrere: bool, betrag: int | None) -> None:
             raise ValueError("Steuer des Teils ungültig")
 
 
+def _sortiername(name: str) -> str:
+    """#372: Schlüssel für die alphabetische Lieferantenliste: ohne Unterschied von Groß-/Kleinschreibung, Umlaute wie
+    ihr Grundbuchstabe (ä wie a, ß wie ss), unabhängig von der Spracheinstellung des Rechners; Ziffern vor Buchstaben."""
+    zerlegt = unicodedata.normalize("NFKD", name.casefold())
+    return "".join(c for c in zerlegt if not unicodedata.combining(c))
+
 class Speicher:
     def __init__(self, pfad: Path):
         pfad.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -358,7 +365,8 @@ class Speicher:
             db.close()
         liste = {art: [{"nummer": n, "name": namen[(n, a)]} for n, a in sorted(namen) if a == art]
                  for art in ("lieferant", "gegenkonto")}
-        return {"lieferanten": liste["lieferant"], "konten": liste["gegenkonto"],
+        lieferanten = sorted(liste["lieferant"], key=lambda x: (_sortiername(x["name"] or str(x["nummer"])), x["nummer"]))
+        return {"lieferanten": lieferanten, "konten": liste["gegenkonto"],
                 "steuer": [{"schluessel": s, "text": t} for s, t in STEUER.items()]}
 
     def setze_privat(self, sha256: str, privat: bool, jetzt: str) -> bool:
