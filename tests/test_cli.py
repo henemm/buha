@@ -1631,3 +1631,36 @@ def test_kurzfassung_ac3_relevanz_fragt_gepruefte_und_hochgeladene_einmal_nach(t
         assert e["kurzfassung"] == {"an": "Beispiel GmbH"} and e["vorschlag"] == "Beleg ablegen." and e["kurzfassung_am"]
     assert len(claude.aufrufe) == 2
     assert main(cfg + ["relevanz"]) == 0 and len(claude.aufrufe) == 2  # ein zweiter Lauf fragt nicht wieder
+
+
+def test_399_lauf_liest_gemerkte_hochgeladene_neu_vorschlag_mit_betrag(tmp_path, capsys):
+    """Echter Weg: in BuHa gegebene Datei (zwei erfundene Fahrkarten) mit dem alten, leeren Auslesestand gemerkt; der Lauf
+    (`zuordnen`) liest sie neu, danach steht sie an der Zahlung als Vorschlag mit gleichem Betrag. Archiv unberührt."""
+    from test_auslesen import ZWEI_FAHRKARTEN
+
+    from belege import config, dienst, vorlage, zuordnung
+
+    cfg = _zuordnen_bestand(tmp_path)
+    k = config.lade(tmp_path / "config.toml")
+    zustand = {"anhaenge": {}}
+    ordner = vorlage.hochgeladen_ordner(k.zustand_pfad)
+    h = vorlage.merke_hochgeladen(zustand, ordner, ZWEI_FAHRKARTEN, "Unknown.pdf", "unklar", "2026-12-28", k.regeln)
+    zustand["anhaenge"][h]["angaben"] = {"betrag": None, "datum": "2027-01-30", "aussteller": None, "nummer": None}
+    andere = {"stand": "offen", "mail_id": "m1", "teil_id": "1", "dateiname": "x.pdf", "datum": "2026-12-01",
+              "von": "a@b.example", "betreff": "x", "angaben": {"betrag": None, "datum": None}}
+    zustand["anhaenge"]["f" * 64] = dict(andere)
+    (tmp_path / "zustand.json").write_text(json.dumps(zustand), encoding="utf-8")
+    vorher = _stand(tmp_path)
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert AUSGABE.fullmatch(capsys.readouterr().out)
+    nachher = json.loads((tmp_path / "zustand.json").read_text(encoding="utf-8"))
+    assert nachher["anhaenge"][h]["angaben"]["betrag"] == 15000
+    assert nachher["anhaenge"][h]["angaben"]["datum"] == "2026-10-02"
+    assert nachher["anhaenge"][h]["angaben"]["positionen"] == [10000, 5000]
+    assert nachher["anhaenge"]["f" * 64] == andere  # aus dem Postfach: nicht neu geholt
+    assert _stand(tmp_path) == vorher
+    zahlung = {"finom_id": "T9", "betrag": -15000, "datum": "2026-10-03", "gegenpartei": "MUSTERBAHN", "zweck": ""}
+    kandidaten, gelernt = dienst._kandidaten(k, nachher)
+    [v] = [v for v in zuordnung.vorschlaege(zahlung, kandidaten, gelernt) if v["sha256"] == h]
+    assert "betrag" in v["gruende"]

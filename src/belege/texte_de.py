@@ -82,8 +82,9 @@ TEXTE = {
     "notiz.15.satz": "Bei einem neuen Lieferanten steht im Hinweis unter „Stimmt so“ jetzt „dieses Lieferanten“ statt des Dateinamens, bis du einen Lieferanten wählst.",  # #371
     "notiz.16.satz": "Die Leiste unten schwebt jetzt über dem Inhalt: Listen und Belegvorschau reichen bis an den unteren Rand, und der letzte Eintrag lässt sich ganz darüber schieben.",  # #370
     "notiz.17.satz": "Zu deinem Hinweis an einer Zahlung gibt es höchstens eine Rückfrage; deine Angaben gelten, und sonst steht dort der direkte Weg „Beleg nachreichen“.",  # #401
-    "notiz.18.satz": "Beim Prüfen einer Buchung kannst du jetzt einen neuen Lieferanten anlegen: bei „Lieferant“ „Neuer Lieferant …“ wählen.",  # #374
-    "notiz.18.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
+    "notiz.18.satz": "Die Meldung unten nach „Weglassen“ (mit „Rückgängig“) verschwindet jetzt nach einigen Sekunden von selbst.",  # #356
+    "notiz.19.satz": "Beim Prüfen einer Buchung kannst du jetzt einen neuen Lieferanten anlegen: bei „Lieferant“ „Neuer Lieferant …“ wählen.",  # #374
+    "notiz.19.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -784,7 +785,8 @@ EIGENBELEG = {
     "angabe.erstellt": "Erstellt am", "angabe.ersteller": "Erstellt von",
     "grund": "Zu dieser Zahlung gibt es nach Angabe des Betreibers keine Rechnung.",
     "bank": "Abbuchung vom {tag} über {betrag}, Kennung {nr}",
-    "frage.gegenstand": "Wofür war die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
-    "frage.empfaenger": "An wen ging die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
-    "frage.beides": "An wen ging die Zahlung und wofür war sie? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "frage.gegenstand": "Wofür war die Zahlung? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.empfaenger": "An wen ging die Zahlung? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.beides": "An wen ging die Zahlung und wofür war sie? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.schrift": "Wofür war die Zahlung? Bitte in lateinischer Schrift, andere kann ich im Eigenbeleg nicht abbilden.",
 }

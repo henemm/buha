@@ -56,7 +56,10 @@ def _angaben(fund: Fund, regeln) -> dict | None:
     betrag = int(abs(a.brutto) * 100) if a.brutto is not None and a.waehrung == "EUR" else None
     if a.quelle == "keine" or not (betrag or a.datum or a.leistungsdatum or a.aussteller or a.rechnungsnummer):
         return None
-    return {"betrag": betrag, "datum": a.datum or a.leistungsdatum, "aussteller": a.aussteller, "nummer": a.rechnungsnummer}
+    angaben = {"betrag": betrag, "datum": a.datum or a.leistungsdatum, "aussteller": a.aussteller, "nummer": a.rechnungsnummer}
+    if betrag is not None and a.positionen:  # #399: Einzelpreise in Cent, Summe = `betrag`
+        angaben["positionen"] = [int(abs(p) * 100) for p in a.positionen]
+    return angaben
 
 
 def aktualisiere(zustand: dict, bericht: Bericht, archiv: Archiv, regeln=None) -> None:
@@ -164,6 +167,18 @@ def merke_hochgeladen(zustand: dict, ordner: Path, daten: bytes, dateiname: str,
     elif eintrag["stand"] == WEGLASSEN:
         zurueck(zustand, h)
     return h
+
+
+def lies_hochgeladene_neu(zustand: dict, ordner: Path, regeln) -> bool:
+    """#399: Angaben der offenen, in BuHa gegebenen Dateien mit dem heutigen Auslesen neu setzen (die Datei liegt im
+    `ordner`, kein Postfach nötig). Fehlt die Datei oder ist nichts lesbar, bleibt der Eintrag. True, wenn sich etwas änderte."""
+    geaendert = False
+    for h, eintrag in mit_stand(zustand, OFFEN).items():
+        if eintrag.get("teil_id") != HOCHGELADEN or (fund := hole_datei(eintrag, h, None, ordner)) is None:
+            continue
+        if (a := _angaben(fund, regeln)) and a != eintrag.get("angaben"):
+            eintrag["angaben"], geaendert = a, True
+    return geaendert
 
 
 def hole_datei(eintrag: dict, h: str, service, ordner: Path | None, postfach=None) -> Fund | None:

@@ -687,6 +687,7 @@ def _aus_json(text: str) -> Angaben:
     for feld in ("netto", "steuer", "brutto"):
         d[feld] = None if d.get(feld) is None else Decimal(d[feld])
     d["steuersaetze"] = [Decimal(s) for s in d.get("steuersaetze", [])]
+    d["positionen"] = [Decimal(p) for p in d.get("positionen", [])]  # #399
     d["teile"] = [Teil(*(Decimal(t[k]) for k in ("satz", "netto", "steuer"))) for t in d.get("teile", [])]
     return Angaben(**{k: v for k, v in d.items() if k in Angaben.__dataclass_fields__})
 
