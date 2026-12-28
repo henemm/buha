@@ -1094,7 +1094,7 @@ async def automatik_schalten(anfrage: web.Request) -> web.Response:
     return _json({"ok": True})
 
 
-_REGEL_SCHLUESSEL = re.compile(r"[^\s/\x00-\x1f]{1,%d}" % zuordnung.REGEL_SCHLUESSEL_MAX)  # Schlüssel kommt aus normiert(); ob es ihn gibt, zeigt das Löschen
+_REGEL_SCHLUESSEL = re.compile(r"[^\s/\x00-\x1f]{1,%d}" % (zuordnung.REGEL_SCHLUESSEL_MAX + len(zuordnung.ZWECK) + zuordnung.ZWECK_MAX))  # Schlüssel kommt aus normiert(); ob es ihn gibt, zeigt das Löschen
 
 
 async def regel_aufheben(anfrage: web.Request) -> web.Response:
@@ -1220,7 +1220,7 @@ def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None
         return
     if aktion["aktion"] == "kein-beleg":
         grund = _grund({"grund": aktion["grund"]})
-        if not _zahlung_schreiben(anfrage, lambda s: s.kein_beleg(f, grund, jetzt, aktion["immer"])):
+        if not _zahlung_schreiben(anfrage, lambda s: s.kein_beleg(f, grund, jetzt, aktion["immer"], aktion.get("zweck"))):
             raise web.HTTPNotFound()
         return
     if not nachsuche.mit_namen(name):
