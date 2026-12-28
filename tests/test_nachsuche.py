@@ -419,3 +419,284 @@ def test_247_schon_vorhandene_adresse_zaehlt_nicht_doppelt(tmp_path):
     nachsuche.quelle_aendern(db, name=MUSTER, adressen=["alt0@muster-hosting.example", "neu0@muster-hosting.example"],
                              art="hinzu", jetzt="2026-03-13T10:00:00+00:00")
     assert len(_belegquelle(db)) == nachsuche.EIGENE_MAX
+
+
+# ==== #350: Bestätigungsmail einer genannten Belegquelle (docs/specs/fast/bestaetigungsmail-als-beleg.md) ============
+# genannte(pfad) -> {schluessel: {adresse}} nur art „hinzu“
+# bestaetigung(t, adressen, kurse, regeln, bekannt) -> Prüfung Fund → bool
+# gmail.importiere(..., bestaetigung=None); ERKENNUNG und ZUSTAND_ERKENNUNG in zustand.json. Alle Daten erfunden.
+
+DOMAIN = "Domain Beispiel Ltd"
+DOMAIN_SCHLUESSEL = "DOMAINBEISPIELLTD"
+BILLING = "billing@domain-beispiel.test"
+KURSE_350 = "Date,USD,GBP,\n2026-03-10,1.1000,0.8500,\n2026-03-09,1.0900,0.8400,\n"
+
+
+def _regeln_350():
+    from belege.erkennung import Regeln
+
+    return Regeln(empfaenger=["Muster GmbH"], private_karten=["4242"])
+
+
+def _text_350(betrag: str = "12,34 EUR", *, nummern: bool = True, datum: str = "2026-03-10", extra: str = "") -> str:
+    zeilen = ["Domain Beispiel Ltd", "Order Summary"]
+    if nummern:
+        zeilen += ["Order Number:", "DB-2026-0310", "Transaction ID", "TX5550123"]
+    zeilen += ([f"Date: {datum}"] if datum else []) + ["Domain renewal example.test, 1 year", f"Total: {betrag}"]
+    return "\n".join(zeilen) + "\n" + extra
+
+
+def _eml_350(text: str, von: str = f"Domain Beispiel <{BILLING}>", betreff: str = "Order Summary") -> bytes:
+    from email.message import EmailMessage
+
+    m = EmailMessage()
+    m["From"], m["To"], m["Subject"] = von, "buchhaltung@muster.example", betreff
+    m["Date"], m["Message-ID"] = "Tue, 10 Mar 2026 10:00:00 +0000", "<350-1@domain-beispiel.test>"
+    m.set_content(text)
+    return m.as_bytes()
+
+
+def _fund_350(text: str, von: str = f"Domain Beispiel <{BILLING}>"):
+    from belege import erkennung
+    from belege.eingang import gmail
+
+    daten = _eml_350(text, von)
+    return gmail.Fund("d1", gmail.MAIL_TEIL, "Mail_2026-03-10_Order_Summary.eml", daten, "2026-03-10T10:00:00+00:00",
+                      {"von": von, "betreff": "Order Summary"}, False, erkennung.mail_text(daten))
+
+
+def _zahlung_350(cent: int = -1234) -> dict:
+    return {"finom_id": "D1", "datum": "2026-03-10", "betrag": cent, "gegenpartei": DOMAIN, "zweck": "Erfunden"}
+
+
+def _pruefe_350(fund, *, adressen=None, kurse=None, bekannt=None, cent: int = -1234) -> bool:
+    from belege import erkennung
+    from belege import kurse as kurse_mod
+
+    adressen = {DOMAIN_SCHLUESSEL: {BILLING}} if adressen is None else adressen
+    tabelle = kurse_mod.Kurse.aus_text(KURSE_350) if kurse is None else kurse
+    pruefung = nachsuche.bestaetigung(_zahlung_350(cent), adressen, tabelle, _regeln_350(), bekannt or erkennung.Bekannt())
+    return pruefung(fund)
+
+
+def test_350_genannte_nur_hinzu_klein_geschrieben(tmp_path):
+    db, index = _bestand_158(tmp_path)  # gelernt: GELERNT_158 bei Muster Hosting
+    nachsuche.quelle_aendern(db, name=DOMAIN, adresse="Billing@Domain-Beispiel.test", art="hinzu",
+                             jetzt="2026-03-11T10:00")
+    nachsuche.quelle_aendern(db, name=MUSTER, adresse=EIGEN_158, art="hinzu", jetzt="2026-03-11T10:00")
+    nachsuche.quelle_aendern(db, name=MUSTER, adresse=EIGEN_158, art="aus", jetzt="2026-03-11T10:01")
+    assert nachsuche.genannte(db) == {DOMAIN_SCHLUESSEL: {BILLING}}
+    assert nachsuche.genannte(tmp_path / "fehlt.sqlite") == {}
+
+
+def test_350_ac2_bestaetigung_mit_eur_endbetrag():
+    assert _pruefe_350(_fund_350(_text_350())) is True
+
+
+def test_350_ac3_usd_im_spielraum_ja_ausserhalb_oder_ohne_kurs_nein():
+    from belege import kurse as kurse_mod
+
+    assert _pruefe_350(_fund_350(_text_350("USD 13.57"))) is True  # 13,57 / 1,10 = 12,34 €
+    assert _pruefe_350(_fund_350(_text_350("USD 14.20"))) is True  # 12,91 €: innerhalb 5 %
+    assert _pruefe_350(_fund_350(_text_350("USD 15.00"))) is False  # 13,64 €: außerhalb
+    assert _pruefe_350(_fund_350(_text_350("USD 13.57")), kurse=kurse_mod.Kurse([])) is False  # ohne Kurs
+    assert _pruefe_350(_fund_350(_text_350("USD 13.57", datum=""))) is False  # ohne Datum
+
+
+@pytest.mark.parametrize("fall", ["gelernt", "ohne_nummer", "cent", "privat", "empfaenger", "bekannt"])
+def test_350_ac4_jede_einzelne_abweichung_kein_beleg(fall):
+    from belege import erkennung
+
+    text, kw = _text_350(), {}
+    if fall == "gelernt":
+        kw["adressen"] = {}  # nur gelernt: unter den genannten Adressen steht der Absender nicht
+    elif fall == "ohne_nummer":
+        text = _text_350(nummern=False)
+    elif fall == "cent":
+        kw["cent"] = -1235
+    elif fall == "privat":
+        text = _text_350(extra="Paid with Visa **** 4242\n")
+    elif fall == "empfaenger":
+        text = _text_350(extra="Bill to\nAndere Firma GmbH\n")
+    else:
+        kw["bekannt"] = erkennung.Bekannt(rechnungen={erkennung.normiert("DB-2026-0310")})
+    assert _pruefe_350(_fund_350(text), **kw) is False
+
+
+def test_350_ac4_andere_gegenpartei_oder_anderer_absender_kein_beleg():
+    assert _pruefe_350(_fund_350(_text_350()), adressen={"ANDEREGMBH": {BILLING}}) is False
+    assert _pruefe_350(_fund_350(_text_350(), von="Fremd <billing@fremd.test>")) is False
+
+
+def _postfach_350(text: str, von: str = f"Domain Beispiel <{BILLING}>"):
+    from test_gmail import FakeGmail, mail_ohne_anhang
+
+    return FakeGmail({"d1": mail_ohne_anhang("Order Summary", text)}, {}, rohmails={"d1": _eml_350(text, von)})
+
+
+def _importiere_350(service, tmp_path, **kw):
+    from belege.archiv import LokalesArchiv
+    from belege.eingang import gmail
+
+    return gmail.importiere(service, LokalesArchiv(tmp_path / "archiv"), suche="from:x has:attachment", seit=None,
+                            endungen=["pdf"], min_bildgroesse_kb=30, index_pfad=tmp_path / "m.jsonl",
+                            regeln=_regeln_350(), suche_mail="from:x -has:attachment", **kw)
+
+
+def test_350_ac5_importiere_ohne_pruefung_wie_bisher(tmp_path):
+    b = _importiere_350(_postfach_350(_text_350()), tmp_path)
+    assert b.neu == [] and [u[2] for u in b.uebersprungen] == ["keine Rechnung im Mailtext"]
+
+
+def test_350_ac2_importiere_mit_pruefung_nimmt_die_mail_unveraendert_auf(tmp_path, monkeypatch):
+    from belege import erkennung
+    from belege.archiv import LokalesArchiv, dokument_schluessel
+
+    gruende, echt = [], erkennung.Urteil
+    monkeypatch.setattr(erkennung, "Urteil", lambda art, grund: gruende.append(grund) or echt(art, grund))
+    service = _postfach_350(_text_350())
+    gesehen = []
+    b = _importiere_350(service, tmp_path, bestaetigung=lambda f: gesehen.append(f.info["von"]) or True)
+    assert len(b.neu) == 1 and b.neu[0].dateiname.endswith(".eml") and b.uebersprungen == []
+    assert LokalesArchiv(tmp_path / "archiv").lese(dokument_schluessel(b.neu[0].sha256)) == service.rohmails["d1"]
+    assert gesehen and erkennung.BESTAETIGUNG in gruende
+
+
+def test_350_ac4_pruefung_lockert_nur_lockerbare_gruende(tmp_path):
+    # privat bezahlt bleibt kein Beleg, auch wenn die Prüfung wahr wäre; das Urteil bleibt das bisherige
+    privat = _postfach_350(_text_350(extra="Paid with Visa **** 4242\n"))
+    b = _importiere_350(privat, tmp_path, bestaetigung=lambda f: True)
+    assert b.neu == [] and [u[2] for u in b.uebersprungen] == ["mit privater Karte bezahlt"]
+    b = _importiere_350(_postfach_350(_text_350()), tmp_path / "zwei", bestaetigung=lambda f: False)
+    assert b.neu == [] and [u[2] for u in b.uebersprungen] == ["keine Rechnung im Mailtext"]
+
+
+def _domain_350(bestand, text: str, *, nennen: bool = True, lernen: bool = False, cent: float = 12.34):
+    """Offene Zahlung D1 an Domain Beispiel am 2026-03-10 und die Bestätigungsmail im Fake-Postfach."""
+    from test_gmail import mail_ohne_anhang
+
+    zahlungen = [_zahlung("D1", "2026-03-10", DOMAIN, betrag=cent)]
+    if lernen:
+        zahlungen.append(_zahlung("D0", "2026-02-10", DOMAIN, betrag=cent))
+    bewegungen.Speicher(bestand.db).speichere(zahlungen, "2026-03-11T05:17:00+00:00")
+    if lernen:
+        zuordnung.Speicher(bestand.db).speichere({}, [("D0", "d-alt", -1234, "name")], "2026-03-11T05:17:00+00:00")
+        manifest.anhaengen(bestand.db.parent / "manifest.jsonl", _eintrag("d-alt", von=f"Domain Beispiel <{BILLING}>"))
+    if nennen:
+        nachsuche.quelle_aendern(bestand.db, name=DOMAIN, adresse=BILLING, art="hinzu",
+                                 jetzt="2026-03-11T10:00:00+00:00")
+    bestand.service.nachrichten["d1"] = mail_ohne_anhang("Order Summary", text)
+    bestand.service.rohmails["d1"] = _eml_350(text)
+    return _sha(_eml_350(text))
+
+
+def test_350_ac2_nachsuche_archiviert_die_bestaetigung(bestand):
+    sha = _domain_350(bestand, _text_350())
+    assert main(bestand.cfg + ["nachsuchen", "--ohne-browser"]) == 0
+    assert bestand.index().count(sha) == 1
+    assert any(q.startswith(f"from:({BILLING}) ") for q in bestand.service.suchen)
+
+
+def test_350_ac3_nachsuche_usd_mit_kursdatei_ohne_kursdatei_nicht(bestand, tmp_path):
+    sha = _domain_350(bestand, _text_350("USD 13.57"))
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    assert sha not in bestand.index()  # keine Kursdatei: nur der Vergleich in Euro
+    (tmp_path / "ezb-kurse.csv").write_text(KURSE_350, encoding="utf-8")
+    (tmp_path / "zustand.json").unlink()  # die Zahlung neu durchsuchen
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    assert bestand.index().count(sha) == 1
+
+
+@pytest.mark.parametrize("fall", ["gelernt", "cent"])
+def test_350_ac4_nachsuche_archiviert_nicht(bestand, fall):
+    if fall == "gelernt":
+        sha = _domain_350(bestand, _text_350(), nennen=False, lernen=True)
+    else:
+        sha = _domain_350(bestand, _text_350("12,35 EUR"))
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    assert any(q.startswith(f"from:({BILLING}) ") for q in bestand.service.suchen)  # gesucht wurde
+    assert sha not in bestand.index()
+
+
+def test_350_ac11_protokoll_nur_zahlen(bestand, capsys):
+    _domain_350(bestand, _text_350())
+    capsys.readouterr()
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    aus = capsys.readouterr()
+    text = aus.out + aus.err
+    for verboten in (BILLING, "domain", "12,34", "12.34", "Order", "DB-2026"):
+        assert verboten.lower() not in text.lower(), verboten
+    assert re.sub(r"\d+", "N", text).strip().splitlines() == [
+        "N offene Zahlungen, N mit bekannter Quelle, N durchsucht, N Mails, N neu archiviert, N offen vorgemerkt"]
+
+
+@pytest.mark.parametrize("stand", [None, 0])
+def test_350_ac6_neuer_erkennungsstand_durchsucht_einmal_neu(bestand, tmp_path, stand):
+    alt = {"nachsuche": {"T1": [ADRESSE]}}
+    if stand is not None:
+        alt[nachsuche.ZUSTAND_ERKENNUNG] = stand
+    (tmp_path / "zustand.json").write_text(json.dumps(alt), encoding="utf-8")
+    bestand.uhr["heute"] = "2026-03-19"  # Zahltag + VOR + 2: sonst nur neue Adressen
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    assert any(q.startswith(f"from:({ADRESSE}) ") for q in bestand.service.suchen)
+    assert bestand.zustand()[nachsuche.ZUSTAND_ERKENNUNG] == nachsuche.ERKENNUNG == 1
+    assert bestand.zustand()["nachsuche"] == {"T1": [ADRESSE]}
+    bestand.service.suchen.clear()
+    assert main(bestand.cfg + ["nachsuchen"]) == 0
+    assert bestand.service.suchen == []
+
+
+def test_350_ac6_probelauf_und_gescheiterter_lauf_speichern_den_stand_nicht(bestand, tmp_path, monkeypatch):
+    from belege import cli
+
+    (tmp_path / "zustand.json").write_text(json.dumps({"nachsuche": {"T1": [ADRESSE]}}), encoding="utf-8")
+    vorher = (tmp_path / "zustand.json").read_bytes()
+    bestand.uhr["heute"] = "2026-03-19"
+    assert main(bestand.cfg + ["nachsuchen", "--trocken"]) == 0
+    assert bestand.service.suchen and (tmp_path / "zustand.json").read_bytes() == vorher
+
+    def kaputt(*a, **k):
+        raise RuntimeError("Postfach weg")
+
+    monkeypatch.setattr(cli.gmail, "importiere", kaputt)
+    assert main(bestand.cfg + ["nachsuchen"]) == 1
+    assert (tmp_path / "zustand.json").read_bytes() == vorher
+
+
+# ---- F001: PER_LINK ist nur lockerbar, wenn kein Link eine Datei geliefert hat ---------------------------------------
+LINK_TEXT_350 = ("Your invoice is ready\nhttps://portal.domain-beispiel.test/invoice/a1\n"
+                 "https://portal.domain-beispiel.test/invoice/b2\nOrder Number: DB-2026-0310\n")
+
+
+def _link_350(*ergebnisse):
+    from belege.eingang import linkabruf
+
+    folge = list(ergebnisse)
+    return lambda url: folge.pop(0) if folge else linkabruf.Ergebnis(None, "", "nicht erreichbar")
+
+
+def _postfach_link_350():
+    from test_gmail import FakeGmail, mail_ohne_anhang
+
+    betreff = "Ihre Rechnung steht bereit"
+    return FakeGmail({"d1": mail_ohne_anhang(betreff, LINK_TEXT_350)}, {},
+                     rohmails={"d1": _eml_350(LINK_TEXT_350, betreff=betreff)})
+
+
+@pytest.mark.parametrize("erster_ohne_daten", [False, True])
+def test_350_f001_link_datei_ohne_beleg_wird_nicht_zur_bestaetigung(tmp_path, erster_ohne_daten):
+    from belege.eingang import linkabruf
+
+    leer, datei = linkabruf.Ergebnis(None, "", "nicht erreichbar"), linkabruf.Ergebnis(_scan(), ".pdf", "")
+    abruf = _link_350(*([leer, datei] if erster_ohne_daten else [datei]))
+    b = _importiere_350(_postfach_link_350(), tmp_path, linkabruf=abruf, bestaetigung=lambda f: True)
+    assert b.neu == [] and len(b.unklar) == 1
+    if not erster_ohne_daten:
+        assert b.unklar[0][1].startswith("Link-Datei: ")
+
+
+def test_350_f001_linkabruf_ohne_datei_bleibt_lockerbar(tmp_path):
+    b = _importiere_350(_postfach_link_350(), tmp_path, linkabruf=_link_350(), bestaetigung=lambda f: True)
+    assert len(b.neu) == 1 and b.neu[0].dateiname.endswith(".eml") and b.unklar == []
+    ohne = _importiere_350(_postfach_link_350(), tmp_path / "ohne", linkabruf=_link_350(), bestaetigung=None)
+    assert ohne.neu == [] and [g for _, g in ohne.unklar] == ["nicht erreichbar"]
