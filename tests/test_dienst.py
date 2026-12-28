@@ -302,6 +302,10 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.22.punkt.3": "Vorsteuer wird dabei nicht abgezogen, dafür braucht es eine echte Rechnung.",
         "notiz.23.satz": "Sagst du im Hinweis, dass es keine Rechnung gibt, fragt BuHa nicht mehr danach, sondern schlägt dir einen Eigenbeleg vor.",  # #361
         "notiz.23.punkt.1": "Findet BuHa zu einer Ausgabe keinen Beleg, nennt es jetzt auch den Weg zum Eigenbeleg.",
+    "notiz.24.satz": "Beim Prüfen einer Buchung gibt es jetzt neben „Stimmt so“ auch „Stimmt nicht“.",  # #377
+    "notiz.24.punkt.1": "„Das ist kein Beleg“ nimmt die Datei aus der Prüfung und aus dem Paket ans Steuerbüro; die Zahlung ist wieder offen.",
+    "notiz.24.punkt.2": "„Falsche Zahlung“ löst nur die Zuordnung, der Beleg bleibt zum Prüfen.",
+    "notiz.24.punkt.3": "Mit „Rückgängig“ nimmst du es zurück. Die Datei im Archiv bleibt immer unverändert.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
