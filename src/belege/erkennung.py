@@ -335,11 +335,12 @@ OHNE_ANGABEN = "Belegwort ohne Betrag oder Nummer"
 IM_MAILTEXT = "Rechnung im Mailtext"
 LOCKERBAR = frozenset({OHNE_RECHNUNG, OHNE_BELEGWORT, OHNE_ANGABEN, PER_LINK})
 BESTAETIGUNG = "Bestätigung einer genannten Belegquelle"
-# #350: Bestell- oder Transaktionsnummer; der Wert steht in derselben oder der nächsten nicht leeren Zeile
+# #350: Bestell- oder Transaktionsnummer; der Wert steht in derselben oder der nächsten nicht leeren Zeile. Leerraum
+# außer dem Zeilenumbruch umfasst auch CR (Zeilenende CRLF) und das geschützte Leerzeichen echter Mails (AC-7).
 BESTELLNUMMER = re.compile(
     r"\b(?:Order (?:Number|No\.?|ID)|Transaction (?:ID|Number|No\.?)|Bestell-?(?:nummer|Nr\.?)"
     r"|Auftrags-?(?:nummer|Nr\.?)|Transaktionsnummer)(?![A-Za-zÄÖÜäöüß])"
-    r"[ \t]*:?[ \t]*(?:\n\s*)?([A-Z0-9/-]*\d[A-Z0-9/-]*)",
+    r"[^\S\n]*:?[^\S\n]*(?:\n\s*)?([A-Z0-9/-]*\d[A-Z0-9/-]*)",
     re.I,
 )
 # #235: Rechnungslink = https, Rechnungswort in Pfad oder Abfrage, kein Nie-öffnen-Merkmal (Abbestellen, Tracking …)

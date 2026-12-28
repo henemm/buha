@@ -17,8 +17,8 @@ from ..zuordnung import NACH, PROGRAMM, VOR, WARTEN, ZAHLUNGSDIENSTE
 
 ZUSTAND = "nachsuche"  # zustand.json: je finom_id die schon durchsuchten Adressen
 # #350: Stand der Erkennung; weicht der gespeicherte ab, werden offene Zahlungen einmal neu durchsucht. Künftige
-# Lockerungen erhöhen ERKENNUNG.
-ERKENNUNG = 1
+# Lockerungen erhöhen ERKENNUNG. 2: Nummernwert auch nach CRLF und geschütztem Leerzeichen (#350 AC-7).
+ERKENNUNG = 2
 ZUSTAND_ERKENNUNG = "nachsuche_erkennung"
 OHNE = "-in:sent -in:drafts -in:spam -in:trash"
 # #158 (ADR-0028): nur Änderungen des Betreibers; die gelernte Quelle bleibt eine Ableitung beim Lesen
