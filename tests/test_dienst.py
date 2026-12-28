@@ -266,6 +266,12 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.6.punkt.1": "BuHa prüft die Datei zuerst und zeigt, ob sie zu einer Zahlung passt, schon da ist oder kein Beleg ist.",
         "notiz.6.punkt.2": "Abgelegt wird erst, wenn du es bestätigst.",
         "notiz.7.satz": "Die Meldung „Aktualisiert“ bleibt jetzt stehen, bis du „OK“ tippst, auch wenn schon eine neue Version bereitliegt.",  # #318
+        # #316: Hilfe zum Installieren im Konto-Menü (Wortlaute aus der Spec)
+        "konto.installieren": "Als App installieren", "installieren.titel.rechner": "BuHa als App installieren",
+        "installieren.mac": "In Safari oben im Menü „Ablage“ auf „Zum Dock hinzufügen“ klicken.",
+        "installieren.sonst": "Im Menü des Browsers gibt es dafür „App installieren“ oder „Zum Startbildschirm hinzufügen“.",
+        "notiz.8.satz": "Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü.",
+        "notiz.8.punkt.1": "„Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 

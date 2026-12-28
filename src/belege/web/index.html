@@ -38,8 +38,9 @@
       <div class="konto-menue" id="kontoMenue" role="menu" aria-labelledby="kontoKnopf" hidden>
         <div class="konto-kopf" id="kontoKopf" role="none" hidden><span class="ueber" data-t="konto.version"></span><b id="versionWort"></b><span class="zeile-klein" data-t="version.zeile"></span></div>
         <div class="version-block" id="versionBlock" role="group" hidden><div id="versionStatus" aria-hidden="true"></div><button type="button" role="menuitem" tabindex="-1" id="versionKnopf"></button></div>
-        <button type="button" role="menuitem" tabindex="-1" id="kontoNeuigkeiten"><span data-t="konto.neu"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button type="button" role="menuitem" tabindex="-1" data-oeffnet="claude" data-t="claude.titel"></button>
+        <button type="button" role="menuitem" tabindex="-1" id="kontoInstallieren" data-t="konto.installieren"></button>
+        <button type="button" role="menuitem" tabindex="-1" id="kontoNeuigkeiten"><span data-t="konto.neu"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button type="button" role="menuitem" tabindex="-1" id="abmelden" data-t="aufgaben.abmelden"></button>
       </div>
       <div class="ansage" id="versionAnsage" aria-live="polite"></div>
@@ -271,7 +272,7 @@
   </main>
 </div>
 <div class="neu" id="installieren" role="status" hidden>
-  <strong data-t="installieren.titel"></strong><p data-t="installieren.satz"></p>
+  <strong data-t="installieren.titel"></strong><p data-t="installieren.satz"></p><div id="installierenRechner" data-t="installieren.sonst" hidden></div>
   <ol id="installierenIphone"><li data-t="installieren.iphone.teilen"></li><li data-t="installieren.iphone.home"></li><li data-t="installieren.iphone.hinzufuegen"></li></ol>
   <ol id="installierenAndroid" hidden><li data-t="installieren.android.menue"></li><li data-t="installieren.android.waehlen"></li></ol>
   <div class="neu-zeile"><button type="button" class="btn" id="installierenVerstanden" data-t="installieren.verstanden"></button><button type="button" class="btn quiet" id="installierenSpaeter" data-t="installieren.spaeter" hidden></button><button type="button" class="btn" id="installierenLos" data-t="installieren.los" hidden></button></div>

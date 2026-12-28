@@ -1,6 +1,6 @@
 // Die Web-App: Sie zeigt nur Texte aus dem Textkatalog (/api/texte/de); hier steht kein sichtbarer Wortlaut.
 
-import { eingabePruefenMit, installierenPruefen } from '/app/installieren.js';
+import { eingabePruefenMit, installierenPruefen, texteMit, vorrangMit } from '/app/installieren.js';
 import { hoeheBeobachten } from '/app/viewport.js';
 import { tastaturBeobachten } from '/app/tastatur.js';
 
@@ -1990,6 +1990,9 @@ let helfer = null, gewollt = false;
 const eingabeOffen = () => [...document.querySelectorAll('input, textarea')].some(f =>
   !['search', 'checkbox', 'radio', 'file', 'hidden', 'button', 'submit'].includes(f.type) && f.value.trim() && f.offsetParent);
 eingabePruefenMit(eingabeOffen);
+texteMit(k => T[k]);
+// #316 (BED-02): Die aus dem Menü gerufene Installieren-Karte steht allein; die Versionskarte behält ihren Zustand.
+vorrangMit(zurueck => { $('#neu').style.display = zurueck ? 'none' : ''; });
 const wartet = () => {
   const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
   return w && betreut && !eingabeOffen() && w !== betreut && w.state === 'installed' ? w : null;
@@ -2169,7 +2172,7 @@ function uebernehmen() {
   w.postMessage({ typ: 'uebernehmen' });
   setTimeout(() => location.reload(), 4000); // falls der Wechsel ausbleibt, lädt die Seite trotzdem neu
 }
-// #237: Nachsehen (version.pruefen) und Übernehmen (neu.laden) im Konto-Menü (Kopie von Paula #25). Eine wartende Fassung
+// #237: Nachsehen (version.pruefen) und Übernehmen (neu.laden) in #kontoMenue (Kopie von Paula #25). Eine wartende Fassung
 // bleibt dort erreichbar, auch nach #neuSpaeter. Ohne angemeldeten Helfer bleibt der Block verborgen.
 let pruefung = '', versionMeldung = ''; // pruefung: solange eine Prüfung läuft, der Schlüssel ihrer Meldung
 const worteWartend = new WeakMap(); // wartender Helfer -> sein Wort (null ohne)

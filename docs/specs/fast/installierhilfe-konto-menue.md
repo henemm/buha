@@ -19,8 +19,8 @@ Heute erscheint die Karte „BuHa auf den Startbildschirm“ genau einmal je Ger
 | `src/belege/web/installieren.js` | Aufruf aus dem Menü (zeigt die Karte unabhängig vom Merker); Auswahl der Variante je Gerät und Browser; Angebot des Browsers immer gemerkt, nach Gebrauch und nach `appinstalled` verworfen; Menüpunkt in der installierten App verborgen |
 | `src/belege/web/index.html` | Menüpunkt `#kontoInstallieren`; „Was ist neu“ rückt nach BED-09 hinter ihn; ein Absatz für den Satz am Rechner in der Karte |
 | `src/belege/web/app.js` | Versionskarte und „Aktualisiert“ halten sich zurück, solange die aus dem Menü gerufene Karte steht |
-| `src/belege/texte_de.py` | neue Wortlaute (unten), Änderungsnotiz 7 |
-| `tests/notizen_stand.json` | neuer Stand mit Notiz 7 |
+| `src/belege/texte_de.py` | neue Wortlaute (unten), Änderungsnotiz 8 |
+| `tests/notizen_stand.json` | neuer Stand mit Notiz 8 |
 
 Rund 40 bis 60 Zeilen App-Code. Doku: Nachtrag in ADR-0038 (Folge „keine Stelle zum erneuten Aufrufen“ entfällt, Rechner bekommt die Hilfe auf Abruf), `docs/architektur.md` Absatz „Konto-Menü“. Nicht dabei: die Karte, die von selbst einmal erscheint (bleibt wie in #285, auch nicht am Rechner); die Lage des Versionsknopfs oben im Menü (#237); andere Punkte aus BED-09.
 
@@ -47,8 +47,8 @@ Rund 40 bis 60 Zeilen App-Code. Doku: Nachtrag in ADR-0038 (Folge „keine Stell
 | `installieren.titel.rechner` | BuHa als App installieren | Titel der Karte außer auf iPhone, iPad und Android |
 | `installieren.mac` | In Safari oben im Menü „Ablage“ auf „Zum Dock hinzufügen“ klicken. | Variante 4 |
 | `installieren.sonst` | Im Menü des Browsers gibt es dafür „App installieren“ oder „Zum Startbildschirm hinzufügen“. | Variante 5 |
-| `notiz.7.satz` | Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü. | Änderungsnotiz |
-| `notiz.7.punkt.1` | „Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner. | Änderungsnotiz |
+| `notiz.8.satz` | Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü. | Änderungsnotiz |
+| `notiz.8.punkt.1` | „Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner. | Änderungsnotiz |
 
 ## Acceptance Criteria
 
@@ -61,7 +61,7 @@ Rund 40 bis 60 Zeilen App-Code. Doku: Nachtrag in ADR-0038 (Folge „keine Stell
 - **AC-7:** Given BuHa läuft als installierte App (`display-mode: standalone` oder `navigator.standalone`) / When man „Konto“ öffnet / Then fehlt „Als App installieren“, und die Pfeiltasten überspringen ihn.
 - **AC-8:** Given eine neue Version wartet und ihre Karte ist sichtbar / When man den Menüpunkt wählt / Then ist nur die Installieren-Karte sichtbar; nach „Verstanden“ erscheint die Versionskarte wieder.
 - **AC-9:** Given ein erster Besuch am Rechner und ein erster Besuch auf iPhone in Safari (kein Merker) / When die Seite geladen ist / Then verhält sich die von selbst kommende Karte wie in #285: am Rechner keine Karte, auf dem iPhone die Karte mit den drei Schritten; auf Android mit gesetztem Merker ruft BuHa bei `beforeinstallprompt` kein `preventDefault` auf (die Leiste des Browsers bleibt), merkt das Angebot aber für den Menüpunkt; die Tests `test_285_*` bleiben grün.
-- **AC-10:** Given der Textkatalog nach der Änderung / When die Notiz-Prüfungen laufen / Then sind alle neuen Wortlaute im Katalog (keiner in `app.js` oder `installieren.js`), Notiz 7 hat Satz und Punkt, und `tests/notizen_stand.json` endet mit dem neuen Stand und Notiz 7.
+- **AC-10:** Given der Textkatalog nach der Änderung / When die Notiz-Prüfungen laufen / Then sind alle neuen Wortlaute im Katalog (keiner in `app.js` oder `installieren.js`), Notiz 8 hat Satz und Punkt, und `tests/notizen_stand.json` endet mit dem neuen Stand und Notiz 8.
 
 ## Test Plan
 
