@@ -719,6 +719,12 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   Zahlung gehört die Prüfsumme der Datei. Der Abruf läuft in der Sperre des Laufs, vor der Schreib-Transaktion. Lässt
   sich keine Rechnung laden, antwortet der Dienst 422 `{"fehler": "link", "grund": …}` und nichts wird archiviert;
   trägt die Mail selbst Betrag und Nummer, kommt sie wie bisher allein ins Archiv.
+- **Link-Rechnungen nachladen (#278).** `belege link-nachladen` (`linkreparatur.py`) holt einmalig die Rechnung zu
+  Mails nach, die vor #249 nur als Mail (`quell_id <mail_id>/mail`) archiviert wurden: gleiche Regeln wie der tägliche
+  Lauf (`gmail.mit_link`, `gmail.nimm_fund`), Ablage als `<mail_id>/link`, in der Sperre des Laufs. Die Zahlung der Mail
+  bekommt über `Speicher.ergaenze_wie` eine zusätzliche Zeile mit der Prüfsumme der Datei (gleicher Betrag, gleiche
+  Regel); die Zeile der Mail bleibt, es wird nur eingefügt. Gehört die Datei schon einer anderen Zahlung, wird nichts
+  zugeordnet. Ein zweiter Lauf ändert nichts.
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)
