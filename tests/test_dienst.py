@@ -272,6 +272,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "installieren.sonst": "Im Menü des Browsers gibt es dafür „App installieren“ oder „Zum Startbildschirm hinzufügen“.",
         "notiz.8.satz": "Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü.",
         "notiz.8.punkt.1": "„Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner.",
+        # #326: wartende Fassung bei offenem Text
+        "version.erst_speichern": "Neue Version verfügbar – erst speichern, dann aktualisieren",
+        "notiz.9.satz": "Im Konto-Menü siehst du eine neue Version jetzt auch, während du noch schreibst.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
