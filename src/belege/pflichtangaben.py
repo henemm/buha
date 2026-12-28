@@ -32,6 +32,8 @@ class Pruefung:
 def pruefe(a: Angaben) -> Pruefung:
     if a.quelle == "keine":
         return Pruefung(pruefbar=False)
+    if a.hinweis == "eigenbeleg":  # #361: keine Rechnung; seine eigenen Angaben setzt `eigenbeleg.dokument` immer vollständig
+        return Pruefung(pruefbar=True)
     klein = a.brutto is not None and abs(a.brutto) <= KLEINBETRAG
     satz_oder_hinweis = bool(a.steuersaetze) or a.hinweis is not None
     pflicht = [

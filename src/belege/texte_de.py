@@ -728,6 +728,7 @@ STEUER = {"401": "19 % Vorsteuer", "402": "7 % Vorsteuer", "506": "EU-Ausland (S
          "511": "Ausland (Steuer schuldet der Empfänger)", "": "ohne Steuer"}
 GRUENDE = {  # technischer Grund aus kontierung.py → Satz für den Nutzer
     "nicht auf die Firma ausgestellt": "Nicht auf die Firma ausgestellt",
+    "Eigenbeleg auf Konto mit automatischer Vorsteuer": "Eigenbeleg ohne Vorsteuer, dieses Konto zieht sie aber von selbst ab",
     "möglicherweise Anlagegut": "Möglicherweise Anlagegut",
     "Lieferant mehrdeutig": "Zwei Firmennamen im Beleg",
     "Lieferant unbekannt": "Neuer Lieferant",
