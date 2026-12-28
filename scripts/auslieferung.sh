@@ -3,7 +3,8 @@
 #
 # Spielt den neuesten Stand von origin/main in diesen Klon ein, sobald der GitHub-Workflow „Tests“
 # für genau diesen Commit grün ist, und startet buha und buha-abnahme neu. Laufen dessen Tests noch,
-# kommt der neueste grüne Vorgänger, auch wenn der Ordner schon weiter vorgezogen ist (#386).
+# kommt der neueste grüne Vorgänger, auch wenn der Ordner schon weiter vorgezogen ist (#386). Dass
+# Claude-Sitzungen den Ordner gar nicht erst vorziehen, dafür sorgt sitzungsschalter (#388).
 # Scheitert ein Schritt, wird der alte Stand wiederhergestellt, der Commit unter
 # daten/auslieferung/gescheitert vermerkt (eine Zeile je Commit, die letzten 10, #390) und einmal
 # per Telegram gewarnt. Den Erfolgsstempel überwacht das Server-Monitoring (außerhalb dieses Repos).
@@ -208,8 +209,54 @@ ausliefern() {
     esac
 }
 
+# Schaltet in diesem Ordner das Vorziehen durch Claude-Sitzungen ab (agent-os-openspec:
+# main_folder.auto_sync, session_banner.behind_check), damit nur die Auslieferung ihn bewegt (#388,
+# ADR-0042). Die Werkzeuge lesen die erste gültige dieser Dateien; fehlen alle, entsteht
+# .claude/.settings.local.json. Schreibt nur bei Änderung; ein Fehler hält die Auslieferung nicht an.
+sitzungsschalter() {
+    python3 - "$REPO" <<'PY' || echo "Sitzungsschalter nicht gesetzt: Sitzungen können den Ordner weiter vorziehen."
+import json, os, sys, tempfile
+root = sys.argv[1]
+namen = [n for name in ("settings.local.json", ".settings.local.json")
+         for n in (os.path.join(".claude", name), name)]
+ziel, daten = os.path.join(".claude", ".settings.local.json"), {}
+for name in namen:
+    try:
+        with open(os.path.join(root, name)) as f:
+            daten = json.load(f)
+        ziel = name
+        break
+    except (OSError, ValueError):
+        daten = {}
+if not isinstance(daten, dict):
+    sys.exit(f"{ziel} ist kein JSON-Objekt.")
+soll = {"main_folder": {"auto_sync": False}, "session_banner": {"behind_check": False}}
+if all(isinstance(daten.get(a), dict) and daten[a].get(k) is False
+       for a, werte in soll.items() for k in werte):
+    sys.exit(0)
+for abschnitt, werte in soll.items():
+    if not isinstance(daten.get(abschnitt), dict):
+        daten[abschnitt] = {}
+    daten[abschnitt].update(werte)
+pfad = os.path.join(root, ziel)
+try:
+    os.makedirs(os.path.dirname(pfad), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(pfad), prefix=".schalter-")
+    with os.fdopen(fd, "w") as f:
+        json.dump(daten, f, indent=2)
+        f.write("\n")
+    if os.path.exists(pfad):
+        os.chmod(tmp, os.stat(pfad).st_mode & 0o777)
+    os.replace(tmp, pfad)
+except OSError as fehler:
+    sys.exit(f"{ziel}: {fehler}")
+print(f"Sitzungsschalter gesetzt in {ziel}: Sitzungen ziehen diesen Ordner nicht mehr vor.")
+PY
+}
+
 main() {
     cd "$REPO"
+    sitzungsschalter
     if [ -e daten/auslieferung.aus ]; then
         echo "Auslieferung pausiert (daten/auslieferung.aus)."
         stempeln

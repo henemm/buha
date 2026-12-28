@@ -1481,7 +1481,7 @@ function buchungZeigen() {
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
 }
-// ---- Lieferant anlegen (#374, ADR-0042): Der Name geht mit der Entscheidung an den Dienst, erst dort entsteht die Nummer. ----
+// ---- Lieferant anlegen (#374, ADR-0043): Der Name geht mit der Entscheidung an den Dienst, erst dort entsteht die Nummer. ----
 const NEU = 'neu', neuGewaehlt = () => $('#wahlLieferant').value === NEU, neuName = () => $('#lieferantName').value.trim().replace(/\s+/g, ' ');
 const lieferantFehlt = () => !$('#wahlLieferant').value || (neuGewaehlt() && !/[\p{L}\p{N}]/u.test(neuName()));
 function lieferantenFuellen(nummer) {

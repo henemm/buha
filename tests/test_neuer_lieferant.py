@@ -1,4 +1,4 @@
-"""#374 (ADR-0042): Beim Prüfen einer Buchung einen neuen Lieferanten anlegen. Alle Namen und Daten erfunden."""
+"""#374 (ADR-0043): Beim Prüfen einer Buchung einen neuen Lieferanten anlegen. Alle Namen und Daten erfunden."""
 import json
 import sqlite3
 

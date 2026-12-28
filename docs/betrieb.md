@@ -91,6 +91,13 @@ es ihn per fast-forward ein, installiert (`pip install -e '.[google,web]'`), pr�
   schon grün, spielt das Skript stattdessen den neuesten grünen Vorgänger ein; geprüft werden höchstens die letzten 10
   Commits, gescheiterte werden übersprungen), und nie bei lokalen Änderungen oder einem anderen Zweig als `main`. Enden die
   Tests ohne Aussage (`cancelled`, `skipped`, `neutral`, `stale`), wird nichts eingespielt und nicht gestempelt.
+- **Sitzungen ziehen den Ordner nicht vor** (#388, [ADR-0042](adr/0042-auslieferungsordner-bewegt-nur-die-auslieferung.md)):
+  Jeder Lauf, auch in Pause und Fenster, setzt in der örtlichen Schalterdatei der Sitzungswerkzeuge
+  `main_folder.auto_sync` und `session_banner.behind_check` auf `false` (die erste gültige von
+  `.claude/settings.local.json`, `settings.local.json`, `.claude/.settings.local.json`, `.settings.local.json`; fehlen
+  alle, entsteht `.claude/.settings.local.json`). Andere Einträge bleiben, geschrieben wird nur bei Änderung, ein Fehler
+  steht im Protokoll und hält die Auslieferung nicht an. Gilt nur auf dem Server; von Hand getipptes Nachziehen
+  (`git pull`, `sync-main`) bleibt möglich und wird wie bisher abgefangen.
 - **Pause:** `touch ~/henemm-buchfuhrung/daten/auslieferung.aus`; das Skript tut dann nichts außer dem Stempel, der
   Monitor zeigt „pausiert“. Weiter mit `rm ~/henemm-buchfuhrung/daten/auslieferung.aus`.
 - **Programmumgebung:** Lässt sich pip in `.venv` nicht starten, legt das Skript die Umgebung vor dem Einspielen neu an

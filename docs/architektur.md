@@ -235,7 +235,7 @@ automatisch aufgeteilt (#98), wenn die Teile sicher erkannt sind, sonst bleibt e
   nächsten `belege kontieren`). Antworten: 400 `werte` (fehlerhaft oder außerhalb der Auswahl), 404 unbekannt, 409
   `entschieden` (schon entschieden) oder `lauf` (Datenbank belegt), 503 `datenbank`; bei jedem Fehler wird nichts
   gespeichert. Mit `BUHA_NUR_LESEN=1` sofort 403 `nur-lesen`. Anmeldung und Herkunftsprüfung wie bei den anderen Routen.
-- Neuer Lieferant (#374, [ADR-0042](adr/0042-neuer-lieferant-beim-pruefen.md)): `{"neuer_lieferant": Name, "konto", "steuer"}` statt
+- Neuer Lieferant (#374, [ADR-0043](adr/0043-neuer-lieferant-beim-pruefen.md)): `{"neuer_lieferant": Name, "konto", "steuer"}` statt
   `lieferant` legt ihn mit der Entscheidung an (Tabelle `lieferant_neu`, nächste freie Nummer 70000–79999); die Antwort nennt
   ihn als `lieferant` `{nummer, name}`. Gibt es den Namen schon (`kontierung.namensschluessel`): 409 `lieferant` mit dem
   bestehenden, nichts gespeichert. `buchungen` und `gebucht` tragen dafür `aussteller` vom Beleg als Vorbelegung.

@@ -1,4 +1,4 @@
-# ADR-0042: Neuen Lieferanten beim Prüfen einer Buchung anlegen
+# ADR-0043: Neuen Lieferanten beim Prüfen einer Buchung anlegen
 
 - **Status:** gilt
 - **Datum:** 2026-12-28
