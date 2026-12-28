@@ -344,12 +344,15 @@ def _groesste_summe(zeilen: list[str]) -> Decimal | None:
 
 
 # #369: Zusatz zwischen Summenwort und Betrag (oder davor), der die Zeile zu Netto, Steuer, Rabatt oder Posten macht
-KEIN_RECHNUNGSBETRAG = re.compile(r"netto|\bnet\b|exkl|excl|ohne|before|pre-tax|Position|Posten|Stück|Artikel|\d|%",
-                                  re.I)
+KEIN_RECHNUNGSBETRAG = re.compile(r"netto|\bnet\b|exkl|excl|ohne|before|pre-tax|Position|Posten|Stück|Artikel|Zwischen"
+                                  r"|\bSteuer\b|\d|%", re.I)
+# unschädlich trotz Ziffern: „inkl. 19 % MwSt“, Datum („vom 12.03.2026“, „bis 01.02.“)
+INKL_SATZ = re.compile(r"\b(?:inkl|incl)\.?\s*\d{1,2}(?:[.,]\d+)?\s?%", re.I)
+DATUM_KURZ = re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{2,4})?")
 
 
 def _rechnungsbetrag(vor: str, zwischen: str) -> bool:
-    zwischen = ZAHL.sub(" ", zwischen)
+    zwischen = INKL_SATZ.sub(" inkl ", DATUM_KURZ.sub(" ", ZAHL.sub(" ", zwischen)))
     return not (NETTO.search(vor) or RABATT.search(vor + zwischen) or KEIN_RECHNUNGSBETRAG.search(zwischen)
                 or (STEUER.search(zwischen) and not re.search(r"\b(?:inkl|incl)", zwischen, re.I)))
 
