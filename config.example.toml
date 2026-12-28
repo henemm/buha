@@ -48,7 +48,7 @@ private_karten = []
 
 [recherche]
 # Belegrecherche durch Claude (`belege recherche`, #173, ADR-0029): nur Vorschläge, ändert Zuordnung und Archiv nicht.
-# Bleibt aus, bis die Messung (#175) vorliegt.
+# Der tägliche Lauf ruft sie auf (#178). Ohne Schwellen erscheinen Funde nur als Hinweis (ADR-0029, Nachtrag).
 aktiv = false
 modell = "sonnet"       # Modell für `claude -p`
 zeitgrenze = 120        # Sekunden je Aufruf

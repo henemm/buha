@@ -1,6 +1,6 @@
 # ADR-0029: Belegrecherche durch Claude: Programm sammelt, Claude urteilt, Funde sind nur Vorschläge
 
-- **Status:** gilt (Schritt 1; `[recherche] aktiv = false` bis zur Messung)
+- **Status:** gilt (seit 28.12.2026 im täglichen Lauf eingeschaltet, ohne Schwellen, siehe Nachtrag)
 - **Datum:** 2026-12-26
 - **Quelle:** Issue #173 (Epic #152), Spec `docs/specs/eingang/beleg-recherche.md`; baut auf ADR-0023 auf, berührt ADR-0008, ADR-0011, ADR-0021, ADR-0022
 - **Entscheidung von:** Betreiber (Anforderung „Claude recherchiert den Beleg je offener Zahlung“), Umsetzung Tech Lead
@@ -48,3 +48,16 @@ Weiter alles von Hand suchen (Nulllinie): sicher, aber jede offene Zahlung koste
 ## Folgen
 
 Für offene Ausgaben entstehen Vorschläge mit Sicherheit, Begründung und Fundort oder „nicht gefunden“ mit nächstem Schritt, ohne dass etwas zugeordnet, archiviert oder angezeigt wird. Vor dem Einschalten ist die Messung (#175) Pflicht; Anzeige und Zuordnen (#177), DATEV-Bestand als Quelle (#176), Ablehnen und Probezeit (#179) und Selbst-Ablegen (#180, eigene ADR) folgen als eigene Schritte. Auf dem Server muss `claude` angemeldet laufen; ist es nicht erreichbar, bleibt alles offen wie zuvor.
+
+## Nachtrag 28.12.2026: Einschalten ohne Schwellen (#178)
+
+- **Entscheidung von:** Betreiber (28.12.2026, „Ja, Belegsuche jetzt sofort einschalten.“), Vorschlag Tech Lead.
+- **Kontext:** Die Messung braucht mindestens `MINDEST` richtige Funde. Bestätigte Paare entstehen vor allem durch
+  Zuordnen von Hand; ohne eingeschaltete Recherche fehlen dafür die Vorschläge, die Messung wartete also auf Daten, die
+  erst das Einschalten liefert.
+- **Entscheidung:** Die Recherche darf ohne Schwellen eingeschaltet werden (`[recherche] aktiv = true`, täglicher Lauf
+  nach `belege relevanz`), solange nichts selbst abgelegt oder zugeordnet wird. Ohne Schwellen ist jeder Fund „schwach“
+  und erscheint in BuHa nur als Hinweis (#177). Die Messung bleibt Pflicht vor jeder Schwelle und vor dem Selbst-Ablegen
+  (#180); offen in #197.
+- **Alternative:** warten, bis genug Paare von Hand zugeordnet sind; verworfen, weil es Wochen dauern kann und die
+  Hinweise genau diese Paare schneller entstehen lassen.
