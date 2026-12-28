@@ -304,6 +304,22 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.23.punkt.1": "Findet BuHa zu einer Ausgabe keinen Beleg, nennt es jetzt auch den Weg zum Eigenbeleg.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
+        "pruefen.nicht": "Stimmt nicht",  # #377
+        "pruefen.nicht.titel": "Was stimmt nicht?",  # #377
+        "pruefen.nicht.kein": "Das ist kein Beleg",  # #377
+        "pruefen.nicht.kein.hinweis": "Werbung, Doppel oder Mail ohne Rechnung. Die Datei bleibt im Archiv, kommt aber nicht ins Paket.",  # #377
+        "pruefen.nicht.falsch": "Falsche Zahlung",  # #377
+        "pruefen.nicht.falsch.hinweis": "Der Beleg gehört nicht zu dieser Zahlung. Er bleibt zum Prüfen, die Zahlung wird wieder offen.",  # #377
+        "pruefen.nicht.abbrechen": "Abbrechen",  # #377
+        "pruefen.nicht.kein.fertig": "Kein Beleg: {datei}",  # #377
+        "pruefen.nicht.kein.zahlung": "Kein Beleg: {datei}. Die Zahlung ist wieder offen.",  # #377
+        "pruefen.nicht.falsch.fertig": "Zuordnung gelöst: {datei}",  # #377
+        "pruefen.nicht.falsch.zahlung": "Zuordnung gelöst: {datei}. Die Zahlung ist wieder offen.",  # #377
+        "pruefen.nicht.nichts.falsch": "Dieser Beleg gehört zu keiner Zahlung. Es gibt nichts zu lösen.",  # #377
+        "pruefen.nicht.zurueck.fehler": "Das lässt sich nicht mehr zurücknehmen.",  # #377
+        "pruefen.nicht.schon": "Dieser Beleg ist inzwischen als kein Beleg markiert.",  # #377
+        "beleg.pruefung": "Prüfung",  # #377
+        "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 

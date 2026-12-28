@@ -1866,7 +1866,7 @@ async function stimmtSo() {
   buchungZeigen();
   if (gemerkt) kurzMelden(gemerkt);
 }
-/** #377: Auswahl „Stimmt nicht“ ein- oder ausblenden; der Fokus geht auf die erste Wahl bzw. zurück auf den Knopf. */
+/** #377: die Auswahl der Gründe ein- oder ausblenden; der Fokus geht auf die erste Wahl bzw. zurück auf den Knopf. */
 function nichtWahlZeigen(zeigen) {
   $('#nichtWahl').hidden = !zeigen;
   $('#stimmtNicht').setAttribute('aria-expanded', String(zeigen));
