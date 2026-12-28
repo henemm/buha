@@ -1668,9 +1668,9 @@ def hinweis_durchgang(app: web.Application) -> None:
 
 async def _hinweis_arbeit(app: web.Application):
     """#206: Hintergrundaufgabe, solange `[hinweis] claude`: ein Durchgang beim Start, nach jedem Hinweis sofort,
-    sonst alle `abstand` Sekunden."""
+    sonst alle `abstand` Sekunden. #363: nie in der Abnahme-Instanz (`nur_lesen`), sie schreibt nicht."""
     k = app[KONFIG]
-    if k is None or not k.hinweis_claude:
+    if k is None or not k.hinweis_claude or app[ANMELDUNG].e.nur_lesen:
         yield
         return
     wecken = app[HINWEIS]["wecken"] = asyncio.Event()

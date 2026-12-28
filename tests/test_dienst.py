@@ -5392,6 +5392,19 @@ async def test_206_ac6_wartender_hinweis_wird_nach_dem_start_bearbeitet(zahlunge
     assert eintraege[-1]["bezug"] == eintraege[0]["nr"]
 
 
+async def test_363_abnahme_instanz_deutet_keine_hinweise(zahlungen_client, monkeypatch):
+    """Die Abnahme-Instanz (BUHA_NUR_LESEN=1) schreibt nie: ihre Hintergrundarbeit ruft Claude nicht und lässt den Stand."""
+    from belege import zahlungshinweis
+
+    claude = _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": FRAGE_206})
+    # GIVEN ein Hinweis auf „wartet“ und `[hinweis] claude` WHEN die Abnahme-Instanz startet
+    c = await _client_205(zahlungen_client, hinweis={"claude": True}, BUHA_NUR_LESEN="1", vor_start=lambda m: (
+        zahlungshinweis.speichere(m.bewegungen, "Z1", "Gehört zur Rechnung vom 3.12.", None, JETZT_206)))
+    await asyncio.sleep(0.3)
+    # THEN kein Aufruf, der Stand bleibt „wartet“
+    assert claude.eingaben == [] and [e["art"] for e in _eintraege_206(c)] == ["hinweis"]
+
+
 async def test_206_ac6_neuer_hinweis_waehrend_des_aufrufs_verwirft_das_alte_ergebnis(zahlungen_client, monkeypatch):
     from belege import zahlungshinweis
 
