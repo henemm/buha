@@ -1,6 +1,6 @@
 # ADR-0029: Belegrecherche durch Claude: Programm sammelt, Claude urteilt, Funde sind nur Vorschläge
 
-- **Status:** gilt (seit 28.12.2026 im täglichen Lauf eingeschaltet, ohne Schwellen, siehe Nachtrag)
+- **Status:** gilt (seit 28.12.2026 im täglichen Lauf eingeschaltet, Schwelle „sicher“ seit #197 gesetzt, siehe Nachträge)
 - **Datum:** 2026-12-26
 - **Quelle:** Issue #173 (Epic #152), Spec `docs/specs/eingang/beleg-recherche.md`; baut auf ADR-0023 auf, berührt ADR-0008, ADR-0011, ADR-0021, ADR-0022
 - **Entscheidung von:** Betreiber (Anforderung „Claude recherchiert den Beleg je offener Zahlung“), Umsetzung Tech Lead
@@ -61,3 +61,17 @@ Für offene Ausgaben entstehen Vorschläge mit Sicherheit, Begründung und Fundo
   (#180); offen in #197.
 - **Alternative:** warten, bis genug Paare von Hand zugeordnet sind; verworfen, weil es Wochen dauern kann und die
   Hinweise genau diese Paare schneller entstehen lassen.
+
+## Nachtrag 28.12.2026: Schwelle „sicher“ gesetzt (#197)
+
+- **Entscheidung von:** Betreiber (28.12.2026, „ja, Knopf Zuordnen bei sicheren Funden“), Vorschlag Tech Lead.
+- **Kontext:** Die Messung vom 28.12.2026 (mit den Zahlungen, deren Beleg im DATEV-Bestand liegt, als bekannte Paare)
+  hatte genug richtige Funde für Schwellen. Das Modell lag vor der Regel allein; ab einer Schwelle im unteren Bereich der
+  zulässigen Grenzen gab es weder falsche Funde noch Fehlgriffe in der Gegenprobe. Für „mittel“ ergab sich keine Schwelle.
+  Die Werte stehen nicht im Repo (ADR-0016); das Messergebnis liegt auf dem Server.
+- **Entscheidung:** `schwelle_sicher` steht seitdem in der `[recherche]`-Konfiguration des Servers, `schwelle_mittel`
+  bleibt leer. Sichere Funde zeigt BuHa mit dem Knopf „Zuordnen“ (#177); Selbst-Ablegen (#180) bleibt aus.
+- **Einschränkung:** Fast alle bekannten Paare der Messung stammen aus dem DATEV-Bestand, Paare aus dem Postfach sind
+  weiter wenige. Vor dem Selbst-Ablegen (#180) folgt deshalb eine Nachmessung mit Postfach-Paaren; erst sie darf das
+  Ablegen freigeben.
+- **Alternative:** Schwelle der Regel allein statt des Modells; verworfen, das Modell lag in der Messung vorn.
