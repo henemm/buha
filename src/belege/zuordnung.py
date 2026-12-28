@@ -916,10 +916,9 @@ def _versperrt(db: sqlite3.Connection, z: sqlite3.Row, eigene: set[str], geloest
                exemplare: dict[str, set[str]]) -> bool:
     """#375: Die Rechnung der Paarzeile `z` liegt inzwischen anders, als sie beim Lösen lag. #384: Eine Teilzahlung prüft jede
     geltende Zuordnung der Rechnung gegen den Rechnungsbetrag (`_teil_passt`), auch die, die schon beim Lösen bestand."""
-    woanders = _woanders(orte, exemplare, z["sha256"], eigene)
-    if z["regel"] == "teil" and woanders:
-        return not _teil_passt(db, z, geloest, orte, exemplare)
-    return woanders > z["b_vergeben"]
+    if z["regel"] == "teil" and any(orte.get(x) for x in {z["sha256"]} | exemplare.get(z["sha256"], set())):
+        return not _teil_passt(db, z, geloest, orte, exemplare)  # ohne Ausnahme für `eigene`: jede Zuordnung zählt
+    return _woanders(orte, exemplare, z["sha256"], eigene) > z["b_vergeben"]
 
 
 def _zu_loesen(db: sqlite3.Connection, sha256: str, grund: str) -> list[tuple]:

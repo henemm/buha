@@ -583,3 +583,11 @@ def test_ruecknahme_prueft_auch_die_teilzahlung_an_der_anderen_datei_von_damals(
         s.speichere({}, [("Z3", "B1b", 3000, "teil")], "j2")
     assert s.stimmt_nicht_zurueck("B1", "j3") == wieder
     assert sum(zuordnung.lies_euro(s.pfad).values()) <= 8000
+
+
+def test_ruecknahme_prueft_auch_die_andere_datei_an_einer_mitgeloesten_zahlung(tmp_path):  # #384, Gegenprüfung F004
+    s, _ = _teil(tmp_path, [5000, 3000], erste=(("Z1", "B1"), ("Z2", "B1")), exemplar=True)
+    assert s.stimmt_nicht("B1", "falsche_zahlung", "j1") == ["Z1", "Z2"]
+    assert s.nachreichen("Z2", "B1b", 8000, "j2", regel="manuell")
+    assert s.stimmt_nicht_zurueck("B1", "j3") is None
+    assert (_offen(s), s.lese()[1]) == (["Z1"], [("Z2", "B1b")])
