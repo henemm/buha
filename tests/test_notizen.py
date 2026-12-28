@@ -75,7 +75,7 @@ def test_ac1_notizen_im_katalog_sind_lueckenlos():
     assert [texte_de.TEXTE.get(f"notiz.1.punkt.{k}") for k in (1, 2, 3, 4)] == [
         "Vor dem Aktualisieren steht hier ein Satz dazu; „Mehr erfahren“ zeigt die Einzelheiten.",
         "Nach dem Aktualisieren zeigt BuHa einmal, was seit deinem letzten Besuch neu ist.",
-        "Jede Version hat einen Namen aus zwei Wörtern; du findest ihn unter „Tastenkürzel“.",
+        "Jede Version hat einen Namen aus zwei Wörtern; du findest ihn oben rechts unter „Konto“.",  # #266
         None]
 
 
@@ -140,3 +140,25 @@ def test_stand_pruefung_meldet_fehlende_notiz():
     # Die letzte Nummer ist nicht die höchste Notiz im Katalog.
     eine({"aaaa1111": 1, "bbbb2222": 2}, "bbbb2222", 3, '"bbbb2222": 3')
     eine({"aaaa1111": 1, "bbbb2222": 3}, "bbbb2222", 2, '"bbbb2222": 2')
+
+
+def test_266_ac10_neue_notiz_zum_konto_menue_und_ihr_stand():
+    # #266 AC-10: GIVEN der Textkatalog nach der Änderung / WHEN die Notiz-Prüfungen aus #238 laufen / THEN sind die
+    # Notizen lückenlos, die neue Notiz hat Satz und zwei Punkte, notiz.1.punkt.3 nennt „Konto“, und
+    # tests/notizen_stand.json endet mit dem neuen Stand und der neuen Nummer.
+    texte = texte_de.TEXTE
+    assert notizen_pruefen(texte) == []
+    assert "„Konto“" in texte["notiz.1.punkt.3"]
+    neu = [int(m.group(1)) for s, w in texte.items()
+           if (m := re.fullmatch(r"notiz\.(\d+)\.satz", s)) and w == "Oben rechts gibt es jetzt das Konto-Menü."]
+    assert len(neu) == 1, neu
+    n = neu[0]
+    assert n >= 2 and n == hoechste_notiz()
+    assert [texte.get(f"notiz.{n}.punkt.{k}") for k in (1, 2, 3)] == [
+        "Dort stehen der Name deiner Version, „Was ist neu“ und „Abmelden“.",
+        "„Was ist neu“ zeigt die Neuerungen aller Versionen, die neueste zuerst.",
+        None]
+    eintraege = json.loads(NOTIZEN_STAND.read_text(encoding="utf-8"))
+    staende = list(eintraege.items())
+    assert len(staende) >= 2 and staende[-1] == (dienst.STAND_DER_APP, n)
+    assert staende[-2][1] < n

@@ -1,0 +1,58 @@
+/* Entwurf #266: Szenen über dem heutigen Bildschirm. Farben, Schriften, Knöpfe und Dialog wie src/belege/web/app.css. */
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;src:url(schriften/bricolage-grotesque-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:300 900;src:url(schriften/figtree-latin-wght-normal.woff2) format("woff2")}
+:root{--bg:#F2F4F0;--surface:#FFFFFF;--col:#E8EBE5;--ink:#1A2521;--muted:#4C5752;--line:#D3D9D0;--accent:#1F6F5B;--on-accent:#FFFFFF;
+  --f-display:"Bricolage Grotesque","Figtree",system-ui,sans-serif;--f-text:"Figtree",system-ui,sans-serif;
+  --shadow:0 1px 2px rgba(20,30,25,.06),0 6px 16px -8px rgba(20,30,25,.18)}
+*{box-sizing:border-box}
+html,body{margin:0;width:1440px;height:900px;overflow:hidden}
+body{position:relative;background:var(--bg) url(heute.png) 0 0/1440px 900px no-repeat;color:var(--ink);font:400 15px/1.4 var(--f-text)}
+button{font:inherit;color:inherit}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* deckt den heutigen Knopf „Abmelden“ ab */
+.deckel{position:absolute;left:1176px;top:26px;width:110px;height:52px;background:var(--bg)}
+/* Konto-Knopf an der Stelle von „Abmelden“, rechtsbündig bei 1278px */
+.konto{position:absolute;right:162px;top:30px;display:flex;align-items:center;gap:8px;border:0;background:var(--surface);box-shadow:var(--shadow);
+  border-radius:99px;color:var(--accent);font-weight:600;min-height:44px;padding:0 12px 0 10px}
+.konto.offen{box-shadow:0 0 0 2px var(--accent),var(--shadow)}
+.konto .pfeil{width:16px;height:16px}
+/* A: kleines Menü unter dem Knopf */
+.menue{position:absolute;right:162px;top:82px;width:300px;background:var(--surface);border-radius:16px;padding:6px;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 8%,transparent),0 16px 40px -10px rgba(20,30,25,.35)}
+.menue .version{padding:10px 12px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.klein{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.wort{color:var(--accent);font:700 19px/1.25 var(--f-display);margin:2px 0}
+.version p{margin:0;color:var(--muted);font-size:14px}
+.eintrag{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;min-height:44px;padding:0 12px;border-radius:10px;font-weight:600}
+.eintrag.fokus{background:var(--col)}
+.eintrag .rechts{margin-left:auto;color:var(--muted)}
+.eintrag .punkt{width:8px;height:8px;border-radius:99px;background:var(--accent);margin-left:auto}
+/* Dialog wie .dialog (#hilfe) */
+.abdunkeln{position:absolute;inset:0;background:rgba(20,25,40,.35)}
+.dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:620px;max-height:760px;overflow:hidden;background:var(--surface);color:var(--ink);
+  border-radius:18px;box-shadow:0 20px 50px -10px rgba(0,0,0,.45);padding:22px 26px}
+.dkopfz{display:flex;justify-content:space-between;align-items:center}
+.dkopfz h2{font:700 1.5rem/1.1 var(--f-display);margin:0}
+.zu{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--accent);font-weight:600;min-height:44px}
+kbd{font:600 12px/1 var(--f-text);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:3px 6px;color:var(--muted);background:var(--bg)}
+.unter{margin:4px 0 14px;color:var(--muted)}
+ol.notizen{list-style:none;margin:0;padding:0}
+ol.notizen>li{padding:14px 0;border-top:1px solid var(--line)}
+ol.notizen>li:first-child{border-top:0;padding-top:4px}
+.satz{font-weight:700;margin:0 0 4px;display:flex;gap:10px;align-items:baseline}
+.marke{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);white-space:nowrap}
+ul.punkte{margin:0;padding-left:20px;color:var(--muted)}
+ul.punkte li+li{margin-top:3px}
+/* B: Konto-Feld, alles in einem */
+.feld{position:absolute;right:162px;top:82px;width:420px;background:var(--surface);border-radius:18px;padding:18px 20px 16px;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 8%,transparent),0 16px 40px -10px rgba(20,30,25,.35)}
+.feld .version{padding:0 0 14px;border-bottom:1px solid var(--line)}
+.feld h3{font:700 17px/1.2 var(--f-display);margin:14px 0 6px}
+.feld .liste{max-height:420px;overflow:hidden;position:relative}
+.feld .liste::after{content:"";position:absolute;left:0;right:0;bottom:0;height:36px;background:linear-gradient(transparent,var(--surface))}
+.feld .fuss{border-top:1px solid var(--line);margin-top:8px;padding-top:10px;display:flex;justify-content:space-between;align-items:center}
+.btn-q{border:0;background:var(--col);color:var(--ink);border-radius:12px;padding:0 16px;min-height:44px;font-weight:600}
+.leise{color:var(--muted);font-size:14px}
+.deckel{left:1016px;width:270px}
+.tk{position:absolute;right:290px;top:30px;display:flex;align-items:center;gap:10px;border:0;background:var(--surface);box-shadow:var(--shadow);border-radius:99px;min-height:44px;padding:0 14px 0 12px;font-weight:500}
+.tk kbd{font-size:12px;padding:3px 6px}

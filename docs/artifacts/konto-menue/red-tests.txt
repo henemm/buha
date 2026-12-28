@@ -1,0 +1,702 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/266-konto-menue
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 928 items / 873 deselected / 55 selected
+
+tests/test_notizen.py FF                                                 [  3%]
+tests/test_oberflaeche.py FF..FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF    [ 81%]
+tests/test_claude_fenster.py FF                                          [ 85%]
+tests/test_anmeldeseite.py FFFFFFFF                                      [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: assert ['Vor dem Akt...rzel“.', None] == ['Vor dem Akt...onto“.', None]
+      
+      At index 2 diff: 'Jede Version hat einen Namen aus zwei Wörtern; du findest ihn unter „Tastenkürzel“.' != 'Jede Version hat einen Namen aus zwei Wörtern; du findest ihn oben rechts unter „Konto“.'
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_notizen.py:75: AssertionError: assert ['Vor dem Akt...rzel“.', None] == ['Vor dem Akt...onto“.', None]
+E   AssertionError: assert '„Konto“' in 'Jede Version hat einen Namen aus zwei Wörtern; du findest ihn unter „Tastenkürzel“.'
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_notizen.py:151: AssertionError: assert '„Konto“' in 'Jede Version hat einen Namen aus zwei Wörtern; du findest ihn unter „Tastenkürzel“.'
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Belege" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - searchbox
+      - text: Dezember 2026 2 Belege
+      - button "Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026 10.12. E-Rechnung":
+        - text: Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026
+        - time: 10.12.
+        - text: E-Rechnung
+      - button "Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting 02.12.":
+        - text: Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting
+        - time: 02.12.
+      - text: November 2026 1 Beleg
+      - button "quittung-baumarkt.jpg Bild 28.11.":
+        - text: quittung-baumarkt.jpg Bild
+        - time: 28.11.
+      - paragraph: Beleg
+      - heading "Beispiel Mobilfunk AG" [level=2]
+      - paragraph: Ihre Rechnung Dezember 2026
+      - link "Original öffnen":
+        - /url: /api/belege/a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037/datei
+      - paragraph: Öffnet die archivierte Datei unverändert in einem neuen Fenster.
+      - term: Eingegangen
+      - definition: 10.12.2026, 08:15 Uhr
+      - term: Archiviert
+      - definition: 10.12.2026, 08:30 Uhr
+      - paragraph: Herkunft
+      - term: Quelle
+      - definition: Gmail
+      - term: Von
+      - definition: Beispiel Mobilfunk AG <rechnung@mobilfunk.beispiel>
+      - term: Betreff
+      - definition: Ihre Rechnung Dezember 2026
+      - term: Datei
+      - definition: mobilfunk-dezember.pdf · 1 KB
+      - term: Art
+      - definition: E-Rechnung (PDF)
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_oberflaeche.py:526: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Belege" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - searchbox
+      - text: Dezember 2026 2 Belege
+      - button "Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026 10.12. E-Rechnung":
+        - text: Beispiel Mobilfunk AG Ihre Rechnung Dezember 2026
+        - time: 10.12.
+        - text: E-Rechnung
+      - button "Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting 02.12.":
+        - text: Beispiel Hosting GmbH Rechnung R-4711 · Server-Hosting
+        - time: 02.12.
+      - text: November 2026 1 Beleg
+      - button "quittung-baumarkt.jpg Bild 28.11.":
+        - text: quittung-baumarkt.jpg Bild
+        - time: 28.11.
+      - paragraph: Beleg
+      - heading "Beispiel Mobilfunk AG" [level=2]
+      - paragraph: Ihre Rechnung Dezember 2026
+      - link "Original öffnen":
+        - /url: /api/belege/a5207f27f733345d6e0c312d2b37efb86a0148076c066f0c0bc206fb4d5cc037/datei
+      - paragraph: Öffnet die archivierte Datei unverändert in einem neuen Fenster.
+      - term: Eingegangen
+      - definition: 10.12.2026, 08:15 Uhr
+      - term: Archiviert
+      - definition: 10.12.2026, 08:30 Uhr
+      - paragraph: Herkunft
+      - term: Quelle
+      - definition: Gmail
+      - term: Von
+      - definition: Beispiel Mobilfunk AG <rechnung@mobilfunk.beispiel>
+      - term: Betreff
+      - definition: Ihre Rechnung Dezember 2026
+      - term: Datei
+      - definition: mobilfunk-dezember.pdf · 1 KB
+      - term: Art
+      - definition: E-Rechnung (PDF)
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_oberflaeche.py:526: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 3":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - searchbox
+      - tablist:
+        - tab "Anhänge 3" [selected]
+        - tab "Zahlungen 0"
+      - tabpanel "Anhänge 3":
+        - text: Offene Anhänge 3 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+          - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+          - time: 15.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+        - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+        - button "Zurückholen"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Hinweis an Claude" [level=3]
+      - list
+      - textbox "Hinweis an Claude …"
+      - button "Senden" [disabled]
+      - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+      - button "Archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_oberflaeche.py:4765: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben 3":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+      - searchbox
+      - tablist:
+        - tab "Anhänge 3" [selected]
+        - tab "Zahlungen 0"
+      - tabpanel "Anhänge 3":
+        - text: Offene Anhänge 3 Anhänge
+        - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+          - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+          - time: 18.12.
+        - button "Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg 15.12.":
+          - text: Beispiel Bahn Ihre Reiseunterlagen Fahrschein ohne Kaufbeleg
+          - time: 15.12.
+        - button "Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss 09.12.":
+          - text: Beispiel Software Ltd. Vertrag und Konditionen 2027 Abschluss
+          - time: 09.12.
+        - text: Weggelassene Beispiel Verein Neues im Dezember newsletter-dezember.pdf
+        - button "Zurückholen"
+      - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+      - paragraph: Offener Anhang
+      - heading "Beispiel Werkstatt GmbH" [level=2]
+      - paragraph: Ihr Auftrag 2026-118
+      - link "Anhang ansehen":
+        - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+      - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+      - term: Warum offen
+      - definition: Scan ohne lesbaren Text
+      - term: Eingegangen
+      - definition: 18.12.2026
+      - term: Von
+      - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+      - term: Datei
+      - definition: scan-auftrag-118.pdf
+      - heading "Hinweis an Claude" [level=3]
+      - list
+      - textbox "Hinweis an Claude …"
+      - button "Senden" [disabled]
+      - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst.
+      - button "Archivieren"
+      - button "Weglassen"
+      - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_oberflaeche.py:4765: AssertionError: Locator expected to be visible
+E   playwright._impl._errors.TimeoutError: Locator.get_attribute: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.get_attribute: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.get_attribute: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.get_attribute: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("header").get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for locator("header").get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_oberflaeche.py:8804: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" locator("header").get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for locator("header").get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "? Tastenkürzel"
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_oberflaeche.py:8804: AssertionError: Locator expected to be visible
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.focus: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.focus: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.focus: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.focus: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.focus: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.focus: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.focus: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.focus: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.evaluate: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:410: playwright._impl._errors.TimeoutError: Locator.evaluate: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.evaluate: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/channel_owner.py:410: playwright._impl._errors.TimeoutError: Locator.evaluate: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   AssertionError: assert {'konto.knopf...l': None, ...} == {'konto.knopf...ist neu', ...}
+      
+      Differing items:
+      {'konto.neu': None} != {'konto.neu': 'Was ist neu'}
+      {'konto.knopf': None} != {'konto.knopf': 'Konto'}
+      {'neu.liste.titel': None} != {'neu.liste.titel': 'Was ist neu'}
+      {'konto.version': None} != {'konto.version': 'Version'}
+      {'neu.liste.zeile': None} != {'neu.liste.zeile': 'Neueste Version zuerst.'}
+      {'neu.liste.diese': None} != {'neu.liste.diese': 'Diese Version'}
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_oberflaeche.py:9085: AssertionError: assert {'konto.knopf...l': None, ...} == {'konto.knopf...ist neu', ...}
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for get_by_role("button", name="Konto", exact=True)
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_anmeldeseite.py:137: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_anmeldeseite.py:137: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_anmeldeseite.py:137: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_anmeldeseite.py:137: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_anmeldeseite.py:137: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_anmeldeseite.py:137: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_anmeldeseite.py:137: AssertionError: Locator expected to be visible
+E   AssertionError: Locator expected to be visible
+    Actual value: None
+    Error: element(s) not found 
+    Call log:
+      - Expect "to_be_visible" get_by_role("button", name="Konto", exact=True) with timeout 5000ms
+      - waiting for get_by_role("button", name="Konto", exact=True)
+    
+    Aria snapshot:
+    - banner:
+      - text: BuHa
+      - heading "Aufgaben" [level=1]
+      - navigation:
+        - link "Aufgaben":
+          - /url: /
+        - link "Belege":
+          - /url: /#belege
+        - link "Übergabe":
+          - /url: /#uebergabe
+      - button "Abmelden"
+    - main:
+      - strong: Alles erledigt
+      - text: Im Moment wartet nichts auf dich.
+/Users/hem/Developer/buha/.claude/worktrees/266-konto-menue/tests/test_anmeldeseite.py:137: AssertionError: Locator expected to be visible
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_notizen.py::test_ac1_notizen_im_katalog_sind_lueckenlos - A...
+FAILED tests/test_notizen.py::test_266_ac10_neue_notiz_zum_konto_menue_und_ihr_stand
+FAILED tests/test_oberflaeche.py::test_12_ac4_leiste_liste_nach_monat_und_neuester_beleg[chromium]
+FAILED tests/test_oberflaeche.py::test_12_ac4_leiste_liste_nach_monat_und_neuester_beleg[webkit]
+FAILED tests/test_oberflaeche.py::test_165_ac5_tastenkuerzel_knopf_nur_mit_maus[chromium]
+FAILED tests/test_oberflaeche.py::test_165_ac5_tastenkuerzel_knopf_nur_mit_maus[webkit]
+FAILED tests/test_oberflaeche.py::test_238_karte_aktualisiert_weg_beim_abmelden_merker_bleibt[chromium]
+FAILED tests/test_oberflaeche.py::test_238_karte_aktualisiert_weg_beim_abmelden_merker_bleibt[webkit]
+FAILED tests/test_oberflaeche.py::test_versionswort_blatt_zeigt_laufende_fassung[chromium]
+FAILED tests/test_oberflaeche.py::test_versionswort_blatt_zeigt_laufende_fassung[webkit]
+FAILED tests/test_oberflaeche.py::test_versionswort_hinweis_zeigt_neue_fassung[chromium]
+FAILED tests/test_oberflaeche.py::test_versionswort_hinweis_zeigt_neue_fassung[webkit]
+FAILED tests/test_oberflaeche.py::test_versionswort_nach_aktualisieren[chromium]
+FAILED tests/test_oberflaeche.py::test_versionswort_nach_aktualisieren[webkit]
+FAILED tests/test_oberflaeche.py::test_versionswort_rueckfall_ohne_helfer[chromium]
+FAILED tests/test_oberflaeche.py::test_versionswort_rueckfall_ohne_helfer[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac1_knopf_konto_statt_abmelden_in_der_kopfzeile[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac1_knopf_konto_statt_abmelden_in_der_kopfzeile[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac2_menue_mit_versionskopf_und_drei_punkten[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac2_menue_mit_versionskopf_und_drei_punkten[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac3_tastatur_oeffnen_wandern_und_esc[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac3_tastatur_oeffnen_wandern_und_esc[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac4_klick_ausserhalb_und_tab_schliessen_kuerzel_ruhen[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac4_klick_ausserhalb_und_tab_schliessen_kuerzel_ruhen[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac5_abmelden_aus_dem_menue[chromium-klick]
+FAILED tests/test_oberflaeche.py::test_266_ac5_abmelden_aus_dem_menue[chromium-enter]
+FAILED tests/test_oberflaeche.py::test_266_ac5_abmelden_aus_dem_menue[webkit-klick]
+FAILED tests/test_oberflaeche.py::test_266_ac5_abmelden_aus_dem_menue[webkit-enter]
+FAILED tests/test_oberflaeche.py::test_266_ac6_was_ist_neu_zeigt_alle_notizen_neueste_zuerst[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac6_was_ist_neu_zeigt_alle_notizen_neueste_zuerst[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac7_schliessen_mit_esc_und_knopf_fokus_auf_konto_merker_bleibt[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac7_schliessen_mit_esc_und_knopf_fokus_auf_konto_merker_bleibt[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac9_tastenkuerzel_blatt_ohne_versionswort[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac9_tastenkuerzel_blatt_ohne_versionswort[webkit]
+FAILED tests/test_oberflaeche.py::test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen[chromium]
+FAILED tests/test_oberflaeche.py::test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen[webkit]
+FAILED tests/test_oberflaeche.py::test_266_klarstellung_claude_im_menue_oeffnet_das_fenster[chromium-klick]
+FAILED tests/test_oberflaeche.py::test_266_klarstellung_claude_im_menue_oeffnet_das_fenster[chromium-enter]
+FAILED tests/test_oberflaeche.py::test_266_klarstellung_claude_im_menue_oeffnet_das_fenster[webkit-klick]
+FAILED tests/test_oberflaeche.py::test_266_klarstellung_claude_im_menue_oeffnet_das_fenster[webkit-enter]
+FAILED tests/test_oberflaeche.py::test_266_texte_im_katalog_und_nicht_in_app_js
+FAILED tests/test_claude_fenster.py::test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse[chromium]
+FAILED tests/test_claude_fenster.py::test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse[webkit]
+FAILED tests/test_anmeldeseite.py::test_ac3_ganzer_weg_ueber_die_ansicht[chromium]
+FAILED tests/test_anmeldeseite.py::test_ac3_ganzer_weg_ueber_die_ansicht[webkit]
+FAILED tests/test_anmeldeseite.py::test_ac9_abmelden_zeigt_anmeldeseite[chromium]
+FAILED tests/test_anmeldeseite.py::test_ac9_abmelden_zeigt_anmeldeseite[webkit]
+FAILED tests/test_anmeldeseite.py::test_ac9_nach_abmelden_ist_die_sitzung_beendet[chromium]
+FAILED tests/test_anmeldeseite.py::test_ac9_nach_abmelden_ist_die_sitzung_beendet[webkit]
+FAILED tests/test_anmeldeseite.py::test_ac9_netz_weg_beim_abmelden_sitzung_bleibt[chromium]
+FAILED tests/test_anmeldeseite.py::test_ac9_netz_weg_beim_abmelden_sitzung_bleibt[webkit]
+========== 53 failed, 2 passed, 873 deselected in 1162.21s (0:19:22) ===========

@@ -90,7 +90,12 @@ kein Skript; Texte aus dem Katalog mit `html.escape`). Mit `BUHA_MAIL_DATEI` tr�
 `NichtAngemeldet` (dann zeigt die App die Anmeldung), bei jedem anderen Fehler und ohne Netz einen gewöhnlichen Fehler
 (Fehlerzeile beim Laden der Ansichten seit #281 „Kein Netz …“ bzw. „BuHa ist gerade gestört …“, auch beim Start aus dem Vorrat). `senden(pfad, körper)` schickt die drei Anmelde-Aufrufe
 als `POST` mit JSON und gibt den Status zurück (200 weiter, 401 Fehler „Code“, 429 „zu viele“, sonst und bei Netzfehler
-„Keine Verbindung.“). Der Knopf „Abmelden“ steht in der Kopfzeile der Liste.
+„Keine Verbindung.“). Abmelden steht seit #266 im Konto-Menü (Knopf „Konto“ oben rechts, siehe unten).
+
+**Konto-Menü (#266):** Der Knopf „Konto“ in der Kopfzeile öffnet ein Menü (`aria-haspopup="menu"`, Pfeiltasten, Esc) mit dem
+Versionswort (#236, fehlt, wenn keins bekannt ist), „Was ist neu“ (Dialog mit allen Notizen, neueste zuerst, die höchste
+trägt „Diese Version“), „Claude“ und „Abmelden“ (dieselbe Abmeldung wie zuvor). Das Versionswort steht nicht mehr im
+Tastenkürzel-Blatt. Markup in `index.html`, Steuerung in `app.js`, Wortlaute im Textkatalog.
 
 **Zeitgrenze für Anfragen (#239, Muster von Kotoba #72, ADR-0033):** Jeder Abruf der Web-App läuft über `anfrage()` in `app.js`
 mit `AbortController`; die Grenze gilt auch für das Lesen des Antworttexts (eine Antwort, die beginnt und stockt, hängt sonst

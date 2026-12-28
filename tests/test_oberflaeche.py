@@ -523,7 +523,7 @@ async def test_12_ac4_leiste_liste_nach_monat_und_neuester_beleg(belege_seite):
     await expect(seite.locator("h1")).to_have_text("Belege")
     await expect(leiste.get_by_role("link", name="Belege")).to_have_attribute("aria-current", "page")
     await expect(leiste.get_by_role("link", name="Aufgaben")).not_to_have_attribute("aria-current", "page")
-    abmelden = seite.get_by_role("button", name="Abmelden", exact=True)
+    abmelden = konto_knopf(seite)  # #266: „Abmelden“ steckt im Konto-Menü
     await expect(abmelden).to_be_visible()
     await expect(seite.locator("#belegListe .monat b")).to_have_text(["Dezember 2026", "November 2026"])
     await expect(seite.locator("#belegListe .monat span")).to_have_text(["2 Belege", "1 Beleg"])
@@ -535,7 +535,7 @@ async def test_12_ac4_leiste_liste_nach_monat_und_neuester_beleg(belege_seite):
     await expect(zeilen.nth(0).locator(".marke")).to_have_text("E-Rechnung")
     await expect(zeilen.locator(".marke")).to_have_count(1)
     await expect(seite.get_by_placeholder("Suchen: Absender, Betreff, Datei")).to_be_visible()
-    # Rechts der neueste Beleg; Liste links, Beleg rechts, die Leiste unten (#165), Abmelden oben rechts.
+    # Rechts der neueste Beleg; Liste links, Beleg rechts, die Leiste unten (#165), „Konto“ oben rechts (#266).
     await expect(seite.locator("#beleg h2")).to_have_text("Beispiel Mobilfunk AG")
     await expect(seite.locator("#belegBetreff")).to_have_text("Ihre Rechnung Dezember 2026")
     await expect(seite.locator("#beleg .dkopf")).to_have_text("Beleg")
@@ -1553,7 +1553,7 @@ async def test_57_ac7_knopf_im_kopf_und_schliessen(belege_seite):
     seite = await belege_seite()
     knopf_tk = seite.get_by_role("button", name="Tastenkürzel")
     await expect(knopf_tk).to_be_visible()
-    assert (await knopf_tk.bounding_box())["x"] > BREIT[0] / 2  # #165: oben rechts neben „Abmelden“
+    assert (await knopf_tk.bounding_box())["x"] > BREIT[0] / 2  # #165: oben rechts neben „Konto“ (#266)
     await knopf_tk.click()
     dialog = seite.get_by_role("dialog", name="Tastenkürzel")
     await expect(dialog).to_be_visible()
@@ -4795,7 +4795,7 @@ async def test_165_ac4_farben_wie_die_anderen_pwas(anhaenge_seite, schema):
 async def test_165_ac5_tastenkuerzel_knopf_nur_mit_maus(anhaenge_seite):
     seite = await anhaenge_seite()
     await expect(anhang_zeilen(seite)).to_have_count(3)
-    tk, ab = seite.get_by_role("button", name="Tastenkürzel"), seite.get_by_role("button", name="Abmelden", exact=True)
+    tk, ab = seite.get_by_role("button", name="Tastenkürzel"), konto_knopf(seite)  # #266: Konto statt Abmelden
     await expect(tk).to_be_visible()
     await expect(ab).to_be_visible()
     t, a = await tk.bounding_box(), await ab.bounding_box()
@@ -4804,7 +4804,7 @@ async def test_165_ac5_tastenkuerzel_knopf_nur_mit_maus(anhaenge_seite):
     for groesse in ((1024, 1366), HANDY):  # Tablet und Handy mit Touch
         beruehrt = await anhaenge_seite(groesse=groesse, touch=True)
         await expect(anhang_zeilen(beruehrt)).to_have_count(3)
-        await expect(beruehrt.get_by_role("button", name="Abmelden", exact=True)).to_be_visible()
+        await expect(konto_knopf(beruehrt)).to_be_visible()
         await expect(beruehrt.get_by_role("button", name="Tastenkürzel")).to_be_hidden()
 
 
@@ -7602,72 +7602,6 @@ async def test_251_ac9_uebersicht_der_kuerzel_nennt_beide_suchen(anhaenge_seite)
     await expect(zeile).to_have_count(1)
     await expect(zeile).to_contain_text("/")
 
-# ---- #236: Versionswort ---------------------------------------------------------------------------------------------
-
-async def test_versionswort_blatt_zeigt_laufende_fassung(buehne):
-    seite = await buehne()
-    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-    await helfer_bereit(seite)
-    wort = versionswort.name(dienst.STAND_DER_APP)
-    dialog = await hilfe_oeffnen(seite)
-    await expect(dialog.locator("#versionWort")).to_have_text(wort)
-    assert int(await seite.evaluate("getComputedStyle(document.querySelector('#versionWort')).fontWeight")) >= 600
-    await expect(dialog.locator("#version span")).to_have_text("So heißt die Version, die du gerade benutzt.")
-    assert not re.search(r"\d{4}|\d{1,2}\.\d{1,2}\.", await dialog.locator("#version").inner_text())  # kein Datum
-
-
-async def test_versionswort_hinweis_zeigt_neue_fassung(versionen):
-    seite, ausliefern = versionen
-    alt = versionswort.name(dienst.STAND_DER_APP)
-    ausliefern("eins")
-    neu = versionswort.name(stand_von("eins"))
-    assert alt != neu
-    await seite.evaluate(NACHSEHEN)
-    await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
-    await expect(seite.locator("#neuTitel")).to_have_text("Neue Version verfügbar")
-    await expect(seite.locator("#neuSatz")).to_have_text(f"{neu} · BuHa lädt dabei einmal neu.")
-    dialog = await hilfe_oeffnen(seite)
-    await expect(dialog.locator("#versionWort")).to_have_text(alt)  # das Blatt zeigt die laufende, nicht die wartende
-
-
-async def test_versionswort_nach_aktualisieren(versionen):
-    seite, ausliefern = versionen
-    ausliefern("eins")
-    await seite.evaluate(NACHSEHEN)
-    await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
-    async with seite.expect_navigation():
-        await seite.locator("#neuLaden").click()
-    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-    await helfer_bereit(seite)
-    await expect(seite.locator("#neu")).to_be_hidden()
-    dialog = await hilfe_oeffnen(seite)
-    await expect(dialog.locator("#versionWort")).to_have_text(versionswort.name(stand_von("eins")))
-
-
-async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused_port, browser, buha):
-    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
-    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
-                                        service_workers="block")
-    await buha.anmelden_im_browser(kontext, adresse)
-    seite = await kontext.new_page()
-    await seite.goto(adresse + "/")
-    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-    dialog = await hilfe_oeffnen(seite)
-    await expect(dialog.locator("#versionWort")).to_have_text(versionswort.name(dienst.STAND_DER_APP))
-    await kontext.close()
-    # Ohne jedes Wort bleibt die Zeile verborgen (nie ein leeres „·“).
-    kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
-                                        service_workers="block")
-    await buha.anmelden_im_browser(kontext, adresse)
-    seite = await kontext.new_page()
-    await seite.route("**/api/version", lambda r: r.abort())
-    await seite.goto(adresse + "/")
-    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-    await hilfe_oeffnen(seite)
-    await expect(seite.locator("#version")).to_be_hidden()
-    await kontext.close()
-
-
 # ---- #238: Änderungsnotizen in der Karte „Neue Version“ (docs/specs/fast/aenderungsnotizen.md) -------------------------
 # Die Notizen der wartenden Fassung kommen aus deren Vorrat; der Merker je Gerät liegt in localStorage. Alle Notizen hier
 # sind erfunden (`notizen_238`), nur Notiz 1 ist die echte aus dem Katalog.
@@ -7945,7 +7879,7 @@ async def test_238_karte_aktualisiert_weg_beim_abmelden_merker_bleibt(aiohttp_se
     await expect(karte).to_be_visible(timeout=15000)
     await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
     await merker_abwarten_238(seite, "3")
-    await seite.get_by_role("button", name="Abmelden", exact=True).click()
+    await abmelden_waehlen(seite)  # #266: über das Konto-Menü
     await expect(seite.locator("h1")).to_have_text("Anmelden")
     await expect(karte).to_be_hidden()
     assert await seite.evaluate(MERKER_LESEN_238) == "3"
@@ -8075,17 +8009,18 @@ async def test_239_ac3_der_upload_darf_laenger_dauern_als_zehn_sekunden(haengen,
 
 
 # ---- #236: Versionswort ---------------------------------------------------------------------------------------------
+# Seit #266 steht das Wort im Kopf des Konto-Menüs (nicht mehr im Tastenkürzel-Blatt).
 
 async def test_versionswort_blatt_zeigt_laufende_fassung(buehne):
     seite = await buehne()
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     await helfer_bereit(seite)
     wort = versionswort.name(dienst.STAND_DER_APP)
-    dialog = await hilfe_oeffnen(seite)
-    await expect(dialog.locator("#versionWort")).to_have_text(wort)
-    assert int(await seite.evaluate("getComputedStyle(document.querySelector('#versionWort')).fontWeight")) >= 600
-    await expect(dialog.locator("#version span")).to_have_text("So heißt die Version, die du gerade benutzt.")
-    assert not re.search(r"\d{4}|\d{1,2}\.\d{1,2}\.", await dialog.locator("#version").inner_text())  # kein Datum
+    menue = await konto_oeffnen(seite)
+    await expect(menue.get_by_text(wort, exact=True)).to_be_visible()
+    assert int(await menue.get_by_text(wort, exact=True).evaluate("e => getComputedStyle(e).fontWeight")) >= 600
+    await expect(menue.get_by_text(VERSION_ZEILE, exact=True)).to_be_visible()
+    assert not re.search(r"\d{4}|\d{1,2}\.\d{1,2}\.", await menue.inner_text())  # kein Datum
 
 
 async def test_versionswort_hinweis_zeigt_neue_fassung(versionen):
@@ -8098,8 +8033,9 @@ async def test_versionswort_hinweis_zeigt_neue_fassung(versionen):
     await expect(seite.locator("#neu")).to_be_visible(timeout=15000)
     await expect(seite.locator("#neuTitel")).to_have_text("Neue Version verfügbar")
     await expect(seite.locator("#neuSatz")).to_have_text(f"{neu} · BuHa lädt dabei einmal neu.")
-    dialog = await hilfe_oeffnen(seite)
-    await expect(dialog.locator("#versionWort")).to_have_text(alt)  # das Blatt zeigt die laufende, nicht die wartende
+    menue = await konto_oeffnen(seite)
+    await expect(menue.get_by_text(alt, exact=True)).to_be_visible()  # das Menü zeigt die laufende, nicht die wartende
+    await expect(menue.get_by_text(neu, exact=True)).to_have_count(0)
 
 
 async def test_versionswort_nach_aktualisieren(versionen):
@@ -8112,8 +8048,8 @@ async def test_versionswort_nach_aktualisieren(versionen):
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     await helfer_bereit(seite)
     await expect(seite.locator("#neu")).to_be_hidden()
-    dialog = await hilfe_oeffnen(seite)
-    await expect(dialog.locator("#versionWort")).to_have_text(versionswort.name(stand_von("eins")))
+    menue = await konto_oeffnen(seite)
+    await expect(menue.get_by_text(versionswort.name(stand_von("eins")), exact=True)).to_be_visible()
 
 
 async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused_port, browser, buha):
@@ -8124,10 +8060,10 @@ async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused
     seite = await kontext.new_page()
     await seite.goto(adresse + "/")
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-    dialog = await hilfe_oeffnen(seite)
-    await expect(dialog.locator("#versionWort")).to_have_text(versionswort.name(dienst.STAND_DER_APP))
+    menue = await konto_oeffnen(seite)
+    await expect(menue.get_by_text(versionswort.name(dienst.STAND_DER_APP), exact=True)).to_be_visible()
     await kontext.close()
-    # Ohne jedes Wort bleibt die Zeile verborgen (nie ein leeres „·“).
+    # Ohne jedes Wort entfällt der Kopf (nie ein leeres „·“); siehe auch #266 AC-8.
     kontext = await browser.new_context(viewport={"width": HANDY[0], "height": HANDY[1]}, locale="de-DE",
                                         service_workers="block")
     await buha.anmelden_im_browser(kontext, adresse)
@@ -8135,14 +8071,9 @@ async def test_versionswort_rueckfall_ohne_helfer(aiohttp_server, aiohttp_unused
     await seite.route("**/api/version", lambda r: r.abort())
     await seite.goto(adresse + "/")
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-    dialog = seite.get_by_role("dialog", name="Tastenkürzel")
-    for _ in range(5):  # WebKit nimmt die Taste mitunter erst, wenn die Seite fertig fokussiert ist
-        await seite.keyboard.press("?")
-        if await dialog.is_visible():
-            break
-        await seite.wait_for_timeout(300)
-    await expect(dialog).to_be_visible()
-    await expect(seite.locator("#version")).to_be_hidden()
+    menue = await konto_oeffnen(seite)
+    await expect(menue.get_by_text("Version", exact=True)).to_be_hidden()
+    await expect(menue.get_by_text(VERSION_ZEILE, exact=True)).to_be_hidden()
     await kontext.close()
 
 
@@ -9071,3 +9002,385 @@ async def test_280_ac7_im_hintergrund_keine_nachfrage(anhaenge_seite):
     await seite.evaluate(SICHT_280, "visible")
     await _zurueck_280(seite)
     await expect(anhang_zeilen(seite)).to_have_count(4)
+
+
+# ---- #266: Konto-Menü mit Version und „Was ist neu“ (docs/specs/fast/konto-menue.md) -------------------------------
+# Der Knopf „Konto“ ersetzt „Abmelden“ in der Kopfzeile; das Menü trägt oben das Versionswort, darunter „Was ist neu“,
+# „Claude“ und „Abmelden“. Versionswörter und Notizen in diesen Fällen sind erfunden.
+
+VERSION_ZEILE = "So heißt die Version, die du gerade benutzt."
+WAS_IST_NEU = re.compile(r"^\s*Was ist neu")  # der Pfeil „›“ dahinter gehört nicht zum Namen
+
+
+def konto_knopf(seite):
+    return seite.get_by_role("button", name="Konto", exact=True)
+
+
+def konto_menue(seite):
+    return seite.get_by_role("menu")
+
+
+def menuepunkt(seite, name):
+    if name == "Was ist neu":
+        return seite.get_by_role("menuitem", name=WAS_IST_NEU)
+    return seite.get_by_role("menuitem", name=name, exact=True)
+
+
+async def konto_oeffnen(seite):
+    """Klick auf „Konto“; gibt das sichtbare Menü zurück."""
+    await konto_knopf(seite).click()
+    menue = konto_menue(seite)
+    await expect(menue).to_be_visible()
+    return menue
+
+
+async def abmelden_waehlen(seite):
+    """Wie früher der Klick auf „Abmelden“, jetzt über das Konto-Menü."""
+    if await konto_knopf(seite).get_attribute("aria-expanded") != "true":
+        await konto_oeffnen(seite)
+    await menuepunkt(seite, "Abmelden").click()
+
+
+async def kurz_warten_266(seite):
+    await seite.wait_for_timeout(300)
+
+
+def notizen_266():
+    """Drei erfundene Notizen, die mittlere mit zwei Punkten; der echte Katalog ohne seine eigenen Notizen."""
+    texte = {k: v for k, v in texte_de.TEXTE.items() if not re.match(r"notiz\.\d+\.", k)}
+    texte.update({"notiz.1.satz": satz_238(1), "notiz.2.satz": satz_238(2), "notiz.2.punkt.1": punkt_238(2, 1),
+                  "notiz.2.punkt.2": punkt_238(2, 2), "notiz.3.satz": satz_238(3)})
+    return texte
+
+
+EIGENE_TEXTE_266 = """(d) => [...d.querySelectorAll('*')].map(e => [
+    [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\\s+/g, ' ').trim(),
+    Number(getComputedStyle(e).fontWeight)]).filter(([t]) => t)"""
+
+
+async def neu_dialog_oeffnen(seite):
+    await konto_oeffnen(seite)
+    await menuepunkt(seite, "Was ist neu").click()
+    dialog = seite.get_by_role("dialog", name="Was ist neu")
+    await expect(dialog).to_be_visible()
+    return dialog
+
+
+async def test_266_ac1_knopf_konto_statt_abmelden_in_der_kopfzeile(buehne):
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    kopf = seite.locator("header")
+    konto = kopf.get_by_role("button", name="Konto", exact=True)
+    await expect(konto).to_be_visible()
+    await expect(konto).to_have_attribute("aria-haspopup", "menu")
+    await expect(konto).to_have_attribute("aria-expanded", "false")
+    ziel = await konto.get_attribute("aria-controls")
+    assert ziel, "aria-controls fehlt"
+    await expect(seite.locator(f"#{ziel}")).to_have_attribute("role", "menu")
+    await expect(kopf.get_by_role("button", name="Abmelden", exact=True)).to_have_count(0)
+    await expect(seite.get_by_role("menuitem")).to_have_count(0)  # das Menü ist zu
+    kasten = await konto.bounding_box()
+    assert kasten["x"] > DESKTOP[0] / 2 and kasten["y"] < 80  # oben rechts
+    # Ohne Anmeldung kein Konto, wie früher kein „Abmelden“.
+    ohne = await buehne(DESKTOP, anmelden=False)
+    await expect(ohne.locator("h1")).to_have_text("Anmelden")
+    await expect(konto_knopf(ohne)).to_be_hidden()
+
+
+async def test_266_ac2_menue_mit_versionskopf_und_drei_punkten(buehne, monkeypatch):
+    monkeypatch.setattr(dienst, "STAND_DER_APP", stand_von("konto"))
+    wort = versionswort.name(stand_von("konto"))
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    menue = await konto_oeffnen(seite)
+    await expect(konto_knopf(seite)).to_have_attribute("aria-expanded", "true")
+    await expect(menue.get_by_text("Version", exact=True)).to_be_visible()
+    await expect(menue.get_by_text(wort, exact=True)).to_be_visible()
+    await expect(menue.get_by_text(VERSION_ZEILE, exact=True)).to_be_visible()
+    farbe = await menue.get_by_text(wort, exact=True).evaluate("e => getComputedStyle(e).color")
+    assert farbe == AKZENT["hell"]
+    await expect(menue.get_by_role("menuitem")).to_have_text([WAS_IST_NEU, re.compile(r"^\s*Claude\s*$"),
+                                                              re.compile(r"^\s*Abmelden\s*$")])
+    # Der Kopf ist kein Menüpunkt und steht über den Punkten; das Menü steht rechtsbündig unter dem Knopf.
+    kopf = await menue.get_by_text(wort, exact=True).bounding_box()
+    erster = await menuepunkt(seite, "Was ist neu").bounding_box()
+    assert kopf["y"] + kopf["height"] <= erster["y"]
+    knopf, kasten = await konto_knopf(seite).bounding_box(), await menue.bounding_box()
+    assert kasten["y"] >= knopf["y"] + knopf["height"] - 1
+    assert abs((kasten["x"] + kasten["width"]) - (knopf["x"] + knopf["width"])) <= 2
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+
+
+async def test_266_ac3_tastatur_oeffnen_wandern_und_esc(buehne):
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    konto, menue = konto_knopf(seite), konto_menue(seite)
+    # Enter öffnet, Fokus auf dem ersten Punkt; Pfeil runter wandert; Esc schließt und gibt den Fokus zurück.
+    await konto.focus()
+    await seite.keyboard.press("Enter")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(konto).to_have_attribute("aria-expanded", "true")
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")  # umlaufend
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("ArrowUp")  # umlaufend rückwärts
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("Home")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("End")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("Escape")
+    await expect(menue).to_be_hidden()
+    await expect(konto).to_have_attribute("aria-expanded", "false")
+    await expect(konto).to_be_focused()
+    # Leertaste öffnet ebenso.
+    await seite.keyboard.press(" ")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("Escape")
+    await expect(konto).to_be_focused()
+    # Pfeil runter auf dem Knopf: erster Punkt; Pfeil hoch: letzter Punkt.
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("Escape")
+    await expect(konto).to_be_focused()
+    await seite.keyboard.press("ArrowUp")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("Escape")
+    await expect(menue).to_be_hidden()
+    await expect(konto).to_be_focused()
+
+
+async def test_266_ac4_klick_ausserhalb_und_tab_schliessen_kuerzel_ruhen(buehne):
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    hilfe = seite.get_by_role("dialog", name="Tastenkürzel")
+    await hilfe_oeffnen(seite)  # die Seite nimmt Tasten an (WebKit, siehe #236 Rückfall)
+    await seite.keyboard.press("Escape")
+    await expect(hilfe).to_be_hidden()
+    konto, menue = konto_knopf(seite), konto_menue(seite)
+    # Klick außerhalb
+    await konto_oeffnen(seite)
+    await seite.locator("#leer").click()
+    await expect(menue).to_be_hidden()
+    await expect(konto).to_have_attribute("aria-expanded", "false")
+    # Tab
+    await konto.focus()
+    await seite.keyboard.press("Enter")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("Tab")
+    await expect(menue).to_be_hidden()
+    await expect(konto).to_have_attribute("aria-expanded", "false")
+    # Bei offenem Menü öffnet ? kein Blatt.
+    await konto.focus()
+    await seite.keyboard.press("Enter")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("?")
+    await kurz_warten_266(seite)
+    await expect(hilfe).to_be_hidden()
+    await seite.keyboard.press("Escape")
+    await expect(menue).to_be_hidden()
+
+
+@pytest.mark.parametrize("wie", ["klick", "enter"])
+async def test_266_ac5_abmelden_aus_dem_menue(buehne, wie):
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    async with seite.expect_request(lambda a: a.url.endswith("/api/anmeldung/abmelden")):
+        if wie == "klick":
+            await konto_oeffnen(seite)
+            await menuepunkt(seite, "Abmelden").click()
+        else:
+            await konto_knopf(seite).focus()
+            await seite.keyboard.press("ArrowUp")
+            await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+            await seite.keyboard.press("Enter")
+    await expect(seite.locator("h1")).to_have_text("Anmelden")
+    await expect(konto_knopf(seite)).to_be_hidden()
+    assert await seite.evaluate(STATUS_AUFGABEN) == 401
+
+
+async def test_266_ac6_was_ist_neu_zeigt_alle_notizen_neueste_zuerst(buehne, monkeypatch):
+    monkeypatch.setattr(texte_de, "TEXTE", notizen_266())
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    dialog = await neu_dialog_oeffnen(seite)
+    await expect(konto_menue(seite)).to_be_hidden()
+    await expect(dialog.get_by_role("heading", name="Was ist neu", exact=True)).to_be_visible()
+    await expect(dialog.get_by_text("Neueste Version zuerst.", exact=True)).to_be_visible()
+    await expect(dialog.get_by_role("button", name="Schließen", exact=True)).to_be_visible()
+    await expect(dialog.get_by_text("Diese Version", exact=True)).to_have_count(1)
+    texte = await dialog.evaluate(EIGENE_TEXTE_266)
+    reihe = [t for t, _ in texte if t.startswith("Beispiel:") or t == "Diese Version"]
+    erwartet = [satz_238(3), satz_238(2), punkt_238(2, 1), punkt_238(2, 2), satz_238(1)]
+    assert [t for t in reihe if t != "Diese Version"] == erwartet
+    assert reihe.index("Diese Version") < reihe.index(satz_238(2))  # nur die höchste trägt die Marke
+    gewicht = dict(texte)
+    for n in (1, 2, 3):
+        assert gewicht[satz_238(n)] >= 600, n  # der Satz fett
+    await expect(dialog.locator("li")).to_have_text([punkt_238(2, 1), punkt_238(2, 2)])  # Punkte als Liste
+
+
+async def test_266_ac7_schliessen_mit_esc_und_knopf_fokus_auf_konto_merker_bleibt(buehne, monkeypatch):
+    monkeypatch.setattr(texte_de, "TEXTE", notizen_266())
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await merker_abwarten_238(seite, "3")
+    vorher = await seite.evaluate(MERKER_LESEN_238)
+    dialog = await neu_dialog_oeffnen(seite)
+    await seite.keyboard.press("Escape")
+    await expect(dialog).to_be_hidden()
+    await expect(konto_knopf(seite)).to_be_focused()
+    assert await seite.evaluate(MERKER_LESEN_238) == vorher
+    dialog = await neu_dialog_oeffnen(seite)
+    await dialog.get_by_role("button", name="Schließen", exact=True).click()
+    await expect(dialog).to_be_hidden()
+    await expect(konto_knopf(seite)).to_be_focused()
+    assert await seite.evaluate(MERKER_LESEN_238) == vorher
+
+
+async def test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar(aiohttp_server, aiohttp_unused_port, browser, buha):
+    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
+    kontext = await browser.new_context(viewport={"width": DESKTOP[0], "height": DESKTOP[1]}, locale="de-DE",
+                                        service_workers="block")
+    await buha.anmelden_im_browser(kontext, adresse)
+    seite = await kontext.new_page()
+    await seite.route("**/api/version", lambda r: r.abort())
+    await seite.goto(adresse + "/")
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    menue = await konto_oeffnen(seite)
+    await kurz_warten_266(seite)
+    await expect(menue.get_by_text("Version", exact=True)).to_be_hidden()
+    await expect(menue.get_by_text(VERSION_ZEILE, exact=True)).to_be_hidden()
+    await expect(menue.get_by_role("menuitem")).to_have_text([WAS_IST_NEU, re.compile(r"^\s*Claude\s*$"),
+                                                              re.compile(r"^\s*Abmelden\s*$")])
+    await menuepunkt(seite, "Was ist neu").click()
+    dialog = seite.get_by_role("dialog", name="Was ist neu")
+    await expect(dialog).to_be_visible()
+    await seite.keyboard.press("Escape")
+    await expect(dialog).to_be_hidden()
+    await abmelden_waehlen(seite)
+    await expect(seite.locator("h1")).to_have_text("Anmelden")
+    await kontext.close()
+
+
+async def test_266_ac9_tastenkuerzel_blatt_ohne_versionswort(buehne):
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)
+    wort = versionswort.name(dienst.STAND_DER_APP)
+    menue = await konto_oeffnen(seite)
+    await expect(menue.get_by_text(wort, exact=True)).to_be_visible()  # das Wort ist geladen
+    await seite.keyboard.press("Escape")
+    await expect(menue).to_be_hidden()
+    dialog = await hilfe_oeffnen(seite)
+    await expect(dialog.get_by_text(wort)).to_have_count(0)
+    await expect(dialog.get_by_text(VERSION_ZEILE)).to_have_count(0)
+
+
+async def test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen(buehne):
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    konto = konto_knopf(seite)
+    # Wie #237 später: ein Block mit eigenem Menüpunkt in einem verborgenen Vorfahren vor dem ersten Punkt, dazu ein
+    # selbst verborgener Punkt vor „Abmelden“.
+    await konto.evaluate("""k => {
+        const m = document.getElementById(k.getAttribute('aria-controls'));
+        const punkte = m.querySelectorAll('[role=menuitem]');
+        const block = document.createElement('div'); block.hidden = true;
+        const a = document.createElement('button'); a.type = 'button'; a.setAttribute('role', 'menuitem');
+        a.textContent = 'Probe verborgen A'; block.append(a);
+        punkte[0].parentNode.insertBefore(block, punkte[0]);
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem');
+        b.textContent = 'Probe verborgen B'; b.hidden = true;
+        const letzter = punkte[punkte.length - 1];
+        letzter.parentNode.insertBefore(b, letzter);
+    }""")
+    fokus = "() => document.activeElement.textContent.trim()"
+    await konto.focus()
+    await seite.keyboard.press("Enter")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("ArrowUp")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("ArrowUp")
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("End")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("Home")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    assert not (await seite.evaluate(fokus)).startswith("Probe")
+    await seite.keyboard.press("Escape")
+    await expect(konto).to_be_focused()
+    await seite.keyboard.press("ArrowUp")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("Escape")
+
+
+@pytest.mark.parametrize("wie", ["klick", "enter"])
+async def test_266_klarstellung_claude_im_menue_oeffnet_das_fenster(buehne, wie):
+    seite = await buehne(DESKTOP)
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await konto_oeffnen(seite)
+    claude = menuepunkt(seite, "Claude")
+    await expect(claude).to_have_attribute("data-oeffnet", "claude")
+    await expect(claude).to_have_text(texte_de.TEXTE["claude.titel"])
+    if wie == "klick":
+        await claude.click()
+    else:
+        await claude.focus()
+        await seite.keyboard.press("Enter")
+    fenster = seite.locator("dialog#claude")
+    await expect(fenster).to_have_attribute("open", "")
+    await expect(seite.get_by_role("dialog", name="Claude", exact=True)).to_be_visible()
+    await expect(konto_menue(seite)).to_be_hidden()
+    await expect(konto_knopf(seite)).to_have_attribute("aria-expanded", "false")
+    await seite.keyboard.press("Escape")
+    await expect(fenster).to_be_hidden()
+    await expect(konto_knopf(seite)).to_be_focused()
+
+
+def test_266_texte_im_katalog_und_nicht_in_app_js():
+    # Lösung 8 / Sichtbare Texte: die neuen Wortlaute wörtlich im Katalog, keiner davon in app.js.
+    erwartet = {"konto.knopf": "Konto", "konto.version": "Version", "konto.neu": "Was ist neu",
+                "neu.liste.titel": "Was ist neu", "neu.liste.zeile": "Neueste Version zuerst.",
+                "neu.liste.diese": "Diese Version"}
+    assert {k: texte_de.TEXTE.get(k) for k in erwartet} == erwartet
+    quelle = (dienst.WEB / "app.js").read_text(encoding="utf-8")
+    for wort in ("Was ist neu", "Neueste Version zuerst", "Diese Version"):
+        assert wort not in quelle, wort
+    for wort in ("Konto", "Version"):
+        assert not any(q + wort + q in quelle for q in "'\"`"), wort
+
+
+def test_266_index_html_ohne_doppelte_ids():
+    # Adversary F001: „Was ist neu“ trug die id von „+ Weiteres Konto“; jede id darf nur einmal vorkommen.
+    ids = re.findall(r'\sid="([^"]+)"', (dienst.WEB / "index.html").read_text(encoding="utf-8"))
+    assert ids and sorted({i for i in ids if ids.count(i) > 1}) == []
+
+
+async def test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter(belege_seite):
+    # Adversary F002: Tab schließt das Menü, der Fokus springt vom Konto-Knopf weiter, nicht auf die Seite (BODY).
+    seite = await belege_seite()
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    konto = konto_knopf(seite)
+    imkonto = "() => document.activeElement === document.body || !!document.activeElement.closest('#konto')"
+    # WebKit springt mit Tab nur zwischen Eingabefeldern (wie Safari ohne „Mit Tab alle Elemente“): rückwärts vor „Konto“
+    # liegen nur Knöpfe und Verweise, darum Shift+Tab nur in Chromium.
+    tasten = ("Tab", "Shift+Tab") if seite.context.browser.browser_type.name == "chromium" else ("Tab",)
+    for taste in tasten:
+        await konto.focus()
+        await seite.keyboard.press("Enter")
+        await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+        await seite.keyboard.press(taste)
+        await expect(konto_menue(seite)).to_be_hidden()
+        assert not await seite.evaluate(imkonto), (taste, await seite.evaluate("document.activeElement.outerHTML.slice(0, 120)"))
+    if len(tasten) == 2:
+        await expect(seite.get_by_role("button", name="Tastenkürzel")).to_be_focused()  # das Element vor „Konto“
