@@ -1199,3 +1199,47 @@ def test_372_lieferanten_alphabetisch_konten_nach_nummer(tmp_path):
     assert [x["name"] for x in a["lieferanten"]] == ["1Beispiel", "alpha", "Äpfel AG", "Bach KG", "Bäcker Muster",
                                                       "zeta GmbH"]
     assert [x["nummer"] for x in a["konten"]] == [4400, 6815]
+
+
+# ==== #376 Neue Kreditoren im Paket (Spec docs/specs/datev/neue-kreditoren-im-paket.md), erfundene Daten ==============
+
+def _angelegt(pfad, *lieferanten):
+    """Erfundene in BuHa angelegte Lieferanten (#374) direkt in `lieferant_neu`."""
+    db = sqlite3.connect(pfad)
+    db.executemany("INSERT INTO lieferant_neu (nummer, name, zeitpunkt, sha256) VALUES (?, ?, '2027-01-02T08:00:00+00:00', "
+                   "?)", [(n, name, f"{n:064d}") for n, name in lieferanten])
+    db.commit()
+    db.close()
+
+
+def test_376_ac3_unbekannte_lieferanten_ohne_die_im_kontoblatt(tmp_path):
+    """AC-3: Nummern, die im Kontoblatt als Lieferant stehen, gelten als bekannt; eine gleiche Nummer als Gegenkonto
+    nicht. Nur lesend."""
+    from conftest import buchungsdaten
+
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    buchungsdaten(pfad, [], (), [(70013, "Beispiel Software AG", "lieferant"), (70012, "Ablage", "gegenkonto")])
+    _angelegt(pfad, (70013, "Beispiel Software AG"), (70012, "Muster Druck GmbH"))
+    vorher = pfad.read_bytes()
+    assert buchungen.Speicher.lesend(pfad).unbekannte_lieferanten() == {70012: "Muster Druck GmbH"}
+    assert pfad.read_bytes() == vorher
+
+
+def test_376_ac7_unbekannte_lieferanten_ohne_tabelle_leer(tmp_path):
+    """AC-7: buchungen.sqlite aus altem Stand ohne `lieferant_neu`: leer, kein Fehler, nichts angelegt."""
+    from conftest import buchungsdaten
+
+    from belege import buchungen
+
+    pfad = tmp_path / "buchungen.sqlite"
+    buchungsdaten(pfad, [], (), [(70013, "Beispiel Software AG", "lieferant")])
+    db = sqlite3.connect(pfad)
+    db.execute("DROP TABLE lieferant_neu")
+    db.commit()
+    db.close()
+    assert buchungen.Speicher.lesend(pfad).unbekannte_lieferanten() == {}
+    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True)
+    assert not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'lieferant_neu'").fetchone()
+    db.close()

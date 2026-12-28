@@ -341,6 +341,19 @@ class Speicher:
         finally:
             db.close()
 
+    def unbekannte_lieferanten(self) -> dict[int, str]:
+        """#376: Nummer → Name der in BuHa angelegten Lieferanten, die nicht als Lieferant im Kontoblatt stehen; nur lesend,
+        ohne `lieferant_neu` (alter Stand) leer."""
+        db = sqlite3.connect(f"{self.pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+        try:
+            neu = _neue_lieferanten(db)
+            if not neu:
+                return {}
+            bekannt = {z[0] for z in db.execute("SELECT nummer FROM konto_name WHERE art = 'lieferant'")}
+            return {n: name for (n, _), name in neu.items() if n not in bekannt}
+        finally:
+            db.close()
+
     def angelegt(self, sha256: str) -> dict | None:
         """#374: der Lieferant, der mit der Entscheidung zu diesem Beleg angelegt wurde ({nummer, name}), sonst None."""
         db = self._verbinde()

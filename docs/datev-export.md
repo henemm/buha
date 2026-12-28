@@ -37,6 +37,13 @@ XSD-Schemas und Importablauf aus dem OCA-Modul
 DATEV-Entwicklerdokumentation: developer.datev.de (von hier aus nicht abrufbar, vor dem
 Produktivbetrieb gegenlesen).
 
+**Neue Kreditoren (#376).** Die Anleitung eines Quartalspakets (`belege datev-uebergabe`) nennt im Abschnitt
+„NEUE KREDITOREN“ vor dem Stapel jeden in BuHa angelegten Lieferanten (#374) mit Nummer und Namen, der nicht als
+Lieferant im Kontoblatt steht und noch in keiner Übergabe genannt wurde. Die echte Übergabe hält die Genannten in
+`uebergabe_lieferant` fest, eine Probe nicht. Einen DATEV-Stammdatensatz gibt es bewusst nicht, weil dessen Import
+Kreditoren gleicher Nummer beim Steuerbüro überschreiben könnte
+([ADR-0044](adr/0044-neue-kreditoren-nur-in-der-anleitung.md)).
+
 ## Offene Punkte (klärt der Test beim Steuerberater)
 
 - **Weg A** setzt voraus, dass für den Mandanten die Belegablage in DATEV Unternehmen online

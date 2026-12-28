@@ -82,6 +82,7 @@ class Begleit:
     offen: int = 0  # Belege des Quartals, die nicht im Paket sind
     geaendert: list = field(default_factory=list)  # (Momentaufnahme, heutige Buchung oder Text)
     probe: bool = False
+    lieferanten: list = field(default_factory=list)  # #376: (Nummer, Name) neu angelegter Kreditoren, nach Nummer
 
 
 class ListenFehler(ValueError):
@@ -466,6 +467,15 @@ def _abschnitt_geaendert(geaendert: list) -> str:
             + "\n  Bitte prüfen und bei Bedarf von Hand korrigieren.\n")
 
 
+def _abschnitt_kreditoren(lieferanten: list) -> str:
+    """#376: in BuHa angelegte Lieferanten, die das Steuerbüro als Kreditoren anlegen soll (ADR-0044)."""
+    return ("NEUE KREDITOREN\n"
+            "Diese Lieferanten wurden seit der letzten Übergabe in unserem Belegsystem angelegt. Bitte legen Sie\n"
+            "sie vor dem Import des Buchungsstapels als Kreditoren an. Ist eine Nummer bei Ihnen schon vergeben,\n"
+            "bitte nicht überschreiben, sondern uns melden.\n"
+            + "".join(f"  {nummer}  {name}\n" for nummer, name in lieferanten))
+
+
 def _paketname(lauf: int) -> str:
     return "Erstes Paket" if lauf == 1 else f"Nachlieferung Nr. {lauf - 1}"
 
@@ -497,6 +507,8 @@ Zahlungen sind nicht enthalten, bitte buchen Sie sie wie bisher aus dem Bankabru
         teile.append("Privat bezahlte Belege (vom Gesellschafter privat bezahlt) stehen als Aufwand an das Verrechnungskonto "
                      f"{dk.verrechnungskonto}, "
                      "nicht an den Kreditor.\n")
+    if b.lieferanten:
+        teile.append(_abschnitt_kreditoren(b.lieferanten))
     if posten:
         teile.append(_abschnitt_stapel(kopf, dk, posten, zip_namen))
     if zahlungen:

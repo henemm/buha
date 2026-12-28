@@ -48,3 +48,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0041](0041-stimmt-nicht-nur-ergaenzend.md) | „Stimmt nicht“ zu einer Buchung (kein Beleg, falsche Zahlung), gespeichert nur als Ergänzung; ergänzt [ADR-0025](0025-beleg-zuordnen-per-klick.md) | 2026-12-28 |
 | [0042](0042-auslieferungsordner-bewegt-nur-die-auslieferung.md) | Den Auslieferungsordner auf dem Server bewegt nur die Auslieferung: sie schaltet dort das Vorziehen durch Sitzungen ab | 2026-12-28 |
 | [0043](0043-neuer-lieferant-beim-pruefen.md) | Neuen Lieferanten beim Prüfen einer Buchung anlegen, Nummer vergibt BuHa mit „Stimmt so“; Claude legt nicht an | 2026-12-28 |
+| [0044](0044-neue-kreditoren-nur-in-der-anleitung.md) | Neue Kreditoren gehen nur als Nennung in der Anleitung des Quartalspakets ans Steuerbüro, kein DATEV-Stammdatensatz; folgt aus [ADR-0043](0043-neuer-lieferant-beim-pruefen.md) | 2026-12-28 |

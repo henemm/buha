@@ -1,0 +1,56 @@
+FFFFFFFFFFFFFFFF                                                         [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ('NEUE KREDITOREN' in 'Erstes Paket zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12.2026\nErstellt am 05.01.2027 10:30 mit dem eigen...\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 3 · Buchungen: 3 · Zahlungen ohne Beleg: 2\n')
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:1387: AssertionError: assert ('NEUE KREDITOREN' in 'Erstes Paket zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12.2026\nErstellt am 05.01.2027 10:30 mit dem eigen...\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 3 · Buchungen: 3 · Zahlungen ohne Beleg: 2\n')
+E   AssertionError: assert ('  70013  Beispiel Software AG\n' in 'Nachlieferung Nr. 1 zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12.2026\nErstellt am 20.01.2027 09:00 mit de...\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 1 · Buchungen: 1 · Zahlungen ohne Beleg: 0\n')
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:1405: AssertionError: assert ('  70013  Beispiel Software AG\n' in 'Nachlieferung Nr. 1 zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12.2026\nErstellt am 20.01.2027 09:00 mit de...\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 1 · Buchungen: 1 · Zahlungen ohne Beleg: 0\n')
+E   AssertionError: assert ('  70013  Beispiel Software AG\n' in 'Erstes Paket zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12.2026\nErstellt am 05.01.2027 10:30 mit dem eigen...\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 3 · Buchungen: 3 · Zahlungen ohne Beleg: 2\n')
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:1420: AssertionError: assert ('  70013  Beispiel Software AG\n' in 'Erstes Paket zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12.2026\nErstellt am 05.01.2027 10:30 mit dem eigen...\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 3 · Buchungen: 3 · Zahlungen ohne Beleg: 2\n')
+E   AssertionError: assert '  70012  Muster Druck GmbH\n' in 'PROBE – nicht an das Steuerbüro geben\n\nNachlieferung Nr. 1 zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12....\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 1 · Buchungen: 1 · Zahlungen ohne Beleg: 0\n'
+     +  where 'PROBE – nicht an das Steuerbüro geben\n\nNachlieferung Nr. 1 zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12....\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 1 · Buchungen: 1 · Zahlungen ohne Beleg: 0\n' = _roh(PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmqzfgs1h0000gn/T/pytest-of-hem/pytest-12142/test_376_ac4_probe_nennt_haelt0/probe'))
+     +    where PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmqzfgs1h0000gn/T/pytest-of-hem/pytest-12142/test_376_ac4_probe_nennt_haelt0/probe') = Uebergabe(quartal='2026-Q4', lauf=2, art='nachlieferung', ordner=PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmq...), anzahl_buchungen=1, anzahl_belege=1, anzahl_zahlungen=0, offen=[], platzhalter=['Beraternummer', 'Mandantennummer']).ordner
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:1431: AssertionError: assert '  70012  Muster Druck GmbH\n' in 'PROBE – nicht an das Steuerbüro geben\n\nNachlieferung Nr. 1 zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12....\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 1 · Buchungen: 1 · Zahlungen ohne Beleg: 0\n'
+E   sqlite3.OperationalError: no such table: uebergabe_lieferant
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:69: sqlite3.OperationalError: no such table: uebergabe_lieferant
+E   sqlite3.OperationalError: no such table: uebergabe_lieferant
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:69: sqlite3.OperationalError: no such table: uebergabe_lieferant
+E   sqlite3.OperationalError: no such table: uebergabe_lieferant
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:69: sqlite3.OperationalError: no such table: uebergabe_lieferant
+E   sqlite3.OperationalError: no such table: uebergabe_lieferant
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:69: sqlite3.OperationalError: no such table: uebergabe_lieferant
+E   sqlite3.OperationalError: no such table: uebergabe_lieferant
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:69: sqlite3.OperationalError: no such table: uebergabe_lieferant
+E   AssertionError: assert '  70012  Muster Druck GmbH\n' in 'PROBE – nicht an das Steuerbüro geben\n\nNachlieferung Nr. 1 zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12....\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 1 · Buchungen: 1 · Zahlungen ohne Beleg: 2\n'
+     +  where 'PROBE – nicht an das Steuerbüro geben\n\nNachlieferung Nr. 1 zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12....\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 1 · Buchungen: 1 · Zahlungen ohne Beleg: 2\n' = _roh(PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmqzfgs1h0000gn/T/pytest-of-hem/pytest-12142/test_376_ac7_alter_uebergaben_0/probe'))
+     +    where PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmqzfgs1h0000gn/T/pytest-of-hem/pytest-12142/test_376_ac7_alter_uebergaben_0/probe') = Uebergabe(quartal='2026-Q4', lauf=2, art='nachlieferung', ordner=PosixPath('/private/var/folders/dk/p4qd3_xx6ls6_xybmq...firma GmbH', 'gutschrift': False, 'privat': 0, 'grund': 'unsicher'}], platzhalter=['Beraternummer', 'Mandantennummer']).ordner
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:1502: AssertionError: assert '  70012  Muster Druck GmbH\n' in 'PROBE – nicht an das Steuerbüro geben\n\nNachlieferung Nr. 1 zum 4. Quartal 2026 – HENEMM GmbH, 01.10.2026 bis 31.12....\n\nPrüfsummen (SHA-256) aller Dateien: Pruefsummen.txt\nBelege im Paket: 1 · Buchungen: 1 · Zahlungen ohne Beleg: 2\n'
+E   sqlite3.OperationalError: no such table: uebergabe_lieferant
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:69: sqlite3.OperationalError: no such table: uebergabe_lieferant
+E   sqlite3.OperationalError: no such table: uebergabe_lieferant
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_uebergaben.py:69: sqlite3.OperationalError: no such table: uebergabe_lieferant
+E   TypeError: Begleit.__init__() got an unexpected keyword argument 'lieferanten'
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_datev.py:810: TypeError: Begleit.__init__() got an unexpected keyword argument 'lieferanten'
+E   AttributeError: 'Begleit' object has no attribute 'lieferanten'
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_datev.py:818: AttributeError: 'Begleit' object has no attribute 'lieferanten'
+E   AttributeError: 'Speicher' object has no attribute 'unbekannte_lieferanten'
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_buchungen.py:1226: AttributeError: 'Speicher' object has no attribute 'unbekannte_lieferanten'
+E   AttributeError: 'Speicher' object has no attribute 'unbekannte_lieferanten'
+/Users/hem/Developer/buha/.claude/worktrees/376-lieferanten-ins-paket/tests/test_buchungen.py:1242: AttributeError: 'Speicher' object has no attribute 'unbekannte_lieferanten'
+=========================== short test summary info ============================
+FAILED tests/test_uebergaben.py::test_376_ac1_echte_uebergabe_nennt_und_haelt_fest
+FAILED tests/test_uebergaben.py::test_376_ac2_frueher_genannt_nicht_mehr - As...
+FAILED tests/test_uebergaben.py::test_376_ac3_im_kontoblatt_nicht_genannt - A...
+FAILED tests/test_uebergaben.py::test_376_ac4_probe_nennt_haelt_nichts_fest
+FAILED tests/test_uebergaben.py::test_376_ac5_ohne_neues_kein_paket_lieferant_wartet
+FAILED tests/test_uebergaben.py::test_376_ac6_uebergabe_lieferant_unveraenderbar[update]
+FAILED tests/test_uebergaben.py::test_376_ac6_uebergabe_lieferant_unveraenderbar[delete]
+FAILED tests/test_uebergaben.py::test_376_ac6_uebergabe_lieferant_unveraenderbar[ersetzen]
+FAILED tests/test_uebergaben.py::test_376_ac7_alter_stand_ohne_tabellen_kein_fehler
+FAILED tests/test_uebergaben.py::test_376_ac7_alter_uebergaben_speicher_probe_nennt
+FAILED tests/test_uebergaben.py::test_376_ac8_abbruch_haelt_keinen_lieferanten_fest[paketbau]
+FAILED tests/test_uebergaben.py::test_376_ac8_abbruch_haelt_keinen_lieferanten_fest[festhalten]
+FAILED tests/test_datev.py::test_376_ac1_anleitung_nennt_neue_kreditoren_vor_dem_stapel
+FAILED tests/test_datev.py::test_376_ac2_ohne_neue_lieferanten_kein_abschnitt
+FAILED tests/test_buchungen.py::test_376_ac3_unbekannte_lieferanten_ohne_die_im_kontoblatt
+FAILED tests/test_buchungen.py::test_376_ac7_unbekannte_lieferanten_ohne_tabelle_leer
+16 failed, 269 deselected in 0.51s

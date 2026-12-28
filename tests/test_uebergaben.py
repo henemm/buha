@@ -1352,3 +1352,187 @@ def test_375_schon_uebergeben_und_dann_kein_beleg_steht_in_der_anleitung(tmp_pat
         assert zuordnung.Speicher(tmp_path / "bewegungen.sqlite").kein_beleg("Z-OFFEN", "Beitrag", "2027-01-11T09:00:00+00:00")
         _uebergib(k, "2026-4", datetime(2027, 1, 12, 9), probe=tmp_path / "probe")
     assert "; heute kein Beleg" in _anleitung(tmp_path / "probe")
+
+
+# ==== #376 Neue Kreditoren im Paket (Spec docs/specs/datev/neue-kreditoren-im-paket.md), AC-1 bis AC-8 ==================
+
+MUSTER = (70012, "Muster Druck GmbH")
+BEISPIEL = (70013, "Beispiel Software AG")
+
+
+def _lieferant(tmp_path, nummer, name):
+    """Erfundener in BuHa angelegter Lieferant (#374) direkt in `lieferant_neu`."""
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("INSERT INTO lieferant_neu (nummer, name, zeitpunkt, sha256) VALUES (?, ?, '2027-01-02T08:00:00+00:00', ?)",
+               (nummer, name, f"{nummer:064d}"))
+    db.commit()
+    db.close()
+
+
+def _genannt(tmp_path):
+    return _abfrage(tmp_path, "SELECT nummer, uebergabe, name FROM uebergabe_lieferant ORDER BY nummer")
+
+
+def _roh(ordner):
+    return (ordner / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+
+
+def test_376_ac1_echte_uebergabe_nennt_und_haelt_fest(tmp_path):
+    """AC-1: Abschnitt „NEUE KREDITOREN“ mit Nummer und Namen vor dem Stapel; uebergabe_lieferant hält 70012 mit der
+    Nummer dieser Übergabe fest."""
+    _, _, k = _bestand(tmp_path)
+    _lieferant(tmp_path, *MUSTER)
+    erg = _uebergib(k, "2026-4", JETZT)
+    text = _roh(erg.ordner)
+    assert "NEUE KREDITOREN" in text and "  70012  Muster Druck GmbH\n" in text
+    assert text.index("NEUE KREDITOREN") < text.index("1. INHALT")
+    [(nr, *_)] = _uebergaben(tmp_path)
+    assert _genannt(tmp_path) == [(70012, nr, "Muster Druck GmbH")]
+
+
+def test_376_ac2_frueher_genannt_nicht_mehr(tmp_path):
+    """AC-2: einmal genannt (hier Q4), nennt weder eine Übergabe eines anderen Quartals (Q3) noch eine Nachlieferung ihn
+    noch einmal; ohne weitere neue fehlt der Abschnitt, ein weiterer neuer erscheint allein."""
+    _, shas, k = _bestand(tmp_path)
+    _lieferant(tmp_path, *MUSTER)
+    _uebergib(k, "2026-4", JETZT)
+    q3 = _uebergib(k, "2026-3", SPAETER)  # Z-VORQUARTAL ist neu
+    assert q3 is not None and "NEUE KREDITOREN" not in _roh(q3.ordner)
+    _lieferant(tmp_path, *BEISPIEL)
+    _entscheide(tmp_path, shas[3], 70001, 6815)
+    nach = _uebergib(k, "2026-4", SPAETER)
+    text = _roh(nach.ordner)
+    assert "  70013  Beispiel Software AG\n" in text and "70012" not in text
+    assert [(n, name) for n, _, name in _genannt(tmp_path)] == [MUSTER, BEISPIEL]
+
+
+def test_376_ac3_im_kontoblatt_nicht_genannt(tmp_path):
+    """AC-3: steht die Nummer inzwischen im Kontoblatt als Lieferant, wird sie weder genannt noch festgehalten."""
+    _, _, k = _bestand(tmp_path)
+    _lieferant(tmp_path, *MUSTER)
+    _lieferant(tmp_path, *BEISPIEL)
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("INSERT INTO konto_name (nummer, name, art) VALUES (70012, 'Muster Druck GmbH', 'lieferant')")
+    db.commit()
+    db.close()
+    erg = _uebergib(k, "2026-4", JETZT)
+    text = _roh(erg.ordner)
+    assert "  70013  Beispiel Software AG\n" in text and "Muster Druck" not in text
+    assert [(n, name) for n, _, name in _genannt(tmp_path)] == [BEISPIEL]
+
+
+def test_376_ac4_probe_nennt_haelt_nichts_fest(tmp_path):
+    """AC-4: die Probe nennt den Lieferanten, uebergabe_lieferant bleibt leer, die nächste echte Übergabe nennt ihn."""
+    _, shas, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    _lieferant(tmp_path, *MUSTER)
+    _entscheide(tmp_path, shas[3], 70001, 6815)
+    probe = _uebergib(k, "2026-4", SPAETER, probe=tmp_path / "probe")
+    assert "  70012  Muster Druck GmbH\n" in _roh(probe.ordner)
+    assert _genannt(tmp_path) == []
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert "  70012  Muster Druck GmbH\n" in _roh(erg.ordner)
+    assert [n for n, _, _ in _genannt(tmp_path)] == [70012]
+
+
+def test_376_ac5_ohne_neues_kein_paket_lieferant_wartet(tmp_path):
+    """AC-5: ohne neue Belege und Zahlungen kein Paket; der Lieferant bleibt ungenannt und kommt mit dem nächsten."""
+    _, shas, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    _lieferant(tmp_path, *MUSTER)
+    assert _uebergib(k, "2026-4", SPAETER) is None
+    assert [p.name for p in (tmp_path / "uebergaben").iterdir()] == ["2026-Q4_1"]
+    assert _genannt(tmp_path) == []
+    _entscheide(tmp_path, shas[3], 70001, 6815)
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert "  70012  Muster Druck GmbH\n" in _roh(erg.ordner)
+
+
+@pytest.mark.parametrize("sql", [
+    "UPDATE uebergabe_lieferant SET name = 'anders'", "DELETE FROM uebergabe_lieferant",
+    "INSERT OR REPLACE INTO uebergabe_lieferant SELECT nummer, uebergabe, 'anders' FROM uebergabe_lieferant",
+], ids=["update", "delete", "ersetzen"])
+def test_376_ac6_uebergabe_lieferant_unveraenderbar(tmp_path, sql):
+    """AC-6: Ändern, Löschen und Ersetzen einer festgehaltenen Zeile lehnt die Datenbank ab."""
+    _, _, k = _bestand(tmp_path)
+    _lieferant(tmp_path, *MUSTER)
+    _uebergib(k, "2026-4", JETZT)
+    vorher = _genannt(tmp_path)
+    assert vorher
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")
+    try:
+        with pytest.raises(sqlite3.DatabaseError, match="Übergaben sind unveränderbar"):
+            db.execute(sql)
+        db.commit()
+    finally:
+        db.close()
+    assert _genannt(tmp_path) == vorher
+
+
+def _ohne_lieferant_neu(tmp_path):
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    db.execute("DROP TABLE lieferant_neu")
+    db.commit()
+    db.close()
+
+
+def test_376_ac7_alter_stand_ohne_tabellen_kein_fehler(tmp_path):
+    """AC-7: uebergaben.sqlite ohne uebergabe_lieferant und buchungen.sqlite ohne lieferant_neu: Probe und Übergabe
+    laufen, ohne angelegte Lieferanten fehlt der Abschnitt; die Probe ändert den alten Speicher nicht."""
+    _, shas, k = _bestand_teile(tmp_path)
+    _alter_speicher(tmp_path, shas)
+    _ohne_lieferant_neu(tmp_path)
+    pfad = tmp_path / "uebergaben.sqlite"
+    vorher = hashlib.sha256(pfad.read_bytes()).hexdigest()
+    probe = _uebergib(k, "2026-4", SPAETER, probe=tmp_path / "probe")
+    assert "NEUE KREDITOREN" not in _roh(probe.ordner)
+    assert hashlib.sha256(pfad.read_bytes()).hexdigest() == vorher
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert "NEUE KREDITOREN" not in _roh(erg.ordner)
+    assert _genannt(tmp_path) == []
+
+
+def test_376_ac7_alter_uebergaben_speicher_probe_nennt(tmp_path):
+    """AC-7 (Implementation Details): Probe auf altem uebergaben.sqlite ohne uebergabe_lieferant behandelt das als
+    „noch nichts genannt“."""
+    _, shas, k = _bestand_teile(tmp_path)
+    _alter_speicher(tmp_path, shas)
+    _lieferant(tmp_path, *MUSTER)
+    probe = _uebergib(k, "2026-4", SPAETER, probe=tmp_path / "probe")
+    assert "  70012  Muster Druck GmbH\n" in _roh(probe.ordner)
+    assert "uebergabe_lieferant" not in {z[0] for z in _abfrage(tmp_path, "SELECT name FROM sqlite_master")}
+
+
+@pytest.mark.parametrize("art", ["paketbau", "festhalten"])
+def test_376_ac8_abbruch_haelt_keinen_lieferanten_fest(tmp_path, monkeypatch, art):
+    """AC-8: scheitert der Paketbau (oder das Festhalten) nach dem Anlegen des Ordners, ist kein Lieferant als genannt
+    festgehalten, und die nächste Übergabe nennt ihn."""
+    from belege.datev import paket
+
+    _, shas, k = _bestand(tmp_path)
+    _uebergib(k, "2026-4", JETZT)
+    _lieferant(tmp_path, *MUSTER)
+    _entscheide(tmp_path, shas[3], 70001, 6815)
+    if art == "paketbau":
+        def scheitert(*a, **kw):
+            raise RuntimeError("Paketbau erzwungen gescheitert")
+        monkeypatch.setattr(paket, "erzeuge_aus_posten", scheitert)
+    else:
+        db = sqlite3.connect(tmp_path / "uebergaben.sqlite")
+        db.execute("CREATE TRIGGER test_erzwungen BEFORE INSERT ON uebergabe_beleg "
+                   "BEGIN SELECT RAISE(ABORT, 'Schreiben erzwungen gescheitert'); END")
+        db.commit()
+        db.close()
+    with pytest.raises(Exception, match="erzwungen gescheitert"):
+        _uebergib(k, "2026-4", SPAETER)
+    assert not (tmp_path / "uebergaben" / "2026-Q4_2").exists()
+    assert _genannt(tmp_path) == []
+
+    monkeypatch.undo()
+    db = sqlite3.connect(tmp_path / "uebergaben.sqlite")
+    db.execute("DROP TRIGGER IF EXISTS test_erzwungen")
+    db.commit()
+    db.close()
+    erg = _uebergib(k, "2026-4", SPAETER)
+    assert "  70012  Muster Druck GmbH\n" in _roh(erg.ordner)
+    assert [n for n, _, _ in _genannt(tmp_path)] == [70012]

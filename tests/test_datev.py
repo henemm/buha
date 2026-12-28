@@ -782,3 +782,38 @@ def test_140_ac7_ac8_ohne_differenz_kein_konto_noetig_alles_wie_bisher(tmp_path)
                                                              (6805, Decimal("119.00"), "Beispielfirma GmbH")]
     mit_konto = paket.posten_aus_buchungen([eur], archiv, kursdifferenz=KURSDIFFERENZKONTO)
     assert [(p.konto, p.betrag) for p in mit_konto] == [(6805, Decimal("119.00"))]
+
+
+# ==== #376 Neue Kreditoren in der Anleitung (Spec docs/specs/datev/neue-kreditoren-im-paket.md), erfundene Daten =======
+
+NEUE_KREDITOREN = """NEUE KREDITOREN
+Diese Lieferanten wurden seit der letzten Übergabe in unserem Belegsystem angelegt. Bitte legen Sie
+sie vor dem Import des Buchungsstapels als Kreditoren an. Ist eine Nummer bei Ihnen schon vergeben,
+bitte nicht überschreiben, sondern uns melden.
+  70012  Muster Druck GmbH
+  70013  Beispiel Software AG
+"""
+
+
+def _quartalspaket_begleit(tmp_path, begleit):
+    paket.erzeuge_aus_posten([_posten_mit_personenkonto(70012, 6805, "401", "119.00", "ERF-101", belegzip.EINGANG,
+                                                        PDF_EINGANG)], von=date(2026, 10, 1), bis=date(2026, 12, 31),
+                             bezeichnung="Quartal 4/2026", ausgabe=tmp_path / "paket",
+                             dk=DatevKonfig(beraternummer=1234567, mandantennummer=12345, bankkonto=1840), jetzt=JETZT,
+                             neu=True, begleit=begleit)
+    return (tmp_path / "paket" / "ANLEITUNG_Steuerberater.txt").read_text(encoding="utf-8")
+
+
+def test_376_ac1_anleitung_nennt_neue_kreditoren_vor_dem_stapel(tmp_path):
+    """AC-1 (Teil Paket): Abschnitt „NEUE KREDITOREN“ im Wortlaut der Spec, je Lieferant Nummer und Name, vor dem
+    Abschnitt zum Stapel."""
+    anleitung = _quartalspaket_begleit(tmp_path, paket.Begleit(lieferanten=[(70012, "Muster Druck GmbH"),
+                                                                            (70013, "Beispiel Software AG")]))
+    assert NEUE_KREDITOREN in anleitung
+    assert anleitung.index("NEUE KREDITOREN") < anleitung.index("1. INHALT")
+
+
+def test_376_ac2_ohne_neue_lieferanten_kein_abschnitt(tmp_path):
+    """AC-2/AC-7 (Teil Paket): ohne neue Lieferanten (Vorgabe) fehlt der Abschnitt ganz."""
+    assert paket.Begleit().lieferanten == []
+    assert "NEUE KREDITOREN" not in _quartalspaket_begleit(tmp_path, paket.Begleit())
