@@ -8520,6 +8520,29 @@ async def test_285_ac6_karte_aktualisiert_hat_vorrang(versionen):
     await expect(karte).to_be_visible()
 
 
+async def test_318_aktualisiert_bleibt_beim_tippen_bis_ok_dann_folgt_die_neue_version(versionen):
+    """Wartet eine neue Fassung, während die Karte „Aktualisiert“ (alter Merker) offen ist, wechselt sie weder von selbst
+    noch beim Tippen auf die Karte: erst nach „OK“ rückt die Versionskarte nach (#318)."""
+    seite, ausliefern = versionen
+    neu = seite.locator("#neu")
+    await seite.evaluate("localStorage.setItem('buha-notiz-gesehen', '0')")
+    await seite.reload()
+    await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+    ausliefern("zwei")
+    await seite.evaluate(NACHSEHEN)
+    await warte_bis_wartet(seite)
+    await seite.wait_for_timeout(500)
+    await seite.locator("#neuTitel").click()  # Tippen auf die Karte selbst
+    await seite.locator("#neuNotizen").click()
+    await seite.wait_for_timeout(300)
+    await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+    await expect(neu.get_by_role("button", name="OK")).to_be_visible()
+    await expect(seite.locator("#neuLaden")).to_have_count(0)
+    await neu.get_by_role("button", name="OK").click()
+    await expect(seite.locator("#neuTitel")).to_have_text("Neue Version verfügbar")
+    await expect(seite.locator("#neuLaden")).to_be_visible()
+
+
 @pytest.mark.parametrize("ua,anmelden", [(None, True), (IPHONE_CHROME, True), (IPHONE_SAFARI, False), (ANDROID, False)])
 async def test_285_ac7_kein_hinweis(handy, ua, anmelden):
     seite = await handy(ua, anmelden=anmelden)

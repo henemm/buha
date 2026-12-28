@@ -2123,7 +2123,7 @@ async function aktualisiertZeigen() {
   karteArt = 'aktualisiert';
   const ok = el('button', 'btn', T['notiz.ok']);
   ok.type = 'button';
-  ok.onclick = () => { $('#neu').hidden = true; karteArt = null; };
+  ok.onclick = () => { $('#neu').hidden = true; karteArt = null; neueVersionZeigen(); }; // #318: eine wartende Fassung rückt nach
   $('#neuTitel').textContent = T['notiz.aktualisiert'];
   $('#neuSatz').hidden = true;
   neuerungenSetzen(notizenSeit(T, von, eigene), [ok]);
@@ -2139,6 +2139,7 @@ const versionskarteZeigen = () => {
     if (karteArt === 'neu') { $('#neu').hidden = true; karteArt = null; }
     return aktualisiertZeigen();
   }
+  if (karteArt === 'aktualisiert' && !$('#neu').hidden) return; // #318: „Aktualisiert“ bleibt bis „OK“, erst dann rückt die Versionskarte nach
   if (karteArt === 'neu' && karteFuer === w) { $('#neu').hidden = false; return; } // schon gebaut: Klicks bauen nichts neu
   if (karteArt !== 'neu') {
     karteArt = 'neu';
