@@ -71,3 +71,7 @@ Tech Lead, 28.12.2026, nach dem Qualitätstor:
   - `notiz.6.satz`: „BuHa merkt sich jetzt Fehler und Hänger auf deinem Gerät und meldet sie, damit sie behoben werden können.“
   - `notiz.6.punkt.1`: „Dabei gehen keine Belegdaten mit: keine Absender, Beträge, Dateinamen oder Suchbegriffe.“
   - `tests/notizen_stand.json` endet mit dem neuen Stand der App und der Nummer 6.
+
+Tech Lead, 28.12.2026, nach dem Neuaufsetzen auf den Hauptstand:
+
+- **Nummer der Notiz:** Der Hauptstand hat inzwischen die Notizen 6 und 7 (#254, #318). Die Spur-Notiz steht deshalb als `notiz.8` (`notiz.8.satz`, `notiz.8.punkt.1`) mit unverändertem Wortlaut wie oben; `tests/notizen_stand.json` endet mit dem Stand der App und der Nummer 8. Kommt vor der Auslieferung eine weitere Notiz in den Hauptstand, zählt die Nummer weiter, der Wortlaut bleibt.
