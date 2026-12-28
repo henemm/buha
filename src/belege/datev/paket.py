@@ -28,6 +28,7 @@ from ..archiv import Archiv, dokument_schluessel, meta_schluessel
 from ..buchungen import DEBITOREN, KREDITOREN, SATZ_JE_SCHLUESSEL, berechnete_steuer
 from ..config import DatevKonfig
 from ..formate import mime_typ
+from ..mailfassung import fuers_steuerbuero
 from ..texte_de import GRUND_PRIVAT, TEXTE
 from . import belegzip, extf
 
@@ -105,7 +106,7 @@ def _lade_beleg(eintrag: dict, basis: Path, archiv: Archiv | None, nr: int) -> Z
         if not pfad.exists():
             raise ListenFehler(f"Buchung {nr}: Beleg {pfad} nicht gefunden")
         daten = pfad.read_bytes()
-        return ZipBelegQuelle(daten, hashlib.sha256(daten).hexdigest(), mime_typ(daten, pfad.name), str(pfad))
+        return _quelle(None, daten, hashlib.sha256(daten).hexdigest(), mime_typ(daten, pfad.name), str(pfad))
     if "beleg_sha256" in eintrag:
         if archiv is None:
             raise ListenFehler(f"Buchung {nr}: beleg_sha256 braucht ein Archiv (config.toml)")
@@ -115,8 +116,14 @@ def _lade_beleg(eintrag: dict, basis: Path, archiv: Archiv | None, nr: int) -> Z
         daten = archiv.lese(dokument_schluessel(h))
         if hashlib.sha256(daten).hexdigest() != h:
             raise ListenFehler(f"Buchung {nr}: Dokument {h[:12]}… im Archiv beschädigt")
-        return ZipBelegQuelle(daten, h, mime_typ(daten), f"Archiv {h[:12]}")
+        return _quelle(archiv, daten, h, mime_typ(daten), f"Archiv {h[:12]}")
     return None
+
+
+def _quelle(archiv: Archiv | None, daten: bytes, h: str, mime: str, herkunft: str) -> ZipBelegQuelle:
+    """#357: eine Mail geht als ihre PDF-Fassung ins Paket; Kennung (GUID) bleibt die des Originals."""
+    daten, mime = fuers_steuerbuero(archiv, h, daten, mime)
+    return ZipBelegQuelle(daten, h, mime, herkunft)
 
 
 def lade_liste(pfad: Path, archiv: Archiv | None = None) -> tuple[dict, list[Posten]]:
@@ -248,7 +255,7 @@ def _archivbeleg(archiv: Archiv, h: str) -> ZipBelegQuelle:
         raise ListenFehler(f"Dokument {h[:12]}… nicht im Archiv")
     if _sha(daten) != h:
         raise ListenFehler(f"Dokument {h[:12]}… im Archiv beschädigt")
-    return ZipBelegQuelle(daten, h, mime_typ(daten), f"Archiv {h[:12]}")
+    return _quelle(archiv, daten, h, mime_typ(daten), f"Archiv {h[:12]}")
 
 
 def _kopf(dk: DatevKonfig, von: date, bis: date, bezeichnung: str, jetzt: datetime) -> extf.Kopf:

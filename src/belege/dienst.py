@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, mailfassung, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1963,12 +1963,15 @@ async def beleg_datei(anfrage: web.Request) -> web.Response:
     eintrag = next((e for e in eintraege if e.sha256 == sha), None) if _KENNUNG.fullmatch(sha) else None
     if eintrag is None:
         raise web.HTTPNotFound()
-    lesen = lambda: archiv.oeffne(anfrage.app[KONFIG]).lese(archiv.dokument_schluessel(sha))  # noqa: E731
+    mail = eintrag.mime == mailfassung.MAIL  # #357: eine Mail zeigt BuHa als ihre PDF-Fassung
+    lesen = lambda a: mailfassung.lese(a, sha) if mail else a.lese(archiv.dokument_schluessel(sha))  # noqa: E731
     try:
-        daten = await asyncio.to_thread(lesen)
+        daten = await asyncio.to_thread(lambda: lesen(archiv.oeffne(anfrage.app[KONFIG])))
     except Exception:  # Datei fehlt oder das Archiv (GCS) antwortet nicht
         return _json({"fehler": "archiv"}, 503)
-    return web.Response(body=daten, headers=_datei_koepfe(eintrag.format, eintrag.mime, eintrag.dateiname, einbetten=True))
+    art = ("pdf", "application/pdf", Path(eintrag.dateiname).stem + ".pdf") if mail else \
+        (eintrag.format, eintrag.mime, eintrag.dateiname)
+    return web.Response(body=daten, headers=_datei_koepfe(*art, einbetten=True))
 
 
 async def mcp(anfrage: web.Request) -> web.Response:

@@ -139,7 +139,7 @@ def test_260_ac10_imap_fehler_laesst_die_uebrigen_schritte_laufen_ohne_stempel(l
     assert rc == 1 and not stempel
     aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
     assert aufrufe == ["belege gmail", "belege imap", "belege finom", "belege nachsuchen", "belege zuordnen",
-                       "belege kontieren", "belege relevanz", "belege recherche", "belege pruefen"]
+                       "belege kontieren", "belege relevanz", "belege recherche", "belege mailfassungen", "belege pruefen"]
 
 
 def test_260_ac10_imap_fehler_meldet_kein_erfolgsstempel(lauf):

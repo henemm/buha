@@ -251,6 +251,11 @@ die Schwellen trägt man erst nach einer Messung mit `belege recherche --messen 
 Antwortet Claude nicht oder falsch, endet der Schritt trotzdem mit 0 und der nächste Lauf fragt erneut; ist Gmail nicht
 erreichbar, gibt es keinen Erfolgsstempel. Das Protokoll nennt nur Art und Zahl.
 
+**PDF-Fassung der Mail-Belege.** Nach `belege recherche` ruft der Lauf `belege mailfassungen` auf (höchstens
+15 Minuten). Zu jedem Mail-Beleg (`.eml`) ohne PDF-Fassung legt er sie unter `fassungen/<sha256>.pdf` ab, auch für
+früher archivierte Mails; Originale bleiben unverändert (#357, ADR-0022). Ein beschädigtes Original bekommt keine
+Fassung, der Schritt endet dann mit 1 und es gibt keinen Erfolgsstempel. Das Protokoll nennt nur Zahlen.
+
 **Firmenpostfach.** Direkt nach `belege gmail` ruft der Lauf `belege imap` auf (höchstens 30 Minuten). Ohne
 Abschnitt `[imap]` endet er mit 0 und der Lauf geht weiter. Ist das Postfach nicht erreichbar, scheitert die Anmeldung,
 ist die Passwortdatei falsch oder reicht die Zeit nicht, laufen die übrigen Schritte (Bank, Nachsuche, Zuordnung,
