@@ -43,6 +43,16 @@ und optional `notiz.<n>.punkt.<k>` (Stichpunkte), fortlaufend nummeriert. Bei je
 App-Texten legt man die nächste Nummer an und hält sie in `tests/notizen_stand.json` fest; `tests/test_notizen.py` sagt,
 was fehlt. Notizen enthalten nie echte Belegdaten. Das Versionswort kommt aus #236 (`/api/version`).
 
+**Spur vom Gerät (#286, PWA-25):** `src/belege/web/spur.js` schreibt auf dem Gerät eine Spur in `localStorage`
+(höchstens 3000 Zeilen und 7 Tage): Fehler, nicht abgefangene Promise-Fehler, Hänger offener Anfragen (nach 5, 30 und
+120 s), blockierte Seite (Wachhund), Start, sichtbar/verborgen, online/offline und Anfragen (Pfad ohne Kennungen, Dauer,
+Ergebnis). Keine Belegdaten in den Zeilen. Nach einem gelungenen Abruf sendet die App neue Zeilen, höchstens einmal je
+Minute, an `POST /api/geraetelog` `{"geraet", "zeilen": [{"s", "t", "k", "d"}]}` (nur mit Anmeldung und Herkunftsprüfung;
+Körper außerhalb fester Grenzen: 400 `{"fehler": "geraetelog"}`, nichts gespeichert; Grenzen in `src/belege/geraetelog.py`).
+Der Dienst legt die Zeilen in `anmeldung.sqlite`, Tabelle `geraetelog` (je Gerät und Nummer einmal), und löscht, was älter
+als 60 Tage ist. Nachlesen auf dem Server direkt per `sqlite3` ([docs/betrieb.md](betrieb.md)). Spec:
+[docs/specs/fast/geraete-fehler-melden.md](specs/fast/geraete-fehler-melden.md).
+
 **Tastaturbedienung (#57):** Am Desktop lassen sich Belege und offene Anhänge ohne Maus bedienen (Steuerung in `app.js`,
 Dialog und Tastenzeichen in `index.html` und `app.css`, Wortlaute im Textkatalog). Pfeil runter/hoch oder J/K wählen den
 nächsten/vorherigen Eintrag, Pos1/Ende den ersten/letzten, Enter oder O öffnen Original bzw. Anhang, `/` springt ins
@@ -58,7 +68,7 @@ Ohne Anmeldung gibt der Dienst keine Daten heraus (`src/belege/anmeldung.py`). E
 Middleware in `dienst.py` prüft jede Anfrage: zuerst die Herkunft (jede Methode außer `GET`, `HEAD`, `OPTIONS` braucht
 `Origin` genau gleich `BUHA_BASIS`, sonst 403 `{"fehler": "herkunft"}`), dann die Sperre. Frei sind nur Handler mit
 der Markierung `@frei`: `/`, `/app/…`, `/sw.js`, `/manifest.webmanifest`, `/api/gesundheit`, `/api/texte/de`, `/api/version` und
-`/api/anmeldung/code|pruefen|abmelden`. Alles andere (auch jede neue Route ohne Markierung und jeder unbekannte Pfad)
+`/api/anmeldung/code|pruefen|abmelden`. (`POST /api/geraetelog` ist nicht frei.) Alles andere (auch jede neue Route ohne Markierung und jeder unbekannte Pfad)
 antwortet ohne gültige Sitzung mit 401 `{"fehler": "anmeldung"}`; diese Antworten und die der Anmelde-Routen tragen
 `Cache-Control: no-store`.
 

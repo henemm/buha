@@ -1,0 +1,26 @@
+FFFFFFFFFFFFFFFFFFFFFF                                                   [100%]
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_spur.py::test_286_ac1_fehler_und_ablehnung_beim_dienst[chromium]
+FAILED tests/test_spur.py::test_286_ac1_fehler_und_ablehnung_beim_dienst[webkit]
+FAILED tests/test_spur.py::test_286_ac2_haengende_anfrage_steht_als_haengt[chromium]
+FAILED tests/test_spur.py::test_286_ac2_haengende_anfrage_steht_als_haengt[webkit]
+FAILED tests/test_spur.py::test_286_ac2_zeitgrenze_steht_als_anfrage[chromium]
+FAILED tests/test_spur.py::test_286_ac2_zeitgrenze_steht_als_anfrage[webkit]
+FAILED tests/test_spur.py::test_286_ac3_suche_und_kennungen_bleiben_auf_dem_geraet[chromium]
+FAILED tests/test_spur.py::test_286_ac3_suche_und_kennungen_bleiben_auf_dem_geraet[webkit]
+FAILED tests/test_spur.py::test_286_ac3_spurpfad_und_spurtext_fuer_jede_route[chromium]
+FAILED tests/test_spur.py::test_286_ac3_spurpfad_und_spurtext_fuer_jede_route[webkit]
+FAILED tests/test_spur.py::test_286_ac3_spurtext_regeln[chromium] - playwrigh...
+FAILED tests/test_spur.py::test_286_ac3_spurtext_regeln[webkit] - playwright....
+FAILED tests/test_spur.py::test_286_ac5_gesperrter_speicher_app_laeuft_zeilen_aus_dem_speicher_des_laufs[chromium]
+FAILED tests/test_spur.py::test_286_ac5_gesperrter_speicher_app_laeuft_zeilen_aus_dem_speicher_des_laufs[webkit]
+FAILED tests/test_spur.py::test_286_ac5_gescheitertes_senden_kommt_spaeter_mit_400_haelt_nicht_auf[chromium]
+FAILED tests/test_spur.py::test_286_ac5_gescheitertes_senden_kommt_spaeter_mit_400_haelt_nicht_auf[webkit]
+FAILED tests/test_spur.py::test_286_ac5_dienst_antwortet_500_app_zeigt_aufgaben[chromium]
+FAILED tests/test_spur.py::test_286_ac5_dienst_antwortet_500_app_zeigt_aufgaben[webkit]
+FAILED tests/test_spur.py::test_286_ac6_gekuerzt_rein[chromium] - playwright....
+FAILED tests/test_spur.py::test_286_ac6_gekuerzt_rein[webkit] - playwright._i...
+FAILED tests/test_spur.py::test_286_ac6_geraetespeicher_wird_gekuerzt_nummern_ueber_der_gesendeten[chromium]
+FAILED tests/test_spur.py::test_286_ac6_geraetespeicher_wird_gekuerzt_nummern_ueber_der_gesendeten[webkit]
+22 failed in 128.27s (0:02:08)

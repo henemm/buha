@@ -21,7 +21,7 @@ Browser --HTTPS--> nginx (buha.example.com, Zertifikat von certbot) --HTTP--> 12
 |---|---|
 | `betrieb/buha.service` | Systemdienst (Vorlage, wird nach `/etc/systemd/system/buha.service` kopiert) |
 | `~/.config/buha/buha.env` | Umgebungsdatei (`EnvironmentFile`), Rechte 600, Besitzer buha, nicht im Repo |
-| `~/henemm-buchfuhrung/daten/anmeldung/anmeldung.sqlite` | Anmeldungen (Codes und Sitzungen nur als SHA-256) |
+| `~/henemm-buchfuhrung/daten/anmeldung/anmeldung.sqlite` | Anmeldungen (Codes und Sitzungen nur als SHA-256) und Geräte-Spur `geraetelog` (60 Tage, #286) |
 | `~/henemm-buchfuhrung/daten/uebergaben.sqlite` | Übergaben ans Steuerbüro (#108): wann, welche Belege mit welchen Konten, welche Zahlungen ohne Beleg; unveränderbar, Rechte 600 |
 | `~/henemm-buchfuhrung/daten/uebergaben/<JJJJ>-Q<n>_<lauf>/` | Paket jeder Übergabe (erstes Paket `_1`, Nachlieferungen `_2` …), nie überschrieben, Rechte 700. Übergaben entstehen über den Knopf „Paket erzeugen und herunterladen“ in BuHa (#110), jede lässt sich dort unter „Bisherige Übergaben“ erneut herunterladen; der Befehl `belege datev-uebergabe` bleibt der Weg ohne BuHa |
 | nginx-Seite `buha.example.com.conf` | Server-Konfiguration (nicht in diesem Repo); Zugriffsprotokoll `/var/log/nginx/buha.access.log` ohne Abfrage beim Finom-Rücksprung (`code`, `state`, #72), im Dienst ebenso (`Zugriffsprotokoll` in `dienst.py`) |
@@ -253,6 +253,18 @@ kritisch: Der Heartbeat des Server-Monitors läuft weiter, und kein Incident-Age
 
 Nach einer Warnung: `systemctl status buha`, `journalctl -u buha -n 50`, dann `sudo systemctl restart buha`. Läuft der
 Dienst, liegt es an nginx, Zertifikat oder DNS. 
+
+## Fehler und Hänger vom Gerät nachlesen (#286)
+
+Die App meldet Fehler, Hänger und Anfragen ohne Belegdaten an den Dienst (Tabelle `geraetelog` in `anmeldung.sqlite`,
+60 Tage). Nachlesen auf dem Server direkt in der Datenbank, zum Beispiel die letzten Fehler und Hänger:
+
+```
+sqlite3 ~/henemm-buchfuhrung/daten/anmeldung/anmeldung.sqlite \
+  "SELECT geraet, datetime(zeit/1000,'unixepoch'), art, daten FROM geraetelog WHERE art IN ('fehler','haengt','stau') ORDER BY zeit DESC LIMIT 20"
+```
+
+Zeit ist die Geräteuhr in Millisekunden; Gerät ist eine zufällige Kennung je Browser. Aufbau: [docs/architektur.md](architektur.md).
 
 ## Rückbau
 
