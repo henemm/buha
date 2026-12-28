@@ -1607,7 +1607,8 @@ def _hinweis_suche(app: web.Application, z: dict, eintraege: list[dict], zustand
     name = z.get("gegenpartei") or ""
     quellen = [q["adresse"] for q in nachsuche.als_liste(wirksam, name)] if nachsuche.mit_namen(name) else []
     return hinweis_suche.kandidaten(z, eintraege, *kandidaten, zustand, quellen=quellen, postfach=lambda: _postfach(app),
-                                    regeln=app[KONFIG].regeln)
+                                    regeln=app[KONFIG].regeln, ordner=vorlage.hochgeladen_ordner(app[KONFIG].zustand_pfad),
+                                    heute=datetime.fromtimestamp(app[ANMELDUNG].jetzt(), _BERLIN).date())
 
 
 def _anhang_deuten(app: web.Application, h: str, eintraege: list[dict]) -> dict | None:
