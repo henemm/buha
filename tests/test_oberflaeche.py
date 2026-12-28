@@ -40,20 +40,34 @@ async def dienst_starten(aiohttp_server, aiohttp_unused_port, buha):
     return server, f"http://{server.host}:{server.port}"
 
 
+def umleiten_nur_ohne_helfer(kontext, seite):
+    """#411: Bei erlaubtem Helfer gehen Abrufe in WebKit an `route` vorbei (#360), der Test wackelt dann nur dort und
+    nur unter Last. Darum scheitert `route` hier sofort, in jedem Browser und bei jedem Lauf."""
+    def gesperrt(*_, **__):
+        raise AssertionError("route bei erlaubtem Helfer geht in WebKit an der Umleitung vorbei (#360, #411): "
+                             "helfer=False setzen")
+    seite.route = kontext.route = gesperrt
+
+
 @pytest.fixture
 async def buehne(aiohttp_server, aiohttp_unused_port, browser, buha):
     """Dienst auf freiem Port; `oeffnen` öffnet die Startseite in einer Größe und einem Farbschema, vorher meldet sich
-    der Browser-Kontext über den echten Weg an (#11; `anmelden=False` lässt das weg)."""
+    der Browser-Kontext über den echten Weg an (#11; `anmelden=False` lässt das weg). `helfer=False` sperrt den Service
+    Worker: wer Anfragen per `route` umleitet, braucht das, denn betreut der Helfer die Seite, gehen ihre Abrufe in WebKit
+    an `route` vorbei (#360; Playwright rät dann zu `service_workers="block"`)."""
     server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
 
-    async def oeffnen(groesse=HANDY, schema="hell", vorher=None, anmelden=True):
+    async def oeffnen(groesse=HANDY, schema="hell", vorher=None, anmelden=True, helfer=True):
         kontext = await browser.new_context(viewport={"width": groesse[0], "height": groesse[1]}, locale="de-DE",
-                                            color_scheme="dark" if schema == "dunkel" else "light")
+                                            color_scheme="dark" if schema == "dunkel" else "light",
+                                            service_workers="allow" if helfer else "block")
         if anmelden:
             await buha.anmelden_im_browser(kontext, adresse)
         seite = await kontext.new_page()
         seite.anfragen = []
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         antwort = await seite.goto(adresse + "/")
@@ -81,7 +95,7 @@ async def test_ac4_leerer_zustand_folgt_aus_der_antwort_des_dienstes(buehne):
         await seite.route("**/api/aufgaben", lambda r: r.fulfill(
             status=200, content_type="application/json", body=json.dumps({"stapel": [{"art": "beispiel"}]})))
 
-    seite = await buehne(vorher=gefuellt)
+    seite = await buehne(vorher=gefuellt, helfer=False)
     await expect(seite.locator("h1")).to_have_text("Aufgaben")
     await seite.wait_for_load_state("networkidle")
     await expect(seite.locator("#leer")).to_be_hidden()
@@ -92,7 +106,7 @@ async def test_ac4_scheitert_der_abruf_kommt_fehlerzeile_und_nochmal_laedt_neu(b
     async def sperren(seite):
         await seite.route("**/api/aufgaben", lambda r: r.abort())
 
-    seite = await buehne(vorher=sperren)
+    seite = await buehne(vorher=sperren, helfer=False)
     await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     knopf = seite.get_by_role("button", name="Erneut versuchen")
     await expect(knopf).to_be_visible()
@@ -487,6 +501,8 @@ async def belege_seite(aiohttp_server, aiohttp_unused_port, browser, buha, besta
         seite = await kontext.new_page()
         seite.anfragen, seite.adresse, seite.bestand = [], adresse, b
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         await seite.goto(adresse + pfad)
@@ -802,6 +818,8 @@ async def anhaenge_seite(aiohttp_server, aiohttp_unused_port, browser, buha, mer
         seite = await kontext.new_page()
         seite.anfragen, seite.adresse, seite.m = [], adresse, m
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         await seite.goto(adresse + pfad)
@@ -3030,6 +3048,33 @@ async def test_126_namen_mit_dollar_zeichen_stehen_woertlich_in_liste_hinweis_un
     await expect(seite.get_by_text("Gemerkt: gilt ab jetzt für alle Belege von Muster $& GmbH.", exact=True)).to_be_visible()
 
 
+
+async def test_371_neuer_lieferant_hinweis_ohne_dateinamen_und_regel_am_lieferanten(pruef_seite):
+    # GIVEN ein Beleg eines neuen Lieferanten (kein Lieferant, kein Konto vorgeschlagen), Datei rechnung-beispiel.pdf
+    from conftest import buchung
+
+    seite = await pruef_seite([buchung("rechnung-beispiel.pdf", lieferant=None, konto=None, gruende=("Lieferant unbekannt",))])
+    await oeffne_pruefen(seite)
+    hinweis = seite.locator("#pruefHinweis")
+    # THEN nennt der Hinweis keinen Dateinamen, sondern „dieses Lieferanten“
+    await expect(hinweis).to_have_text(
+        "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege dieses Lieferanten.")
+    # WHEN Lieferant und Konto gewählt werden, THEN nennt er den gewählten Lieferanten
+    p = seite.locator("#pruefen")
+    await p.get_by_label("Lieferant", exact=True).select_option(label="Beispiel Baumarkt KG")
+    await expect(hinweis).to_have_text(REGEL_HINWEIS)
+    await p.get_by_label("Konto", exact=True).select_option(label="Software und Lizenzen")
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Gemerkt: gilt ab jetzt für alle Belege von Beispiel Baumarkt KG.", exact=True)).to_be_visible()
+    # THEN hängt die gemerkte Regel am Lieferanten, nicht am Dateinamen
+    import sqlite3
+
+    db = sqlite3.connect(seite.m.buchungen_db)
+    try:
+        assert db.execute("SELECT konto FROM regel").fetchall() == [(70103,)]
+    finally:
+        db.close()
+
 # ==== #109 Übersicht je Quartal: Seite „Übergabe“ (Spec docs/specs/fast/quartal-uebersicht.md), AC-7 bis AC-12 ==========
 # Vereinbarungen für die Umsetzung: Abschnitt `#uebergabe`, Leisteneintrag „Übergabe“ (Link auf /#uebergabe, aria-current),
 # Reiter mit role="tab" und aria-selected="true" beim gewählten; eine Zeile eines Kastens ist das Elternelement ihrer
@@ -4160,6 +4205,18 @@ async def test_16_in_eingabefeldern_wird_nicht_geblaettert(pruef_seite):
         await seite.keyboard.press(taste)
     await expect(seite.locator("#pruefStand")).to_have_text("1 von 3")
 
+
+
+async def test_372_auswahl_lieferant_alphabetisch(pruef_seite):
+    """#372: Die Auswahl „Lieferant“ steht alphabetisch (nicht nach interner Nummer), „Konto“ nach Nummer."""
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    texte = "l => l.map(o => o.textContent)"
+    assert await seite.locator("#wahlLieferant option").evaluate_all(texte) == [
+        "", "Neuer Lieferant …", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH",
+        "Beispiel Mobilfunk AG"]
+    assert await seite.locator("#wahlKonto option").evaluate_all(texte) == [
+        "", "Bewirtung", "Telefon und Internet", "Bürobedarf", "Software und Lizenzen"]
 
 async def test_16_blaetterknoepfe_haben_tooltip_mit_kuerzel(pruef_seite):
     seite = await pruef_seite()
@@ -6170,7 +6227,8 @@ async def test_202_ac10_ohne_offene_anhaenge_ist_zahlungen_gewaehlt(anhaenge_sei
 
 ZEIT_208 = "2026-12-20T08:00:00+00:00"  # deutsche Ortszeit 20.12. 09:00 (der Browser läuft in UTC)
 UHR_208 = r"\d\d\.\d\d\. \d\d:\d\d"
-ERKLAERUNG_208 = "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst."
+ERKLAERUNG_208 = ("Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst. "
+                  "Nur wenn du zu einer Zahlung einen Eigenbeleg verlangst, wird er sofort erstellt und abgelegt.")  # #361
 REGEL_208 = "Steuervorauszahlung, braucht keinen Beleg"
 REGEL_BEGR_208 = "Im Hinweis steht „Steuervorauszahlung“. Vorschlag: Kein Beleg nötig – Zahlung ans Finanzamt."
 OFFEN_208 = "Gehört zur Rechnung vom 3.12. im Postfach"
@@ -6324,6 +6382,86 @@ async def test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf(anhaenge_seite):
     await expect(seite.get_by_text("Kein Beleg nötig: Beispielbank AG", exact=True)).to_be_visible()
     assert ohne_beleg_zeilen(seite) == [("Z-AUS", "Zahlung ans Finanzamt")]
     await expect(hinweis_verlauf(seite)).to_have_count(0)  # die nächste Zahlung hat keinen Hinweis
+
+
+# ---- #361 Eigenbeleg aus dem Hinweis ----
+
+async def eigenbeleg_erledigt_361(seite):
+    """Wie nach „Beleg ablegen“: Zeile weg, nächste gewählt, Leiste ohne „Rückgängig“, Zahlung im Archiv belegt."""
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(seite.get_by_text("Eigenbeleg erstellt und abgelegt: Beispielbank AG", exact=True)).to_be_visible()
+    await expect(seite.get_by_role("button", name="Rückgängig", exact=True)).to_be_hidden()
+    await expect(seite.locator(ZAHL)).to_have_text("1")
+    await expect(hinweis_feld(seite)).to_have_value("")
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+    assert zuordnung_zeilen(seite) == [("Z-AUS", "eigenbeleg")] and ohne_beleg_zeilen(seite) == []
+    assert [e.quelle for e in seite.m.index()] == ["eigenbeleg"]
+
+
+async def test_361_geforderter_eigenbeleg_zahlung_verschwindet_und_die_leiste_meldet_es(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await feld_fuellen_208(seite, "Bitte Eigenbeleg erstellen: Parken in Musterstadt")
+    await hinweis_knopf(seite).click()
+    await eigenbeleg_erledigt_361(seite)
+    # unter „Belege“ steht die Herkunft in Alltagssprache
+    await seite.goto(seite.adresse + "/#belege")
+    await expect(seite.get_by_text("Eigenbeleg aus BuHa").first).to_be_visible()
+
+
+async def test_361_vorschlag_eigenbeleg_erst_uebernehmen_legt_ab(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await feld_fuellen_208(seite, "Parken in Musterstadt. Es gibt keine Rechnung.")
+    await hinweis_knopf(seite).click()
+    karte = hinweis_verlauf(seite).nth(1)
+    await expect(karte.get_by_text("Gegenstand: Parken in Musterstadt.")).to_be_visible()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    assert zuordnung_zeilen(seite) == [] and seite.m.index() == []
+    await kasten_knopf_208(seite, "Übernehmen").click()
+    await eigenbeleg_erledigt_361(seite)
+
+
+async def test_361_waehrend_des_sendens_andere_ansicht_die_zahl_stimmt(anhaenge_seite):
+    """Wechselt die Ansicht, bevor die Antwort da ist, zählt die belegte Zahlung trotzdem nicht mehr mit (#218)."""
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await expect(seite.locator(ZAHL)).to_have_text("2")
+    weiter = asyncio.Event()
+
+    async def halten(route):
+        antwort = await route.fetch()
+        await weiter.wait()
+        await route.fulfill(response=antwort)
+
+    await seite.route("**/api/zahlungen/Z-AUS/hinweis", halten)
+    await feld_fuellen_208(seite, "Bitte Eigenbeleg erstellen: Parken in Musterstadt")
+    await hinweis_knopf(seite).click()
+    await seite.locator("#navBelege").click()
+    await expect(seite.locator("#anhaenge")).to_be_hidden()
+    weiter.set()
+    await expect(seite.locator(ZAHL)).to_have_text("1")
+
+
+async def test_361_waehrend_des_sendens_andere_zahlung_auswahl_und_text_bleiben(anhaenge_seite):
+    """Wer während des Sendens schon an der nächsten Zahlung schreibt, wird nicht weggeschoben und verliert keinen Text."""
+    from conftest import zahlung
+
+    seite = await anhaenge_seite([], zahlungen=[zahlung(f"Z{i}", tag_vor(30 + i), -1000 - i, f"Firma {i}", "Karte") for i in (1, 2, 3)])
+    weiter = asyncio.Event()
+
+    async def halten(route):
+        antwort = await route.fetch()
+        await weiter.wait()
+        await route.fulfill(response=antwort)
+
+    await seite.route("**/api/zahlungen/Z1/hinweis", halten)
+    await feld_fuellen_208(seite, "Bitte Eigenbeleg erstellen: Parken in Musterstadt")
+    await hinweis_knopf(seite).click()
+    await zahlung_waehlen(seite, 2)
+    await hinweis_feld(seite).fill("Text zu Firma 3")
+    weiter.set()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−10,03 €")
+    await expect(hinweis_feld(seite)).to_have_value("Text zu Firma 3")
 
 
 async def test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen(anhaenge_seite):
@@ -7308,7 +7446,7 @@ async def test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_
 
 # --- #244: Eintrag „Ticket“ im Verlauf (Claude hat für einen fehlenden Abrufweg ein Ticket angelegt) ---
 
-TICKET_244 = "Für Beispiel Bank fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #301 ist angelegt; der Beleg kommt nach dem Einbau von selbst."
+TICKET_244 = "Für Beispiel Bank fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist vorgemerkt; der Beleg kommt nach dem Einbau von selbst."  # #401: ohne Nummer
 
 
 async def ticket_244(seite):
@@ -7322,10 +7460,34 @@ async def test_244_ticket_im_verlauf_als_claude_zeile_ohne_knoepfe(anhaenge_seit
     seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=ticket_244)
     zeile = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.claude")
     await expect(zeile).to_have_count(1)
-    await expect(zeile.get_by_text("Claude · 20.12. 09:05 · Ticket", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text("Claude · 20.12. 09:05", exact=True)).to_be_visible()  # #401: ohne „Ticket“
     await expect(zeile.get_by_text(TICKET_244, exact=True)).to_be_visible()
     await expect(zeile.locator("button")).to_have_count(0)
     await expect(hinweis_kasten(seite).get_by_text("Du · 20.12. 09:05")).to_have_count(0)
+
+
+# --- #401: Ausweg statt weiterer Rückfrage: Claude-Zeile mit dem direkten Weg, keine Marke, Feld für einen neuen Hinweis ---
+
+AUSWEG_401 = ("Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über "
+              "„Beleg nachreichen“ hoch oder entscheide unten selbst.")
+
+
+async def ausweg_401(seite):
+    hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", OFFEN_208, regel=False)
+    ergebnis_ablegen_208(seite.m.bewegungen, "Z-AUS", "ausweg", AUSWEG_401, None, zeit="2026-12-20T08:05:00+00:00")
+
+
+async def test_401_ausweg_im_verlauf_als_claude_zeile_ohne_marke_und_mit_feld_fuer_neuen_hinweis(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=ausweg_401)
+    kasten = hinweis_kasten(seite)
+    zeile = kasten.locator("ol.hinweis-verlauf > li.claude")
+    await expect(zeile).to_have_count(1)
+    await expect(zeile.get_by_text("Claude · 20.12. 09:05", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text(AUSWEG_401, exact=True)).to_be_visible()
+    await expect(zeile.locator("button")).to_have_count(0)
+    await expect(seite.locator("#zhinweisMarke")).to_be_hidden()
+    await expect(seite.locator("#zhinweisText")).to_have_attribute("placeholder", "Hinweis an Claude …")
+    await expect(seite.locator("#zhinweisSenden")).to_have_text("Senden")
 
 # ==== #251 Suche in „Aufgaben“ (docs/specs/fast/aufgaben-suche.md): ein Feld über der Reiterleiste, Suche im Browser ====
 
@@ -8102,7 +8264,7 @@ async def _liste_da(seite):
 
 
 async def test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst(buehne):
-    seite = await buehne(vorher=_tot)
+    seite = await buehne(vorher=_tot, helfer=False)
     await _keine_verbindung(seite)
     await seite.clock.fast_forward(31000)  # noch tot: es bleibt bei der Fehlerzeile und wird später wieder versucht
     await _keine_verbindung(seite)
@@ -8114,9 +8276,24 @@ async def test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst(buehne)
     await expect(seite.locator("#fehler")).to_be_hidden()
 
 
+@pytest.mark.parametrize("buehne_art", ["buehne", "belege_seite", "anhaenge_seite"])
+@pytest.mark.parametrize("wo", ["seite", "kontext"])
+async def test_411_umleiten_bei_erlaubtem_helfer_scheitert_sofort_in_jedem_browser(buehne, belege_seite, anhaenge_seite,
+                                                                                    buehne_art, wo):
+    """#411: Umleiten bei erlaubtem Helfer wackelt nur in WebKit (#360); das fällt jetzt in jedem Lauf sofort auf."""
+    oeffnen = {"buehne": buehne, "belege_seite": belege_seite, "anhaenge_seite": anhaenge_seite}[buehne_art]
+
+    async def umleiten(seite):
+        ziel = seite if wo == "seite" else seite.context
+        await ziel.route("**/api/aufgaben", lambda r: r.abort())
+
+    with pytest.raises(AssertionError, match="helfer=False"):
+        await oeffnen(vorher=umleiten, helfer=True)
+
+
 @pytest.mark.parametrize("ereignis", ["online", "visibilitychange"])
 async def test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort(buehne, ereignis):
-    seite = await buehne(vorher=_tot)
+    seite = await buehne(vorher=_tot, helfer=False)
     await _keine_verbindung(seite)
     await seite.unroute("**/api/aufgaben")
     ziel = "window" if ereignis == "online" else "document"
@@ -8125,7 +8302,7 @@ async def test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort(buehne,
 
 
 async def test_240_ac3_im_hintergrund_wird_nicht_gefragt_erst_beim_zurueckkehren(buehne):
-    seite = await buehne(vorher=_tot)
+    seite = await buehne(vorher=_tot, helfer=False)
     await _keine_verbindung(seite)
     await seite.evaluate("Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true})")
     await seite.unroute("**/api/aufgaben")
@@ -8144,7 +8321,7 @@ async def test_240_ac4_eine_antwort_des_dienstes_wird_nicht_wiederholt(buehne):
         await seite.clock.install()
         await seite.route("**/api/aufgaben", lambda r: r.fulfill(status=503, json={"fehler": "merkliste"}))
 
-    seite = await buehne(vorher=kaputt)
+    seite = await buehne(vorher=kaputt, helfer=False)
     await expect(seite.locator("#fehler")).to_be_visible()
     vorher = len(seite.anfragen)
     await seite.clock.fast_forward(61000)
@@ -8209,7 +8386,7 @@ async def _gestoert_mit_nochmal(seite):
 
 @pytest.mark.parametrize("fall", GESTOERT_FAELLE)
 async def test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz(buehne, fall):
-    seite = await buehne(vorher=_antwort(*GESTOERT_FAELLE[fall]))
+    seite = await buehne(vorher=_antwort(*GESTOERT_FAELLE[fall]), helfer=False)
     await _gestoert_mit_nochmal(seite)
 
 
@@ -8221,7 +8398,7 @@ async def test_281_ac2_belege_datenbank_gestoert_ist_nicht_das_archiv(belege_sei
 
 
 async def test_281_ac3_gestoert_fragt_nach_dreissig_sekunden_von_selbst(buehne):
-    seite = await buehne(vorher=_antwort("/api/aufgaben", 502, "text/html", HTML_502, uhr=True))
+    seite = await buehne(vorher=_antwort("/api/aufgaben", 502, "text/html", HTML_502, uhr=True), helfer=False)
     await expect(seite.locator("#fehler span")).to_have_text(GESTOERT)
     await seite.unroute("**/api/aufgaben")  # BuHa läuft wieder
     vorher = len(seite.anfragen)
@@ -8233,25 +8410,24 @@ async def test_281_ac3_gestoert_fragt_nach_dreissig_sekunden_von_selbst(buehne):
 
 
 async def test_281_ac4_netz_zurueck_zeile_bleibt_bis_der_dienst_antwortet(buehne):
-    seite = await buehne(vorher=lambda s: s.route("**/api/aufgaben", lambda r: r.abort()))
+    seite = await buehne(vorher=lambda s: s.route("**/api/aufgaben", lambda r: r.abort()), helfer=False)
     await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
-    frei = asyncio.Event()
+    gehalten, frei = asyncio.Event(), asyncio.Event()
 
     async def aufhalten(route):
+        gehalten.set()
         await frei.wait()
         await route.continue_()
 
     await seite.unroute("**/api/aufgaben")
     await seite.route("**/api/aufgaben", aufhalten)
-    vorher = len(seite.anfragen)
     await seite.evaluate("window.dispatchEvent(new Event('online'))")
-    for _ in range(100):
-        if _abfragen_nach(seite, vorher, "/api/aufgaben"):
-            break
-        await asyncio.sleep(0.05)
-    assert _abfragen_nach(seite, vorher, "/api/aufgaben"), "online fragt nicht nach"
-    await asyncio.sleep(0.3)  # die Anfrage läuft, der Dienst hat noch nicht geantwortet
-    assert await seite.locator("#fehler").is_visible()
+    try:  # #360: auf die gehaltene Anfrage warten statt auf eine feste Pause
+        await asyncio.wait_for(gehalten.wait(), 5)
+    except TimeoutError:
+        raise AssertionError("online fragt nicht nach") from None
+    # die Anfrage läuft, der Dienst hat noch nicht geantwortet: die Zeile steht noch
+    await expect(seite.locator("#fehler")).to_be_visible()
     await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     await expect(seite.locator("#leer")).to_be_hidden()
     frei.set()
@@ -8260,7 +8436,7 @@ async def test_281_ac4_netz_zurueck_zeile_bleibt_bis_der_dienst_antwortet(buehne
 
 @pytest.mark.parametrize("pfad", ["/api/belege", "/api/uebergabe"])
 async def test_281_ac5_archiv_weg_eigener_satz_ohne_nachfrage(buehne, pfad):
-    seite = await buehne(vorher=_antwort(pfad, 503, "application/json", '{"fehler": "archiv"}', uhr=True))
+    seite = await buehne(vorher=_antwort(pfad, 503, "application/json", '{"fehler": "archiv"}', uhr=True), helfer=False)
     await _ansicht_oeffnen(seite, pfad)
     await expect(seite.locator("#fehler span")).to_have_text(ARCHIV_WEG)
     vorher = len(seite.anfragen)
@@ -8713,6 +8889,12 @@ async def _zurueck_280(seite, ereignis="visibilitychange"):
     await seite.evaluate(RUECKKEHR_280[ereignis])
 
 
+async def _gezaehlt_280(seite):
+    """Belege und Übergabe zählen nach dem Laden noch die Aufgaben für die Navigation; solange der Abruf läuft, fragt
+    `frisch` bei der Rückkehr nicht nach (#324). Die Zahl entsteht erst nach dem Ende des Abrufs (#360)."""
+    await expect(seite.locator(ZAHL)).to_have_count(1)
+
+
 async def _keine_nachfrage_280(seite, pfad="/api/aufgaben"):
     """Jede Art der Rückkehr, danach fragt die Seite nicht beim Endpunkt nach."""
     vorher = len(_abrufe_280(seite, pfad))
@@ -8755,6 +8937,7 @@ async def test_280_ac2_neuer_beleg_nach_rueckkehr(belege_seite):
 
     seite = await belege_seite()
     await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    await _gezaehlt_280(seite)
     await seite.evaluate("window.ohneNeuladen280 = true")
     _beleg_dazu_280(seite.bestand)
     await _zurueck_280(seite)
@@ -8804,6 +8987,7 @@ async def test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt(uebergabe
     await expect(seite.locator("#uebergabe")).to_be_visible()
     await seite.locator("#reiter [data-q='2027-1']").click()
     await expect(seite.locator("#reiter [data-q='2027-1']")).to_have_attribute("aria-selected", "true")
+    await _gezaehlt_280(seite)
     aenderung["2027-1"] = {"buchungen": 42}
     await _zurueck_280(seite)
     await expect(seite.locator("#kommtZeilen .kz b").first).to_have_text("42")
@@ -8887,6 +9071,7 @@ async def test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben(belege_seite, groes
     await expect(seite.locator("#belegListe .zeile")).to_have_count(2)
     await zeile(seite, "Beispiel Hosting").click()
     await expect(seite.locator("#belegTitel")).to_contain_text("Beispiel Hosting")
+    await _gezaehlt_280(seite)
     _beleg_dazu_280(seite.bestand)
     await _zurueck_280(seite)
     await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
@@ -9015,7 +9200,7 @@ async def test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen(belege
 
     seite = await belege_seite(vorher=langsam)
     await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
-    await seite.wait_for_load_state("networkidle")  # #324: `frisch` fragt nicht nach, solange noch ein Abruf läuft
+    await _gezaehlt_280(seite)  # #324: `frisch` fragt nicht nach, solange noch ein Abruf läuft
     gehalten = []
 
     async def halten(route):
@@ -10318,7 +10503,7 @@ def beleg_anfragen_254(seite):
 
 async def test_254_ac1_knopf_in_der_kopfleiste_waehlt_datei_fenster_zeigt_name_art_groesse(anhaenge_seite):
     seite = await anhaenge_seite([], zahlungen=zahlungen_254(), groesse=DESKTOP)
-    knopf = seite.locator(".top").get_by_role("button", name="Beleg geben", exact=True)
+    knopf = seite.locator(".top").get_by_role("button", name="Beleg hochladen", exact=True)
     await expect(knopf).to_be_visible()
     async with seite.expect_file_chooser() as wahl:
         await knopf.click()
@@ -10335,7 +10520,7 @@ async def test_254_ac1_knopf_in_der_kopfleiste_waehlt_datei_fenster_zeigt_name_a
 async def test_254_ac1_ohne_anmeldung_kein_knopf(buehne):
     seite = await buehne(anmelden=False)
     await expect(seite.locator("h1")).to_have_text("Anmelden")
-    await expect(seite.get_by_role("button", name="Beleg geben", exact=True)).to_be_hidden()
+    await expect(seite.get_by_role("button", name="Beleg hochladen", exact=True)).to_be_hidden()
 
 
 async def test_254_ac2_schleier_auf_jeder_seite_verschwindet_beim_verlassen_und_mit_esc(anhaenge_seite):
@@ -10747,3 +10932,101 @@ async def test_363_zuordnen_link_nicht_ladbar_grund_im_blick_zahlung_bleibt(anha
     await expect(satz).to_be_visible()
     await expect(satz).to_be_in_viewport()
     await expect(zahlung_zeilen(seite)).to_have_count(2)
+
+
+# ---- #356: Bestätigung mit „Rückgängig“ blendet von selbst aus ------------------------------------------------
+
+async def test_356_weggelassen_zeile_blendet_von_selbst_aus_rueckgaengig_wirkt_bis_dahin(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await knopf(seite, "Weglassen").click()
+    zeile = seite.get_by_text("Weggelassen: scan-auftrag-118.pdf")
+    await expect(zeile).to_be_visible()
+    await seite.wait_for_timeout(2000)  # nach 2 s ist sie noch da und „Rückgängig“ wirkt
+    await expect(zeile).to_be_visible()
+    await expect(seite.get_by_role("button", name="Rückgängig", exact=True)).to_be_visible()
+    await expect(seite.locator("#leiste")).to_be_hidden(timeout=9000)  # dann blendet sie von selbst aus
+    assert seite.m.zustand()["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]["stand"] == "weglassen"
+
+
+async def test_356_rueckgaengig_wirkt_innerhalb_der_zeit(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await knopf(seite, "Weglassen").click()
+    await seite.wait_for_timeout(2000)
+    await seite.get_by_role("button", name="Rückgängig", exact=True).click()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    assert seite.m.zustand()["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]["stand"] == "offen"
+
+
+# ==== #359: Kurzfassung offener Anhänge in Liste und Detail (docs/specs/fast/anhang-kurzfassung.md, AC-5) ==============
+# Erfundene Werte: die Werkstatt-Mail trägt eine Kurzfassung von Claude und die gelesenen Angaben der Regeln (Betrag in
+# Cent, Datum, Nummer gehen vor); die Bahn-Mail hat keine und sieht aus wie heute.
+
+KURZ_359 = {"an": "Beispiel Werkstatt GmbH", "wofuer": "Inspektion Transporter", "betrag": "99 EUR",
+            "datum": "2026-12-01", "nummer": "A-2026-118"}
+SATZ_359 = "Rechnung prüfen und archivieren, Zahlung folgt per Überweisung."
+
+
+def kurzfassung_359(**anders):
+    async def vorher(seite):
+        zustand = seite.m.zustand()
+        e = zustand["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]
+        e.update(kurzfassung={**KURZ_359, **anders}, vorschlag=SATZ_359, kurzfassung_am="2026-12-28T05:20:00+00:00",
+                 angaben={"betrag": 18950, "datum": "2026-12-17", "aussteller": None, "nummer": None})
+        with open(seite.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+            json.dump(zustand, f)
+    return vorher
+
+
+async def test_359_ac5_zeile_zeigt_kurzfassung_und_satz_ohne_wie_heute(anhaenge_seite):
+    # GIVEN BuHa (1440 px), ein offener Anhang mit Kurzfassung und einer ohne
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), vorher=kurzfassung_359())
+    # WHEN die Aufgabenseite geladen ist
+    mit, ohne = anhang_zeile(seite, "Werkstatt"), anhang_zeile(seite, "Bahn")
+    # THEN steht in der Zeile „Betrag · wofür“ statt des Betreffs (der Empfänger ist der Absender darüber, also nicht
+    # doppelt) und der Satz statt des technischen Grunds
+    await expect(mit.locator(".txt > span")).to_have_text("189,50 € · Inspektion Transporter")
+    await expect(mit.locator(".txt > i")).to_have_text(SATZ_359)
+    # und der Anhang ohne Kurzfassung sieht aus wie heute
+    await expect(ohne.locator(".txt > span")).to_have_text("Ihre Reiseunterlagen")
+    await expect(ohne.locator(".txt > i")).to_have_text("Fahrschein ohne Kaufbeleg")
+
+
+async def test_359_ac5_zeile_nennt_empfaenger_wenn_anders_als_absender(anhaenge_seite):
+    # GIVEN ein offener Anhang, dessen Geld an jemand anderen geht als an den Absender der Mail
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), vorher=kurzfassung_359(an="Beispiel Leasing AG"))
+    # WHEN die Aufgabenseite geladen ist
+    # THEN steht der Empfänger vorn in Zeile 2
+    await expect(anhang_zeile(seite, "Werkstatt").locator(".txt > span")).to_have_text(
+        "Beispiel Leasing AG · 189,50 € · Inspektion Transporter")
+
+
+async def test_359_ac5_detail_zeigt_sechs_angaben_vor_warum_offen(anhaenge_seite):
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), vorher=kurzfassung_359())
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await expect(seite.locator("#anhangBetreff")).to_have_text("Ihr Auftrag 2026-118")  # der Betreff bleibt im Detail
+    assert await anhang_angaben(seite) == [
+        ["Gezahlt an", "Beispiel Werkstatt GmbH"], ["Wofür", "Inspektion Transporter"], ["Betrag", "189,50 €"],
+        ["Datum", "17.12.2026"], ["Nummer", "A-2026-118"], ["Was zu tun ist", SATZ_359],
+        ["Warum offen", "Scan ohne lesbaren Text"], ["Eingegangen", "18.12.2026"],
+        ["Von", "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"], ["Datei", "scan-auftrag-118.pdf"]]
+    # ohne Kurzfassung wie heute
+    await anhang_zeile(seite, "Bahn").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    assert [t for t, _ in await anhang_angaben(seite)] == ["Warum offen", "Eingegangen", "Von", "Datei"]
+
+
+async def test_359_ac5_suche_findet_betreff_und_kurzfassung(anhaenge_seite):
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), vorher=kurzfassung_359())
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    for begriff in ("Auftrag 2026-118", "Inspektion"):
+        await seite.locator("#aufSuche").fill(begriff)
+        await expect(anhang_zeilen(seite)).to_have_count(1)
+        await expect(anhang_zeile(seite, "Werkstatt")).to_have_count(1)
+
+
+async def test_359_ac5_zahlung_im_konto_bleibt_direkt_nach_warum_offen(anhaenge_seite):
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"),
+                                 vorher=konto_aus_dem_dienst_219({"scan-auftrag-118.pdf": {}}, davor=kurzfassung_359()))
+    await expect(konto_219(seite)).to_have_text("Keine passende")
+    assert await angaben_titel_219(seite) == ["Gezahlt an", "Wofür", "Betrag", "Datum", "Nummer", "Was zu tun ist",
+                                              "Warum offen", "Zahlung im Konto", "Eingegangen", "Von", "Datei"]

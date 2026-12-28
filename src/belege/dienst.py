@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, mailfassung, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -459,7 +459,8 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
         zustand = await asyncio.to_thread(_merkliste, k)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
-    stapel = [{"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}}
+    stapel = [{"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}, **({"kurz": kurz} if (kurz := vorlage.kurzfassung(a))
+                                                                        else {})}  # #359
               for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()]
     stapel.sort(key=lambda s: (s["datum"] or "", s["sha256"]), reverse=True)
     weggelassen = sorted(({"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}, "modell_grund": a.get("modell_grund"),
@@ -827,6 +828,21 @@ def _ohne_markierte(k, liste: list[dict]) -> list[dict]:
     return [b for b in liste if b["sha256"] not in markiert]
 
 
+def _mit_aussteller(k, liste: list[dict]) -> list[dict]:
+    """#374: dazu je Buchung `aussteller`, der Name vom Beleg als Vorbelegung für einen neuen Lieferanten; None, wenn er
+    fehlt, nicht lesbar ist oder die eigene Firma nennt."""
+    try:
+        angaben = buchungen.lies_angaben(_bewegungen(k)) if liste else {}
+    except (sqlite3.Error, OSError):
+        angaben = {}
+    firma = kontierung.namensschluessel(k.datev.firma)
+    for b in liste:
+        name = " ".join((angaben[b["sha256"]].aussteller or "").split()) if b["sha256"] in angaben else ""
+        eigen = firma and kontierung.namensschluessel(name) == firma
+        b["aussteller"] = None if eigen else name[:buchungen.NAME_LAENGE].strip() or None
+    return liste
+
+
 def _lies_buchungen(k) -> tuple[list[dict], dict]:
     """#22: offene unsichere Vorschläge und die Auswahl, nur über buchungen.py (#96). Fehlt die Datenbank, wird sie nicht
     angelegt; Fehler der Datenbank gehen an den Aufrufer."""
@@ -845,7 +861,9 @@ def _offene_buchungen(k) -> tuple[list[dict], dict, list[dict]]:
         return [], leer, []
     try:
         s = buchungen.Speicher(_buchungen_db(k))
-        return _ohne_markierte(k, s.offene()), s.auswahl(), _ohne_markierte(k, s.offene("sicher", "wahrscheinlich"))
+        offen, gebucht = (_ohne_markierte(k, s.offene(*stufen)) for stufen in ((), ("sicher", "wahrscheinlich")))
+        _mit_aussteller(k, offen + gebucht)
+        return offen, s.auswahl(), gebucht
     except (sqlite3.Error, OSError):
         return [], leer, []
 
@@ -898,7 +916,9 @@ def _teile_form(teile) -> bool:
 
 async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
     """POST /api/buchungen/{sha256}/entscheiden mit {lieferant, konto, steuer}: speichert über `buchungen.entscheide`
-    (#96); 200 {"regel": …}. Unbekannt 404, schon entschieden 409, Werte außerhalb der Auswahl 400; dann nichts gespeichert."""
+    (#96); 200 {"regel": …}. Unbekannt 404, schon entschieden 409, Werte außerhalb der Auswahl 400; dann nichts gespeichert.
+    #374: `neuer_lieferant` (Name) statt `lieferant` legt ihn an, die Antwort nennt ihn als `lieferant` {nummer, name}; gibt es
+    ihn schon: 409 „lieferant“ mit dem bestehenden."""
     k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
     if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
         raise web.HTTPNotFound()
@@ -909,17 +929,24 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
     except ValueError:
         d = None
     teile = d.get("teile") if isinstance(d, dict) else None
-    if not isinstance(d, dict) or not _ganz(d.get("lieferant")) or not _ganz(d.get("konto")) or \
+    neu = d.get("neuer_lieferant") if isinstance(d, dict) else None
+    if not isinstance(d, dict) or not (isinstance(neu, str) if "lieferant" not in d else _ganz(d["lieferant"]) and
+                                       "neuer_lieferant" not in d) or not _ganz(d.get("konto")) or \
             ("teile" in d and not _teile_form(teile)) or (("teile" not in d or buchungen._konto_teile(teile)) and
                                                          not isinstance(d.get("steuer"), str)):
         return _json({"fehler": "werte"}, 400)
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
-    speichern = lambda: buchungen.Speicher(_buchungen_db(k)).entscheide(  # noqa: E731
-        sha, d["lieferant"], d["konto"], d.get("steuer"), jetzt, teile, d.get("hinweis"))  # #15: Hinweis prüft der Speicher
+
+    def speichern() -> dict:
+        s = buchungen.Speicher(_buchungen_db(k))
+        regel = s.entscheide(sha, d.get("lieferant"), d["konto"], d.get("steuer"), jetzt, teile, d.get("hinweis"), neu)
+        return {"regel": regel, **({"lieferant": s.angelegt(sha)} if neu is not None else {})}
     try:
-        return _json({"regel": await asyncio.to_thread(speichern)})
+        return _json(await asyncio.to_thread(speichern))
     except KeyError:
         raise web.HTTPNotFound()
+    except buchungen.LieferantVorhanden as ex:
+        return _json({"fehler": "lieferant", "lieferant": {"nummer": ex.nummer, "name": ex.name}}, 409)
     except ValueError as ex:
         return _json({"fehler": "entschieden"}, 409) if "entschieden" in str(ex) else _json({"fehler": "werte"}, 400)
     except sqlite3.OperationalError as ex:
@@ -1191,30 +1218,87 @@ async def _hinweistext(anfrage: web.Request) -> str | None:
 
 
 async def zahlung_hinweis(anfrage: web.Request) -> web.Response:
-    """#205 POST …/hinweis {"text": …}: speichert den Hinweis und, wenn die Regel trifft, den Vorschlag; führt nichts aus."""
+    """#205 POST …/hinweis {"text": …}: speichert den Hinweis und, wenn die Regel trifft, den Vorschlag; führt nichts aus.
+    #361: Einzige Ausnahme ist der ausdrücklich geforderte Eigenbeleg, er wird sofort erstellt (ADR-0040)."""
     f = await _zahlung_kennung(anfrage)
     if (text := await _hinweistext(anfrage)) is None:
         return _json({"fehler": "text"}, 400)
     z = await _offene_zahlung(anfrage, f)
-    return await _hinweis_speichern(anfrage, f, text, zahlungshinweis.deute(text, z.get("gegenpartei")))
+    deutung = await asyncio.to_thread(_zahlung_deuten, anfrage.app[KONFIG], z, text)
+    if isinstance(deutung, eigenbeleg.Auftrag):
+        return await _hinweis_speichern(anfrage, f, text, None, lambda jetzt: _eigenbeleg_ablegen(anfrage, z, deutung, jetzt))
+    return await _hinweis_speichern(anfrage, f, text, deutung)
 
 
-async def _hinweis_speichern(anfrage: web.Request, f: str, text: str, deutung: dict | None) -> web.Response:
+def _zahlung_deuten(k, z: dict, text: str) -> eigenbeleg.Auftrag | dict | None:
+    """#361: Bei Ausgaben zuerst der Eigenbeleg: gefordert der Auftrag, es fehlt eine Angabe die Rückfrage, sonst der
+    Vorschlag. Danach die Regel aus #205."""
+    if z["betrag"] < 0:
+        auftrag = eigenbeleg.deute(text, z.get("gegenpartei"), zahlungshinweis.lies(_bewegungen(k)).get(z["finom_id"], []))
+        if isinstance(auftrag, str):
+            return {"art": "rueckfrage", "begruendung": auftrag, "aktion": None}
+        if auftrag is not None:
+            return auftrag if auftrag.verlangt else {
+                "aktion": {"aktion": "eigenbeleg", "empfaenger": auftrag.empfaenger, "gegenstand": auftrag.gegenstand},
+                "begruendung": eigenbeleg.T["vorschlag"].format(empfaenger=auftrag.empfaenger, gegenstand=auftrag.gegenstand)}
+    return zahlungshinweis.deute(text, z.get("gegenpartei"))
+
+
+def _eigenbeleg_vorhanden(k, f: str) -> tuple[bytes, str] | None:
+    """#361: (Bytes, Dateiname) des Eigenbelegs, der für die Zahlung `f` schon im Archiv liegt, aber an keiner hängt: Beim
+    letzten Versuch scheiterte nach der Ablage das Speichern. Als falsch gelöste (#375) zählen nicht."""
+    da = [e for e in manifest.lese_index(k.index_pfad) if e.quelle == "eigenbeleg" and e.quell_info.get("finom_id") == f]
+    if not da:
+        return None
+    s = zuordnung.Speicher(_bewegungen(k))
+    geloest = set(zuordnung.lies_kein_beleg(s.pfad)) | {sha for _, sha in s.gesperrt()}
+    frei = next((e for e in reversed(da) if e.sha256 not in geloest and not s.vergeben(e.sha256)), None)
+    return frei and (archiv.oeffne(k).lese(archiv.dokument_schluessel(frei.sha256)), frei.dateiname)
+
+
+def _eigenbeleg_ablegen(anfrage: web.Request, z: dict, auftrag: eigenbeleg.Auftrag, jetzt: str) -> None:
+    """#361: PDF bauen, ins Archiv legen und der Zahlung zuordnen, wie beim Nachreichen in der Sperre des Laufs.
+    Liegt vom letzten Versuch schon einer da, gilt dieser, damit nie zwei zur selben Zahlung im Archiv liegen."""
+    k = anfrage.app[KONFIG]
+    ersteller = ", ".join(t for t in (k.datev.firma, anfrage.app[ANMELDUNG].e.adresse) if t)
+    heute = datetime.fromisoformat(jetzt).astimezone(_BERLIN).date().isoformat()
+    daten = eigenbeleg.dokument(auftrag, z, heute, ersteller)
+    try:
+        with _sperre(k):
+            try:
+                da = _eigenbeleg_vorhanden(k, z["finom_id"])
+            except Exception as ex:  # nie blind einen zweiten ablegen
+                raise _Abbruch(503, "archiv") from ex
+            daten, name = da or (daten, eigenbeleg.dateiname(z, auftrag.empfaenger))
+            _zuordnen_und_ablegen(anfrage, z["finom_id"], abs(z["betrag"]), daten, name, jetzt, "eigenbeleg", regel="eigenbeleg")
+    except _Abbruch as ab:  # „vergeben“ heißt hier immer: die Zahlung ist inzwischen erledigt; die App lädt dann neu
+        raise _Abbruch(409, "zahlung") if ab.fehler == "vergeben" else ab
+
+
+async def _hinweis_speichern(anfrage: web.Request, f: str, text: str, deutung: dict | None, vorher=None) -> web.Response:
     """Hinweis und Vorschlag unter dem Schlüssel `f` (Zahlung oder #207: Anhang); Antwort {stand, verlauf}.
-    #216: nie zwischen Ausführen und Speichern einer Entscheidung."""
+    #216: nie zwischen Ausführen und Speichern einer Entscheidung. #361: `vorher(jetzt)` legt den Eigenbeleg ab; scheitert
+    das, wird auch der Hinweis nicht gespeichert, sonst trägt die Antwort `eigenbeleg`, auch wenn danach nur der Hinweis scheitert."""
     try:
         async with anfrage.app[HINWEIS]["entscheiden"]:
             jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
-            if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
-                                           lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True):
-                raise _Abbruch(503, "datenbank")  # es gibt noch keine Bankdatenbank, und hier wird keine angelegt
+            if vorher is not None:
+                await asyncio.to_thread(vorher, jetzt)
+            try:
+                if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
+                                               lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True):
+                    raise _Abbruch(503, "datenbank")  # es gibt noch keine Bankdatenbank, und hier wird keine angelegt
+            except _Abbruch as ab:
+                if vorher is None:
+                    raise
+                log.error("Hinweis zum Eigenbeleg nicht gespeichert (%s), der Beleg liegt im Archiv", ab.fehler)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     # #319: den Stand lesen, bevor die Hintergrundarbeit geweckt wird, sonst zeigt die Antwort schon ihren Vorschlag
     stand = await asyncio.to_thread(_hinweis_stand, anfrage.app[KONFIG], f)
     if (wecken := anfrage.app[HINWEIS]["wecken"]) is not None:
         wecken.set()  # #206: die Hintergrundarbeit sieht sofort nach
-    return _json(stand)
+    return _json({**stand, "eigenbeleg": True} if vorher is not None else stand)
 
 
 def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None:
@@ -1228,6 +1312,10 @@ def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None
         grund = _grund({"grund": aktion["grund"]})
         if not _zahlung_schreiben(anfrage, lambda s: s.kein_beleg(f, grund, jetzt, aktion["immer"], aktion.get("zweck"))):
             raise web.HTTPNotFound()
+        return
+    if aktion["aktion"] == "eigenbeleg":  # #361: der Wortlaut des Betreibers kommt aus dem Verlauf
+        wortlaut = eigenbeleg.wortlaut(zahlungshinweis.lies(_bewegungen(anfrage.app[KONFIG])).get(f, []))
+        _eigenbeleg_ablegen(anfrage, z, eigenbeleg.Auftrag(aktion["empfaenger"], aktion["gegenstand"], wortlaut, False), jetzt)
         return
     if not nachsuche.mit_namen(name):
         raise _Abbruch(400, "ohne-namen")
@@ -1261,7 +1349,16 @@ def _entscheidung_ausfuehren(anfrage: web.Request, f: str, nr: int, weg: str, ak
         if weg == "uebernehmen":
             ausfuehren(aktion, jetzt)
         text = "uebernommen" if weg == "uebernehmen" else "verworfen"
-        gespeichert = _zahlung_schreiben(anfrage, lambda s: zahlungshinweis.entscheide(s.pfad, f, nr, text, jetzt))
+        abgelegt = weg == "uebernehmen" and aktion["aktion"] == "eigenbeleg"
+        try:
+            gespeichert = _zahlung_schreiben(anfrage, lambda s: zahlungshinweis.entscheide(s.pfad, f, nr, text, jetzt))
+        except _Abbruch:
+            if not abgelegt:
+                raise
+            gespeichert = False
+        if abgelegt and not gespeichert:  # #361: der Beleg liegt unveränderbar im Archiv, die Zahlung ist erledigt
+            log.error("Entscheidung zum Eigenbeleg nicht gespeichert, der Beleg liegt im Archiv")
+            return
     if not gespeichert:
         raise _Abbruch(409, "nicht-offen")
 
@@ -1361,8 +1458,8 @@ def _nachreichen_passt(k, daten: bytes, name: str) -> bool:
 
 
 def _zuordnen_und_ablegen(anfrage: web.Request, f: str, betrag: int, daten: bytes, name: str, jetzt: str,
-                         quelle: str) -> None:
-    """Zuordnen (Regel `nachgereicht`) und in derselben Schreib-Transaktion ins Archiv (#113 F001; nur ergänzen, schon
+                         quelle: str, regel: str = "nachgereicht") -> None:
+    """Zuordnen (Regel `nachgereicht`, #361 `eigenbeleg`) und in derselben Schreib-Transaktion ins Archiv (#113 F001; nur ergänzen, schon
     da gilt als Erfolg). Scheitert das Archiv, bleibt die Zahlung offen; ist die Zuordnung abgewiesen, wird nichts abgelegt.
     Nur in der Sperre des Laufs aufrufen."""
     k, h = anfrage.app[KONFIG], hashlib.sha256(daten).hexdigest()
@@ -1374,7 +1471,7 @@ def _zuordnen_und_ablegen(anfrage: web.Request, f: str, betrag: int, daten: byte
         except Exception as ex:
             raise _Abbruch(503, "archiv") from ex
 
-    if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen)):
+    if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen, regel=regel)):
         raise _Abbruch(409, "vergeben")
 
 
@@ -1607,7 +1704,8 @@ def _hinweis_suche(app: web.Application, z: dict, eintraege: list[dict], zustand
     name = z.get("gegenpartei") or ""
     quellen = [q["adresse"] for q in nachsuche.als_liste(wirksam, name)] if nachsuche.mit_namen(name) else []
     return hinweis_suche.kandidaten(z, eintraege, *kandidaten, zustand, quellen=quellen, postfach=lambda: _postfach(app),
-                                    regeln=app[KONFIG].regeln)
+                                    regeln=app[KONFIG].regeln, ordner=vorlage.hochgeladen_ordner(app[KONFIG].zustand_pfad),
+                                    heute=datetime.fromtimestamp(app[ANMELDUNG].jetzt(), _BERLIN).date())
 
 
 def _anhang_deuten(app: web.Application, h: str, eintraege: list[dict]) -> dict | None:

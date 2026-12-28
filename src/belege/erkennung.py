@@ -354,6 +354,9 @@ MAIL_NUMMER = re.compile(
     r"|Receipt (?:number|no\.?))[ \t]*:?[ \t]*([A-Z0-9/-]*\d[A-Z0-9/-]*)",
     re.I,
 )
+# #358: Quittungen der Zahlungsdienstleister nennen die Nummer nur als „Receipt #1234-5678“, im Betreff „receipt [#…]“.
+# Sie zählt nur mit Belegwort im Betreff, sonst verschöbe sie Mails ohne Rechnung zu den unklaren.
+RAUTE_NUMMER = re.compile(r"\b(?:Rechnung|Quittung|Beleg|Invoice|Receipt)[ \t]*\[?#[ \t]*([A-Z0-9/-]*\d[A-Z0-9/-]*)", re.I)
 _BLOCK = {"p", "br", "div", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table"}
 
 
@@ -421,8 +424,8 @@ def _rechnungslink(url: str) -> bool:
 
 
 def beurteile_mail(betreff: str, text: str, regeln: Regeln, bekannt: Bekannt, *, massenmail: bool = False) -> Urteil:
-    """BELEG nur, wenn alles zusammen passt: Belegwort im Betreff, Betrag und Nummer im Text, keine Massenmail,
-    keine Werbung, kein fremder Empfänger. Im Zweifel UNKLAR; ohne Belegwort im Betreff und ohne Angaben KEIN_BELEG."""
+    """BELEG nur, wenn alles zusammen passt: Belegwort im Betreff, Betrag und Nummer im Text (#358: auch „#…“, dann auch
+    im Betreff), keine Massenmail, keine Werbung, kein fremder Empfänger. Im Zweifel UNKLAR; ohne Belegwort im Betreff und ohne Angaben KEIN_BELEG."""
     betrag = bool(BETRAG.search(text))
     nummer = MAIL_NUMMER.search(text)
     if privat_bezahlt(text, regeln):
@@ -433,6 +436,9 @@ def beurteile_mail(betreff: str, text: str, regeln: Regeln, bekannt: Bekannt, *,
         if betrag and nummer:
             return Urteil(UNKLAR, OHNE_BELEGWORT)
         return Urteil(KEIN_BELEG, OHNE_RECHNUNG)
+    nummer = nummer or RAUTE_NUMMER.search(text) or RAUTE_NUMMER.search(betreff)  # #358: erst mit Belegwort im Betreff
+    if nummer and normiert(nummer[1]) in bekannt.rechnungen:
+        return Urteil(KEIN_BELEG, SCHON_PDF)
     if massenmail:
         return Urteil(UNKLAR, MASSENMAIL)
     if WERBEWORT.search(f"{betreff}\n{text}"):

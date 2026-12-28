@@ -44,6 +44,7 @@ Mengengerüst: TODO Banktransaktionen und Ausgangsrechnungen pro Jahr.
 | Ausgangsrechnungen | Erstellung in Finom, Download als ZUGFeRD | `belege datei` |
 | Kontoauszüge | monatlicher PDF-Auszug aus Finom | `belege datei` |
 | Fehlende Belege zu Zahlungen | Datei oder Foto, in der Web-App BuHa unter „Aufgaben“ zur Zahlung ohne Beleg nachgereicht (PDF, Foto, E-Rechnung, bis 20 MB) | „Beleg ablegen“ nach Bestätigung; Quelle `nachgereicht`, Zuordnung zur Zahlung |
+| Ausgaben, zu denen es keine Rechnung gibt | Eigenbeleg als PDF, von BuHa aus dem Hinweis des Betreibers erstellt (Datum, Betrag, Empfänger, Gegenstand, Grund, Wortlaut, Ersteller; Vermerk „kein Vorsteuerabzug“) | nur auf ausdrückliche Forderung oder nach „Übernehmen“, nie automatisch; Quelle `eigenbeleg`, Zuordnung zur Zahlung, Buchung ohne Vorsteuer |
 
 Mails, die zur Suche passen, aber keinen verwertbaren Anhang haben (z. B. nur Link zum Portal),
 listet der Lauf ausdrücklich auf. Die GF holt diese Belege zeitnah aus dem Portal.
@@ -95,7 +96,7 @@ Herkunftsnachweis vermerkt; Profile unterhalb der EN 16931 (MINIMUM, BASIC WL) w
 Jedes Dokument wird Byte für Byte unter seinem SHA-256-Hashwert abgelegt
 (`dokumente/<sha256>`). Zu jedem Dokument entsteht ein Herkunftsnachweis
 (`meta/<sha256>.json`) mit: Hashwert, Größe, Dateityp, erkanntem Format/Profil, ursprünglichem
-Dateinamen, Quelle (gmail/ordner/datei/nachgereicht), Quellkennung (z. B. Gmail-Nachrichten-ID, bei nachgereicht die Zahlungskennung), Absender,
+Dateinamen, Quelle (gmail/ordner/datei/nachgereicht/eigenbeleg), Quellkennung (z. B. Gmail-Nachrichten-ID, bei nachgereicht und eigenbeleg die Zahlungskennung), Absender,
 Betreff, Eingangszeitpunkt laut Quelle, Zeitpunkt der Archivierung (UTC), Programmversion.
 
 Ein Dokument, dessen Hash bereits im Archiv ist, wird nicht erneut abgelegt (Dubletten).

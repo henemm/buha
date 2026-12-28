@@ -33,3 +33,15 @@ Für offene Ausgaben können Vorschläge „Beleg liegt bei DATEV“ entstehen, 
 ## Nachtrag #198: Anzeige und Bestätigen
 
 DATEV-Funde der Stufe sicher oder mittel erscheinen im Kasten „Passt einer dieser Belege?“ mit dem Fundort „Beleg liegt bei DATEV“; sie sind an `quelle = datev` erkennbar und führen nie zu Gmail (auch ein Postfach-Fund ohne `mail_id` ergibt 404). „Ansehen“ liest die Datei über die Prüfsumme aus dem Bestandsordner (nie ein Pfad aus der Anfrage; fehlt sie: 410 `bestand`). „Zuordnen“ bestätigt nur: eine Zeile in `datev_deckung` mit Regel `manuell` (`Speicher.decke_einzeln`, eigene Schreib-Transaktion, nur Einfügen); Archiv, `zuordnung`, Merkliste und Bestandsordner bleiben unverändert. Ist die Zahlung oder die Datei schon vergeben, antwortet der Dienst mit 409 `vergeben`. Ein Fund fehlt, sobald seine Datei in `datev_deckung` oder `zuordnung` steht.
+
+## Nachtrag 28.12.2026: gleiche Datei im Postfach zählt als DATEV-Datei (#369)
+
+- **Entscheidung von:** Tech Lead (folgt aus ADR-0002, nichts aus dem DATEV-Bestand ins Archiv).
+- **Kontext:** Eine Rechnung lag als Mailanhang im Postfach und identisch im DATEV-Bestand. Der Abruf ließ sie zu Recht
+  aus („liegt schon in DATEV“), die Recherche führte sie aber als Postfach-Kandidaten. Ein „Zuordnen“ dieses Funds
+  hätte die Datei aus Gmail ins Archiv gelegt.
+- **Entscheidung:** Hat ein Mailanhang dieselbe Prüfsumme wie eine Datei aus dem eigenen Rest des Bestands, zählt er
+  als diese DATEV-Datei (Quelle `datev`, ohne Mail-Kennung und Teil, nächster Schritt „Beleg liegt bei DATEV“).
+  „Zuordnen“ bestätigt dann nur die Deckung. Die bisherige Regel „zählt nur dort“ (im Postfach) entfällt.
+- **Alternative:** Postfach-Kandidat behalten und nur das Archivieren beim Zuordnen sperren; verworfen, weil die
+  Zahlung dann gar nicht zu decken wäre. Kippen würde das, wenn DATEV-Belege doch ins Archiv sollen (ADR-0002).

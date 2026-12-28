@@ -1,11 +1,13 @@
 #!/bin/bash
 # Auslieferung nach grünen Tests (Cron alle 5 Minuten, siehe docs/betrieb.md „Auslieferung“, Issue #51).
 #
-# Spielt den neuesten Stand von origin/main per fast-forward in diesen Klon ein, sobald der
-# GitHub-Workflow „Tests“ für genau diesen Commit grün ist, und startet buha und buha-abnahme neu.
+# Spielt den neuesten Stand von origin/main in diesen Klon ein, sobald der GitHub-Workflow „Tests“
+# für genau diesen Commit grün ist, und startet buha und buha-abnahme neu. Laufen dessen Tests noch,
+# kommt der neueste grüne Vorgänger, auch wenn der Ordner schon weiter vorgezogen ist (#386). Dass
+# Claude-Sitzungen den Ordner gar nicht erst vorziehen, dafür sorgt sitzungsschalter (#388).
 # Scheitert ein Schritt, wird der alte Stand wiederhergestellt, der Commit unter
-# daten/auslieferung/gescheitert vermerkt und einmal per Telegram gewarnt. Den Erfolgsstempel
-# überwacht das Server-Monitoring (außerhalb dieses Repos).
+# daten/auslieferung/gescheitert vermerkt (eine Zeile je Commit, die letzten 10, #390) und einmal
+# per Telegram gewarnt. Den Erfolgsstempel überwacht das Server-Monitoring (außerhalb dieses Repos).
 set -euo pipefail
 
 REPO="${AUSLIEFERUNG_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -22,9 +24,16 @@ melden() {
     "$MELDEN" --topic actions "$1" || echo "Warnung konnte nicht gesendet werden."
 }
 
+# Hängt den Commit an die Liste der gescheiterten an und behält die letzten 10 (#390).
 vermerke_gescheitert() {
-    mkdir -p "$STAND"
-    echo "$1" > "$STAND/gescheitert"
+    local liste
+    mkdir -p "$STAND" || return 1
+    liste=$({ cat "$STAND/gescheitert" 2>/dev/null || true; echo "$1"; } | tail -n 10) || return 1
+    printf '%s\n' "$liste" > "$STAND/gescheitert"
+}
+
+ist_gescheitert() {
+    grep -qx "$1" "$STAND/gescheitert" 2>/dev/null
 }
 
 # Prüft einen Dienst bis zu WARTEZEIT Sekunden: Antwort 200 mit "ok": true. 0 heißt ein Versuch.
@@ -60,16 +69,18 @@ starte_stand() {
 }
 
 # Nimmt einen gescheiterten Stand zurück: Klon auf alt, alten Stand installieren und prüfen.
-# Mit "ohne_dienste" (fast-forward gescheitert) bleiben die Dienste unberührt.
+# Viertes Argument (Ordner ließ sich nicht setzen): der Commit, auf dem der Klon davor stand. Dort
+# bleibt er, die Dienste bleiben unberührt; ein Zurücksetzen auf alt könnte fremde Dateien
+# überschreiben, die git gerade geschützt hat (#386).
 zuruecknehmen() {
-    local alt="$1" neu="$2" grund="$3" dienste="${4:-}" zustand
+    local alt="$1" neu="$2" grund="$3" ordner="${4:-$1}" zustand
     echo "Einspielen gescheitert ($grund), nehme ${neu:0:7} zurück."
-    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$alt" ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-        git reset -q --hard "$alt" || echo "git reset auf ${alt:0:7} gescheitert."
+    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$ordner" ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        git reset -q --hard "$ordner" || echo "git reset auf ${ordner:0:7} gescheitert."
     fi
-    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$alt" ]; then
-        zustand="Klon steht NICHT wieder auf ${alt:0:7}, bitte prüfen."
-    elif [ "$dienste" = "ohne_dienste" ]; then
+    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$ordner" ]; then
+        zustand="Klon steht NICHT wieder auf ${ordner:0:7}, bitte prüfen."
+    elif [ -n "${4:-}" ]; then
         zustand="Alter Stand ${alt:0:7} läuft unverändert weiter."
     elif starte_stand > /dev/null; then
         zustand="Alter Stand ${alt:0:7} antwortet wieder."
@@ -82,13 +93,25 @@ zuruecknehmen() {
     return 1
 }
 
+# Setzt den Ordner auf den Commit: per fast-forward, oder zurück, wenn ihn jemand schon weiter
+# vorgezogen hat (#386). ausliefern hat geprüft, dass alles im Ordner auch auf origin/main steht.
+ordner_setzen() {
+    if git merge-base --is-ancestor "$1" HEAD; then
+        git reset -q --keep "$1" || return 1
+    else
+        git merge --ff-only -q "$1" || return 1
+    fi
+    [ "$(git rev-parse HEAD)" = "$1" ]
+}
+
 # Alle Schritte prüfen ihren Fehler selbst: einspielen läuft in einem "||"-Zusammenhang, dort
 # wirkt set -e nicht.
 einspielen() {
-    local alt="$1" neu="$2" grund
+    local alt="$1" neu="$2" grund vorher
+    vorher=$(git rev-parse HEAD)
     echo "Spiele ${neu:0:7} ein (bisher ${alt:0:7})."
-    if ! git merge --ff-only -q "$neu" || [ "$(git rev-parse HEAD)" != "$neu" ]; then
-        zuruecknehmen "$alt" "$neu" "fast-forward" ohne_dienste
+    if ! ordner_setzen "$neu"; then
+        zuruecknehmen "$alt" "$neu" "fast-forward" "$vorher"
         return 1
     fi
     grund=$(starte_stand) || { zuruecknehmen "$alt" "$neu" "$grund"; return 1; }
@@ -110,7 +133,7 @@ testergebnis() {
 gruener_vorgaenger() {
     local alt="$1" neu="$2" sha ergebnis
     for sha in $(git rev-list --first-parent -n 10 "$alt..$neu~1"); do
-        [ "$sha" != "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ] || continue
+        ! ist_gescheitert "$sha" || continue
         ergebnis=$(testergebnis "$sha") || continue
         if [ "$ergebnis" = "completed success" ]; then
             echo "$sha"
@@ -132,21 +155,24 @@ klon_pruefen() {
 }
 
 ausliefern() {
-    local alt neu kopf ergebnis vorgaenger
+    local alt neu ergebnis vorgaenger
     klon_pruefen || return 1
     git fetch -q origin || { echo "GitHub nicht erreichbar (git fetch)."; return 1; }
     alt=$(git rev-parse HEAD)
     neu=$(git rev-parse origin/main)
+    if ! git merge-base --is-ancestor HEAD "$neu"; then
+        echo "Klon hat eigene Commits, die nicht auf origin/main stehen: nichts angefasst."
+        return 1
+    fi
     if [ ! -f "$STAND/ausgeliefert" ]; then
         { mkdir -p "$STAND" && echo "$alt" > "$STAND/ausgeliefert"; } || { echo "$STAND nicht schreibbar."; return 1; }
     fi
     # Maßstab ist der ausgelieferte Stand, nicht HEAD: ein anderer kann den Ordner vorgezogen haben (#52).
-    kopf=$alt
     alt=$(cat "$STAND/ausgeliefert")
     if [ "$neu" = "$alt" ]; then
         stempeln; return 0
     fi
-    if [ "$neu" = "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ]; then
+    if ist_gescheitert "$neu"; then
         echo "${neu:0:7} ist schon gescheitert und wird nicht erneut versucht."
         return 1
     fi
@@ -174,9 +200,7 @@ ausliefern() {
             return 1 ;;
         *)
             echo "Tests für ${neu:0:7} laufen noch oder fehlen, warte."
-            vorgaenger=""
-            # Ist der Ordner schon vorgezogen, liegt dort kein Vorgänger mehr: nur warten.
-            [ "$kopf" != "$alt" ] || vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
+            vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
             if [ -n "$vorgaenger" ]; then
                 echo "Spiele stattdessen den grünen Vorgänger ${vorgaenger:0:7} ein."
                 einspielen "$alt" "$vorgaenger" || return 1
@@ -185,8 +209,54 @@ ausliefern() {
     esac
 }
 
+# Schaltet in diesem Ordner das Vorziehen durch Claude-Sitzungen ab (agent-os-openspec:
+# main_folder.auto_sync, session_banner.behind_check), damit nur die Auslieferung ihn bewegt (#388,
+# ADR-0042). Die Werkzeuge lesen die erste gültige dieser Dateien; fehlen alle, entsteht
+# .claude/.settings.local.json. Schreibt nur bei Änderung; ein Fehler hält die Auslieferung nicht an.
+sitzungsschalter() {
+    python3 - "$REPO" <<'PY' || echo "Sitzungsschalter nicht gesetzt: Sitzungen können den Ordner weiter vorziehen."
+import json, os, sys, tempfile
+root = sys.argv[1]
+namen = [n for name in ("settings.local.json", ".settings.local.json")
+         for n in (os.path.join(".claude", name), name)]
+ziel, daten = os.path.join(".claude", ".settings.local.json"), {}
+for name in namen:
+    try:
+        with open(os.path.join(root, name)) as f:
+            daten = json.load(f)
+        ziel = name
+        break
+    except (OSError, ValueError):
+        daten = {}
+if not isinstance(daten, dict):
+    sys.exit(f"{ziel} ist kein JSON-Objekt.")
+soll = {"main_folder": {"auto_sync": False}, "session_banner": {"behind_check": False}}
+if all(isinstance(daten.get(a), dict) and daten[a].get(k) is False
+       for a, werte in soll.items() for k in werte):
+    sys.exit(0)
+for abschnitt, werte in soll.items():
+    if not isinstance(daten.get(abschnitt), dict):
+        daten[abschnitt] = {}
+    daten[abschnitt].update(werte)
+pfad = os.path.join(root, ziel)
+try:
+    os.makedirs(os.path.dirname(pfad), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(pfad), prefix=".schalter-")
+    with os.fdopen(fd, "w") as f:
+        json.dump(daten, f, indent=2)
+        f.write("\n")
+    if os.path.exists(pfad):
+        os.chmod(tmp, os.stat(pfad).st_mode & 0o777)
+    os.replace(tmp, pfad)
+except OSError as fehler:
+    sys.exit(f"{ziel}: {fehler}")
+print(f"Sitzungsschalter gesetzt in {ziel}: Sitzungen ziehen diesen Ordner nicht mehr vor.")
+PY
+}
+
 main() {
     cd "$REPO"
+    sitzungsschalter
     if [ -e daten/auslieferung.aus ]; then
         echo "Auslieferung pausiert (daten/auslieferung.aus)."
         stempeln

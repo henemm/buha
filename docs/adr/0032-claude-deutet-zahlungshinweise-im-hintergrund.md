@@ -74,6 +74,11 @@ Die feste Regel aus #205 deutet nur Adressen und feste Gründe; alles andere ble
   ausgeführt wird erst nach dem Klick auf „Übernehmen“. Die IBAN steht nur in der Eingabe an Claude, nie im Protokoll.
   Verworfen: Namensvarianten über Claude zusammenführen (Regel vor Modell; das Konto ist eindeutig).
 
+### Ergänzung: geforderter Eigenbeleg (#361)
+
+- **Ausnahme von „nichts ohne Klick“:** Fordert der Betreiber im Hinweis ausdrücklich einen Eigenbeleg, erstellt und archiviert
+  ihn der Dienst sofort. Das entscheidet eine feste Regel, nie Claude. Einzelheiten: [ADR-0040](0040-eigenbeleg-aus-dem-hinweis.md).
+
 ## Claude im gehärteten Dienst (#222)
 
 Der Dienst läuft mit `ProtectHome=tmpfs`; damit `claude -p` dort läuft, hat BuHa eine **eigene schmale Anmeldung**: ein
@@ -109,3 +114,9 @@ Variante B, bleibt verworfen; eine zweite Suchrunde mit Begriffen von Claude ist
 - Fremde Anweisungen in Betreff, Dateiname oder Absender können höchstens eine Aktion aus der festen Liste auslösen, und
   auch die nur als Vorschlag.
 - Die sichtbare Bedienung (Antwortfeld zur Rückfrage) folgt mit #208, für Anhänge mit #215.
+
+## Nachtrag #400: Suche mit den Angaben des Betreibers
+
+BuHa sucht zusätzlich nach Nummern (ab 6 Ziffern) und Namen aus dem Text des Betreibers und legt in BuHa gegebene Belege
+der letzten 14 Tage immer vor, mit ihren Einzelbeträgen und der Angabe, was gepasst hat. Claude bekommt weiterhin kein
+Werkzeug; die Suche bleibt Regel (Regel vor Modell). Spec: `docs/specs/fast/hinweis-angaben-suchen.md`.

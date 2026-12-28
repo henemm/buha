@@ -49,6 +49,7 @@ class Angaben:
     hinweis_vermutet: bool | None = None  # #62: `hinweis` „13b“ nur vermutet (Ausland, keine Steuer, kein Hinweistext)
     steuer_fremd: bool | None = None  # #64: ausgewiesene Steuer ist die eines anderen Landes (kein deutscher Vorsteuersatz)
     teile: list[Teil] = field(default_factory=list)  # je Steuersatz Netto und Steuer, Summe genau das Brutto
+    positionen: list[Decimal] = field(default_factory=list)  # #399: Einzelpreise, deren Summe das Brutto ist
 
     def als_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v is not None and v != []}
@@ -246,7 +247,7 @@ DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Date d[
                         r"|Datum|Date(?!\s+d[’']échéance))\b", re.I)  # #57: Fälligkeit ist kein Rechnungsdatum
 LEISTUNG_WORT = re.compile(r"Leistungsdatum|Lieferdatum|Leistungszeitraum|Service period|Billing period", re.I)
 NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg-?Nr\.?|Beleg-?nummer"
-                    r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number"
+                    r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number|Receipt #"
                     r"|Numéro de (?:facture|reçu)|N[°º] de facture|Facture n[°º]"
                     r"|Dokument-?(?:Nr\.?|nummer)|Dokument(?=[ \t]*:))[ \t]*:?[ \t]*", re.I)  # #57: französisch; #134: „Dokument:“
 # #135: Flugbelege tragen nur einen Buchungscode; er gilt nur, wenn keine andere Nummer gefunden wird
@@ -331,11 +332,56 @@ def _summe_ohne_wort(zeilen: list[str]):
     return None, None
 
 
+def _summen(zeilen: list[str]) -> list[Decimal]:
+    """Je Summenwort der letzte Betrag dahinter in derselben Zeile."""
+    return [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen for m in SUMME.finditer(z)
+            if ZAHL.search(z[m.end():])]
+
+
+# #399: je Fahrkarte „Preis: 100,00 Euro“ in einer Zeile; mehrere Karten auf einem Beleg ohne Gesamtbetrag
+PREIS = re.compile(r"\b(?:Fahr|Ticket)?preis\s*:\s*(?:EUR|€)?\s*", re.I)
+
+
+def _preise(zeilen: list[str]) -> list[Decimal]:
+    """#399: Beträge direkt hinter „Preis:“ (je Position einmal), nur wenn sonst kein Gesamtbetrag dasteht."""
+    return [_betrag(z) for zeile in zeilen for m in PREIS.finditer(zeile) if (z := _zahl_ab(zeile, m.end()))]
+
+
+def _zahl_ab(zeile: str, i: int) -> str | None:
+    m = ZAHL.match(zeile, i)
+    return m[0] if m else None
+
+
 def _groesste_summe(zeilen: list[str]) -> Decimal | None:
     """Brutto ist der größte Betrag hinter einem Summenwort (Netto, Steuer, Zwischenstände sind kleiner)."""
-    werte = [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen for m in SUMME.finditer(z)
-             if ZAHL.search(z[m.end():])]
+    werte = _summen(zeilen)
     return max(werte) if werte else None
+
+
+# #369: Zusatz zwischen Summenwort und Betrag (oder davor), der die Zeile zu Netto, Steuer, Rabatt oder Posten macht
+KEIN_RECHNUNGSBETRAG = re.compile(r"netto|\bnet\b|exkl|excl|ohne|before|pre-tax|Position|Posten|Stück|Artikel|Zwischen"
+                                  r"|\bSteuer\b|\d|%", re.I)
+# unschädlich trotz Ziffern: „inkl. 19 % MwSt“, Datum („vom 12.03.2026“, „bis 01.02.“)
+INKL_SATZ = re.compile(r"\b(?:inkl|incl)\.?\s*\d{1,2}(?:[.,]\d+)?\s?%", re.I)
+DATUM_KURZ = re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{2,4})?")
+
+
+def _rechnungsbetrag(vor: str, zwischen: str) -> bool:
+    zwischen = INKL_SATZ.sub(" inkl ", DATUM_KURZ.sub(" ", ZAHL.sub(" ", zwischen)))
+    return not (NETTO.search(vor) or RABATT.search(vor + zwischen) or KEIN_RECHNUNGSBETRAG.search(zwischen)
+                or (STEUER.search(zwischen) and not re.search(r"\b(?:inkl|incl)", zwischen, re.I)))
+
+
+def summenbetraege(text: str) -> set[Decimal]:
+    """#369: alle Beträge hinter einem Summenwort (ohne Steuersummen, Netto, Rabatt, Posten), z. B. Rechnungsbetrag
+    neben dem höheren zu zahlenden Betrag mit offenem Rest; die Recherche prüft die Zahlung gegen jeden davon."""
+    werte = set()
+    for z in (STEUERSUMME.sub("", z) for z in text.splitlines()):
+        for m in SUMME.finditer(z):
+            zahlen = list(ZAHL.finditer(z, m.end()))
+            if zahlen and _rechnungsbetrag(z[:m.start()], z[m.end():zahlen[-1].start()]):
+                werte.add(_betrag(zahlen[-1].group()))
+    return werte
 
 
 def _schraeg_reihenfolge(text: str) -> str | None:
@@ -369,6 +415,24 @@ def _datum(text: str, reihenfolge: str | None = None) -> str | None:
                 return date(int(jahr), nr, int(tag)).isoformat()
         except ValueError:
             continue
+    return None
+
+
+# #399: Fahrschein mit Kaufstempel „TTMMJJ HH:MM“ (ohne Trennzeichen); die Daten im Text sind Reisetage
+FAHRSCHEIN = re.compile(r"\bFahr(?:schein|karte)", re.I)
+STEMPEL = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{2})[ \t]+\d{1,2}:\d{2}(?!\d)")
+
+
+def _kaufdatum(text: str, reisetag: str | None) -> str | None:
+    """#399: der erste gültige Kaufstempel eines Fahrscheins, nie nach dem ersten Reisetag; sonst None."""
+    if not FAHRSCHEIN.search(text):
+        return None
+    for m in STEMPEL.finditer(text):
+        try:
+            kauf = date(2000 + int(m[3]), int(m[2]), int(m[1])).isoformat()
+        except ValueError:
+            continue
+        return kauf if reisetag is None or kauf <= reisetag else None
     return None
 
 
@@ -413,6 +477,10 @@ def _name_bis_rechtsform(zeile: str) -> str:
     return zeile[:ende].strip()
 
 
+# #358: Kopfzeile der Quittungen von Zahlungsdienstleistern; der Name steht zwischen „from“ und der Nummer
+QUITTUNG_KOPF = re.compile(r"(?:Your )?(?:Receipt|Invoice) from (.+?)(?:\s+(?:Receipt|Invoice) #\s*\S+)?", re.I)
+
+
 def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
     eigen = [e.lower() for e in regeln.empfaenger]
     # #66: Fließtext ist kein Name; ohne Rechtsform gilt die erste Zeile, es sei denn, sie ist
@@ -424,6 +492,8 @@ def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
                                 and not KEIN_NAME.search(zeilen[i].strip()) and not _fliesstext(zeilen[i])]
     if kandidaten:
         a.aussteller = _name_bis_rechtsform(zeilen[kandidaten[0]])[:120]
+        if kopf := QUITTUNG_KOPF.fullmatch(a.aussteller):
+            a.aussteller = kopf[1]
         a.aussteller_anschrift = _anschrift(zeilen, kandidaten[0])
     for i, z in enumerate(zeilen):
         name = next((e for e in regeln.empfaenger if e.lower() in z.lower()), None)
@@ -471,10 +541,14 @@ def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
         a.brutto, i_brutto = _aus_spalte(zeilen, SUMME_KOPF)
     if a.brutto is None:
         a.brutto, i_brutto = _summe_ohne_wort(zeilen)
+    if a.brutto is None and (preise := _preise(zeilen)):
+        a.positionen, a.brutto = preise, sum(preise)
     a.netto, _ = _hinter(zeilen, NETTO)
     a.steuer, _ = _hinter(zeilen, STEUER, letzter_betrag=True)
     if a.brutto is not None and a.netto is not None and a.netto + (a.steuer or 0) != a.brutto:
         a.netto = a.steuer = None
+    if a.brutto is not None and a.steuer is not None and abs(a.steuer) >= abs(a.brutto):  # #399: „inkl. USt.: <Preis>“
+        a.steuer = None
     zeile = zeilen[i_brutto] if i_brutto is not None else "\n".join(zeilen)
     if i_brutto is not None and i_brutto + 1 < len(zeilen) and not _betrag_in_zeile(zeilen[i_brutto]):
         zeile += "\n" + zeilen[i_brutto + 1]  # #63: Beschriftung und Betrag in zwei Zeilen, die Währung steht beim Betrag
@@ -663,16 +737,17 @@ def _nummer_mit(text: str, schluessel: re.Pattern) -> str | None:
 # #4: „Gutschrift“ gilt überall im Text; Erstattung, Refund und Storno nur im Kopf (Fußzeilen und Bedingungen nennen sie auch).
 GUTSCHRIFT_WORT = re.compile(r"\bGutschrift\b|\bCredit (?:note|memo)\b", re.I)
 GUTSCHRIFT_KOPF = re.compile(r"\b(?:Rück)?erstattung\b|\brefund\b|\bstorno\w*", re.I)
+KEIN_STORNO = re.compile(r"\bkein(?:e|en)?\s+(?:Umtausch\s*/\s*)?Storno\w*", re.I)  # #399: Tarifbedingung
 KOPF_LAENGE = 600
 
 
 def _aus_text(text: str, regeln: Regeln) -> Angaben:
     zeilen = text.splitlines()
-    gutschrift = GUTSCHRIFT_WORT.search(text) or GUTSCHRIFT_KOPF.search(text[:KOPF_LAENGE])
+    gutschrift = GUTSCHRIFT_WORT.search(text) or GUTSCHRIFT_KOPF.search(KEIN_STORNO.sub("", text[:KOPF_LAENGE]))
     a = Angaben(quelle="text", art="gutschrift" if gutschrift else "rechnung")
     i_brutto = _betraege(a, zeilen)
     folge = _schraeg_reihenfolge(text) or ("MT" if re.search(r"\$|USD", text) else "TM")  # #169: Euro Tag/Monat
-    a.datum = _datum_hinter(text, DATUM_WORT, folge) or _datum(text, folge)
+    a.datum = _datum_hinter(text, DATUM_WORT, folge) or _kaufdatum(text, _datum(text, folge)) or _datum(text, folge)
     a.leistungsdatum = _datum_hinter(text, LEISTUNG_WORT, folge)
     a.rechnungsnummer = _nummer(text)
     a.hinweis = "13b" if HINWEIS_13B.search(text) else "steuerfrei" if HINWEIS_FREI.search(text) else None

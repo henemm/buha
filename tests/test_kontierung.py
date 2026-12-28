@@ -872,3 +872,15 @@ def test_83_kursdifferenz_zaehlt_nicht_als_gegenkonto_des_lieferanten():
     assert set(regeln[70020].schluessel) == {"401"} and 6880 not in regeln.gegenkonto_namen
     v = schlage_vor(angaben("Zulu Lizenzen Inc"), regeln)
     assert v.gegenkonto == 6837 and GEGENKONTO_WECHSELT not in v.gruende and SCHLUESSEL_WECHSELT not in v.gruende
+
+
+def test_373_personenkonto_als_gegenkonto_wird_nicht_gelernt():
+    """Umbuchung Kreditor gegen Kreditor (oder Debitor): kein Konto-Name, keine Regel mit Personenkonto."""
+    liste = [b(70030, "Kilo Druck GmbH", 6400, "401", f"2026-0{m}-01", f"ERF-{m}") for m in (1, 2, 3)]
+    liste += [Buchung(70030, "Kilo Druck GmbH", 70031, "", "2026-03-05", Decimal("50"), "UMB-1", "Lima Verlag AG"),
+              Buchung(70030, "Kilo Druck GmbH", 70031, "", "2026-03-06", Decimal("50"), "UMB-2", "Lima Verlag AG"),
+              Buchung(70030, "Kilo Druck GmbH", 10005, "", "2026-03-07", Decimal("20"), "UMB-3", "Mike Kunde KG"),
+              Buchung(70030, "Kilo Druck GmbH", 9999, "", "2026-03-08", Decimal("1"), "UMB-4", "Höchstes Sachkonto")]
+    regeln = lerne(liste)
+    assert set(regeln.gegenkonto_namen) == {9999}
+    assert set(regeln[70030].gegenkonten) == {6400, 9999} and regeln[70030].anzahl == 4

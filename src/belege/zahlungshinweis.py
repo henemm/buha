@@ -27,7 +27,7 @@ ADRESSE_MAX = 254
 _IMMER = {"immer", "alle", "jede", "jeden", "jedes", "stets", "monatlich", "regelmaessig"}
 _STAND = {"hinweis": "wartet", "vorschlag": "vorschlag", "uebernommen": "erledigt", "verworfen": "verworfen",
           "rueckfrage": "rueckfrage", "antwort": "wartet",
-          "ticket": "ticket"}  # #244: Ticket zum fehlenden Abrufweg angelegt  # #206: Rückfrage von Claude, Antwort des Betreibers
+          "ticket": "ticket", "ausweg": "ausweg"}  # #401: direkter Weg statt weiterer Rückfrage  # #244: Ticket zum fehlenden Abrufweg angelegt  # #206: Rückfrage von Claude, Antwort des Betreibers
 VERSUCHE = 3  # #206: so viele Fehler auf den jüngsten Eintrag, dann „ungedeutet“
 REGELN_MAX, ENTSCHEIDUNGEN_MAX = 30, 20  # #248: so viele Regeln und übernommene Vorschläge sieht Claude, die neuesten
 _ANHANG = "anhang:"  # #207: Hinweise zu Anhängen (anhanghinweis.PRAEFIX; Import wäre zirkulär)
@@ -209,14 +209,14 @@ def _letzter(db, finom_id: str):
 
 def speichere(pfad: Path, finom_id: str, text: str, deutung: dict | None, jetzt: str) -> None:
     """Hinweis und, wenn die Regel trifft, den Vorschlag dazu in einem Schreibvorgang. #206: Ist der jüngste Eintrag
-    eine Rückfrage, wird der Text als `antwort` darauf gespeichert."""
+    eine Rückfrage, wird der Text als `antwort` darauf gespeichert. #361: `art` in der Deutung: `rueckfrage` statt `vorschlag`."""
     db = _schreiben(pfad)
     try:
         letzter = _letzter(db, finom_id)
         frage = letzter[0] if letzter is not None and letzter[1] == "rueckfrage" else None
         nr = _einfuegen(db, finom_id, "antwort" if frage else "hinweis", text, None, frage, jetzt)
         if deutung is not None:
-            _einfuegen(db, finom_id, "vorschlag", deutung["begruendung"], deutung["aktion"], nr, jetzt)
+            _einfuegen(db, finom_id, deutung.get("art", "vorschlag"), deutung["begruendung"], deutung["aktion"], nr, jetzt)
         db.execute("COMMIT")
     finally:
         db.close()

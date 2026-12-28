@@ -131,7 +131,8 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
             bestand=erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None,
             weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
             relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
-            geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")})
+            geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
+            linkabruf=linkabruf.lade)  # #277
     except imap.LESEFEHLER as ex:  # nur die Art des Fehlers, nie Inhalte
         print(f"Fehler beim Lesen des Firmenpostfachs: {ex if isinstance(ex, imap.Fehler) else type(ex).__name__}. "
               "Kein neuer Stand gespeichert.", file=sys.stderr)
@@ -222,7 +223,11 @@ def cmd_finom(args, k: config.Konfiguration) -> int:
 
 
 def cmd_zuordnen(args, k: config.Konfiguration) -> int:
-    """Zahlungen und Belege nach festen Regeln zuordnen (#19); Archiv, Index und transaktion nur lesen; 1: Archiv liefert nicht."""
+    """Zahlungen und Belege nach festen Regeln zuordnen (#19); Archiv, Index und transaktion nur lesen; 1: Archiv liefert nicht.
+    #399: in der Merkliste nur die Angaben offener, in BuHa gegebener Dateien neu (läuft im täglichen Lauf unter dessen Sperre)."""
+    zustand = kern.lade_zustand(k.zustand_pfad)  # #399: gegebene Dateien neu auslesen, für die Vorschläge in BuHa
+    if vorlage.lies_hochgeladene_neu(zustand, vorlage.hochgeladen_ordner(k.zustand_pfad), k.regeln):
+        kern.speichere_zustand(k.zustand_pfad, zustand)
     speicher = zuordnung.Speicher(k.zustand_pfad.parent / "bewegungen.sqlite")
     transaktionen, alte, zwischen = speicher.lese()
     eintraege, neu, arch = manifest.lese_index(k.index_pfad), {}, None
@@ -285,14 +290,17 @@ def _relevanz_bericht(urteile, fehlt: int = 0) -> str:
 
 
 def cmd_relevanz(args, k: config.Konfiguration) -> int:
-    """#163: Offene Anhänge ohne Marke einmal nachbeurteilen (höchstens `max_je_lauf`); `--messen` ändert nichts."""
+    """#163: Offene Anhänge ohne Marke einmal nachbeurteilen (höchstens `max_je_lauf`); `--messen` ändert nichts.
+    #359: ebenso einmal offene ohne `kurzfassung_am` (auch in BuHa gegebene), nur für die Kurzfassung."""
     if args.messen:
         return _relevanz_messen(args, k)
     if not k.relevanz_aktiv:
         print("Relevanzprüfung abgeschaltet ([relevanz] aktiv = false). Nichts geändert.")
         return 0
     zustand = kern.lade_zustand(k.zustand_pfad)
-    offen = [(h, a) for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items() if not a.get("relevanz_geprueft")]
+    offen = [(h, a) for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()  # #359: auch ohne Kurzfassung
+             if not a.get("relevanz_geprueft") or not a.get("kurzfassung_am")]
+    ordner = vorlage.hochgeladen_ordner(k.zustand_pfad)
     urteile, fehlt = [], 0
     if offen:
         service, stufe = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser), _stufe(k)
@@ -301,7 +309,7 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
             for h, a in offen:
                 if len(urteile) >= k.relevanz_max_je_lauf:
                     break
-                fund = imap.hole_vorgemerkt(service, postfach, a["mail_id"], h)
+                fund = vorlage.hole_datei(a, h, service, ordner, postfach)
                 if fund is None:  # nicht mehr im Postfach: bleibt offen ohne Marke
                     fehlt += 1
                     continue
@@ -570,6 +578,7 @@ def cmd_kontieren(args, k) -> int:
         return 1
     try:
         gebucht = kontierung.lies_kontoblatt(k.kontoblatt)
+        kreditoren = kontierung.lies_kreditoren(k.kontoblatt)  # #374
     except ValueError as ex:
         print(f"Fehler: Kontoblatt {k.kontoblatt} unlesbar ({ex}); nichts gespeichert", file=sys.stderr)
         return 1
@@ -580,6 +589,7 @@ def cmd_kontieren(args, k) -> int:
     daten = k.zustand_pfad.parent
     speicher = buchungen.Speicher(daten / "buchungen.sqlite")
     texte, vorgaben, entschieden, regelzeiten = speicher.lese()
+    kontierung.ergaenze_lieferanten(regelwerk, speicher.neue_lieferanten() | kreditoren, vorgaben)
     angaben = buchungen.lies_angaben(daten / "bewegungen.sqlite")
     try:
         belege, neu = _kontier_belege(k, angaben, texte)
@@ -600,7 +610,9 @@ def cmd_kontieren(args, k) -> int:
             zeilen.append(buchungen.zeile(e, a, v, *kontierung.stufe(v, regelwerk), jetzt))
             if (v.konto is None or v.konto in buchungen.KREDITOREN) and erkennung.bar_bezahlt(texte.get(e.sha256, "")):
                 bar.append(e.sha256)  # #9: Barbeleg eines Lieferanten
-    namen = [(n, l.name, "lieferant") for n, l in regelwerk.items()]
+    # #374: auch Kreditoren ohne Rechnungszeile; in BuHa angelegte (ohne Buchung) stehen in ihrer eigenen Tabelle
+    lieferanten = kreditoren | {n: l.name for n, l in regelwerk.items() if l.anzahl}
+    namen = [(n, s, "lieferant") for n, s in lieferanten.items()]
     speicher.speichere(zeilen, neu, namen + [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()],
                        bar, jetzt)
     stufen = Counter(z[5] for z in zeilen)

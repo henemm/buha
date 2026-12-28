@@ -283,6 +283,8 @@ def _auswahl(z: Zugang, a: dict) -> str:
         zeilen += [t(f"aus.auswahl.{art}"), *(f"• {x['nummer']} {x['name']}" for x in treffer)]
         if not treffer:
             zeilen.append(t("aus.auswahl.keine"))
+        if art == "lieferanten":  # #374: anlegen nur in der Web-App, mit dem Beleg daneben
+            zeilen.append(t("aus.auswahl.neu"))
     zeilen += [t("aus.auswahl.steuer"), *(f"• „{s['schluessel']}“: {s['text']}" for s in wahl["steuer"])]
     return "\n".join(zeilen)
 
@@ -308,6 +310,8 @@ def _entscheiden(z: Zugang, a: dict) -> str:
              "steuer": None if mehrere else a.get("steuer", b["steuer"] and b["steuer"]["schluessel"])}
     for was in ("lieferant", "konto", "steuer"):
         if werte[was] is None and not (was == "steuer" and mehrere):
+            if was == "lieferant":
+                raise Fehler("buchung.lieferant")
             raise Fehler("buchung.vorschlag", was=t("aus.was." + was))
     regel = z.buchung(b["sha256"], werte["lieferant"], werte["konto"], werte["steuer"])
     name = {art: next((x["name"] for x in wahl[liste] if x["nummer"] == werte[art]), "")

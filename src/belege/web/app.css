@@ -164,12 +164,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Installiert (ohne einfahrbare Leiste) ist lvh die verlässliche Höhe (Kotoba, am Gerät gemessen) */
 @media (display-mode:standalone){ body{min-height:max(100dvh,100lvh,var(--viewport-h,0px))} }
 @media (max-width:899px){ .beleg-offen #anhaenge > .einl{display:none} }
-/* Am Desktop rollen Liste und Detail je für sich und enden über der Glas-Leiste; die Seite selbst rollt nicht */
+/* Am Desktop rollen Liste und Detail je für sich; die Seite selbst rollt nicht. #370: beide reichen bis an den Fensterrand
+   und rollen unter der Glas-Leiste durch, der Abstand in Leistenhöhe liegt innen in den rollenden Spalten */
 @media (min-width:900px){
-  .zeige-anhaenge .page{height:100vh;height:100dvh;height:max(100dvh,var(--viewport-h,0px));display:flex;flex-direction:column;padding-bottom:var(--ueber-leiste)}
+  .zeige-anhaenge .page{height:100vh;height:100dvh;height:max(100dvh,var(--viewport-h,0px));display:flex;flex-direction:column;padding-bottom:0}
   .zeige-anhaenge main{flex:1;min-height:0;display:flex;flex-direction:column}
   #anhaenge{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr)}
-  #anhangListe,#anhaenge > .detail{grid-row:2;align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:28px}
+  #anhangListe,#anhaenge > .detail{grid-row:2;align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:var(--ueber-leiste)}
   #anhaenge > .detail{grid-column:2;padding-top:0}
   /* #212 (Entwurf A): Knopfreihe und Rückfrage kleben unten in der rollenden Spalte, als Glas wie die Leiste */
   #anhang #entscheiden,#anhang #frage{position:sticky;bottom:0;z-index:3;padding:8px;border-radius:16px;background:var(--glas);
@@ -355,7 +356,8 @@ html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;b
 .zoom{display:flex;align-items:center;gap:6px}
 #zoomWert{min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
 .b-flaeche{height:calc(100vh - 210px);min-height:320px;overflow:auto;background:var(--col);border-radius:14px}
-@media (min-width:900px){ .mit-leiste .b-flaeche{height:calc(100vh - 266px - var(--ueber-leiste))} } /* #165: endet über der Glas-Leiste */
+/* #370: am Desktop reicht die Vorschau bis an den Fensterrand; innen Abstand in Leistenhöhe, der Beleg endet über der Leiste */
+@media (min-width:900px){ .mit-leiste .b-flaeche{height:calc(100vh - 254px);padding-bottom:var(--ueber-leiste)} }
 .vorschau{display:block;border:0;width:100%;height:100%;background:#fff}
 img.vorschau{height:auto}
 .b-flaeche .angaben{margin:0 14px 14px}
@@ -368,6 +370,8 @@ img.vorschau{height:auto}
 .feldzeile{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:12px;margin:10px 0}
 .feldzeile label{font-weight:600;color:var(--muted)}
 select.feld{appearance:auto;margin:0}
+/* #374: Name eines neuen Lieferanten unter der Auswahl; die Meldung „gibt es schon“ steht am Feld (BED-05) */
+.neu-name{margin:0}
 .mehrere{border:1.5px dashed var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;display:flex;flex-direction:column;gap:2px}
 .mehrere span{color:var(--muted)}
 .auf{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
@@ -473,6 +477,7 @@ select.feld{appearance:auto;margin:0}
 #claude .meldung{color:var(--warn);font-weight:600;margin:8px 0 0}
 /* #254: Beleg an BuHa geben (Knopf in der Kopfleiste, Schleier beim Ziehen, Ergebnisfenster) */
 .geben{border:0;background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow);border-radius:99px;font-weight:600;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:6px}
+@media (max-width:430px){.top{gap:6px}.geben{padding:0 12px}.geben svg{display:none}}
 .geben svg,.schleier-feld svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .schleier{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 82%,transparent);pointer-events:none}
 .schleier-feld{display:flex;flex-direction:column;align-items:center;gap:6px;width:min(520px,calc(100% - 48px));padding:44px 24px;border:2px dashed var(--accent);border-radius:18px;background:var(--surface);color:var(--ink);text-align:center;box-shadow:var(--shadow)}

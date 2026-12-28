@@ -164,7 +164,8 @@ class Umgebung:
                        check=True, env=git_env)
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.arbeit)], check=True, env=git_env)
         _git(self.arbeit, "remote", "add", "origin", str(self.ursprung))
-        (self.arbeit / ".gitignore").write_text("daten/\n.venv/\n")
+        # wie im echten Repo: daten/, .venv/ und .claude/ (Sitzungsschalter, #388) sind ausgenommen
+        (self.arbeit / ".gitignore").write_text("daten/\n.venv/\n.claude/\n")
         (self.arbeit / "README.md").write_text("Erfundener Stand 1\n")
         _git(self.arbeit, "add", ".")
         _git(self.arbeit, "commit", "-q", "-m", "Stand 1")
@@ -745,14 +746,280 @@ def test_vorgezogener_ordner_wird_trotzdem_ausgeliefert(u):
     assert _inhalt(u.ausgeliefert) == neu and u.meldungen() == []
 
 
-def test_vorgezogener_ordner_bei_laufenden_tests_wartet(u):
-    """GIVEN der Klon ist vorgezogen, die Tests des neuesten Commits laufen noch, der Vorgänger ist grün
+def test_vorgezogener_ordner_spielt_gruenen_vorgaenger_ein(u):
+    """GIVEN der Klon ist auf den neuesten Commit vorgezogen, dessen Tests laufen noch, der Vorgänger ist grün
+    WHEN das Skript läuft (#386)
+    THEN steht der Klon auf dem Vorgänger (Zweig main, sauber), beide Dienste laufen damit, ausgeliefert
+    nennt ihn, Stempel ja, keine Warnung; sind die Tests des neuesten grün, kommt er beim nächsten Lauf."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    assert u.kopf() == neu
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == mitte and _inhalt(u.ausgeliefert) == mitte
+    assert _git(u.klon, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+    assert _git(u.klon, "status", "--porcelain") == ""
+    assert len(u.neustarts()) == 1 and u.neustarts()[0].endswith("@" + mitte)
+    assert any("install -e" in z and z.endswith("@" + mitte) for z in u.log("pip"))
+    assert u.stempel.exists() and u.meldungen() == [] and _inhalt(u.gescheitert) == ""
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == neu and _inhalt(u.ausgeliefert) == neu and len(u.neustarts()) == 2
+
+
+def test_vorgezogener_ordner_hinter_dem_gruenen_vorgaenger(u):
+    """GIVEN der Klon ist nur bis vor den grünen Vorgänger vorgezogen, der neueste Commit läuft noch
     WHEN das Skript läuft
-    THEN wird nichts eingespielt, zurückgenommen oder als gescheitert vermerkt."""
+    THEN wird der Vorgänger per fast-forward eingespielt."""
+    u.neuer_stand("Erfundener Stand 2")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    mitte = u.neuer_stand("Erfundener Stand 3")
+    neu = u.neuer_stand("Erfundener Stand 4")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == mitte and _inhalt(u.ausgeliefert) == mitte and u.meldungen() == []
+
+
+def test_vorgezogener_ordner_ohne_gruenen_vorgaenger_wartet(u):
+    """GIVEN der Klon ist vorgezogen, kein neuer Commit ist grün
+    WHEN das Skript läuft
+    THEN wird nichts eingespielt, zurückgenommen oder als gescheitert vermerkt, Stempel ja."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress", mitte: "failure"}))
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.neustarts() == [] and u.meldungen() == [] and _inhalt(u.gescheitert) == ""
+    assert u.kopf() == neu and _inhalt(u.ausgeliefert) == u.alt and u.stempel.exists()
+
+
+def test_vorgezogener_ordner_gescheiterter_vorgaenger_kehrt_auf_alt_zurueck(u):
+    """GIVEN der Klon ist vorgezogen, der grüne Vorgänger scheitert beim Neustart
+    WHEN das Skript läuft
+    THEN läuft wieder der zuletzt ausgelieferte Stand, eine Warnung, kein Stempel."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}), SUDO_SCHEITERT_BEI=mitte)
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == u.alt and _inhalt(u.ausgeliefert) == u.alt and _inhalt(u.gescheitert) == mitte
+    assert u.neustarts()[-1].endswith("@" + u.alt)
+    assert len(u.meldungen()) == 1 and not u.stempel.exists()
+
+
+@pytest.mark.parametrize("zustand", ["in_progress", "success"])
+def test_eigene_commits_im_ordner_bleiben_unangetastet(u, zustand):
+    """GIVEN im Klon liegt ein Commit, der nicht auf origin/main ist
+    WHEN das Skript läuft, egal ob der neueste Stand grün ist oder noch läuft
+    THEN geht der Commit nicht verloren: nichts angefasst, kein Neustart, kein Stempel, Exit 1."""
     u.neuer_stand("Erfundener Stand 2")
     neu = u.neuer_stand("Erfundener Stand 3")
     _git(u.klon, "pull", "-q", "--ff-only")
+    (u.klon / "eigenes.txt").write_text("nur hier\n")
+    _git(u.klon, "add", "eigenes.txt")
+    _git(u.klon, "commit", "-q", "-m", "nur im Klon")
+    eigener = u.kopf()
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: zustand}))
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == eigener and _inhalt(u.ausgeliefert) == u.alt
+    assert u.neustarts() == [] and u.log("pip") == [] and not u.stempel.exists()
+
+
+def test_eigene_commits_im_ordner_ohne_neuen_stand_kein_stempel(u):
+    """GIVEN main entspricht dem ausgelieferten Stand, im Klon liegt aber ein eigener Commit
+    WHEN das Skript läuft
+    THEN bleibt der Commit, kein Stempel, Exit 1."""
+    _git(u.klon, "commit", "-q", "--allow-empty", "-m", "nur im Klon")
+    eigener = u.kopf()
+    erg = u.starte()
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == eigener and not u.stempel.exists()
+
+
+def test_vorgezogener_ordner_ueberschreibt_keine_fremde_datei(u):
+    """GIVEN der Klon ist vorgezogen, der neueste Commit hat eine Datei entfernt, die lokal unerfasst neu liegt
+    WHEN der grüne Vorgänger (mit dieser Datei) eingespielt werden soll
+    THEN bleibt die lokale Datei erhalten, der Klon bleibt stehen, eine Warnung, kein Neustart, kein Stempel."""
+    (u.arbeit / "f.txt").write_text("aus dem Repo\n")
+    _git(u.arbeit, "add", "f.txt")
+    _git(u.arbeit, "commit", "-q", "-m", "Datei")
+    _git(u.arbeit, "push", "-q", "origin", "main")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    u.ausgeliefert.write_text(u.kopf() + "\n")
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    _git(u.arbeit, "rm", "-q", "f.txt")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    (u.klon / "f.txt").write_text("nur hier\n")
     erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert (u.klon / "f.txt").read_text() == "nur hier\n"
+    assert u.kopf() == neu and _inhalt(u.gescheitert) == mitte
+    assert u.neustarts() == [] and len(u.meldungen()) == 1 and not u.stempel.exists()
+
+
+# --- #390: mehrere gescheiterte Stände -------------------------------------------------------
+
+
+def test_zwei_gescheiterte_vorgaenger_wechseln_sich_nicht_ab(u):
+    """GIVEN drei neue Commits, die Tests des neuesten laufen noch, die beiden Vorgänger sind grün,
+    scheitern aber beim Einspielen (pip bzw. Neustart)
+    WHEN das Skript dreimal läuft
+    THEN wird jeder Vorgänger genau einmal versucht und genau einmal gewarnt, der dritte Lauf
+    nimmt nichts zurück, startet nichts neu und wartet mit Stempel; gescheitert nennt beide."""
+    erster = u.neuer_stand("Erfundener Stand 2")
+    mitte = u.neuer_stand("Erfundener Stand 3")
+    neu = u.neuer_stand("Erfundener Stand 4")
+    steuerung = {"GH_ZUSTAENDE": _zustaende(**{neu: "in_progress"}),
+                 "PIP_SCHEITERT_BEI": erster, "SUDO_SCHEITERT_BEI": mitte}
+    for _ in range(3):
+        u.stempel.unlink(missing_ok=True)
+        erg = u.starte(**steuerung)
     assert erg.returncode == 0, erg.stdout + erg.stderr
-    assert u.neustarts() == [] and u.meldungen() == [] and _inhalt(u.gescheitert) == ""
-    assert u.kopf() == neu and _inhalt(u.ausgeliefert) == u.alt
+    assert u.stempel.exists()
+    assert len([z for z in u.log("pip") if z.endswith("@" + erster)]) == 1
+    assert len([z for z in u.neustarts() if z.endswith("@" + mitte)]) == 1
+    assert len(u.meldungen()) == 2
+    assert u.kopf() == u.alt and _inhalt(u.ausgeliefert) == u.alt
+    assert set(_inhalt(u.gescheitert).splitlines()) == {erster, mitte}
+
+
+def test_gescheitert_behaelt_die_letzten_zehn(u):
+    """GIVEN gescheitert nennt schon zehn Commits
+    WHEN ein weiterer Commit beim Einspielen scheitert
+    THEN stehen dort die letzten zehn: der älteste fällt heraus, der neue steht als letzter."""
+    alte = [f"{i:040x}" for i in range(1, 11)]
+    u.gescheitert.write_text("\n".join(alte) + "\n")
+    neu = u.neuer_stand()
+    erg = u.starte(SUDO_SCHEITERT_BEI=neu)
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    zeilen = _inhalt(u.gescheitert).splitlines()
+    assert zeilen == alte[1:] + [neu]
+
+
+def test_alter_gescheiterter_eintrag_sperrt_weiter(u):
+    """GIVEN gescheitert nennt den neuesten Commit in einer früheren Zeile, nicht in der letzten
+    WHEN das Skript läuft
+    THEN wird er nicht erneut versucht."""
+    neu = u.neuer_stand()
+    u.gescheitert.write_text(neu + "\n" + "f" * 40 + "\n")
+    erg = u.starte()
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == u.alt and u.neustarts() == [] and u.meldungen() == []
+# --- #388: Sitzungen ziehen den Auslieferungsordner nicht vor -------------------------------
+#
+# agent-os-openspec liest örtliche Schalter aus der ersten lesbaren dieser Dateien (config_loader,
+# LOCAL_OVERRIDE_NAMES): .claude/settings.local.json, settings.local.json,
+# .claude/.settings.local.json, .settings.local.json. Die Auslieferung setzt dort
+# main_folder.auto_sync und session_banner.behind_check auf false.
+
+_SCHALTER_DATEIEN = (".claude/settings.local.json", "settings.local.json",
+                     ".claude/.settings.local.json", ".settings.local.json")
+
+
+def _wirksame_schalter(klon: Path) -> tuple[str, dict]:
+    """Datei und Inhalt, die agent-os-openspec im Klon lesen würde (wie config_loader)."""
+    for name in _SCHALTER_DATEIEN:
+        pfad = klon / name
+        if pfad.exists():
+            try:
+                return name, json.loads(pfad.read_text())
+            except json.JSONDecodeError:
+                continue
+    return "", {}
+
+
+def _vorziehen_aus(daten: dict) -> bool:
+    return (daten.get("main_folder", {}).get("auto_sync") is False
+            and daten.get("session_banner", {}).get("behind_check") is False)
+
+
+@pytest.mark.parametrize("fall", ["neuer_stand", "nichts_neues", "pause", "fenster", "sperre"])
+def test_388_schalter_ohne_vorhandene_datei(u, fall):
+    """GIVEN der Klon hat keine örtliche Schalterdatei
+    WHEN das Skript läuft (einspielen, nichts Neues, Pause, Fenster oder Sperre belegt)
+    THEN liegt .claude/.settings.local.json mit beiden Schaltern auf false vor, sonst nichts;
+    ein grüner Stand wird trotzdem eingespielt."""
+    steuerung = {}
+    neu = u.neuer_stand() if fall == "neuer_stand" else u.alt
+    if fall == "pause":
+        (u.klon / "daten" / "auslieferung.aus").touch()
+    elif fall == "fenster":
+        steuerung["STUNDE"] = "05"
+    elif fall == "sperre":
+        steuerung["SPERRE_BELEGT"] = "1"
+    erg = u.starte(**steuerung)
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    name, daten = _wirksame_schalter(u.klon)
+    assert name == ".claude/.settings.local.json"
+    assert daten == {"main_folder": {"auto_sync": False}, "session_banner": {"behind_check": False}}
+    assert "Sitzungsschalter" in erg.stdout
+    assert u.kopf() == neu
+
+
+def test_388_vorhandene_claude_datei_wird_ergaenzt(u):
+    """GIVEN .claude/settings.local.json liegt schon da, mit eigenen Einträgen und auto_sync true
+    WHEN das Skript läuft
+    THEN stehen beide Schalter dort auf false, alle anderen Einträge bleiben, keine zweite Datei."""
+    pfad = u.klon / ".claude" / "settings.local.json"
+    pfad.parent.mkdir()
+    pfad.write_text(json.dumps({"permissions": {"allow": ["Bash(ls)"]},
+                                "env": {"OPENSPEC_ACTIVE_WORKFLOW": "beispiel"},
+                                "main_folder": {"auto_sync": True, "anderes": 1}}))
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    name, daten = _wirksame_schalter(u.klon)
+    assert name == ".claude/settings.local.json" and _vorziehen_aus(daten)
+    assert daten["permissions"] == {"allow": ["Bash(ls)"]}
+    assert daten["env"] == {"OPENSPEC_ACTIVE_WORKFLOW": "beispiel"}
+    assert daten["main_folder"]["anderes"] == 1
+    assert not (u.klon / ".claude" / ".settings.local.json").exists()
+
+
+def test_388_ungueltige_datei_wird_uebergangen(u):
+    """GIVEN .claude/settings.local.json ist kein gültiges JSON (die Werkzeuge übergehen sie)
+    WHEN das Skript läuft
+    THEN bleibt sie unverändert, die Schalter stehen in .claude/.settings.local.json."""
+    pfad = u.klon / ".claude" / "settings.local.json"
+    pfad.parent.mkdir()
+    pfad.write_text("{kaputt")
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert pfad.read_text() == "{kaputt"
+    name, daten = _wirksame_schalter(u.klon)
+    assert name == ".claude/.settings.local.json" and _vorziehen_aus(daten)
+
+
+def test_388_zweiter_lauf_schreibt_nicht_erneut(u):
+    """GIVEN die Schalter sind schon gesetzt
+    WHEN das Skript erneut läuft
+    THEN bleibt die Datei unberührt (gleicher Inhalt und Zeitstempel) und das Protokoll schweigt dazu."""
+    u.starte()
+    pfad = u.klon / ".claude" / ".settings.local.json"
+    vorher = (pfad.read_text(), pfad.stat().st_mtime_ns)
+    os.utime(pfad, ns=(1_000_000_000, 1_000_000_000))
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert pfad.read_text() == vorher[0] and pfad.stat().st_mtime_ns == 1_000_000_000
+    assert "Sitzungsschalter" not in erg.stdout
+
+
+def test_388_schalter_nicht_schreibbar_auslieferung_laeuft_weiter(u):
+    """GIVEN .claude ist eine Datei, die Schalter lassen sich nicht ablegen
+    WHEN ein grüner Stand wartet
+    THEN wird er trotzdem eingespielt (Exit 0, Stempel) und das Protokoll nennt den Fehler."""
+    (u.klon / ".claude").write_text("keine Ordner\n")
+    neu = u.neuer_stand()
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == neu and u.stempel.exists()
+    assert "Sitzungsschalter nicht gesetzt" in erg.stdout
+
+
+def test_388_schalterdateien_sind_im_repo_ausgenommen():
+    """Die Schalterdatei darf den Klon nie „mit lokalen Änderungen“ zeigen: .gitignore nimmt sie aus."""
+    repo = SKRIPT.parent.parent
+    for name in (".claude/settings.local.json", ".claude/.settings.local.json"):
+        erg = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", name])
+        assert erg.returncode == 0, name

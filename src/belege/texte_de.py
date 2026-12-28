@@ -66,7 +66,7 @@ TEXTE = {
     "notiz.5.satz": "Im Konto-Menü kannst du jetzt selbst nach einer neuen Version suchen.",
     "notiz.5.punkt.1": "„Auf Neueres prüfen“ steht unter dem Namen deiner Version.",
     "notiz.5.punkt.2": "Wartet eine neue Version, steht dort „Aktualisieren“, auch wenn du auf der Karte „Später“ gewählt hast.",
-    "notiz.6.satz": "Belege kannst du jetzt überall in BuHa hineinziehen oder oben mit „Beleg geben“ auswählen.",
+    "notiz.6.satz": "Belege kannst du jetzt überall in BuHa hineinziehen oder oben mit „Beleg hochladen“ auswählen.",
     "notiz.6.punkt.1": "BuHa prüft die Datei zuerst und zeigt, ob sie zu einer Zahlung passt, schon da ist oder kein Beleg ist.",
     "notiz.6.punkt.2": "Abgelegt wird erst, wenn du es bestätigst.",
     "notiz.7.satz": "Die Meldung „Aktualisiert“ bleibt jetzt stehen, bis du „OK“ tippst, auch wenn schon eine neue Version bereitliegt.",
@@ -79,6 +79,18 @@ TEXTE = {
     "notiz.12.satz": "Nach dem Aktualisieren steht jetzt „die Version“ vor dem Namen, damit klar ist, was er bedeutet.",
     "notiz.13.satz": "Ein Hinweis wie „Privat, wenn ‚Darlehen‘ im Zweck steht“ gilt jetzt für alle Zahlungen an dasselbe Konto mit diesem Wort im Verwendungszweck.",  # #351
     "notiz.14.satz": "Klappt „Zuordnen“ nicht, steht der Grund jetzt direkt unter dem Vorschlag, auf den du geklickt hast.",  # #363
+    "notiz.15.satz": "Bei einem neuen Lieferanten steht im Hinweis unter „Stimmt so“ jetzt „dieses Lieferanten“ statt des Dateinamens, bis du einen Lieferanten wählst.",  # #371
+    "notiz.16.satz": "Die Leiste unten schwebt jetzt über dem Inhalt: Listen und Belegvorschau reichen bis an den unteren Rand, und der letzte Eintrag lässt sich ganz darüber schieben.",  # #370
+    "notiz.17.satz": "Zu deinem Hinweis an einer Zahlung gibt es höchstens eine Rückfrage; deine Angaben gelten, und sonst steht dort der direkte Weg „Beleg nachreichen“.",  # #401
+    "notiz.18.satz": "Die Meldung unten nach „Weglassen“ (mit „Rückgängig“) verschwindet jetzt nach einigen Sekunden von selbst.",  # #356
+    "notiz.19.satz": "Beim Prüfen einer Buchung kannst du jetzt einen neuen Lieferanten anlegen: bei „Lieferant“ „Neuer Lieferant …“ wählen.",  # #374
+    "notiz.19.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
+    "notiz.20.satz": "Der Knopf oben heißt jetzt „Beleg hochladen“ statt „Beleg geben“; der Ablauf ist unverändert.",  # #395
+    "notiz.21.satz": "Offene Anhänge zeigen jetzt gleich, an wen das Geld geht, wie viel und wofür, dazu einen Satz, was zu tun ist.",  # #359
+    "notiz.22.satz": "Gibt es zu einer Zahlung keine Rechnung, erstellt BuHa jetzt einen Eigenbeleg.",  # #361
+    "notiz.22.punkt.1": "Schreib im Hinweis zur Zahlung zum Beispiel „Eigenbeleg für Parken am Bahnhof“. Er wird sofort erstellt und liegt dann für immer im Archiv.",
+    "notiz.22.punkt.2": "Ist etwas unklar, fragt BuHa nach oder schlägt ihn erst vor.",
+    "notiz.22.punkt.3": "Vorsteuer wird dabei nicht abgezogen, dafür braucht es eine echte Rechnung.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -136,6 +148,7 @@ TEXTE = {
     "quelle.ordner": "Ordner",
     "quelle.datei": "Datei",
     "quelle.nachgereicht": "In BuHa nachgereicht",
+    "quelle.eigenbeleg": "Eigenbeleg aus BuHa",  # #361
     "art.zugferd": "E-Rechnung (PDF)",
     "art.e-rechnung-xml": "E-Rechnung (XML)",
     "art.pdf": "PDF",
@@ -154,6 +167,12 @@ TEXTE = {
     "anhang.titel": "Offener Anhang",
     "anhang.ansehen": "Anhang ansehen",
     "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
+    "anhang.kurz.an": "Gezahlt an",  # #359: Kurzfassung der Mail, über „Warum offen“
+    "anhang.kurz.wofuer": "Wofür",
+    "anhang.kurz.betrag": "Betrag",
+    "anhang.kurz.datum": "Datum",
+    "anhang.kurz.nummer": "Nummer",
+    "anhang.kurz.vorschlag": "Was zu tun ist",
     "anhang.grund": "Warum offen",
     "anhang.konto": "Zahlung im Konto",  # #219: Zeile nach „Warum offen“
     "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
@@ -243,8 +262,9 @@ TEXTE = {
     "zahlung.grund.anderer": "Anderer Grund",
     "zahlung.grund.platzhalter": "Grund in ein paar Worten",
     "zahlung.hinweis.grund": "Im Hinweis steht „{wort}“. Vorschlag: Kein Beleg nötig – {grund}.",  # #205: Begründungen der Regel
-    "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} ist angelegt; der Beleg kommt nach dem Einbau von selbst.",  # #244
-    "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} gibt es schon und ist ergänzt; der Beleg kommt nach dem Einbau von selbst.",
+    "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist vorgemerkt; der Beleg kommt nach dem Einbau von selbst.",  # #244, #401: ohne Nummer
+    "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist schon vorgemerkt, diese Zahlung auch; der Beleg kommt nach dem Einbau von selbst.",
+    "zahlung.hinweis.ausweg": "Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über „Beleg nachreichen“ hoch oder entscheide unten selbst.",  # #401
     "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
     "zahlung.hinweis.immer.konto": " Gilt für alle Zahlungen von und an dieses Konto ({name}).",  # #248: Regel am Gegenkonto
     "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig {name} zuordnen.",
@@ -260,7 +280,7 @@ TEXTE = {
     "zhinweis.vorschlag": "Vorschlag · {zeit}",
     "zhinweis.vorschlag.claude": "Claude · {zeit} · Vorschlag",
     "zhinweis.uebernommen": "Übernommen · {zeit}",
-    "zhinweis.ticket": "Claude · {zeit} · Ticket",
+    "zhinweis.claude": "Claude · {zeit}",  # #401: Ticket und Ausweg, ohne Technikwort
     "zhinweis.verworfen": "Verworfen · {zeit}",
     "zhinweis.wartet": "Claude liest den Hinweis. Du kannst weiterarbeiten, der Vorschlag erscheint hier.",
     "zhinweis.ungedeutet": "Claude konnte den Hinweis nicht deuten. Schreib ihn anders oder entscheide unten selbst.",
@@ -277,7 +297,8 @@ TEXTE = {
     "zhinweis.uebernehmen": "Übernehmen",
     "zhinweis.verwerfen": "Verwerfen",
     "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
-                           "„Übernehmen“ klickst.",
+                           "„Übernehmen“ klickst. Nur wenn du zu einer Zahlung einen Eigenbeleg verlangst, wird er "
+                           "sofort erstellt und abgelegt.",
     "zahlung.immer": "Für alle Zahlungen an {name} merken",
     "zahlung.immer.hinweis": "Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
                              "Du kannst die Regel unten in der Liste aufheben.",
@@ -317,7 +338,7 @@ TEXTE = {
     "pruefen.ohne_zahlung.beleg": "Beleg ohne passende Zahlung.",
     "pruefen.ohne_zahlung.unklar": "Vielleicht ein Beleg ({regel}), ohne passende Zahlung.",
     # #254: Beleg an BuHa geben, Schritt 3: Knopf, Ziehen über der Seite, Ergebnisfenster (Entwurf A)
-    "geben.knopf": "Beleg geben",
+    "geben.knopf": "Beleg hochladen",
     "geben.schleier.titel": "Loslassen: BuHa prüft die Datei",
     "geben.schleier.satz": "Es wird noch nichts abgelegt.",
     "geben.eine": "Bitte nur eine Datei auf einmal.",
@@ -371,6 +392,7 @@ TEXTE = {
     "zuordnen.knopf": "Zuordnen",
     "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
     "zuordnen.erledigt": "Beleg zugeordnet: {name}",
+    "eigenbeleg.erledigt": "Eigenbeleg erstellt und abgelegt: {name}",  # #361
     "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
     # #170: andere Anhänge, Mails und Belege durchsuchen (Entwurf A aus #167)
     "suche.platzhalter": "Andere Anhänge, Mails und Belege durchsuchen",
@@ -421,10 +443,17 @@ TEXTE = {
     "zoom.breit": "Ganze Breite",
     "pruefen.vorschlag": "Vorschlag des Programms",
     "pruefen.lieferant": "Lieferant",
+    "pruefen.neu.wahl": "Neuer Lieferant …",
+    "pruefen.neu.name": "Name",
+    "pruefen.neu.hinweis": "„Stimmt so“ legt den Lieferanten {lieferant} an. Die Angaben gelten ab jetzt für alle seine Belege.",
+    "pruefen.neu.hinweis.ohne": "Trag den Namen des neuen Lieferanten ein, „Stimmt so“ legt ihn an.",
+    "pruefen.neu.angelegt": "Lieferant {lieferant} angelegt (Nummer {nummer}). Die Angaben gelten ab jetzt für alle seine Belege.",
+    "pruefen.neu.vorhanden": "{lieferant} gibt es schon und ist jetzt ausgewählt. Neu angelegt wurde nichts.",
     "pruefen.konto": "Konto",
     "pruefen.steuer": "Steuer",
     "pruefen.stimmt": "Stimmt so",
     "pruefen.hinweis": "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von {lieferant}.",
+    "pruefen.hinweis.ohne": "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege dieses Lieferanten.",
     "pruefen.gemerkt": "Gemerkt: gilt ab jetzt für alle Belege von {lieferant}.",
     "pruefen.fertig": "Alle Buchungen geprüft.",
     "pruefen.mehrere.satz": "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.",
@@ -679,12 +708,14 @@ KONNEKTOR = {
     "konnektor.werkzeug.auswahl.titel": "Auswahl für Buchungen",
     "konnektor.werkzeug.auswahl.text": "Zeigt die Lieferanten und Konten mit Nummer und Name und die Steuer-Möglichkeiten "
                                        "mit Schlüssel für buchung_entscheiden; mit suche nur die passenden Lieferanten und "
-                                       "Konten. Nur lesen.",
+                                       "Konten. Nur lesen. Einen neuen Lieferanten legt der Nutzer in der "
+                                       "Web-App BuHa an, danach steht er hier.",
     "konnektor.werkzeug.entscheiden.name": "buchung_entscheiden",
     "konnektor.werkzeug.entscheiden.titel": "Buchung entscheiden",
     "konnektor.werkzeug.entscheiden.text": "Bestätigt eine Buchung oder ändert Lieferant, Konto oder Steuer, wie Stimmt so "
                                            "und Ändern in BuHa; fehlt eine Angabe, gilt der Vorschlag. Eine Änderung gilt "
-                                           "ab jetzt für alle Belege dieses Lieferanten. Lässt sich nicht zurücknehmen. Nur "
+                                           "ab jetzt für alle Belege dieses Lieferanten. Legt keinen neuen Lieferanten an, "
+                                           "das geht nur in der Web-App BuHa. Lässt sich nicht zurücknehmen. Nur "
                                            "nach ausdrücklichem Ja.",
     "konnektor.angabe.suche": "Teil von Name oder Nummer eines Lieferanten oder Kontos.",
     "konnektor.angabe.kennung.buchung": "Die Kennung der Buchung aus offene_buchungen, mindestens die ersten 6 Zeichen.",
@@ -710,6 +741,8 @@ KONNEKTOR = {
     "konnektor.aus.auswahl.konten": "Konten:",
     "konnektor.aus.auswahl.steuer": "Steuer (Schlüssel und Text):",
     "konnektor.aus.auswahl.keine": "• keine passenden",
+    "konnektor.aus.auswahl.neu": "Einen neuen Lieferanten legst du in BuHa an: Buchung öffnen, bei „Lieferant“ „Neuer Lieferant …“ "
+                                 "wählen. Danach steht er hier.",
     "konnektor.aus.was.lieferant": "den Lieferanten",
     "konnektor.aus.was.konto": "das Konto",
     "konnektor.aus.was.steuer": "die Steuer",
@@ -718,6 +751,9 @@ KONNEKTOR = {
     "konnektor.fehler.buchung.stand": "Über diese Buchung wurde gerade anderswo entschieden. Bitte die Liste neu abrufen.",
     "konnektor.fehler.buchung.auswahl": "Lieferant, Konto oder Steuer passt nicht zur Auswahl. Die Auswahl zeigt "
                                         "buchungsauswahl.",
+    "konnektor.fehler.buchung.lieferant": "Zu dieser Buchung fehlt ein Vorschlag für den Lieferanten. Bitte einen aus "
+                                          "buchungsauswahl angeben; einen neuen legst du in BuHa an (bei der Buchung unter "
+                                          "„Lieferant“ „Neuer Lieferant …“).",
     "konnektor.fehler.buchung.vorschlag": "Zu dieser Buchung fehlt ein Vorschlag für {was}. Bitte angeben.",
     "konnektor.fehler.buchungen": "Die Buchungen lassen sich gerade nicht lesen. Bitte später noch einmal versuchen.",
     "konnektor.fehler.nur_lesen.buchung": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen, Buchungen "
@@ -764,9 +800,12 @@ EIGENBELEG = {
     "angabe.erstellt": "Erstellt am", "angabe.ersteller": "Erstellt von",
     "grund": "Zu dieser Zahlung gibt es nach Angabe des Betreibers keine Rechnung.",
     "bank": "Abbuchung vom {tag} über {betrag}, Kennung {nr}",
-    "frage.gegenstand": "Wofür war die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
-    "frage.empfaenger": "An wen ging die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
-    "frage.beides": "An wen ging die Zahlung und wofür war sie? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "vorschlag": "Es gibt keine Rechnung. Vorschlag: Eigenbeleg ohne Vorsteuerabzug erstellen und für immer ins Archiv legen. "
+                 "Empfänger: {empfaenger}. Gegenstand: {gegenstand}.",
+    "frage.gegenstand": "Wofür war die Zahlung? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.empfaenger": "An wen ging die Zahlung? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.beides": "An wen ging die Zahlung und wofür war sie? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.schrift": "Wofür war die Zahlung? Bitte in lateinischer Schrift, andere kann ich im Eigenbeleg nicht abbilden.",
 }
 
 # #357: PDF-Fassung eines Mail-Belegs (mailfassung.py). Steht im Archiv, nicht in der App-Fassung.

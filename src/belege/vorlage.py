@@ -56,7 +56,10 @@ def _angaben(fund: Fund, regeln) -> dict | None:
     betrag = int(abs(a.brutto) * 100) if a.brutto is not None and a.waehrung == "EUR" else None
     if a.quelle == "keine" or not (betrag or a.datum or a.leistungsdatum or a.aussteller or a.rechnungsnummer):
         return None
-    return {"betrag": betrag, "datum": a.datum or a.leistungsdatum, "aussteller": a.aussteller, "nummer": a.rechnungsnummer}
+    angaben = {"betrag": betrag, "datum": a.datum or a.leistungsdatum, "aussteller": a.aussteller, "nummer": a.rechnungsnummer}
+    if betrag is not None and a.positionen:  # #399: Einzelpreise in Cent, Summe = `betrag`
+        angaben["positionen"] = [int(abs(p) * 100) for p in a.positionen]
+    return angaben
 
 
 def aktualisiere(zustand: dict, bericht: Bericht, archiv: Archiv, regeln=None) -> None:
@@ -76,12 +79,36 @@ def aktualisiere(zustand: dict, bericht: Bericht, archiv: Archiv, regeln=None) -
 
 def uebernimm(eintrag: dict, urteil: relevanz.Urteil) -> None:
     """#163: Ein gelesenes Urteil setzt die Marke `relevanz_geprueft`; „sicher_irrelevant“ lässt automatisch weg. Was
-    schon eine Marke trägt (auch Zurückgeholtes) oder nicht offen ist, bleibt, wie es ist; ein Fehler setzt keine Marke."""
-    if not urteil.gelesen or eintrag.get("relevanz_geprueft") or eintrag["stand"] != OFFEN:
+    schon eine Marke trägt (auch Zurückgeholtes) oder nicht offen ist, bleibt, wie es ist; ein Fehler setzt keine Marke.
+    #359: Ein offener Eintrag ohne `kurzfassung_am` speichert Kurzfassung und Satz einmal, auch mit vorhandener Marke."""
+    if not urteil.gelesen or eintrag["stand"] != OFFEN:
         return
-    eintrag["relevanz_geprueft"] = jetzt = jetzt_utc()
+    jetzt = jetzt_utc()
+    if not eintrag.get("kurzfassung_am"):
+        eintrag.update(kurzfassung_am=jetzt, **({"kurzfassung": dict(urteil.kurzfassung)} if urteil.kurzfassung else {}),
+                       **({"vorschlag": urteil.vorschlag} if urteil.vorschlag else {}))
+    if eintrag.get("relevanz_geprueft"):
+        return
+    eintrag["relevanz_geprueft"] = jetzt
     if urteil.urteil == relevanz.SICHER_IRRELEVANT:
         eintrag.update(stand=WEGLASSEN, automatisch=True, modell_grund=urteil.begruendung, entschieden_am=jetzt)
+
+
+def _euro(cent: int) -> str:
+    return f"{cent // 100:,}".replace(",", ".") + f",{cent % 100:02d} €"
+
+
+def kurzfassung(eintrag: dict) -> dict | None:
+    """#359: Kurzfassung zur Anzeige: Betrag (Cent), Datum und Nummer der Regeln (`angaben`) gehen vor, Claude füllt nur
+    Lücken; „an“ von Claude, sonst der gelesene Aussteller. None, solange Claude weder Kurzfassung noch Satz geliefert hat."""
+    kurz, angaben = eintrag.get("kurzfassung") or {}, eintrag.get("angaben") or {}
+    if not kurz and not eintrag.get("vorschlag"):
+        return None
+    betrag = _euro(angaben["betrag"]) if isinstance(angaben.get("betrag"), int) else None
+    werte = {"an": kurz.get("an") or angaben.get("aussteller"), "wofuer": kurz.get("wofuer"),
+             "betrag": betrag or kurz.get("betrag"), "datum": angaben.get("datum") or kurz.get("datum"),
+             "nummer": angaben.get("nummer") or kurz.get("nummer"), "vorschlag": eintrag.get("vorschlag")}
+    return {k: v for k, v in werte.items() if v}
 
 
 def finde(zustand: dict, praefix: str) -> str:
@@ -140,6 +167,18 @@ def merke_hochgeladen(zustand: dict, ordner: Path, daten: bytes, dateiname: str,
     elif eintrag["stand"] == WEGLASSEN:
         zurueck(zustand, h)
     return h
+
+
+def lies_hochgeladene_neu(zustand: dict, ordner: Path, regeln) -> bool:
+    """#399: Angaben der offenen, in BuHa gegebenen Dateien mit dem heutigen Auslesen neu setzen (die Datei liegt im
+    `ordner`, kein Postfach nötig). Fehlt die Datei oder ist nichts lesbar, bleibt der Eintrag. True, wenn sich etwas änderte."""
+    geaendert = False
+    for h, eintrag in mit_stand(zustand, OFFEN).items():
+        if eintrag.get("teil_id") != HOCHGELADEN or (fund := hole_datei(eintrag, h, None, ordner)) is None:
+            continue
+        if (a := _angaben(fund, regeln)) and a != eintrag.get("angaben"):
+            eintrag["angaben"], geaendert = a, True
+    return geaendert
 
 
 def hole_datei(eintrag: dict, h: str, service, ordner: Path | None, postfach=None) -> Fund | None:

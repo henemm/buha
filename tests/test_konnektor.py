@@ -604,6 +604,16 @@ async def test_97_ac3_auswahl_ganz_und_mit_suche(mcp_client):
     assert all(s in konten for s in td.STEUER.values())
 
 
+
+async def test_372_auswahl_lieferanten_alphabetisch(mcp_client):
+    """#372: buchungsauswahl nennt die Lieferanten in derselben alphabetischen Reihenfolge wie BuHa, Konten nach Nummer."""
+    c = await _buchungen_client(mcp_client)
+    ganz = await c.ruf("buchungsauswahl")
+    zeilen = [z for z in ganz.splitlines() if z.startswith("• 70") or z.startswith("• 4")]
+    assert zeilen == ["• 70103 Beispiel Baumarkt KG", "• 70104 Beispiel Feinkost GmbH", "• 70101 Beispiel Hosting GmbH",
+                      "• 70102 Beispiel Mobilfunk AG", "• 4650 Bewirtung", "• 4920 Telefon und Internet",
+                      "• 4930 Bürobedarf", "• 4964 Software und Lizenzen"]
+
 async def test_97_ac3_ohne_datenbank_alle_steuer_moeglichkeiten(mcp_client):
     from belege import texte_de as td
 
@@ -676,9 +686,10 @@ async def test_97_ac7_fehler_aendern_nichts(mcp_client):
     assert (_entscheidungen_97(c), _regeln_97(c)) == vorher
     c = await _buchungen_client(mcp_client, liste=[buchung("ohne.pdf", lieferant=None, konto=None, schluessel=None)])
     sha = c.sha["ohne.pdf"]
-    for angaben, was in (({}, "den Lieferanten"), ({"lieferant": 70101}, "das Konto"),
+    for angaben, was in (({}, None), ({"lieferant": 70101}, "das Konto"),
                          ({"lieferant": 70101, "konto": 4920}, "die Steuer")):
-        satz = f"Zu dieser Buchung fehlt ein Vorschlag für {was}. Bitte angeben."
+        satz = f"Zu dieser Buchung fehlt ein Vorschlag für {was}. Bitte angeben." if angaben else \
+            K["konnektor.fehler.buchung.lieferant"]  # #374: nennt auch den Weg zu einem neuen Lieferanten
         assert await c.ruf("buchung_entscheiden", {"kennung": sha, **angaben}, fehler=True) == satz
     assert _entscheidungen_97(c) == [] and _regeln_97(c) == []
     assert (await c.ruf("buchung_entscheiden", {"kennung": sha, "lieferant": 70101, "konto": 4920, "steuer": ""})

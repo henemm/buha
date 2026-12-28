@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import kurse as kurse_mod
 from . import manifest, relevanz, vorlage, zuordnung
-from .auslesen import Angaben, lies
+from .auslesen import Angaben, lies, summenbetraege
 from .eingang import gmail, kern
 from .erkennung import normiert
 from .formate import mime_typ
@@ -60,6 +60,10 @@ class Kandidat:
     sha256: str
     text: str = ""
 
+    @property
+    def summen(self) -> set:
+        return summenbetraege(self.text)
+
 
 @dataclass
 class DatevDatei:
@@ -96,13 +100,15 @@ def abfragen(zahlung: dict, gelernt: dict | None) -> list[str]:
     return [f'"{b}" {fenster}' for b in begriffe if b]
 
 
-def pruefe(zahlung: dict, angaben: Angaben, gelernt: dict | None = None, kurse=None) -> Pruefung:
-    """Feste Prüfungen und ihr Deckel: Summe der PUNKTE, ohne Betragstreffer höchstens OHNE_BETRAG."""
+def pruefe(zahlung: dict, angaben: Angaben, gelernt: dict | None = None, kurse=None, summen=()) -> Pruefung:
+    """Feste Prüfungen und ihr Deckel: Summe der PUNKTE, ohne Betragstreffer höchstens OHNE_BETRAG. Betrag genau
+    heißt: Brutto oder ein anderer Summenbetrag des Belegs (summen, #369) gleich dem Zahlbetrag, beides in Euro."""
     a, partei, cent = angaben, zahlung.get("gegenpartei") or "", abs(zahlung["betrag"])
     tag, aussteller = a.datum or a.leistungsdatum, (a.aussteller or "").lower()
     abstand = (date.fromisoformat(zahlung["datum"][:10]) - date.fromisoformat(tag[:10])).days if tag else None
     euro = kurse_mod.euro_betrag(kurse, a) if kurse is not None and (a.waehrung or "EUR") != "EUR" else None
-    p = {"betrag_exakt": a.brutto is not None and (a.waehrung or "EUR") == "EUR" and abs(a.brutto) * 100 == cent,
+    p = {"betrag_exakt": (a.waehrung or "EUR") == "EUR"
+                         and any(abs(b) * 100 == cent for b in [*([a.brutto] if a.brutto is not None else []), *summen]),
          "betrag_umgerechnet": euro is not None and abs(euro - cent) <= KURS_SPIELRAUM * cent,
          "aussteller": bool(aussteller) and (any(w in aussteller for w in lieferantenwoerter(partei))
                                              or aussteller in (gelernt or {}).get(normiert(partei), ())),
@@ -187,20 +193,24 @@ def _datev_kandidaten(zahlung: dict, datev, gelernt: dict, kurse, ohne: set) -> 
         p = pruefe(zahlung, d.angaben, gelernt, kurse)
         if any(p.pruefungen[n] for n in DATEV_TREFFER):
             treffer.append((p.deckel, d))
-    ks = []
-    for _, d in sorted(treffer, key=lambda t: t[0], reverse=True)[:MAX_DATEV]:
-        f = gmail.Fund("", "", d.dateiname, d.daten, "", {}, False)
-        ks.append(Kandidat("datev", f, d.angaben, d.sha256, relevanz._text(f, mime_typ(f.daten, f.dateiname))))
-    return ks
+    return [_als_datev(d) for _, d in sorted(treffer, key=lambda t: t[0], reverse=True)[:MAX_DATEV]]
+
+
+def _als_datev(d: DatevDatei) -> Kandidat:
+    f = gmail.Fund("", "", d.dateiname, d.daten, "", {}, False)
+    return Kandidat("datev", f, d.angaben, d.sha256, relevanz._text(f, mime_typ(f.daten, f.dateiname)))
 
 
 def kandidaten(zahlung: dict, gelernt: dict, service, merkliste: dict, regeln, datev=(), kurse=None) -> list[Kandidat]:
     """Treffer der Suchen je Zahlung; offene Einträge der Merkliste (`merkliste`: Prüfsumme -> Eintrag) mit Quelle
-    "merkliste". Jede Datei einmal, höchstens MAX_KANDIDATEN; dahinter höchstens MAX_DATEV aus `datev` (datev_bestand),
-    eine Datei mit der Prüfsumme eines Postfach-Kandidaten zählt nur dort."""
-    ks = {}
+    "merkliste". Jede Datei einmal, höchstens MAX_KANDIDATEN; dahinter höchstens MAX_DATEV aus `datev` (datev_bestand).
+    #369: Ein Mailanhang mit der Prüfsumme einer Datei aus `datev` zählt als diese DATEV-Datei (nie ins Archiv, ADR-0002)."""
+    bei_datev, ks = {d.sha256: d for d in datev}, {}
     for f in gmail.suche_funde(service, abfragen(zahlung, gelernt)):
-        k = _kandidat(f, "merkliste" if kern.sha256(f.daten) in merkliste else "postfach", regeln)
+        if (h := kern.sha256(f.daten)) in bei_datev:
+            ks.setdefault(h, _als_datev(bei_datev[h]))
+            continue
+        k = _kandidat(f, "merkliste" if h in merkliste else "postfach", regeln)
         ks.setdefault(k.sha256, k)
     ks = list(ks.values())[:MAX_KANDIDATEN]
     return ks + _datev_kandidaten(zahlung, datev, gelernt, kurse, {k.sha256 for k in ks})
@@ -301,8 +311,10 @@ def _frage(k, zahlung: dict, ks: list[Kandidat], gelernt: dict, aufruf, kurse) -
     zeile = {"ausgang": "nicht_gefunden", "modell": k.recherche_modell, **{n: a[n] for n in FELDER if n in a}}
     if a["kandidat"] is None:
         return zeile
-    wahl, p = ks[a["kandidat"] - 1], pruefe(zahlung, ks[a["kandidat"] - 1].angaben, gelernt, kurse)
-    d = sorted([p.deckel, *(pruefe(zahlung, x.angaben, gelernt, kurse).deckel for x in ks if x is not wahl)], reverse=True)
+    wahl = ks[a["kandidat"] - 1]
+    p = pruefe(zahlung, wahl.angaben, gelernt, kurse, wahl.summen)
+    d = sorted([p.deckel, *(pruefe(zahlung, x.angaben, gelernt, kurse, x.summen).deckel for x in ks if x is not wahl)],
+               reverse=True)
     p.pruefungen["zweiter_nahe"] = len(d) > 1 and d[1] >= d[0] - NAHE
     deckel = min(p.deckel, ZWEITER) if p.pruefungen["zweiter_nahe"] else p.deckel
     sicherheit = min(a["modell_wert"], deckel)
@@ -471,7 +483,7 @@ def _datev_messung(k, pfad: Path, anzahl: int, m: Messung) -> tuple[list, list]:
 
 def _regel_wahl(zahlung: dict, ks: list[Kandidat], gelernt: dict, kurse) -> tuple | None:
     """Nulllinie ohne Modell: der Kandidat mit eindeutig höchstem Deckel > 0; (Prüfsumme, Sicherheit, Prüfungen)."""
-    ps = [pruefe(zahlung, x.angaben, gelernt, kurse) for x in ks]
+    ps = [pruefe(zahlung, x.angaben, gelernt, kurse, x.summen) for x in ks]
     d = sorted((p.deckel for p in ps), reverse=True)
     if not d or d[0] <= 0 or (len(d) > 1 and d[1] == d[0]):
         return None
