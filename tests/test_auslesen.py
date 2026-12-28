@@ -971,3 +971,51 @@ def test_243_ac2_github_quittung_wird_ausgelesen():
     assert a.aussteller == "GitHub, Inc." and a.art == "rechnung"
     assert (a.datum, a.brutto, a.waehrung) == ("2026-11-01", Decimal("12.34"), "USD")
     assert a.empfaenger == "Erfunden Kunde GmbH"
+
+
+# --- #399: mehrere Fahrkarten auf einem PDF, kein Gesamtbetrag (alle Angaben erfunden) ---
+def _fahrkarte(abfahrt: str, ankunft: str, preis: str, code: str) -> list[str]:
+    return ["DATUM ZEIT VON -> NACH DATUM ZEIT KLASSE", "FAHRSCHEIN + RESERVIERUNG", "Musterbahn", "01 ERWACHSENER",
+            abfahrt[:5], "*", "20:10", "*", "MUSTERSTADT HBF", "->", "BEISPIELDORF", ankunft[:5], "*", "06:45",
+            "01 Sparpreis Kein Umtausch/Storno BEFÖRDERER:", "4711 PREIS", "INKL. UST.:", f"EUR {preis}",
+            "021026           10:19", f"DE:7% EUR 1,00", f"Ticketcode {code} zur Buchung 1111 2222 3333 4444",
+            f"FAHRSCHEIN . Gültig für eine Fahrt von Sa, {abfahrt} bis So, {ankunft} . Abfahrt am {abfahrt} um 20:10 Uhr"
+            f" . Von MUSTERSTADT HBF . Nach BEISPIELDORF . Preis: {preis} Euro. . Inklusive Mehrwertsteuer: DE:7% 1,00 Euro."]
+
+
+ZWEI_FAHRKARTEN = text_pdf(_fahrkarte("30.01.2027", "31.01.2027", "100,00", "9999 0000 1111 2222")
+                           + _fahrkarte("05.02.2027", "06.02.2027", "50,00", "9999 0000 3333 4444"))
+
+
+def test_399_zwei_fahrkarten_summe_einzelbetraege_kaufdatum_keine_gutschrift():
+    a = lies(ZWEI_FAHRKARTEN, "fahrkarten.pdf", EIGENE)
+    assert a.brutto == Decimal("150.00")
+    assert a.positionen == [Decimal("100.00"), Decimal("50.00")]
+    assert a.datum == "2026-10-02"  # Kauf, nicht der Reisetag
+    assert a.art == "rechnung"
+
+
+def test_399_eine_fahrkarte_preis_und_kaufdatum():
+    a = lies(text_pdf(_fahrkarte("30.01.2027", "31.01.2027", "100,00", "9999 0000 1111 2222")), "f.pdf", EIGENE)
+    assert a.brutto == Decimal("100.00") and a.positionen == [Decimal("100.00")] and a.datum == "2026-10-02"
+
+
+def test_399_gesamtbetrag_geht_vor_preisen():
+    a = _aus_text("\n".join(["Musterbahn", "Preis: 100,00 Euro", "Preis: 50,00 Euro", "Gesamtbetrag 150,00 €"]), EIGENE)
+    assert a.brutto == Decimal("150.00") and a.positionen == []
+
+
+def test_399_stempel_ohne_fahrschein_ist_kein_datum():
+    a = _aus_text("\n".join(["Muster Werkstatt GmbH", "Auftrag 021026 10:19", "Datum: 03.04.2026", "Gesamt 119,00 €"]),
+                  EIGENE)
+    assert a.datum == "2026-04-03"
+
+
+def test_399_stempel_nach_dem_reisetag_zaehlt_nicht():
+    zeilen = _fahrkarte("30.09.2026", "01.10.2026", "100,00", "9999 0000 1111 2222")
+    assert _aus_text("\n".join(zeilen), EIGENE).datum == "2026-09-30"
+
+
+@pytest.mark.parametrize("kopf", ["Kein Umtausch/Storno", "kein Storno möglich", "Keine Stornierung"])
+def test_399_ausgeschlossenes_storno_ist_keine_gutschrift(kopf):
+    assert _aus_text(_text("Fahrschein " + kopf), EIGENE).art == "rechnung"
