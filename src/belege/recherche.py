@@ -193,20 +193,24 @@ def _datev_kandidaten(zahlung: dict, datev, gelernt: dict, kurse, ohne: set) -> 
         p = pruefe(zahlung, d.angaben, gelernt, kurse)
         if any(p.pruefungen[n] for n in DATEV_TREFFER):
             treffer.append((p.deckel, d))
-    ks = []
-    for _, d in sorted(treffer, key=lambda t: t[0], reverse=True)[:MAX_DATEV]:
-        f = gmail.Fund("", "", d.dateiname, d.daten, "", {}, False)
-        ks.append(Kandidat("datev", f, d.angaben, d.sha256, relevanz._text(f, mime_typ(f.daten, f.dateiname))))
-    return ks
+    return [_als_datev(d) for _, d in sorted(treffer, key=lambda t: t[0], reverse=True)[:MAX_DATEV]]
+
+
+def _als_datev(d: DatevDatei) -> Kandidat:
+    f = gmail.Fund("", "", d.dateiname, d.daten, "", {}, False)
+    return Kandidat("datev", f, d.angaben, d.sha256, relevanz._text(f, mime_typ(f.daten, f.dateiname)))
 
 
 def kandidaten(zahlung: dict, gelernt: dict, service, merkliste: dict, regeln, datev=(), kurse=None) -> list[Kandidat]:
     """Treffer der Suchen je Zahlung; offene Einträge der Merkliste (`merkliste`: Prüfsumme -> Eintrag) mit Quelle
-    "merkliste". Jede Datei einmal, höchstens MAX_KANDIDATEN; dahinter höchstens MAX_DATEV aus `datev` (datev_bestand),
-    eine Datei mit der Prüfsumme eines Postfach-Kandidaten zählt nur dort."""
-    ks = {}
+    "merkliste". Jede Datei einmal, höchstens MAX_KANDIDATEN; dahinter höchstens MAX_DATEV aus `datev` (datev_bestand).
+    #369: Ein Mailanhang mit der Prüfsumme einer Datei aus `datev` zählt als diese DATEV-Datei (nie ins Archiv, ADR-0002)."""
+    bei_datev, ks = {d.sha256: d for d in datev}, {}
     for f in gmail.suche_funde(service, abfragen(zahlung, gelernt)):
-        k = _kandidat(f, "merkliste" if kern.sha256(f.daten) in merkliste else "postfach", regeln)
+        if (h := kern.sha256(f.daten)) in bei_datev:
+            ks.setdefault(h, _als_datev(bei_datev[h]))
+            continue
+        k = _kandidat(f, "merkliste" if h in merkliste else "postfach", regeln)
         ks.setdefault(k.sha256, k)
     ks = list(ks.values())[:MAX_KANDIDATEN]
     return ks + _datev_kandidaten(zahlung, datev, gelernt, kurse, {k.sha256 for k in ks})

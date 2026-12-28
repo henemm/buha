@@ -1122,11 +1122,25 @@ def test_datev_ac3_vergebene_dateien_sind_kein_kandidat_und_werden_nicht_gelesen
     assert gelesen == ["frei.pdf"]  # für die übrigen wird lies nicht aufgerufen
 
 
-def test_datev_ac4_gleiche_datei_im_postfach_zaehlt_nur_dort(fall):
+def test_datev_ac4_gleiche_datei_im_postfach_zaehlt_als_datev_datei(fall):
+    """#369 (statt „zählt nur im Postfach“): die Datei liegt schon bei DATEV, ein Zuordnen darf sie nicht archivieren."""
     m = fall([zahlung_a()], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})
     bestand_anlegen(m, {"muster-rechnung-0042.pdf": RECHNUNG_119})
-    ks = datev_ks(m)
-    assert [(k.quelle, k.sha256) for k in ks] == [("postfach", hashlib.sha256(RECHNUNG_119).hexdigest())]
+    (k,) = datev_ks(m)
+    assert (k.quelle, k.sha256, k.fund.mail_id, k.fund.teil_id) == ("datev", hashlib.sha256(RECHNUNG_119).hexdigest(), "", "")
+
+
+def test_369_rechnung_auch_im_datev_bestand_ergibt_sicheren_datev_fund(fall):
+    """Wie am Server: der Mailanhang liegt identisch im DATEV-Bestand; Fund „Beleg liegt bei DATEV“, ohne Mailbezug."""
+    mails = {"m-nov": rechnungsmail("Ihre Rechnung", telefonrechnung(), von="Beispielfon <rechnung@fon.example>",
+                                    tag="2026-11-12")}
+    m = fall([zahlung_tel()], mails, schwelle_sicher=60)
+    bestand_anlegen(m, {"beispielfon-1106.pdf": telefonrechnung()})
+    lauf(m, FakeClaude(waehle("BF-2026-1106", 99)), heute=date(2026, 11, 30))
+    (z,) = zeilen(m)
+    assert (z["ausgang"], z["quelle"], z["mail_id"], z["teil_id"]) == ("fund", "datev", None, None)
+    assert z["sha256"] == hashlib.sha256(telefonrechnung()).hexdigest() and z["naechster_schritt"] == DATEV_SCHRITT
+    assert json.loads(z["pruefungen"])["betrag_exakt"] is True and z["stufe"] == "sicher"
 
 
 def test_datev_ac5_hoechstens_vier_hinter_dem_postfach_mit_hoechstem_deckel(fall):
