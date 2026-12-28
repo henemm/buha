@@ -66,3 +66,7 @@ Alle AC erfüllt, betroffene Tests grün in Chromium und WebKit, Ablauf im Brows
 - **K5 Notiz 4 nicht mehr die höchste:** `test_266_ac10_…` in `tests/test_notizen.py` verlangte, dass Notiz 4 die höchste ist und `notizen_stand.json` mit 4 endet; mit K1 gilt: Notiz 4 und ihr Eintrag sind vorhanden, Notiz 5 ist die höchste.
 - **K6 Wort der wartenden Fassung:** `helferWort(w)` aus F5 gibt es nicht; das vorhandene `helferFrage(w, 'wort')` (#236) liefert das Wort.
 - **K7 Ergebnis zu K3 (GREEN):** Die Gruppe allein reichte nicht, axe prüft auch in Gruppen des Menüs. Es gilt der Rückfall aus K3: `#versionBlock` mit `role="group"`, sichtbare Statuszeile `#versionStatus` mit `aria-hidden="true"`, Ansage `#versionAnsage` (`aria-live="polite"`, sichtbar versteckt) außerhalb von `#kontoMenue`; `versionBlock()` schreibt denselben Text in beide. Das Markup in F1 gilt insoweit als ersetzt.
+
+## Known Limitations
+
+- **Ungespeicherter Text und wartende Fassung (Befund F001 der unabhängigen Prüfung):** `wartet()` liefert seit #241 nichts, solange ein sichtbares Eingabefeld ungespeicherten Text hat (damit die Karte nicht beim Tippen stört). Tippt man in diesem Zustand im Konto-Menü auf „Auf Neueres prüfen“, meldet der Block „Aktuell: Es gibt keine neuere Version.“, obwohl eine Fassung wartet. Selten (Text eingetippt, nicht gespeichert, Menü geöffnet, Prüfung ausgelöst); nach dem Speichern oder Leeren stimmt die Anzeige wieder. Behebung als eigenes Issue, weil sie einen neuen sichtbaren Hinweis braucht.
