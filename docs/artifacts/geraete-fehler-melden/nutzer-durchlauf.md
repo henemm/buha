@@ -29,3 +29,21 @@ e077fef9|11|anfrage|{"pfad":"/api/texte/de","dauer":2,"ergebnis":200}
 ```
 
 Zeilen mit 4711, @, ?, Geheimwort oder rechnung: 0
+
+## Wiederholung nach Hauptstand-Merge (2026-12-28T09:53:53Z, Stand 2726260, Fassung ca3acbb13afb6f99)
+
+Gleicher Ablauf in Chromium (Anmeldung per Code, erfundener Fehler und Ablehnung, Seite neu geladen). App zeigt „Alles erledigt“ wie sonst; „Was ist neu“ zeigt die Spur-Notiz oben (adversary-screenshot.png). Beim Dienst:
+
+```
+c37cb993|1|start|{"fassung":null,"online":true,"installiert":false,"helfer":false}
+c37cb993|2|anfrage|{"pfad":"/api/texte/de","dauer":1,"ergebnis":200}
+c37cb993|3|anfrage|{"pfad":"/api/aufgaben","dauer":1,"ergebnis":401}
+c37cb993|4|anfrage|{"pfad":"/api/anmeldung/code","dauer":38,"ergebnis":200}
+c37cb993|5|anfrage|{"pfad":"/api/anmeldung/pruefen","dauer":9,"ergebnis":200}
+c37cb993|6|anfrage|{"pfad":"/api/aufgaben","dauer":1,"ergebnis":200}
+c37cb993|7|fehler|{"meldung":"Uncaught Error: Probe Beleg-{n} an {adresse} {datei}","ort":null}
+c37cb993|8|ablehnung|{"meldung":"Ablehnung  {n}"}
+c37cb993|9|verborgen|{}
+c37cb993|10|start|{"fassung":"ca3acbb13afb6f99","online":true,"installiert":false,"helfer":true}
+c37cb993|11|anfrage|{"pfad":"/api/texte/de","dauer":1,"ergebnis":200}
+```
