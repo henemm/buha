@@ -64,6 +64,13 @@ kein Sprachprofil konfiguriert (`precondition_origins.default_lang`)
 
 AC-1 bis AC-7 und die Rangfolge BED-02 auf HEAD 31c0717 belegt; Versionskarte nicht verschlechtert. Gezielte Tests 123 bestanden, 0 fehlgeschlagen; kein Gesamtlauf in dieser Nachpruefung. Offen nur LOW (F003 bis F005).
 
+## Nachprüfung der Zusammenführung mit #238 (unabhängiger Prüfer, Stand 97dae92)
+
+Gegenstand: Konfliktauflösung in `app.js` und die neue Notiz in `texte_de.py`. Gezielte Tests 127 bestanden, `test_notizen.py` 5 bestanden; Gegenproben in Chromium und WebKit: nie beide Karten sichtbar, Hinweis erst nach „Später“ bzw. „OK“, mit und ohne Service Worker, An- und Abmelden.
+F001 (LOW, stammt aus #238, nicht aus der Zusammenführung): Wartet eine Fassung bei altem Merker und wird getippt, wechselt die Karte zu „Aktualisiert“. Als Folge-Issue festgehalten.
+
+**VERIFIED**
+
 ## Geprüfte Dateien
 
 - sha256:9bda727ae34fe6423d57f875f9c3d488e6636dcd1aea60bd697a106fa17dc56e  src/belege/texte_de.py
@@ -83,5 +90,27 @@ AC-1 bis AC-7 und die Rangfolge BED-02 auf HEAD 31c0717 belegt; Versionskarte ni
 - fp:fe7e9ec8b8d2d904e003eefc61bca61f779fed8746bb8b88ef46c8fd6bee03ea  src/belege/texte_de.py
 - fp:1082d73b38c5316d778ac0635a70dfe366d417f64e325b0812fff49330fa3418  src/belege/web/app.css
 - fp:9f2f91bd9570d565093ed3a47396635946ab79c8289e1334f226d89a1b7fc7f5  src/belege/web/app.js
+- fp:8265297828298ee4ad08a8c69adf7f01b1fe26469eaec8cba461ad5b3c010871  src/belege/web/installieren.js
+- fp:105098e68c5368878f3c1e555a0ad87f3c3ccdfc51ec8d8f64a2cf57c512debf  src/belege/web/sw.js
+
+## Geprüfte Dateien
+
+- sha256:069d88115c15527b7bb96d89d7b337864addeb77a0ad5e1d19904ef691820a4c  src/belege/texte_de.py
+- sha256:61e3845a0ea74a32c7eedafa6c976b4a1ab1d58a597d3ba85d609c1ef1944878  src/belege/web/app.css
+- sha256:1ef304db31d2dd55661759150bb284c12022ddf56c5d1a5270fa694c6dab633c  src/belege/web/app.js
+- sha256:f6ea96cb90e01e6069097cf109fc3a38324b6a5ccfb774cbe79a3a7375dce7f7  src/belege/web/installieren.js
+- sha256:5738ae32b4c3b3221bd0c9e592480998b113d9fae5463055f52848d222f83024  src/belege/web/sw.js
+
+## Prüfbasis
+
+- base: 237352f08a8a16e09ecf18edde5c963656577775
+- blob:7bca224ccbe530ae787201f80fa4b52daa746470  src/belege/texte_de.py
+- blob:c7f947a20e57ef80e5df00245ced233b51e881c4  src/belege/web/app.css
+- blob:c253265bda034a04633cf9e8c70a19ed11638c99  src/belege/web/app.js
+- blob:199be835f41c543649177eafec423d38a30c791e  src/belege/web/installieren.js
+- blob:d6e9779b9d0e7f864c2494de3bb49b8d6ab1e173  src/belege/web/sw.js
+- fp:194f509546d6238bd28efe556338a1ac0f353f4775f71000592b71ec7f490685  src/belege/texte_de.py
+- fp:1082d73b38c5316d778ac0635a70dfe366d417f64e325b0812fff49330fa3418  src/belege/web/app.css
+- fp:d28b7267df9434cb62c1be32e7f01e61bae57b815a1081a1707e426cf5d5770a  src/belege/web/app.js
 - fp:8265297828298ee4ad08a8c69adf7f01b1fe26469eaec8cba461ad5b3c010871  src/belege/web/installieren.js
 - fp:105098e68c5368878f3c1e555a0ad87f3c3ccdfc51ec8d8f64a2cf57c512debf  src/belege/web/sw.js
