@@ -192,6 +192,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist vorgemerkt; der Beleg kommt nach dem Einbau von selbst.",  # #401
         "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist schon vorgemerkt, diese Zahlung auch; der Beleg kommt nach dem Einbau von selbst.",
         "zahlung.hinweis.ausweg": "Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über „Beleg nachreichen“ hoch oder entscheide unten selbst.",  # #401
+        "zahlung.hinweis.ausweg.eigenbeleg": "Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über „Beleg nachreichen“ hoch. Gibt es keine Rechnung, schreib hier „Eigenbeleg für …“ und wofür die Zahlung war, dann erstellt BuHa ihn. Oder entscheide unten selbst.",  # #361
         "zhinweis.claude": "Claude · {zeit}",
         "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
         "zahlung.hinweis.immer.konto": " Gilt für alle Zahlungen von und an dieses Konto ({name}).",  # #248
@@ -299,6 +300,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.22.punkt.1": "Schreib im Hinweis zur Zahlung zum Beispiel „Eigenbeleg für Parken am Bahnhof“. Er wird sofort erstellt und liegt dann für immer im Archiv.",
         "notiz.22.punkt.2": "Ist etwas unklar, fragt BuHa nach oder schlägt ihn erst vor.",
         "notiz.22.punkt.3": "Vorsteuer wird dabei nicht abgezogen, dafür braucht es eine echte Rechnung.",
+        "notiz.23.satz": "Sagst du im Hinweis, dass es keine Rechnung gibt, fragt Claude nicht mehr danach, sondern schlägt dir einen Eigenbeleg vor.",  # #361
+        "notiz.23.punkt.1": "Findet BuHa zu einer Ausgabe keinen Beleg, nennt es jetzt auch den Weg zum Eigenbeleg.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
@@ -8207,3 +8210,15 @@ async def test_361_claude_schlaegt_den_eigenbeleg_vor_erst_uebernehmen_legt_ab(z
     (meta, pdf), = _archiv_361(c)
     assert meta["quelle"] == "eigenbeleg" and text in " ".join(pdf.split()) and "Laden an der Säule in Musterstadt" in pdf
     assert [z[3] for z in _zuordnung_zeilen(c)] == ["eigenbeleg"]
+
+
+async def test_361_nach_dem_ausweg_wird_der_geforderte_eigenbeleg_sofort_erstellt(zahlungen_client, monkeypatch):
+    _claude_206(monkeypatch, lambda e: {"aktion": "rueckfrage", "frage": "War die Fahrt privat?" if "War die" not in e else "Wo war das?"})
+    c = await _client_206(zahlungen_client)
+    assert (await _hinweis_205(c, "Z1", "Das war unterwegs.")).status == 200
+    await _warte_206(c, "rueckfrage")
+    assert (await _hinweis_205(c, "Z1", "Nein, geschäftlich.")).status == 200
+    assert "„Eigenbeleg für …“" in (await _warte_206(c, "ausweg"))[-1]["text"]
+    antwort = await _hinweis_205(c, "Z1", "Eigenbeleg für Parken in Musterstadt")  # genau so, wie es der Ausweg sagt
+    assert antwort.status == 200 and (await antwort.json())["eigenbeleg"] is True
+    assert "Parken in Musterstadt" in _archiv_361(c)[0][1] and [z[3] for z in _zuordnung_zeilen(c)] == ["eigenbeleg"]

@@ -76,8 +76,8 @@ EIGENBELEG = f"""
 {{"aktion": "eigenbeleg", "gegenstand": "<wofür die Zahlung war>"}}
 "eigenbeleg" wählst du, wenn der Betreiber sagt, dass es zu dieser Zahlung keine Rechnung gibt oder er keine bekommt,
 kein Kandidat passt und keiner der Gründe für "kein-beleg" zutrifft. Der Gegenstand steht in seinen Worten oder im
-Verwendungszweck, höchstens {FELD_MAX} Zeichen, ohne Vermutungen; der Name des Empfängers allein ist keiner. Sagt er, dass es keine Rechnung gibt, dann gilt das: Frage
-nicht nach Rechnung, App, Kundenkonto oder Anbieter. Fehlt nur der Gegenstand, stelle wörtlich diese Rückfrage:
+Verwendungszweck, höchstens {FELD_MAX} Zeichen, ohne Vermutungen; der Name des Empfängers allein ist keiner. Sagt er, dass
+es keine Rechnung gibt, dann gilt das: Frage nicht nach Rechnung, App, Kundenkonto oder Anbieter. Fehlt nur der Gegenstand, stelle wörtlich diese Rückfrage:
 {json.dumps(eigenbeleg.FRAGEN["gegenstand"], ensure_ascii=False)}
 Kommt die Rechnung nur später oder liegt sie woanders, ist das kein Fall für "eigenbeleg"."""
 
@@ -168,9 +168,14 @@ def _abrufweg_erlaubt(eintraege: list[dict]) -> bool:
     return not any(_KEINE_RECHNUNG.search(t) for t in texte) and any(_BEIM_ANBIETER.search(t) for t in texte)
 
 
-def ausweg() -> dict:
-    """#401: statt einer weiteren Rückfrage oder eines unzulässigen Tickets der direkte Weg an der Zahlung."""
-    return {"art": "ausweg", "text": texte_de.TEXTE["zahlung.hinweis.ausweg"]}
+def ausweg(zahlung: dict) -> dict:
+    """#401: statt einer weiteren Rückfrage oder eines unzulässigen Tickets der direkte Weg an der Zahlung; #361: bei
+    Ausgaben auch der Eigenbeleg."""
+    return {"art": "ausweg", "text": texte_de.TEXTE["zahlung.hinweis.ausweg" + (".eigenbeleg" if _ausgabe(zahlung) else "")]}
+
+
+def _rueckfrage(frage: str, zahlung: dict, eintraege: list[dict]) -> dict:
+    return {"art": "rueckfrage", "text": frage} if _rueckfrage_erlaubt(frage, eintraege) else ausweg(zahlung)
 
 
 def _gesucht(g: dict) -> str:
@@ -194,9 +199,13 @@ def _feld(k: dict, f: str):
     return [_euro(p) for p in k.get(f) or []] if f == "positionen" else k.get(f)
 
 
+def _ausgabe(zahlung: dict) -> bool:
+    return (zahlung.get("betrag") or 0) < 0
+
+
 def _eigenbeleg_geht(zahlung: dict) -> bool:
     """#361: nur zu Ausgaben mit einem Empfänger, den das PDF darstellen kann (ADR-0040)."""
-    return (zahlung.get("betrag") or 0) < 0 and bool(pdf.lesbar(zahlung.get("gegenpartei") or ""))
+    return _ausgabe(zahlung) and bool(pdf.lesbar(zahlung.get("gegenpartei") or ""))
 
 
 def eingabe(zahlung: dict, eintraege: list[dict], kandidaten: list[dict], ticket: bool = False, *,
@@ -293,10 +302,10 @@ def pruefe(ausgabe: str, zahlung: dict, eintraege: list[dict], kandidaten: list[
     innen, text = gelesen
     art, name = innen["aktion"], zahlung.get("gegenpartei") or ""
     if art == "rueckfrage":
-        return {"art": "rueckfrage", "text": text} if _rueckfrage_erlaubt(text, eintraege) else ausweg()
+        return _rueckfrage(text, zahlung, eintraege)
     if art == "abrufweg":
         if not _abrufweg_erlaubt(eintraege):
-            return ausweg()
+            return ausweg(zahlung)
         if (anbieter := _anbieter(innen["anbieter"], zahlung, eintraege, _menge(kandidaten))) is None:
             return {"art": "fehler", "text": "anbieter"}
         return {"art": "ticket", "text": text, "aktion": {"aktion": art, "anbieter": anbieter, "von": "claude", "modell": modell}}
@@ -314,7 +323,7 @@ def pruefe(ausgabe: str, zahlung: dict, eintraege: list[dict], kandidaten: list[
             return {"art": "fehler", "text": "feld"}
         aktion = {"aktion": art, "empfaenger": pdf.lesbar(name), "gegenstand": gegenstand}
         if not eigenbeleg.sagt_etwas(gegenstand.casefold().replace(aktion["empfaenger"].casefold(), " ")):
-            return {"art": "rueckfrage", "text": eigenbeleg.FRAGEN["gegenstand"]}  # „Zahlung an <Empfänger>“ sagt nicht, wofür
+            return _rueckfrage(eigenbeleg.FRAGEN["gegenstand"], zahlung, eintraege)  # „Zahlung an <Empfänger>“ sagt nicht, wofür
         text = eigenbeleg.T["vorschlag"].format(empfaenger=aktion["empfaenger"], gegenstand=gegenstand)
     elif art == "zuordnen":
         menge, nr = _menge(kandidaten), innen["kandidat"]
