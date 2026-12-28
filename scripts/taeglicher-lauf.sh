@@ -2,7 +2,7 @@
 # Täglicher Lauf auf dem Server (Cron, siehe docs/einrichtung.md Abschnitt 6).
 #
 # Holt neue Belege aus dem Postfach ins Archiv. Über offene Anhänge entscheidet der Mensch
-# in der Web-App BuHa unter „Aufgaben“. Am Monatsersten zusätzlich `belege pruefen`.
+# in der Web-App BuHa unter „Aufgaben“. Nach der Zuordnung recherchiert Claude zu offenen Zahlungen (#178). Am Monatsersten zusätzlich `belege pruefen`.
 # Den Erfolgsstempel setzt nur ein vollständig gelungener Lauf; ihn überwacht
 # das Server-Monitoring (außerhalb dieses Repos). Scheitert nur das Firmenpostfach (`belege imap`, #260),
 # laufen die übrigen Schritte weiter, aber ohne Erfolgsstempel (Exit 1); ein Fehler von `belege gmail` hält sofort an.
@@ -26,6 +26,7 @@ main() {
     timeout 15m "$BELEGE" zuordnen  # Zahlung ↔ Beleg, nur eindeutige Paare
     timeout 15m "$BELEGE" kontieren  # Buchungsvorschläge (Lieferant, Konto, Steuer) für BuHa
     timeout 90m "$BELEGE" relevanz --ohne-browser  # #163: offene Anhänge von Claude prüfen; Modellfehler: Exit 0
+    timeout 60m "$BELEGE" recherche --ohne-browser  # #178: Claude sucht Belege zu offenen Zahlungen; nur Vorschläge
     if [ "$(date +%d)" = "01" ]; then
         timeout 45m "$BELEGE" pruefen
     fi

@@ -238,6 +238,15 @@ kamen, im Zeitfenster um den Zahltag und ohne Label-Filter, damit auch nicht gek
 Lieferanten ins Archiv kommen. Er braucht `[zuordnung] ab` (sonst nur ein Hinweis) und keine weitere Einstellung; ist
 Gmail nicht erreichbar oder die Anmeldung abgelaufen, gibt es wie bei `belege gmail` keinen Erfolgsstempel (ADR-0026).
 
+**Belegrecherche.** Nach `belege relevanz` ruft der Lauf `belege recherche --ohne-browser` auf (höchstens 60 Minuten).
+Claude sucht je offener Ausgabe ohne Beleg unter den gesammelten Kandidaten (Postfach, Merkliste, DATEV-Bestand) den
+passenden Beleg und speichert nur einen Vorschlag; zugeordnet oder archiviert wird nichts (ADR-0029). Eingeschaltet wird
+sie in `config.toml` mit `[recherche] aktiv = true`; ohne den Abschnitt endet der Schritt mit 0 und tut nichts.
+Solange `schwelle_sicher` und `schwelle_mittel` leer sind, zeigt BuHa jeden Fund nur als Hinweis unter der Zahlung;
+die Schwellen trägt man erst nach einer Messung mit `belege recherche --messen --ablage ~/backups` ein (#197).
+Antwortet Claude nicht oder falsch, endet der Schritt trotzdem mit 0 und der nächste Lauf fragt erneut; ist Gmail nicht
+erreichbar, gibt es keinen Erfolgsstempel. Das Protokoll nennt nur Art und Zahl.
+
 **Firmenpostfach.** Direkt nach `belege gmail` ruft der Lauf `belege imap` auf (höchstens 30 Minuten). Ohne
 Abschnitt `[imap]` endet er mit 0 und der Lauf geht weiter. Ist das Postfach nicht erreichbar, scheitert die Anmeldung,
 ist die Passwortdatei falsch oder reicht die Zeit nicht, laufen die übrigen Schritte (Bank, Nachsuche, Zuordnung,

@@ -139,7 +139,7 @@ def test_260_ac10_imap_fehler_laesst_die_uebrigen_schritte_laufen_ohne_stempel(l
     assert rc == 1 and not stempel
     aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
     assert aufrufe == ["belege gmail", "belege imap", "belege finom", "belege nachsuchen", "belege zuordnen",
-                       "belege kontieren", "belege relevanz", "belege pruefen"]
+                       "belege kontieren", "belege relevanz", "belege recherche", "belege pruefen"]
 
 
 def test_260_ac10_imap_fehler_meldet_kein_erfolgsstempel(lauf):
@@ -153,3 +153,18 @@ def test_260_ac10_gmail_fehler_haelt_den_lauf_sofort_an(lauf):
     rc, log, stempel = lauf(SCHEITERT="gmail")
     assert rc == 1 and not stempel
     assert [z for z in log.splitlines() if z.startswith("belege ")] == ["belege gmail"]
+
+
+# ---- #178: Belegrecherche im Lauf ---------------------------------------------------------------------------------
+
+def test_178_recherche_nach_zuordnen_und_relevanz_mit_timeout_60m(lauf):
+    rc, log, stempel = lauf(TAG="01")
+    assert rc == 0 and stempel
+    assert "timeout 60m belege recherche" in log
+    assert log.index("belege zuordnen") < log.index("belege relevanz") < log.index("belege recherche")
+    assert log.index("belege recherche") < log.index("belege pruefen")
+
+
+def test_178_recherche_fehler_stempelt_nicht(lauf):
+    rc, _, stempel = lauf(SCHEITERT="recherche")
+    assert rc != 0 and not stempel
