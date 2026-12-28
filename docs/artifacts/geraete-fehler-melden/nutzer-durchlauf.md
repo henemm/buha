@@ -47,3 +47,21 @@ c37cb993|9|verborgen|{}
 c37cb993|10|start|{"fassung":"ca3acbb13afb6f99","online":true,"installiert":false,"helfer":true}
 c37cb993|11|anfrage|{"pfad":"/api/texte/de","dauer":1,"ergebnis":200}
 ```
+
+## Wiederholung nach Merge mit #317 (2026-12-28T10:41:35Z, Stand 3157ce6, Fassung 8afe15022a21b856)
+
+Gleicher Ablauf in Chromium. App zeigt „Alles erledigt“ wie sonst; „Was ist neu“ zeigt die Spur-Notiz (jetzt Nummer 11) oben. Beim Dienst:
+
+```
+cf29e8e4|1|start|{"fassung":null,"online":true,"installiert":false,"helfer":false}
+cf29e8e4|2|anfrage|{"pfad":"/api/texte/de","dauer":1,"ergebnis":200}
+cf29e8e4|3|anfrage|{"pfad":"/api/aufgaben","dauer":1,"ergebnis":401}
+cf29e8e4|4|anfrage|{"pfad":"/api/anmeldung/code","dauer":35,"ergebnis":200}
+cf29e8e4|5|anfrage|{"pfad":"/api/anmeldung/pruefen","dauer":2,"ergebnis":200}
+cf29e8e4|6|anfrage|{"pfad":"/api/aufgaben","dauer":1,"ergebnis":200}
+cf29e8e4|7|fehler|{"meldung":"Uncaught Error: Probe Beleg-{n} an {adresse} {datei}","ort":null}
+cf29e8e4|8|ablehnung|{"meldung":"Ablehnung  {n}"}
+cf29e8e4|9|verborgen|{}
+cf29e8e4|10|start|{"fassung":"8afe15022a21b856","online":true,"installiert":false,"helfer":true}
+cf29e8e4|11|anfrage|{"pfad":"/api/texte/de","dauer":2,"ergebnis":200}
+```
