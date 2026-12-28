@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -827,6 +827,21 @@ def _ohne_markierte(k, liste: list[dict]) -> list[dict]:
     return [b for b in liste if b["sha256"] not in markiert]
 
 
+def _mit_aussteller(k, liste: list[dict]) -> list[dict]:
+    """#374: dazu je Buchung `aussteller`, der Name vom Beleg als Vorbelegung für einen neuen Lieferanten; None, wenn er
+    fehlt, nicht lesbar ist oder die eigene Firma nennt."""
+    try:
+        angaben = buchungen.lies_angaben(_bewegungen(k)) if liste else {}
+    except (sqlite3.Error, OSError):
+        angaben = {}
+    firma = kontierung.namensschluessel(k.datev.firma)
+    for b in liste:
+        name = " ".join((angaben[b["sha256"]].aussteller or "").split()) if b["sha256"] in angaben else ""
+        eigen = firma and kontierung.namensschluessel(name) == firma
+        b["aussteller"] = None if eigen else name[:buchungen.NAME_LAENGE].strip() or None
+    return liste
+
+
 def _lies_buchungen(k) -> tuple[list[dict], dict]:
     """#22: offene unsichere Vorschläge und die Auswahl, nur über buchungen.py (#96). Fehlt die Datenbank, wird sie nicht
     angelegt; Fehler der Datenbank gehen an den Aufrufer."""
@@ -845,7 +860,9 @@ def _offene_buchungen(k) -> tuple[list[dict], dict, list[dict]]:
         return [], leer, []
     try:
         s = buchungen.Speicher(_buchungen_db(k))
-        return _ohne_markierte(k, s.offene()), s.auswahl(), _ohne_markierte(k, s.offene("sicher", "wahrscheinlich"))
+        offen, gebucht = (_ohne_markierte(k, s.offene(*stufen)) for stufen in ((), ("sicher", "wahrscheinlich")))
+        _mit_aussteller(k, offen + gebucht)
+        return offen, s.auswahl(), gebucht
     except (sqlite3.Error, OSError):
         return [], leer, []
 
@@ -898,7 +915,9 @@ def _teile_form(teile) -> bool:
 
 async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
     """POST /api/buchungen/{sha256}/entscheiden mit {lieferant, konto, steuer}: speichert über `buchungen.entscheide`
-    (#96); 200 {"regel": …}. Unbekannt 404, schon entschieden 409, Werte außerhalb der Auswahl 400; dann nichts gespeichert."""
+    (#96); 200 {"regel": …}. Unbekannt 404, schon entschieden 409, Werte außerhalb der Auswahl 400; dann nichts gespeichert.
+    #374: `neuer_lieferant` (Name) statt `lieferant` legt ihn an, die Antwort nennt ihn als `lieferant` {nummer, name}; gibt es
+    ihn schon: 409 „lieferant“ mit dem bestehenden."""
     k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
     if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
         raise web.HTTPNotFound()
@@ -909,17 +928,24 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
     except ValueError:
         d = None
     teile = d.get("teile") if isinstance(d, dict) else None
-    if not isinstance(d, dict) or not _ganz(d.get("lieferant")) or not _ganz(d.get("konto")) or \
+    neu = d.get("neuer_lieferant") if isinstance(d, dict) else None
+    if not isinstance(d, dict) or not (isinstance(neu, str) if "lieferant" not in d else _ganz(d["lieferant"]) and
+                                       "neuer_lieferant" not in d) or not _ganz(d.get("konto")) or \
             ("teile" in d and not _teile_form(teile)) or (("teile" not in d or buchungen._konto_teile(teile)) and
                                                          not isinstance(d.get("steuer"), str)):
         return _json({"fehler": "werte"}, 400)
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
-    speichern = lambda: buchungen.Speicher(_buchungen_db(k)).entscheide(  # noqa: E731
-        sha, d["lieferant"], d["konto"], d.get("steuer"), jetzt, teile, d.get("hinweis"))  # #15: Hinweis prüft der Speicher
+
+    def speichern() -> dict:
+        s = buchungen.Speicher(_buchungen_db(k))
+        regel = s.entscheide(sha, d.get("lieferant"), d["konto"], d.get("steuer"), jetzt, teile, d.get("hinweis"), neu)
+        return {"regel": regel, **({"lieferant": s.angelegt(sha)} if neu is not None else {})}
     try:
-        return _json({"regel": await asyncio.to_thread(speichern)})
+        return _json(await asyncio.to_thread(speichern))
     except KeyError:
         raise web.HTTPNotFound()
+    except buchungen.LieferantVorhanden as ex:
+        return _json({"fehler": "lieferant", "lieferant": {"nummer": ex.nummer, "name": ex.name}}, 409)
     except ValueError as ex:
         return _json({"fehler": "entschieden"}, 409) if "entschieden" in str(ex) else _json({"fehler": "werte"}, 400)
     except sqlite3.OperationalError as ex:
@@ -1607,7 +1633,8 @@ def _hinweis_suche(app: web.Application, z: dict, eintraege: list[dict], zustand
     name = z.get("gegenpartei") or ""
     quellen = [q["adresse"] for q in nachsuche.als_liste(wirksam, name)] if nachsuche.mit_namen(name) else []
     return hinweis_suche.kandidaten(z, eintraege, *kandidaten, zustand, quellen=quellen, postfach=lambda: _postfach(app),
-                                    regeln=app[KONFIG].regeln)
+                                    regeln=app[KONFIG].regeln, ordner=vorlage.hochgeladen_ordner(app[KONFIG].zustand_pfad),
+                                    heute=datetime.fromtimestamp(app[ANMELDUNG].jetzt(), _BERLIN).date())
 
 
 def _anhang_deuten(app: web.Application, h: str, eintraege: list[dict]) -> dict | None:

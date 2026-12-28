@@ -370,6 +370,8 @@ img.vorschau{height:auto}
 .feldzeile{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:12px;margin:10px 0}
 .feldzeile label{font-weight:600;color:var(--muted)}
 select.feld{appearance:auto;margin:0}
+/* #374: Name eines neuen Lieferanten unter der Auswahl; die Meldung „gibt es schon“ steht am Feld (BED-05) */
+.neu-name{margin:0}
 .mehrere{border:1.5px dashed var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;display:flex;flex-direction:column;gap:2px}
 .mehrere span{color:var(--muted)}
 .auf{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}

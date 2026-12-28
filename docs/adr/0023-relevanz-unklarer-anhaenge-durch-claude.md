@@ -27,3 +27,11 @@ Weiter alles von Hand weglassen (Nulllinie): sicher, aber jede Grußmail kostet 
 ## Folgen
 
 Offensichtlich Privates verschwindet ohne Handgriff aus „Offene Anhänge“, bleibt aber unter „Weggelassene“ sichtbar und zurückholbar. Auf dem Server muss `claude` angemeldet laufen; ist es nicht erreichbar, bleibt alles offen wie zuvor. Die Archivregeln (GoBD) sind nicht berührt: Das Modell archiviert und löscht nichts.
+
+## Nachtrag 28.12.2026: Kurzfassung offener Anhänge (#359)
+
+- **Dieselbe Antwort, zwei Felder mehr:** `kurzfassung` (`an`, `wofuer`, `betrag`, `datum` als JJJJ-MM-TT, `nummer`; Unbekanntes `null`) und `vorschlag` (ein Satz, was zu tun ist). Fehlen sie oder sind sie ungültig, bleibt das Urteil gültig. Jedes Feld wird auf eine Zeile gefaltet, Links werden zu „[Link]“, höchstens 120 Zeichen (Satz 200), sonst entfällt es; ein Datum nur als gültiges ISO-Datum.
+- **Gespeichert** am offenen Eintrag: `kurzfassung` (nur gefüllte Felder), `vorschlag`, `kurzfassung_am` (Marke „schon gefragt“, auch wenn die Antwort keine Felder hatte). Ein Fehler setzt nichts.
+- **Einmal nachholen:** `belege relevanz` nimmt auch offene Einträge, die schon eine Marke `relevanz_geprueft` tragen (zurückgeholte, in BuHa gegebene), aber noch kein `kurzfassung_am`, und fragt sie genau einmal; Dateien holt die Weiche `vorlage.hole_datei`. Bei diesen Einträgen wirkt das Urteil nicht: „sicher_irrelevant“ lässt sie nicht weg. Obergrenze wie bisher `max_je_lauf` Aufrufe je Lauf (Vorgabe 40, beide Fälle zusammen), über das Abo; danach nie wieder je Eintrag. Damit gilt „Was eine Marke trägt, fragt kein Lauf wieder“ für das Urteil; für die Kurzfassung gibt es den einen Nachholaufruf.
+- **Vorrang beim Anzeigen** (`vorlage.kurzfassung`): Betrag, Datum und Nummer aus den Regeln (`angaben`, ADR-0020) gehen vor, Claude füllt nur Lücken; „an“ von Claude, sonst der gelesene Aussteller. Ohne Antwort von Claude gibt es keine Kurzfassung, die Anzeige bleibt wie zuvor.
+- **Ohne Modell geht es nicht, weil** „an wen“ und „wofür“ in den offenen Mails Fließtext ohne Beschriftung sind und der Satz eine Deutung der ganzen Mail ist. Nulllinie: die Angaben der Regeln allein.

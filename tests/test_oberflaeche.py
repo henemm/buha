@@ -40,6 +40,15 @@ async def dienst_starten(aiohttp_server, aiohttp_unused_port, buha):
     return server, f"http://{server.host}:{server.port}"
 
 
+def umleiten_nur_ohne_helfer(kontext, seite):
+    """#411: Bei erlaubtem Helfer gehen Abrufe in WebKit an `route` vorbei (#360), der Test wackelt dann nur dort und
+    nur unter Last. Darum scheitert `route` hier sofort, in jedem Browser und bei jedem Lauf."""
+    def gesperrt(*_, **__):
+        raise AssertionError("route bei erlaubtem Helfer geht in WebKit an der Umleitung vorbei (#360, #411): "
+                             "helfer=False setzen")
+    seite.route = kontext.route = gesperrt
+
+
 @pytest.fixture
 async def buehne(aiohttp_server, aiohttp_unused_port, browser, buha):
     """Dienst auf freiem Port; `oeffnen` öffnet die Startseite in einer Größe und einem Farbschema, vorher meldet sich
@@ -57,6 +66,8 @@ async def buehne(aiohttp_server, aiohttp_unused_port, browser, buha):
         seite = await kontext.new_page()
         seite.anfragen = []
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         antwort = await seite.goto(adresse + "/")
@@ -490,6 +501,8 @@ async def belege_seite(aiohttp_server, aiohttp_unused_port, browser, buha, besta
         seite = await kontext.new_page()
         seite.anfragen, seite.adresse, seite.bestand = [], adresse, b
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         await seite.goto(adresse + pfad)
@@ -805,6 +818,8 @@ async def anhaenge_seite(aiohttp_server, aiohttp_unused_port, browser, buha, mer
         seite = await kontext.new_page()
         seite.anfragen, seite.adresse, seite.m = [], adresse, m
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         await seite.goto(adresse + pfad)
@@ -4198,7 +4213,8 @@ async def test_372_auswahl_lieferant_alphabetisch(pruef_seite):
     await oeffne_pruefen(seite)
     texte = "l => l.map(o => o.textContent)"
     assert await seite.locator("#wahlLieferant option").evaluate_all(texte) == [
-        "", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH", "Beispiel Mobilfunk AG"]
+        "", "Neuer Lieferant …", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH",
+        "Beispiel Mobilfunk AG"]
     assert await seite.locator("#wahlKonto option").evaluate_all(texte) == [
         "", "Bewirtung", "Telefon und Internet", "Bürobedarf", "Software und Lizenzen"]
 
@@ -7349,7 +7365,7 @@ async def test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_
 
 # --- #244: Eintrag „Ticket“ im Verlauf (Claude hat für einen fehlenden Abrufweg ein Ticket angelegt) ---
 
-TICKET_244 = "Für Beispiel Bank fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #301 ist angelegt; der Beleg kommt nach dem Einbau von selbst."
+TICKET_244 = "Für Beispiel Bank fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist vorgemerkt; der Beleg kommt nach dem Einbau von selbst."  # #401: ohne Nummer
 
 
 async def ticket_244(seite):
@@ -7363,10 +7379,34 @@ async def test_244_ticket_im_verlauf_als_claude_zeile_ohne_knoepfe(anhaenge_seit
     seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=ticket_244)
     zeile = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.claude")
     await expect(zeile).to_have_count(1)
-    await expect(zeile.get_by_text("Claude · 20.12. 09:05 · Ticket", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text("Claude · 20.12. 09:05", exact=True)).to_be_visible()  # #401: ohne „Ticket“
     await expect(zeile.get_by_text(TICKET_244, exact=True)).to_be_visible()
     await expect(zeile.locator("button")).to_have_count(0)
     await expect(hinweis_kasten(seite).get_by_text("Du · 20.12. 09:05")).to_have_count(0)
+
+
+# --- #401: Ausweg statt weiterer Rückfrage: Claude-Zeile mit dem direkten Weg, keine Marke, Feld für einen neuen Hinweis ---
+
+AUSWEG_401 = ("Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über "
+              "„Beleg nachreichen“ hoch oder entscheide unten selbst.")
+
+
+async def ausweg_401(seite):
+    hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", OFFEN_208, regel=False)
+    ergebnis_ablegen_208(seite.m.bewegungen, "Z-AUS", "ausweg", AUSWEG_401, None, zeit="2026-12-20T08:05:00+00:00")
+
+
+async def test_401_ausweg_im_verlauf_als_claude_zeile_ohne_marke_und_mit_feld_fuer_neuen_hinweis(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=ausweg_401)
+    kasten = hinweis_kasten(seite)
+    zeile = kasten.locator("ol.hinweis-verlauf > li.claude")
+    await expect(zeile).to_have_count(1)
+    await expect(zeile.get_by_text("Claude · 20.12. 09:05", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text(AUSWEG_401, exact=True)).to_be_visible()
+    await expect(zeile.locator("button")).to_have_count(0)
+    await expect(seite.locator("#zhinweisMarke")).to_be_hidden()
+    await expect(seite.locator("#zhinweisText")).to_have_attribute("placeholder", "Hinweis an Claude …")
+    await expect(seite.locator("#zhinweisSenden")).to_have_text("Senden")
 
 # ==== #251 Suche in „Aufgaben“ (docs/specs/fast/aufgaben-suche.md): ein Feld über der Reiterleiste, Suche im Browser ====
 
@@ -8153,6 +8193,21 @@ async def test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst(buehne)
     await seite.clock.fast_forward(2000)
     await _liste_da(seite)
     await expect(seite.locator("#fehler")).to_be_hidden()
+
+
+@pytest.mark.parametrize("buehne_art", ["buehne", "belege_seite", "anhaenge_seite"])
+@pytest.mark.parametrize("wo", ["seite", "kontext"])
+async def test_411_umleiten_bei_erlaubtem_helfer_scheitert_sofort_in_jedem_browser(buehne, belege_seite, anhaenge_seite,
+                                                                                    buehne_art, wo):
+    """#411: Umleiten bei erlaubtem Helfer wackelt nur in WebKit (#360); das fällt jetzt in jedem Lauf sofort auf."""
+    oeffnen = {"buehne": buehne, "belege_seite": belege_seite, "anhaenge_seite": anhaenge_seite}[buehne_art]
+
+    async def umleiten(seite):
+        ziel = seite if wo == "seite" else seite.context
+        await ziel.route("**/api/aufgaben", lambda r: r.abort())
+
+    with pytest.raises(AssertionError, match="helfer=False"):
+        await oeffnen(vorher=umleiten, helfer=True)
 
 
 @pytest.mark.parametrize("ereignis", ["online", "visibilitychange"])
@@ -10796,3 +10851,26 @@ async def test_363_zuordnen_link_nicht_ladbar_grund_im_blick_zahlung_bleibt(anha
     await expect(satz).to_be_visible()
     await expect(satz).to_be_in_viewport()
     await expect(zahlung_zeilen(seite)).to_have_count(2)
+
+
+# ---- #356: Bestätigung mit „Rückgängig“ blendet von selbst aus ------------------------------------------------
+
+async def test_356_weggelassen_zeile_blendet_von_selbst_aus_rueckgaengig_wirkt_bis_dahin(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await knopf(seite, "Weglassen").click()
+    zeile = seite.get_by_text("Weggelassen: scan-auftrag-118.pdf")
+    await expect(zeile).to_be_visible()
+    await seite.wait_for_timeout(2000)  # nach 2 s ist sie noch da und „Rückgängig“ wirkt
+    await expect(zeile).to_be_visible()
+    await expect(seite.get_by_role("button", name="Rückgängig", exact=True)).to_be_visible()
+    await expect(seite.locator("#leiste")).to_be_hidden(timeout=9000)  # dann blendet sie von selbst aus
+    assert seite.m.zustand()["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]["stand"] == "weglassen"
+
+
+async def test_356_rueckgaengig_wirkt_innerhalb_der_zeit(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await knopf(seite, "Weglassen").click()
+    await seite.wait_for_timeout(2000)
+    await seite.get_by_role("button", name="Rückgängig", exact=True).click()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    assert seite.m.zustand()["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]["stand"] == "offen"

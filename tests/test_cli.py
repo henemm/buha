@@ -1596,9 +1596,71 @@ def test_373_auswahl_ohne_personenkonto(tmp_path, capsys, ubl_xml, monkeypatch):
     assert capsys.readouterr().out == "2 Belege, 0 sicher, 1 wahrscheinlich, 1 unsicher, 0 entschieden\n"
     a = buchungen.Speicher(tmp_path / "buchungen.sqlite").auswahl()
     assert [k["nummer"] for k in a["konten"]] == [6300]
-    assert {x["nummer"] for x in a["lieferanten"]} == {70001}
+    assert {x["nummer"] for x in a["lieferanten"]} == {70001, 70002}  # #374: jeder Kreditor des Kontoblatts ist wählbar
     db = sqlite3.connect(tmp_path / "buchungen.sqlite")
     try:
         assert db.execute("SELECT COUNT(*) FROM vorschlag WHERE gegenkonto >= 10000").fetchone()[0] == 0
     finally:
         db.close()
+
+
+def test_kurzfassung_ac3_relevanz_fragt_gepruefte_und_hochgeladene_einmal_nach(tmp_path, monkeypatch, capsys):
+    """#359: Schon geprüfte (auch in BuHa gegebene) offene Einträge ohne Kurzfassung fragt `belege relevanz` einmal nach;
+    das Urteil wirkt dort nicht."""
+    import json as _json
+
+    from conftest import claude_antwort, pdf, vorschlag_anhang
+
+    from belege import vorlage
+    from belege.eingang import kern
+
+    cfg, m = _merkliste_163(tmp_path, monkeypatch, [vorschlag_anhang()])
+    zustand = m.zustand()
+    zustand["anhaenge"][m.sha("rechnungsvorschlag.pdf")]["relevanz_geprueft"] = "2026-12-20T05:20:00+00:00"
+    gegeben = pdf(text="Erfundene Quittung Beispiel Café")
+    h = vorlage.merke_hochgeladen(zustand, vorlage.hochgeladen_ordner(m.konfig.zustand_pfad), gegeben, "quittung.pdf",
+                                  "ohne Zahlung", "2026-12-27")
+    kern.speichere_zustand(m.konfig.zustand_pfad, zustand)
+    roh = _json.dumps({"urteil": "sicher_irrelevant", "begruendung": "Kein Bezug.", "kurzfassung": {"an": "Beispiel GmbH"},
+                       "vorschlag": "Beleg ablegen."}, ensure_ascii=False)
+    claude = _claude_163(monkeypatch, claude_antwort(roh=roh))
+    assert main(cfg + ["relevanz"]) == 0
+    anhaenge = m.zustand()["anhaenge"]
+    for e in (anhaenge[m.sha("rechnungsvorschlag.pdf")], anhaenge[h]):
+        assert e["stand"] == "offen" and "automatisch" not in e
+        assert e["kurzfassung"] == {"an": "Beispiel GmbH"} and e["vorschlag"] == "Beleg ablegen." and e["kurzfassung_am"]
+    assert len(claude.aufrufe) == 2
+    assert main(cfg + ["relevanz"]) == 0 and len(claude.aufrufe) == 2  # ein zweiter Lauf fragt nicht wieder
+
+
+def test_399_lauf_liest_gemerkte_hochgeladene_neu_vorschlag_mit_betrag(tmp_path, capsys):
+    """Echter Weg: in BuHa gegebene Datei (zwei erfundene Fahrkarten) mit dem alten, leeren Auslesestand gemerkt; der Lauf
+    (`zuordnen`) liest sie neu, danach steht sie an der Zahlung als Vorschlag mit gleichem Betrag. Archiv unberührt."""
+    from test_auslesen import ZWEI_FAHRKARTEN
+
+    from belege import config, dienst, vorlage, zuordnung
+
+    cfg = _zuordnen_bestand(tmp_path)
+    k = config.lade(tmp_path / "config.toml")
+    zustand = {"anhaenge": {}}
+    ordner = vorlage.hochgeladen_ordner(k.zustand_pfad)
+    h = vorlage.merke_hochgeladen(zustand, ordner, ZWEI_FAHRKARTEN, "Unknown.pdf", "unklar", "2026-12-28", k.regeln)
+    zustand["anhaenge"][h]["angaben"] = {"betrag": None, "datum": "2027-01-30", "aussteller": None, "nummer": None}
+    andere = {"stand": "offen", "mail_id": "m1", "teil_id": "1", "dateiname": "x.pdf", "datum": "2026-12-01",
+              "von": "a@b.example", "betreff": "x", "angaben": {"betrag": None, "datum": None}}
+    zustand["anhaenge"]["f" * 64] = dict(andere)
+    (tmp_path / "zustand.json").write_text(json.dumps(zustand), encoding="utf-8")
+    vorher = _stand(tmp_path)
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert AUSGABE.fullmatch(capsys.readouterr().out)
+    nachher = json.loads((tmp_path / "zustand.json").read_text(encoding="utf-8"))
+    assert nachher["anhaenge"][h]["angaben"]["betrag"] == 15000
+    assert nachher["anhaenge"][h]["angaben"]["datum"] == "2026-10-02"
+    assert nachher["anhaenge"][h]["angaben"]["positionen"] == [10000, 5000]
+    assert nachher["anhaenge"]["f" * 64] == andere  # aus dem Postfach: nicht neu geholt
+    assert _stand(tmp_path) == vorher
+    zahlung = {"finom_id": "T9", "betrag": -15000, "datum": "2026-10-03", "gegenpartei": "MUSTERBAHN", "zweck": ""}
+    kandidaten, gelernt = dienst._kandidaten(k, nachher)
+    [v] = [v for v in zuordnung.vorschlaege(zahlung, kandidaten, gelernt) if v["sha256"] == h]
+    assert "betrag" in v["gruende"]

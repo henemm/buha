@@ -656,8 +656,11 @@ function leisteZeigen(schluessel, a) {
   $('#leisteMeldung').hidden = true;
   $('#rueckgaengig').hidden = schluessel !== 'anhang.weggelassen';
   $('#leiste').hidden = false;
-  if (schluessel === 'anhang.archiviert') leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
+  leisteAusblenden(schluessel === 'anhang.weggelassen' ? LEISTE_MIT_RUECKGAENGIG_MS : 4000);
 }
+/** #356 (BED-04): Jede Bestätigung blendet von selbst aus; mit „Rückgängig“ etwas später, damit man es erreicht. */
+const LEISTE_MIT_RUECKGAENGIG_MS = 6000;
+function leisteAusblenden(ms) { leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, ms); }
 /** POST an den Dienst (mit JSON-Körper, wenn angegeben) -> [Status, Fehlerwort]; [0, null] bei Netzfehler. */
 async function postSenden(pfad, koerper) {
   try {
@@ -710,6 +713,7 @@ function leisteZahlung(p, immer = false) {
   $('#leisteMeldung').hidden = true;
   $('#rueckgaengig').hidden = false;
   $('#leiste').hidden = false;
+  leisteAusblenden(LEISTE_MIT_RUECKGAENGIG_MS);
 }
 /** Grund senden: bei Erfolg verschwindet die Zahlung, die nächste ist gewählt; sonst bleibt sie mit der Meldung gewählt. */
 async function keinBeleg() {
@@ -1020,13 +1024,13 @@ function hinweisVorschlag(p, e, li, offenerVorschlag) {
 }
 /** Eine Gesprächszeile; Texte aus Hinweis, Antwort, Rückfrage und Begründung nur als Text (el setzt textContent). */
 function hinweisEintrag(p, e, offenerVorschlag) {
-  const li = el('li', e.art === 'vorschlag' && e.aktion?.von === 'claude' ? 'claude' : e.art === 'rueckfrage' ? 'claude rueckfrage' : e.art === 'ticket' ? 'claude' : null);
+  const li = el('li', e.art === 'vorschlag' && e.aktion?.von === 'claude' ? 'claude' : e.art === 'rueckfrage' ? 'claude rueckfrage' : ['ticket', 'ausweg'].includes(e.art) ? 'claude' : null);
   if (e.art === 'entscheidung') {
     li.className = 'leise';
     li.textContent = mitZeit(e.text === 'uebernommen' ? 'zhinweis.uebernommen' : 'zhinweis.verworfen', e);
   } else if (e.art === 'vorschlag') hinweisVorschlag(p, e, li, offenerVorschlag);
   else {
-    const kopf = e.art === 'antwort' ? 'zhinweis.antwort' : e.art === 'rueckfrage' ? 'zhinweis.rueckfrage' : e.art === 'ticket' ? 'zhinweis.ticket' : 'zhinweis.du';
+    const kopf = e.art === 'antwort' ? 'zhinweis.antwort' : e.art === 'rueckfrage' ? 'zhinweis.rueckfrage' : ['ticket', 'ausweg'].includes(e.art) ? 'zhinweis.claude' : 'zhinweis.du';
     li.append(el('span', 'wer', mitZeit(kopf, e)), el('p', null, e.text));
   }
   return li;
@@ -1467,7 +1471,9 @@ function buchungZeigen() {
   $('#pruefGrund').textContent = b.stufe_grund;
   $('#pruefGruende').replaceChildren(...b.gruende.filter(g => g !== b.stufe_grund).map(g => el('li', null, g)));
   const name = x => x.name || String(x.nummer);
-  wahlFuellen('#wahlLieferant', auswahl.lieferanten, x => String(x.nummer), name, b.lieferant && String(b.lieferant.nummer));
+  lieferantenFuellen(b.lieferant?.nummer);
+  $('#lieferantName').value = b.aussteller ?? '';
+  $('#lieferantMeldung').hidden = true;
   wahlFuellen('#wahlKonto', auswahl.konten, x => String(x.nummer), name, b.konto && String(b.konto.nummer));
   wahlFuellen('#wahlSteuer', auswahl.steuer, x => 'k' + x.schluessel, x => x.text, b.steuer && 'k' + b.steuer.schluessel);
   $('#steuerZeile').hidden = mehrere(b);
@@ -1479,6 +1485,31 @@ function buchungZeigen() {
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
 }
+// ---- Lieferant anlegen (#374, ADR-0043): Der Name geht mit der Entscheidung an den Dienst, erst dort entsteht die Nummer. ----
+const NEU = 'neu', neuGewaehlt = () => $('#wahlLieferant').value === NEU, neuName = () => $('#lieferantName').value.trim().replace(/\s+/g, ' ');
+const lieferantFehlt = () => !$('#wahlLieferant').value || (neuGewaehlt() && !/[\p{L}\p{N}]/u.test(neuName()));
+function lieferantenFuellen(nummer) {
+  wahlFuellen('#wahlLieferant', auswahl.lieferanten, x => String(x.nummer), x => x.name || String(x.nummer), nummer == null ? '' : String(nummer));
+  const neu = el('option', null, T['pruefen.neu.wahl']);
+  neu.value = NEU;
+  $('#wahlLieferant').options[0].after(neu);
+  $('#lieferantNeuZeile').hidden = true;
+}
+/** Angelegt oder schon da: steht ab jetzt in der Auswahl, an seiner Stelle im Alphabet (#372). */
+function lieferantAufnehmen(l) {
+  if (auswahl.lieferanten.some(x => x.nummer === l.nummer)) return;
+  auswahl.lieferanten.push(l);
+  auswahl.lieferanten.sort((a, b) => (a.name || String(a.nummer)).localeCompare(b.name || String(b.nummer), 'de'));
+}
+function lieferantVorhanden(l) {
+  lieferantAufnehmen(l);
+  lieferantenFuellen(l.nummer);
+  $('#lieferantMeldung').textContent = T['pruefen.neu.vorhanden'].replace('{lieferant}', () => l.name);
+  $('#lieferantMeldung').hidden = false;
+  hinweisSetzen();
+}
+$('#wahlLieferant').addEventListener('change', () => { $('#lieferantNeuZeile').hidden = !neuGewaehlt(); $('#lieferantMeldung').hidden = true; });
+$('#lieferantName').addEventListener('input', () => hinweisSetzen());
 /** #7: Schalter und Kennzeichen der Prüfansicht nach dem Stand des Belegs. */
 function privatZeigen(b) {
   $('#privatZeile').hidden = !kreditor(b);
@@ -1724,12 +1755,14 @@ $('#hinweisText').addEventListener('input', () => {
 });
 /** Hinweis für die Entscheidung: nur bei sichtbarem Feld und nicht leer, ohne Randleerzeichen. */
 const hwMitschicken = () => (!$('#hinweisZeile').hidden && hwText() ? { hinweis: hwText() } : {});
+/** #374: Der Knopf legt den eingetragenen Lieferanten an; ohne Namen steht, was fehlt. */
+const neuHinweis = () => (lieferantFehlt() ? T['pruefen.neu.hinweis.ohne'] : T['pruefen.neu.hinweis'].replace('{lieferant}', neuName));
 /** Hinweis mit dem gewählten Lieferanten; Der Knopf erst, wenn alles gewählt ist und keine Anfrage läuft. */
 function hinweisSetzen() {
   const b = pruefListe[pruefI], name = $('#wahlLieferant').value && $('#wahlLieferant').selectedOptions[0].textContent;
   $('#pruefHinweis').textContent = konten ? T['pruefen.konten.hinweis'] : teile ? T['pruefen.aufteilen.hinweis'] : mehrere(b) ? T['pruefen.mehrere.hinweis'] :
-    name ? T['pruefen.hinweis'].replace('{lieferant}', () => name) : T['pruefen.hinweis.ohne']; // #371: nie der Dateiname
-  $('#stimmt').disabled = pruefLaeuft || !$('#wahlLieferant').value || !$('#wahlKonto').value ||
+    neuGewaehlt() ? neuHinweis() : name ? T['pruefen.hinweis'].replace('{lieferant}', () => name) : T['pruefen.hinweis.ohne']; // #371: nie der Dateiname
+  $('#stimmt').disabled = pruefLaeuft || lieferantFehlt() || !$('#wahlKonto').value ||
     (konten ? !konten.gueltig : teile ? !teileGueltig() : !mehrere(b) && !$('#wahlSteuer').value);
 }
 /** Links der Beleg: PDF eingebettet, Bild als Bild, XML als Tabelle; liefert das Archiv nicht, ein Satz statt der Vorschau. */
@@ -1793,18 +1826,20 @@ async function stimmtSo() {
   pruefLaeuft = true;
   hinweisSetzen();
   $('#pruefMeldung').hidden = true;
-  const name = $('#wahlLieferant').selectedOptions[0].textContent;
-  const lieferant = Number($('#wahlLieferant').value), hw = hwMitschicken();
-  const [status, , antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', konten
-    ? { lieferant, konto: Number(b.konto.nummer), steuer: b.steuer.schluessel, // #8: Vorschlag des Belegs
+  const name = $('#wahlLieferant').selectedOptions[0].textContent, hw = hwMitschicken();
+  const wer = neuGewaehlt() ? { neuer_lieferant: neuName() } : { lieferant: Number($('#wahlLieferant').value) };
+  const [status, fehler, antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', konten
+    ? { ...wer, konto: Number(b.konto.nummer), steuer: b.steuer.schluessel, // #8: Vorschlag des Belegs
       teile: konten.map(z => ({ gegenkonto: Number(z.wahl.value), betrag: z.cent })), ...hw }
-    : { lieferant, konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1),
+    : { ...wer, konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1),
       ...(teile ? { teile: teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, steuer: z.steuerCent })) } : {}), ...hw });
   pruefLaeuft = false;
   if (status === 401) return anmeldungZeigen();
+  if (fehler === 'lieferant' && pruefListe[pruefI] === b) return lieferantVorhanden(antwort.lieferant);
   if (status !== 200) { hinweisSetzen(); $('#pruefMeldung').textContent = T['pruefen.fehler']; $('#pruefMeldung').hidden = false; return; }
   pruefListe.splice(pruefListe.indexOf(b), 1);
-  const gemerkt = antwort.regel ? T['pruefen.gemerkt'].replace('{lieferant}', () => name) : null;
+  if (antwort.lieferant) lieferantAufnehmen(antwort.lieferant);
+  const gemerkt = antwort.lieferant ? T['pruefen.neu.angelegt'].replace('{lieferant}', () => antwort.lieferant.name).replace('{nummer}', antwort.lieferant.nummer) : antwort.regel ? T['pruefen.gemerkt'].replace('{lieferant}', () => name) : null;
   if ($('#pruefen').hidden) return zahlSetzen(offenGesamt());
   if (!pruefListe.length) { await aufgabenLaden(); return kurzMelden(gemerkt, T['pruefen.fertig']); }
   pruefI = Math.min(pruefI, pruefListe.length - 1);
