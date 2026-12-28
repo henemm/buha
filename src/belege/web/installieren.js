@@ -35,6 +35,7 @@ function textSetzen(el, schluessel) {
  *  ändern. Variante: Angebot des Browsers, sonst iPhone/iPad in Safari, sonst Android, sonst ein Satz für den Rechner. */
 export function installierenPruefen() {
   const android = istAndroid(), iphone = istAppleSafari(), los = !!angebot;
+  if ($('#nav').hidden) ausMenue = false; // #336: ohne Anmeldung gibt es keine gerufene Karte, auch nach dem nächsten Anmelden nicht
   const faellig = ausMenue
     || (!$('#nav').hidden && $('#neu').hidden && !eingabeOffen() && !erledigt() && !alsApp() && (android || iphone));
   $('#installierenIphone').hidden = los || !iphone;

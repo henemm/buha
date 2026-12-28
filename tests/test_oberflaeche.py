@@ -10219,6 +10219,17 @@ async def test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wiede
         await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
 
 
+async def test_336_installieren_karte_schliesst_beim_abmelden(geraet_316):
+    """GIVEN die aus dem Konto-Menü gerufene Karte „Als App installieren“ steht / WHEN man „Abmelden“ wählt / THEN
+    zeigt die Seite die Anmeldung ohne die Karte; der Merker bleibt ungesetzt (nichts wurde bestätigt)."""
+    seite = await geraet_316(RECHNER_CHROME)
+    karte = await installieren_waehlen_316(seite)
+    await abmelden_waehlen(seite)
+    await expect(seite.locator("h1")).to_have_text("Anmelden")
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate("localStorage.getItem('buha-installhinweis')") is None
+
+
 async def test_316_ac9_android_mit_merker_kein_preventdefault_angebot_im_menue(geraet_316):
     """GIVEN Android mit gesetztem Merker / WHEN der Browser `beforeinstallprompt` schickt / THEN ruft BuHa kein
     `preventDefault` auf (die Leiste des Browsers bleibt), zeigt keine Karte von selbst, merkt das Angebot aber: im

@@ -106,6 +106,7 @@ function ansicht(liste, titel, schritt) {
   $('#anhaenge').hidden = $('#leiste').hidden = $('#pruefen').hidden = $('#uebergabe').hidden = true;
   document.body.classList.remove('zeige-anhaenge', 'zeige-pruefen');
   $('#nav').hidden = !liste;
+  installierenPruefen(); // #336: die gerufene Installieren-Karte schließt mit der Anmeldung
   $('#fehlerText').textContent = T['fehler.verbindung'];
   document.body.classList.toggle('mit-leiste', liste);
   document.body.classList.toggle('zeige-belege', liste && aufBelegen());
