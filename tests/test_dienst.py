@@ -8331,3 +8331,11 @@ async def test_377_nur_lesen_403_nichts_geschrieben(buchungen_client):
         antwort = await c.post_an(pfad, json=koerper)
         assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
     assert c.m.bewegungen.read_bytes() == roh
+
+
+async def test_377_eigenbeleg_ist_in_den_vorschlaegen_gekennzeichnet(buchungen_client):
+    from conftest import buchung
+
+    c = await buchungen_client([buchung("eigenbeleg-parken.pdf", quelle="eigenbeleg"), buchung("hosting-4471.pdf")])
+    liste = {b["dateiname"]: b for b in (await _aufgaben(c))["buchungen"]}
+    assert liste["eigenbeleg-parken.pdf"]["eigenbeleg"] is True and "eigenbeleg" not in liste["hosting-4471.pdf"]

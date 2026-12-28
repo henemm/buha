@@ -11105,3 +11105,17 @@ async def test_377_leiste_verschwindet_nach_acht_sekunden(pruef_seite):
     await expect(seite.locator("#leiste")).to_be_visible()
     await seite.clock.run_for(9000)
     await expect(seite.locator("#leiste")).to_be_hidden()
+
+
+async def test_377_bei_eigenbeleg_nur_kein_beleg(pruef_seite):
+    from conftest import buchung
+
+    seite = await pruef_seite(buchungen=[buchung("eigenbeleg-parken.pdf", quelle="eigenbeleg"), buchung("hosting-4471.pdf")])
+    await oeffne_pruefen(seite)
+    await seite.locator("#stimmtNicht").click()
+    await expect(seite.locator("#nichtKein")).to_be_visible()
+    await expect(seite.locator("#nichtFalsch")).to_be_hidden()
+    await seite.locator("#nichtAbbrechen").click()
+    await seite.locator("#pruefNach").click()
+    await seite.locator("#stimmtNicht").click()
+    await expect(seite.locator("#nichtFalsch")).to_be_visible()

@@ -1868,6 +1868,8 @@ async function stimmtSo() {
 }
 /** #377: die Auswahl der Gründe ein- oder ausblenden; der Fokus geht auf die erste Wahl bzw. zurück auf den Knopf. */
 function nichtWahlZeigen(zeigen) {
+  const b = pruefListe[pruefI];
+  $('#nichtFalsch').hidden = $('#nichtFalschHinweis').hidden = !!b?.eigenbeleg; // Eigenbeleg: nur der erste Grund (ADR-0041)
   $('#nichtWahl').hidden = !zeigen;
   $('#stimmtNicht').setAttribute('aria-expanded', String(zeigen));
 }

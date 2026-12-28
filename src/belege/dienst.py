@@ -823,9 +823,11 @@ def _buchungen_db(k) -> Path:
 
 
 def _ohne_markierte(k, liste: list[dict]) -> list[dict]:
-    """#375: ohne Belege, die als „kein Beleg“ markiert sind."""
+    """#375: ohne Belege, die als „kein Beleg“ markiert sind. #377: Eigenbelege tragen `eigenbeleg` (dort gibt es kein
+    „Falsche Zahlung“: ein Eigenbeleg gehört nur zu seiner Zahlung)."""
     markiert = zuordnung.lies_kein_beleg(_bewegungen(k))
-    return [b for b in liste if b["sha256"] not in markiert]
+    eigene = {e.sha256 for e in manifest.lese_index(k.index_pfad) if e.quelle == "eigenbeleg"} if liste else set()
+    return [{**b, "eigenbeleg": True} if b["sha256"] in eigene else b for b in liste if b["sha256"] not in markiert]
 
 
 def _mit_aussteller(k, liste: list[dict]) -> list[dict]:
