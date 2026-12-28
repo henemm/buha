@@ -472,3 +472,20 @@ def test_350_f002_nach_dem_schluesselwort_kein_buchstabe(text):
 @pytest.mark.parametrize("text, nummer", [("Order No.: 123", "123"), ("Bestell-Nr. AB-12", "AB-12")])
 def test_350_f002_kurzformen_treffen_weiter(text, nummer):
     assert e.BESTELLNUMMER.search(text)[1] == nummer
+
+
+# #350 AC-7: echte Mails kommen mit Zeilenende CRLF und geschütztem Leerzeichen; der Wert auf der Folgezeile zählt
+# trotzdem (am Server nachgestellt, Werte erfunden)
+@pytest.mark.parametrize("text, nummern", [
+    ("Order Number\r\n123456789\r\nTransaction ID\r\n987654321\r\n", ["123456789", "987654321"]),
+    ("Order Number:\r\n\r\nDB-2026-0310\r\n", ["DB-2026-0310"]),
+    ("Order Number:\u00a0DB-1\r\n", ["DB-1"]),
+    ("Transaction ID\u00a0\r\n  TX-7\r\n", ["TX-7"]),
+])
+def test_350_ac7_bestellnummer_mit_crlf_und_geschuetztem_leerzeichen(text, nummern):
+    assert [m[1] for m in e.BESTELLNUMMER.finditer(text)] == nummern
+
+
+@pytest.mark.parametrize("text", ["Transaction ID:\r\n\r\n", "Order Number\r\nN/A\r\n", "Order Number\r\n\r\nsiehe unten 5\r\n"])
+def test_350_ac7_ohne_nummer_auch_mit_crlf(text):
+    assert e.BESTELLNUMMER.search(text) is None

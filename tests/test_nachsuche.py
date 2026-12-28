@@ -452,7 +452,10 @@ def _eml_350(text: str, von: str = f"Domain Beispiel <{BILLING}>", betreff: str 
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = von, "buchhaltung@muster.example", betreff
     m["Date"], m["Message-ID"] = "Tue, 10 Mar 2026 10:00:00 +0000", "<350-1@domain-beispiel.test>"
-    m.set_content(text)
+    if "\r" in text:  # AC-7: base64 erhält CRLF im Text wie bei echten Mails; set_content(str) glättet Zeilenenden
+        m.set_content(text.encode(), "text", "plain", cte="base64", params={"charset": "utf-8"})
+    else:
+        m.set_content(text)
     return m.as_bytes()
 
 
@@ -590,6 +593,17 @@ def _domain_350(bestand, text: str, *, nennen: bool = True, lernen: bool = False
     return _sha(_eml_350(text))
 
 
+def test_350_ac7_nachsuche_archiviert_die_bestaetigung_mit_crlf_und_geschuetztem_leerzeichen(bestand):
+    """Echte Mails kommen mit Zeilenende CRLF und geschütztem Leerzeichen (am Server nachgestellt, Werte erfunden)."""
+    from belege import erkennung
+
+    text = _text_350().replace("Order Number:", "Order Number\u00a0").replace("\n", "\r\n")
+    assert "\r\n" in erkennung.mail_text(_eml_350(text))
+    sha = _domain_350(bestand, text)
+    assert main(bestand.cfg + ["nachsuchen", "--ohne-browser"]) == 0
+    assert bestand.index().count(sha) == 1
+
+
 def test_350_ac2_nachsuche_archiviert_die_bestaetigung(bestand):
     sha = _domain_350(bestand, _text_350())
     assert main(bestand.cfg + ["nachsuchen", "--ohne-browser"]) == 0
@@ -630,7 +644,7 @@ def test_350_ac11_protokoll_nur_zahlen(bestand, capsys):
         "N offene Zahlungen, N mit bekannter Quelle, N durchsucht, N Mails, N neu archiviert, N offen vorgemerkt"]
 
 
-@pytest.mark.parametrize("stand", [None, 0])
+@pytest.mark.parametrize("stand", [None, 0, 1])
 def test_350_ac6_neuer_erkennungsstand_durchsucht_einmal_neu(bestand, tmp_path, stand):
     alt = {"nachsuche": {"T1": [ADRESSE]}}
     if stand is not None:
@@ -639,7 +653,7 @@ def test_350_ac6_neuer_erkennungsstand_durchsucht_einmal_neu(bestand, tmp_path, 
     bestand.uhr["heute"] = "2026-03-19"  # Zahltag + VOR + 2: sonst nur neue Adressen
     assert main(bestand.cfg + ["nachsuchen"]) == 0
     assert any(q.startswith(f"from:({ADRESSE}) ") for q in bestand.service.suchen)
-    assert bestand.zustand()[nachsuche.ZUSTAND_ERKENNUNG] == nachsuche.ERKENNUNG == 1
+    assert bestand.zustand()[nachsuche.ZUSTAND_ERKENNUNG] == nachsuche.ERKENNUNG == 2  # AC-7: Stand 1 neu durchsuchen
     assert bestand.zustand()["nachsuche"] == {"T1": [ADRESSE]}
     bestand.service.suchen.clear()
     assert main(bestand.cfg + ["nachsuchen"]) == 0
