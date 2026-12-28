@@ -163,3 +163,33 @@ def test_266_ac10_neue_notiz_zum_konto_menue_und_ihr_stand():
     assert n in eintraege.values()  # #237 K5: der Eintrag der Notiz 4 ist vorhanden
     assert len(staende) >= 2 and staende[-1] == (dienst.STAND_DER_APP, hoechste_notiz())
     assert staende[-2][1] < hoechste_notiz()
+
+
+NEUE_TEXTE_316 = {
+    "konto.installieren": "Als App installieren",
+    "installieren.titel.rechner": "BuHa als App installieren",
+    "installieren.mac": "In Safari oben im Menü „Ablage“ auf „Zum Dock hinzufügen“ klicken.",
+    "installieren.sonst": "Im Menü des Browsers gibt es dafür „App installieren“ oder „Zum Startbildschirm hinzufügen“.",
+    "notiz.7.satz": "Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü.",
+    "notiz.7.punkt.1": "„Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner.",
+}
+
+
+def test_316_ac10_neue_wortlaute_im_katalog_notiz_7_und_ihr_stand():
+    # #316 AC-10: GIVEN der Textkatalog nach der Änderung / WHEN die Notiz-Prüfungen laufen / THEN sind alle neuen
+    # Wortlaute im Katalog (keiner in app.js oder installieren.js), Notiz 7 hat Satz und einen Punkt, und
+    # tests/notizen_stand.json endet mit dem neuen Stand und der höchsten Notiz.
+    texte = texte_de.TEXTE
+    assert {k: texte.get(k) for k in NEUE_TEXTE_316} == NEUE_TEXTE_316
+    assert notizen_pruefen(texte) == []
+    assert texte.get("notiz.7.punkt.2") is None
+    assert hoechste_notiz() >= 7  # spätere Notizen dürfen dazukommen
+    for datei in ("app.js", "installieren.js"):
+        quelle = (dienst.WEB / datei).read_text(encoding="utf-8")
+        for wort in list(NEUE_TEXTE_316.values()) + ["Als App installieren", "Zum Dock hinzufügen", "im Konto-Menü"]:
+            assert wort not in quelle, (datei, wort)
+    eintraege = json.loads(NOTIZEN_STAND.read_text(encoding="utf-8"))
+    staende = list(eintraege.items())
+    assert 7 in eintraege.values()
+    assert staende[-1] == (dienst.STAND_DER_APP, hoechste_notiz())
+    assert len(staende) >= 2 and staende[-2][1] < staende[-1][1]
