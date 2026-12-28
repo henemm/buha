@@ -579,8 +579,15 @@ ohne Herunter- und Hochladen.
 
 ### „Stimmt nicht“: kein Beleg, falsche Zahlung (#375)
 
-Entscheidung: [ADR-0041](adr/0041-stimmt-nicht-nur-ergaenzend.md). Bisher nur Speicher und Wirkung; Knopf mit #377,
-Claude-Werkzeug mit #378.
+Entscheidung: [ADR-0041](adr/0041-stimmt-nicht-nur-ergaenzend.md). Speicher und Wirkung mit #375, Knopf mit #377,
+Claude-Werkzeug folgt mit #378.
+
+- **Oberfläche (#377):** In der Prüfansicht öffnet „Stimmt nicht“ (neben „Stimmt so“) die Wahl „Das ist kein Beleg“ /
+  „Falsche Zahlung“. Danach erscheint die Bestätigungszeile mit „Rückgängig“ (8 Sekunden). Wege:
+  `POST /api/buchungen/<sha>/stimmt-nicht` mit `{"grund": "kein-beleg"|"falsche-zahlung"}` und
+  `…/stimmt-nicht/zurueck`, beide in der Laufsperre (`dienst._sperre`), Antwort `{"zahlungen": […]}`; 409 `nichts`, wenn
+  nichts zu tun ist, 409 `lauf`, wenn der Lauf läuft. `…/entscheiden` lehnt einen markierten Beleg mit 409 `kein-beleg`
+  ab (veralteter Tab). `/api/belege` trägt `kein_beleg` (Zeitpunkt); die Belegansicht zeigt „Kein Beleg, markiert am …“.
 
 - **Speicher:** `zuordnung.Speicher.stimmt_nicht(sha256, grund, jetzt)` mit `KEIN_BELEG` oder `FALSCHE_ZAHLUNG` gibt die
   gelösten Zahlungen zurück, die danach offen sind, `None`, wenn nichts zu tun ist; `stimmt_nicht_zurueck(sha256, jetzt)`

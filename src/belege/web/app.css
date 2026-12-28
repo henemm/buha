@@ -423,6 +423,8 @@ select.feld{appearance:auto;margin:0}
   #konten .r>.fl,#konten .r>.weg{grid-column:auto;grid-row:auto}}
 .seite-rechts h2.gross{font:700 2.25rem/1.15 var(--f-display);margin:4px 0 2px;overflow-wrap:anywhere}
 .btn.voll{display:flex;width:100%;justify-content:center;margin-top:12px}
+.nicht-wahl{margin-top:12px;padding:12px;border:1px solid var(--line,rgba(128,128,128,.3));border-radius:14px}
+.nicht-wahl .dkopf{margin:0 0 4px}
 @media (max-width:899px){ .pbody{grid-template-columns:minmax(0,1fr)} .b-flaeche{height:60vh} }
 
 /* Übergabe ans Steuerbüro (#109, Entwurf A): Reiter je Quartal, zwei Kästen nebeneinander, unter 720 px untereinander */

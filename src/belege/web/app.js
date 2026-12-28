@@ -328,7 +328,8 @@ function belegZeigen(b) {
   $('#belegBetreff').textContent = b.betreff || '';
   $('#oeffnen').href = '/api/belege/' + b.sha256 + '/datei';
   zahlungSetzen(b.teilzahlung);
-  angabenSetzen('#belegZeiten', [['beleg.eingegangen', zeit(b.eingegangen)], ['beleg.archiviert', zeit(b.archiviert)]]);
+  angabenSetzen('#belegZeiten', [['beleg.eingegangen', zeit(b.eingegangen)], ['beleg.archiviert', zeit(b.archiviert)],
+    ['beleg.pruefung', b.kein_beleg && T['beleg.kein'].replace('{zeit}', () => zeit(b.kein_beleg))]]);
   angabenSetzen('#belegHerkunft', [['beleg.quelle', T['quelle.' + b.quelle] ?? b.quelle], ['beleg.von', b.von],
     ['beleg.betreff', b.betreff], ['beleg.datei', b.dateiname + ' · ' + groesse(b.groesse)], ['beleg.art', art(b)]]);
 }
@@ -1387,6 +1388,7 @@ async function rueckgaengig() {
   anhangMeldung();
   zahlungMeldung();
   $('#leisteMeldung').hidden = true;
+  if (a.buchung) return buchungZurueck(a.buchung, nr);
   const [status, fehler] = a.zahlung ? await postSenden(zahlungPfad(a.zahlung, 'zurueck'), a.immer ? { immer: true } : undefined) : await anhangSenden(a.sha256, 'zurueck');
   if (status === 401) return anmeldungZeigen();
   if (nr !== ladung) return; // beim nächsten Öffnen der Aufgaben kommt der Stand frisch vom Dienst
@@ -1477,6 +1479,7 @@ function wahlFuellen(id, liste, wert, text, gewaehlt) {
 function buchungZeigen() {
   const b = pruefListe[pruefI];
   $('#pruefMeldung').hidden = true;
+  nichtWahlZeigen(false);
   $('#pruefStand').textContent = T['pruefen.stand'].replace('{n}', pruefI + 1).replace('{m}', pruefListe.length);
   $('#pruefVor').disabled = pruefI === 0;
   $('#pruefNach').disabled = pruefI >= pruefListe.length - 1;
@@ -1852,6 +1855,7 @@ async function stimmtSo() {
   pruefLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   if (fehler === 'lieferant' && pruefListe[pruefI] === b) return lieferantVorhanden(antwort.lieferant);
+  if (status === 409 && fehler === 'kein-beleg') { await aufgabenLaden(); return kurzMelden(T['pruefen.nicht.schon']); }
   if (status !== 200) { hinweisSetzen(); $('#pruefMeldung').textContent = T['pruefen.fehler']; $('#pruefMeldung').hidden = false; return; }
   pruefListe.splice(pruefListe.indexOf(b), 1);
   if (antwort.lieferant) lieferantAufnehmen(antwort.lieferant);
@@ -1862,6 +1866,59 @@ async function stimmtSo() {
   buchungZeigen();
   if (gemerkt) kurzMelden(gemerkt);
 }
+/** #377: Auswahl „Stimmt nicht“ ein- oder ausblenden; der Fokus geht auf die erste Wahl bzw. zurück auf den Knopf. */
+function nichtWahlZeigen(zeigen) {
+  $('#nichtWahl').hidden = !zeigen;
+  $('#stimmtNicht').setAttribute('aria-expanded', String(zeigen));
+}
+/** Bestätigungszeile mit Rückgängig; verschwindet nach 8 Sekunden, Rückgängig wirkt bis dahin. */
+function leisteStimmtNicht(b, grund, mitZahlung) {
+  clearTimeout(leisteUhr);
+  zuletzt = { buchung: b };
+  const schluessel = 'pruefen.nicht.' + (grund === 'kein-beleg' ? 'kein' : 'falsch') + (mitZahlung ? '.zahlung' : '.fertig');
+  $('#leisteText').textContent = T[schluessel].replace('{datei}', () => b.dateiname);
+  $('#leisteMeldung').hidden = true;
+  $('#rueckgaengig').hidden = false;
+  $('#leiste').hidden = false;
+  leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 8000);
+}
+async function stimmtNicht(grund) {
+  const b = pruefListe[pruefI];
+  if (!b || pruefLaeuft) return;
+  pruefLaeuft = true;
+  $('#stimmt').disabled = true;
+  $('#pruefMeldung').hidden = true;
+  const [status, fehler, antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht', { grund });
+  pruefLaeuft = false;
+  if (status === 401) return anmeldungZeigen();
+  hinweisSetzen();
+  const meldung = schluessel => { $('#pruefMeldung').textContent = T[schluessel]; $('#pruefMeldung').hidden = false; };
+  if (status === 409 && fehler === 'nichts') {
+    if (grund === 'falsche-zahlung') return meldung('pruefen.nicht.nichts.falsch');
+    await aufgabenLaden(); // schon markiert: die Liste ist veraltet
+    return kurzMelden(T['pruefen.nicht.schon']);
+  }
+  if (status !== 200) return meldung(status === 409 ? 'anhang.fehler.lauf' : 'pruefen.fehler');
+  nichtWahlZeigen(false);
+  if (grund === 'falsche-zahlung') return leisteStimmtNicht(b, grund, antwort.zahlungen.length > 0); // der Beleg bleibt prüfbar
+  pruefListe.splice(pruefListe.indexOf(b), 1);
+  if ($('#pruefen').hidden) zahlSetzen(offenGesamt());
+  else if (!pruefListe.length) await aufgabenLaden();
+  else { pruefI = Math.min(pruefI, pruefListe.length - 1); buchungZeigen(); }
+  leisteStimmtNicht(b, grund, antwort.zahlungen.length > 0);
+}
+async function buchungZurueck(b, nr) {
+  const [status] = await postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht/zurueck');
+  if (status === 401) return anmeldungZeigen();
+  if (nr !== ladung) return;
+  if (status !== 200) return rueckgaengigMeldung(status === 409 ? 'pruefen.nicht.zurueck.fehler' : 'fehler.verbindung', status === 0);
+  $('#leiste').hidden = true;
+  aufgabenLaden(b.sha256);
+}
+$('#stimmtNicht').addEventListener('click', () => { nichtWahlZeigen($('#nichtWahl').hidden); if (!$('#nichtWahl').hidden) $('#nichtKein').focus(); });
+$('#nichtAbbrechen').addEventListener('click', () => { nichtWahlZeigen(false); $('#stimmtNicht').focus(); });
+$('#nichtKein').addEventListener('click', () => stimmtNicht('kein-beleg'));
+$('#nichtFalsch').addEventListener('click', () => stimmtNicht('falsche-zahlung'));
 $('#stimmt').addEventListener('click', stimmtSo);
 for (const id of ['#wahlLieferant', '#wahlKonto', '#wahlSteuer']) $(id).addEventListener('change', hinweisSetzen);
 $('#pruefVor').addEventListener('click', () => { if (pruefI > 0) { pruefI--; buchungZeigen(); } });
