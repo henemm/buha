@@ -28,7 +28,10 @@ fest. Er berechtigt nicht zum Vorsteuerabzug. Das Archiv ist unveränderbar, ein
 - **Nie automatisch:** keine Regel „immer“, kein Eigenbeleg durch den täglichen Lauf (Betreiber, 28.12.2026; #366 deshalb
   geschlossen).
 - **Nur Ausgaben.** Ein Zahlungseingang braucht eine eigene Rechnung, keinen Eigenbeleg.
-- **Regeln statt Modell:** Den Wunsch lesen feste Regeln (`eigenbeleg.py`).
+- **Regeln vor Modell:** Den Wunsch lesen feste Regeln (`eigenbeleg.py`), nur sie lösen das sofortige Erstellen aus. Versteht
+  keine Regel den Hinweis, darf Claude (ADR-0032) einen Eigenbeleg vorschlagen, nie erstellen. Empfänger und Vorschlagstext setzt
+  das Programm, von Claude kommt nur der Gegenstand. Sagt der Betreiber, dass es keine Rechnung gibt, fragt Claude nicht weiter
+  danach, sondern höchstens nach dem Gegenstand.
 - **Inhalt:** Zahlungsdatum, Betrag, Empfänger, Gegenstand, Grund, Wortlaut des Betreibers, Bankbuchung, Erstellungstag, Ersteller
   (Firma und angemeldete Adresse) und der Vermerk „Eigenbeleg, kein Vorsteuerabzug“.
 - **Archiv:** Quelle `eigenbeleg`, Quellkennung ist die Zahlung; Zuordnungsregel `eigenbeleg`. Scheitert das Archiv, wird nichts

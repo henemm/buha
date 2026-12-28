@@ -519,7 +519,7 @@ ohne Herunter- und Hochladen.
   danach die Regel aus #205. Fordert der Text ihn in fester Form samt Gegenstand, baut der Dienst das PDF (`eigenbeleg.dokument`, `pdf.py`), legt es in der
   Sperre des Laufs wie beim Nachreichen ab (Quelle und Regel `eigenbeleg`) und speichert erst dann den Hinweis; die Antwort trägt
   `eigenbeleg: true`, die App nimmt die Zahlung aus der Liste. Fehlt Empfänger oder Gegenstand, entsteht eine `rueckfrage`, die Antwort darauf ergibt den Vorschlag. „Es
-  gibt keine Rechnung“ mit Gegenstand und jede unklare Form ergeben den Vorschlag `{"aktion": "eigenbeleg", "empfaenger", "gegenstand"}`. Fehler: 409 `lauf` oder
+  gibt keine Rechnung“ mit Gegenstand und jede unklare Form ergeben den Vorschlag `{"aktion": "eigenbeleg", "empfaenger", "gegenstand"}`. Denselben Vorschlag darf Claude machen (`hinweis_claude`, nur der Gegenstand kommt aus der Antwort). Fehler: 409 `lauf` oder
   `vergeben`, 503 `archiv`; dann ist nichts gespeichert. `auslesen` liest den festen Kopf wieder ein, `kontierung` schlägt
   nie einen Steuerschlüssel vor.
 - **Oberfläche für Hinweise zu Zahlungen (#208, Teil von #204):** Im Detail einer offenen Zahlung ohne Beleg (Aufgabenseite,
