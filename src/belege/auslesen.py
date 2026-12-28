@@ -13,7 +13,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from defusedxml import ElementTree as ET
 
-from . import erkennung, formate
+from . import erkennung, formate, texte_de
 from .erkennung import Regeln
 
 HINWEIS_KATEGORIE = {"AE": "13b", "E": "steuerfrei", "Z": "steuerfrei", "K": "steuerfrei", "G": "steuerfrei",
@@ -45,7 +45,7 @@ class Angaben:
     brutto: Decimal | None = None
     waehrung: str | None = None
     steuersaetze: list[Decimal] = field(default_factory=list)
-    hinweis: str | None = None  # 13b | steuerfrei
+    hinweis: str | None = None  # 13b | steuerfrei | eigenbeleg (#361)
     hinweis_vermutet: bool | None = None  # #62: `hinweis` „13b“ nur vermutet (Ausland, keine Steuer, kein Hinweistext)
     steuer_fremd: bool | None = None  # #64: ausgewiesene Steuer ist die eines anderen Landes (kein deutscher Vorsteuersatz)
     teile: list[Teil] = field(default_factory=list)  # je Steuersatz Netto und Steuer, Summe genau das Brutto
@@ -76,6 +76,8 @@ def _lies(daten: bytes, dateiname: str = "", regeln: Regeln | None = None) -> An
             return _aus_xml(xml)
         mime = formate.mime_typ(daten, dateiname)
         text = erkennung.pdf_text(daten) if mime == "application/pdf" else ""
+        if (eigen := _eigenbeleg(text)) is not None:
+            return eigen
         if mime == "message/rfc822":  # #154: Rechnung im Mailtext
             text = erkennung.mail_text(daten)
         if len(text.strip()) < erkennung.MIN_TEXT:  # Scan oder Foto: Texterkennung (#68)
@@ -85,6 +87,24 @@ def _lies(daten: bytes, dateiname: str = "", regeln: Regeln | None = None) -> An
     except Exception:  # kaputte oder unerwartete Dateien: nichts auslesen, nie abbrechen
         pass
     return Angaben()
+
+
+_E = texte_de.EIGENBELEG
+# #361: der Kopf eines Eigenbelegs, wie `eigenbeleg.dokument` ihn setzt. Nur ab dem Anfang der Datei: weiter unten steht der
+# Text des Betreibers, der dieselben Namen enthalten kann.
+_EIGENBELEG = re.compile(rf"\s*{_E['titel']}\s+{_E['angabe.vermerk']}:\s+{re.escape(_E['vermerk'])}\s+"
+                         rf"{_E['angabe.datum']}:\s+(\d\d)\.(\d\d)\.(\d{{4}})\s+{_E['angabe.betrag']}:\s+([\d.]+,\d\d) EUR\s+"
+                         rf"{_E['angabe.empfaenger']}:\s+(.+?)\s+{re.escape(_E['angabe.gegenstand'])}:", re.S)
+
+
+def _eigenbeleg(text: str) -> Angaben | None:
+    """#361: Die Angaben eines Eigenbelegs aus BuHa, ohne Steuer (ADR-0019, ADR-0040); None bei jedem anderen Beleg."""
+    if (m := _EIGENBELEG.match(text)) is None:
+        return None
+    tag, monat, jahr, betrag, name = m.groups()
+    brutto = Decimal(betrag.replace(".", "").replace(",", "."))
+    return Angaben(quelle="text", art="rechnung", datum=f"{jahr}-{monat}-{tag}", aussteller=" ".join(name.split()), leistung=True,
+                   netto=brutto, brutto=brutto, waehrung="EUR", hinweis="eigenbeleg")
 
 
 def _e_rechnung(daten: bytes, dateiname: str):

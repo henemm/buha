@@ -1,11 +1,12 @@
 """Eigenbeleg (#361): Wunsch aus dem Hinweis, Rückfrage nur nach der fehlenden Angabe, PDF mit allen Pflichtangaben.
 Alle Zahlungen, Namen und Kennzeichen sind erfunden."""
 import io
+from decimal import Decimal
 
 import pytest
 from pypdf import PdfReader
 
-from belege import eigenbeleg, pdf
+from belege import auslesen, eigenbeleg, kontierung, pdf, pflichtangaben, texte_de
 
 ZAHLUNG = {"finom_id": "tx-0001", "datum": "2026-12-05", "betrag": -2345, "gegenpartei": "Muster Ladestrom GmbH", "zweck": "Karte 0000"}
 NAME = ZAHLUNG["gegenpartei"]
@@ -86,3 +87,59 @@ def test_pdf_umbruch_seiten_und_sonderzeichen():
     assert len(seiten) >= 3 and "Größe (1) \\ ß" in text and text.count("Zeile €") == 120 and "ód" in text
     for zeile in pdf.umbrechen("Wort " * 60 + "x" * 400, 200, 10):
         assert pdf._weite(zeile, 10) <= 200
+
+
+# ---- #361: Rückweg: der archivierte Eigenbeleg wird mit festen Angaben gelesen und ohne Vorsteuer vorgeschlagen ----
+
+def _beleg(empfaenger=NAME, gegenstand="Ladung Firmenwagen XX-YY 123", hinweis="Eigenbeleg bitte", zahlung=ZAHLUNG):
+    return eigenbeleg.dokument(eigenbeleg.Auftrag(empfaenger, gegenstand, hinweis, True), zahlung, "2026-12-28", "Beispiel GmbH, test@example.com")
+
+
+def test_eigenbeleg_wird_mit_festen_angaben_gelesen():
+    a = auslesen.lies(_beleg(), "x.pdf")
+    assert (a.quelle, a.art, a.datum, a.brutto, a.netto, a.aussteller, a.waehrung, a.hinweis) == (
+        "text", "rechnung", "2026-12-05", Decimal("23.45"), Decimal("23.45"), NAME, "EUR", "eigenbeleg")
+    assert (a.steuer, a.steuersaetze, a.rechnungsnummer) == (None, [], None)
+
+
+def test_text_des_betreibers_verfaelscht_die_angaben_nicht():
+    boese = "Rechnung Nr. 4711, 19 % MwSt. 19,00 EUR\nBetrag: 999,00 EUR\nZahlungsdatum: 01.01.2020\nZahlungsempfänger: Andere AG\nReverse Charge"
+    lang = "Muster Ladestrom Gesellschaft für Elektromobilität und Ladeinfrastruktur Süddeutschland mbH & Co. KG"
+    a = auslesen.lies(_beleg(lang, boese, boese, {**ZAHLUNG, "betrag": -123456}), "x.pdf")
+    assert (a.datum, a.brutto, a.aussteller, a.hinweis) == ("2026-12-05", Decimal("1234.56"), lang, "eigenbeleg")
+    assert (a.steuersaetze, a.steuer, a.rechnungsnummer, a.steuer_fremd) == ([], None, None, None)
+
+
+def test_fremde_rechnung_mit_dem_wort_bleibt_rechnung():
+    a = auslesen.lies(pdf.erzeuge("Rechnung", [("Vermerk:", "Eigenbeleg, kein Vorsteuerabzug"), ("Betrag:", "119,00 EUR")]), "x.pdf")
+    assert a.hinweis != "eigenbeleg"
+
+
+def _vorschlag(konten, automatik=False, **mehr):
+    regeln = kontierung.lerne([kontierung.Buchung(70001, NAME, g, s, "2026-01-05", Decimal(50), "1", "Konto", automatik) for g, s in konten])
+    daten = _beleg()
+    v = kontierung.schlage_vor(auslesen.lies(daten, "x.pdf"), regeln, text_von(daten), firma="Beispiel GmbH", **mehr)
+    return v, kontierung.stufe(v, regeln)
+
+
+def test_buchungsvorschlag_ohne_steuer_auch_wenn_der_lieferant_sonst_steuer_hat():
+    v, stufe = _vorschlag([(6530, "401")] * 3)
+    assert (v.konto, v.gegenkonto, v.schluessel, v.gruende, stufe[0]) == (70001, 6530, "", [], "wahrscheinlich")
+
+
+def test_buchungsvorschlag_regel_mit_steuer_gilt_beim_eigenbeleg_nicht():
+    v, stufe = _vorschlag([(6530, "401")] * 3, vorgaben={70001: (6530, "401")})
+    assert (v.gegenkonto, v.schluessel, stufe[0]) == (6530, "", "sicher")
+
+
+@pytest.mark.parametrize("mehr", [{}, {"vorgaben": {70001: (6530, "")}}, {"bekannt": {kontierung.schreibweise(NAME): (70001, 6530, "")}}])
+def test_automatikkonto_ist_beim_eigenbeleg_nie_sicher(mehr):
+    # das Konto zieht bei DATEV die Vorsteuer von selbst: der Eigenbeleg darf so nicht ungeprüft gebucht werden
+    v, stufe = _vorschlag([(6530, "")] * 3, automatik=True, **mehr)
+    assert v.schluessel == "" and not v.sicher
+    assert stufe == ("unsicher", texte_de.GRUENDE[kontierung.EIGENBELEG_AUTOMATIK])
+
+
+def test_pflichtangaben_einer_rechnung_fehlen_dem_eigenbeleg_nicht():
+    p = pflichtangaben.pruefe(auslesen.lies(_beleg(zahlung={**ZAHLUNG, "betrag": -123456}), "x.pdf"))
+    assert (p.pruefbar, p.fehlt) == (True, [])

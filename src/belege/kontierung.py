@@ -52,6 +52,7 @@ SCHLUESSEL_NEU = "Steuerschlüssel neu für diesen Lieferanten"
 SCHLUESSEL_WECHSELT = "Steuerschlüssel wechselt"
 MEHRERE_SAETZE = "Beleg hat mehrere Steuersätze"
 FREMDE_STEUER = "Steuer eines anderen Landes"  # #64
+EIGENBELEG_AUTOMATIK = "Eigenbeleg auf Konto mit automatischer Vorsteuer"  # #361, ADR-0040
 MEHRERE = "mehrere"
 SCHLUESSEL_SATZ = {Decimal(19): "401", Decimal(7): "402", Decimal(0): ""}  # #98: Schlüssel je Teil
 VORSTEUER = {"401", "402", MEHRERE}  # #65: 506/511 (§ 13b) nicht, dort schuldet der Empfänger die Steuer
@@ -64,7 +65,7 @@ _KUNDE = r"(?:Kunden?|Customer|Leistungsempfängers?)"
 KUNDEN_USTID = re.compile(rf"\b(?:(?:Ihre|Your|{_KUNDE})[\s-]{{0,3}}{_KENNUNG}|{_KENNUNG}(?:\(|des |of )?{_KUNDE}\)?)"
                           r"[\s:]{0,5}(?-i:[A-Z]{2})(?: ?\d){8,}", re.I)
 # Der erste Grund in dieser Reihenfolge ist der Stufengrund (#96)
-REIHENFOLGE = (NICHT_AN_FIRMA, ANLAGEGUT, LIEFERANT_MEHRDEUTIG, LIEFERANT_UNBEKANNT, FREMDE_STEUER, MEHRERE_SAETZE, LIEFERANT_NUR_TEXT, ZU_WENIGE, GEGENKONTO_WECHSELT,
+REIHENFOLGE = (NICHT_AN_FIRMA, EIGENBELEG_AUTOMATIK, ANLAGEGUT, LIEFERANT_MEHRDEUTIG, LIEFERANT_UNBEKANNT, FREMDE_STEUER, MEHRERE_SAETZE, LIEFERANT_NUR_TEXT, ZU_WENIGE, GEGENKONTO_WECHSELT,
                SCHLUESSEL_NEU, SCHLUESSEL_WECHSELT)
 
 
@@ -266,7 +267,7 @@ def _schluessel_13b(a: Angaben) -> str:
 def _schluessel_aus_beleg(a: Angaben) -> str | None:
     if a.hinweis == "13b":
         return _schluessel_13b(a)
-    if a.steuer_fremd:  # #64: Steuer eines anderen Landes ist keine deutsche Vorsteuer
+    if a.steuer_fremd or a.hinweis == "eigenbeleg":  # #64: Steuer eines anderen Landes ist keine deutsche Vorsteuer; #361
         return ""
     saetze = _saetze(a)
     return {Decimal(19): "401", Decimal(7): "402"}.get(saetze[0]) if len(saetze) == 1 else None
@@ -357,6 +358,7 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
         _wie_regel(v, wert[0], wert[1:], regeln.automatik)
         _anlagegut(v, angaben, regeln, text, aufwand)
         _empfaenger(v, angaben, text, firma)
+        _eigenbeleg(v, angaben, regeln.automatik)
         v.sicher = not v.gruende
         return v
     eigen = set(haeufig).union(*map(namenswoerter, eigene))
@@ -387,6 +389,7 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
         _nach_historie(v, konto, regeln[konto], regeln.automatik)
     _anlagegut(v, angaben, regeln, text, aufwand)
     _empfaenger(v, angaben, text, firma)
+    _eigenbeleg(v, angaben, regeln.automatik)
     v.sicher = not v.gruende
     return v
 
@@ -416,6 +419,16 @@ def _empfaenger(v: Vorschlag, a: Angaben, text: str, firma: str) -> None:
     if v.schluessel in VORSTEUER and not _nennt_firma(text, firma):
         v.schluessel, v.saetze, v.teile = "", [], []
         v.gruende.append(NICHT_AN_FIRMA)
+
+
+def _eigenbeleg(v: Vorschlag, a: Angaben, automatik: set[int]) -> None:
+    """#361: Ein Eigenbeleg hat nie Vorsteuer, auch wenn der Lieferant sonst welche hat. Auf einem Automatikkonto zieht DATEV
+    sie von selbst: das Konto muss der Betreiber prüfen."""
+    if a.hinweis != "eigenbeleg":
+        return
+    v.gruende = [g for g in v.gruende if g != SCHLUESSEL_NEU]
+    if v.gegenkonto in automatik:
+        v.gruende.append(EIGENBELEG_AUTOMATIK)
 
 
 def _anlagegut(v: Vorschlag, a: Angaben, regeln: Regelwerk, text: str, aufwand) -> None:
@@ -454,7 +467,7 @@ def _wie_regel(v: Vorschlag, konto: int, werte: tuple[int, str | None], automati
 
 def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:
     """(Stufe, Grund in Alltagssprache) nach festen Regeln: sicher nur mit Regel, wahrscheinlich gelernt ohne Gründe."""
-    for grund in (NICHT_AN_FIRMA, ANLAGEGUT, FREMDE_STEUER):  # #65, #6, #64: auch eine Regel macht einen solchen Beleg nicht sicher
+    for grund in (NICHT_AN_FIRMA, EIGENBELEG_AUTOMATIK, ANLAGEGUT, FREMDE_STEUER):  # #65, #361, #6, #64: auch eine Regel macht einen solchen Beleg nicht sicher
         if grund in v.gruende:
             return "unsicher", texte_de.GRUENDE[grund]
     zusatz = f" · {v.hinweis}" if v.hinweis else ""
