@@ -103,8 +103,11 @@ als `POST` mit JSON und gibt den Status zurück (200 weiter, 401 Fehler „Code�
 „Keine Verbindung.“). Abmelden steht seit #266 im Konto-Menü (Knopf „Konto“ oben rechts, siehe unten).
 
 **Konto-Menü (#266):** Der Knopf „Konto“ in der Kopfzeile öffnet ein Menü (`aria-haspopup="menu"`, Pfeiltasten, Esc) mit dem
-Versionswort (#236, fehlt, wenn keins bekannt ist), „Was ist neu“ (Dialog mit allen Notizen, neueste zuerst, die höchste
-trägt „Diese Version“), „Claude“ und „Abmelden“ (dieselbe Abmeldung wie zuvor). Das Versionswort steht nicht mehr im
+Versionswort (#236, fehlt, wenn keins bekannt ist), „Claude“, „Als App installieren“ (seit #316), „Was ist neu“ (Dialog mit allen Notizen, neueste zuerst, die höchste
+trägt „Diese Version“) und „Abmelden“ (dieselbe Abmeldung wie zuvor). „Als App installieren“ ist in der installierten App
+verborgen; der Tipp zeigt die Installier-Karte (`installieren.js`) unten, auch wenn sie schon weggetippt wurde und auch am
+Rechner (dort mit einem zum Browser passenden Satz). Die einmalige automatische Karte (#285, ADR-0038) bleibt unverändert.
+Das Versionswort steht nicht mehr im
 Tastenkürzel-Blatt. Markup in `index.html`, Steuerung in `app.js`, Wortlaute im Textkatalog.
 
 **Auf Neueres prüfen (#237, Kopie von Paula #25, ADR-0033):** Ist der Helfer angemeldet, steht im Konto-Menü direkt unter

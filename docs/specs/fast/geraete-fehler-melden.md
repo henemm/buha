@@ -75,3 +75,4 @@ Tech Lead, 28.12.2026, nach dem Qualitätstor:
 Tech Lead, 28.12.2026, nach dem Neuaufsetzen auf den Hauptstand:
 
 - **Nummer der Notiz:** Der Hauptstand hat inzwischen die Notizen 6 und 7 (#254, #318). Die Spur-Notiz steht deshalb als `notiz.8` (`notiz.8.satz`, `notiz.8.punkt.1`) mit unverändertem Wortlaut wie oben; `tests/notizen_stand.json` endet mit dem Stand der App und der Nummer 8. Kommt vor der Auslieferung eine weitere Notiz in den Hauptstand, zählt die Nummer weiter, der Wortlaut bleibt.
+- **Nachtrag, gleicher Tag:** Mit #316 kam Notiz 8 in den Hauptstand; die Spur-Notiz ist jetzt `notiz.9` (`notiz.9.satz`, `notiz.9.punkt.1`), Wortlaut unverändert, `tests/notizen_stand.json` endet mit dem Stand der App und der Nummer 9.
