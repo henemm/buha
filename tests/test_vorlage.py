@@ -184,9 +184,11 @@ def test_relevanz_f001_von_hand_weggelassen_zurueckgeholt_fragt_nie(umgebung, mo
     monkeypatch.setattr(relevanz, "rufe", claude)
     assert umgebung("relevanz")[0] == 0
     assert umgebung("gmail")[0] == 0
-    assert claude.aufrufe == []  # keiner der beiden fragt das Modell
+    assert umgebung("relevanz")[0] == 0
+    # #359: einmal gefragt, nur für die Kurzfassung; das Urteil „sicher_irrelevant“ wirkt nicht
+    assert len(claude.aufrufe) == 1
     e = umgebung.zustand()["anhaenge"][h]
-    assert e["stand"] == vorlage.OFFEN and e["relevanz_geprueft"] and not e.get("automatisch")
+    assert e["stand"] == vorlage.OFFEN and e["relevanz_geprueft"] and not e.get("automatisch") and e["kurzfassung_am"]
 
 
 # ==== #167: Angaben offener Anhänge (AC-1) ==========================================================================
@@ -548,3 +550,73 @@ def test_249_ac8_anhang_und_mail_ohne_link_wie_bisher_ohne_abruf(tmp_path):
     service, zustand, h = _link_fall_249()
     b = vorlage.archiviere(zustand, h, service, LokalesArchiv(tmp_path / "archiv2"), None)
     assert [e.quell_id for e in b.neu] == ["m1/mail"]
+
+
+# ==== #359: Kurzfassung offener Anhänge (docs/specs/fast/anhang-kurzfassung.md), AC-3 und AC-4 ==========================
+
+def _urteil_359(urteil="moeglich", **kurz):
+    from belege import relevanz
+
+    return relevanz.Urteil(urteil, "Rechnung einer Druckerei.", True, kurzfassung=kurz or {"an": "Beispiel Druckerei GmbH"},
+                           vorschlag="Rechnung prüfen und ablegen.")
+
+
+def test_kurzfassung_ac3_geprueft_ohne_kurzfassung_erhaelt_sie_bleibt_offen():
+    from belege import vorlage
+
+    eintrag = {"stand": "offen", "grund": "Scan", "relevanz_geprueft": "2026-12-20T05:20:00+00:00"}
+    vorlage.uebernimm(eintrag, _urteil_359("sicher_irrelevant"))
+    assert eintrag["stand"] == "offen" and "automatisch" not in eintrag
+    assert eintrag["relevanz_geprueft"] == "2026-12-20T05:20:00+00:00"
+    assert eintrag["kurzfassung"] == {"an": "Beispiel Druckerei GmbH"} and eintrag["kurzfassung_am"]
+    assert eintrag["vorschlag"] == "Rechnung prüfen und ablegen."
+    # schon gefragt: eine zweite Antwort ändert nichts
+    vorlage.uebernimm(eintrag, _urteil_359(an="Andere GmbH"))
+    assert eintrag["kurzfassung"] == {"an": "Beispiel Druckerei GmbH"}
+
+
+def test_kurzfassung_ac3_antwort_ohne_felder_setzt_marke_ohne_kurzfassung():
+    from belege import relevanz, vorlage
+
+    eintrag = {"stand": "offen", "grund": "Scan"}
+    vorlage.uebernimm(eintrag, relevanz.Urteil("moeglich", "Unklar.", True))
+    assert eintrag["kurzfassung_am"] and eintrag["relevanz_geprueft"]
+    assert "kurzfassung" not in eintrag and "vorschlag" not in eintrag
+
+
+def test_kurzfassung_ac3_fehler_und_entschiedenes_bleiben_unberuehrt():
+    from belege import relevanz, vorlage
+
+    offen, weg = {"stand": "offen", "grund": "Scan"}, {"stand": "weglassen", "grund": "Scan"}
+    vorlage.uebernimm(offen, relevanz.Urteil("moeglich", "Modell nicht erreichbar", False))
+    vorlage.uebernimm(weg, _urteil_359())
+    assert offen == {"stand": "offen", "grund": "Scan"} and weg == {"stand": "weglassen", "grund": "Scan"}
+
+
+def test_kurzfassung_ac4_regeln_vorrangig_claude_fuellt_luecken():
+    from belege import vorlage
+
+    eintrag = {"stand": "offen", "angaben": {"betrag": 123456, "datum": "2026-12-21", "aussteller": "Druckerei Beispiel",
+                                             "nummer": "RE-1"},
+               "kurzfassung": {"an": "Beispiel Druckerei GmbH", "wofuer": "Visitenkarten", "betrag": "99 EUR",
+                               "datum": "2026-12-01", "nummer": "RE-9"},
+               "vorschlag": "Rechnung prüfen und ablegen."}
+    assert vorlage.kurzfassung(eintrag) == {"an": "Beispiel Druckerei GmbH", "wofuer": "Visitenkarten",
+                                            "betrag": "1.234,56 €", "datum": "2026-12-21", "nummer": "RE-1",
+                                            "vorschlag": "Rechnung prüfen und ablegen."}
+
+
+def test_kurzfassung_ac4_luecken_aus_claude_aussteller_ersatzweise():
+    from belege import vorlage
+
+    eintrag = {"angaben": {"betrag": None, "datum": None, "aussteller": "Druckerei Beispiel", "nummer": None},
+               "kurzfassung": {"betrag": "120,00 USD", "datum": "2026-12-01"}, "vorschlag": "Zahlung abwarten."}
+    assert vorlage.kurzfassung(eintrag) == {"an": "Druckerei Beispiel", "betrag": "120,00 USD", "datum": "2026-12-01",
+                                            "vorschlag": "Zahlung abwarten."}
+
+
+def test_kurzfassung_ac4_ohne_antwort_von_claude_keine_kurzfassung():
+    from belege import vorlage
+
+    assert vorlage.kurzfassung({"angaben": {"betrag": 500, "aussteller": "Druckerei Beispiel"}}) is None
+    assert vorlage.kurzfassung({"kurzfassung_am": "2026-12-28T05:20:00+00:00"}) is None

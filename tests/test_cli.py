@@ -1602,3 +1602,32 @@ def test_373_auswahl_ohne_personenkonto(tmp_path, capsys, ubl_xml, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM vorschlag WHERE gegenkonto >= 10000").fetchone()[0] == 0
     finally:
         db.close()
+
+
+def test_kurzfassung_ac3_relevanz_fragt_gepruefte_und_hochgeladene_einmal_nach(tmp_path, monkeypatch, capsys):
+    """#359: Schon geprüfte (auch in BuHa gegebene) offene Einträge ohne Kurzfassung fragt `belege relevanz` einmal nach;
+    das Urteil wirkt dort nicht."""
+    import json as _json
+
+    from conftest import claude_antwort, pdf, vorschlag_anhang
+
+    from belege import vorlage
+    from belege.eingang import kern
+
+    cfg, m = _merkliste_163(tmp_path, monkeypatch, [vorschlag_anhang()])
+    zustand = m.zustand()
+    zustand["anhaenge"][m.sha("rechnungsvorschlag.pdf")]["relevanz_geprueft"] = "2026-12-20T05:20:00+00:00"
+    gegeben = pdf(text="Erfundene Quittung Beispiel Café")
+    h = vorlage.merke_hochgeladen(zustand, vorlage.hochgeladen_ordner(m.konfig.zustand_pfad), gegeben, "quittung.pdf",
+                                  "ohne Zahlung", "2026-12-27")
+    kern.speichere_zustand(m.konfig.zustand_pfad, zustand)
+    roh = _json.dumps({"urteil": "sicher_irrelevant", "begruendung": "Kein Bezug.", "kurzfassung": {"an": "Beispiel GmbH"},
+                       "vorschlag": "Beleg ablegen."}, ensure_ascii=False)
+    claude = _claude_163(monkeypatch, claude_antwort(roh=roh))
+    assert main(cfg + ["relevanz"]) == 0
+    anhaenge = m.zustand()["anhaenge"]
+    for e in (anhaenge[m.sha("rechnungsvorschlag.pdf")], anhaenge[h]):
+        assert e["stand"] == "offen" and "automatisch" not in e
+        assert e["kurzfassung"] == {"an": "Beispiel GmbH"} and e["vorschlag"] == "Beleg ablegen." and e["kurzfassung_am"]
+    assert len(claude.aufrufe) == 2
+    assert main(cfg + ["relevanz"]) == 0 and len(claude.aufrufe) == 2  # ein zweiter Lauf fragt nicht wieder
