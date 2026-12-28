@@ -78,6 +78,7 @@ TEXTE = {
     "notiz.11.punkt.1": "Dabei gehen keine Belegdaten mit: keine Absender, Beträge, Dateinamen oder Suchbegriffe.",
     "notiz.12.satz": "Nach dem Aktualisieren steht jetzt „die Version“ vor dem Namen, damit klar ist, was er bedeutet.",
     "notiz.13.satz": "Ein Hinweis wie „Privat, wenn ‚Darlehen‘ im Zweck steht“ gilt jetzt für alle Zahlungen an dasselbe Konto mit diesem Wort im Verwendungszweck.",  # #351
+    "notiz.14.satz": "Klappt „Zuordnen“ nicht, steht der Grund jetzt direkt unter dem Vorschlag, auf den du geklickt hast.",  # #363
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",

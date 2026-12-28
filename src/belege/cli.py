@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
-from . import bewegungen, buchungen, linkreparatur, recherche, texte_de, zuordnung
+from . import bewegungen, buchungen, kurse, linkreparatur, recherche, texte_de, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
@@ -159,9 +159,12 @@ def cmd_nachsuchen(args, k: config.Konfiguration) -> int:
     heute = date.fromisoformat(kern.jetzt_utc()[:10])
     offene = zuordnung.lies_offene_zahlungen(db, k.zuordnung_ab, heute.isoformat())
     bekannt = nachsuche.mit_quelle(offene, nachsuche.wirksame_quellen(db, manifest.lese_index(k.index_pfad)))  # #158
-    plan = nachsuche.plane(bekannt, zustand.get(nachsuche.ZUSTAND, {}), heute)
+    # #350: anderer oder fehlender Erkennungsstand: offene Zahlungen einmal ganz neu durchsuchen
+    neu_stand = zustand.get(nachsuche.ZUSTAND_ERKENNUNG) != nachsuche.ERKENNUNG
+    durchsucht = {} if neu_stand else zustand.get(nachsuche.ZUSTAND, {})
+    plan = nachsuche.plane(bekannt, durchsucht, heute)
     try:
-        berichte = _durchsuche(args, k, zustand, plan) if plan else []
+        berichte = _durchsuche(args, k, zustand, plan, db) if plan else []
     except Exception as ex:  # nur die Art: Fehlertexte von Gmail enthalten die Suche samt Absender
         print(f"Nachsuche gescheitert ({type(ex).__name__}); Zustand nicht gespeichert", file=sys.stderr)
         return 1
@@ -171,24 +174,28 @@ def cmd_nachsuchen(args, k: config.Konfiguration) -> int:
     if args.trocken:
         print(f"Probelauf: {len({kern.sha256(f.daten) for b in berichte for f in b.vorgesehen})} Anhänge würden archiviert")
         return 0
-    zustand[nachsuche.ZUSTAND] = nachsuche.vermerke(zustand.get(nachsuche.ZUSTAND, {}), offene, plan)
+    zustand[nachsuche.ZUSTAND] = nachsuche.vermerke(durchsucht, offene, plan)
+    zustand[nachsuche.ZUSTAND_ERKENNUNG] = nachsuche.ERKENNUNG
     kern.speichere_zustand(k.zustand_pfad, zustand)
     return 0
 
 
-def _durchsuche(args, k: config.Konfiguration, zustand: dict, plan: list) -> list[gmail.Bericht]:
-    """Je geplanter Zahlung ein Lauf wie `belege gmail` mit fertiger Suche; ohne Probelauf in die Merkliste übernommen."""
+def _durchsuche(args, k: config.Konfiguration, zustand: dict, plan: list, db: Path) -> list[gmail.Bericht]:
+    """Je geplanter Zahlung ein Lauf wie `belege gmail` mit fertiger Suche; ohne Probelauf in die Merkliste übernommen.
+    #350: mit der Prüfung auf Bestätigungen genannter Belegquellen; ohne Kursdatei gilt nur der Vergleich in Euro."""
     archiv = archiv_mod.oeffne(k)
     service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
     bestand = erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
     weglassen, berichte = vorlage.mit_stand(zustand, vorlage.WEGLASSEN), []
+    genannt, tabelle = nachsuche.genannte(db), kurse.lies(k.zustand_pfad.parent / kurse.DATEI)
     for t, adressen in plan:
-        suche = nachsuche.suche(adressen, t)
+        suche, bekannt = nachsuche.suche(adressen, t), bestand or erkennung.Bekannt()
         b = gmail.importiere(service, archiv, suche=f"{suche} has:attachment", seit=None, endungen=k.endungen,
                              min_bildgroesse_kb=k.min_bildgroesse_kb, index_pfad=k.index_pfad, trocken=args.trocken,
-                             regeln=k.regeln, bestand=bestand, weglassen=weglassen,
+                             regeln=k.regeln, bestand=bekannt, weglassen=weglassen,
                              suche_mail=f"{suche} -has:attachment" if k.gmail_suche_mail else "",
-                             linkabruf=linkabruf.lade)
+                             linkabruf=linkabruf.lade,
+                             bestaetigung=nachsuche.bestaetigung(t, genannt, tabelle, k.regeln, bekannt))
         if not args.trocken:
             vorlage.aktualisiere(zustand, b, archiv)
         berichte.append(b)

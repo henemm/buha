@@ -182,6 +182,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .knoepfe{display:flex;gap:10px;margin-top:18px}
 .knoepfe .btn{flex:1}
 .detail .meldung{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:14px 2px 0;color:var(--warn);font-weight:600}
+.vorschlag + .meldung{margin:10px 2px 12px;scroll-margin-bottom:var(--ueber-leiste)} /* #363: Meldung direkt unter der Zeile, über der Leiste */
 .leiste{position:fixed;inset:auto 0 calc(20px + env(safe-area-inset-bottom,0px)) 0;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);z-index:6;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--surface);border-radius:12px;padding:4px 6px 4px 16px;box-shadow:0 8px 24px -6px rgba(0,0,0,.4);overflow-wrap:anywhere}
 .leiste button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;min-height:44px;padding:0 10px}
 

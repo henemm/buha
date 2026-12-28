@@ -413,3 +413,62 @@ def test_235_rechnungslinks_hoechstens_drei_in_textreihenfolge_ohne_doppel():
         "https://api.lieferant.example/receipts/abc/download",
         "https://dateien.lieferant.example/x?format=pdf",
     ]
+
+
+# ==== #350: Bestell- oder Transaktionsnummer (docs/specs/fast/bestaetigungsmail-als-beleg.md) =======================
+# Erfundene Bestätigungsmail ohne Belegwort im Betreff; die Werte stehen jeweils auf der Folgezeile.
+BESTAETIGUNG_350 = ("Domain Beispiel Ltd\nOrder Summary\nOrder Number:\n\nDB-2026-0310\nTransaction ID\nTX9876543\n"
+                    "Date: 10.03.2026\nDomain renewal example.test, 1 year\nTotal: 12,34 EUR\n")
+
+
+def test_350_ac1_bestellnummer_auf_der_folgezeile_beide_nummern():
+    assert [m[1] for m in e.BESTELLNUMMER.finditer(BESTAETIGUNG_350)] == ["DB-2026-0310", "TX9876543"]
+
+
+@pytest.mark.parametrize("text, nummer", [
+    ("Order Number: DB-1", "DB-1"),
+    ("Order No. 4711", "4711"),
+    ("Order ID A1B2", "A1B2"),
+    ("Transaction Number: 2026/77", "2026/77"),
+    ("Transaction No 99", "99"),
+    ("Bestellnummer: 12345", "12345"),
+    ("Bestell-Nr. B-77", "B-77"),
+    ("Auftragsnummer 2026-1", "2026-1"),
+    ("Auftrags-Nr.: A9", "A9"),
+    ("Transaktionsnummer:\n  T-42", "T-42"),
+])
+def test_350_ac1_bestellnummer_deutsch_und_englisch(text, nummer):
+    assert e.BESTELLNUMMER.search(text)[1] == nummer
+
+
+@pytest.mark.parametrize("text", [
+    "Order Number: siehe unten\nDatum folgt",  # Wert ohne Ziffer
+    "Bestellung vom 10.03.2026 erhalten",  # kein Nummernwort
+    "Transaction ID:\n\n",  # kein Wert
+])
+def test_350_ac1_ohne_nummer(text):
+    assert e.BESTELLNUMMER.search(text) is None
+
+
+def test_350_ac1_mail_nummer_und_urteil_unveraendert():
+    assert e.MAIL_NUMMER.search(BESTAETIGUNG_350) is None
+    u = e.beurteile_mail("Order Summary", BESTAETIGUNG_350, REGELN, e.Bekannt())
+    assert (u.art, u.grund) == (e.KEIN_BELEG, "keine Rechnung im Mailtext") and u.grund == e.OHNE_RECHNUNG
+
+
+def test_350_gruende_als_konstanten_im_alten_wortlaut():
+    assert (e.OHNE_RECHNUNG, e.OHNE_BELEGWORT, e.OHNE_ANGABEN, e.PER_LINK) == (
+        "keine Rechnung im Mailtext", "Rechnungsangaben ohne Belegwort im Betreff", "Belegwort ohne Betrag oder Nummer",
+        "Rechnung per Link, nicht geladen")
+    assert e.LOCKERBAR == {e.OHNE_RECHNUNG, e.OHNE_BELEGWORT, e.OHNE_ANGABEN, e.PER_LINK}
+    assert e.BESTAETIGUNG == "Bestätigung einer genannten Belegquelle"
+
+
+@pytest.mark.parametrize("text", ["Order Note5", "Order Notes: A1", "Transaction Identifier 77", "Bestellnummern 12"])
+def test_350_f002_nach_dem_schluesselwort_kein_buchstabe(text):
+    assert e.BESTELLNUMMER.search(text) is None
+
+
+@pytest.mark.parametrize("text, nummer", [("Order No.: 123", "123"), ("Bestell-Nr. AB-12", "AB-12")])
+def test_350_f002_kurzformen_treffen_weiter(text, nummer):
+    assert e.BESTELLNUMMER.search(text)[1] == nummer

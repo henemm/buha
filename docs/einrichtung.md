@@ -237,6 +237,10 @@ auf (höchstens 30 Minuten). Er sucht je offener Zahlung bei den Absendern, von 
 kamen, im Zeitfenster um den Zahltag und ohne Label-Filter, damit auch nicht gekennzeichnete Rechnungen bekannter
 Lieferanten ins Archiv kommen. Er braucht `[zuordnung] ab` (sonst nur ein Hinweis) und keine weitere Einstellung; ist
 Gmail nicht erreichbar oder die Anmeldung abgelaufen, gibt es wie bei `belege gmail` keinen Erfolgsstempel (ADR-0026).
+Eine Bestätigungsmail einer genannten Belegquelle (Mailtext ohne PDF-Anhang) nimmt die Nachsuche ebenfalls als Beleg
+auf, wenn sie zu einer offenen Zahlung passt; private Mails, Mails mit PDF, fremde Empfänger, Massenmails und Werbung
+bleiben ausgeschlossen (#350, ADR-0022). Nach dieser Änderung werden bereits durchsuchte Mails einmal neu durchsucht;
+das Protokoll nennt nur Zahlen.
 
 **Belegrecherche.** Nach `belege relevanz` ruft der Lauf `belege recherche --ohne-browser` auf (höchstens 60 Minuten).
 Claude sucht je offener Ausgabe ohne Beleg unter den gesammelten Kandidaten (Postfach, Merkliste, DATEV-Bestand) den

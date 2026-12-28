@@ -11,10 +11,15 @@ from datetime import date, timedelta
 from email.utils import parseaddr
 from pathlib import Path
 
+from .. import auslesen, erkennung, recherche
 from ..erkennung import normiert
 from ..zuordnung import NACH, PROGRAMM, VOR, WARTEN, ZAHLUNGSDIENSTE, lesend
 
 ZUSTAND = "nachsuche"  # zustand.json: je finom_id die schon durchsuchten Adressen
+# #350: Stand der Erkennung; weicht der gespeicherte ab, werden offene Zahlungen einmal neu durchsucht. Künftige
+# Lockerungen erhöhen ERKENNUNG.
+ERKENNUNG = 1
+ZUSTAND_ERKENNUNG = "nachsuche_erkennung"
 OHNE = "-in:sent -in:drafts -in:spam -in:trash"
 # #158 (ADR-0028): nur Änderungen des Betreibers; die gelernte Quelle bleibt eine Ableitung beim Lesen
 BELEGQUELLE = ("CREATE TABLE IF NOT EXISTS belegquelle (schluessel TEXT NOT NULL, adresse TEXT NOT NULL, art TEXT NOT NULL, "
@@ -78,6 +83,38 @@ def wirksame_quellen(pfad: Path, index) -> dict[str, dict[str, str]]:
         else:
             je.pop(adresse, None)
     return {s: je for s, je in ergebnis.items() if je}
+
+
+def genannte(pfad: Path) -> dict[str, set[str]]:
+    """#350: je normierter Gegenpartei die vom Betreiber genannten Adressen (art „hinzu“), klein geschrieben;
+    gelernte Quellen zählen nicht."""
+    ergebnis: dict[str, set[str]] = {}
+    for schluessel, adresse, art in lies_aenderungen(pfad):
+        if art == "hinzu":
+            ergebnis.setdefault(schluessel, set()).add(adresse.lower())
+    return ergebnis
+
+
+def bestaetigung(t: dict, adressen: dict[str, set[str]], kurse, regeln, bekannt):
+    """#350: Prüfung Fund → bool, ob eine Mail ohne Rechnung als Bestätigung einer genannten Belegquelle zur Zahlung `t`
+    zählt: Absender genannt, Bestell- oder Transaktionsnummer (nicht schon als Rechnung bekannt), weder privat bezahlt
+    noch an einen fremden Empfänger, Endbetrag wie in `recherche.pruefe` (Euro genau, sonst EZB-Betrag im Spielraum)."""
+    genannt = adressen.get(normiert(t.get("gegenpartei") or ""), set())
+
+    def pruefe(fund) -> bool:
+        von = parseaddr(fund.info.get("von") or "")[1].lower()
+        nummern = [normiert(m[1]) for m in erkennung.BESTELLNUMMER.finditer(fund.text)]
+        if von not in genannt or not nummern or any(n in bekannt.rechnungen for n in nummern):
+            return False
+        if erkennung.privat_bezahlt(fund.text, regeln) or erkennung._fremder_empfaenger(fund.text, regeln.empfaenger):
+            return False
+        a = auslesen.lies(fund.daten, fund.dateiname, regeln)
+        if a.art != "rechnung" or a.brutto is None:
+            return False
+        p = recherche.pruefe(t, a, kurse=kurse).pruefungen
+        return p["betrag_exakt"] or p["betrag_umgerechnet"]
+
+    return pruefe
 
 
 def quelle_aendern(pfad: Path, *, name: str, adresse: str | None = None, art: str, jetzt: str,
