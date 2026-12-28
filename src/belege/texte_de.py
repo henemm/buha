@@ -81,6 +81,7 @@ TEXTE = {
     "notiz.14.satz": "Klappt „Zuordnen“ nicht, steht der Grund jetzt direkt unter dem Vorschlag, auf den du geklickt hast.",  # #363
     "notiz.15.satz": "Bei einem neuen Lieferanten steht im Hinweis unter „Stimmt so“ jetzt „dieses Lieferanten“ statt des Dateinamens, bis du einen Lieferanten wählst.",  # #371
     "notiz.16.satz": "Die Leiste unten schwebt jetzt über dem Inhalt: Listen und Belegvorschau reichen bis an den unteren Rand, und der letzte Eintrag lässt sich ganz darüber schieben.",  # #370
+    "notiz.17.satz": "Der Knopf oben heißt jetzt „Beleg hochladen“ statt „Beleg geben“; der Ablauf ist unverändert.",  # #395
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
