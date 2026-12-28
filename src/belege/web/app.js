@@ -2247,7 +2247,7 @@ KONTO.addEventListener('keydown', e => {
   menueAuf(e.key === 'ArrowUp');
 });
 MENUE.addEventListener('keydown', e => {
-  if (e.key === 'Tab') { e.stopPropagation(); return menueZu(); } // Tab verlässt nur das Menü, kein Reiterwechsel
+  if (e.key === 'Tab') { e.stopPropagation(); return menueZu(true); } // vom Knopf aus weiter wie gewohnt, kein Reiterwechsel
   if (e.key === 'Escape') { e.preventDefault(); return menueZu(true); }
   const punkte = menuePunkte(), i = punkte.indexOf(document.activeElement), n = punkte.length;
   const ziel = { ArrowDown: (i + 1) % n, ArrowUp: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
@@ -2274,7 +2274,7 @@ function neuZeigen() {
   }));
   $('#neuListe').showModal();
 }
-$('#kontoNeu').addEventListener('click', neuZeigen);
+$('#kontoNeuigkeiten').addEventListener('click', neuZeigen);
 $('#neuListeZu').addEventListener('click', () => $('#neuListe').close());
 $('#neuListe').addEventListener('close', () => {
   KONTO.focus();

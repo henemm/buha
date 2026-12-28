@@ -9358,3 +9358,29 @@ def test_266_texte_im_katalog_und_nicht_in_app_js():
         assert wort not in quelle, wort
     for wort in ("Konto", "Version"):
         assert not any(q + wort + q in quelle for q in "'\"`"), wort
+
+
+def test_266_index_html_ohne_doppelte_ids():
+    # Adversary F001: „Was ist neu“ trug die id von „+ Weiteres Konto“; jede id darf nur einmal vorkommen.
+    ids = re.findall(r'\sid="([^"]+)"', (dienst.WEB / "index.html").read_text(encoding="utf-8"))
+    assert ids and sorted({i for i in ids if ids.count(i) > 1}) == []
+
+
+async def test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter(belege_seite):
+    # Adversary F002: Tab schließt das Menü, der Fokus springt vom Konto-Knopf weiter, nicht auf die Seite (BODY).
+    seite = await belege_seite()
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    konto = konto_knopf(seite)
+    imkonto = "() => document.activeElement === document.body || !!document.activeElement.closest('#konto')"
+    # WebKit springt mit Tab nur zwischen Eingabefeldern (wie Safari ohne „Mit Tab alle Elemente“): rückwärts vor „Konto“
+    # liegen nur Knöpfe und Verweise, darum Shift+Tab nur in Chromium.
+    tasten = ("Tab", "Shift+Tab") if seite.context.browser.browser_type.name == "chromium" else ("Tab",)
+    for taste in tasten:
+        await konto.focus()
+        await seite.keyboard.press("Enter")
+        await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+        await seite.keyboard.press(taste)
+        await expect(konto_menue(seite)).to_be_hidden()
+        assert not await seite.evaluate(imkonto), (taste, await seite.evaluate("document.activeElement.outerHTML.slice(0, 120)"))
+    if len(tasten) == 2:
+        await expect(seite.get_by_role("button", name="Tastenkürzel")).to_be_focused()  # das Element vor „Konto“

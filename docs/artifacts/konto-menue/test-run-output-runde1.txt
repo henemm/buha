@@ -1,0 +1,141 @@
+........................................................................ [  1%]
+........................................................................ [  3%]
+........................................................................ [  5%]
+........................................................................ [  7%]
+........................................................................ [  9%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 18%]
+........................................................................ [ 20%]
+........................................................................ [ 22%]
+........................................................................ [ 24%]
+........................................................................ [ 26%]
+........................................................................ [ 28%]
+........................................................................ [ 30%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 35%]
+........................................................................ [ 37%]
+........................................................................ [ 39%]
+........................................................................ [ 41%]
+........................................................................ [ 43%]
+........................................................................ [ 45%]
+........................................................................ [ 47%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 52%]
+........................................................................ [ 54%]
+........................................................................ [ 56%]
+........................................................................ [ 58%]
+........................................................................ [ 60%]
+........................................................................ [ 62%]
+........................................................................ [ 64%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+............s........................................................... [ 69%]
+........................................................................ [ 71%]
+...................FFFFFF............................................... [ 73%]
+........................................................................ [ 75%]
+........................................................................ [ 77%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 86%]
+........................................................................ [ 88%]
+........................................................................ [ 90%]
+........................................................................ [ 92%]
+........................................................................ [ 94%]
+........................................................................ [ 96%]
+........................................................................ [ 98%]
+......................................................................   [100%]
+=================================== FAILURES ===================================
+E   playwright._impl._errors.Error: Locator.click: Error: strict mode violation: locator("#kontoNeu") resolved to 2 elements:
+        1) <button type="button" tabindex="-1" id="kontoNeu" role="menuitem">…</button> aka locator("button").filter(has_text="Was ist neu")
+        2) <button class="mehr" type="button" id="kontoNeu" data-t="pruefen.konten.neu">+ Weiteres Konto</button> aka get_by_role("button", name="+ Weiteres Konto")
+    
+    Call log:
+      - waiting for locator("#kontoNeu")
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.Error: Locator.click: Error: strict mode violation: locator("#kontoNeu") resolved to 2 elements:
+E   playwright._impl._errors.Error: Locator.click: Error: strict mode violation: locator("#kontoNeu") resolved to 2 elements:
+        1) <button type="button" tabindex="-1" id="kontoNeu" role="menuitem">…</button> aka locator("button").filter(has_text="Was ist neu")
+        2) <button class="mehr" type="button" id="kontoNeu" data-t="pruefen.konten.neu">+ Weiteres Konto</button> aka get_by_role("button", name="+ Weiteres Konto")
+    
+    Call log:
+      - waiting for locator("#kontoNeu")
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/utils/zones.py:58: playwright._impl._errors.Error: Locator.click: Error: strict mode violation: locator("#kontoNeu") resolved to 2 elements:
+E   playwright._impl._errors.TimeoutError: Locator.scroll_into_view_if_needed: Timeout 29998.175999999046ms exceeded.
+    Call log:
+      - attempting scroll into view action
+        2 × waiting for element to be stable
+          - element is not visible
+        - retrying scroll into view action
+        - waiting 20ms
+        2 × waiting for element to be stable
+          - element is not visible
+        - retrying scroll into view action
+          - waiting 100ms
+        58 × waiting for element to be stable
+           - element is not visible
+         - retrying scroll into view action
+           - waiting 500ms
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/element_handle.py:176: playwright._impl._errors.TimeoutError: Locator.scroll_into_view_if_needed: Timeout 29998.175999999046ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.scroll_into_view_if_needed: Timeout 29998.914999991655ms exceeded.
+    Call log:
+      - attempting scroll into view action
+        2 × waiting for element to be stable
+          - element is not visible
+        - retrying scroll into view action
+        - waiting 20ms
+        2 × waiting for element to be stable
+          - element is not visible
+        - retrying scroll into view action
+          - waiting 100ms
+        58 × waiting for element to be stable
+           - element is not visible
+         - retrying scroll into view action
+           - waiting 500ms
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/element_handle.py:176: playwright._impl._errors.TimeoutError: Locator.scroll_into_view_if_needed: Timeout 29998.914999991655ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.scroll_into_view_if_needed: Timeout 29998.034999996424ms exceeded.
+    Call log:
+      - attempting scroll into view action
+        2 × waiting for element to be stable
+          - element is not visible
+        - retrying scroll into view action
+        - waiting 20ms
+        2 × waiting for element to be stable
+          - element is not visible
+        - retrying scroll into view action
+          - waiting 100ms
+        58 × waiting for element to be stable
+           - element is not visible
+         - retrying scroll into view action
+           - waiting 500ms
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/element_handle.py:176: playwright._impl._errors.TimeoutError: Locator.scroll_into_view_if_needed: Timeout 29998.034999996424ms exceeded.
+E   playwright._impl._errors.TimeoutError: Locator.scroll_into_view_if_needed: Timeout 29997.784999996424ms exceeded.
+    Call log:
+      - attempting scroll into view action
+        2 × waiting for element to be stable
+          - element is not visible
+        - retrying scroll into view action
+        - waiting 20ms
+        2 × waiting for element to be stable
+          - element is not visible
+        - retrying scroll into view action
+          - waiting 100ms
+        58 × waiting for element to be stable
+           - element is not visible
+         - retrying scroll into view action
+           - waiting 500ms
+/Users/hem/Developer/buha/.venv/lib/python3.14/site-packages/playwright/_impl/element_handle.py:176: playwright._impl._errors.TimeoutError: Locator.scroll_into_view_if_needed: Timeout 29997.784999996424ms exceeded.
+Browserstarts: chromium=1, webkit=1, chromium-kanal=1
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_8_ac2_steuer_hinweis_nennt_den_satz_des_belegs_und_weiteres_konto[chromium]
+FAILED tests/test_oberflaeche.py::test_8_ac2_steuer_hinweis_nennt_den_satz_des_belegs_und_weiteres_konto[webkit]
+FAILED tests/test_oberflaeche.py::test_8_ac2_schmal_und_breit_ohne_seitliches_rollen[chromium-390]
+FAILED tests/test_oberflaeche.py::test_8_ac2_schmal_und_breit_ohne_seitliches_rollen[chromium-breit]
+FAILED tests/test_oberflaeche.py::test_8_ac2_schmal_und_breit_ohne_seitliches_rollen[webkit-390]
+FAILED tests/test_oberflaeche.py::test_8_ac2_schmal_und_breit_ohne_seitliches_rollen[webkit-breit]
+6 failed, 3807 passed, 1 skipped in 620.77s (0:10:20)
