@@ -1039,6 +1039,7 @@ async function hinweisSenden() {
   if (status !== 200) return hinweisFehler(p, status, fehler);
   if (offen === hinweisKennung(p)) $('#zhinweisText').value = '';
   hinweisStand(p, daten.stand, daten.verlauf);
+  hinweiseZeigen(); // #317: Das Feld ist leer, die Karten kommen gleich und nicht erst beim nächsten Tipp
 }
 /** Übernehmen oder Verwerfen; ist die Zahlung danach erledigt, wie nach den Knöpfen kein-beleg bzw. zuordnen. */
 async function hinweisEntscheiden(p, e, weg) {

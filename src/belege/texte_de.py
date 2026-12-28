@@ -73,6 +73,7 @@ TEXTE = {
     "notiz.8.satz": "Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü.",
     "notiz.8.punkt.1": "„Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner.",
     "notiz.9.satz": "Im Konto-Menü siehst du eine neue Version jetzt auch, während du noch schreibst.",
+    "notiz.10.satz": "Die Hilfe zum Installieren verdeckt keine Knöpfe mehr, und nach „Senden“ erscheinen Hinweise sofort.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",

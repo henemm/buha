@@ -784,7 +784,7 @@ async def anhaenge_seite(aiohttp_server, aiohttp_unused_port, browser, buha, mer
     kontexte = []
 
     async def oeffnen(anhaenge=None, groesse=BREIT, schema="hell", vorher=None, pfad="/", helfer=False, zahlungen=None,
-                      touch=False):
+                      touch=False, ua=None):
         port = aiohttp_unused_port()
         m = merkliste(anhaenge)
         if zahlungen is not None:  # #84: erfundene Zahlungen in daten/bewegungen.sqlite, `[zuordnung] ab` gesetzt
@@ -794,7 +794,8 @@ async def anhaenge_seite(aiohttp_server, aiohttp_unused_port, browser, buha, mer
         adresse = f"http://{server.host}:{server.port}"
         kontext = await browser.new_context(viewport={"width": groesse[0], "height": groesse[1]}, locale="de-DE",
                                             timezone_id="UTC", color_scheme="dark" if schema == "dunkel" else "light",
-                                            service_workers="allow" if helfer else "block", has_touch=touch, is_mobile=touch)
+                                            service_workers="allow" if helfer else "block", has_touch=touch, is_mobile=touch,
+                                            user_agent=ua)  # #317: ua für die Installierhilfe
         kontexte.append(kontext)
         await buha.anmelden_im_browser(kontext, adresse)
         seite = await kontext.new_page()
@@ -8573,6 +8574,43 @@ async def test_285_f001_iphone_quer_karte_ganz_im_bild(handy):
 async def test_285_f002_yandex_auf_dem_iphone_ohne_hinweis(handy):
     seite = await handy(IPHONE_YANDEX)  # nennt sich auch „Version/“ und „Safari“
     await expect(seite.locator("#installieren")).to_be_hidden()
+
+
+# ---- #317: Randfälle der Karte -----------------------------------------------------------------------------------------
+async def test_317_karte_verdeckt_in_der_anhangansicht_keinen_knopf(anhaenge_seite):
+    """Auf dem Handy stehen „Archivieren“ und „Weglassen“ im Bild und frei, auch solange die Karte noch offen ist."""
+    seite = await anhaenge_seite(groesse=HANDY, ua=IPHONE_SAFARI, pfad="/#anhaenge")
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    await anhang_zeilen(seite).first.click()
+    await expect(seite.locator("#anhang")).to_be_visible()
+    for name in ("Archivieren", "Weglassen"):
+        await seite.locator("#anhang").get_by_role("button", name=name).scroll_into_view_if_needed()
+        k = await seite.locator("#anhang").get_by_role("button", name=name).bounding_box()
+        treffer = await seite.evaluate("([x, y]) => document.elementFromPoint(x, y)?.closest('#installieren') !== null",
+                                       [k["x"] + k["width"] / 2, k["y"] + k["height"] / 2])
+        assert not treffer, f"{name} liegt unter der Karte"
+    await expect(karte).to_be_visible()  # sie bleibt, bis man sie wegtippt
+
+
+async def test_317_android_angebot_bleibt_vor_der_anmeldung_beim_browser(handy):
+    """Auf der Anmeldeseite hält BuHa das Angebot nicht zurück; nach der Anmeldung läuft die Karte wie bisher."""
+    seite = await handy(ANDROID, anmelden=False)
+    assert await seite.evaluate(ANGEBOT) is False  # nicht abgefangen: die Leiste des Browsers bleibt
+
+
+async def test_317_karte_erscheint_gleich_nach_dem_senden_des_hinweises(anhaenge_seite):
+    """Nach „Senden“ ist das Feld leer: die Karte kommt sofort, nicht erst beim nächsten Tipp."""
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), groesse=HANDY, ua=IPHONE_SAFARI)
+    karte = seite.locator("#installieren")
+    await zahlung_zeilen(seite).first.click()  # auf dem Handy öffnet erst der Tipp das Detail
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(karte).to_be_visible()
+    await feld_fuellen_208(seite, "Steuervorauszahlung")
+    await expect(karte).to_be_hidden()
+    await hinweis_knopf(seite).click()
+    await expect(hinweis_feld(seite)).to_have_value("")
+    await expect(karte).to_be_visible(timeout=1500)
 
 
 # BED-02 (docs/pwa-standard.md): nie über ungespeicherten Eingaben, und „Neue Version“ geht vor. Das Probefeld steht in
