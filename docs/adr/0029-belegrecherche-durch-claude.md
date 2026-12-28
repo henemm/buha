@@ -74,4 +74,6 @@ Für offene Ausgaben entstehen Vorschläge mit Sicherheit, Begründung und Fundo
 - **Einschränkung:** Fast alle bekannten Paare der Messung stammen aus dem DATEV-Bestand, Paare aus dem Postfach sind
   weiter wenige. Vor dem Selbst-Ablegen (#180) folgt deshalb eine Nachmessung mit Postfach-Paaren; erst sie darf das
   Ablegen freigeben.
+- **Stufe nachziehen:** Der Lauf stuft vorhandene Funde nach der aktuellen Schwelle neu ein (nur die Stufe, nie Fund,
+  Sicherheit oder Zuordnung); sonst bliebe die Stufe der Funde von vor dem Setzen für immer „schwach“.
 - **Alternative:** Schwelle der Regel allein statt des Modells; verworfen, das Modell lag in der Messung vorn.

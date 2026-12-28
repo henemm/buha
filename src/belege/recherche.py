@@ -316,6 +316,23 @@ def _frage(k, zahlung: dict, ks: list[Kandidat], gelernt: dict, aufruf, kurse) -
             "stufe": stufe(sicherheit, k.recherche_schwelle_sicher, k.recherche_schwelle_mittel)}
 
 
+def _neu_stufen(pfad: Path, k) -> None:
+    """#197: eine später gesetzte oder geänderte Schwelle gilt auch für vorhandene Funde (Stufe aus der Sicherheit)."""
+    if not pfad.is_file():
+        return
+    db = sqlite3.connect(pfad, timeout=zuordnung.WARTEN, isolation_level=None)
+    try:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'recherche'").fetchone():
+            return
+        for rowid, sicherheit, alt in db.execute("SELECT rowid, sicherheit, stufe FROM recherche "
+                                                  "WHERE ausgang = 'fund' AND sicherheit IS NOT NULL").fetchall():
+            neu = stufe(sicherheit, k.recherche_schwelle_sicher, k.recherche_schwelle_mittel)
+            if neu != alt:
+                db.execute("UPDATE recherche SET stufe = ? WHERE rowid = ?", (neu, rowid))
+    finally:
+        db.close()
+
+
 def _ohne_kandidat(zahlung: dict) -> dict:
     gegen = (zahlung.get("gegenpartei") or "").lower()  # ZAHLUNGSDIENSTE zur Zeit des Laufs nachgeschlagen
     return {"ausgang": "nicht_gefunden",
@@ -351,6 +368,7 @@ def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
     """Höchstens `max_je_lauf` offene Ausgaben ab [zuordnung] ab bis heute minus `tage_nachlauf`, neueste zuerst;
     unveränderte Kandidaten fragen nicht neu. Ohne `aufruf`: `relevanz.rufe`, zur Zeit des Aufrufs nachgeschlagen."""
     pfad, b = k.zustand_pfad.parent / "bewegungen.sqlite", Bericht()
+    _neu_stufen(pfad, k)
     bis = (heute - timedelta(days=k.recherche_tage_nachlauf)).isoformat()
     offen = [z for z in zuordnung.lies_offene_zahlungen(pfad, k.zuordnung_ab, bis) if z["betrag"] < 0] if k.zuordnung_ab else []
     if not offen:

@@ -377,6 +377,21 @@ def test_ac10_stufe_im_lauf(fall):
     assert z["sicherheit"] == 85 and z["stufe"] == "mittel"
 
 
+def test_197_spaeter_gesetzte_schwelle_stuft_vorhandene_funde_neu(fall):
+    mails = {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)}
+    m = fall([zahlung_a()], mails)
+    claude = FakeClaude(waehle("Ihre Rechnung RE-2026-0042", 90))
+    lauf(m, claude)
+    assert zeilen(m)[0]["stufe"] == "schwach"
+    einstellen(m.konfig, schwelle_sicher=80)
+    b = lauf(m, claude)
+    (z,) = zeilen(m)
+    assert (z["sicherheit"], z["stufe"]) == (85, "sicher") and len(claude.aufrufe) == 1 and b.unveraendert == 1
+    einstellen(m.konfig, schwelle_sicher=None)
+    lauf(m, claude)
+    assert zeilen(m)[0]["stufe"] == "schwach"
+
+
 def test_ac11_aufruf_nur_read_ohne_schluessel_ordner_danach_weg(fall, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-erfunden-0000")
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "erfunden-token")
