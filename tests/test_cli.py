@@ -1578,3 +1578,27 @@ def test_278_ac10_link_nachladen_bei_belegter_sperre(tmp_path, capsys, monkeypat
         assert main(cfg + ["link-nachladen"]) != 0
     assert "lauf.lock ist belegt" in capsys.readouterr().err
     assert abruf.aufrufe == [] and _stand_278(tmp_path) == vorher
+
+
+def test_373_auswahl_ohne_personenkonto(tmp_path, capsys, ubl_xml, monkeypatch):
+    """Nach dem Kontieren mit einer Umbuchung Kreditor gegen Kreditor zeigt „Konto“ nur Sachkonten."""
+    import sys
+
+    from belege import buchungen
+
+    monkeypatch.setattr(sys.modules[__name__], "KONTOBLATT_96", KONTOBLATT_96 + [
+        "70001;Beispiel Software GmbH;10.03.2026;;70002;Andere Firma AG;Umbuchung;UMB-1;50,00;",
+        "70002;Andere Firma AG;10.03.2026;;70001;Beispiel Software GmbH;Umbuchung;UMB-1;;50,00",
+    ])
+    cfg = _kontieren_bestand(tmp_path, ubl_xml)
+    capsys.readouterr()
+    assert main(cfg + ["kontieren"]) == 0
+    assert capsys.readouterr().out == "2 Belege, 0 sicher, 1 wahrscheinlich, 1 unsicher, 0 entschieden\n"
+    a = buchungen.Speicher(tmp_path / "buchungen.sqlite").auswahl()
+    assert [k["nummer"] for k in a["konten"]] == [6300]
+    assert {x["nummer"] for x in a["lieferanten"]} == {70001}
+    db = sqlite3.connect(tmp_path / "buchungen.sqlite")
+    try:
+        assert db.execute("SELECT COUNT(*) FROM vorschlag WHERE gegenkonto >= 10000").fetchone()[0] == 0
+    finally:
+        db.close()
