@@ -7349,7 +7349,7 @@ async def test_219_ac11_handy_zeile_ohne_rollen_und_abschneiden_hell_und_dunkel_
 
 # --- #244: Eintrag „Ticket“ im Verlauf (Claude hat für einen fehlenden Abrufweg ein Ticket angelegt) ---
 
-TICKET_244 = "Für Beispiel Bank fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #301 ist angelegt; der Beleg kommt nach dem Einbau von selbst."
+TICKET_244 = "Für Beispiel Bank fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist vorgemerkt; der Beleg kommt nach dem Einbau von selbst."  # #401: ohne Nummer
 
 
 async def ticket_244(seite):
@@ -7363,10 +7363,34 @@ async def test_244_ticket_im_verlauf_als_claude_zeile_ohne_knoepfe(anhaenge_seit
     seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=ticket_244)
     zeile = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.claude")
     await expect(zeile).to_have_count(1)
-    await expect(zeile.get_by_text("Claude · 20.12. 09:05 · Ticket", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text("Claude · 20.12. 09:05", exact=True)).to_be_visible()  # #401: ohne „Ticket“
     await expect(zeile.get_by_text(TICKET_244, exact=True)).to_be_visible()
     await expect(zeile.locator("button")).to_have_count(0)
     await expect(hinweis_kasten(seite).get_by_text("Du · 20.12. 09:05")).to_have_count(0)
+
+
+# --- #401: Ausweg statt weiterer Rückfrage: Claude-Zeile mit dem direkten Weg, keine Marke, Feld für einen neuen Hinweis ---
+
+AUSWEG_401 = ("Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über "
+              "„Beleg nachreichen“ hoch oder entscheide unten selbst.")
+
+
+async def ausweg_401(seite):
+    hinweis_ablegen_208(seite.m.bewegungen, "Z-AUS", OFFEN_208, regel=False)
+    ergebnis_ablegen_208(seite.m.bewegungen, "Z-AUS", "ausweg", AUSWEG_401, None, zeit="2026-12-20T08:05:00+00:00")
+
+
+async def test_401_ausweg_im_verlauf_als_claude_zeile_ohne_marke_und_mit_feld_fuer_neuen_hinweis(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), vorher=ausweg_401)
+    kasten = hinweis_kasten(seite)
+    zeile = kasten.locator("ol.hinweis-verlauf > li.claude")
+    await expect(zeile).to_have_count(1)
+    await expect(zeile.get_by_text("Claude · 20.12. 09:05", exact=True)).to_be_visible()
+    await expect(zeile.get_by_text(AUSWEG_401, exact=True)).to_be_visible()
+    await expect(zeile.locator("button")).to_have_count(0)
+    await expect(seite.locator("#zhinweisMarke")).to_be_hidden()
+    await expect(seite.locator("#zhinweisText")).to_have_attribute("placeholder", "Hinweis an Claude …")
+    await expect(seite.locator("#zhinweisSenden")).to_have_text("Senden")
 
 # ==== #251 Suche in „Aufgaben“ (docs/specs/fast/aufgaben-suche.md): ein Feld über der Reiterleiste, Suche im Browser ====
 

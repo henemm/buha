@@ -1020,13 +1020,13 @@ function hinweisVorschlag(p, e, li, offenerVorschlag) {
 }
 /** Eine Gesprächszeile; Texte aus Hinweis, Antwort, Rückfrage und Begründung nur als Text (el setzt textContent). */
 function hinweisEintrag(p, e, offenerVorschlag) {
-  const li = el('li', e.art === 'vorschlag' && e.aktion?.von === 'claude' ? 'claude' : e.art === 'rueckfrage' ? 'claude rueckfrage' : e.art === 'ticket' ? 'claude' : null);
+  const li = el('li', e.art === 'vorschlag' && e.aktion?.von === 'claude' ? 'claude' : e.art === 'rueckfrage' ? 'claude rueckfrage' : ['ticket', 'ausweg'].includes(e.art) ? 'claude' : null);
   if (e.art === 'entscheidung') {
     li.className = 'leise';
     li.textContent = mitZeit(e.text === 'uebernommen' ? 'zhinweis.uebernommen' : 'zhinweis.verworfen', e);
   } else if (e.art === 'vorschlag') hinweisVorschlag(p, e, li, offenerVorschlag);
   else {
-    const kopf = e.art === 'antwort' ? 'zhinweis.antwort' : e.art === 'rueckfrage' ? 'zhinweis.rueckfrage' : e.art === 'ticket' ? 'zhinweis.ticket' : 'zhinweis.du';
+    const kopf = e.art === 'antwort' ? 'zhinweis.antwort' : e.art === 'rueckfrage' ? 'zhinweis.rueckfrage' : ['ticket', 'ausweg'].includes(e.art) ? 'zhinweis.claude' : 'zhinweis.du';
     li.append(el('span', 'wer', mitZeit(kopf, e)), el('p', null, e.text));
   }
   return li;

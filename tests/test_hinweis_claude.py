@@ -547,3 +547,87 @@ def test_247_abrufweg_anbieter_nicht_aus_dem_absender_eines_postfach_kandidaten(
         assert v == {"art": "fehler", "text": "anbieter"}
     else:
         assert v["aktion"]["anbieter"] == name  # Absender eines offenen Anhangs bleibt zulässig (#244)
+
+
+# ==== #401: keine Rückfrage-Schleife, Aussagen des Betreibers gelten, klarer Ausweg (Regel vor Modell) ===============
+# Erfundener Ablauf aus dem Ticket: Zahlung 150,00 € an einen Bahnanbieter, zwei Fahrkarten (100,00 € und 50,00 €).
+
+BAHN = "Beispiel Bahn AG"
+ZAHLUNG_401 = {"finom_id": "Z401", "datum": "2027-10-03", "betrag": -15000, "gegenpartei": BAHN, "zweck": "Fahrkarte"}
+HINWEIS_401 = _e(1, "hinweis", "Ich habe gerade den Beleg hochgeladen, die Summe aus beiden Fahrkarten stimmt.")
+FRAGE_401 = ("Ich habe in offenen und weggelassenen Anhängen, im Archiv und im Postfach nach 150,00 EUR gesucht und nichts "
+             "gefunden. Wie hoch sind die Einzelbeträge?")
+VERLAUF_401 = [HINWEIS_401, _e(2, "rueckfrage", FRAGE_401, 1),
+               _e(3, "antwort", "Das steht im Beleg. Es gibt auch keine Rechnung beim Anbieter.", 2)]
+AUSWEG_401 = {"art": "ausweg", "text": texte_de.TEXTE.get("zahlung.hinweis.ausweg")}
+
+
+def _p401(innen, eintraege, ticket=True):
+    return hinweis_claude.pruefe(_aus(innen), ZAHLUNG_401, eintraege, [], "sonnet", ticket)
+
+
+def test_401_erste_rueckfrage_bleibt_erlaubt():
+    assert _p401({"aktion": "rueckfrage", "frage": FRAGE_401}, [HINWEIS_401]) == {"art": "rueckfrage", "text": FRAGE_401}
+
+
+@pytest.mark.parametrize("frage", [
+    FRAGE_401,  # wörtlich gleich
+    "Ich habe in offenen Anhängen und im Archiv nochmal gesucht. Ist die Fahrt geschäftlich?",  # gleicher Satzanfang
+    "Hast du die Fahrt über ein Kundenkonto gebucht?",  # neu, aber schon die zweite Rückfrage zu diesem Hinweis
+])
+def test_401_nach_einer_rueckfrage_kommt_der_ausweg_statt_einer_weiteren_frage(frage):
+    assert _p401({"aktion": "rueckfrage", "frage": frage}, VERLAUF_401) == AUSWEG_401
+
+
+def test_401_fast_gleiche_rueckfrage_wie_frueher_ist_auch_nach_neuem_hinweis_der_ausweg():
+    neu = [*VERLAUF_401, _e(4, "hinweis", "Bitte noch einmal suchen.")]
+    fast_gleich = FRAGE_401.replace("150,00 EUR", "150 Euro")
+    assert _p401({"aktion": "rueckfrage", "frage": fast_gleich}, neu) == AUSWEG_401
+    assert _p401({"aktion": "rueckfrage", "frage": "War die Fahrt eine Dienstreise?"}, neu)["art"] == "rueckfrage"
+
+
+def test_401_kein_abrufweg_ticket_wenn_der_betreiber_sagt_es_gibt_keine_rechnung():
+    abruf = {"aktion": "abrufweg", "anbieter": BAHN, "begruendung": "Die Rechnung liegt beim Anbieter."}
+    assert _p401(abruf, [*VERLAUF_401, _e(4, "antwort", "Die Buchungsnummer ist 1234 5678", 3)]) == AUSWEG_401
+    assert _p401(abruf, [_e(1, "hinweis", f"Hier gibt es keinen Beleg, {BAHN} stellt nichts aus.")]) == AUSWEG_401
+
+
+@pytest.mark.parametrize("text", ["Das ist eine Fahrkarte von Beispiel Bahn AG.", "Bitte zuordnen, Beispiel Bahn AG"])
+def test_401_abrufweg_ticket_nur_wenn_der_betreiber_sagt_die_rechnung_liegt_beim_anbieter(text):
+    abruf = {"aktion": "abrufweg", "anbieter": BAHN, "begruendung": "Die Rechnung liegt beim Anbieter."}
+    assert _p401(abruf, [_e(1, "hinweis", text)]) == AUSWEG_401
+    for ja in ("Die Rechnung liegt im Kundenkonto bei Beispiel Bahn AG.", "Du musst sie bei Beispiel Bahn AG herunterladen."):
+        assert _p401(abruf, [_e(1, "hinweis", ja)])["art"] == "ticket"
+
+
+def test_401_eingabe_traegt_fruehere_rueckfragen_und_die_regeln_gegen_die_schleife():
+    neu = [*VERLAUF_401, _e(4, "hinweis", "Bitte noch einmal suchen.")]
+    e = hinweis_claude.eingabe(ZAHLUNG_401, neu, [], True)
+    assert "Deine früheren Rückfragen zu dieser Zahlung" in e and json.dumps(FRAGE_401, ensure_ascii=False) in e
+    assert "höchstens eine Rückfrage" in e and "Was der Betreiber sagt, gilt" in e
+    assert "nur, wenn der Betreiber sagt, die Rechnung liege beim Anbieter" in e
+    assert "Deine früheren Rückfragen" not in hinweis_claude.eingabe(ZAHLUNG_401, [HINWEIS_401], [])
+
+
+def test_401_ganzer_ablauf_hoechstens_eine_rueckfrage_danach_der_ausweg():
+    """Der Verlauf aus dem Ticket: Claude würde viermal fragen und am Ende ein Ticket wollen; BuHa lässt nur die erste
+    Rückfrage durch, danach steht der direkte Weg an der Zahlung."""
+    antworten = [{"aktion": "rueckfrage", "frage": FRAGE_401},
+                 {"aktion": "rueckfrage", "frage": "Ich habe in offenen Anhängen gesucht. Hast du ein Kundenkonto?"},
+                 {"aktion": "rueckfrage", "frage": "War die Fahrt privat oder geschäftlich?"},
+                 {"aktion": "abrufweg", "anbieter": BAHN, "begruendung": "Die Rechnung liegt beim Anbieter."}]
+    verlauf, arten = [HINWEIS_401], []
+    for i, innen in enumerate(antworten):
+        erg = _p401(innen, verlauf)
+        arten.append(erg["art"])
+        if erg["art"] != "rueckfrage":
+            break
+        verlauf += [_e(len(verlauf) + 1, "rueckfrage", erg["text"]), _e(len(verlauf) + 2, "antwort", "Es gibt keine Rechnung.")]
+    assert arten == ["rueckfrage", "ausweg"]
+
+
+def test_401_meldungen_ohne_ticketnummer_und_ausweg_nennt_den_direkten_weg():
+    for schluessel in ("zahlung.hinweis.ticket", "zahlung.hinweis.ticket.vorhanden", "zahlung.hinweis.ausweg"):
+        assert "#" not in texte_de.TEXTE[schluessel] and "Ticket" not in texte_de.TEXTE[schluessel]
+    assert "„Beleg nachreichen“" in texte_de.TEXTE["zahlung.hinweis.ausweg"]
+    assert "Ticket" not in texte_de.TEXTE["zhinweis.claude"]
