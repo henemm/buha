@@ -2027,10 +2027,12 @@ eingabePruefenMit(eingabeOffen);
 texteMit(k => T[k]);
 // #316 (BED-02): Die aus dem Menü gerufene Installieren-Karte steht allein; die Versionskarte behält ihren Zustand.
 vorrangMit(zurueck => { $('#neu').style.display = zurueck ? 'none' : ''; });
-const wartet = () => {
+// #326: bereit() kennt die wartende Fassung auch bei offenem Text (Konto-Menü); wartet() hält sie dann zurück (Karte, Neuladen).
+const bereit = () => {
   const w = helfer?.waiting, betreut = navigator.serviceWorker?.controller;
-  return w && betreut && !eingabeOffen() && w !== betreut && w.state === 'installed' ? w : null;
+  return w && betreut && w !== betreut && w.state === 'installed' ? w : null;
 };
+const wartet = () => (eingabeOffen() ? null : bereit());
 // #236: Versionswort. Der wartende Helfer kennt das Wort der neuen Fassung, der steuernde das der laufenden.
 /** Antwort eines Helfers auf {typ} ('wort' oder 'kennung'); null, wenn er fehlt oder nicht binnen 1,5 s antwortet. */
 function helferFrage(w, typ) {
@@ -2216,15 +2218,17 @@ async function versionBlock(meldung) {
   if (meldung !== undefined) versionMeldung = meldung;
   $('#versionBlock').hidden = !helfer;
   if (!helfer) return;
-  const w = pruefung ? null : wartet();
+  const w = pruefung ? null : bereit();
   if (w && !worteWartend.has(w)) worteWartend.set(w, await helferFrage(w, 'wort'));
-  const s = $('#versionStatus'), k = $('#versionKnopf'), da = pruefung ? null : wartet(), wort = da && worteWartend.get(da);
-  s.textContent = pruefung ? T[pruefung] : !da ? versionMeldung : wort ? T['version.da'].replace('{wort}', wort) : T['neu.titel'];
+  const s = $('#versionStatus'), k = $('#versionKnopf'), da = pruefung ? null : bereit(), wort = da && worteWartend.get(da);
+  const offen = !!da && eingabeOffen(); // #326: Text offen: Fassung nennen, Menüpunkt sperren (PWA-04)
+  s.textContent = pruefung ? T[pruefung] : !da ? versionMeldung : offen ? T['version.erst_speichern']
+    : wort ? T['version.da'].replace('{wort}', wort) : T['neu.titel'];
   $('#versionAnsage').textContent = s.textContent; // K3: die Ansage steht außerhalb des Menüs (axe aria-required-children)
   k.textContent = T[da ? 'neu.laden' : 'version.pruefen'];
   k.classList.toggle('wartet', !!da);
   // gesperrt während der Prüfung und nach dem Tipp auf neu.laden bis zum Neuladen, auch nach erneutem Öffnen
-  if (pruefung || gewollt) k.setAttribute('aria-disabled', 'true'); else k.removeAttribute('aria-disabled');
+  if (pruefung || gewollt || offen) k.setAttribute('aria-disabled', 'true'); else k.removeAttribute('aria-disabled');
 }
 async function versionPruefen() {
   const zeigen = schluessel => { pruefung = schluessel; versionBlock(); };
@@ -2250,7 +2254,7 @@ async function helferPruefen(laedt) {
       w.addEventListener('statechange', () => { if (w.state !== 'installing') { clearTimeout(zeit); fertig(); } });
     });
   }
-  if (wartet()) return '';
+  if (bereit()) return '';
   // Lädt der Helfer nach der Wartezeit noch oder ist sein Laden gescheitert, gibt es Neueres, nur nicht jetzt.
   return gestoert || w?.state === 'installing' || w?.state === 'redundant' ? 'version.fehler' : 'version.aktuell';
 }

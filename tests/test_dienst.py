@@ -272,8 +272,11 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "installieren.sonst": "Im Menü des Browsers gibt es dafür „App installieren“ oder „Zum Startbildschirm hinzufügen“.",
         "notiz.8.satz": "Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü.",
         "notiz.8.punkt.1": "„Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner.",
-        "notiz.9.satz": "BuHa merkt sich jetzt Fehler und Hänger auf deinem Gerät und meldet sie, damit sie behoben werden können.",  # #286: Änderungsnotiz zur Spur
-        "notiz.9.punkt.1": "Dabei gehen keine Belegdaten mit: keine Absender, Beträge, Dateinamen oder Suchbegriffe.",
+        # #326: wartende Fassung bei offenem Text
+        "version.erst_speichern": "Neue Version verfügbar – erst speichern, dann aktualisieren",
+        "notiz.9.satz": "Im Konto-Menü siehst du eine neue Version jetzt auch, während du noch schreibst.",
+        "notiz.10.satz": "BuHa merkt sich jetzt Fehler und Hänger auf deinem Gerät und meldet sie, damit sie behoben werden können.",  # #286: Änderungsnotiz zur Spur
+        "notiz.10.punkt.1": "Dabei gehen keine Belegdaten mit: keine Absender, Beträge, Dateinamen oder Suchbegriffe.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
