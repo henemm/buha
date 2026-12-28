@@ -11,7 +11,7 @@ const WORTE = new Set(['api', 'app', 'gesundheit', 'texte', 'de', 'aufgaben', 'u
   'aufheben', 'automatik', 'beleg', 'pruefen', 'zuordnen', 'suche', 'fund', 'ablehnen', 'quelle', 'buchungen', 'entscheiden',
   'privat', 'sw.js', 'belege', 'geraetelog', 'manifest.webmanifest', 'mcp', 'finom', 'verbinden', 'rueckruf', 'token',
   'register', 'authorize', '.well-known', 'oauth-protected-resource', 'oauth-authorization-server', 'anmeldung', 'code',
-  'abmelden', 'version']);
+  'abmelden', 'version', 'ablegen', 'claude', 'trennen']);
 
 let zeilen = null, gesendet = 0, geraet = null, schreibUhr = 0, laeuft = null, takt = 0, erwartet = 0, anfrageNr = 0;
 const offen = new Map(); // laufende Anfragen: Nummer -> { pfad, beginn, stufe }
@@ -57,7 +57,7 @@ export function spurPfad(pfad) {
 }
 
 const heil = t => t.replace(/([\uD800-\uDBFF][\uDC00-\uDFFF])|[\uD800-\uDFFF]/g, '$1'); // Paare bleiben, allein stehende Hälften gehen
-const EIGENE = new Set(['app.js', 'spur.js', 'sw.js', 'tastatur.js', 'viewport.js']); // Dateien der App bleiben stehen (fehler: app.js:<Zeile>)
+const EIGENE = new Set(['app.js', 'spur.js', 'sw.js', 'tastatur.js', 'installieren.js', 'viewport.js']); // Dateien der App bleiben stehen (fehler: app.js:<Zeile>)
 // Name: alles ohne Leerraum und ohne die Trenner / \ : ; , " ' < > | ? # vor einer Endung aus 2–4 Buchstaben oder Ziffern, samt Pfad.
 const DATEINAME = /(?:[^\s\/\\:;,"'<>|?#]*\/)*[^\s\/\\:;,"'<>|?#]+\.[\p{L}\p{N}]{2,4}(?![\p{L}\p{N}_-])/gu;
 const ohneDatei = w => EIGENE.has(w.slice(w.lastIndexOf('/') + 1)) ? w : '{datei}';

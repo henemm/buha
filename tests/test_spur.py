@@ -99,8 +99,10 @@ async def test_286_ac1_fehler_und_ablehnung_beim_dienst(spur_seite, buha):
     z = await warten_auf(buha, lambda z: {"start", "anfrage"} <= set(arten(z)))
     start = next(x for x in z if x["art"] == "start")["d"]
     assert set(start) == {"fassung", "online", "installiert", "helfer"} and start["online"] is True
-    # Ein nicht abgefangener Fehler im Code der App (ihr Knopf fehlt) und ein nicht abgefangener Promise-Fehler
-    await seite.evaluate("() => { document.querySelector('#neu').remove(); document.dispatchEvent(new Event('visibilitychange')); }")
+    # Ein nicht abgefangener Fehler im Code der App (der Knopf zum Feld #zhinweisText fehlt, nur app.js fasst ihn an) und
+    # ein nicht abgefangener Promise-Fehler
+    await seite.evaluate("() => { document.querySelector('#zhinweisSenden').remove();"
+                         " document.querySelector('#zhinweisText').dispatchEvent(new Event('input')); }")
     await seite.evaluate(f"() => {{ Promise.reject(new Error('Abruf für {ADRESSE_FREMD} mit Nummer 4711 ' + 'lang '.repeat(80))); }}")
     await seite.wait_for_timeout(300)
     assert len(seite.fehler) == 2, seite.fehler  # beide bleiben unbehandelt: die Spur fängt sie nicht ab
