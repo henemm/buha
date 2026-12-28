@@ -432,12 +432,15 @@ async def test_17_ac8_weggelassene_anhaenge_neueste_zuerst(mcp_client):
 
 
 @pytest.mark.parametrize("laenge", [6, 64])
-async def test_17_ac9_zurueckholen_wie_rueckgaengig(mcp_client, laenge):
+async def test_17_ac9_zurueckholen_wie_rueckgaengig(mcp_client, laenge, monkeypatch):
     from belege import vorlage
 
     c = await mcp_client()
     sha = c.m.sha("newsletter-dezember.pdf")
     erwartet = c.m.zustand()
+    # Uhr festhalten (#320): `zurueck` setzt die Marke `relevanz_geprueft` auf die Sekunde. Wechselt sie zwischen der
+    # Erwartung hier und dem Aufruf im Dienst, wären beide Zustände verschieden (1 von 3782 Läufen).
+    monkeypatch.setattr(vorlage, "jetzt_utc", lambda: "2026-12-28T05:20:00+00:00")
     vorlage.zurueck(erwartet, sha)  # derselbe Schritt wie „Rückgängig“ in der Web-App (POST …/zurueck)
     text = await c.ruf("anhang_zurueckholen", {"kennung": sha[:laenge]})
     assert text == "Zurückgeholt: " + ANHANG_VEREIN + "\nDer Anhang ist wieder offen und wartet auf eine Entscheidung."
