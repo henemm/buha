@@ -219,7 +219,8 @@ MONATSNAME = re.compile(r"jan(?:uar|uary)?|feb(?:ruar|ruary)?|mär(?:z)?|mae(?:r
                         r"|jun[ie]?|jul[iy]?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?"
                         r"|dez(?:ember)?|dec(?:ember)?", re.I)
 DATUM = re.compile(r"(?<!\d)(?:(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)|(\d{4})-(\d{2})-(\d{2})"
-                   r"|(\d{1,2})(?:\.\s*|[ \t]+)([A-Za-zÄä]{3,9})\.?\s+(\d{4})|([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})"
+                   r"|(\d{1,2})(?:st|nd|rd|th)?(?:\.\s*|[ \t]+)([A-Za-zÄä]{3,9})\.?\s+(\d{4})"  # #347: „30th November 2026“
+                   r"|([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})"
                    r"|(\d{4})/(\d{2})/(\d{2})|(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/]))")
 DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Date d[’']émission|Date de (?:la )?facture"
                         r"|Datum|Date(?!\s+d[’']échéance))\b", re.I)  # #57: Fälligkeit ist kein Rechnungsdatum
