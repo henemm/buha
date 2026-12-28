@@ -1,8 +1,8 @@
 """Eigenbeleg (#361, ADR-0040): Wunsch aus dem Hinweis des Betreibers lesen und den Beleg als PDF bauen.
 
-Nur feste Regeln, kein Modell. Ein Eigenbeleg kommt unveränderbar ins Archiv und entsteht nur, wenn der Betreiber ihn fordert
-(`verlangt`: das Wort „Eigenbeleg“). „Es gibt keine Rechnung“ allein ergibt nur einen Auftrag zum Vorschlagen. Fragen,
-Verneinungen und „noch keine Rechnung“ lösen nichts aus.
+Nur feste Regeln, kein Modell. Ein Eigenbeleg kommt unveränderbar ins Archiv. Sofort entsteht er deshalb nur, wenn eine einzige
+Nachricht ihn in einer der festen Formen (`_FORDERUNG`) fordert und den Gegenstand nennt (`verlangt`). Alles andere ist höchstens
+ein Auftrag zum Vorschlagen; Fragen, Verneinungen und Aufgeschobenes (`_SPERRE`) lösen nichts aus.
 """
 from __future__ import annotations
 
@@ -13,22 +13,40 @@ from . import pdf, texte_de, zahlungshinweis
 from .hinweis import _FALTEN
 
 T = texte_de.EIGENBELEG
-FRAGEN = {"gegenstand": T["frage.gegenstand"], "empfaenger": T["frage.empfaenger"],
-          "beides": T["frage.beides"]}
-_WORT = re.compile(r"\beigen-?beleg\w*", re.IGNORECASE)
+FRAGEN = {n: T["frage." + n] for n in ("gegenstand", "empfaenger", "beides", "schrift")}
+_WORT = re.compile(r"\beigen-?beleg", re.IGNORECASE)
+_FUELL = r"(?:bitte|mir|mal|dafür|hierfür|hierzu|dazu|hier|einfach|jetzt|dann|also|ja|danke)"
+_TUN = r"(?:erstellen|anlegen|machen|ausstellen|erzeugen)"
+# Die einzigen Formen, die den Beleg fordern: „(Bitte) (einen) Eigenbeleg (für X) (erstellen)“ und „Erstelle … Eigenbeleg (für X)“
+_FORDERUNG = re.compile(rf"(?:{_FUELL}\s+)*(?:(?:erstell|leg|mach|erzeug)e?\s+(?:{_FUELL}\s+)*)?(?:(?:einen|den|ein)\s+)?eigen-?beleg"
+                        rf"(?:\s+{_FUELL})*(?:\s+an)?(?:\s+{_TUN})?(?:\s+{_FUELL})*"
+                        rf"(?:\s+(?:für|über|wegen)\s+(?P<wofuer>.+?)(?:\s+{_FUELL})*(?:\s+{_TUN})?)?", re.IGNORECASE)
 _BELEG = r"(?:rechnung(?:en)?|belege?|quittung(?:en)?|kassenbons?|bons?|kassenzettel)\b"
-_KEINE = re.compile(rf"\b(?:gibt|gab)\b(?:\s+\w+){{0,4}}?\s+keine?n?\s+(?:\w+\s+)?{_BELEG}|"
-                    rf"\bkeine?n?\s+(?:\w+\s+)?{_BELEG}(?:\s+\w+){{0,4}}?\s+(?:ausgestellt|vorhanden|verfügbar|gibt|gab)\b|"
-                    rf"\b{_BELEG}\s+(?:gibt|gab)\s+es\s+(?:\w+\s+)?nicht\b", re.IGNORECASE)
-_NICHT = re.compile(r"\bkeine?n?\s+(?:\w+\s+)?eigen-?beleg|\beigen-?beleg\w*(?:\s+\w+){0,3}\s+nicht\b|\bnicht\b(?:\s+\w+){0,3}\s+eigen-?beleg"
-                    r"|\bnoch\s+keine?n?\b|\b(?:nötig|notwendig|erforderlich)\b|\?", re.IGNORECASE)
-_FUER = re.compile(r"^.*?\beigen-?beleg\w*\s+(?:\w+\s+)?(?:für|über|wegen)\s+", re.IGNORECASE)
-_SAETZE = re.compile(r"(?<=[.!?;:])\s+(?=[A-ZÄÖÜ\"„])|\n+|(?<=[a-zäöüß]{3})\.\s+")
+_DAVOR = r"(?:\b(?:weil|denn|da|und|aber)\s+)?(?:\b(?:es|dafür|hierfür|dazu|leider|wurde)\s+)*"
+_KEINE = re.compile(rf"{_DAVOR}(?:\b(?:gibt|gab)\b(?:\s+\w+){{0,4}}?\s+keine?n?\s+{_BELEG}|"
+                    rf"\bkeine?n?\s+{_BELEG}(?:\s+\w+){{0,2}}?\s+(?:ausgestellt|vorhanden|verfügbar|erhalten|bekommen|gibt|gab)\b|"
+                    rf"\b{_BELEG}\s+(?:gibt|gab)\s+es\s+(?:\w+\s+)?nicht\b|"
+                    rf"(?<![^\s,;.])keine?n?\s+{_BELEG}(?=\s*(?:[,;.!]|$)))(?:\s+(?:für|über)\s+)?", re.IGNORECASE)
+_ZEIT = r"noch|bisher|bislang|derzeit|momentan|vorerst|zunächst"
+_NOCH = re.compile(rf"\b(?:{_ZEIT})\b|\?|(?:^|[.!;:\n]\s*)(?:gibt|gab|kann|kannst|brauche|soll|muss|darf|hast|habe)\s", re.IGNORECASE)
+# Bleibt nach dem Herausnehmen von „es gibt keine Rechnung“ eines dieser Wörter, ist der Text keine klare Anweisung
+_SPERRE = re.compile(rf"\b(?:nicht|nein|nie|niemals|kein\w*|ohne|statt|anstatt|stattdessen|falls|wenn|sobald|sofern|erst|später|"
+                     r"vielleicht|eventuell|evtl|ggf|gegebenenfalls|eigentlich|kommt|kommen|kam|folgt|doch|sondern|stopp?|halt|warte|"
+                     r"moment|abbrechen|abbruch|lass|lassen|vergiss|wie|was|warum|wieso|weshalb|wer|wann|ob|selbst|selber|löschen?|"
+                     r"stornier\w*|unnötig|überflüssig|falsch|schon|bereits|such\w*|gefunden|liegt|nachreich\w*|lade|weiß|unklar|"
+                     r"portal|kundenportal|kundenkonto|postfach|per\s+(?:e-?)?mail|per\s+post|rechnung\w*|(?<!eigen-)belege?|quittung\w*)\b",
+                     re.IGNORECASE)
+# Dann nur vorschlagen: ganze Aussagen („… war ein Irrtum“), Aufgeschobenes, Satzreste („An der Säule“)
+_UNSICHER = re.compile(r"\b(?:ich|wir|man|ist|sind|war|waren|wäre|wird|hat|morgen|bald|danach|nachher|steuerb\w+)\b|"
+                       r"(?:^|[.!;,:\n]\s*)(?:an|am|auf|bei|beim|in|im|für|von|vom)\s", re.IGNORECASE)
+_OHNE_FUER = re.compile(rf"(?:{_FUELL}\s+)*(?i:eigen-?beleg)\s+(?=[A-ZÄÖÜ])")  # „Eigenbeleg Ladung Firmenwagen“
+_SAETZE = re.compile(r"(?<=[.!;])\s+(?=[A-ZÄÖÜ\"„])|(?<=:)\s+|\n+|(?<=[a-zäöüß]{3})\.\s+")
 # Wörter, die allein keinen Gegenstand ergeben („Bitte immer für alle Zahlungen an diesen Empfänger“)
 _LEER = frozenset("""bitte immer stets kuenftig zukuenftig alle jede jeden jedes jeder diese dieser diesen dieses dafuer dazu hier
     das die der den dem des ein eine einen gilt gelten fuer auch und oder so es ist sind war wie von bei beim zum zur mit zahlung
     zahlungen buchung buchungen empfaenger betreiber anbieter erstellen erstelle anlegen lege mache machen nutze brauche brauchen
-    ich wir danke ja leider aber nur noch mal einfach monatlich regelmaessig""".split())
+    ich wir habe hab danke ja leider aber nur noch mal einfach monatlich regelmaessig okay gut genau weil denn wurde geschaeftlich betrieblich
+    dienstlich""".split())
 
 
 @dataclass(frozen=True)
@@ -39,49 +57,70 @@ class Auftrag:
     verlangt: bool  # der Betreiber fordert den Eigenbeleg; sonst nur vorschlagen
 
 
-def _aussage(text: str) -> str:
-    """Der Text ohne die Sätze und Satzteile, die nur den Eigenbeleg verlangen oder die fehlende Rechnung nennen."""
-    teile = []
-    for satz in _SAETZE.split(text):
-        satz = _FUER.sub("", satz)
-        klar = not (_WORT.search(satz) or _KEINE.search(satz))
-        for stueck in [satz] if klar else re.split(r",\s+|\s+[–-]\s+|\s+(?:und|weil|denn|da)\s+", satz):
-            stueck = re.sub(r"\s+(?:erstellen|anlegen|machen)\s*$", "", stueck.strip(" .,;:!")).strip()
-            if _WORT.search(stueck) or _KEINE.search(stueck) or not _sagt_etwas(stueck):
-                continue
-            teile.append(stueck)
-    return "; ".join(teile)
-
-
 def _sagt_etwas(text: str) -> bool:
     return any(len(w) >= 3 and w.lower().translate(_FALTEN) not in _LEER for w in re.findall(r"[^\W\d_]+", text))
+
+
+def _aussage(text: str) -> tuple[str, bool] | None:
+    """(Gegenstand, gefordert) aus einem Text des Betreibers; None, wenn er fragt, verneint oder aufschiebt. Der Gegenstand ist der
+    Text ohne die Satzteile, die nur den Eigenbeleg fordern oder die fehlende Rechnung nennen."""
+    rest = _KEINE.sub(", ", text)
+    if _NOCH.search(text) or _SPERRE.search(rest):
+        return None
+    saetze, gefordert, unklar = [], False, bool(_UNSICHER.search(rest))
+    for satz in _SAETZE.split(rest):
+        teile = []
+        for stueck in re.split(r",\s*(?!\d)|\s+[–-]\s+", satz):
+            stueck = re.sub(r"^(?:und|aber)\s+", "", stueck.strip(" .,;:!"))
+            if m := _FORDERUNG.fullmatch(stueck):
+                gefordert, stueck = True, m["wofuer"] or ""
+            elif _WORT.search(stueck):
+                unklar = True  # das Wort steht da, aber in keiner der festen Formen
+                if not (m := _OHNE_FUER.match(stueck)):
+                    continue
+                stueck = stueck[m.end():]
+            if _sagt_etwas(stueck):
+                teile.append(stueck)
+                unklar = unklar or stueck.split()[-1].isalpha() and stueck.split()[-1].islower()  # „… zurücknehmen“, „… erledigt“
+        saetze += [", ".join(teile)] if teile else []
+    return "; ".join(saetze), gefordert and not unklar
 
 
 def deute(text: str, name: str | None, eintraege: list[dict] = ()) -> Auftrag | str | None:
     """Der Auftrag, eine Rückfrage nach genau der fehlenden Angabe oder None (kein Eigenbeleg verlangt). `eintraege` ist der
     Verlauf der Zahlung vor diesem Text; aus ihm zählen die Texte des Betreibers ab dem jüngsten Hinweis."""
-    name = (name or "").strip()
+    name = pdf.lesbar(name or "") or ""  # fremde Schrift: den Namen nennt der Betreiber
     start = max((i for i, e in enumerate(eintraege) if e["art"] == "hinweis"), default=0)
     verlauf = [e for e in eintraege[start:] if e["art"] != "fehler"]
     frage = next((f for f, wortlaut in FRAGEN.items() if verlauf and verlauf[-1]["art"] == "rueckfrage"
                   and verlauf[-1]["text"] == wortlaut), None)
-    if _NICHT.search(text) or not (frage or _WORT.search(text) or _KEINE.search(text)):
+    if not (frage or _WORT.search(text) or _KEINE.search(text)) or (eigen := _aussage(text)) is None:
         return None
-    if not frage and not _WORT.search(text) and zahlungshinweis.deute(text, name) is not None:
-        return None  # „keine Rechnung, Bankgebühr“ bleibt „Kein Beleg nötig“
-    # auf eine Rückfrage von Claude (anderer Wortlaut) folgt der Text als Antwort: der Hinweis davor gehört dazu
-    davor = [e["text"] for e in verlauf if e["art"] in ("hinweis", "antwort")] if verlauf and verlauf[-1]["art"] == "rueckfrage" else []
-    texte = [*davor, text]
-    antwort = " ".join(text.split())
-    gegenstand = antwort if frage in ("gegenstand", "beides") else "; ".join(
-        a for t in (davor if frage == "empfaenger" else texte) if (a := _aussage(t)))
-    empfaenger = name or (antwort if frage in ("empfaenger", "beides") else "")
-    verlangt = any(_WORT.search(t) for t in texte)
-    if not (gegenstand and empfaenger):
-        if not verlangt:
-            return None  # nichts gefordert: keine Rückfrage von hier
-        return FRAGEN["beides" if not (gegenstand or empfaenger) else "empfaenger" if gegenstand else "gegenstand"]
-    return Auftrag(empfaenger, gegenstand, "\n".join(texte), verlangt)
+    gegenstand, gefordert = eigen
+    if zahlungshinweis.deute(text, name) is not None:
+        if frage or not _WORT.search(text):
+            return None  # „keine Rechnung, Bankgebühr“ bleibt „Kein Beleg nötig“
+        gefordert = False
+    davor = [e["text"] for e in verlauf if e["art"] in ("hinweis", "antwort")]
+    frueher = "; ".join(a[0] for t in davor if (a := _aussage(t)) and a[0])
+    empfaenger = name
+    if frage in ("empfaenger", "beides") and gegenstand:
+        empfaenger = name or gegenstand
+        gegenstand = frueher or gegenstand
+    elif not gegenstand and frueher:
+        gegenstand, gefordert, text = frueher, False, "\n".join([*davor, text])
+    if (lateinisch := pdf.lesbar(gegenstand)) is None or (empfaenger := pdf.lesbar(empfaenger)) is None:
+        return FRAGEN["schrift"]
+    if lateinisch and empfaenger:
+        return Auftrag(empfaenger, lateinisch, text, gefordert and not frage)
+    if frage or not gefordert and not (_WORT.search(text) and lateinisch):
+        return None  # nichts gefordert oder schon gefragt: keine Rückfrage von hier
+    return FRAGEN["beides" if not (lateinisch or empfaenger) else "empfaenger" if lateinisch else "gegenstand"]
+
+
+def wortlaut(eintraege: list[dict]) -> str:
+    """Alle Texte des Betreibers zu einer Zahlung, für einen übernommenen Vorschlag."""
+    return "\n".join(e["text"] for e in eintraege if e["art"] in ("hinweis", "antwort"))
 
 
 def _tag(iso: str) -> str:

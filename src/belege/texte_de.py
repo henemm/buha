@@ -764,7 +764,8 @@ EIGENBELEG = {
     "angabe.erstellt": "Erstellt am", "angabe.ersteller": "Erstellt von",
     "grund": "Zu dieser Zahlung gibt es nach Angabe des Betreibers keine Rechnung.",
     "bank": "Abbuchung vom {tag} über {betrag}, Kennung {nr}",
-    "frage.gegenstand": "Wofür war die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
-    "frage.empfaenger": "An wen ging die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
-    "frage.beides": "An wen ging die Zahlung und wofür war sie? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "frage.gegenstand": "Wofür war die Zahlung? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.empfaenger": "An wen ging die Zahlung? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.beides": "An wen ging die Zahlung und wofür war sie? Danach schlage ich dir den Eigenbeleg vor.",
+    "frage.schrift": "Wofür war die Zahlung? Bitte in lateinischer Schrift, andere kann ich im Eigenbeleg nicht abbilden.",
 }
