@@ -634,7 +634,7 @@ function anhangZeigen(a) {
   angabenSetzen('#anhangAngaben', [...kurz, ['anhang.grund', a.grund],
     ['beleg.eingegangen', a.datum && tag(a.datum) + a.datum.slice(0, 4)],
     ['beleg.von', a.von], ['beleg.datei', a.dateiname]]); // #202: der Betreff steht in der Unterzeile
-  const konto = kontoAngabe(a), zeilen = $('#anhangAngaben').children; // #219: Konto direkt nach „Warum offen“
+  const konto = kontoAngabe(a), zeilen = $('#anhangAngaben').children; // #219: Konto direkt nach dem Grund
   const davor = zeilen[kurz.length - (a.grund ? 0 : 1)];
   if (konto) davor ? davor.after(konto) : $('#anhangAngaben').prepend(konto);
 }
