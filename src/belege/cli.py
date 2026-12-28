@@ -131,7 +131,8 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
             bestand=erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None,
             weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
             relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
-            geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")})
+            geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
+            linkabruf=linkabruf.lade)  # #277
     except imap.LESEFEHLER as ex:  # nur die Art des Fehlers, nie Inhalte
         print(f"Fehler beim Lesen des Firmenpostfachs: {ex if isinstance(ex, imap.Fehler) else type(ex).__name__}. "
               "Kein neuer Stand gespeichert.", file=sys.stderr)
