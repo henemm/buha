@@ -66,7 +66,7 @@ TEXTE = {
     "notiz.5.satz": "Im Konto-Menü kannst du jetzt selbst nach einer neuen Version suchen.",
     "notiz.5.punkt.1": "„Auf Neueres prüfen“ steht unter dem Namen deiner Version.",
     "notiz.5.punkt.2": "Wartet eine neue Version, steht dort „Aktualisieren“, auch wenn du auf der Karte „Später“ gewählt hast.",
-    "notiz.6.satz": "Belege kannst du jetzt überall in BuHa hineinziehen oder oben mit „Beleg geben“ auswählen.",
+    "notiz.6.satz": "Belege kannst du jetzt überall in BuHa hineinziehen oder oben mit „Beleg hochladen“ auswählen.",
     "notiz.6.punkt.1": "BuHa prüft die Datei zuerst und zeigt, ob sie zu einer Zahlung passt, schon da ist oder kein Beleg ist.",
     "notiz.6.punkt.2": "Abgelegt wird erst, wenn du es bestätigst.",
     "notiz.7.satz": "Die Meldung „Aktualisiert“ bleibt jetzt stehen, bis du „OK“ tippst, auch wenn schon eine neue Version bereitliegt.",
@@ -85,6 +85,7 @@ TEXTE = {
     "notiz.18.satz": "Die Meldung unten nach „Weglassen“ (mit „Rückgängig“) verschwindet jetzt nach einigen Sekunden von selbst.",  # #356
     "notiz.19.satz": "Beim Prüfen einer Buchung kannst du jetzt einen neuen Lieferanten anlegen: bei „Lieferant“ „Neuer Lieferant …“ wählen.",  # #374
     "notiz.19.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
+    "notiz.20.satz": "Der Knopf oben heißt jetzt „Beleg hochladen“ statt „Beleg geben“; der Ablauf ist unverändert.",  # #395
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -324,7 +325,7 @@ TEXTE = {
     "pruefen.ohne_zahlung.beleg": "Beleg ohne passende Zahlung.",
     "pruefen.ohne_zahlung.unklar": "Vielleicht ein Beleg ({regel}), ohne passende Zahlung.",
     # #254: Beleg an BuHa geben, Schritt 3: Knopf, Ziehen über der Seite, Ergebnisfenster (Entwurf A)
-    "geben.knopf": "Beleg geben",
+    "geben.knopf": "Beleg hochladen",
     "geben.schleier.titel": "Loslassen: BuHa prüft die Datei",
     "geben.schleier.satz": "Es wird noch nichts abgelegt.",
     "geben.eine": "Bitte nur eine Datei auf einmal.",

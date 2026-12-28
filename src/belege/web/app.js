@@ -14,7 +14,7 @@ const $ = s => document.querySelector(s);
 class NichtAngemeldet extends Error {}
 
 /** Zeitgrenze je Anfrage (#239, Kotoba #72), auch für den Antworttext; Abbruch zählt als Netzfehler. Kurz (10 s): Listen, Entscheidungen,
- * Suche. Lang (120 s): Beleg hochladen (bis 20 MB über Mobilfunk) und Übergabe erzeugen (der Dienst packt erst das Quartal). */
+ * Suche. Lang (120 s): Belegdatei senden (bis 20 MB über Mobilfunk) und Übergabe erzeugen (der Dienst packt erst das Quartal). */
 const GRENZE_MS = 10000, GRENZE_LANG_MS = 120000;
 async function anfrage(pfad, optionen = {}, lesen = jsonOderLeer, grenze = GRENZE_MS, mitschreiben = true) {
   const abbruch = new AbortController();
