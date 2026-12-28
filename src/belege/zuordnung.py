@@ -896,6 +896,24 @@ class Speicher:
             db.close()
         return True
 
+    def ergaenze_wie(self, mail_sha: str, datei_sha: str, jetzt: str) -> int:
+        """#278: Hängt die Datei an dieselben Zahlungen wie die Mail (gleicher Betrag, gleiche Regel); nur einfügen, nichts,
+        wenn die Datei schon einer anderen Zahlung gehört. Rückgabe: Zahl der neuen Zeilen."""
+        db = self._verbinde()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            zeilen = db.execute("SELECT finom_id, betrag, regel FROM zuordnung WHERE sha256 = ?", (mail_sha,)).fetchall()
+            eigene = {z["finom_id"] for z in zeilen}
+            fremd = any(z[0] not in eigene for z in db.execute("SELECT finom_id FROM zuordnung WHERE sha256 = ?", (datei_sha,)))
+            neu = 0 if fremd else sum(db.execute(
+                "INSERT OR IGNORE INTO zuordnung (finom_id, sha256, betrag, regel, zeitpunkt, programm) "
+                "VALUES (?, ?, ?, ?, ?, ?)", (z["finom_id"], datei_sha, z["betrag"], z["regel"], jetzt, PROGRAMM)).rowcount
+                for z in zeilen)
+            db.execute("COMMIT")
+        finally:
+            db.close()
+        return neu
+
     def vergeben(self, sha256: str) -> bool:
         """True, wenn die Datei schon einer Zahlung zugeordnet ist."""
         db = self._verbinde()

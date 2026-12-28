@@ -1,0 +1,31 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-278
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 12 items
+
+tests/test_linkreparatur.py .........FFF                                 [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: assert [('Mail_2027-...Zahlung(en)')] == [('Mail_2027-...ung ergänzt')]
+      
+      At index 0 diff: ('Mail_2027-01-01_Ihre_Quittung.eml', 'nachgeladen, an 1 Zahlung(en)') != ('Mail_2027-01-01_Ihre_Quittung.eml', 'nur Zuordnung ergänzt')
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:222: AssertionError: assert [('Mail_2027-...Zahlung(en)')] == [('Mail_2027-...ung ergänzt')]
+E   AssertionError: assert [('Mail_2027-...hne Zahlung')] == [('Mail_2027-...vollständig')]
+      
+      At index 0 diff: ('Mail_2027-01-01_Ihre_Quittung.eml', 'nachgeladen, ohne Zahlung') != ('Mail_2027-01-01_Ihre_Quittung.eml', 'schon vollständig')
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:240: AssertionError: assert [('Mail_2027-...hne Zahlung')] == [('Mail_2027-...vollständig')]
+E   AssertionError: assert [('Mail_2027-...hne Zahlung')] == [('Mail_2027-...vollständig')]
+      
+      At index 1 diff: ('Mail_2027-01-01_Ihre_Quittung.eml', 'nachgeladen, ohne Zahlung') != ('Mail_2027-01-01_Ihre_Quittung.eml', 'schon vollständig')
+      Use -v to get more diff
+/Users/hem/Developer/buha/.claude/worktrees/issue-278/tests/test_linkreparatur.py:253: AssertionError: assert [('Mail_2027-...hne Zahlung')] == [('Mail_2027-...vollständig')]
+=========================== short test summary info ============================
+FAILED tests/test_linkreparatur.py::test_278_link_datei_schon_als_anhang_im_archiv_nur_zuordnung_dann_vollstaendig
+FAILED tests/test_linkreparatur.py::test_278_link_datei_als_anhang_schon_an_der_zahlung_schon_vollstaendig
+FAILED tests/test_linkreparatur.py::test_278_doppelte_indexzeile_derselben_mail_nur_ein_abruf
+========================= 3 failed, 9 passed in 0.11s ==========================

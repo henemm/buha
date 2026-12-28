@@ -1,0 +1,18 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-278
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 299 items
+
+tests/test_linkreparatur.py ............                                 [  4%]
+tests/test_zuordnung.py ................................................ [ 20%]
+........................................................................ [ 44%]
+...........................................                              [ 58%]
+tests/test_cli.py ...................................................... [ 76%]
+.................                                                        [ 82%]
+tests/test_gmail.py ...........................                          [ 91%]
+tests/test_vorlage.py ..........................                         [100%]
+
+============================= 299 passed in 5.66s ==============================
