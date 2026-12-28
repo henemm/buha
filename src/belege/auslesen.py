@@ -246,7 +246,7 @@ DATUM_WORT = re.compile(r"\b(?:Rechnungsdatum|Invoice date|Date of issue|Date d[
                         r"|Datum|Date(?!\s+d[’']échéance))\b", re.I)  # #57: Fälligkeit ist kein Rechnungsdatum
 LEISTUNG_WORT = re.compile(r"Leistungsdatum|Lieferdatum|Leistungszeitraum|Service period|Billing period", re.I)
 NUMMER = re.compile(r"(?:Rechnung Nr\.?|Rechnungs-?Nr\.?|Rechnungs-?Nummer|Beleg-?Nr\.?|Beleg-?nummer"
-                    r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number"
+                    r"|Invoice (?:number|no\.?|N[°º])|Invoice #|Receipt number|Receipt #"
                     r"|Numéro de (?:facture|reçu)|N[°º] de facture|Facture n[°º]"
                     r"|Dokument-?(?:Nr\.?|nummer)|Dokument(?=[ \t]*:))[ \t]*:?[ \t]*", re.I)  # #57: französisch; #134: „Dokument:“
 # #135: Flugbelege tragen nur einen Buchungscode; er gilt nur, wenn keine andere Nummer gefunden wird
@@ -444,6 +444,10 @@ def _name_bis_rechtsform(zeile: str) -> str:
     return zeile[:ende].strip()
 
 
+# #358: Kopfzeile der Quittungen von Zahlungsdienstleistern; der Name steht zwischen „from“ und der Nummer
+QUITTUNG_KOPF = re.compile(r"(?:Your )?(?:Receipt|Invoice) from (.+?)(?:\s+(?:Receipt|Invoice) #\s*\S+)?", re.I)
+
+
 def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
     eigen = [e.lower() for e in regeln.empfaenger]
     # #66: Fließtext ist kein Name; ohne Rechtsform gilt die erste Zeile, es sei denn, sie ist
@@ -455,6 +459,8 @@ def _beteiligte(a: Angaben, zeilen: list[str], regeln: Regeln) -> None:
                                 and not KEIN_NAME.search(zeilen[i].strip()) and not _fliesstext(zeilen[i])]
     if kandidaten:
         a.aussteller = _name_bis_rechtsform(zeilen[kandidaten[0]])[:120]
+        if kopf := QUITTUNG_KOPF.fullmatch(a.aussteller):
+            a.aussteller = kopf[1]
         a.aussteller_anschrift = _anschrift(zeilen, kandidaten[0])
     for i, z in enumerate(zeilen):
         name = next((e for e in regeln.empfaenger if e.lower() in z.lower()), None)
