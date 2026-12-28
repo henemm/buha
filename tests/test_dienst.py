@@ -262,7 +262,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.5.satz": "Im Konto-Menü kannst du jetzt selbst nach einer neuen Version suchen.",  # #237 K1
         "notiz.5.punkt.1": "„Auf Neueres prüfen“ steht unter dem Namen deiner Version.",
         "notiz.5.punkt.2": "Wartet eine neue Version, steht dort „Aktualisieren“, auch wenn du auf der Karte „Später“ gewählt hast.",
-        "notiz.6.satz": "Belege kannst du jetzt überall in BuHa hineinziehen oder oben mit „Beleg geben“ auswählen.",
+        "notiz.6.satz": "Belege kannst du jetzt überall in BuHa hineinziehen oder oben mit „Beleg hochladen“ auswählen.",
         "notiz.6.punkt.1": "BuHa prüft die Datei zuerst und zeigt, ob sie zu einer Zahlung passt, schon da ist oder kein Beleg ist.",
         "notiz.6.punkt.2": "Abgelegt wird erst, wenn du es bestätigst.",
         "notiz.7.satz": "Die Meldung „Aktualisiert“ bleibt jetzt stehen, bis du „OK“ tippst, auch wenn schon eine neue Version bereitliegt.",  # #318
@@ -285,7 +285,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.16.satz": "Die Leiste unten schwebt jetzt über dem Inhalt: Listen und Belegvorschau reichen bis an den unteren Rand, und der letzte Eintrag lässt sich ganz darüber schieben.",  # #370
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
-        **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
+        **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -7177,9 +7177,9 @@ def test_versionswort_kein_festes_wort_in_web():
     assert texte_de.TEXTE["version.zeile"] == "So heißt die Version, die du gerade benutzt."
 
 
-# #254: Wortlaute des Entwurfs A aus #252 (Knopf „Beleg geben“, Schleier, Ergebnisfenster)
+# #254: Wortlaute des Entwurfs A aus #252 (Knopf „Beleg hochladen“, Schleier, Ergebnisfenster)
 WORTLAUTE_254 = {
-    "geben.knopf": "Beleg geben",
+    "geben.knopf": "Beleg hochladen",
     "geben.schleier.titel": "Loslassen: BuHa prüft die Datei",
     "geben.schleier.satz": "Es wird noch nichts abgelegt.",
     "geben.eine": "Bitte nur eine Datei auf einmal.",

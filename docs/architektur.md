@@ -450,7 +450,7 @@ je nach Urteil abgelegt oder gemerkt. Spec: [docs/specs/fast/beleg-ablegen.md](s
 Schritt 3 von „Beleg an BuHa geben“: die Bedienung in der Web-App über `pruefen` und `ablegen`. Spec:
 [docs/specs/fast/beleg-geben-oberflaeche.md](specs/fast/beleg-geben-oberflaeche.md).
 
-- **Zwei Wege hinein:** der Knopf „Beleg geben“ in der Kopfleiste (nur angemeldet) öffnet die Dateiauswahl; oder man zieht
+- **Zwei Wege hinein:** der Knopf „Beleg hochladen“ in der Kopfleiste (nur angemeldet) öffnet die Dateiauswahl; oder man zieht
   eine Datei auf irgendeine Seite, dann liegt ein Schleier („Loslassen: BuHa prüft die Datei“, „Es wird noch nichts
   abgelegt.“) darüber. Esc oder Verlassen des Fensters blendet ihn aus. Über dem Ablagefeld einer Zahlung gilt weiter das
   Nachreichen zu dieser Zahlung (#85). Mehrere Dateien auf einmal werden abgewiesen.

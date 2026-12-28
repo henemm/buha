@@ -10367,7 +10367,7 @@ def beleg_anfragen_254(seite):
 
 async def test_254_ac1_knopf_in_der_kopfleiste_waehlt_datei_fenster_zeigt_name_art_groesse(anhaenge_seite):
     seite = await anhaenge_seite([], zahlungen=zahlungen_254(), groesse=DESKTOP)
-    knopf = seite.locator(".top").get_by_role("button", name="Beleg geben", exact=True)
+    knopf = seite.locator(".top").get_by_role("button", name="Beleg hochladen", exact=True)
     await expect(knopf).to_be_visible()
     async with seite.expect_file_chooser() as wahl:
         await knopf.click()
@@ -10384,7 +10384,7 @@ async def test_254_ac1_knopf_in_der_kopfleiste_waehlt_datei_fenster_zeigt_name_a
 async def test_254_ac1_ohne_anmeldung_kein_knopf(buehne):
     seite = await buehne(anmelden=False)
     await expect(seite.locator("h1")).to_have_text("Anmelden")
-    await expect(seite.get_by_role("button", name="Beleg geben", exact=True)).to_be_hidden()
+    await expect(seite.get_by_role("button", name="Beleg hochladen", exact=True)).to_be_hidden()
 
 
 async def test_254_ac2_schleier_auf_jeder_seite_verschwindet_beim_verlassen_und_mit_esc(anhaenge_seite):
