@@ -372,7 +372,7 @@ def mit_link(fund: Fund, linkabruf, regeln, bekannt) -> tuple[Fund | None, str]:
             continue
         name = f"Link_{fund.empfangen[:10]}_{_kurzform(fund.info['betreff'] or '')}{ergebnis.endung}"
         text = erkennung.pdf_text(ergebnis.daten) if ergebnis.endung == ".pdf" else ""
-        link = Fund(fund.mail_id, LINK_TEIL, name, ergebnis.daten, fund.empfangen, fund.info, False, text)
+        link = Fund(fund.mail_id, LINK_TEIL, name, ergebnis.daten, fund.empfangen, fund.info, False, text, fund.quelle)
         # neutraler Name: der aus dem Betreff gebildete trüge das Belegwort der Mail und zählte schon als Merkmal
         urteil = erkennung.beurteile(f"link{ergebnis.endung}", link.daten, text, regeln, bekannt)
         if urteil.art == erkennung.BELEG:
