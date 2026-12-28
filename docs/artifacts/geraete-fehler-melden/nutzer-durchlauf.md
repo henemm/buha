@@ -65,3 +65,21 @@ cf29e8e4|9|verborgen|{}
 cf29e8e4|10|start|{"fassung":"8afe15022a21b856","online":true,"installiert":false,"helfer":true}
 cf29e8e4|11|anfrage|{"pfad":"/api/texte/de","dauer":2,"ergebnis":200}
 ```
+
+## Wiederholung nach Merge mit #336 (2026-12-28T10:59:04Z, Stand d297ab4, Fassung 258a45576892099d)
+
+Gleicher Ablauf in Chromium. App zeigt „Alles erledigt“ wie sonst. Beim Dienst:
+
+```
+8a790d5b|1|start|{"fassung":null,"online":true,"installiert":false,"helfer":false}
+8a790d5b|2|anfrage|{"pfad":"/api/texte/de","dauer":1,"ergebnis":200}
+8a790d5b|3|anfrage|{"pfad":"/api/aufgaben","dauer":1,"ergebnis":401}
+8a790d5b|4|anfrage|{"pfad":"/api/anmeldung/code","dauer":35,"ergebnis":200}
+8a790d5b|5|anfrage|{"pfad":"/api/anmeldung/pruefen","dauer":3,"ergebnis":200}
+8a790d5b|6|anfrage|{"pfad":"/api/aufgaben","dauer":2,"ergebnis":200}
+8a790d5b|7|fehler|{"meldung":"Uncaught Error: Probe Beleg-{n} an {adresse} {datei}","ort":null}
+8a790d5b|8|ablehnung|{"meldung":"Ablehnung  {n}"}
+8a790d5b|9|verborgen|{}
+8a790d5b|10|start|{"fassung":"258a45576892099d","online":true,"installiert":false,"helfer":true}
+8a790d5b|11|anfrage|{"pfad":"/api/texte/de","dauer":3,"ergebnis":200}
+```
