@@ -1,8 +1,7 @@
 """#284: Fenster „Claude“ in der Web-App (Variante A): Verbindungen sehen, trennen, Adresse kopieren.
 
-Dienst mit fester Uhr, eine erfundene Verbindung legt der Test über die echten OAuth-Wege des Dienstes an. Bis der
-Eintrag im Konto-Menü aus #266 im Hauptstand ist, öffnet jedes Element mit `data-oeffnet="claude"` das Fenster; der
-Test fügt dafür einen Knopf in die Kopfzeile ein. Alle Daten sind erfunden.
+Dienst mit fester Uhr, eine erfundene Verbindung legt der Test über die echten OAuth-Wege des Dienstes an. Das Fenster
+öffnet der Menüpunkt „Claude“ im Konto-Menü (#266, Merkmal `data-oeffnet="claude"`). Alle Daten sind erfunden.
 """
 import re
 from datetime import datetime, timezone
@@ -30,11 +29,6 @@ SCHRITTE = ["In Claude: Einstellungen › Konnektoren › Eigenen Konnektor hinz
 KOPIERT = "Kopiert."
 KOPIEREN_FEHLER = "Kopieren ging nicht. Markiere die Adresse und kopiere sie selbst."
 
-AUSLOESER = """() => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.oeffnet = 'claude'; b.textContent = 'Claude';
-    document.querySelector('header.top').append(b);
-}"""
 # WebKit von Playwright kennt keine Rechte für die Zwischenablage: writeText abfangen und den Wert merken.
 ABLAGE_ABFANGEN = """Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
     writeText: t => { window.__kopiert = t; return Promise.resolve(); }, readText: () => Promise.resolve(window.__kopiert)}});"""
@@ -60,7 +54,7 @@ async def verbindung_anlegen(app, uhr) -> dict:
 @pytest.fixture
 async def claude_seite(aiohttp_server, aiohttp_unused_port, browser, buha):
     """`oeffnen(schema, vorher)`: Dienst mit fester Uhr und einer Verbindung, angemeldeter Kontext in Ortszeit UTC (die
-    App zeigt Europe/Berlin), Startseite geladen, Auslöser `data-oeffnet="claude"` in der Kopfzeile. `seite.anfragen`
+    App zeigt Europe/Berlin), Startseite geladen; geöffnet wird über „Konto“ › „Claude“ (#266). `seite.anfragen`
     hält (Methode, Adresse) jeder Anfrage, `seite.verbindung` die erfundene Verbindung, `seite.oauth` den Speicher."""
     async def oeffnen(schema="hell", vorher=None):
         port = aiohttp_unused_port()
@@ -80,14 +74,14 @@ async def claude_seite(aiohttp_server, aiohttp_unused_port, browser, buha):
             await vorher(seite)
         await seite.goto(adresse + "/")
         await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-        await seite.evaluate(AUSLOESER)
         return seite
 
     return oeffnen
 
 
 async def claude_oeffnen(seite):
-    await seite.locator('[data-oeffnet="claude"]').click()
+    await seite.get_by_role("button", name="Konto", exact=True).click()
+    await seite.get_by_role("menuitem", name="Claude", exact=True).click()
     dialog = seite.locator("dialog#claude")
     await expect(dialog).to_have_attribute("open", "")
     await expect(dialog.get_by_text(SEIT_TEXT)).to_be_visible()
@@ -103,7 +97,7 @@ def trennen_posts(seite) -> list[str]:
 async def test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse(claude_seite):
     """GIVEN angemeldet mit einer erfundenen Verbindung WHEN der Auslöser „Claude“ gewählt wird THEN zeigt der Dialog
     Titel, Unterzeile, beide Daten (Europe/Berlin), „Trennen“, die fünf Schritte und die Adresse; Esc schließt ihn und
-    der Fokus steht wieder auf dem Auslöser."""
+    der Fokus steht wieder auf „Konto“ (#266)."""
     seite = await claude_seite()
     dialog = await claude_oeffnen(seite)
     await expect(seite.get_by_role("dialog", name="Claude", exact=True)).to_be_visible()
@@ -118,7 +112,7 @@ async def test_284_ac4_fenster_zeigt_verbindung_schritte_und_adresse(claude_seit
     assert any(m == "GET" and u.endswith("/api/claude") for m, u in seite.anfragen)  # frisch beim Öffnen
     await seite.keyboard.press("Escape")
     await expect(dialog).to_be_hidden()
-    await expect(seite.locator('[data-oeffnet="claude"]')).to_be_focused()
+    await expect(seite.get_by_role("button", name="Konto", exact=True)).to_be_focused()
 
 
 # ---- AC-5 -----------------------------------------------------------------------------------------------------------

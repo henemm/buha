@@ -246,9 +246,15 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.1.satz": "Bei einer neuen Version siehst du jetzt, was neu ist.",
         "notiz.1.punkt.1": "Vor dem Aktualisieren steht hier ein Satz dazu; „Mehr erfahren“ zeigt die Einzelheiten.",
         "notiz.1.punkt.2": "Nach dem Aktualisieren zeigt BuHa einmal, was seit deinem letzten Besuch neu ist.",
-        "notiz.1.punkt.3": "Jede Version hat einen Namen aus zwei Wörtern; du findest ihn unter „Tastenkürzel“.",
+        "notiz.1.punkt.3": "Jede Version hat einen Namen aus zwei Wörtern; du findest ihn oben rechts unter „Konto“.",
         "notiz.2.satz": "Auf dem Handy erklärt BuHa jetzt, wie es auf den Startbildschirm kommt.",  # #285
         "notiz.3.satz": "Die Zahl an „Aufgaben“ stimmt jetzt auch, wenn du während einer Entscheidung die Ansicht wechselst.",  # #294
+        # #266: Konto-Menü und Fenster „Was ist neu“, dazu Notiz 4
+        "konto.knopf": "Konto", "konto.version": "Version", "konto.neu": "Was ist neu", "neu.liste.titel": "Was ist neu",
+        "neu.liste.zeile": "Neueste Version zuerst.", "neu.liste.diese": "Diese Version",
+        "notiz.4.satz": "Oben rechts gibt es jetzt das Konto-Menü.",
+        "notiz.4.punkt.1": "Dort stehen der Name deiner Version, „Was ist neu“ und „Abmelden“.",
+        "notiz.4.punkt.2": "„Was ist neu“ zeigt die Neuerungen aller Versionen, die neueste zuerst.",
         **WORTLAUTE_284}  # #284: Fenster „Claude“
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 

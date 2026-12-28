@@ -206,9 +206,29 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .kuerzel li > span:first-child{width:110px;flex:none}
 .schalter{display:flex;align-items:center;gap:10px;margin-top:18px;font-weight:600}
 .schalter small{color:var(--muted);font-weight:400}
-.version{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--line)}
-.version b{display:block;font-weight:700}
-.version span{display:block;color:var(--muted);font-size:.875rem}
+/* #266: Konto-Menü oben rechts, Glas wie die Leiste; Fenster „Was ist neu“ */
+.konto{position:relative}
+.konto-knopf{display:flex;align-items:center;gap:6px}
+.konto-knopf svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.konto-knopf .pfeil{width:14px;height:14px}
+.konto-menue{position:absolute;z-index:9;right:0;top:calc(100% + 6px);min-width:15rem;max-width:calc(100vw - 32px);padding:6px;border-radius:18px;
+  background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:var(--glas-schatten)}
+.konto-kopf{padding:8px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.konto-kopf .ueber{display:block;margin:0 0 2px}
+.konto-kopf b{display:block;color:var(--accent);font:700 1.0625rem/1.3 var(--f-display)}
+.konto-kopf .zeile-klein{display:block;color:var(--muted);font-size:.8125rem}
+.konto-menue [role="menuitem"]{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0 10px;
+  border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-weight:600;text-align:left}
+.konto-menue [role="menuitem"]:hover,.konto-menue [role="menuitem"]:focus-visible{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.konto-menue [role="menuitem"]:disabled{color:var(--muted)}
+.konto-menue [role="menuitem"] svg{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.neu-liste{width:min(560px,calc(100% - 32px))}
+.neu-liste .dsub{margin:6px 0 10px}
+.notiz + .notiz{border-top:1px solid var(--line)}
+.notiz{padding:12px 0}
+.notiz-satz{margin:0}
+.notiz-satz .marke{margin-left:6px;white-space:nowrap}
+.notiz ul{margin:6px 0 0;padding-left:20px;color:var(--muted)}
 .knipser{appearance:none;-webkit-appearance:none;margin:0;flex:none;width:40px;height:24px;border-radius:99px;background:var(--line);position:relative;cursor:pointer}
 .knipser::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
 .knipser:checked{background:var(--accent)}

@@ -100,7 +100,8 @@ function knoepfe() {
 function ansicht(liste, titel, schritt) {
   $('#titel').textContent = T[titel];
   $('#anmeldung').hidden = liste;
-  $('#abmelden').hidden = $('#tasten').hidden = !liste;
+  $('#konto').hidden = $('#tasten').hidden = !liste;
+  menueZu();
   $('#leer').hidden = $('#fehler').hidden = $('#belege').hidden = $('#belegeLeer').hidden = true;
   $('#anhaenge').hidden = $('#leiste').hidden = $('#pruefen').hidden = $('#uebergabe').hidden = true;
   document.body.classList.remove('zeige-anhaenge', 'zeige-pruefen');
@@ -1866,11 +1867,11 @@ async function laufendesWort() {
     return (await holen('/api/version')).wort || null;
   } catch { return null; }
 }
-/** Zeile unten im Blatt; ohne Wort bleibt sie verborgen. */
+/** Kopf des Konto-Menüs (#266); ohne Wort entfällt er. */
 async function versionZeigen() {
   const wort = await laufendesWort();
   $('#versionWort').textContent = wort ?? '';
-  $('#version').hidden = !wort;
+  $('#kontoKopf').hidden = !wort;
 }
 // #238: Änderungsnotizen. Der Katalog hält je Auslieferung notiz.<n>.satz und notiz.<n>.punkt.<k>; der Merker je Gerät
 // die höchste Notiz, die dieses Gerät gezeigt bekam. Die Karte #neu zeigt entweder die wartende Fassung oder, nach dem
@@ -2080,7 +2081,6 @@ let vorFokus = null;
 function hilfeZeigen(von) {
   vorFokus = von instanceof Element ? von : document.activeElement; // WebKit fokussiert beim Klick keinen Knopf
   $('#hilfe').showModal();
-  versionZeigen();
   return true;
 }
 $('#hilfe').addEventListener('close', () => {
@@ -2143,7 +2143,7 @@ async function claudeLaden() {
   }
 }
 function claudeZeigen(von) {
-  claudeVon = von;
+  claudeVon = von.closest('#konto') ? $('#kontoKnopf') : von; // aus dem Menü: zurück auf „Konto“ (#266)
   $('#claudeKopiert').textContent = '';
   $('#claudeListe').replaceChildren();
   $('#claude').showModal();
@@ -2222,9 +2222,69 @@ const AKTIONEN = {
 const FRAGE = { Enter: () => $('#frageJa').click() || true, Escape: () => $('#frageNein').click() || true };
 const NATIV = { Enter: true }; // Enter auf einem Knopf oder Verweis (außer der gewählten Zeile) bleibt dessen Klick
 
+// ---- #266: Konto-Menü (WAI-ARIA Menu Button) und Fenster der Neuerungen (#neuListe) ---------------------------------
+const KONTO = $('#kontoKnopf'), MENUE = $('#kontoMenue');
+/** Bedienbare Menüpunkte, bei jedem Aufruf frisch: ohne verborgene (auch in verborgenem Vorfahren) und gesperrte. */
+const menuePunkte = () => [...MENUE.querySelectorAll('[role="menuitem"]')].filter(p => !p.closest('[hidden]') && !p.disabled);
+function menueAuf(letzter = false) {
+  MENUE.hidden = false;
+  KONTO.setAttribute('aria-expanded', 'true');
+  versionZeigen();
+  const punkte = menuePunkte();
+  punkte.at(letzter ? -1 : 0)?.focus();
+}
+function menueZu(zumKnopf = false) {
+  const m = $('#kontoMenue');
+  if (m.hidden) return;
+  m.hidden = true;
+  $('#kontoKnopf').setAttribute('aria-expanded', 'false');
+  if (zumKnopf) $('#kontoKnopf').focus();
+}
+KONTO.addEventListener('click', () => (MENUE.hidden ? menueAuf() : menueZu()));
+KONTO.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  menueAuf(e.key === 'ArrowUp');
+});
+MENUE.addEventListener('keydown', e => {
+  if (e.key === 'Tab') { e.stopPropagation(); return menueZu(); } // Tab verlässt nur das Menü, kein Reiterwechsel
+  if (e.key === 'Escape') { e.preventDefault(); return menueZu(true); }
+  const punkte = menuePunkte(), i = punkte.indexOf(document.activeElement), n = punkte.length;
+  const ziel = { ArrowDown: (i + 1) % n, ArrowUp: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+  if (ziel === undefined || !n) return;
+  e.preventDefault();
+  punkte[ziel].focus();
+});
+MENUE.addEventListener('click', e => { if (e.target.closest('[role="menuitem"]')) menueZu(); });
+document.addEventListener('click', e => { if (!e.target.closest('#konto')) menueZu(); });
+/** Alle Notizen des eigenen Katalogs, neueste zuerst; die höchste trägt die Marke neu.liste.diese. */
+function neuZeigen() {
+  const notizen = notizenSeit(T, 0, Infinity);
+  $('#neuListeNotizen').replaceChildren(...notizen.map((n, i) => {
+    const teil = satz('section', 'notiz', ''), kopf = satz('p', 'notiz-satz', '');
+    kopf.append(satz('b', '', n.satz));
+    if (i === 0) kopf.append(' ', satz('span', 'marke', T['neu.liste.diese']));
+    teil.append(kopf);
+    if (n.punkte.length) {
+      const liste = document.createElement('ul');
+      liste.append(...n.punkte.map(p => satz('li', '', p)));
+      teil.append(liste);
+    }
+    return teil;
+  }));
+  $('#neuListe').showModal();
+}
+$('#kontoNeu').addEventListener('click', neuZeigen);
+$('#neuListeZu').addEventListener('click', () => $('#neuListe').close());
+$('#neuListe').addEventListener('close', () => {
+  KONTO.focus();
+  if ($('#neuListe').contains(document.activeElement)) document.activeElement.blur(); // wie #hilfe (#88)
+});
+
 /** Kürzel nur nach der Anmeldung, nie im Eingabefeld, mit Strg/Cmd/Alt oder bei offener Übersicht. */
 function tasteDrueckt(e) {
-  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#claude').open || $('#nav').hidden) return;
+  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#claude').open || $('#neuListe').open
+    || !$('#kontoMenue').hidden || $('#nav').hidden) return;
   const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (buchstabenAus && BUCHSTABEN.includes(taste)) return;
   if (e.target.closest('input, textarea, select, [contenteditable]')) {

@@ -98,6 +98,17 @@ def knopf(seite, name):
     return seite.get_by_role("button", name=name, exact=True)
 
 
+def konto(seite):
+    """#266: Der Knopf „Konto“ steht, wo früher „Abmelden“ stand; „Abmelden“ ist ein Punkt in seinem Menü."""
+    return knopf(seite, "Konto")
+
+
+async def abmelden_waehlen(seite):
+    if await konto(seite).get_attribute("aria-expanded") != "true":
+        await konto(seite).click()
+    await seite.get_by_role("menuitem", name="Abmelden", exact=True).click()
+
+
 def verweis(seite, name):
     return seite.get_by_text(name, exact=True)
 
@@ -123,7 +134,7 @@ async def schritt_2(seite, adresse=ADRESSE):
 async def liste(seite):
     await expect(seite.locator("h1")).to_have_text("Aufgaben")
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
-    await expect(knopf(seite, "Abmelden")).to_be_visible()
+    await expect(konto(seite)).to_be_visible()
 
 
 async def code_anfordern(seite, buha, adresse=ADRESSE):
@@ -161,7 +172,7 @@ async def test_ac1_ohne_sitzung_zeigt_anmeldeseite(buehne):
     await expect(adressfeld(seite)).to_have_attribute("placeholder", "name@beispiel.de")
     await expect(seite.locator("#leer")).to_be_hidden()
     await expect(seite.get_by_text("Alles erledigt", exact=True)).to_be_hidden()
-    await expect(knopf(seite, "Abmelden")).to_be_hidden()
+    await expect(konto(seite)).to_be_hidden()
     await expect(seite.locator("#fehler")).to_be_hidden()
     # Feld und Knopf stehen direkt unter der Kopfzeile, der Knopf unter dem Feld.
     kopf = await seite.locator("h1").bounding_box()
@@ -237,11 +248,11 @@ async def test_ac3_ganzer_weg_ueber_die_ansicht(buehne):
     await expect(sichtbar(seite, "Keine Mail da? Schau im Spam-Ordner nach.")).to_be_visible()
     await expect(verweis(seite, "Neuen Code schicken")).to_be_visible()
     await expect(verweis(seite, "Andere Adresse")).to_be_visible()
-    await expect(knopf(seite, "Abmelden")).to_be_hidden()
+    await expect(konto(seite)).to_be_hidden()
     await code_eingeben(seite, code)
     await liste(seite)
-    # „Abmelden“ steht oben rechts in der Kopfzeile.
-    abmelden = await knopf(seite, "Abmelden").bounding_box()
+    # „Konto“ (mit „Abmelden“ im Menü, #266) steht oben rechts in der Kopfzeile.
+    abmelden = await konto(seite).bounding_box()
     kopf = await seite.locator("header").bounding_box()
     assert abmelden["x"] > HANDY[0] / 2
     assert kopf["y"] <= abmelden["y"] and abmelden["y"] + abmelden["height"] <= kopf["y"] + kopf["height"] + 1
@@ -354,7 +365,7 @@ async def test_ac4_eintrag_wird_bei_anmeldung_und_anderer_adresse_geloescht(bueh
     await liste(seite)
     assert set(await seite.evaluate(SPEICHER)) <= {MERKER}
     # Abmelden: kein Eintrag.
-    await knopf(seite, "Abmelden").click()
+    await abmelden_waehlen(seite)
     await schritt_1(seite)
     assert set(await seite.evaluate(SPEICHER)) <= {MERKER}
 
@@ -496,15 +507,15 @@ async def test_ac9_abmelden_zeigt_anmeldeseite(buehne):
     seite = await buehne.oeffnen()
     await code_eingeben(seite, await code_anfordern(seite, buehne.buha))
     await liste(seite)
-    await knopf(seite, "Abmelden").click()
+    await abmelden_waehlen(seite)
     await schritt_1(seite)
     await expect(adressfeld(seite)).to_have_value("")
     await expect(seite.locator("#leer")).to_be_hidden()
-    await expect(knopf(seite, "Abmelden")).to_be_hidden()
+    await expect(konto(seite)).to_be_hidden()
     assert await seite.evaluate(STATUS_AUFGABEN) == 401
     await seite.reload()
     await schritt_1(seite)
-    await expect(knopf(seite, "Abmelden")).to_be_hidden()
+    await expect(konto(seite)).to_be_hidden()
 
 
 async def test_ac9_nach_abmelden_ist_die_sitzung_beendet(buehne):
@@ -515,7 +526,7 @@ async def test_ac9_nach_abmelden_ist_die_sitzung_beendet(buehne):
     assert len(alt) == 1
     zweites = await buehne.kontext()
     await buehne.anmelden_im_kontext(zweites)
-    await knopf(seite, "Abmelden").click()
+    await abmelden_waehlen(seite)
     await schritt_1(seite)
     assert await buha_cookies(seite) == []
     # Mit dem alten Token: gesperrt.
@@ -535,14 +546,17 @@ async def test_ac9_netz_weg_beim_abmelden_sitzung_bleibt(buehne):
     await liste(seite)
     await seite.route("**/api/anmeldung/abmelden", lambda r: r.abort())
     async with seite.expect_event("requestfailed") as gescheitert:
-        await knopf(seite, "Abmelden").click()
+        await abmelden_waehlen(seite)
     assert "/api/anmeldung/abmelden" in (await gescheitert.value).url
     await liste(seite)
-    await expect(knopf(seite, "Abmelden")).to_be_enabled()
+    await expect(konto(seite)).to_be_enabled()
+    if await konto(seite).get_attribute("aria-expanded") != "true":
+        await konto(seite).click()
+    await expect(seite.get_by_role("menuitem", name="Abmelden", exact=True)).to_be_enabled()
     assert await seite.evaluate(STATUS_AUFGABEN) == 200
     assert len(await buha_cookies(seite)) == 1
     await seite.unroute("**/api/anmeldung/abmelden")
-    await knopf(seite, "Abmelden").click()
+    await abmelden_waehlen(seite)
     await schritt_1(seite)
     assert await seite.evaluate(STATUS_AUFGABEN) == 401
 

@@ -31,7 +31,15 @@
       <a id="navUebergabe" href="/#uebergabe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l4 4 4-4M8 17V7a3 3 0 013-3h9"/><path d="M14 20h6"/></svg><span data-t="nav.uebergabe"></span></a>
     </nav>
     <button type="button" id="tasten" class="tk" data-tk="tasten.knopf" hidden></button>
-    <button type="button" id="abmelden" class="abmelden" data-t="aufgaben.abmelden" hidden></button>
+    <div class="konto" id="konto" hidden>
+      <button type="button" id="kontoKnopf" class="abmelden konto-knopf" aria-haspopup="menu" aria-expanded="false" aria-controls="kontoMenue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg><span data-t="konto.knopf"></span><svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="konto-menue" id="kontoMenue" role="menu" aria-labelledby="kontoKnopf" hidden>
+        <div class="konto-kopf" id="kontoKopf" role="none" hidden><span class="ueber" data-t="konto.version"></span><b id="versionWort"></b><span class="zeile-klein" data-t="version.zeile"></span></div>
+        <button type="button" role="menuitem" tabindex="-1" id="kontoNeu"><span data-t="konto.neu"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" role="menuitem" tabindex="-1" data-oeffnet="claude" data-t="claude.titel"></button>
+        <button type="button" role="menuitem" tabindex="-1" id="abmelden" data-t="aufgaben.abmelden"></button>
+      </div>
+    </div>
   </header>
   <main>
     <section id="anmeldung" class="anmeldung" hidden>
@@ -291,7 +299,11 @@
     </ul></div>
   </div>
   <label class="schalter"><input type="checkbox" id="ohneBuchstaben" class="knipser"><span data-t="hilfe.aus"></span><small data-t="hilfe.aus.hinweis"></small></label>
-  <p class="version" id="version" hidden><b id="versionWort"></b><span data-t="version.zeile"></span></p>
+</dialog>
+<dialog id="neuListe" class="dialog neu-liste" aria-labelledby="neuListeTitel">
+  <div class="dkopfz"><h2 id="neuListeTitel" data-t="neu.liste.titel"></h2><button type="button" id="neuListeZu" class="zu"><span data-t="hilfe.zu"></span><kbd aria-hidden="true" data-t="taste.esc"></kbd></button></div>
+  <p class="dsub" data-t="neu.liste.zeile"></p>
+  <div id="neuListeNotizen"></div>
 </dialog>
 <dialog id="claude" class="dialog" aria-labelledby="claudeTitel">
   <div class="dkopfz"><h2 id="claudeTitel" data-t="claude.titel"></h2><button type="button" id="claudeZu" class="zu"><span data-t="hilfe.zu"></span><kbd aria-hidden="true" data-t="taste.esc"></kbd></button></div>
