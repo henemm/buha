@@ -1,17 +1,17 @@
-# #326 nach Rebase auf origin/main (4177465)
+# #326 nach Rebase auf origin/main (5c4685a: #316, #328)
 ============================= test session starts ==============================
 platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
 rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-326-neueres
 configfile: pyproject.toml
 plugins: aiohttp-1.1.1, asyncio-1.5.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
-collected 976 items / 894 deselected / 82 selected
+collected 1002 items / 894 deselected / 108 selected
 
-tests/test_oberflaeche.py .............................................. [ 56%]
-....................................                                     [100%]
+tests/test_oberflaeche.py .............................................. [ 42%]
+..............................................................           [100%]
 
 Browserstarts: chromium=1, webkit=1, chromium-kanal=0
-================ 82 passed, 894 deselected in 134.77s (0:02:14) ================
+=============== 108 passed, 894 deselected in 146.23s (0:02:26) ================
 exit=0
 ============================= test session starts ==============================
 platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
@@ -19,11 +19,11 @@ rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-326-neueres
 configfile: pyproject.toml
 plugins: aiohttp-1.1.1, asyncio-1.5.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
-collected 6 items
+collected 7 items
 
-tests/test_notizen.py ......                                             [100%]
+tests/test_notizen.py .......                                            [100%]
 
-============================== 6 passed in 0.04s ===============================
+============================== 7 passed in 0.04s ===============================
 exit=0
 ============================= test session starts ==============================
 platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
@@ -35,5 +35,5 @@ collected 666 items / 649 deselected / 17 selected
 
 tests/test_dienst.py .................                                   [100%]
 
-====================== 17 passed, 649 deselected in 0.74s ======================
+====================== 17 passed, 649 deselected in 0.26s ======================
 exit=0
