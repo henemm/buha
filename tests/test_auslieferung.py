@@ -856,3 +856,53 @@ def test_vorgezogener_ordner_ueberschreibt_keine_fremde_datei(u):
     assert (u.klon / "f.txt").read_text() == "nur hier\n"
     assert u.kopf() == neu and _inhalt(u.gescheitert) == mitte
     assert u.neustarts() == [] and len(u.meldungen()) == 1 and not u.stempel.exists()
+
+
+# --- #390: mehrere gescheiterte Stände -------------------------------------------------------
+
+
+def test_zwei_gescheiterte_vorgaenger_wechseln_sich_nicht_ab(u):
+    """GIVEN drei neue Commits, die Tests des neuesten laufen noch, die beiden Vorgänger sind grün,
+    scheitern aber beim Einspielen (pip bzw. Neustart)
+    WHEN das Skript dreimal läuft
+    THEN wird jeder Vorgänger genau einmal versucht und genau einmal gewarnt, der dritte Lauf
+    nimmt nichts zurück, startet nichts neu und wartet mit Stempel; gescheitert nennt beide."""
+    erster = u.neuer_stand("Erfundener Stand 2")
+    mitte = u.neuer_stand("Erfundener Stand 3")
+    neu = u.neuer_stand("Erfundener Stand 4")
+    steuerung = {"GH_ZUSTAENDE": _zustaende(**{neu: "in_progress"}),
+                 "PIP_SCHEITERT_BEI": erster, "SUDO_SCHEITERT_BEI": mitte}
+    for _ in range(3):
+        u.stempel.unlink(missing_ok=True)
+        erg = u.starte(**steuerung)
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.stempel.exists()
+    assert len([z for z in u.log("pip") if z.endswith("@" + erster)]) == 1
+    assert len([z for z in u.neustarts() if z.endswith("@" + mitte)]) == 1
+    assert len(u.meldungen()) == 2
+    assert u.kopf() == u.alt and _inhalt(u.ausgeliefert) == u.alt
+    assert set(_inhalt(u.gescheitert).splitlines()) == {erster, mitte}
+
+
+def test_gescheitert_behaelt_die_letzten_zehn(u):
+    """GIVEN gescheitert nennt schon zehn Commits
+    WHEN ein weiterer Commit beim Einspielen scheitert
+    THEN stehen dort die letzten zehn: der älteste fällt heraus, der neue steht als letzter."""
+    alte = [f"{i:040x}" for i in range(1, 11)]
+    u.gescheitert.write_text("\n".join(alte) + "\n")
+    neu = u.neuer_stand()
+    erg = u.starte(SUDO_SCHEITERT_BEI=neu)
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    zeilen = _inhalt(u.gescheitert).splitlines()
+    assert zeilen == alte[1:] + [neu]
+
+
+def test_alter_gescheiterter_eintrag_sperrt_weiter(u):
+    """GIVEN gescheitert nennt den neuesten Commit in einer früheren Zeile, nicht in der letzten
+    WHEN das Skript läuft
+    THEN wird er nicht erneut versucht."""
+    neu = u.neuer_stand()
+    u.gescheitert.write_text(neu + "\n" + "f" * 40 + "\n")
+    erg = u.starte()
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == u.alt and u.neustarts() == [] and u.meldungen() == []

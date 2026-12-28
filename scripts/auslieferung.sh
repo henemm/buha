@@ -5,8 +5,8 @@
 # für genau diesen Commit grün ist, und startet buha und buha-abnahme neu. Laufen dessen Tests noch,
 # kommt der neueste grüne Vorgänger, auch wenn der Ordner schon weiter vorgezogen ist (#386).
 # Scheitert ein Schritt, wird der alte Stand wiederhergestellt, der Commit unter
-# daten/auslieferung/gescheitert vermerkt und einmal per Telegram gewarnt. Den Erfolgsstempel
-# überwacht das Server-Monitoring (außerhalb dieses Repos).
+# daten/auslieferung/gescheitert vermerkt (eine Zeile je Commit, die letzten 10, #390) und einmal
+# per Telegram gewarnt. Den Erfolgsstempel überwacht das Server-Monitoring (außerhalb dieses Repos).
 set -euo pipefail
 
 REPO="${AUSLIEFERUNG_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -23,9 +23,16 @@ melden() {
     "$MELDEN" --topic actions "$1" || echo "Warnung konnte nicht gesendet werden."
 }
 
+# Hängt den Commit an die Liste der gescheiterten an und behält die letzten 10 (#390).
 vermerke_gescheitert() {
-    mkdir -p "$STAND"
-    echo "$1" > "$STAND/gescheitert"
+    local liste
+    mkdir -p "$STAND" || return 1
+    liste=$({ cat "$STAND/gescheitert" 2>/dev/null || true; echo "$1"; } | tail -n 10) || return 1
+    printf '%s\n' "$liste" > "$STAND/gescheitert"
+}
+
+ist_gescheitert() {
+    grep -qx "$1" "$STAND/gescheitert" 2>/dev/null
 }
 
 # Prüft einen Dienst bis zu WARTEZEIT Sekunden: Antwort 200 mit "ok": true. 0 heißt ein Versuch.
@@ -125,7 +132,7 @@ testergebnis() {
 gruener_vorgaenger() {
     local alt="$1" neu="$2" sha ergebnis
     for sha in $(git rev-list --first-parent -n 10 "$alt..$neu~1"); do
-        [ "$sha" != "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ] || continue
+        ! ist_gescheitert "$sha" || continue
         ergebnis=$(testergebnis "$sha") || continue
         if [ "$ergebnis" = "completed success" ]; then
             echo "$sha"
@@ -164,7 +171,7 @@ ausliefern() {
     if [ "$neu" = "$alt" ]; then
         stempeln; return 0
     fi
-    if [ "$neu" = "$(cat "$STAND/gescheitert" 2>/dev/null || true)" ]; then
+    if ist_gescheitert "$neu"; then
         echo "${neu:0:7} ist schon gescheitert und wird nicht erneut versucht."
         return 1
     fi

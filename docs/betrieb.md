@@ -95,11 +95,12 @@ es ihn per fast-forward ein, installiert (`pip install -e '.[google,web]'`), pr�
   Monitor zeigt „pausiert“. Weiter mit `rm ~/henemm-buchfuhrung/daten/auslieferung.aus`.
 - **Programmumgebung:** Lässt sich pip in `.venv` nicht starten, legt das Skript die Umgebung vor dem Einspielen neu an
   (#46). `.venv` gehört nie ins Repo, ein Test wacht darüber.
-- **Stand-Dateien** unter `daten/auslieferung/`: `ausgeliefert` nennt den Commit, der läuft; `gescheitert` den Commit,
-  dessen Einspielen gescheitert ist (samt fast-forward) und der nicht noch einmal versucht wird; `rot` den Commit mit
+- **Stand-Dateien** unter `daten/auslieferung/`: `ausgeliefert` nennt den Commit, der läuft; `gescheitert` die Commits
+  (eine Zeile je Commit, die letzten 10, #390), deren Einspielen gescheitert ist (samt fast-forward) und die nicht noch
+  einmal versucht werden; `rot` den Commit mit
   roten Tests (`failure`, `timed_out`, `startup_failure`, `action_required`), für den schon gewarnt wurde. Rot sperrt
   nicht: wird der Lauf desselben Commits wiederholt und grün, spielt der nächste Lauf ihn ein. Ohne `ausgeliefert`
-  übernimmt der erste Lauf den jetzigen `HEAD`. Einen gescheiterten Commit erneut versuchen: `gescheitert` löschen.
+  übernimmt der erste Lauf den jetzigen `HEAD`. Einen gescheiterten Commit erneut versuchen: seine Zeile in `gescheitert` löschen.
 - **Rücknahme:** Scheitert pip, Rauchtest, Neustart oder Gesundheit, setzt das Skript den Klon auf den alten Commit
   zurück, installiert ihn, startet beide Dienste neu und prüft sie. Je gescheitertem Commit kommt genau eine Warnung
   per Telegram (Topic „actions“) mit Commit, Grund und ob der alte Stand wieder antwortet; bei Erfolg keine Meldung.
