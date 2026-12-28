@@ -10704,3 +10704,46 @@ def test_326_ac5_text_und_notiz_im_katalog_nicht_in_app_js():
     quelle = (dienst.WEB / "app.js").read_text(encoding="utf-8")
     for wort in ("erst speichern", "während du noch schreibst"):
         assert wort not in quelle, wort
+
+
+# ==== #363: „Zuordnen“ bei einer Mail mit nicht ladbarem Rechnungslink: der Grund steht sichtbar am Knopf ===========
+
+GRUND_363 = "Rechnung per Link nicht erreichbar"
+
+
+async def _seite_363(anhaenge_seite, monkeypatch, groesse=BREIT):
+    """Echter Weg ohne vorgetäuschte Antwort: eine offene Mail ohne Anhang mit Rechnungslink (Absender wie die Zahlung,
+    ein Tag früher), der Abruf scheitert (erfunden, nie das Netz); dazu zwei Zahlungen, damit die Liste nicht leer ist."""
+    from conftest import abruf_249, link_fall, zahlung
+
+    from belege.eingang import linkabruf
+
+    monkeypatch.setattr(linkabruf, "lade", abruf_249(None, GRUND_363))
+
+    async def vorher(seite):
+        h = link_fall(seite.m, betreff="Ihre Quittung")
+        zustand = seite.m.zustand()
+        zustand["anhaenge"][h].update(von="Beispiel Shop <rechnung@shop.example>", datum=tag_vor(31))
+        with open(seite.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+            json.dump(zustand, f)
+
+    return await anhaenge_seite([], groesse=groesse, vorher=vorher, zahlungen=[
+        zahlung("Z-363", tag_vor(30), -11900, "Beispiel Shop GmbH", "Bestellung"),
+        zahlung("Z-ANDERE", tag_vor(40), -2500, "Muster Verlag KG", "Abo")])
+
+
+@pytest.mark.parametrize("groesse", [BREIT, (1280, 720)])
+async def test_363_zuordnen_link_nicht_ladbar_grund_im_blick_zahlung_bleibt(anhaenge_seite, monkeypatch, groesse):
+    # GIVEN die Zahlung mit dem Vorschlag „Mail ohne Anhang“ (Absender passt, 1 Tag später) ist gewählt
+    seite = await _seite_363(anhaenge_seite, monkeypatch, groesse)
+    await zahlung_waehlen(seite, 0)
+    zeile = vorschlag_zeile(seite, "Mail ohne Anhang")
+    await expect(zeile).to_have_count(1)
+    await expect(zeile.get_by_text("Absender passt", exact=True)).to_be_visible()
+    # WHEN „Zuordnen“ (wie der Betreiber: der Knopf ist im Blick, die Seite ist nicht gescrollt)
+    await zeile.get_by_role("button", name="Zuordnen", exact=True).click()
+    # THEN der Satz mit dem Grund steht im Blick, ohne zu scrollen; die Zahlung bleibt
+    satz = vorschlaege_kasten(seite).get_by_text(re.compile(GRUND_363))
+    await expect(satz).to_be_visible()
+    await expect(satz).to_be_in_viewport()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
