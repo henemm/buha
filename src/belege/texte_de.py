@@ -82,6 +82,7 @@ TEXTE = {
     "notiz.15.satz": "Bei einem neuen Lieferanten steht im Hinweis unter „Stimmt so“ jetzt „dieses Lieferanten“ statt des Dateinamens, bis du einen Lieferanten wählst.",  # #371
     "notiz.16.satz": "Die Leiste unten schwebt jetzt über dem Inhalt: Listen und Belegvorschau reichen bis an den unteren Rand, und der letzte Eintrag lässt sich ganz darüber schieben.",  # #370
     "notiz.17.satz": "Zu deinem Hinweis an einer Zahlung gibt es höchstens eine Rückfrage; deine Angaben gelten, und sonst steht dort der direkte Weg „Beleg nachreichen“.",  # #401
+    "notiz.18.satz": "Die Meldung unten nach „Weglassen“ (mit „Rückgängig“) verschwindet jetzt nach einigen Sekunden von selbst.",  # #356
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",

@@ -656,8 +656,11 @@ function leisteZeigen(schluessel, a) {
   $('#leisteMeldung').hidden = true;
   $('#rueckgaengig').hidden = schluessel !== 'anhang.weggelassen';
   $('#leiste').hidden = false;
-  if (schluessel === 'anhang.archiviert') leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
+  leisteAusblenden(schluessel === 'anhang.weggelassen' ? LEISTE_MIT_RUECKGAENGIG_MS : 4000);
 }
+/** #356 (BED-04): Jede Bestätigung blendet von selbst aus; mit „Rückgängig“ etwas später, damit man es erreicht. */
+const LEISTE_MIT_RUECKGAENGIG_MS = 6000;
+function leisteAusblenden(ms) { leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, ms); }
 /** POST an den Dienst (mit JSON-Körper, wenn angegeben) -> [Status, Fehlerwort]; [0, null] bei Netzfehler. */
 async function postSenden(pfad, koerper) {
   try {
@@ -710,6 +713,7 @@ function leisteZahlung(p, immer = false) {
   $('#leisteMeldung').hidden = true;
   $('#rueckgaengig').hidden = false;
   $('#leiste').hidden = false;
+  leisteAusblenden(LEISTE_MIT_RUECKGAENGIG_MS);
 }
 /** Grund senden: bei Erfolg verschwindet die Zahlung, die nächste ist gewählt; sonst bleibt sie mit der Meldung gewählt. */
 async function keinBeleg() {
