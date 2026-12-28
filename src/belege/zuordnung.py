@@ -4,7 +4,7 @@ Die Tabelle `transaktion`, Archiv und Manifest werden nur gelesen. `zuordnung` w
 jederzeit neu erzeugbarer Zwischenstand von `auslesen.lies`. `ohne_beleg` (#84) hält Zahlungen, für die „Kein Beleg nötig“
 gewählt wurde, mit Grund und Zeitpunkt; `ohne_beleg_regel` (#155) hält die Regel „für alle Zahlungen dieser Gegenpartei“,
 die erst beim Lesen wirkt (nichts wird in `ohne_beleg` kopiert). `datev_deckung` (#156) hält Zahlungen, deren Beleg im DATEV-Bestand liegt
-(nie im Archiv); sie wird erst beim ersten Eintrag angelegt. `einspruch` (#375, ADR-0040) hält „Stimmt nicht“ (kein Beleg,
+(nie im Archiv); sie wird erst beim ersten Eintrag angelegt. `einspruch` (#375, ADR-0041) hält „Stimmt nicht“ (kein Beleg,
 falsche Zahlung) und dessen Rücknahme, nur ergänzt; Leser nehmen `lesend`, das nur geltende Zuordnungen zeigt.
 """
 from __future__ import annotations

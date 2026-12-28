@@ -1935,6 +1935,23 @@ async def test_22_ac1_offene_neueste_zuerst_nur_feste_felder_und_auswahl(buchung
     assert str(c.m.konfig.zustand_pfad.parent) not in roh and "beispiel-" not in roh  # keine Pfade, keine Kennungen
 
 
+async def test_375_kein_beleg_fehlt_in_der_pruefung_falsche_zahlung_bleibt_pruefbar(buchungen_client):
+    from belege import zuordnung
+
+    c = await buchungen_client()
+    s, sha = zuordnung.Speicher(c.m.bewegungen), c.sha["hosting-4471.pdf"]
+    s.speichere({}, [("Z-375", sha, 11900, "name")], "2026-12-20T05:17:00+00:00")
+    namen = lambda daten: [x["dateiname"] for x in daten["buchungen"]]
+    vorher = namen(await _aufgaben(c))
+    assert "hosting-4471.pdf" in vorher
+    assert s.stimmt_nicht(sha, "falsche_zahlung", "2026-12-21T08:00:00+00:00") == ["Z-375"]
+    assert namen(await _aufgaben(c)) == vorher
+    assert s.stimmt_nicht(sha, "kein_beleg", "2026-12-21T08:01:00+00:00") == []
+    assert namen(await _aufgaben(c)) == [n for n in vorher if n != "hosting-4471.pdf"]
+    s.stimmt_nicht_zurueck(sha, "2026-12-21T08:02:00+00:00")
+    assert namen(await _aufgaben(c)) == vorher
+
+
 async def test_22_ac15_stufe_und_grund_unveraendert_aus_96(buchungen_client):
     c = await buchungen_client()
     from belege import buchungen

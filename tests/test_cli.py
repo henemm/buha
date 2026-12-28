@@ -147,6 +147,28 @@ def test_19_ac7_zuordnen_zweimal(tmp_path, capsys):
     assert _stand(tmp_path) == vorher
 
 
+@pytest.mark.parametrize("grund", ["falsche_zahlung", "kein_beleg"])
+def test_375_lauf_bildet_ein_geloestes_paar_nicht_wieder(tmp_path, capsys, grund):
+    """Echter Weg: einlesen, `zuordnen`, „Stimmt nicht“, `zuordnen` erneut; Archiv und Manifest bleiben unverändert."""
+    from belege import zuordnung
+
+    cfg = _zuordnen_bestand(tmp_path)
+    vorher = _stand(tmp_path)
+    assert main(cfg + ["zuordnen"]) == 0
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    [(_, sha)] = s.lese()[1]
+    assert s.stimmt_nicht(sha, grund, "2026-04-12T08:00:00+00:00") == ["T1"]
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    aus = capsys.readouterr().out
+    assert AUSGABE.fullmatch(aus) and "0 neu zugeordnet, 0 insgesamt zugeordnet" in aus
+    assert s.lese()[1] == [] and _paare(tmp_path) == [("T1", 11900, "name")]  # die alte Zeile steht unverändert da
+    assert s.stimmt_nicht_zurueck(sha, "2026-04-13T08:00:00+00:00") == ["T1"]
+    assert main(cfg + ["zuordnen"]) == 0
+    assert "0 neu zugeordnet, 1 insgesamt zugeordnet" in capsys.readouterr().out
+    assert _stand(tmp_path) == vorher
+
+
 def test_19_ac8_ohne_tabelle_transaktion(tmp_path, capsys):
     (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
     assert main(["--config", str(tmp_path / "config.toml"), "zuordnen"]) == 0
