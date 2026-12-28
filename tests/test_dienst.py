@@ -1936,10 +1936,14 @@ async def test_22_ac1_offene_neueste_zuerst_nur_feste_felder_und_auswahl(buchung
 
 
 async def test_375_kein_beleg_fehlt_in_der_pruefung_falsche_zahlung_bleibt_pruefbar(buchungen_client):
-    from belege import zuordnung
+    from belege import bewegungen, zuordnung
 
     c = await buchungen_client()
     s, sha = zuordnung.Speicher(c.m.bewegungen), c.sha["hosting-4471.pdf"]
+    bewegungen.Speicher(c.m.bewegungen).speichere([
+        {"id": "Z-375", "amount": 119.0, "direction": "Outgoing", "status": "Completed", "currency": "EUR",
+         "executed": "2026-12-19T09:00:00Z", "participantName": "Muster Hosting GmbH", "description": "Erfundene Zahlung"}],
+        "2026-12-20T05:17:00+00:00")
     s.speichere({}, [("Z-375", sha, 11900, "name")], "2026-12-20T05:17:00+00:00")
     namen = lambda daten: [x["dateiname"] for x in daten["buchungen"]]
     vorher = namen(await _aufgaben(c))
