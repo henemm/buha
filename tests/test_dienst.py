@@ -227,7 +227,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zhinweis.senden": "Senden", "zhinweis.antworten": "Antworten", "zhinweis.uebernehmen": "Übernehmen",
         "zhinweis.verwerfen": "Verwerfen",
         "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
-                               "„Übernehmen“ klickst.",
+                               "„Übernehmen“ klickst. Nur wenn du zu einer Zahlung einen Eigenbeleg verlangst, wird er "
+                               "sofort erstellt und abgelegt.",
+        "eigenbeleg.erledigt": "Eigenbeleg erstellt und abgelegt: {name}", "quelle.eigenbeleg": "Eigenbeleg aus BuHa",  # #361
         # #236: Versionswort im Hinweis und im Tastenkürzel-Blatt
         "version.satz": "{wort} · BuHa lädt dabei einmal neu.", "version.zeile": "So heißt die Version, die du gerade benutzt.",
         # #285: Hilfe zum Installieren (Wortlaut aus der Spec, Entwurf A)
@@ -293,6 +295,10 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.19.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
         "notiz.20.satz": "Der Knopf oben heißt jetzt „Beleg hochladen“ statt „Beleg geben“; der Ablauf ist unverändert.",  # #395
         "notiz.21.satz": "Offene Anhänge zeigen jetzt gleich, an wen das Geld geht, wie viel und wofür, dazu einen Satz, was zu tun ist.",  # #359
+        "notiz.22.satz": "Gibt es zu einer Zahlung keine Rechnung, erstellt BuHa jetzt einen Eigenbeleg.",  # #361
+        "notiz.22.punkt.1": "Schreib im Hinweis zur Zahlung zum Beispiel „Eigenbeleg für Parken am Bahnhof“. Er wird sofort erstellt und liegt dann für immer im Archiv.",
+        "notiz.22.punkt.2": "Ist etwas unklar, fragt BuHa nach oder schlägt ihn erst vor.",
+        "notiz.22.punkt.3": "Vorsteuer wird dabei nicht abgezogen, dafür braucht es eine echte Rechnung.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
@@ -7942,3 +7948,248 @@ async def test_400_alter_gegebener_beleg_ohne_angabe_im_hinweis_kein_kandidat(za
     await _warte_206(c, "rueckfrage")
     (eingabe,) = claude.eingaben
     assert _kandidatenzeilen_247(eingabe, DATEI_400) == []
+
+
+# ==== #361: Eigenbeleg aus dem Hinweis (ADR-0040): nur auf Forderung sofort, sonst als Vorschlag =====================
+
+def _archiv_361(c):
+    """(meta, Text der PDF) je archiviertem Beleg."""
+    import io
+
+    from pypdf import PdfReader
+
+    from belege import archiv
+
+    a = archiv.LokalesArchiv(c.m.konfig.archiv_pfad)
+    return [(json.loads(a.lese(archiv.meta_schluessel(e.sha256))),
+             "\n".join(s.extract_text() for s in PdfReader(io.BytesIO(a.lese(archiv.dokument_schluessel(e.sha256)))).pages))
+            for e in c.m.index()]
+
+
+async def _client_361(zahlungen_client, betrag=-2345, name="Muster Ladestrom GmbH", **umgebung):
+    from conftest import zahlung
+
+    return await zahlungen_client([zahlung("Z1", "2026-11-30", betrag, name, "Karte 0000"),
+                                   zahlung("Z2", "2026-11-29", -300, LIEFERANT_205, "Rechnung 4712")], anhaenge=[], **umgebung)
+
+
+async def test_361_geforderter_eigenbeleg_liegt_im_archiv_und_die_zahlung_ist_belegt(zahlungen_client):
+    c = await _client_361(zahlungen_client)
+    text = "Bitte Eigenbeleg erstellen: Ladung Firmenwagen XX-YY 123. Es gibt keine Rechnung."
+    antwort = await _hinweis_205(c, "Z1", text)
+    assert antwort.status == 200, await antwort.text()
+    daten = await antwort.json()
+    assert daten["eigenbeleg"] is True and [(e["art"], e["text"]) for e in daten["verlauf"]] == [("hinweis", text)]
+    (meta, pdf), = _archiv_361(c)
+    assert meta["quelle"] == "eigenbeleg" and meta["quell_info"] == {"finom_id": "Z1"} and meta["format"] == "pdf"
+    assert meta["dateiname"] == "Eigenbeleg_2026-11-30_Muster-Ladestrom-GmbH.pdf"
+    for stueck in ("Eigenbeleg, kein Vorsteuerabzug", "30.11.2026", "23,45 EUR", "Muster Ladestrom GmbH",
+                   "Ladung Firmenwagen XX-YY 123", "Z1", "chefin@beispiel.example"):
+        assert stueck in pdf, stueck
+    assert _zuordnung_zeilen(c) == [("Z1", c.m.index()[0].sha256, 2345, "eigenbeleg")]
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"] and _ohne_beleg(c) == []
+
+
+async def test_361_ohne_forderung_nur_ein_vorschlag_erst_uebernehmen_legt_ab(zahlungen_client):
+    c = await _client_361(zahlungen_client)
+    text = "Ladung Firmenwagen XX-YY 123. Es gibt keine Rechnung."
+    daten = await (await _hinweis_205(c, "Z1", text)).json()
+    assert daten["stand"] == "vorschlag" and "eigenbeleg" not in daten
+    v = daten["verlauf"][1]
+    assert v["aktion"] == {"aktion": "eigenbeleg", "empfaenger": "Muster Ladestrom GmbH", "gegenstand": "Ladung Firmenwagen XX-YY 123"}
+    assert "Eigenbeleg" in v["text"] and "Ladung Firmenwagen XX-YY 123" in v["text"]
+    assert c.m.index() == [] and _zuordnung_zeilen(c) == []
+    antwort = await _entscheide_205(c, "Z1", v["nr"], "uebernehmen")
+    assert antwort.status == 200 and (await antwort.json())["stand"] == "erledigt"
+    (meta, pdf), = _archiv_361(c)
+    assert meta["quelle"] == "eigenbeleg" and text in " ".join(pdf.split())  # der Wortlaut des Betreibers
+    assert [z[3] for z in _zuordnung_zeilen(c)] == ["eigenbeleg"]
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def test_361_vorschlag_verwerfen_legt_nichts_ab(zahlungen_client):
+    c = await _client_361(zahlungen_client)
+    nr = (await (await _hinweis_205(c, "Z1", "Ladung Firmenwagen. Es gibt keine Rechnung.")).json())["verlauf"][1]["nr"]
+    assert (await (await _entscheide_205(c, "Z1", nr, "verwerfen")).json())["stand"] == "verworfen"
+    assert c.m.index() == [] and _zuordnung_zeilen(c) == [] and len(await _zahlungen(c)) == 2
+
+
+async def _uebernehmen_361(c, daten):
+    """Nach der Rückfrage steht nur der Vorschlag da, abgelegt ist noch nichts; „Übernehmen“ legt ab."""
+    assert daten["stand"] == "vorschlag" and "eigenbeleg" not in daten and c.m.index() == []
+    v = daten["verlauf"][-1]
+    assert v["aktion"]["aktion"] == "eigenbeleg"
+    assert (await _entscheide_205(c, "Z1", v["nr"], "uebernehmen")).status == 200
+    return v
+
+
+async def test_361_fehlt_der_gegenstand_eine_rueckfrage_die_antwort_ergibt_den_vorschlag(zahlungen_client):
+    from belege import eigenbeleg
+
+    c = await _client_361(zahlungen_client)
+    daten = await (await _hinweis_205(c, "Z1", "Bitte einen Eigenbeleg für diese Zahlung")).json()
+    assert daten["stand"] == "rueckfrage" and daten["verlauf"][1]["text"] == eigenbeleg.FRAGEN["gegenstand"]
+    assert daten["verlauf"][1]["aktion"] is None and c.m.index() == []
+    daten = await (await _hinweis_205(c, "Z1", "Parken in Musterstadt")).json()
+    assert [e["art"] for e in daten["verlauf"]] == ["hinweis", "rueckfrage", "antwort", "vorschlag"]
+    await _uebernehmen_361(c, daten)
+    pdf = _archiv_361(c)[0][1]
+    assert "Parken in Musterstadt" in pdf and "Bitte einen Eigenbeleg für diese Zahlung" in " ".join(pdf.split())
+
+
+async def test_361_ohne_empfaenger_steht_der_genannte_im_vorschlag_und_im_beleg(zahlungen_client):
+    c = await _client_361(zahlungen_client, name=None)
+    assert (await (await _hinweis_205(c, "Z1", "Eigenbeleg bitte. Parken in Musterstadt")).json())["stand"] == "rueckfrage"
+    v = await _uebernehmen_361(c, await (await _hinweis_205(c, "Z1", "Parkhaus Muster")).json())
+    assert "Empfänger: Parkhaus Muster. Gegenstand: Parken in Musterstadt." in v["text"]
+    assert _archiv_361(c)[0][0]["dateiname"] == "Eigenbeleg_2026-11-30_Parkhaus-Muster.pdf"
+
+
+async def test_361_nur_das_wort_ohne_klare_forderung_legt_nichts_ab(zahlungen_client):
+    c = await _client_361(zahlungen_client)
+    daten = await (await _hinweis_205(c, "Z1", "Noch keinen Eigenbeleg für Parken Musterstadt")).json()
+    assert daten["stand"] == "wartet" and c.m.index() == [] and len(await _zahlungen(c)) == 2
+
+
+async def test_361_nur_der_hinweis_scheitert_der_beleg_gilt_als_erstellt(zahlungen_client, monkeypatch, caplog):
+    from belege import zahlungshinweis
+
+    def kaputt(*a, **kw):
+        raise OSError("weg")
+
+    c = await _client_361(zahlungen_client)
+    monkeypatch.setattr(zahlungshinweis, "speichere", kaputt)
+    antwort = await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt")
+    assert antwort.status == 200 and (await antwort.json())["eigenbeleg"] is True
+    assert len(c.m.index()) == 1 and len(_zuordnung_zeilen(c)) == 1 and "Hinweis zum Eigenbeleg" in caplog.text
+
+
+@pytest.mark.parametrize("wie", ["fehler", "nicht-offen"])
+async def test_361_uebernehmen_nur_die_entscheidung_scheitert_der_beleg_gilt_als_erstellt(zahlungen_client, monkeypatch, caplog, wie):
+    import sqlite3
+
+    from belege import zahlungshinweis
+
+    def kaputt(*a, **kw):
+        if wie == "fehler":
+            raise sqlite3.OperationalError("database is locked")
+        return False
+
+    c = await _client_361(zahlungen_client)
+    nr = (await (await _hinweis_205(c, "Z1", "Ladung Firmenwagen. Es gibt keine Rechnung.")).json())["verlauf"][1]["nr"]
+    monkeypatch.setattr(zahlungshinweis, "entscheide", kaputt)
+    assert (await _entscheide_205(c, "Z1", nr, "uebernehmen")).status == 200
+    assert len(c.m.index()) == 1 and len(_zuordnung_zeilen(c)) == 1 and "Entscheidung zum Eigenbeleg" in caplog.text
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def _verwaist_361(c, monkeypatch, text="Bitte Eigenbeleg erstellen: Parken Musterstadt"):
+    """Der Beleg liegt schon im Archiv, danach scheitert das Speichern der Zuordnung: Die Zahlung bleibt offen."""
+    from belege.eingang import kern
+
+    echt = kern.nimm_auf
+
+    def dann_weg(*a, **kw):
+        echt(*a, **kw)
+        raise OSError("weg nach der Ablage")
+
+    monkeypatch.setattr(kern, "nimm_auf", dann_weg)
+    assert (await _hinweis_205(c, "Z1", text)).status == 503
+    monkeypatch.setattr(kern, "nimm_auf", echt)
+    (e,) = c.m.index()
+    assert _zuordnung_zeilen(c) == [] and "Z1" in [z["finom_id"] for z in await _zahlungen(c)]
+    return e.sha256
+
+
+async def test_361_ablage_gelungen_speichern_gescheitert_der_zweite_versuch_nimmt_denselben_beleg(zahlungen_client, monkeypatch):
+    c = await _client_361(zahlungen_client)
+    from belege import archiv, auslesen, zuordnung
+
+    sha = await _verwaist_361(c, monkeypatch)
+    e = c.m.index()[0]
+    angaben = auslesen.lies(archiv.oeffne(c.m.konfig).lese(archiv.dokument_schluessel(sha)), e.dateiname, c.m.konfig.regeln)
+    assert angaben.hinweis == "eigenbeleg"
+    zuordnung.Speicher(c.m.bewegungen).speichere({sha: angaben}, [], "2026-12-01T10:00:00+00:00")
+    assert zuordnung.lies_freie_belege(c.m.bewegungen)[0] == {}  # nie ein Vorschlag für eine andere Zahlung
+    antwort = await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt Nord")
+    assert antwort.status == 200 and (await antwort.json())["eigenbeleg"] is True
+    assert [e.sha256 for e in c.m.index()] == [sha] and _zuordnung_zeilen(c) == [("Z1", sha, 2345, "eigenbeleg")]
+
+
+@pytest.mark.parametrize("grund", ["kein_beleg", "falsche_zahlung"])
+async def test_361_als_falsch_geloester_eigenbeleg_kommt_nicht_wieder(zahlungen_client, grund):
+    from belege import zuordnung
+
+    c = await _client_361(zahlungen_client)
+    assert (await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt")).status == 200
+    alt = c.m.index()[0].sha256
+    assert zuordnung.Speicher(c.m.bewegungen).stimmt_nicht(alt, grund, "2026-12-01T10:00:00+00:00") == ["Z1"]
+    assert (await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Laden Musterstadt")).status == 200
+    neu = c.m.index()[-1].sha256
+    with zuordnung.lesend(c.m.bewegungen) as db:
+        gilt = [tuple(z) for z in db.execute("SELECT finom_id, sha256, regel FROM zuordnung")]
+    assert neu != alt and gilt == [("Z1", neu, "eigenbeleg")] and "Laden Musterstadt" in _archiv_361(c)[-1][1]
+
+
+async def test_361_eigenbeleg_einer_anderen_zahlung_wird_nicht_genommen(zahlungen_client, monkeypatch):
+    c = await _client_361(zahlungen_client)
+    alt = await _verwaist_361(c, monkeypatch)
+    assert (await _hinweis_205(c, "Z2", "Bitte Eigenbeleg erstellen: Parken Musterstadt")).status == 200
+    (zeile,) = _zuordnung_zeilen(c)
+    assert zeile[0] == "Z2" and zeile[1] != alt
+
+
+async def test_361_inzwischen_anders_belegt_heisst_zahlung_nicht_mehr_offen(zahlungen_client, monkeypatch):
+    from belege import zuordnung
+
+    c = await _client_361(zahlungen_client)
+    monkeypatch.setattr(zuordnung.Speicher, "nachreichen", lambda *a, **kw: False)
+    antwort = await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt")
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "zahlung"}  # die App lädt dann neu
+    assert c.m.index() == [] and _hinweise_db_205(c) == []
+
+
+async def test_361_zahlungseingang_bekommt_keinen_eigenbeleg(zahlungen_client):
+    c = await _client_361(zahlungen_client, betrag=2345)
+    daten = await (await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Erstattung Musterfall")).json()
+    assert daten["stand"] == "wartet" and "eigenbeleg" not in daten and c.m.index() == []
+
+
+async def test_361_archiv_gescheitert_nichts_gespeichert_zahlung_bleibt_offen(zahlungen_client, monkeypatch):
+    from belege.eingang import kern
+
+    def kaputt(*a, **kw):
+        raise OSError("weg")
+
+    c = await _client_361(zahlungen_client)
+    monkeypatch.setattr(kern, "nimm_auf", kaputt)
+    antwort = await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt")
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "archiv"}
+    assert _zuordnung_zeilen(c) == [] and _hinweise_db_205(c) == [] and len(await _zahlungen(c)) == 2
+
+
+async def test_361_waehrend_des_laufs_409_nichts_gespeichert(zahlungen_client):
+    import fcntl
+
+    c = await _client_361(zahlungen_client)
+    sperre = c.m.konfig.zustand_pfad.parent / "lauf.lock"
+    with open(sperre, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        antwort = await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt")
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    assert _hinweise_db_205(c) == [] and c.m.index() == [] and len(await _zahlungen(c)) == 2
+
+
+async def test_361_nur_lesen_403_kein_beleg(zahlungen_client):
+    c = await _client_361(zahlungen_client, BUHA_NUR_LESEN="1")
+    assert (await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt")).status == 403
+    assert c.m.index() == [] and _zuordnung_zeilen(c) == []
+
+
+async def test_361_zweimal_gesendet_ein_beleg(zahlungen_client):
+    import asyncio
+
+    c = await _client_361(zahlungen_client)
+    antworten = await asyncio.gather(*(_hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt") for _ in range(2)))
+    assert sorted(a.status for a in antworten)[0] == 200 and {a.status for a in antworten} <= {200, 404, 409}
+    assert len(c.m.index()) == 1 and len(_zuordnung_zeilen(c)) == 1

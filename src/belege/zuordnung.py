@@ -379,11 +379,18 @@ def _abstand(t: dict, k: dict) -> int | None:
         return None
 
 
+def _ohne_eigenbeleg(belege: list[tuple[str, Angaben]]) -> list[tuple[str, Angaben]]:
+    """#361: Ein Eigenbeleg gehört nur zu der Zahlung, für die er erstellt wurde; die Regeln hängen ihn an keine andere."""
+    return [(s, a) for s, a in belege if a.hinweis != "eigenbeleg"]
+
+
 def ordne_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str], bestaetigt=(),
              gesperrt=frozenset()) -> list[tuple]:
     """Neue Paare (finom_id, sha256, betrag in Cent, regel): nur wenn Zahlung und Beleg je genau einen Kandidaten haben.
     #72: Banknamen lernt sie aus `bestaetigt` und den Nummern-Paaren dieses Laufs. #168: danach die Regel „eindeutig“.
-    #375: Paare in `gesperrt` (als falsch gelöst) sind keine Kandidaten."""
+    #375: Paare in `gesperrt` (als falsch gelöst) sind keine Kandidaten.
+    #361: ohne Eigenbelege (`_ohne_eigenbeleg`)."""
+    belege = _ohne_eigenbeleg(belege)
     erste = _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, bestaetigt), gesperrt)
     paare = _paare(transaktionen, belege, vergeben, lerne_namen(transaktionen, belege, [*bestaetigt, *(p[:2] for p in erste if p[3] == "nummer")]), gesperrt)
     return sorted(paare + _eindeutig(transaktionen, belege, vergeben | {x for p in paare for x in p[:2]}, gesperrt))
@@ -639,6 +646,7 @@ def ordne_sammel_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]]
                     gesperrt=frozenset()) -> list[tuple]:
     """Sammelzahlung (#140): neue Zeilen (finom_id, sha256, Brutto in Cent, 'sammel-nummer'/'sammel-name'), je Beleg der
     Lösung eine; nur wenn die Lösung eindeutig ist und keiner ihrer Belege in einer Lösung einer anderen Zahlung vorkommt."""
+    belege = _ohne_eigenbeleg(belege)
     offen, frei = _offen_und_frei(transaktionen, belege, vergeben)
     eins = {s for t in offen for s, a in frei if (t["finom_id"], s) not in gesperrt and _regel(t, a)}  # 1:1-Kandidaten gehören der 1:1-Regel
     frei = [(s, a) for s, a in frei if s not in eins and normiert(a.aussteller or "")]
@@ -660,6 +668,7 @@ def ordne_teil_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]], 
                   teile: dict[str, int], gesperrt=frozenset()) -> list[tuple]:
     """Teilzahlung (#140): neue Zeilen (finom_id, sha256, Zahlbetrag in Cent, 'teil'); der Zweck nennt die Nummer genau
     eines Belegs; je Beleg alle neuen Teile oder keiner, bisherige Teile (`teile`) plus neue höchstens Brutto."""
+    belege = _ohne_eigenbeleg(belege)
     offen, frei = _offen_und_frei(transaktionen, belege, vergeben)
     neu: dict[str, list[dict]] = {}
     for t in offen:
@@ -734,7 +743,8 @@ def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
 
 def lies_freie_belege(pfad: Path) -> tuple[dict[str, Angaben], dict[str, set[str]]]:
     """#167, nur lesend: Angaben (Zwischenstand) der Belege, die weder zugeordnet noch durch DATEV gedeckt sind, und die
-    gelernten Namen (#72) aus den bestätigten Paaren. Fehlt die Datei oder eine Tabelle, ist das Ergebnis leer."""
+    gelernten Namen (#72) aus den bestätigten Paaren. Fehlt die Datei oder eine Tabelle, ist das Ergebnis leer.
+    #361: Eigenbelege fehlen (`_ohne_eigenbeleg`)."""
     if not pfad.exists():
         return {}, {}
     db = lesend(pfad)
@@ -759,13 +769,14 @@ def lies_freie_belege(pfad: Path) -> tuple[dict[str, Angaben], dict[str, set[str
         with contextlib.suppress(Exception):
             if (a := _aus_json(text)).aussteller and normiert(gegen or ""):
                 gelernt.setdefault(normiert(gegen), set()).add(a.aussteller.lower())
-    return frei, gelernt
+    return dict(_ohne_eigenbeleg(list(frei.items()))), gelernt
 
 
 def lies_belegte_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
     """#219: zugeordnete Zahlungen (erledigt, EUR, Betrag ≠ 0, Tag von `ab` bis `bis`), je Zeile von `zuordnung` mit
     `sha256` und den Angaben des Belegs; fehlen diese oder sind sie beschädigt, fällt die Zeile weg. Nur lesend: fehlt
-    die Datei oder eine Tabelle, ist die Liste leer, und nichts wird angelegt."""
+    die Datei oder eine Tabelle, ist die Liste leer, und nichts wird angelegt. #361: Ein Eigenbeleg ist nur Ersatz und
+    macht eine spätere Rechnung nicht zum Doppel, seine Zeile fehlt."""
     if not pfad.exists():
         return []
     db = lesend(pfad)
@@ -785,7 +796,7 @@ def lies_belegte_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
         with contextlib.suppress(Exception):  # beschädigter Zwischenstand: Zeile fällt weg
             belegte.append({"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z, "sha256": sha,
                             "angaben": _aus_json(text)})
-    return belegte
+    return [b for b in belegte if b["angaben"].hinweis != "eigenbeleg"]
 
 
 def belegt_mit(kandidat: dict, belegte: list[dict], gelernt: dict[str, set[str]]) -> dict | None:

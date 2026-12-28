@@ -87,6 +87,10 @@ TEXTE = {
     "notiz.19.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
     "notiz.20.satz": "Der Knopf oben heißt jetzt „Beleg hochladen“ statt „Beleg geben“; der Ablauf ist unverändert.",  # #395
     "notiz.21.satz": "Offene Anhänge zeigen jetzt gleich, an wen das Geld geht, wie viel und wofür, dazu einen Satz, was zu tun ist.",  # #359
+    "notiz.22.satz": "Gibt es zu einer Zahlung keine Rechnung, erstellt BuHa jetzt einen Eigenbeleg.",  # #361
+    "notiz.22.punkt.1": "Schreib im Hinweis zur Zahlung zum Beispiel „Eigenbeleg für Parken am Bahnhof“. Er wird sofort erstellt und liegt dann für immer im Archiv.",
+    "notiz.22.punkt.2": "Ist etwas unklar, fragt BuHa nach oder schlägt ihn erst vor.",
+    "notiz.22.punkt.3": "Vorsteuer wird dabei nicht abgezogen, dafür braucht es eine echte Rechnung.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -144,6 +148,7 @@ TEXTE = {
     "quelle.ordner": "Ordner",
     "quelle.datei": "Datei",
     "quelle.nachgereicht": "In BuHa nachgereicht",
+    "quelle.eigenbeleg": "Eigenbeleg aus BuHa",  # #361
     "art.zugferd": "E-Rechnung (PDF)",
     "art.e-rechnung-xml": "E-Rechnung (XML)",
     "art.pdf": "PDF",
@@ -292,7 +297,8 @@ TEXTE = {
     "zhinweis.uebernehmen": "Übernehmen",
     "zhinweis.verwerfen": "Verwerfen",
     "zhinweis.erklaerung": "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du "
-                           "„Übernehmen“ klickst.",
+                           "„Übernehmen“ klickst. Nur wenn du zu einer Zahlung einen Eigenbeleg verlangst, wird er "
+                           "sofort erstellt und abgelegt.",
     "zahlung.immer": "Für alle Zahlungen an {name} merken",
     "zahlung.immer.hinweis": "Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
                              "Du kannst die Regel unten in der Liste aufheben.",
@@ -386,6 +392,7 @@ TEXTE = {
     "zuordnen.knopf": "Zuordnen",
     "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
     "zuordnen.erledigt": "Beleg zugeordnet: {name}",
+    "eigenbeleg.erledigt": "Eigenbeleg erstellt und abgelegt: {name}",  # #361
     "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
     # #170: andere Anhänge, Mails und Belege durchsuchen (Entwurf A aus #167)
     "suche.platzhalter": "Andere Anhänge, Mails und Belege durchsuchen",
@@ -793,6 +800,8 @@ EIGENBELEG = {
     "angabe.erstellt": "Erstellt am", "angabe.ersteller": "Erstellt von",
     "grund": "Zu dieser Zahlung gibt es nach Angabe des Betreibers keine Rechnung.",
     "bank": "Abbuchung vom {tag} über {betrag}, Kennung {nr}",
+    "vorschlag": "Es gibt keine Rechnung. Vorschlag: Eigenbeleg ohne Vorsteuerabzug erstellen und für immer ins Archiv legen. "
+                 "Empfänger: {empfaenger}. Gegenstand: {gegenstand}.",
     "frage.gegenstand": "Wofür war die Zahlung? Danach schlage ich dir den Eigenbeleg vor.",
     "frage.empfaenger": "An wen ging die Zahlung? Danach schlage ich dir den Eigenbeleg vor.",
     "frage.beides": "An wen ging die Zahlung und wofür war sie? Danach schlage ich dir den Eigenbeleg vor.",

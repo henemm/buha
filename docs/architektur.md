@@ -515,13 +515,20 @@ ohne Herunter- und Hochladen.
   `hinweis_stand` und `hinweise`. `zuordnung.lies_ohne_beleg` liefert den übernommenen Hinweistext, die Zahlungsliste
   des Quartalspakets hat dafür nach „Grund“ die Spalte „Hinweis“. Die Oberfläche steht seit #208 (siehe unten). Spec:
   [docs/specs/fast/hinweis-zahlung.md](specs/fast/hinweis-zahlung.md).
+- **Eigenbeleg aus dem Hinweis (#361, ADR-0040):** Bei Ausgaben prüft `POST …/hinweis` zuerst `eigenbeleg.deute` (feste Regeln),
+  danach die Regel aus #205. Fordert der Text ihn in fester Form samt Gegenstand, baut der Dienst das PDF (`eigenbeleg.dokument`, `pdf.py`), legt es in der
+  Sperre des Laufs wie beim Nachreichen ab (Quelle und Regel `eigenbeleg`) und speichert erst dann den Hinweis; die Antwort trägt
+  `eigenbeleg: true`, die App nimmt die Zahlung aus der Liste. Fehlt Empfänger oder Gegenstand, entsteht eine `rueckfrage`, die Antwort darauf ergibt den Vorschlag. „Es
+  gibt keine Rechnung“ mit Gegenstand und jede unklare Form ergeben den Vorschlag `{"aktion": "eigenbeleg", "empfaenger", "gegenstand"}`. Fehler: 409 `lauf` oder
+  `vergeben`, 503 `archiv`; dann ist nichts gespeichert. `auslesen` liest den festen Kopf wieder ein, `kontierung` schlägt
+  nie einen Steuerschlüssel vor.
 - **Oberfläche für Hinweise zu Zahlungen (#208, Teil von #204):** Im Detail einer offenen Zahlung ohne Beleg (Aufgabenseite,
   Reiter „Zahlungen“) steht direkt unter den Angaben der Kasten „Hinweis an Claude“ (`web/app.js`, `index.html`,
   `app.css`; Texte in `texte_de.py`). Der Betreiber schreibt einen Satz; der Verlauf erscheint als Gespräch: Hinweis,
   Rückfrage von Claude (orange), Antwort, Vorschlag als Karte mit „Übernehmen“ und „Verwerfen“, Entscheidung. Rückfragen
   beantwortet man im selben Feld. Die Listenzeile trägt eine Stand-Marke (Vorschlag, Rückfrage, „Claude liest …“, „Nicht
   gedeutet“). Solange ein Hinweis `wartet`, sieht die Seite alle 10 Sekunden nach; überholte Antworten werden verworfen.
-  Ausgeführt wird nichts ohne „Übernehmen“. Es kommen keine neuen Schnittstellen hinzu, genutzt werden die Wege aus #205
+  Ausgeführt wird nichts ohne „Übernehmen“ (Ausnahme: geforderter Eigenbeleg, #361). Es kommen keine neuen Schnittstellen hinzu, genutzt werden die Wege aus #205
   und #206. Spec: [docs/specs/fast/hinweis-zahlung-oberflaeche.md](specs/fast/hinweis-zahlung-oberflaeche.md).
 - **Claude deutet Zahlungshinweise (#206, Teil von #204, ADR-0032):** Was die festen Regeln nicht deuten, deutet
   `src/belege/hinweis_claude.py` im Hintergrund des Dienstes (`dienst.py`) über `claude -p` (Abo). Claude bekommt Zahlung,
@@ -802,7 +809,7 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 | `dokument` | sha256, quelle, quell_id, empfangen_am, mime (= Archiv-Metadaten) |
 | `beleg` | id, dokument_sha, art, partner, rechnungsnr, datum, leistungszeitraum, Beträge je Steuersatz, währung, extraktion (xml/ki/manuell), geprüft |
 | `transaktion` | finom_id, datum (UTC), betrag (Cent, ausgehend negativ), waehrung, richtung, status, gegenpartei, iban, zweck, kategorie, roh (JSON), erstmals, zuletzt; seit #18 in `daten/bewegungen.sqlite` |
-| `zuordnung` | finom_id, sha256, betrag (Cent), regel (`name`/`nummer`, seit #168 auch `eindeutig`, seit #85 auch `nachgereicht`, seit #167 `manuell`, seit #140 `sammel-nummer`/`sammel-name`/`teil`, dann mehrere Zeilen je Zahlung bzw. Beleg; Euro je Beleg = `SUM(betrag)`), zeitpunkt, programm; Schlüssel finom_id + sha256, nur Einfügen; seit #19 in `daten/bewegungen.sqlite` |
+| `zuordnung` | finom_id, sha256, betrag (Cent), regel (`name`/`nummer`, seit #168 auch `eindeutig`, seit #85 auch `nachgereicht`, seit #361 auch `eigenbeleg`, seit #167 `manuell`, seit #140 `sammel-nummer`/`sammel-name`/`teil`, dann mehrere Zeilen je Zahlung bzw. Beleg; Euro je Beleg = `SUM(betrag)`), zeitpunkt, programm; Schlüssel finom_id + sha256, nur Einfügen; seit #19 in `daten/bewegungen.sqlite` |
 | `einspruch` | nr, vorgang (hält eine Entscheidung oder neue Zuordnung zusammen), ausloeser (sha256), finom_id (leer: Marke am Beleg), sha256, gilt (0/1), grund, betrag (Cent), regel, z_erledigt (0/1: Zahlung schon beim Lösen anders erledigt), b_vergeben (da auch anderswo vergeben: 1 ein anderes Exemplar der Rechnung, 2 der Beleg selbst), bezug (der Vorgang, den diese Zeile zurücknimmt), zeitpunkt, programm; nur Einfügen (Trigger), je Beleg und Paar gilt die größte nr; seit #375 in `daten/bewegungen.sqlite` |
 | `beleg_angaben` | sha256, angaben (JSON aus `auslesen.lies`), programm; Zwischenstand, jederzeit neu erzeugbar, kein Beleg; seit #19 in `daten/bewegungen.sqlite` |
 | `vorschlag` | sha256, konto, gegenkonto, schluessel, saetze, stufe, stufe_grund, gruende (JSON, technisch), betrag (Cent), datum, rechnungsnummer, dateiname, format, zeitpunkt, programm; offene werden je Lauf ersetzt; seit #96 in `daten/buchungen.sqlite` |
