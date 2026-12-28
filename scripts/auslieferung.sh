@@ -1,8 +1,9 @@
 #!/bin/bash
 # Auslieferung nach grünen Tests (Cron alle 5 Minuten, siehe docs/betrieb.md „Auslieferung“, Issue #51).
 #
-# Spielt den neuesten Stand von origin/main per fast-forward in diesen Klon ein, sobald der
-# GitHub-Workflow „Tests“ für genau diesen Commit grün ist, und startet buha und buha-abnahme neu.
+# Spielt den neuesten Stand von origin/main in diesen Klon ein, sobald der GitHub-Workflow „Tests“
+# für genau diesen Commit grün ist, und startet buha und buha-abnahme neu. Laufen dessen Tests noch,
+# kommt der neueste grüne Vorgänger, auch wenn der Ordner schon weiter vorgezogen ist (#386).
 # Scheitert ein Schritt, wird der alte Stand wiederhergestellt, der Commit unter
 # daten/auslieferung/gescheitert vermerkt und einmal per Telegram gewarnt. Den Erfolgsstempel
 # überwacht das Server-Monitoring (außerhalb dieses Repos).
@@ -60,16 +61,18 @@ starte_stand() {
 }
 
 # Nimmt einen gescheiterten Stand zurück: Klon auf alt, alten Stand installieren und prüfen.
-# Mit "ohne_dienste" (fast-forward gescheitert) bleiben die Dienste unberührt.
+# Viertes Argument (Ordner ließ sich nicht setzen): der Commit, auf dem der Klon davor stand. Dort
+# bleibt er, die Dienste bleiben unberührt; ein Zurücksetzen auf alt könnte fremde Dateien
+# überschreiben, die git gerade geschützt hat (#386).
 zuruecknehmen() {
-    local alt="$1" neu="$2" grund="$3" dienste="${4:-}" zustand
+    local alt="$1" neu="$2" grund="$3" ordner="${4:-$1}" zustand
     echo "Einspielen gescheitert ($grund), nehme ${neu:0:7} zurück."
-    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$alt" ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-        git reset -q --hard "$alt" || echo "git reset auf ${alt:0:7} gescheitert."
+    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$ordner" ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        git reset -q --hard "$ordner" || echo "git reset auf ${ordner:0:7} gescheitert."
     fi
-    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$alt" ]; then
-        zustand="Klon steht NICHT wieder auf ${alt:0:7}, bitte prüfen."
-    elif [ "$dienste" = "ohne_dienste" ]; then
+    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$ordner" ]; then
+        zustand="Klon steht NICHT wieder auf ${ordner:0:7}, bitte prüfen."
+    elif [ -n "${4:-}" ]; then
         zustand="Alter Stand ${alt:0:7} läuft unverändert weiter."
     elif starte_stand > /dev/null; then
         zustand="Alter Stand ${alt:0:7} antwortet wieder."
@@ -82,13 +85,25 @@ zuruecknehmen() {
     return 1
 }
 
+# Setzt den Ordner auf den Commit: per fast-forward, oder zurück, wenn ihn jemand schon weiter
+# vorgezogen hat (#386). ausliefern hat geprüft, dass alles im Ordner auch auf origin/main steht.
+ordner_setzen() {
+    if git merge-base --is-ancestor "$1" HEAD; then
+        git reset -q --keep "$1" || return 1
+    else
+        git merge --ff-only -q "$1" || return 1
+    fi
+    [ "$(git rev-parse HEAD)" = "$1" ]
+}
+
 # Alle Schritte prüfen ihren Fehler selbst: einspielen läuft in einem "||"-Zusammenhang, dort
 # wirkt set -e nicht.
 einspielen() {
-    local alt="$1" neu="$2" grund
+    local alt="$1" neu="$2" grund vorher
+    vorher=$(git rev-parse HEAD)
     echo "Spiele ${neu:0:7} ein (bisher ${alt:0:7})."
-    if ! git merge --ff-only -q "$neu" || [ "$(git rev-parse HEAD)" != "$neu" ]; then
-        zuruecknehmen "$alt" "$neu" "fast-forward" ohne_dienste
+    if ! ordner_setzen "$neu"; then
+        zuruecknehmen "$alt" "$neu" "fast-forward" "$vorher"
         return 1
     fi
     grund=$(starte_stand) || { zuruecknehmen "$alt" "$neu" "$grund"; return 1; }
@@ -132,16 +147,19 @@ klon_pruefen() {
 }
 
 ausliefern() {
-    local alt neu kopf ergebnis vorgaenger
+    local alt neu ergebnis vorgaenger
     klon_pruefen || return 1
     git fetch -q origin || { echo "GitHub nicht erreichbar (git fetch)."; return 1; }
     alt=$(git rev-parse HEAD)
     neu=$(git rev-parse origin/main)
+    if ! git merge-base --is-ancestor HEAD "$neu"; then
+        echo "Klon hat eigene Commits, die nicht auf origin/main stehen: nichts angefasst."
+        return 1
+    fi
     if [ ! -f "$STAND/ausgeliefert" ]; then
         { mkdir -p "$STAND" && echo "$alt" > "$STAND/ausgeliefert"; } || { echo "$STAND nicht schreibbar."; return 1; }
     fi
     # Maßstab ist der ausgelieferte Stand, nicht HEAD: ein anderer kann den Ordner vorgezogen haben (#52).
-    kopf=$alt
     alt=$(cat "$STAND/ausgeliefert")
     if [ "$neu" = "$alt" ]; then
         stempeln; return 0
@@ -174,9 +192,7 @@ ausliefern() {
             return 1 ;;
         *)
             echo "Tests für ${neu:0:7} laufen noch oder fehlen, warte."
-            vorgaenger=""
-            # Ist der Ordner schon vorgezogen, liegt dort kein Vorgänger mehr: nur warten.
-            [ "$kopf" != "$alt" ] || vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
+            vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
             if [ -n "$vorgaenger" ]; then
                 echo "Spiele stattdessen den grünen Vorgänger ${vorgaenger:0:7} ein."
                 einspielen "$alt" "$vorgaenger" || return 1
