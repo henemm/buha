@@ -5,16 +5,20 @@ Eine Zahlung blieb unter „Zahlungen ohne Beleg“, obwohl ihre Rechnung im DAT
 (`zuordnung.ordne_datev_zu`) braucht das Belegdatum; `auslesen.DATUM` las englische Angaben mit Ordnungszahl
 („30th November 2026“, „November 30th, 2026“) nicht, das Datum fehlte, die Deckung griff nicht.
 
-## Lösung
+## Scope
 `auslesen.DATUM` erlaubt nach der Tageszahl die Endungen st/nd/rd/th, in beiden Reihenfolgen (Tag vor Monat und
-Monat vor Tag). Sonst ändert sich nichts.
+Monat vor Tag). Sonst ändert sich nichts. Nicht hier: Bestätigungsmails ohne Rechnungswort (#350),
+Regel nach Stichwort im Verwendungszweck (#351).
 
-## Akzeptanzkriterien
-1. „30th November 2026“, „November 30th, 2026“, „1st December 2026“, „2nd …“, „3rd …“ ergeben das richtige Datum.
-2. Bisher gelesene Formate ergeben unverändert dasselbe Datum (bestehende Tests grün).
-3. Am Server-Bestand (lesend): ohne Korrektur 0, mit Korrektur genau 1 neue DATEV-Deckung, keine weiteren.
-4. Nach Auslieferung steht die betroffene Zahlung nicht mehr unter den offenen Zahlungen.
+## Acceptance Criteria
+- **AC-1:** Given ein Beleg mit „30th November 2026“, „November 30th, 2026“, „1st December 2026“, „2nd …“ oder „3rd …“ / When `auslesen` ihn liest / Then ergibt sich das richtige Datum.
+- **AC-2:** Given bisher gelesene Datumsformate / When `auslesen` sie liest / Then ergibt sich unverändert dasselbe Datum.
+- **AC-3:** Given der Server-Bestand (nur lesend) / When die DATEV-Deckung ohne und mit Korrektur berechnet wird / Then kommt mit Korrektur genau eine Deckung hinzu, sonst keine.
+- **AC-4:** Given die Korrektur ist ausgeliefert / When `belege zuordnen` läuft / Then steht die betroffene Zahlung nicht mehr unter den offenen Zahlungen.
 
-## Nachweis
-Tests `test_347_*` in `tests/test_auslesen.py`; AC 3 und 4 am Server belegt (Kommentare in #347).
-Fall 2 → #350, Fall 3 → #351.
+## Test Plan
+AC-1, AC-2: Tests `test_347_*` und bestehende Tests in `tests/test_auslesen.py`, `tests/test_zuordnung.py`.
+AC-3, AC-4: am Server belegt (Kommentare in #347).
+
+## Definition of Done
+Tests grün, Prüfungen grün, ausgeliefert, AC-3 und AC-4 am Server belegt.
