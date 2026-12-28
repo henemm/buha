@@ -280,7 +280,7 @@ async def _seite(pruef_seite, aussteller=NAME, belege=None, **kw):
 
 async def test_374_neuen_lieferanten_anlegen_und_buchung_pruefen(pruef_seite, tmp_path):
     seite = await _seite(pruef_seite)
-    feld = seite.locator("#neuName")
+    feld = seite.locator("#lieferantName")
     await expect(feld).to_be_hidden()
     await expect(stimmt(seite)).to_be_disabled()
     await seite.locator("#wahlLieferant").select_option(label="Neuer Lieferant …")
@@ -304,13 +304,13 @@ async def test_374_naechster_beleg_kennt_den_neuen_lieferanten_sofort(pruef_seit
     await seite.locator("#wahlKonto").select_option(label="Software und Lizenzen")
     await stimmt(seite).click()
     await expect(seite.locator("#pruefStand")).to_have_text("1 von 1")
-    await expect(seite.locator("#neuName")).to_be_hidden()
+    await expect(seite.locator("#lieferantName")).to_be_hidden()
     await expect(seite.locator("#wahlLieferant")).to_have_value("")
     assert await seite.locator("#wahlLieferant option").all_text_contents() == [
         "", "Neuer Lieferant …", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH",
         "Beispiel Mobilfunk AG", NAME]
     await seite.locator("#wahlLieferant").select_option("neu")
-    await expect(seite.locator("#neuName")).to_have_value("")  # ohne erkannten Aussteller leer
+    await expect(seite.locator("#lieferantName")).to_have_value("")  # ohne erkannten Aussteller leer
 
 
 async def test_374_doppelter_name_waehlt_den_bestehenden_aus(pruef_seite):
@@ -321,7 +321,7 @@ async def test_374_doppelter_name_waehlt_den_bestehenden_aus(pruef_seite):
     await expect(seite.locator("#lieferantMeldung")).to_have_text(
         "Beispiel Hosting GmbH gibt es schon und ist jetzt ausgewählt. Neu angelegt wurde nichts.")
     await expect(seite.locator("#wahlLieferant")).to_have_value("70101")
-    await expect(seite.locator("#neuName")).to_be_hidden()
+    await expect(seite.locator("#lieferantName")).to_be_hidden()
     await expect(seite.locator("#wahlKonto")).to_have_value("4964")
     assert entscheidungen(seite) == []
     await stimmt(seite).click()
@@ -335,22 +335,22 @@ async def test_374_ohne_namen_kein_stimmt_so_und_blaettern_setzt_zurueck(pruef_s
     await seite.locator("#wahlLieferant").select_option("neu")
     await seite.locator("#wahlKonto").select_option(label="Software und Lizenzen")
     for leer in ("", "   ", "..."):
-        await seite.locator("#neuName").fill(leer)
+        await seite.locator("#lieferantName").fill(leer)
         await expect(stimmt(seite)).to_be_disabled()
-    await seite.locator("#neuName").fill("Anderer Name")
+    await seite.locator("#lieferantName").fill("Anderer Name")
     await expect(stimmt(seite)).to_be_enabled()
     await seite.locator("#pruefNach").click()
-    await expect(seite.locator("#neuName")).to_be_hidden()
+    await expect(seite.locator("#lieferantName")).to_be_hidden()
     await seite.locator("#pruefVor").click()
     await seite.locator("#wahlLieferant").select_option("neu")
-    await expect(seite.locator("#neuName")).to_have_value(NAME)
+    await expect(seite.locator("#lieferantName")).to_have_value(NAME)
     await seite.locator("#wahlLieferant").select_option("70101")
-    await expect(seite.locator("#neuName")).to_be_hidden()
+    await expect(seite.locator("#lieferantName")).to_be_hidden()
 
 
 async def test_374_namensfeld_auf_dem_handy_nicht_breiter_als_der_bildschirm(pruef_seite):
     seite = await _seite(pruef_seite, groesse=HANDY)
     await seite.locator("#wahlLieferant").select_option("neu")
-    await expect(seite.locator("#neuName")).to_be_visible()
+    await expect(seite.locator("#lieferantName")).to_be_visible()
     assert await seite.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert await seite.locator("#neuName").evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 16
+    assert await seite.locator("#lieferantName").evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 16

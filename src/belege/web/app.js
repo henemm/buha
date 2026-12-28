@@ -1468,7 +1468,7 @@ function buchungZeigen() {
   $('#pruefGruende').replaceChildren(...b.gruende.filter(g => g !== b.stufe_grund).map(g => el('li', null, g)));
   const name = x => x.name || String(x.nummer);
   lieferantenFuellen(b.lieferant?.nummer);
-  $('#neuName').value = b.aussteller ?? '';
+  $('#lieferantName').value = b.aussteller ?? '';
   $('#lieferantMeldung').hidden = true;
   wahlFuellen('#wahlKonto', auswahl.konten, x => String(x.nummer), name, b.konto && String(b.konto.nummer));
   wahlFuellen('#wahlSteuer', auswahl.steuer, x => 'k' + x.schluessel, x => x.text, b.steuer && 'k' + b.steuer.schluessel);
@@ -1482,14 +1482,14 @@ function buchungZeigen() {
   vorschauZeigen(b, ++pruefNr);
 }
 // ---- Lieferant anlegen (#374, ADR-0042): Der Name geht mit der Entscheidung an den Dienst, erst dort entsteht die Nummer. ----
-const NEU = 'neu', neuGewaehlt = () => $('#wahlLieferant').value === NEU, neuName = () => $('#neuName').value.trim().replace(/\s+/g, ' ');
+const NEU = 'neu', neuGewaehlt = () => $('#wahlLieferant').value === NEU, neuName = () => $('#lieferantName').value.trim().replace(/\s+/g, ' ');
 const lieferantFehlt = () => !$('#wahlLieferant').value || (neuGewaehlt() && !/[\p{L}\p{N}]/u.test(neuName()));
 function lieferantenFuellen(nummer) {
   wahlFuellen('#wahlLieferant', auswahl.lieferanten, x => String(x.nummer), x => x.name || String(x.nummer), nummer == null ? '' : String(nummer));
   const neu = el('option', null, T['pruefen.neu.wahl']);
   neu.value = NEU;
   $('#wahlLieferant').options[0].after(neu);
-  $('#neuZeile').hidden = true;
+  $('#lieferantNeuZeile').hidden = true;
 }
 /** Angelegt oder schon da: steht ab jetzt in der Auswahl, an seiner Stelle im Alphabet (#372). */
 function lieferantAufnehmen(l) {
@@ -1504,8 +1504,8 @@ function lieferantVorhanden(l) {
   $('#lieferantMeldung').hidden = false;
   hinweisSetzen();
 }
-$('#wahlLieferant').addEventListener('change', () => { $('#neuZeile').hidden = !neuGewaehlt(); $('#lieferantMeldung').hidden = true; });
-$('#neuName').addEventListener('input', () => hinweisSetzen());
+$('#wahlLieferant').addEventListener('change', () => { $('#lieferantNeuZeile').hidden = !neuGewaehlt(); $('#lieferantMeldung').hidden = true; });
+$('#lieferantName').addEventListener('input', () => hinweisSetzen());
 /** #7: Schalter und Kennzeichen der Prüfansicht nach dem Stand des Belegs. */
 function privatZeigen(b) {
   $('#privatZeile').hidden = !kreditor(b);
