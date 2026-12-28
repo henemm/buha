@@ -750,3 +750,19 @@ def steuer_text(schluessel: str, saetze=()) -> str:
 
 
 GRUND_PRIVAT = TEXTE["zahlung.grund.privat"]  # #7: das Paket erkennt private Zahlungen an diesem gespeicherten Wortlaut
+
+# #361: Eigenbeleg (ADR-0040). Eigener Katalog, weil diese Texte im Archiv stehen und nicht zur App-Fassung gehören;
+# auslesen.py liest `angabe.*` und `vermerk` aus dem PDF zurück: nie umbenennen.
+EIGENBELEG = {
+    "titel": "Eigenbeleg", "vermerk": "Eigenbeleg, kein Vorsteuerabzug",
+    "angabe.vermerk": "Vermerk", "angabe.datum": "Zahlungsdatum", "angabe.betrag": "Betrag",
+    "angabe.empfaenger": "Zahlungsempfänger", "angabe.gegenstand": "Gegenstand / Anlass",
+    "angabe.grund": "Grund", "angabe.hinweis": "Angaben im Wortlaut",
+    "angabe.bank": "Bankbuchung", "angabe.zweck": "Verwendungszweck",
+    "angabe.erstellt": "Erstellt am", "angabe.ersteller": "Erstellt von",
+    "grund": "Zu dieser Zahlung gibt es nach Angabe des Betreibers keine Rechnung.",
+    "bank": "Abbuchung vom {tag} über {betrag}, Kennung {nr}",
+    "frage.gegenstand": "Wofür war die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "frage.empfaenger": "An wen ging die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "frage.beides": "An wen ging die Zahlung und wofür war sie? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+}
