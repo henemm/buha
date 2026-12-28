@@ -87,7 +87,11 @@ Für offene Ausgaben entstehen Vorschläge mit Sicherheit, Begründung und Fundo
   Fund blieb „schwach“.
 - **Entscheidung:** „Betrag exakt“ gilt in der Recherche auch, wenn der Zahlbetrag genau einem anderen Betrag hinter
   einem Summenwort des Belegs entspricht (Steuersummen ausgenommen, Euro wie bisher). Posten, Netto und Zeilen ohne
-  Summenwort zählen nicht. Das Auslesen selbst (Brutto im Archiv, Kontierung, Pflichtangaben) bleibt unverändert.
+  Summenwort zählen nicht, ebenso Summenzeilen mit einem Zusatz, der sie zu Netto, Steuer, Rabatt oder Posten macht
+  („Summe netto“, „Gesamt exkl. MwSt“, „Total 19 % MwSt“, „Summe Rabatt“, „Summe 5 Stück“); „inkl. MwSt“ und
+  „brutto“ bleiben erlaubt. Die DATEV-Vorauswahl (welche Bestandsdateien überhaupt Kandidat werden) bleibt beim
+  Brutto: Bestandsdateien tragen nur ihre Angaben, keinen Text; eine Datei mit passender Nummer oder passendem
+  Aussteller wird weiter vorgeschlagen und dann wie jeder Kandidat mit allen Summenbeträgen geprüft. Das Auslesen selbst (Brutto im Archiv, Kontierung, Pflichtangaben) bleibt unverändert.
 - **Alternative:** die Brutto-Wahl im Auslesen ändern (Rechnungsbetrag vor dem zu zahlenden Betrag); verworfen, weil
   sie Brutto, Kontierung und Zuordnung aller Belege mit mehreren Summen verschiebt. Kippen würde das, wenn das Archiv
   ohnehin den Rechnungsbetrag statt des Zahlbetrags führen soll.

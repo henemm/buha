@@ -343,10 +343,27 @@ def _groesste_summe(zeilen: list[str]) -> Decimal | None:
     return max(werte) if werte else None
 
 
+# #369: Zusatz zwischen Summenwort und Betrag (oder davor), der die Zeile zu Netto, Steuer, Rabatt oder Posten macht
+KEIN_RECHNUNGSBETRAG = re.compile(r"netto|\bnet\b|exkl|excl|ohne|before|pre-tax|Position|Posten|Stück|Artikel|\d|%",
+                                  re.I)
+
+
+def _rechnungsbetrag(vor: str, zwischen: str) -> bool:
+    zwischen = ZAHL.sub(" ", zwischen)
+    return not (NETTO.search(vor) or RABATT.search(vor + zwischen) or KEIN_RECHNUNGSBETRAG.search(zwischen)
+                or (STEUER.search(zwischen) and not re.search(r"\b(?:inkl|incl)", zwischen, re.I)))
+
+
 def summenbetraege(text: str) -> set[Decimal]:
-    """#369: alle Beträge hinter einem Summenwort (ohne Steuersummen), z. B. Rechnungsbetrag neben dem höheren
-    zu zahlenden Betrag mit offenem Rest; die Recherche prüft die Zahlung gegen jeden davon."""
-    return set(_summen([STEUERSUMME.sub("", z) for z in text.splitlines()]))
+    """#369: alle Beträge hinter einem Summenwort (ohne Steuersummen, Netto, Rabatt, Posten), z. B. Rechnungsbetrag
+    neben dem höheren zu zahlenden Betrag mit offenem Rest; die Recherche prüft die Zahlung gegen jeden davon."""
+    werte = set()
+    for z in (STEUERSUMME.sub("", z) for z in text.splitlines()):
+        for m in SUMME.finditer(z):
+            zahlen = list(ZAHL.finditer(z, m.end()))
+            if zahlen and _rechnungsbetrag(z[:m.start()], z[m.end():zahlen[-1].start()]):
+                werte.add(_betrag(zahlen[-1].group()))
+    return werte
 
 
 def _schraeg_reihenfolge(text: str) -> str | None:

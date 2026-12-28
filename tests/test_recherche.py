@@ -303,6 +303,24 @@ def test_369_betrag_ohne_summenwort_zaehlt_nicht(betrag):
     assert not p.pruefungen["betrag_exakt"] and p.deckel <= 39
 
 
+@pytest.mark.parametrize("zeile", [
+    "Summe netto 84,03", "Gesamt netto 84,03", "Total netto: 84,03", "Summe (netto) 84,03", "Netto Gesamt 84,03",
+    "Gesamtbetrag exkl. MwSt 84,03", "Summe ohne MwSt 84,03", "Total before tax 84,03", "Total excl. VAT 84,03",
+    "Total 19% MwSt 84,03", "Summe Positionen 84,03", "Summe 5 Stück 84,03", "Summe Rabatt 84,03",
+    "Rabatt Gesamt 84,03"])
+def test_369_netto_steuer_rabatt_und_posten_sind_kein_summenbetrag(zeile):
+    """Gegenprüfung: Ein Zusatzwort zwischen Summenwort und Betrag (netto, ohne Steuer, Rabatt, Posten) macht aus der
+    Zeile keinen Rechnungsbetrag; sonst bekäme eine Zahlung über den Nettobetrag „Betrag exakt“."""
+    summen = auslesen.summenbetraege(f"{zeile}\nGesamtbetrag 100,00")
+    assert Decimal("84.03") not in summen and Decimal("100.00") in summen
+
+
+@pytest.mark.parametrize("zeile", ["Gesamtbetrag inkl. MwSt 84,03", "Summe brutto 84,03", "Rechnungsbetrag: 84,03 EUR",
+                                   "Zu zahlender Betrag (EUR) 84,03", "Gesamt 75,00 9,03 84,03"])
+def test_369_summenbetrag_mit_unschaedlichem_zusatz_zaehlt(zeile):
+    assert Decimal("84.03") in auslesen.summenbetraege(zeile)
+
+
 def test_369_fremde_waehrung_summe_zaehlt_nicht_als_euro():
     from belege import erkennung, recherche
 
