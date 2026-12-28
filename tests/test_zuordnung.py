@@ -1760,6 +1760,15 @@ def test_219_ac2_zu_kurze_gleiche_nummer_reicht_nicht(tmp_path):
     assert zuordnung.belegt_mit(_kandidat_219("7"), belegte, {}) is None
 
 
+def test_361_spaete_rechnung_gilt_neben_einem_eigenbeleg_nicht_als_doppelt(tmp_path):
+    from conftest import zahlung
+
+    # Der Eigenbeleg ist nur Ersatz: kommt die echte Rechnung doch noch, darf BuHa nicht zum Weglassen raten
+    eigen = _angaben_219(None, brutto="49.00", datum="2026-11-10", aussteller="Anderer Händler KG")
+    eigen.hinweis = "eigenbeleg"
+    assert _belegte_219(tmp_path, [(zahlung("Z-B", "2026-11-10", -4900, "Anderer Händler KG", "Kartenzahlung"), "S-B", eigen)]) == []
+
+
 def test_219_ac3_gleicher_betrag_und_gleiches_datum_ohne_nummer_ist_belegt(tmp_path):
     from conftest import zahlung
 
@@ -2032,3 +2041,21 @@ def test_278_ergaenze_wie_wiederholt_ohne_doppel_und_ohne_aenderung(tmp_path):
     assert _zeilen_278(s) == vorher
     assert s.ergaenze_wie("ANDERE", "NOCH-EINE", "2027-03-01T06:00:00+00:00") == 0
     assert _zeilen_278(s) == vorher
+
+
+@pytest.mark.parametrize("fall", ["einzeln", "sammel", "teil"])
+def test_361_eigenbeleg_haengen_die_regeln_nie_an_eine_zahlung(fall):
+    eigen, andere = _angaben_219(brutto="100.00"), _angaben_219(brutto="50.00")
+    eigen.rechnungsnummer = "EB4711" if fall == "teil" else None
+    zahlung = {"finom_id": "Z9", "datum": "2026-11-04", "betrag": {"einzeln": -10000, "sammel": -15000, "teil": -4000}[fall],
+               "waehrung": "EUR", "status": "Completed", "gegenpartei": "Beispiel Werkstatt GmbH", "zweck": "EB4711" if fall == "teil" else ""}
+    belege = [("a" * 64, eigen)] + ([("b" * 64, andere)] if fall == "sammel" else [])
+
+    def paare():
+        return {"einzeln": lambda: zuordnung.ordne_zu([zahlung], belege, set()),
+                "sammel": lambda: zuordnung.ordne_sammel_zu([zahlung], belege, set()),
+                "teil": lambda: zuordnung.ordne_teil_zu([zahlung], belege, set(), {})}[fall]()
+
+    assert paare()  # dieselben Angaben als Rechnung ergeben ein Paar
+    eigen.hinweis = "eigenbeleg"
+    assert paare() == []

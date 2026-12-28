@@ -894,3 +894,83 @@ def test_260_ac8_relevanz_messen_holt_imap_belege_mit_schraegstrich_im_ordner(fi
     assert "· 0 im Postfach nicht mehr gefunden" in out.splitlines()[0]
     assert len(firma.claude.aufrufe) == vorher + 1
     pruefe_nur_lesend(firma.server)
+
+
+# ---- #277: Rechnung hinter einem Link auch im Firmenpostfach laden (wie #235 im Gmail-Weg) -----------------------
+# Erfundener Lieferant und Link; der Abruf ist `linkabruf.lade` über das erfundene Netz aus test_linkabruf (ohne Netz).
+
+LINK_277 = "https://api.lieferant.example/receipts/abc/download"
+LINK_MAIL_277 = f"Guten Tag,\nIhre Quittung steht zum Herunterladen bereit:\n{LINK_277}\nIhre Lieferant AG\n"
+LINK_PDF_277 = text_pdf(["Lieferant AG", "Muster GmbH, Musterweg 1, 12345 Musterstadt", "Rechnungsnummer: 4711",
+                         "Rechnungsdatum 21.12.2026", "Summe 119,00 EUR"])
+
+
+def _netz_277(firma, monkeypatch, antwort):
+    """Ersetzt `linkabruf.lade` durch denselben Abruf über ein erfundenes Netz; zählt die abgerufenen Adressen."""
+    from test_linkabruf import OEFFENTLICH, Netz
+
+    from belege.eingang import linkabruf
+
+    netz = Netz({"api.lieferant.example": [OEFFENTLICH]}, {("api.lieferant.example", "/receipts/abc/download"): antwort})
+    echt, abgerufen = linkabruf.lade, []
+
+    def lade(url, **_):
+        abgerufen.append(url)
+        return echt(url, aufloesen=netz.aufloesen, oeffnen=netz.oeffnen)
+    monkeypatch.setattr(linkabruf, "lade", lade)
+    return abgerufen
+
+
+def test_277_link_rechnung_im_firmenpostfach_wird_mit_der_mail_archiviert(firma, monkeypatch):
+    from test_linkabruf import Antwort
+
+    abgerufen = _netz_277(firma, monkeypatch, Antwort(daten=LINK_PDF_277))
+    roh = mail("Ihre Quittung", LINK_MAIL_277, von=VON_SHOP)
+    uid = firma.server.lege_ab("INBOX", roh)
+    rc, out, err = firma.belege("imap")
+    assert rc == 0, err
+    assert abgerufen == [LINK_277]
+    kennung = f"imap:INBOX:{UV}:{uid}"
+    eintraege = {e.quell_id: e for e in firma.index()}
+    assert set(eintraege) == {f"{kennung}/link", f"{kennung}/mail"}
+    assert {e.quelle for e in eintraege.values()} == {"imap"}
+    link = eintraege[f"{kennung}/link"]
+    assert link.dateiname == "Link_2026-12-22_Ihre_Quittung.pdf" and firma.archiviert(link.sha256) == LINK_PDF_277
+    assert firma.archiviert(eintraege[f"{kennung}/mail"].sha256) == roh
+    assert vorlage_offen(firma) == {}  # nichts liegt zur Prüfung offen
+    pruefe_nur_lesend(firma.server)
+
+
+def test_277_link_ohne_rechnung_bleibt_zur_pruefung_offen(firma, monkeypatch):
+    from test_linkabruf import ANMELDESEITE, Antwort
+
+    _netz_277(firma, monkeypatch, Antwort(daten=ANMELDESEITE))
+    roh = mail("Ihre Quittung", LINK_MAIL_277, von=VON_SHOP)
+    firma.server.lege_ab("INBOX", roh)
+    rc, _, err = firma.belege("imap")
+    assert rc == 0, err
+    assert firma.index() == []  # weder Mail noch Link-Datei im Archiv
+    assert list(vorlage_offen(firma)) == [sha(roh)]
+
+
+def test_277_vorgemerkte_link_mail_kommt_mit_quelle_imap_ins_archiv(firma, monkeypatch):
+    from test_linkabruf import Antwort
+
+    _netz_277(firma, monkeypatch, Antwort(daten=LINK_PDF_277))
+    roh = mail("Ihre Quittung", LINK_MAIL_277, von=VON_SHOP)
+    uid = firma.server.lege_ab("INBOX", roh)
+    h, eintrag = _offen("Mail.eml", roh, f"imap:INBOX:{UV}:{uid}", teil="mail", grund="Rechnung per Link, nicht geladen",
+                        von=VON_SHOP, betreff="Ihre Quittung")
+    firma.setze_zustand({"anhaenge": {h: eintrag}})
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **k: FakeGmail({}, {}))
+    rc, _, err = firma.belege("entscheiden", "--nimm", h[:12])
+    assert rc == 0, err
+    eintraege = {e.quell_id: e for e in firma.index()}
+    assert set(eintraege) == {f"imap:INBOX:{UV}:{uid}/link", f"imap:INBOX:{UV}:{uid}/mail"}
+    assert {e.quelle for e in eintraege.values()} == {"imap"}
+
+
+def vorlage_offen(firma) -> dict:
+    from belege import vorlage
+
+    return vorlage.mit_stand(firma.zustand(), vorlage.OFFEN)
