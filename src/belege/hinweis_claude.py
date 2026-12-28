@@ -23,7 +23,7 @@ TEXT_MAX = 500  # Zeichen für Begründung und Frage
 GRUENDE = ("finanzamt", "privat", "bankgebuehr", "umbuchung")
 _FORMEN = {"kein-beleg": {"aktion", "grund", "immer", "begruendung"}, "quelle": {"aktion", "adressen", "begruendung"},
            "zuordnen": {"aktion", "kandidat", "begruendung"}, "rueckfrage": {"aktion", "frage"}}
-_KANDIDAT_FELDER = ("quelle", "absender", "betreff", "dateiname", "datum", "betrag")
+_KANDIDAT_FELDER = ("quelle", "absender", "betreff", "dateiname", "datum", "betrag", "nummer", "positionen", "passend")
 _ROLLE = {"hinweis": "Betreiber (Hinweis)", "rueckfrage": "Claude (Rückfrage)", "antwort": "Betreiber (Antwort)"}
 _LINK = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 ANBIETER = re.compile(r"\w[\w .,&+'-]{1,58}")  # #244: Firmenname, keine Links, keine Zeilenumbrüche
@@ -52,7 +52,8 @@ oder desselben Kontos schon so entschieden hat. Mit Konto gilt die Regel für al
 dort schon entschieden ist, fragst du nicht erneut. "quelle" heißt: Belege von dieser Adresse künftig dieser Gegenpartei zuordnen; die Adresse muss im Text
 des Betreibers oder als Absender eines Kandidaten stehen. "zuordnen" nimmt die Nummer eines der vorgelegten Kandidaten.
 Die Kandidaten stammen aus einer Suche des Programms in offenen und weggelassenen Anhängen, im Archiv und im Postfach; die
-Zeile "Gesucht wurde" sagt, wonach gesucht wurde. Frage nicht nach Absenderadressen oder nach dem Hochladen und sage nicht,
+Zeile "Gesucht wurde" sagt, wonach gesucht wurde. "positionen" sind die Einzelbeträge eines Kandidaten, "passend"
+nennt, was das Programm an ihm zu Zahlung und Hinweis gefunden hat; frage nicht nach Angaben, die dort stehen. Frage nicht nach Absenderadressen oder nach dem Hochladen und sage nicht,
 du könntest etwas nicht prüfen. Passt ein Kandidat, nimm "zuordnen". Mehrere Adressen gehören zusammen in einen Vorschlag
 "quelle" (Liste "adressen"). Was der Betreiber sagt, gilt; stelle es nicht in Frage und frage es nicht erneut ab.
 Ist der Hinweis unklar, stelle eine kurze Rückfrage, zu einem Hinweis höchstens eine Rückfrage. Frage nur, was der
@@ -168,7 +169,20 @@ def _gesucht(g: dict) -> str:
     postfach = "Postfach" if g.get("postfach") else "Postfach nicht erreichbar"
     return (f"Gesucht wurde: offene Anhänge, weggelassene Anhänge, Archiv, {postfach}; Absenderadressen: "
             f"{', '.join(g.get('adressen') or []) or 'keine'}; Belegdatum {g.get('von')} bis {g.get('bis')}; "
-            f"Betrag {_euro(g.get('betrag'))}")
+            f"Betrag {_euro(g.get('betrag'))}" + _gesucht_mehr(g))
+
+
+def _gesucht_mehr(g: dict) -> str:
+    """#400: Nummern aus dem Hinweis (nur Ziffern) und die in BuHa gegebenen Belege der letzten Tage."""
+    mehr = f"; Nummern aus dem Hinweis: {', '.join(g['nummern']) or 'keine'}" if "nummern" in g else ""
+    return mehr + (f"; in BuHa gegebene Belege der letzten {g['gegeben_tage']} Tage" if g.get("gegeben_tage") else "")
+
+
+def _feld(k: dict, f: str):
+    """Ein Feld eines Kandidaten für die Eingabe; Beträge (#400: auch die Einzelbeträge) in Euro."""
+    if f == "betrag":
+        return _euro(k.get(f))
+    return [_euro(p) for p in k.get(f) or []] if f == "positionen" else k.get(f)
 
 
 def eingabe(zahlung: dict, eintraege: list[dict], kandidaten: list[dict], ticket: bool = False, *,
@@ -181,7 +195,7 @@ def eingabe(zahlung: dict, eintraege: list[dict], kandidaten: list[dict], ticket
     teile += ["", _gesucht(gesucht)] if gesucht is not None else []
     menge = _menge(kandidaten)
     teile += ["", "Kandidaten:" if menge else "Kandidaten: keine"]
-    teile += [f"Kandidat {i}: " + _daten({f: (_euro(k.get(f)) if f == "betrag" else k.get(f)) for f in _KANDIDAT_FELDER})
+    teile += [f"Kandidat {i}: " + _daten({f: _feld(k, f) for f in _KANDIDAT_FELDER if k.get(f) != []})
               for i, k in enumerate(menge, 1)]
     teile += [] if fruehere is None else ["", *_bisherige(fruehere)]
     return "\n".join(teile)

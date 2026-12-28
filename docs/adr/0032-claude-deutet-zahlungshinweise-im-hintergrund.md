@@ -109,3 +109,9 @@ Variante B, bleibt verworfen; eine zweite Suchrunde mit Begriffen von Claude ist
 - Fremde Anweisungen in Betreff, Dateiname oder Absender können höchstens eine Aktion aus der festen Liste auslösen, und
   auch die nur als Vorschlag.
 - Die sichtbare Bedienung (Antwortfeld zur Rückfrage) folgt mit #208, für Anhänge mit #215.
+
+## Nachtrag #400: Suche mit den Angaben des Betreibers
+
+BuHa sucht zusätzlich nach Nummern (ab 6 Ziffern) und Namen aus dem Text des Betreibers und legt in BuHa gegebene Belege
+der letzten 14 Tage immer vor, mit ihren Einzelbeträgen und der Angabe, was gepasst hat. Claude bekommt weiterhin kein
+Werkzeug; die Suche bleibt Regel (Regel vor Modell). Spec: `docs/specs/fast/hinweis-angaben-suchen.md`.

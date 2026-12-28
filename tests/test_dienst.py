@@ -7857,3 +7857,74 @@ async def test_280_ac3_seit_anderer_stand_200_mit_allen_feldern(stand_280):
     assert antwort.status == 200, await antwort.text()
     neu = await antwort.json()
     assert neu["stand"] != alt and neu == await _stand_holen_280(c, pfad)
+
+
+# ==== #400: Hinweis an Claude, BuHa sucht mit den Angaben des Betreibers (docs/specs/fast/hinweis-angaben-suchen.md) ==
+# Erfunden: Zahlung 150,00 € an „Beispiel Bahnreisen“, acht Tage alt. Der Betreiber gibt in BuHa ein PDF mit zwei
+# Fahrkarten (100,00 € und 50,00 €) zur Buchungsnummer 9876 5432 und schreibt dazu einen Hinweis. Test-Claude wählt den
+# Kandidaten mit dem Dateinamen der Fahrkarten.
+
+DATEI_400 = "fahrkarten-erfunden.pdf"
+BAHN_400 = "Beispiel Bahnreisen"
+
+
+def _fahrkarten_400(c):
+    from conftest import text_pdf
+
+    tag = c.tage(9)
+    return text_pdf([BAHN_400, "Musterweg 1, 12345 Musterstadt", "Rechnung", f"Rechnungsdatum: {tag[8:10]}.{tag[5:7]}.{tag[:4]}",
+                     "USt-IdNr. DE000000000", "Ihre Fahrkarten", "Buchungsnummer 9876 5432", "Hinfahrt am 15.05.2027",
+                     "Preis 100,00 EUR", "Rückfahrt am 20.05.2027", "Preis 50,00 EUR"])
+
+
+async def _client_400(zahlungen_client):
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [], hinweis={"claude": True})
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(8), -15000, BAHN_400, "Kartenzahlung")])
+    return c
+
+
+def _datum_merkliste_400(c, sha, datum, belegdatum=None):
+    """Gegeben am `datum`; mit `belegdatum` auch ein anderes ausgelesenes Datum (außerhalb des Zeitfensters)."""
+    zustand = c.m.zustand()
+    zustand["anhaenge"][sha]["datum"] = datum
+    if belegdatum:
+        zustand["anhaenge"][sha].setdefault("angaben", {})["datum"] = belegdatum
+    c.m.konfig.zustand_pfad.write_text(json.dumps(zustand), encoding="utf-8")
+
+
+@pytest.mark.parametrize("hinweis,alt", [
+    ("Den Beleg habe ich gerade hochgeladen, die Summe aus beiden Fahrkarten stimmt.", False),
+    ("Die Buchungsnummer ist 9876 5432.", True)])  # vor Wochen gegeben: nur über die Nummer im Text der Datei
+async def test_400_gegebener_beleg_ist_kandidat_vorschlag_zuordnen_uebernehmen(zahlungen_client, monkeypatch, hinweis,
+                                                                              alt):
+    claude = _claude_206(monkeypatch, _zuordnen_247(DATEI_400))
+    c = await _client_400(zahlungen_client)
+    sha, _ = await _merken_253(c, _fahrkarten_400(c), name=DATEI_400)
+    # wie im Ticket: als Datum ausgelesen ist ein Reisetag im nächsten Jahr, außerhalb des Zeitfensters der Zahlung
+    _datum_merkliste_400(c, sha, c.tage(40) if alt else c.tage(0), belegdatum=c.tage(-150))
+    assert (await _hinweis_205(c, "Z1", hinweis)).status == 200
+    eintraege = await _warte_206(c, "vorschlag")
+    (eingabe,) = claude.eingaben
+    (zeile,) = _kandidatenzeilen_247(eingabe, DATEI_400)
+    assert ("Nummer aus dem Hinweis" if alt else "in BuHa gegeben") in zeile and sha not in eingabe
+    if alt:
+        assert "98765432" in _zeile_206(eingabe, "Gesucht wurde:")
+    v = eintraege[-1]
+    assert v["aktion"] == {"aktion": "zuordnen", "sha256": sha, "quelle": "anhang", "dateiname": DATEI_400,
+                           "von": "claude", "modell": "sonnet"}
+    antwort = await _entscheide_205(c, "Z1", v["nr"], "uebernehmen")
+    assert antwort.status == 200, await antwort.text()
+    assert _zuordnung_zeilen(c) == [("Z1", sha, 15000, "manuell")]
+
+
+async def test_400_alter_gegebener_beleg_ohne_angabe_im_hinweis_kein_kandidat(zahlungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": "Welche Fahrt war das?"})
+    c = await _client_400(zahlungen_client)
+    sha, _ = await _merken_253(c, _fahrkarten_400(c), name=DATEI_400)
+    _datum_merkliste_400(c, sha, c.tage(40), belegdatum=c.tage(200))
+    assert (await _hinweis_205(c, "Z1", "Das war eine Dienstreise.")).status == 200
+    await _warte_206(c, "rueckfrage")
+    (eingabe,) = claude.eingaben
+    assert _kandidatenzeilen_247(eingabe, DATEI_400) == []
