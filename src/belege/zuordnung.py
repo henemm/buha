@@ -891,6 +891,27 @@ def _woanders(orte: dict[str, set[str]], exemplare: dict[str, set[str]], sha256:
     return int(any(orte.get(x, set()) - eigene for x in exemplare.get(sha256, set()) - {sha256}))
 
 
+def _teil_passt(db: sqlite3.Connection, z: sqlite3.Row, geloest: dict, orte: dict[str, set[str]],
+                exemplare: dict[str, set[str]]) -> bool:
+    """#384: Die gelöste Teilzahlung `z` darf trotz späterer Zuordnungen ihrer Rechnung zurück: Alle geltenden Zuordnungen
+    jedes Exemplars sind Teilzahlungen (keine Deckung durch DATEV), und sie passen mit allen Teilzahlungen, die dieselbe
+    Entscheidung zur Rechnung gelöst hat (`geloest`: Paar -> Zeile), in den Rechnungsbetrag. Sonst bleibt `z` offen."""
+    rechnung = {z["sha256"]} | exemplare.get(z["sha256"], set())
+    marken = ", ".join("?" * len(rechnung))
+    jetzt = db.execute(f"SELECT finom_id, betrag, regel FROM zuordnung WHERE sha256 IN ({marken})", tuple(rechnung)).fetchall()
+    zurueck = [g for p, g in geloest.items() if p[1] in rechnung]
+    angaben = db.execute("SELECT angaben FROM beleg_angaben WHERE sha256 = ?", (z["sha256"],)).fetchone()
+    if z["regel"] != "teil" or angaben is None or any(x["regel"] != "teil" for x in jetzt + zurueck) or \
+            {f for s in rechnung for f in orte.get(s, ())} - {x["finom_id"] for x in jetzt}:
+        return False
+    try:
+        a = _aus_json(angaben[0])
+    except Exception:  # beschädigter Zwischenstand: Betrag unbekannt
+        return False
+    je_zahlung = {x["finom_id"]: x["betrag"] for x in jetzt + zurueck}  # Mail und Datei an einer Zahlung zählen einmal
+    return a.brutto is not None and a.brutto > 0 and a.waehrung == "EUR" and sum(je_zahlung.values()) <= _cent(a)
+
+
 def _zu_loesen(db: sqlite3.Connection, sha256: str, grund: str) -> list[tuple]:
     """#375: die Paarzeilen für „Stimmt nicht“ zum Beleg: seine eigenen und die weiteren Belege derselben Zahlungen, die mit
     ihm fallen: bei einer Sammelzahlung alle (die Summe stimmt nicht mehr), bei „falsche Zahlung“ auch die Mail zur Datei."""
@@ -923,6 +944,7 @@ def _ruecknahme(db: sqlite3.Connection, vorgang: int, sha256: str) -> tuple[bool
     marke = zeilen.pop((None, sha256), None) is not None and juengste[None, sha256]["vorgang"] == vorgang
     markiert = set(_markierte(db)) - ({sha256} if marke else set())
     (erledigt, orte), exemplare = _anders_vergeben(db), _exemplare(db)
+    geloest = {p: z for p, z in zeilen.items() if juengste[p]["vorgang"] == vorgang}  # #384: noch so gelöst wie hier
     wieder, weiter = [], []
     for f in sorted({p[0] for p in zeilen}):
         gruppe = [z for p, z in zeilen.items() if p[0] == f]
@@ -931,7 +953,7 @@ def _ruecknahme(db: sqlite3.Connection, vorgang: int, sha256: str) -> tuple[bool
         if len(belegung) > 1 or any(
                 juengste[f, z["sha256"]]["vorgang"] != vorgang or (f in erledigt and not z["z_erledigt"])
                 or _woanders(orte, exemplare, z["sha256"], {p[0] for p in zeilen if p[1] == z["sha256"]}) > z["b_vergeben"]
-                for z in gruppe):
+                and not _teil_passt(db, z, geloest, orte, exemplare) for z in gruppe):
             continue
         falsch = [z for p, z in juengste.items() if p[0] == f and z["grund"] == FALSCHE_ZAHLUNG and z["vorgang"] > vorgang]
         if dazu := [z for z in falsch if _belegung(db, f, z["sha256"]) in belegung]:  # Mail zur Datei: gehört auch nicht hierher

@@ -505,3 +505,71 @@ def test_zufaellige_folgen_halten_die_regeln_ein(tmp_path, saat):
         z.pruefe()
     neu = _roh(z.s)
     assert set(alt) <= set(neu)  # nur ergänzt
+
+
+def _teil(tmp_path, betraege, brutto="80.00", erste=(("Z1", "B1"),), exemplar=False):
+    """#384: Rechnung B1 (und mit `exemplar` ihre Datei B1b) über `brutto`; Zahlungen Z1… mit `betraege` in Cent; die Paare
+    in `erste` sind Teilzahlungen vor „Falsche Zahlung“."""
+    zahlungen = [t(f"Z{i}", betrag=-c) for i, c in enumerate(betraege, 1)]
+    belege = [b("B1", brutto, nummer="RE-2026-8")] + ([b("B1b", brutto, nummer="RE-2026-8")] if exemplar else [])
+    cent = {f"Z{i}": c for i, c in enumerate(betraege, 1)}
+    return _db(tmp_path, zahlungen, belege, [(f, x, cent[f], "teil") for f, x in erste]), cent
+
+
+@pytest.mark.parametrize("an", ["B1", "B1b"])
+def test_ruecknahme_stellt_die_teilzahlung_neben_der_naechsten_wieder_her(tmp_path, an):  # #384
+    s, _ = _teil(tmp_path, [5000, 3000], exemplar=True)
+    assert s.stimmt_nicht("B1", "falsche_zahlung", "j1") == ["Z1"]
+    s.speichere({}, [("Z2", an, 3000, "teil")], "j2")  # der Lauf ordnet die nächste Teilzahlung zu
+    assert s.stimmt_nicht_zurueck("B1", "j3") == ["Z1"]
+    assert (_offen(s), sorted(s.lese()[1])) == ([], [("Z1", "B1"), ("Z2", an)])
+    assert zuordnung.lies_teilzahlungen(s.pfad) == {} or an == "B1b"  # ganz bezahlt; Exemplare zählt die Liste einzeln
+
+
+@pytest.mark.parametrize("an", ["B1", "B1b"])
+def test_ruecknahme_laesst_die_teilzahlung_offen_wenn_die_summe_nicht_passt(tmp_path, an):  # #384
+    s, _ = _teil(tmp_path, [5000, 4000], exemplar=True)
+    s.stimmt_nicht("B1", "falsche_zahlung", "j1")
+    s.speichere({}, [("Z2", an, 4000, "teil")], "j2")
+    assert s.stimmt_nicht_zurueck("B1", "j3") is None
+    assert (_offen(s), s.lese()[1]) == (["Z1"], [("Z2", an)])
+
+
+def test_ruecknahme_laesst_die_teilzahlung_offen_neben_einer_ganzen_zuordnung(tmp_path):  # #384
+    s, _ = _teil(tmp_path, [5000, 8000])
+    s.stimmt_nicht("B1", "falsche_zahlung", "j1")
+    assert s.nachreichen("Z2", "B1", 8000, "j2", regel="manuell")
+    assert s.stimmt_nicht_zurueck("B1", "j3") is None
+    assert (_offen(s), s.lese()[1]) == (["Z1"], [("Z2", "B1")])
+
+
+def test_ruecknahme_stellt_eine_ganze_zuordnung_neben_einer_teilzahlung_nicht_her(tmp_path):  # #384
+    s = _db(tmp_path, [t("Z1", betrag=-5000), t("Z2", betrag=-3000)], [b("B1", "80.00", nummer="RE-2026-8")],
+            [("Z1", "B1", 5000, "nummer")])
+    s.stimmt_nicht("B1", "falsche_zahlung", "j1")
+    s.speichere({}, [("Z2", "B1", 3000, "teil")], "j2")
+    assert s.stimmt_nicht_zurueck("B1", "j3") is None
+    assert (_offen(s), s.lese()[1]) == (["Z1"], [("Z2", "B1")])
+
+
+@pytest.mark.parametrize("brutto, wieder", [("110.00", ["Z1", "Z2"]), ("100.00", None)])
+def test_ruecknahme_mehrerer_teilzahlungen_nur_wenn_alle_zusammen_passen(tmp_path, brutto, wieder):  # #384
+    s, _ = _teil(tmp_path, [5000, 3000, 3000], brutto, erste=(("Z1", "B1"), ("Z2", "B1")))
+    assert s.stimmt_nicht("B1", "falsche_zahlung", "j1") == ["Z1", "Z2"]
+    s.speichere({}, [("Z3", "B1", 3000, "teil")], "j2")
+    assert s.stimmt_nicht_zurueck("B1", "j3") == wieder
+    assert _offen(s) == ([] if wieder else ["Z1", "Z2"])
+    assert sum(zuordnung.lies_euro(s.pfad).values()) <= int(brutto[:-3]) * 100
+
+
+def test_ruecknahme_der_teilzahlung_nicht_neben_einer_deckung(tmp_path):  # #384
+    s, _ = _teil(tmp_path, [5000, 3000], exemplar=True)
+    s.stimmt_nicht("B1", "falsche_zahlung", "j1")
+    s.speichere({}, [("Z2", "B1", 3000, "teil")], "j2")
+    db = sqlite3.connect(s.pfad)
+    db.execute(zuordnung.DECKUNG)
+    db.execute("INSERT INTO datev_deckung VALUES ('Z9', 'B1b', 3000, 'name', 'j', 'x')")
+    db.commit()
+    db.close()
+    assert s.stimmt_nicht_zurueck("B1", "j3") is None
+    assert _offen(s) == ["Z1"]
