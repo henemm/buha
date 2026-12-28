@@ -379,7 +379,11 @@ function suchFilter(liste, texte, cent = () => null) {
   if (!worte.length) return liste;
   return liste.filter(x => { const t = texte(x).filter(Boolean).join(' ').toLowerCase(); return worte.every(w => t.includes(w) || istBetrag(w, cent(x))); });
 }
-const anhangTexte = a => [a.von, a.betreff, a.dateiname];
+const anhangTexte = a => [a.von, a.betreff, a.dateiname, a.kurz?.an, a.kurz?.wofuer, a.kurz?.nummer];
+/** #359: Zeile 2 der Liste aus der Kurzfassung „an · Betrag · wofür“, ohne sie der Betreff; „an“ entfällt, wenn es
+ * der Absender in Zeile 1 ist. */
+const gleich = (x, y) => (x || '').trim().toLowerCase() === (y || '').trim().toLowerCase();
+const kurzZeile = (k, von) => [gleich(k?.an, von) ? '' : k?.an, k?.betrag, k?.wofuer].filter(Boolean).join(' · ');
 const sichtStapel = () => suchFilter(stapel, anhangTexte);
 const sichtZahlungen = () => suchFilter(zahlungen, p => [zahlungName(p), p.zweck], p => p.betrag);
 const sichtBuchungen = l => suchFilter(l, b => [lieferantName(b)], b => b.betrag);
@@ -545,7 +549,8 @@ function anhangZeile(a) {
   z.dataset.kennung = a.sha256;
   const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
   sym.append($('#symMail').content.cloneNode(true));
-  txt.append(el('b', null, absender(a)), el('span', null, a.betreff || ''), el('i', 'grund', (a.grund || '').split(',')[0]));
+  txt.append(el('b', null, absender(a)), el('span', null, kurzZeile(a.kurz, absender(a)) || a.betreff || ''),
+    el('i', 'grund', a.kurz?.vorschlag || (a.grund || '').split(',')[0])); // #359: Kurzfassung und Satz, wenn vorhanden
   const datum = el('span', 'datum'), marke = hinweisMarke(a.hinweis_stand); // #215: Stand des Hinweises wie bei der Zahlung
   datum.append(...(marke ? [marke] : []), el('time', null, a.datum ? tag(a.datum) : ''));
   rechts.append(datum);
@@ -623,10 +628,15 @@ function anhangZeigen(a) {
   $('#anhangTitel').textContent = absender(a);
   $('#anhangBetreff').textContent = a.betreff || '';
   $('#ansehen').href = '/api/aufgaben/' + a.sha256 + '/datei';
-  angabenSetzen('#anhangAngaben', [['anhang.grund', a.grund], ['beleg.eingegangen', a.datum && tag(a.datum) + a.datum.slice(0, 4)],
+  const k = a.kurz ?? {}, kurz = [['anhang.kurz.an', k.an], ['anhang.kurz.wofuer', k.wofuer], ['anhang.kurz.betrag', k.betrag],
+    ['anhang.kurz.datum', vollDatum(k.datum)], ['anhang.kurz.nummer', k.nummer], ['anhang.kurz.vorschlag', k.vorschlag]]
+    .filter(([, w]) => w); // #359: die Kurzfassung oben
+  angabenSetzen('#anhangAngaben', [...kurz, ['anhang.grund', a.grund],
+    ['beleg.eingegangen', a.datum && tag(a.datum) + a.datum.slice(0, 4)],
     ['beleg.von', a.von], ['beleg.datei', a.dateiname]]); // #202: der Betreff steht in der Unterzeile
-  const konto = kontoAngabe(a), grund = a.grund && $('#anhangAngaben').firstElementChild;
-  if (konto) grund ? grund.after(konto) : $('#anhangAngaben').prepend(konto);
+  const konto = kontoAngabe(a), zeilen = $('#anhangAngaben').children; // #219: Konto direkt nach „Warum offen“
+  const davor = zeilen[kurz.length - (a.grund ? 0 : 1)];
+  if (konto) davor ? davor.after(konto) : $('#anhangAngaben').prepend(konto);
 }
 /** #219: Zeile zum Konto (anhang.konto): Fall 1 aus den noch offenen Zahlungen des Eintrags (wie der Kasten), sonst `konto`. */
 function kontoAngabe(a) {

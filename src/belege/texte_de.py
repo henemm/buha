@@ -161,6 +161,12 @@ TEXTE = {
     "anhang.titel": "Offener Anhang",
     "anhang.ansehen": "Anhang ansehen",
     "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
+    "anhang.kurz.an": "Gezahlt an",  # #359: Kurzfassung der Mail, über „Warum offen“
+    "anhang.kurz.wofuer": "Wofür",
+    "anhang.kurz.betrag": "Betrag",
+    "anhang.kurz.datum": "Datum",
+    "anhang.kurz.nummer": "Nummer",
+    "anhang.kurz.vorschlag": "Was zu tun ist",
     "anhang.grund": "Warum offen",
     "anhang.konto": "Zahlung im Konto",  # #219: Zeile nach „Warum offen“
     "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
