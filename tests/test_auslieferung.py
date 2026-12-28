@@ -823,3 +823,36 @@ def test_eigene_commits_im_ordner_bleiben_unangetastet(u, zustand):
     assert erg.returncode == 1, erg.stdout + erg.stderr
     assert u.kopf() == eigener and _inhalt(u.ausgeliefert) == u.alt
     assert u.neustarts() == [] and u.log("pip") == [] and not u.stempel.exists()
+
+
+def test_eigene_commits_im_ordner_ohne_neuen_stand_kein_stempel(u):
+    """GIVEN main entspricht dem ausgelieferten Stand, im Klon liegt aber ein eigener Commit
+    WHEN das Skript läuft
+    THEN bleibt der Commit, kein Stempel, Exit 1."""
+    _git(u.klon, "commit", "-q", "--allow-empty", "-m", "nur im Klon")
+    eigener = u.kopf()
+    erg = u.starte()
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == eigener and not u.stempel.exists()
+
+
+def test_vorgezogener_ordner_ueberschreibt_keine_fremde_datei(u):
+    """GIVEN der Klon ist vorgezogen, der neueste Commit hat eine Datei entfernt, die lokal unerfasst neu liegt
+    WHEN der grüne Vorgänger (mit dieser Datei) eingespielt werden soll
+    THEN bleibt die lokale Datei erhalten, der Klon bleibt stehen, eine Warnung, kein Neustart, kein Stempel."""
+    (u.arbeit / "f.txt").write_text("aus dem Repo\n")
+    _git(u.arbeit, "add", "f.txt")
+    _git(u.arbeit, "commit", "-q", "-m", "Datei")
+    _git(u.arbeit, "push", "-q", "origin", "main")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    u.ausgeliefert.write_text(u.kopf() + "\n")
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    _git(u.arbeit, "rm", "-q", "f.txt")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    (u.klon / "f.txt").write_text("nur hier\n")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert (u.klon / "f.txt").read_text() == "nur hier\n"
+    assert u.kopf() == neu and _inhalt(u.gescheitert) == mitte
+    assert u.neustarts() == [] and len(u.meldungen()) == 1 and not u.stempel.exists()

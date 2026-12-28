@@ -61,16 +61,18 @@ starte_stand() {
 }
 
 # Nimmt einen gescheiterten Stand zurück: Klon auf alt, alten Stand installieren und prüfen.
-# Mit "ohne_dienste" (fast-forward gescheitert) bleiben die Dienste unberührt.
+# Viertes Argument (Ordner ließ sich nicht setzen): der Commit, auf dem der Klon davor stand. Dort
+# bleibt er, die Dienste bleiben unberührt; ein Zurücksetzen auf alt könnte fremde Dateien
+# überschreiben, die git gerade geschützt hat (#386).
 zuruecknehmen() {
-    local alt="$1" neu="$2" grund="$3" dienste="${4:-}" zustand
+    local alt="$1" neu="$2" grund="$3" ordner="${4:-$1}" zustand
     echo "Einspielen gescheitert ($grund), nehme ${neu:0:7} zurück."
-    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$alt" ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-        git reset -q --hard "$alt" || echo "git reset auf ${alt:0:7} gescheitert."
+    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$ordner" ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        git reset -q --hard "$ordner" || echo "git reset auf ${ordner:0:7} gescheitert."
     fi
-    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$alt" ]; then
-        zustand="Klon steht NICHT wieder auf ${alt:0:7}, bitte prüfen."
-    elif [ "$dienste" = "ohne_dienste" ]; then
+    if [ "$(git rev-parse HEAD 2>/dev/null)" != "$ordner" ]; then
+        zustand="Klon steht NICHT wieder auf ${ordner:0:7}, bitte prüfen."
+    elif [ -n "${4:-}" ]; then
         zustand="Alter Stand ${alt:0:7} läuft unverändert weiter."
     elif starte_stand > /dev/null; then
         zustand="Alter Stand ${alt:0:7} antwortet wieder."
@@ -97,10 +99,11 @@ ordner_setzen() {
 # Alle Schritte prüfen ihren Fehler selbst: einspielen läuft in einem "||"-Zusammenhang, dort
 # wirkt set -e nicht.
 einspielen() {
-    local alt="$1" neu="$2" grund
+    local alt="$1" neu="$2" grund vorher
+    vorher=$(git rev-parse HEAD)
     echo "Spiele ${neu:0:7} ein (bisher ${alt:0:7})."
     if ! ordner_setzen "$neu"; then
-        zuruecknehmen "$alt" "$neu" "fast-forward" ohne_dienste
+        zuruecknehmen "$alt" "$neu" "fast-forward" "$vorher"
         return 1
     fi
     grund=$(starte_stand) || { zuruecknehmen "$alt" "$neu" "$grund"; return 1; }
@@ -149,6 +152,10 @@ ausliefern() {
     git fetch -q origin || { echo "GitHub nicht erreichbar (git fetch)."; return 1; }
     alt=$(git rev-parse HEAD)
     neu=$(git rev-parse origin/main)
+    if ! git merge-base --is-ancestor HEAD "$neu"; then
+        echo "Klon hat eigene Commits, die nicht auf origin/main stehen: nichts angefasst."
+        return 1
+    fi
     if [ ! -f "$STAND/ausgeliefert" ]; then
         { mkdir -p "$STAND" && echo "$alt" > "$STAND/ausgeliefert"; } || { echo "$STAND nicht schreibbar."; return 1; }
     fi
@@ -163,10 +170,6 @@ ausliefern() {
     fi
     if ! git merge-base --is-ancestor "$alt" "$neu"; then
         echo "Kein fast-forward von ${alt:0:7} nach ${neu:0:7} möglich."
-        return 1
-    fi
-    if ! git merge-base --is-ancestor HEAD "$neu"; then
-        echo "Klon hat eigene Commits, die nicht auf origin/main stehen: nichts angefasst."
         return 1
     fi
     ergebnis=$(testergebnis "$neu") || { echo "GitHub nicht erreichbar (gh)."; return 1; }
