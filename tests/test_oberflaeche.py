@@ -4161,6 +4161,17 @@ async def test_16_in_eingabefeldern_wird_nicht_geblaettert(pruef_seite):
     await expect(seite.locator("#pruefStand")).to_have_text("1 von 3")
 
 
+
+async def test_372_auswahl_lieferant_alphabetisch(pruef_seite):
+    """#372: Die Auswahl „Lieferant“ steht alphabetisch (nicht nach interner Nummer), „Konto“ nach Nummer."""
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    texte = "l => l.map(o => o.textContent)"
+    assert await seite.locator("#wahlLieferant option").evaluate_all(texte) == [
+        "", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH", "Beispiel Mobilfunk AG"]
+    assert await seite.locator("#wahlKonto option").evaluate_all(texte) == [
+        "", "Bewirtung", "Telefon und Internet", "Bürobedarf", "Software und Lizenzen"]
+
 async def test_16_blaetterknoepfe_haben_tooltip_mit_kuerzel(pruef_seite):
     seite = await pruef_seite()
     await oeffne_pruefen(seite)

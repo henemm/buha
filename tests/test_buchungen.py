@@ -1184,3 +1184,18 @@ def test_140_ac8_eur_beleg_betrag_vom_beleg_ohne_kursdifferenz(tmp_path):
     assert gebucht[_sha(1)]["betrag"] == 11900 and gebucht[_sha(1)].get("kursdifferenz", 0) == 0
     assert gebucht[_sha(2)]["teile"] == [{"schluessel": "402", "betrag": 10700}, {"schluessel": "401", "betrag": 23800}]
     assert gebucht[_sha(2)].get("kursdifferenz", 0) == 0
+
+
+def test_372_lieferanten_alphabetisch_konten_nach_nummer(tmp_path):
+    """#372: Lieferanten nach Namen (Groß-/Kleinschreibung egal, Umlaut wie Grundbuchstabe, Ziffern zuerst); Konten nach
+    Nummer. Erfundene Namen, absichtlich in anderer Nummernfolge angelegt."""
+    from conftest import buchungsdaten
+
+    namen = [(70001, "zeta GmbH", "lieferant"), (70002, "Äpfel AG", "lieferant"), (70003, "1Beispiel", "lieferant"),
+             (70004, "alpha", "lieferant"), (70005, "Bäcker Muster", "lieferant"), (70006, "Bach KG", "lieferant"),
+             (6815, "Ablage", "gegenkonto"), (4400, "Zubehör", "gegenkonto")]
+    s = buchungsdaten(tmp_path / "buchungen.sqlite", [], (), namen)
+    a = s.auswahl()
+    assert [x["name"] for x in a["lieferanten"]] == ["1Beispiel", "alpha", "Äpfel AG", "Bach KG", "Bäcker Muster",
+                                                      "zeta GmbH"]
+    assert [x["nummer"] for x in a["konten"]] == [4400, 6815]
