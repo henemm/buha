@@ -134,8 +134,11 @@ function anmeldungZeigen() {
 
 /** Liste laden: leere Liste zeigt den leeren Zustand, 401 die Anmeldung, scheiternder Abruf die Fehlerzeile. */
 let ladung = 0; // nur die Antwort des letzten Ladens zählt; ein früherer Wechsel der Ansicht wird verworfen
+// #294: während eines Ladens entschiedene Anhänge; dessen Antwort kann älter sein als die Entscheidung
+let nachgezogen = [];
 async function aufgabenLaden(waehle = null) {
   const nr = ++ladung;
+  nachgezogen = [];
   $('#leer').hidden = true; // #281: die Fehlerzeile bleibt, bis der Dienst antwortet
   try {
     const antwort = await holen('/api/aufgaben');
@@ -145,6 +148,7 @@ async function aufgabenLaden(waehle = null) {
     ansicht(true, 'aufgaben.titel');
     [offen, gebuchtAlle] = [waehle, false];
     aufgabenSetzen(antwort);
+    stapel = stapel.filter(x => !nachgezogen.includes(x.sha256));
     anhaengeZeigen();
   } catch (fehler) {
     if (nr !== ladung) return;
@@ -647,6 +651,7 @@ async function entscheiden(weg) {
   if (status === 401) return anmeldungZeigen();
   const i = stapel.findIndex(x => x.sha256 === a.sha256);
   if (nr !== ladung) {
+    if (status === 200) nachgezogen.push(a.sha256);
     if (status === 200 && i >= 0) stapel.splice(i, 1);
     if (!aufBelegen() && !$('#anhaenge').hidden) return anhaengeZeigen(); // Liste steht schon wieder da: Stand nachziehen
     return zahlSetzen(offenGesamt());

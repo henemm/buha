@@ -1224,6 +1224,40 @@ async def test_46_f004_wechsel_zu_belege_und_zurueck_waehrend_der_entscheidung_z
     await expect(anhang_zeile(seite, "Beispiel Werkstatt GmbH")).to_have_count(0)
 
 
+async def test_294_veraltete_liste_nach_der_entscheidung_dreht_den_stand_nicht_zurueck(anhaenge_seite):
+    """#294: Der Dienst beantwortet das Laden beim Zurückwechseln noch vor der Entscheidung (Stand 3), die Antwort
+    kommt aber erst nach der Antwort auf `weglassen` an. Sie darf den nachgezogenen Stand (2) nicht zurückdrehen."""
+    frei, entschieden = asyncio.Event(), asyncio.Event()
+
+    async def halten(route):
+        await frei.wait()
+        await route.continue_()
+
+    async def spaet(route):
+        antwort = await route.fetch()  # der Dienst kennt die Entscheidung noch nicht
+        koerper = (await antwort.text()).replace("Ihre Reiseunterlagen", "Ihre Reiseunterlagen spät")
+        frei.set()
+        await entschieden.wait()
+        await route.fulfill(response=antwort, body=koerper)
+
+    seite = await anhaenge_seite()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    await seite.route("**/api/aufgaben/*/weglassen", halten)
+    async with seite.expect_request("**/api/aufgaben/*/weglassen"):
+        await knopf(seite, "Weglassen").click()
+    await seite.locator("#nav").get_by_role("link", name="Belege").click()
+    await expect(seite.locator("h1")).to_have_text("Belege")
+    await seite.route("**/api/aufgaben", spaet)
+    async with seite.expect_response("**/api/aufgaben/*/weglassen"):
+        await seite.locator("#nav").get_by_role("link", name="Aufgaben").click()
+    await expect(seite.locator(ZAHL)).to_have_text("2")
+    entschieden.set()
+    await expect(anhang_zeile(seite, "Ihre Reiseunterlagen spät")).to_have_count(1)  # die späte Antwort ist da
+    await expect(seite.locator(ZAHL)).to_have_text("2")
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    await expect(anhang_zeile(seite, "Beispiel Werkstatt GmbH")).to_have_count(0)
+
+
 async def test_46_f005_rueckgaengig_scheitert_ohne_offene_anhaenge_meldung_sichtbar(anhaenge_seite):
     seite = await anhaenge_seite()
     for _ in range(3):
