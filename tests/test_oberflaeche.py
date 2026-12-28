@@ -4195,7 +4195,8 @@ async def test_372_auswahl_lieferant_alphabetisch(pruef_seite):
     await oeffne_pruefen(seite)
     texte = "l => l.map(o => o.textContent)"
     assert await seite.locator("#wahlLieferant option").evaluate_all(texte) == [
-        "", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH", "Beispiel Mobilfunk AG"]
+        "", "Neuer Lieferant …", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH",
+        "Beispiel Mobilfunk AG"]
     assert await seite.locator("#wahlKonto option").evaluate_all(texte) == [
         "", "Bewirtung", "Telefon und Internet", "Bürobedarf", "Software und Lizenzen"]
 

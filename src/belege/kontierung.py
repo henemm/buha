@@ -10,6 +10,7 @@ import csv
 import html
 import io
 import re
+import unicodedata
 from bisect import bisect_right
 from collections import Counter
 from dataclasses import asdict, dataclass, field
@@ -31,6 +32,9 @@ FIRMENBEIWOERTER = {"business", "online", "center", "centre", "solutions", "grou
                     "holding"}  # #79: gewöhnliche Beiwörter erkennen keinen Lieferanten
 LAENDERWOERTER = {"deutschland", "germany"}  # #76: zählen nie allein, trennen aber Landesgesellschaften bei Gleichstand
 RECHTSFORMEN = {"ag", "kg", "ug", "se", "ev", "gbr", "kgaa", "mbh", "co", "eg", "gmbh"}  # #78: nie als Kürzel
+NAMENSZUSAETZE = RECHTSFORMEN | {"ohg", "ek", "ltd", "limited", "inc", "incorporated", "llc", "llp", "lp", "plc", "corp", "corporation",
+                                "bv", "nv", "sa", "sas", "sasu", "sarl", "srl", "spa", "sl", "ab", "as", "aps", "oy", "sro", "doo",
+                                "pty", "pte", "und", "haftungsbeschraenkt"}  # #374: am Namensende, zählen beim Vergleich nicht
 UNSCHARF_AB = 7  # #77: Namenswörter ab sieben Buchstaben treffen auch mit einem Tippfehler, dann höchstens „wahrscheinlich“
 MIN_BUCHUNGEN = 2
 ANLAGE_GRENZE, GWG_GRENZE = Decimal(800), Decimal("250")  # #6: Netto über 800 € Anlagegut?, über 250 € GWG?
@@ -130,16 +134,19 @@ def _betrag(s: str) -> Decimal | None:
     return abs(Decimal(s)) if s else None
 
 
-def lies_kontoblatt(pfad: Path) -> list[Buchung]:
-    """Rechnungszeilen der Personenkonten (Kreditoren 70000–79999, Debitoren 10000–19999); keine Bankzahlungen."""
+def _kontoblatt_zeilen(pfad: Path) -> list[dict[str, str]]:
+    """Alle Zeilen des Kontoblatts nach der Kopfzeile, je Spalte aus `KOPF` ein Wert; ohne Kopfzeile ValueError."""
     zeilen = list(csv.reader(io.StringIO(Path(pfad).read_text(encoding="utf-8-sig")), delimiter=";"))
     start = next((i for i, z in enumerate(zeilen) if z[:len(KOPF)] == KOPF), None)
     if start is None:
         raise ValueError("Kontoblatt ohne Kopfzeile")
-    start += 1
+    return [dict(zip(KOPF, z + [""] * len(KOPF))) for z in zeilen[start + 1:]]
+
+
+def lies_kontoblatt(pfad: Path) -> list[Buchung]:
+    """Rechnungszeilen der Personenkonten (Kreditoren 70000–79999, Debitoren 10000–19999); keine Bankzahlungen."""
     ergebnis = []
-    for z in zeilen[start:]:
-        b = dict(zip(KOPF, z + [""] * len(KOPF)))
+    for b in _kontoblatt_zeilen(pfad):
         konto, gegen = int(b["Konto"] or 0), int(b["Gegenkonto"] or 0)
         if not (70000 <= konto <= 79999 or 10000 <= konto <= 19999) or not b["Belegfeld 1"].strip():
             continue
@@ -150,6 +157,30 @@ def lies_kontoblatt(pfad: Path) -> list[Buchung]:
                                 _betrag(b["Umsatz Soll"]) or _betrag(b["Umsatz Haben"]), normiert(b["Belegfeld 1"]),
                                 b["Beschriftung Gegenkonto"].strip(), b["BU"].strip() == "A"))
     return ergebnis
+
+
+def lies_kreditoren(pfad: Path) -> dict[int, str]:
+    """#374: Nummer → Name aller Kreditoren im Kontoblatt, auch ohne Rechnungszeile und nur als Gegenkonto: Ihre Nummern
+    sind vergeben, ihre Namen keine neuen Lieferanten."""
+    kreditoren = {}
+    for b in _kontoblatt_zeilen(pfad):
+        for spalte in ("Gegenkonto", "Konto"):
+            nummer, name = int(b[spalte] or 0), b["Beschriftung " + spalte].strip()
+            if 70000 <= nummer <= 79999 and (name or nummer not in kreditoren):
+                kreditoren[nummer] = name
+    return kreditoren
+
+
+def namensschluessel(name: str) -> str:
+    """#374: Name zum Vergleich auf Doppelte: ohne Groß-/Kleinschreibung, Satzzeichen, Akzente (ä wie ae) und
+    Rechtsformen am Ende; bleibt sonst nichts übrig, zählt das letzte Wort doch."""
+    text = name.casefold().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "&": " und ", "+": " und ", ".": None}))
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    text = " ".join(re.findall(r"[^\W_]+", text))
+    woerter = re.sub(r"\b(\w) (?=\w\b)", r"\1", text).split()  # „e. K.“, „B. V.“
+    while len(woerter) > 1 and woerter[-1] in NAMENSZUSAETZE:
+        woerter.pop()
+    return " ".join(woerter)
 
 
 def ist_kursdifferenz(gegenkonto: int, name: str) -> bool:
@@ -181,6 +212,14 @@ def lerne(buchungen: list[Buchung]) -> Regelwerk:
         for k in (("g", b.gegenkonto), ("s", b.schluessel)):
             l.zuletzt[k] = max(l.zuletzt.get(k, ""), b.datum)
     return regeln
+
+
+def ergaenze_lieferanten(regeln: Regelwerk, namen: dict[int, str], vorgaben: dict) -> None:
+    """#374: Kreditoren mit einer Regel, aber ohne gelernte Buchung (in BuHa angelegt oder im Kontoblatt nur mit
+    Zahlungen) ins Regelwerk aufnehmen, damit ihr Name erkannt wird; Konto und Steuer liefert die Regel."""
+    for konto, name in namen.items():
+        if konto in vorgaben and konto not in regeln:
+            regeln[konto] = Lieferant(name)
 
 
 def _haeufigster(zaehler: Counter, l: Lieferant, art: str):

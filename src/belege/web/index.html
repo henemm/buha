@@ -214,6 +214,8 @@
           <div id="pruefKasten" class="kasten">
             <h3 data-t="pruefen.vorschlag"></h3>
             <div class="feldzeile"><label for="wahlLieferant" data-t="pruefen.lieferant"></label><select id="wahlLieferant" class="feld"></select></div>
+            <p id="lieferantMeldung" class="hw-ergebnis" role="status" hidden></p>
+            <div id="neuZeile" class="feldzeile" hidden><label for="neuName" data-t="pruefen.neu.name"></label><input id="neuName" class="feld neu-name" type="text" maxlength="50" autocomplete="off"></div>
             <div id="kontoZeile" class="feldzeile"><label for="wahlKonto" data-t="pruefen.konto"></label><select id="wahlKonto" class="feld"></select></div>
             <button type="button" id="kontenLink" class="konten-link" data-t="pruefen.konten.link" hidden></button>
             <div id="steuerZeile" class="feldzeile"><label for="wahlSteuer" data-t="pruefen.steuer"></label><select id="wahlSteuer" class="feld"></select></div>
