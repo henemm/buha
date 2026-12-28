@@ -220,7 +220,12 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .konto-menue [role="menuitem"]{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0 10px;
   border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-weight:600;text-align:left}
 .konto-menue [role="menuitem"]:hover,.konto-menue [role="menuitem"]:focus-visible{background:color-mix(in srgb,var(--accent) 12%,transparent)}
-.konto-menue [role="menuitem"]:disabled{color:var(--muted)}
+.konto-menue [role="menuitem"]:disabled,.konto-menue [role="menuitem"][aria-disabled="true"]{color:var(--muted)}
+.version-block{padding-bottom:4px;margin-bottom:4px;border-bottom:1px solid var(--line)} /* #237 */
+#versionStatus{padding:4px 10px;color:var(--muted);font-size:.8125rem}
+#versionStatus:empty{display:none}
+.ansage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.konto-menue #versionKnopf.wartet:not([aria-disabled="true"]){color:var(--accent)}
 .konto-menue [role="menuitem"] svg{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .neu-liste{width:min(560px,calc(100% - 32px))}
 .neu-liste .dsub{margin:6px 0 10px}

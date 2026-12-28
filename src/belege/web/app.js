@@ -2022,6 +2022,58 @@ function uebernehmen() {
   w.postMessage({ typ: 'uebernehmen' });
   setTimeout(() => location.reload(), 4000); // falls der Wechsel ausbleibt, lädt die Seite trotzdem neu
 }
+// #237: Nachsehen (version.pruefen) und Übernehmen (neu.laden) im Konto-Menü (Kopie von Paula #25). Eine wartende Fassung
+// bleibt dort erreichbar, auch nach #neuSpaeter. Ohne angemeldeten Helfer bleibt der Block verborgen.
+let pruefung = '', versionMeldung = ''; // pruefung: solange eine Prüfung läuft, der Schlüssel ihrer Meldung
+const worteWartend = new WeakMap(); // wartender Helfer -> sein Wort (null ohne)
+/** F3: Statuszeile und Menüpunkt aus dem Zustand; `meldung` gilt bis zum Schließen des Menüs. Nur Texte, Klasse und
+ *  aria-disabled wechseln, damit Fokus und Menüpunkt stehen bleiben. */
+async function versionBlock(meldung) {
+  if (meldung !== undefined) versionMeldung = meldung;
+  $('#versionBlock').hidden = !helfer;
+  if (!helfer) return;
+  const w = pruefung ? null : wartet();
+  if (w && !worteWartend.has(w)) worteWartend.set(w, await helferFrage(w, 'wort'));
+  const s = $('#versionStatus'), k = $('#versionKnopf'), da = pruefung ? null : wartet(), wort = da && worteWartend.get(da);
+  s.textContent = pruefung ? T[pruefung] : !da ? versionMeldung : wort ? T['version.da'].replace('{wort}', wort) : T['neu.titel'];
+  $('#versionAnsage').textContent = s.textContent; // K3: die Ansage steht außerhalb des Menüs (axe aria-required-children)
+  k.textContent = T[da ? 'neu.laden' : 'version.pruefen'];
+  k.classList.toggle('wartet', !!da);
+  // gesperrt während der Prüfung und nach dem Tipp auf neu.laden bis zum Neuladen, auch nach erneutem Öffnen
+  if (pruefung || gewollt) k.setAttribute('aria-disabled', 'true'); else k.removeAttribute('aria-disabled');
+}
+async function versionPruefen() {
+  const zeigen = schluessel => { pruefung = schluessel; versionBlock(); };
+  zeigen('version.pruefe');
+  const ergebnis = await helferPruefen(() => zeigen('version.laedt'));
+  pruefung = '';
+  versionBlock(ergebnis && T[ergebnis]);
+}
+/** F2: Sieht nach einer neuen Fassung (Kopie von Paulas `helferPruefen`); liefert den Schlüssel der Meldung oder '', wenn eine wartet. */
+async function helferPruefen(laedt) {
+  if (!navigator.onLine) return 'version.offline';
+  let gestoert = false;
+  const nachsehen = () => helfer.update().then(() => { gestoert = false; }, () => { gestoert = true; });
+  await nachsehen();
+  // Läuft schon eine Prüfung des Browsers, legt er den Tipp mit ihr zusammen; sie kann sw.js vor dem neuen Stand
+  // gelesen haben. Darum genau eine zweite Prüfung, die sw.js nach dem Tipp liest (Frieda #705).
+  if (!helfer.installing && !helfer.waiting) await nachsehen();
+  const w = helfer.installing;
+  if (w) {
+    laedt();
+    await new Promise(fertig => {
+      const zeit = setTimeout(fertig, 90e3);
+      w.addEventListener('statechange', () => { if (w.state !== 'installing') { clearTimeout(zeit); fertig(); } });
+    });
+  }
+  if (wartet()) return '';
+  // Lädt der Helfer nach der Wartezeit noch oder ist sein Laden gescheitert, gibt es Neueres, nur nicht jetzt.
+  return gestoert || w?.state === 'installing' || w?.state === 'redundant' ? 'version.fehler' : 'version.aktuell';
+}
+$('#versionKnopf').addEventListener('click', () => {
+  if ($('#versionKnopf').getAttribute('aria-disabled') === 'true') return; // gesperrt: tut nichts
+  if (wartet()) { uebernehmen(); versionBlock(); } else versionPruefen();
+});
 function helferStarten() {
   merkerStarten();
   if (ohneHelferBeimLaden) aktualisiertZeigen(); // ohne steuernden Helfer wartet keine Fassung
@@ -2033,9 +2085,10 @@ function helferStarten() {
     helfer = reg;
     helferFertig = true;
     neueVersionZeigen();
+    versionBlock(); // das Konto-Menü kann schon offen sein
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
-      w?.addEventListener('statechange', neueVersionZeigen);
+      w?.addEventListener('statechange', () => { neueVersionZeigen(); if (w.state === 'installed') versionBlock(); });
     });
     // Als App vom Startbildschirm sieht iOS selten von selbst nach: beim Zurückkehren und jede halbe Stunde,
     // höchstens einmal je Minute.
@@ -2230,6 +2283,7 @@ function menueAuf(letzter = false) {
   MENUE.hidden = false;
   KONTO.setAttribute('aria-expanded', 'true');
   versionZeigen();
+  versionBlock(''); // eine Meldung gilt bis zum Schließen; beim Öffnen beginnt der Block in Ruhe
   const punkte = menuePunkte();
   punkte.at(letzter ? -1 : 0)?.focus();
 }
@@ -2255,7 +2309,7 @@ MENUE.addEventListener('keydown', e => {
   e.preventDefault();
   punkte[ziel].focus();
 });
-MENUE.addEventListener('click', e => { if (e.target.closest('[role="menuitem"]')) menueZu(); });
+MENUE.addEventListener('click', e => { if (e.target.closest('[role="menuitem"]:not(#versionKnopf)')) menueZu(); }); // #237: #versionKnopf lässt offen
 document.addEventListener('click', e => { if (!e.target.closest('#konto')) menueZu(); });
 /** Alle Notizen des eigenen Katalogs, neueste zuerst; die höchste trägt die Marke neu.liste.diese. */
 function neuZeigen() {

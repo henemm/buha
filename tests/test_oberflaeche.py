@@ -9099,7 +9099,7 @@ async def test_266_ac2_menue_mit_versionskopf_und_drei_punkten(buehne, monkeypat
     await expect(menue.get_by_text(VERSION_ZEILE, exact=True)).to_be_visible()
     farbe = await menue.get_by_text(wort, exact=True).evaluate("e => getComputedStyle(e).color")
     assert farbe == AKZENT["hell"]
-    await expect(menue.get_by_role("menuitem")).to_have_text([WAS_IST_NEU, re.compile(r"^\s*Claude\s*$"),
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"), WAS_IST_NEU, re.compile(r"^\s*Claude\s*$"),  # #237 K4
                                                               re.compile(r"^\s*Abmelden\s*$")])
     # Der Kopf ist kein Menüpunkt und steht über den Punkten; das Menü steht rechtsbündig unter dem Knopf.
     kopf = await menue.get_by_text(wort, exact=True).bounding_box()
@@ -9115,21 +9115,24 @@ async def test_266_ac3_tastatur_oeffnen_wandern_und_esc(buehne):
     seite = await buehne(DESKTOP)
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     konto, menue = konto_knopf(seite), konto_menue(seite)
+    # #237 K4: mit Helfer ist der Versionsknopf der erste Punkt.
     # Enter öffnet, Fokus auf dem ersten Punkt; Pfeil runter wandert; Esc schließt und gibt den Fokus zurück.
     await konto.focus()
     await seite.keyboard.press("Enter")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await expect(konto).to_have_attribute("aria-expanded", "true")
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
     await seite.keyboard.press("ArrowDown")
     await expect(menuepunkt(seite, "Claude")).to_be_focused()
     await seite.keyboard.press("ArrowDown")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("ArrowDown")  # umlaufend
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("ArrowUp")  # umlaufend rückwärts
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("Home")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("End")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("Escape")
@@ -9138,25 +9141,25 @@ async def test_266_ac3_tastatur_oeffnen_wandern_und_esc(buehne):
     await expect(konto).to_be_focused()
     # Leertaste öffnet ebenso.
     await seite.keyboard.press(" ")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("Escape")
     await expect(konto).to_be_focused()
     # Pfeil runter auf dem Knopf: erster Punkt; Pfeil hoch: letzter Punkt.
     await seite.keyboard.press("ArrowDown")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("Escape")
     await expect(konto).to_be_focused()
     await seite.keyboard.press("ArrowUp")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("ArrowDown")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("Escape")
     await expect(menue).to_be_hidden()
     await expect(konto).to_be_focused()
 
 
 async def test_266_ac4_klick_ausserhalb_und_tab_schliessen_kuerzel_ruhen(buehne):
-    seite = await buehne(DESKTOP)
+    seite = await buehne(DESKTOP)  # #237 K4: mit Helfer ist der Versionsknopf der erste Punkt
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     hilfe = seite.get_by_role("dialog", name="Tastenkürzel")
     await hilfe_oeffnen(seite)  # die Seite nimmt Tasten an (WebKit, siehe #236 Rückfall)
@@ -9171,14 +9174,14 @@ async def test_266_ac4_klick_ausserhalb_und_tab_schliessen_kuerzel_ruhen(buehne)
     # Tab
     await konto.focus()
     await seite.keyboard.press("Enter")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("Tab")
     await expect(menue).to_be_hidden()
     await expect(konto).to_have_attribute("aria-expanded", "false")
     # Bei offenem Menü öffnet ? kein Blatt.
     await konto.focus()
     await seite.keyboard.press("Enter")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("?")
     await kurz_warten_266(seite)
     await expect(hilfe).to_be_hidden()
@@ -9283,7 +9286,7 @@ async def test_266_ac9_tastenkuerzel_blatt_ohne_versionswort(buehne):
 
 
 async def test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen(buehne):
-    seite = await buehne(DESKTOP)
+    seite = await buehne(DESKTOP)  # #237 K4: mit Helfer ist der Versionsknopf der erste Punkt
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     konto = konto_knopf(seite)
     # Wie #237 später: ein Block mit eigenem Menüpunkt in einem verborgenen Vorfahren vor dem ersten Punkt, dazu ein
@@ -9303,7 +9306,7 @@ async def test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen(bueh
     fokus = "() => document.activeElement.textContent.trim()"
     await konto.focus()
     await seite.keyboard.press("Enter")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("ArrowUp")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("ArrowUp")
@@ -9311,11 +9314,11 @@ async def test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen(bueh
     await seite.keyboard.press("ArrowDown")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("ArrowDown")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await seite.keyboard.press("End")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("Home")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     assert not (await seite.evaluate(fokus)).startswith("Probe")
     await seite.keyboard.press("Escape")
     await expect(konto).to_be_focused()
@@ -9401,12 +9404,14 @@ NACHSEHEN_OHNE_WARTEN = "void navigator.serviceWorker.getRegistration().then(r =
 HELFER_STAND = "navigator.serviceWorker.getRegistration().then(r => ({ laedt: !!r.installing, wartet: !!r.waiting }))"
 LAGE_237 = """() => { const k = document.querySelector('#kontoKopf'), b = document.querySelector('#versionBlock'),
   s = document.querySelector('#versionStatus'), p = document.querySelector('#versionKnopf'),
-  n = document.querySelector('#kontoNeuigkeiten');
+  n = document.querySelector('#kontoNeuigkeiten'), a = document.querySelector('#versionAnsage');
   return { imMenue: !!b && !!b.closest('#kontoMenue') && b.contains(s) && b.contains(p),
     nachKopf: !!b && !!(k.compareDocumentPosition(b) & 4), vorNeu: !!b && !!(b.compareDocumentPosition(n) & 4),
     knopfNachStatus: !!s && !!p && !!(s.compareDocumentPosition(p) & 4), art: p && p.getAttribute('type'),
     rolle: p && p.getAttribute('role'), marke: p && s ? p.tagName + ' ' + s.tagName : null,
-    live: s && s.getAttribute('aria-live'), statusRolle: s && s.getAttribute('role') }; }"""
+    live: s && s.getAttribute('aria-live'), statusRolle: s && s.getAttribute('role'), gruppe: b && b.getAttribute('role'),
+    verborgen: s && s.getAttribute('aria-hidden'), ansage: a && a.getAttribute('aria-live'),
+    ansageAussen: !!a && !a.closest('#kontoMenue') }; }"""  # K3: Ansage außerhalb des Menüs, sichtbare Zeile aria-hidden
 # Schreibt jeden Zustand des Blocks mit: [Statuszeile, Menüpunkt, gesperrt].
 MITSCHREIBEN_237 = """() => { window.__verlauf = [];
   const lesen = () => { const s = document.querySelector('#versionStatus'), k = document.querySelector('#versionKnopf');
@@ -9519,7 +9524,9 @@ async def test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu(helfer_diens
                                                               re.compile(r"^\s*Claude\s*$"), re.compile(r"^\s*Abmelden\s*$")])
     assert await seite.evaluate(LAGE_237) == {"imMenue": True, "nachKopf": True, "vorNeu": True, "knopfNachStatus": True,
                                               "art": "button", "rolle": "menuitem", "marke": "BUTTON DIV",
-                                              "live": "polite", "statusRolle": None}
+                                              "live": None, "statusRolle": None, "gruppe": "group", "verborgen": "true",
+                                              "ansage": "polite", "ansageAussen": True}
+    await expect(seite.locator("#versionWort")).to_be_visible()  # der Kopf erscheint erst nach der Antwort des Helfers
     kopf = await seite.locator("#versionWort").bounding_box()
     assert kopf["y"] + kopf["height"] <= (await knopf.bounding_box())["y"]  # direkt unter dem Kopf
     assert (await knopf.bounding_box())["height"] >= 44
@@ -9647,6 +9654,7 @@ async def test_237_ac3_ohne_neuen_stand_zwei_abrufe_dann_aktuell(helfer_dienst, 
     helfer_dienst.anfragen.clear()
     await knopf.click()
     await expect(status).to_have_text(V_AKTUELL, timeout=15000)
+    await expect(seite.locator("#versionAnsage")).to_have_text(V_AKTUELL)  # K3: dieselbe Meldung in der Ansage
     await expect(knopf).to_have_text(V_PRUEFEN)
     await frei_237(knopf)
     await expect(konto_menue(seite)).to_be_visible()

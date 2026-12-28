@@ -259,6 +259,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "version.pruefen": "Auf Neueres prüfen", "version.pruefe": "Prüfe …", "version.laedt": "Neue Version wird geladen …",
         "version.aktuell": "Aktuell: Es gibt keine neuere Version.", "version.offline": "Ohne Netz nicht prüfbar.",
         "version.fehler": "Gerade nicht prüfbar. Bitte später noch einmal.", "version.da": "Neue Version verfügbar: {wort}",
+        "notiz.5.satz": "Im Konto-Menü kannst du jetzt selbst nach einer neuen Version suchen.",  # #237 K1
+        "notiz.5.punkt.1": "„Auf Neueres prüfen“ steht unter dem Namen deiner Version.",
+        "notiz.5.punkt.2": "Wartet eine neue Version, steht dort „Aktualisieren“, auch wenn du auf der Karte „Später“ gewählt hast.",
         **WORTLAUTE_284}  # #284: Fenster „Claude“
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
