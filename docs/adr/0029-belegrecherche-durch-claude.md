@@ -77,3 +77,17 @@ Für offene Ausgaben entstehen Vorschläge mit Sicherheit, Begründung und Fundo
 - **Stufe nachziehen:** Der Lauf stuft vorhandene Funde nach der aktuellen Schwelle neu ein (nur die Stufe, nie Fund,
   Sicherheit oder Zuordnung); sonst bliebe die Stufe der Funde von vor dem Setzen für immer „schwach“.
 - **Alternative:** Schwelle der Regel allein statt des Modells; verworfen, das Modell lag in der Messung vorn.
+
+## Nachtrag 28.12.2026: Betrag genau auch bei einem anderen Summenbetrag (#369)
+
+- **Entscheidung von:** Tech Lead (Behebung, kein neues Verhalten in BuHa).
+- **Kontext:** Eine Telefonrechnung nannte „Rechnungsbetrag“ und darunter einen höheren „Zu zahlenden Betrag“ (mit
+  offenem Rest aus dem Vormonat). Das Auslesen nimmt als Brutto den größten Summenbetrag; abgebucht wurde aber der
+  Rechnungsbetrag. Damit fehlte „Betrag exakt“, der Deckel ohne Betragstreffer (39) griff, und der eindeutig richtige
+  Fund blieb „schwach“.
+- **Entscheidung:** „Betrag exakt“ gilt in der Recherche auch, wenn der Zahlbetrag genau einem anderen Betrag hinter
+  einem Summenwort des Belegs entspricht (Steuersummen ausgenommen, Euro wie bisher). Posten, Netto und Zeilen ohne
+  Summenwort zählen nicht. Das Auslesen selbst (Brutto im Archiv, Kontierung, Pflichtangaben) bleibt unverändert.
+- **Alternative:** die Brutto-Wahl im Auslesen ändern (Rechnungsbetrag vor dem zu zahlenden Betrag); verworfen, weil
+  sie Brutto, Kontierung und Zuordnung aller Belege mit mehreren Summen verschiebt. Kippen würde das, wenn das Archiv
+  ohnehin den Rechnungsbetrag statt des Zahlbetrags führen soll.

@@ -255,6 +255,78 @@ def test_zweiter_kandidat_nahe_am_besten_hoechstens_59(fall):
     assert z["ausgang"] == "fund" and z["sicherheit"] <= 59
 
 
+# ---- #369: Rechnungsbetrag neben einem höheren „zu zahlenden Betrag“ (offener Rest aus dem Vormonat) -------------------
+
+def telefonrechnung(rechnungsbetrag="57,43", zu_zahlen="110,86", waehrung="€", posten="48,26") -> bytes:
+    """Erfundene Telefonrechnung: der Zahlbetrag enthält einen offenen Rest, abgebucht wird nur der Rechnungsbetrag."""
+    return text_pdf(["Beispielfon GmbH", "Funkweg 1", "12345 Musterstadt", "USt-IdNr.: DE222222222", "",
+                     "Erfunden Kunde GmbH", "Testgasse 2, 54321 Beispielort", "Kundennummer 4711-0815",
+                     "Rechnung Nr. BF-2026-1106", "Rechnungsdatum: 06.11.2026", "Leistungsdatum: 06.11.2026",
+                     f"Grundgebühr Tarif M {posten} {waehrung}", "Zwischensumme Nettobetrag 48,26",
+                     f"MwSt 19 % 9,17 {waehrung}", f"Rechnungsbetrag {rechnungsbetrag} {waehrung}",
+                     f"Offener Betrag aus Vormonat 53,43 {waehrung}", f"Zu zahlender Betrag {zu_zahlen} {waehrung}",
+                     f"Der Rechnungsbetrag in Höhe von {rechnungsbetrag} {waehrung} wird am 19.11.2026 eingezogen."])
+
+
+def zahlung_tel(betrag=-5743) -> dict:
+    return {**zahlung("Z-T", "2026-11-19", betrag, "Beispielfon GmbH", "Kd-Nr. 4711-0815 RG-Nr. BF-2026-1106"),
+            "datum": "2026-11-19"}
+
+
+def test_369_summenbetraege_nennt_rechnungsbetrag_und_zahlbetrag():
+    from belege import erkennung
+
+    text = erkennung.pdf_text(telefonrechnung())
+    assert auslesen.lies(telefonrechnung(), "rechnung.pdf").brutto == Decimal("110.86")  # Ausgangslage: höchste Summe
+    summen = auslesen.summenbetraege(text)
+    assert {Decimal("57.43"), Decimal("110.86")} <= summen
+    assert Decimal("48.26") not in summen and Decimal("53.43") not in summen  # Posten, Netto, Rest: kein Summenwort
+
+
+def test_369_rechnungsbetrag_gleich_zahlung_zaehlt_als_betrag_exakt():
+    from belege import erkennung, recherche
+
+    a = auslesen.lies(telefonrechnung(), "rechnung.pdf")
+    summen = auslesen.summenbetraege(erkennung.pdf_text(telefonrechnung()))
+    assert recherche.pruefe(offen(zahlung_tel()), a).pruefungen["betrag_exakt"] is False
+    p = recherche.pruefe(offen(zahlung_tel()), a, summen=summen)
+    assert p.pruefungen["betrag_exakt"] and p.pruefungen["nummer"] and p.deckel == 85
+
+
+@pytest.mark.parametrize("betrag", [-4826, -5343])  # Posten und offener Rest stehen nicht hinter einem Summenwort
+def test_369_betrag_ohne_summenwort_zaehlt_nicht(betrag):
+    from belege import erkennung, recherche
+
+    a = auslesen.lies(telefonrechnung(), "rechnung.pdf")
+    summen = auslesen.summenbetraege(erkennung.pdf_text(telefonrechnung()))
+    p = recherche.pruefe(offen(zahlung_tel(betrag)), a, summen=summen)
+    assert not p.pruefungen["betrag_exakt"] and p.deckel <= 39
+
+
+def test_369_fremde_waehrung_summe_zaehlt_nicht_als_euro():
+    from belege import erkennung, recherche
+
+    pdf = telefonrechnung(waehrung="USD")
+    a = auslesen.lies(pdf, "rechnung.pdf")
+    assert a.waehrung == "USD"
+    p = recherche.pruefe(offen(zahlung_tel()), a, summen=auslesen.summenbetraege(erkennung.pdf_text(pdf)))
+    assert not p.pruefungen["betrag_exakt"]
+
+
+def test_369_lauf_rechnungsnummer_und_rechnungsbetrag_ergibt_sicheren_fund(fall):
+    """Wie gemeldet: Modell sicher, Rechnungsnummer im Zweck, Rechnungsbetrag genau; dazu die Rechnung des Vormonats."""
+    vormonat = telefonrechnung().replace(b"BF-2026-1106", b"BF-2026-1006").replace(b"06.11.2026", b"06.10.2026")
+    mails = {"m-nov": rechnungsmail("Ihre Rechnung", telefonrechnung(), von="Beispielfon <rechnung@fon.example>",
+                                    tag="2026-11-12"),
+             "m-okt": rechnungsmail("Ihre Rechnung", vormonat, von="Beispielfon <rechnung@fon.example>", tag="2026-10-12")}
+    m = fall([zahlung_tel()], mails, schwelle_sicher=60)
+    lauf(m, FakeClaude(waehle("BF-2026-1106", 99)), heute=date(2026, 11, 30))
+    (z,) = zeilen(m)
+    assert (z["ausgang"], z["mail_id"]) == ("fund", "m-nov")
+    assert json.loads(z["pruefungen"])["betrag_exakt"] is True
+    assert z["sicherheit"] >= 60 and z["stufe"] == "sicher"
+
+
 def test_ac3_kandidat_ausserhalb_der_menge_ist_fehler_lauf_geht_weiter(fall):
     andere = zahlung("Z-B", "2026-12-10", -2500, "Unbekannt Shop", "")
     m = fall([zahlung_a(), andere], {"m-rechnung": rechnungsmail("Ihre Rechnung RE-2026-0042", RECHNUNG_119)})

@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import kurse as kurse_mod
 from . import manifest, relevanz, vorlage, zuordnung
-from .auslesen import Angaben, lies
+from .auslesen import Angaben, lies, summenbetraege
 from .eingang import gmail, kern
 from .erkennung import normiert
 from .formate import mime_typ
@@ -60,6 +60,10 @@ class Kandidat:
     sha256: str
     text: str = ""
 
+    @property
+    def summen(self) -> set:
+        return summenbetraege(self.text)
+
 
 @dataclass
 class DatevDatei:
@@ -96,13 +100,15 @@ def abfragen(zahlung: dict, gelernt: dict | None) -> list[str]:
     return [f'"{b}" {fenster}' for b in begriffe if b]
 
 
-def pruefe(zahlung: dict, angaben: Angaben, gelernt: dict | None = None, kurse=None) -> Pruefung:
-    """Feste Prüfungen und ihr Deckel: Summe der PUNKTE, ohne Betragstreffer höchstens OHNE_BETRAG."""
+def pruefe(zahlung: dict, angaben: Angaben, gelernt: dict | None = None, kurse=None, summen=()) -> Pruefung:
+    """Feste Prüfungen und ihr Deckel: Summe der PUNKTE, ohne Betragstreffer höchstens OHNE_BETRAG. Betrag genau
+    heißt: Brutto oder ein anderer Summenbetrag des Belegs (summen, #369) gleich dem Zahlbetrag, beides in Euro."""
     a, partei, cent = angaben, zahlung.get("gegenpartei") or "", abs(zahlung["betrag"])
     tag, aussteller = a.datum or a.leistungsdatum, (a.aussteller or "").lower()
     abstand = (date.fromisoformat(zahlung["datum"][:10]) - date.fromisoformat(tag[:10])).days if tag else None
     euro = kurse_mod.euro_betrag(kurse, a) if kurse is not None and (a.waehrung or "EUR") != "EUR" else None
-    p = {"betrag_exakt": a.brutto is not None and (a.waehrung or "EUR") == "EUR" and abs(a.brutto) * 100 == cent,
+    p = {"betrag_exakt": (a.waehrung or "EUR") == "EUR"
+                         and any(abs(b) * 100 == cent for b in [*([a.brutto] if a.brutto is not None else []), *summen]),
          "betrag_umgerechnet": euro is not None and abs(euro - cent) <= KURS_SPIELRAUM * cent,
          "aussteller": bool(aussteller) and (any(w in aussteller for w in lieferantenwoerter(partei))
                                              or aussteller in (gelernt or {}).get(normiert(partei), ())),
@@ -301,8 +307,10 @@ def _frage(k, zahlung: dict, ks: list[Kandidat], gelernt: dict, aufruf, kurse) -
     zeile = {"ausgang": "nicht_gefunden", "modell": k.recherche_modell, **{n: a[n] for n in FELDER if n in a}}
     if a["kandidat"] is None:
         return zeile
-    wahl, p = ks[a["kandidat"] - 1], pruefe(zahlung, ks[a["kandidat"] - 1].angaben, gelernt, kurse)
-    d = sorted([p.deckel, *(pruefe(zahlung, x.angaben, gelernt, kurse).deckel for x in ks if x is not wahl)], reverse=True)
+    wahl = ks[a["kandidat"] - 1]
+    p = pruefe(zahlung, wahl.angaben, gelernt, kurse, wahl.summen)
+    d = sorted([p.deckel, *(pruefe(zahlung, x.angaben, gelernt, kurse, x.summen).deckel for x in ks if x is not wahl)],
+               reverse=True)
     p.pruefungen["zweiter_nahe"] = len(d) > 1 and d[1] >= d[0] - NAHE
     deckel = min(p.deckel, ZWEITER) if p.pruefungen["zweiter_nahe"] else p.deckel
     sicherheit = min(a["modell_wert"], deckel)
@@ -471,7 +479,7 @@ def _datev_messung(k, pfad: Path, anzahl: int, m: Messung) -> tuple[list, list]:
 
 def _regel_wahl(zahlung: dict, ks: list[Kandidat], gelernt: dict, kurse) -> tuple | None:
     """Nulllinie ohne Modell: der Kandidat mit eindeutig höchstem Deckel > 0; (Prüfsumme, Sicherheit, Prüfungen)."""
-    ps = [pruefe(zahlung, x.angaben, gelernt, kurse) for x in ks]
+    ps = [pruefe(zahlung, x.angaben, gelernt, kurse, x.summen) for x in ks]
     d = sorted((p.deckel for p in ps), reverse=True)
     if not d or d[0] <= 0 or (len(d) > 1 and d[1] == d[0]):
         return None

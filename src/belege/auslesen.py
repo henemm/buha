@@ -331,11 +331,22 @@ def _summe_ohne_wort(zeilen: list[str]):
     return None, None
 
 
+def _summen(zeilen: list[str]) -> list[Decimal]:
+    """Je Summenwort der letzte Betrag dahinter in derselben Zeile."""
+    return [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen for m in SUMME.finditer(z)
+            if ZAHL.search(z[m.end():])]
+
+
 def _groesste_summe(zeilen: list[str]) -> Decimal | None:
     """Brutto ist der größte Betrag hinter einem Summenwort (Netto, Steuer, Zwischenstände sind kleiner)."""
-    werte = [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen for m in SUMME.finditer(z)
-             if ZAHL.search(z[m.end():])]
+    werte = _summen(zeilen)
     return max(werte) if werte else None
+
+
+def summenbetraege(text: str) -> set[Decimal]:
+    """#369: alle Beträge hinter einem Summenwort (ohne Steuersummen), z. B. Rechnungsbetrag neben dem höheren
+    zu zahlenden Betrag mit offenem Rest; die Recherche prüft die Zahlung gegen jeden davon."""
+    return set(_summen([STEUERSUMME.sub("", z) for z in text.splitlines()]))
 
 
 def _schraeg_reihenfolge(text: str) -> str | None:
