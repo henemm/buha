@@ -40,6 +40,15 @@ async def dienst_starten(aiohttp_server, aiohttp_unused_port, buha):
     return server, f"http://{server.host}:{server.port}"
 
 
+def umleiten_nur_ohne_helfer(kontext, seite):
+    """#411: Bei erlaubtem Helfer gehen Abrufe in WebKit an `route` vorbei (#360), der Test wackelt dann nur dort und
+    nur unter Last. Darum scheitert `route` hier sofort, in jedem Browser und bei jedem Lauf."""
+    def gesperrt(*_, **__):
+        raise AssertionError("route bei erlaubtem Helfer geht in WebKit an der Umleitung vorbei (#360, #411): "
+                             "helfer=False setzen")
+    seite.route = kontext.route = gesperrt
+
+
 @pytest.fixture
 async def buehne(aiohttp_server, aiohttp_unused_port, browser, buha):
     """Dienst auf freiem Port; `oeffnen` öffnet die Startseite in einer Größe und einem Farbschema, vorher meldet sich
@@ -57,6 +66,8 @@ async def buehne(aiohttp_server, aiohttp_unused_port, browser, buha):
         seite = await kontext.new_page()
         seite.anfragen = []
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         antwort = await seite.goto(adresse + "/")
@@ -490,6 +501,8 @@ async def belege_seite(aiohttp_server, aiohttp_unused_port, browser, buha, besta
         seite = await kontext.new_page()
         seite.anfragen, seite.adresse, seite.bestand = [], adresse, b
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         await seite.goto(adresse + pfad)
@@ -805,6 +818,8 @@ async def anhaenge_seite(aiohttp_server, aiohttp_unused_port, browser, buha, mer
         seite = await kontext.new_page()
         seite.anfragen, seite.adresse, seite.m = [], adresse, m
         seite.on("request", lambda a: seite.anfragen.append(a.url))
+        if helfer:
+            umleiten_nur_ohne_helfer(kontext, seite)
         if vorher:
             await vorher(seite)
         await seite.goto(adresse + pfad)
@@ -8177,6 +8192,21 @@ async def test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst(buehne)
     await seite.clock.fast_forward(2000)
     await _liste_da(seite)
     await expect(seite.locator("#fehler")).to_be_hidden()
+
+
+@pytest.mark.parametrize("buehne_art", ["buehne", "belege_seite", "anhaenge_seite"])
+@pytest.mark.parametrize("wo", ["seite", "kontext"])
+async def test_411_umleiten_bei_erlaubtem_helfer_scheitert_sofort_in_jedem_browser(buehne, belege_seite, anhaenge_seite,
+                                                                                    buehne_art, wo):
+    """#411: Umleiten bei erlaubtem Helfer wackelt nur in WebKit (#360); das fällt jetzt in jedem Lauf sofort auf."""
+    oeffnen = {"buehne": buehne, "belege_seite": belege_seite, "anhaenge_seite": anhaenge_seite}[buehne_art]
+
+    async def umleiten(seite):
+        ziel = seite if wo == "seite" else seite.context
+        await ziel.route("**/api/aufgaben", lambda r: r.abort())
+
+    with pytest.raises(AssertionError, match="helfer=False"):
+        await oeffnen(vorher=umleiten, helfer=True)
 
 
 @pytest.mark.parametrize("ereignis", ["online", "visibilitychange"])
