@@ -9010,8 +9010,16 @@ async def test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen(belege
     WHEN vorher zu den Aufgaben gewechselt wird und die Antwort danach kommt THEN bleibt die Ansicht bei den Aufgaben."""
     from test_dienst import _beleg_dazu_280
 
-    seite = await belege_seite()
+    async def langsam(seite):  # #324: das Zählen der Aufgaben läuft nach dem Belegladen noch (wie auf einem trägen Rechner)
+        async def spaet(route):
+            await asyncio.sleep(1.5)
+            await route.continue_()
+
+        await seite.route(re.compile(r"/api/aufgaben$"), spaet)
+
+    seite = await belege_seite(vorher=langsam)
     await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    await seite.wait_for_load_state("networkidle")  # #324: `frisch` fragt nicht nach, solange noch ein Abruf läuft
     gehalten = []
 
     async def halten(route):
