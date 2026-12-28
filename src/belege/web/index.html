@@ -30,6 +30,8 @@
       <a id="navBelege" href="/#belege"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span data-t="nav.belege"></span></a>
       <a id="navUebergabe" href="/#uebergabe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l4 4 4-4M8 17V7a3 3 0 013-3h9"/><path d="M14 20h6"/></svg><span data-t="nav.uebergabe"></span></a>
     </nav>
+    <button type="button" id="gebenKnopf" class="geben" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 14v4.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V14"/></svg><span data-t="geben.knopf"></span></button>
+    <input id="gebenDatei" type="file" accept="application/pdf,.pdf,image/*,.heic,.tif,.tiff,application/xml,text/xml,.xml" hidden>
     <button type="button" id="tasten" class="tk" data-tk="tasten.knopf" hidden></button>
     <div class="konto" id="konto" hidden>
       <button type="button" id="kontoKnopf" class="abmelden konto-knopf" aria-haspopup="menu" aria-expanded="false" aria-controls="kontoMenue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg><span data-t="konto.knopf"></span><svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -279,6 +281,16 @@
   <strong id="neuTitel" data-t="neu.titel"></strong><p id="neuSatz" data-t="neu.satz"></p><div id="neuNotizen"></div>
   <div class="neu-zeile" id="neuZeile"><button type="button" class="btn quiet" id="neuSpaeter" data-t="neu.spaeter"></button><button type="button" class="btn" id="neuLaden" data-t="neu.laden"></button></div>
 </div>
+<div id="schleier" class="schleier" hidden><div class="schleier-feld"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 14v4.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V14"/></svg><b data-t="geben.schleier.titel"></b><span data-t="geben.schleier.satz"></span></div></div>
+<dialog id="gebenFenster" class="dialog geben-fenster" aria-labelledby="gebenTitel">
+  <div class="geben-datei"><b id="gebenName"></b><span id="gebenArt"></span></div>
+  <p id="gebenGeaendert" class="geben-geaendert" data-t="geben.geaendert" hidden></p>
+  <h2 id="gebenTitel" class="geben-titel"><i id="gebenPunkt" class="geben-punkt" hidden></i><span id="gebenTitelText"></span></h2>
+  <div id="gebenInhalt"></div>
+  <p id="gebenMeldung" class="meldung" role="alert" hidden></p>
+  <div id="gebenKnoepfe" class="knoepfe"></div>
+  <p id="gebenWarnung" class="hinweis" data-t="nachreichen.warnung" hidden></p>
+</dialog>
 <dialog id="hilfe" class="dialog" aria-labelledby="hilfeTitel">
   <div class="dkopfz"><h2 id="hilfeTitel" data-t="hilfe.titel"></h2><button type="button" id="hilfeZu" class="zu"><span data-t="hilfe.zu"></span><kbd aria-hidden="true" data-t="taste.esc"></kbd></button></div>
   <div class="spalten">

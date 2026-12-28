@@ -397,7 +397,7 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
 
 ### Beleg prüfen, Urteil ohne zu schreiben (#252)
 
-Schritt 1 von „Beleg an BuHa geben“ (Ablegen mit #253, Oberfläche folgt mit #254). Eine Datei ohne Vorwahl wird nach den
+Schritt 1 von „Beleg an BuHa geben“ (Ablegen mit #253, Oberfläche mit #254). Eine Datei ohne Vorwahl wird nach den
 Regeln des täglichen Laufs beurteilt; es wird nichts geschrieben. Spec:
 [docs/specs/eingang/beleg-pruefen.md](specs/eingang/beleg-pruefen.md).
 
@@ -415,7 +415,7 @@ Regeln des täglichen Laufs beurteilt; es wird nichts geschrieben. Spec:
 
 ### Beleg ablegen, geprüfte Datei übernehmen (#253, ADR-0014)
 
-Schritt 2 von „Beleg an BuHa geben“ (Oberfläche folgt mit #254). Die zuvor mit `/api/beleg/pruefen` beurteilte Datei wird
+Schritt 2 von „Beleg an BuHa geben“ (Oberfläche mit #254). Die zuvor mit `/api/beleg/pruefen` beurteilte Datei wird
 je nach Urteil abgelegt oder gemerkt. Spec: [docs/specs/fast/beleg-ablegen.md](specs/fast/beleg-ablegen.md).
 
 - `POST /api/beleg/ablegen` (`dienst.py`, Handler `beleg_ablegen`): dieselbe Datei und dieselben Grenzen wie bei `pruefen`,
@@ -429,6 +429,24 @@ je nach Urteil abgelegt oder gemerkt. Spec: [docs/specs/fast/beleg-ablegen.md](s
   wird danach entfernt. `ohne_zahlung`: Datei unter `daten/hochgeladen/<sha256>` (neben `zustand.json`), in der
   Merkliste als offener Anhang (`teil_id = "hochgeladen"`), danach wie jeder offene Anhang zuordenbar, ablehnbar oder
   ablegbar; Holen und Anzeigen lesen für diese Einträge aus dem Ordner statt aus Gmail (`vorlage.hole_datei`).
+
+### Beleg an BuHa geben, Oberfläche (#254)
+
+Schritt 3 von „Beleg an BuHa geben“: die Bedienung in der Web-App über `pruefen` und `ablegen`. Spec:
+[docs/specs/fast/beleg-geben-oberflaeche.md](specs/fast/beleg-geben-oberflaeche.md).
+
+- **Zwei Wege hinein:** der Knopf „Beleg geben“ in der Kopfleiste (nur angemeldet) öffnet die Dateiauswahl; oder man zieht
+  eine Datei auf irgendeine Seite, dann liegt ein Schleier („Loslassen: BuHa prüft die Datei“, „Es wird noch nichts
+  abgelegt.“) darüber. Esc oder Verlassen des Fensters blendet ihn aus. Über dem Ablagefeld einer Zahlung gilt weiter das
+  Nachreichen zu dieser Zahlung (#85). Mehrere Dateien auf einmal werden abgewiesen.
+- **Ergebnisfenster** (`<dialog>` in der Mitte) nach `pruefen`, je Urteil: `zahlung` („Ablegen und zuordnen“),
+  `ohne_zahlung` („Merken“), `schon_da` (mit „Beleg ansehen“ bei Archiv und gleicher Rechnung) und `kein_beleg` (mit
+  Grund). Geschrieben wird erst nach dem Klick, über `ablegen` mit `X-Urteil`/`X-Zahlung`. Bei 409 `geaendert` zeigt das
+  Fenster das neue Urteil; andere Fehler erscheinen mit den Texten des Nachreichens im Fenster.
+- **Ergänzung von `pruefen`:** die Antwort trägt `angaben` (`aussteller`, `nummer`, `datum`, `betrag` in Cent, nur EUR),
+  bei `schon_da` aus Archiv und gleicher Rechnung zusätzlich `beleg` (Prüfsumme und gespeicherte Angaben des archivierten
+  Belegs). Regeln und Reihenfolge des Urteils bleiben unverändert.
+- Wortlaute unter `geben.…` in `texte_de.py`, Ansicht in `index.html`, `app.js` und `app.css`.
 
 ### Beleg per Klick zuordnen (#167, ADR-0025)
 

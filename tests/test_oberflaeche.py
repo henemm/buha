@@ -9898,3 +9898,369 @@ def test_237_ac12_texte_im_katalog_und_nicht_in_app_js():
     for wort in (V_PRUEFEN, "Prüfe", "Neue Version wird geladen", "Es gibt keine neuere Version", "Ohne Netz nicht",
                  "Gerade nicht prüfbar", "Neue Version verfügbar"):
         assert wort not in quelle, wort
+# ==== #254: Beleg an BuHa geben, Schritt 3: überall hineinziehen und Ergebnis zeigen ================================
+# Spec docs/specs/fast/beleg-geben-oberflaeche.md. Ziehen per synthetischem DataTransfer; alle Daten sind erfunden.
+
+FALLEN_254 = """([ziel, dateien, arten]) => {
+  const dt = new DataTransfer();
+  for (const [name, b64] of dateien)
+    dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type: 'application/pdf' }));
+  const ort = document.querySelector(ziel);
+  for (const art of arten) ort.dispatchEvent(new DragEvent(art, { bubbles: true, cancelable: true, dataTransfer: dt }));
+}"""
+FENSTER_254 = "#gebenFenster"
+NUR_LESEN = "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen."
+WARNUNG_254 = "Abgelegte Belege bleiben für immer im Archiv. Prüfe, ob es die richtige Datei ist."
+
+
+def rechnung_254(nummer="RE-2026-0815", tage=12, betrag="49,90"):
+    """Erfundene Rechnung als lesbares PDF (Aussteller, Nummer, Datum `tage` vor heute, Betrag)."""
+    from conftest import text_pdf
+
+    tag = tag_vor(tage)
+    return text_pdf(["Beispiel Software GmbH", "Musterweg 1, 12345 Musterstadt", "Rechnung",
+                     f"Rechnungsnummer: {nummer}", f"Rechnungsdatum: {tag[8:10]}.{tag[5:7]}.{tag[:4]}",
+                     "Leistung: Softwarelizenz", "Nettobetrag 41,93 EUR", "USt 19 % 7,97 EUR", f"Gesamtbetrag {betrag} EUR"])
+
+
+def werbung_254():
+    from conftest import text_pdf
+
+    return text_pdf(["Beispiel Shop", "Unser Newsletter im Januar", "Neue Angebote und Ideen fuer dein Zuhause"])
+
+
+def zahlungen_254():
+    """Eine offene Zahlung, zu der `rechnung_254` eindeutig passt, und die zwei Beispiele (die Liste zeigt Zahlungen erst
+    nach sieben Tagen)."""
+    from conftest import zahlung
+
+    return [zahlung("Z-SW", tag_vor(10), -4990, "Beispiel Software GmbH", "Lizenz Dezember"), *zahlungen_beispiel()]
+
+
+async def ziehen_254(seite, *dateien, arten=("dragenter", "dragover", "drop"), ziel="main"):
+    import base64
+
+    await expect(seite.locator("#nav")).to_be_visible()  # gezogen wird erst nach der Anmeldung
+    await seite.wait_for_load_state("networkidle")
+    await seite.evaluate(FALLEN_254, [ziel, [[n, base64.b64encode(d).decode()] for n, d in dateien], list(arten)])
+
+
+def fenster_254(seite):
+    return seite.locator(FENSTER_254)
+
+
+def fenster_knopf_254(seite, name):
+    return fenster_254(seite).get_by_role("button", name=name, exact=True)
+
+
+def beleg_anfragen_254(seite):
+    return [a for a in seite.anfragen if "/api/beleg/" in a]
+
+
+async def test_254_ac1_knopf_in_der_kopfleiste_waehlt_datei_fenster_zeigt_name_art_groesse(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254(), groesse=DESKTOP)
+    knopf = seite.locator(".top").get_by_role("button", name="Beleg geben", exact=True)
+    await expect(knopf).to_be_visible()
+    async with seite.expect_file_chooser() as wahl:
+        await knopf.click()
+    await (await wahl.value).set_files({"name": "rechnung-254.pdf", "mimeType": "application/pdf", "buffer": rechnung_254()})
+    fenster = fenster_254(seite)
+    await expect(fenster.locator("#gebenTitel")).to_have_text("Passt zu einer Zahlung ohne Beleg")
+    await expect(fenster.locator("#gebenName")).to_have_text("rechnung-254.pdf")
+    await expect(fenster.locator("#gebenArt")).to_have_text(re.compile(r"^PDF · \d+(,\d)? KB$"))
+    kasten = await fenster.bounding_box()
+    assert abs(kasten["x"] + kasten["width"] / 2 - DESKTOP[0] / 2) <= 2  # in der Mitte
+    await expect(fenster_knopf_254(seite, "Ablegen und zuordnen")).to_be_focused()
+
+
+async def test_254_ac1_ohne_anmeldung_kein_knopf(buehne):
+    seite = await buehne(anmelden=False)
+    await expect(seite.locator("h1")).to_have_text("Anmelden")
+    await expect(seite.get_by_role("button", name="Beleg geben", exact=True)).to_be_hidden()
+
+
+async def test_254_ac2_schleier_auf_jeder_seite_verschwindet_beim_verlassen_und_mit_esc(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254(), groesse=DESKTOP)
+    schleier = seite.locator("#schleier")
+    for nav, titel in (("#navAufgaben", "Aufgaben"), ("#navBelege", "Belege"), ("#navUebergabe", re.compile("^Übergabe"))):
+        await seite.locator(nav).click()
+        await expect(seite.locator("h1")).to_have_text(titel)
+        await ziehen_254(seite, ("a.pdf", rechnung_254()), arten=("dragenter", "dragover"))
+        await expect(schleier.get_by_text("Loslassen: BuHa prüft die Datei", exact=True)).to_be_visible()
+        await expect(schleier.get_by_text("Es wird noch nichts abgelegt.", exact=True)).to_be_visible()
+        assert await schleier.bounding_box() == {"x": 0, "y": 0, "width": DESKTOP[0], "height": 900}
+        await ziehen_254(seite, ("a.pdf", rechnung_254()), arten=("dragleave",))
+        await expect(schleier).to_be_hidden()
+    await ziehen_254(seite, ("a.pdf", rechnung_254()), arten=("dragenter", "dragover"))
+    await expect(schleier).to_be_visible()
+    await seite.keyboard.press("Escape")
+    await expect(schleier).to_be_hidden()
+    await expect(fenster_254(seite)).to_be_hidden()
+    assert beleg_anfragen_254(seite) == []
+
+
+async def test_254_ac3_passt_zur_zahlung_erst_nach_klick_im_archiv_und_zugeordnet(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254())
+    await expect(zahlung_zeilen(seite).filter(has_text="Beispiel Software GmbH")).to_have_count(1)
+    daten = rechnung_254()
+    await ziehen_254(seite, ("rechnung-254.pdf", daten))
+    fenster = fenster_254(seite)
+    await expect(fenster.locator("#gebenTitel")).to_have_text("Passt zu einer Zahlung ohne Beleg")
+    karte = fenster.locator(".angaben")
+    for text in ("Beispiel Software GmbH", "Lizenz Dezember", "−49,90 €"):
+        await expect(karte).to_contain_text(text)
+    await expect(fenster.get_by_text("Der Beleg kommt unverändert ins Archiv und gehört dann zu dieser Zahlung.",
+                                     exact=True)).to_be_visible()
+    await expect(fenster.get_by_text(WARNUNG_254, exact=True)).to_be_visible()
+    await expect(fenster_knopf_254(seite, "Abbrechen")).to_be_visible()
+    assert seite.m.index() == [] and zuordnung_zeilen(seite) == []
+    await fenster_knopf_254(seite, "Ablegen und zuordnen").click()
+    await expect(seite.locator("#leisteText")).to_have_text("Beleg abgelegt: rechnung-254.pdf")
+    await expect(fenster).to_be_hidden()
+    assert [e.sha256 for e in seite.m.index()] == [hashlib.sha256(daten).hexdigest()]
+    assert [z[0] for z in zuordnung_zeilen(seite)] == ["Z-SW"]
+    await expect(zahlung_zeilen(seite).filter(has_text="Beispiel Software GmbH")).to_have_count(0)
+
+
+async def test_254_ac4_ohne_zahlung_merken_steht_bei_den_offenen_anhaengen(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await ziehen_254(seite, ("rechnung-254.pdf", rechnung_254()))
+    fenster = fenster_254(seite)
+    await expect(fenster.locator("#gebenTitel")).to_have_text("Beleg, aber noch keine Zahlung dazu")
+    for text in ("Beispiel Software GmbH", "49,90 €", tag_vor(12)[8:10] + "." + tag_vor(12)[5:7] + "."):
+        await expect(fenster.locator(".angaben")).to_contain_text(text)
+    await expect(fenster).to_contain_text("BuHa merkt ihn sich bei den offenen Anhängen")
+    await expect(anhang_zeilen(seite)).to_have_count(0)
+    await fenster_knopf_254(seite, "Merken").click()
+    await expect(seite.locator("#leisteText")).to_have_text("Gemerkt bei den offenen Anhängen: rechnung-254.pdf")
+    await expect(fenster).to_be_hidden()
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    assert seite.m.index() == [] and seite.m.archiv_dateien() == []
+
+
+async def test_254_ac5_schon_da_mit_ansehen_und_kein_beleg_mit_grund_nichts_geschrieben(anhaenge_seite):
+    from belege import archiv
+    from belege.eingang import kern
+
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    daten = rechnung_254()
+    kern.nimm_auf(archiv.LokalesArchiv(seite.m.konfig.archiv_pfad), daten, dateiname="alt.pdf", quelle="gmail",
+                  index_pfad=seite.m.konfig.index_pfad)
+    vorher = (seite.m.archiv_dateien(), seite.m.zustand_roh(), zuordnung_zeilen(seite))
+    await ziehen_254(seite, ("nochmal.pdf", daten))
+    fenster = fenster_254(seite)
+    await expect(fenster.locator("#gebenTitel")).to_have_text("Hast du schon")
+    await expect(fenster.get_by_text("Diese Datei liegt schon im Archiv.", exact=True)).to_be_visible()
+    await expect(fenster.get_by_text("Es ist nichts zu tun, er wird nicht noch einmal abgelegt.", exact=True)).to_be_visible()
+    ansehen = fenster.get_by_role("link", name="Beleg ansehen", exact=True)
+    href = await ansehen.get_attribute("href")
+    assert href == f"/api/belege/{hashlib.sha256(daten).hexdigest()}/datei"
+    assert await ansehen.get_attribute("target") == "_blank"
+    assert await seite.evaluate("h => fetch(h).then(r => r.status)", href) == 200
+    await expect(fenster_knopf_254(seite, "Fertig")).to_be_focused()
+    await fenster_knopf_254(seite, "Fertig").click()
+    await expect(fenster).to_be_hidden()
+    await ziehen_254(seite, ("newsletter.pdf", werbung_254()))
+    await expect(fenster.locator("#gebenTitel")).to_have_text("Kein Beleg")
+    await expect(fenster.get_by_text(re.compile(r"^Die Datei sieht nicht nach einer Rechnung oder Quittung aus: .+\. "
+                                                r"Sie kommt nicht ins Archiv\.$"))).to_be_visible()
+    await expect(fenster.get_by_role("link", name="Beleg ansehen")).to_have_count(0)
+    await expect(fenster.locator("#gebenKnoepfe button")).to_have_text(["Fertig"])
+    await fenster_knopf_254(seite, "Fertig").click()
+    assert (seite.m.archiv_dateien(), seite.m.zustand_roh(), zuordnung_zeilen(seite)) == vorher
+    assert not [a for a in beleg_anfragen_254(seite) if "ablegen" in a]
+
+
+async def test_254_ac6_abbrechen_und_esc_schliessen_ohne_zu_schreiben(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254())
+    vorher = seite.m.zustand_roh()
+    fenster = fenster_254(seite)
+    await ziehen_254(seite, ("rechnung-254.pdf", rechnung_254()))
+    await expect(fenster_knopf_254(seite, "Ablegen und zuordnen")).to_be_visible()
+    await fenster_knopf_254(seite, "Abbrechen").click()
+    await expect(fenster).to_be_hidden()
+    await ziehen_254(seite, ("rechnung-254.pdf", rechnung_254()))
+    await expect(fenster_knopf_254(seite, "Ablegen und zuordnen")).to_be_focused()
+    await seite.keyboard.press("Escape")
+    await expect(fenster).to_be_hidden()
+    assert seite.m.index() == [] and zuordnung_zeilen(seite) == [] and seite.m.zustand_roh() == vorher
+    assert not [a for a in beleg_anfragen_254(seite) if "ablegen" in a]
+    await expect(zahlung_zeilen(seite).filter(has_text="Beispiel Software GmbH")).to_have_count(1)
+
+
+async def test_254_ac7_geaendert_zeigt_neues_urteil_mit_seinen_knoepfen(anhaenge_seite):
+    neu = {"urteil": "ohne_zahlung", "sha256": "a" * 64, "grund": "beleg", "text": "Beleg ohne passende Zahlung.",
+           "unklar": False, "dateiname": "rechnung-254.pdf",
+           "angaben": {"aussteller": "Beispiel Software GmbH", "nummer": "RE-2026-0815", "datum": "2026-12-01", "betrag": 4990}}
+
+    async def vorher(seite):
+        await seite.route("**/api/beleg/ablegen", lambda r: r.fulfill(
+            status=409, content_type="application/json", body=json.dumps({"fehler": "geaendert", "urteil": neu})))
+
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254(), vorher=vorher)
+    await ziehen_254(seite, ("rechnung-254.pdf", rechnung_254()))
+    await fenster_knopf_254(seite, "Ablegen und zuordnen").click()
+    fenster = fenster_254(seite)
+    await expect(fenster.get_by_text("Seit dem Prüfen hat sich etwas geändert. So sieht es jetzt aus:",
+                                     exact=True)).to_be_visible()
+    await expect(fenster.locator("#gebenTitel")).to_have_text("Beleg, aber noch keine Zahlung dazu")
+    await expect(fenster.locator("#gebenKnoepfe button")).to_have_text(["Abbrechen", "Merken"])
+    assert seite.m.index() == [] and zuordnung_zeilen(seite) == []
+
+
+@pytest.mark.parametrize("zahlungen,knopf,status,fehler,satz", [
+    (zahlungen_254, "Ablegen und zuordnen", 409, "lauf", LAUF),
+    (zahlungen_beispiel, "Merken", 403, "nur-lesen", NUR_LESEN)])
+async def test_254_ac8_lauf_und_abnahme_meldung_im_fenster_das_offen_bleibt(anhaenge_seite, zahlungen, knopf, status,
+                                                                         fehler, satz):
+    async def vorher(seite):
+        await seite.route("**/api/beleg/ablegen", lambda r: r.fulfill(
+            status=status, content_type="application/json", body=json.dumps({"fehler": fehler})))
+
+    seite = await anhaenge_seite([], zahlungen=zahlungen(), vorher=vorher)
+    await ziehen_254(seite, ("rechnung-254.pdf", rechnung_254()))
+    await fenster_knopf_254(seite, knopf).click()
+    await expect(fenster_254(seite).get_by_text(satz, exact=True)).to_be_visible()
+    await expect(fenster_254(seite)).to_be_visible()
+    await expect(fenster_knopf_254(seite, knopf)).to_be_enabled()
+
+
+async def test_254_ac9_ueber_dem_ablagefeld_kein_schleier_nachreichen_wie_bisher(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254())
+    await expect(seite.locator("#zahlung #ablage")).to_be_visible()
+    await ziehen_254(seite, ("beleg-zur-zahlung.pdf", rechnung_254()), arten=("dragenter", "dragover"), ziel="#ablage")
+    await expect(seite.locator("#schleier")).to_be_hidden()
+    await ziehen_254(seite, ("beleg-zur-zahlung.pdf", rechnung_254()), arten=("drop",), ziel="#ablage")
+    await expect(nachreichen_kasten(seite).get_by_text("beleg-zur-zahlung.pdf", exact=True)).to_be_visible()
+    await expect(ablegen_knopf(seite)).to_be_visible()
+    await expect(fenster_254(seite)).to_be_hidden()
+    assert beleg_anfragen_254(seite) == []
+
+
+async def test_254_ac10_zwei_dateien_meldung_in_der_leiste_nichts_geprueft(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254())
+    await expect(seite.locator("#zahlung")).to_be_visible()
+    await ziehen_254(seite, ("eins.pdf", rechnung_254()), ("zwei.pdf", werbung_254()))
+    await expect(seite.locator("#leisteText")).to_have_text("Bitte nur eine Datei auf einmal.")
+    await expect(seite.locator("#schleier")).to_be_hidden()
+    await expect(fenster_254(seite)).to_be_hidden()
+    assert beleg_anfragen_254(seite) == []
+
+
+URTEILE_254 = {
+    "zahlung": {"urteil": "zahlung", "grund": "eindeutig", "text": "Passt zu einer Zahlung.", "finom_id": "Z-SW",
+                "unklar": False, "zahlung": {"datum": "2026-12-03", "betrag": -4990, "gegenpartei": "Beispiel Software GmbH",
+                                             "zweck": "Lizenz Dezember mit einem recht langen Verwendungszweck zum Umbruch"}},
+    "ohne_zahlung": {"urteil": "ohne_zahlung", "grund": "beleg", "text": "Beleg ohne passende Zahlung.", "unklar": False,
+                     "angaben": {"aussteller": "Beispiel Software GmbH", "nummer": "RE-1", "datum": "2026-12-01",
+                                 "betrag": 4990}},
+    "schon_da": {"urteil": "schon_da", "grund": "archiv_gleich",
+                 "text": "Dieser Beleg liegt schon im Archiv (gleiche Rechnung).",
+                 "beleg": {"sha256": "b" * 64, "angaben": {"aussteller": "Beispiel Software GmbH", "nummer": "RE-1",
+                                                           "datum": "2026-11-20", "betrag": 4990}}},
+    "kein_beleg": {"urteil": "kein_beleg", "grund": "kein Belegmerkmal", "text": "Das ist kein Beleg: kein Belegmerkmal"},
+}
+KONTRAST_254 = """sel => {
+  const rgb = s => (s.match(/[\\d.]+/g) || []).map(Number);
+  const lum = c => { const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const grund = e => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor);
+    if (c.length === 3 || c[3] > 0.9) return c; } return [255, 255, 255]; };
+  const werte = [];
+  for (const e of document.querySelectorAll(sel + ' *')) {
+    if (!e.checkVisibility() || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const [a, b] = [lum(rgb(getComputedStyle(e).color)), lum(grund(e))];
+    werte.push([e.textContent.trim().slice(0, 30), (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]);
+  }
+  return werte;
+}"""
+UEBERLAPPT_254 = """sel => {
+  const f = document.querySelector(sel), r = f.getBoundingClientRect();
+  const kinder = [...f.children].filter(k => k.checkVisibility()).map(k => k.getBoundingClientRect());
+  const fehler = [];
+  kinder.forEach((k, i) => { if (k.left < r.left - 0.5 || k.right > r.right + 0.5) fehler.push('breit ' + i);
+    if (i && k.top < kinder[i - 1].bottom - 0.5) fehler.push('ueber ' + i); });
+  const knoepfe = [...f.querySelectorAll('#gebenKnoepfe > *')].map(k => k.getBoundingClientRect());
+  knoepfe.forEach((k, i) => { if (i && k.left < knoepfe[i - 1].right - 0.5 && k.top < knoepfe[i - 1].bottom - 0.5) fehler.push('knopf ' + i); });
+  if (f.scrollWidth > f.clientWidth || r.right > innerWidth) fehler.push('rollt');
+  return fehler;
+}"""
+
+
+@pytest.mark.parametrize("schema", ["hell", "dunkel"])
+async def test_254_ac12_schleier_und_vier_ergebnisse_lesbar_ohne_ueberlappung(anhaenge_seite, schema):
+    urteil = {}
+
+    async def vorher(seite):
+        await seite.route("**/api/beleg/pruefen", lambda r: r.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({**urteil, "sha256": "a" * 64, "dateiname": "rechnung-mit-langem-namen-254.pdf"})))
+
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel(), groesse=DESKTOP, schema=schema, vorher=vorher)
+    await ziehen_254(seite, ("a.pdf", rechnung_254()), arten=("dragenter", "dragover"))
+    await expect(seite.locator("#schleier")).to_be_visible()
+    werte = await seite.evaluate(KONTRAST_254, "#schleier")
+    assert len(werte) == 2 and min(w for _, w in werte) >= 4.5, werte
+    await ziehen_254(seite, ("a.pdf", rechnung_254()), arten=("dragleave",))
+    for art, u in URTEILE_254.items():
+        urteil.clear()
+        urteil.update(u)
+        await ziehen_254(seite, ("rechnung-mit-langem-namen-254.pdf", rechnung_254()))
+        await expect(fenster_254(seite).locator("#gebenPunkt")).to_have_class(re.compile(art))
+        werte = await seite.evaluate(KONTRAST_254, FENSTER_254)
+        assert werte and min(w for _, w in werte) >= 4.5, (art, werte)
+        assert await seite.evaluate(UEBERLAPPT_254, FENSTER_254) == [], art
+        await seite.keyboard.press("Escape")
+        await expect(fenster_254(seite)).to_be_hidden()
+
+
+async def test_254_f001_spaete_antwort_des_ablegens_trifft_nicht_das_fenster_der_naechsten_datei(anhaenge_seite):
+    """Prüfung F001: „Ablegen“, dann „Abbrechen“ und eine zweite Datei; die späte 409-Antwort der ersten wird verworfen."""
+    freigabe = asyncio.Event()
+    neu = {"urteil": "ohne_zahlung", "sha256": "a" * 64, "grund": "beleg", "text": "Beleg ohne passende Zahlung.",
+           "unklar": False, "dateiname": "rechnung-254.pdf", "angaben": {"aussteller": "Beispiel Software GmbH"}}
+
+    async def halten(route):
+        await freigabe.wait()
+        await route.fulfill(status=409, content_type="application/json",
+                            body=json.dumps({"fehler": "geaendert", "urteil": neu}))
+
+    async def vorher(seite):
+        await seite.route("**/api/beleg/ablegen", halten)
+
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254(), vorher=vorher)
+    await ziehen_254(seite, ("rechnung-254.pdf", rechnung_254()))
+    await fenster_knopf_254(seite, "Ablegen und zuordnen").click()
+    await fenster_knopf_254(seite, "Abbrechen").click()
+    await expect(fenster_254(seite)).to_be_hidden()
+    await ziehen_254(seite, ("newsletter.pdf", werbung_254()))
+    fenster = fenster_254(seite)
+    await expect(fenster.locator("#gebenTitel")).to_have_text("Kein Beleg")
+    async with seite.expect_response("**/api/beleg/ablegen") as antwort:
+        freigabe.set()
+    await (await antwort.value).finished()
+    await seite.wait_for_timeout(300)
+    await expect(fenster.locator("#gebenTitel")).to_have_text("Kein Beleg")
+    await expect(fenster.locator("#gebenName")).to_have_text("newsletter.pdf")
+    await expect(fenster.locator("#gebenGeaendert")).to_be_hidden()
+    await expect(fenster.locator("#gebenKnoepfe button")).to_have_text(["Fertig"])
+    await expect(seite.locator("#leiste")).to_be_hidden()
+
+
+async def test_254_f002_bei_offenem_fenster_faengt_die_seite_eine_datei_ab(anhaenge_seite):
+    """Prüfung F002: angemeldet und Fenster offen: Dragover und Drop werden abgefangen (der Browser öffnet die Datei
+    nicht), ohne Schleier und ohne weiteres Prüfen."""
+    seite = await anhaenge_seite([], zahlungen=zahlungen_254())
+    await ziehen_254(seite, ("newsletter.pdf", werbung_254()))
+    await expect(fenster_254(seite).locator("#gebenTitel")).to_have_text("Kein Beleg")
+    vorher = len(beleg_anfragen_254(seite))
+    nicht_abgefangen = await seite.evaluate("""() => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(['x'], 'b.pdf', { type: 'application/pdf' }));
+      return ['dragenter', 'dragover', 'drop'].filter(art =>
+        document.querySelector('main').dispatchEvent(new DragEvent(art, { bubbles: true, cancelable: true, dataTransfer: dt })));
+    }""")
+    assert "dragover" not in nicht_abgefangen and "drop" not in nicht_abgefangen
+    await expect(seite.locator("#schleier")).to_be_hidden()
+    await expect(fenster_254(seite).locator("#gebenName")).to_have_text("newsletter.pdf")
+    assert len(beleg_anfragen_254(seite)) == vorher

@@ -100,7 +100,7 @@ function knoepfe() {
 function ansicht(liste, titel, schritt) {
   $('#titel').textContent = T[titel];
   $('#anmeldung').hidden = liste;
-  $('#konto').hidden = $('#tasten').hidden = !liste;
+  $('#konto').hidden = $('#tasten').hidden = $('#gebenKnopf').hidden = !liste;
   menueZu();
   $('#leer').hidden = $('#fehler').hidden = $('#belege').hidden = $('#belegeLeer').hidden = true;
   $('#anhaenge').hidden = $('#leiste').hidden = $('#pruefen').hidden = $('#uebergabe').hidden = true;
@@ -1117,8 +1117,9 @@ function dateiSetzen(d, fuer = dateiFuer) {
   $('#nachreichenDatei').value = '';
   if (!d) return;
   $('#dateiName').textContent = d.name;
-  $('#dateiArt').textContent = ((d.name.match(/\.([^.]+)$/)?.[1] ?? '').toUpperCase() || '?') + ' · ' + groesse(d.size);
+  $('#dateiArt').textContent = dateiArt(d);
 }
+const dateiArt = d => ((d.name.match(/\.([^.]+)$/)?.[1] ?? '').toUpperCase() || '?') + ' · ' + groesse(d.size);
 function leisteNachgereicht(name, schluessel = 'nachreichen.erledigt') {
   clearTimeout(leisteUhr);
   zuletzt = null;
@@ -1166,6 +1167,151 @@ $('#ablage').addEventListener('drop', e => {
   if (e.dataTransfer.files[0]) dateiSetzen(e.dataTransfer.files[0]);
 });
 $('#belegAblegen').addEventListener('click', belegAblegen);
+// ---- Beleg an BuHa geben (#254, Entwurf A aus #252): Knopf und Ziehen über der Seite, Ergebnis als Fenster in der Mitte ----
+let geben = null, gebenNr = 0, gebenLaeuft = false, ziehTiefe = 0;
+const TITEL = { zahlung: 'geben.zahlung.titel', ohne_zahlung: 'geben.ohne.titel', schon_da: 'geben.schon.titel',
+  kein_beleg: 'geben.kein.titel' };
+const gebenZu = () => $('#gebenFenster').close();
+function gebenKnopf(schluessel, klasse, tun) {
+  const b = el('button', 'btn ' + klasse, T[schluessel]);
+  b.type = 'button';
+  b.addEventListener('click', tun);
+  return b;
+}
+const abbrechenKnopf = () => gebenKnopf('geben.abbrechen', 'quiet', gebenZu);
+const fertigKnopf = () => gebenKnopf('geben.fertig', 'primaer', gebenZu);
+function ansehenKnopf(sha) {
+  const a = el('a', 'btn quiet', T['geben.schon.ansehen']);
+  [a.href, a.target, a.rel] = ['/api/belege/' + sha + '/datei', '_blank', 'noopener'];
+  return a;
+}
+const gebenSatz = (text) => el('p', 'geben-satz', text);
+/** Karte wie `.angaben`; Zeilen ohne Wert fallen weg, ohne jede Zeile keine Karte. */
+function gebenAngaben(zeilen) {
+  const dl = el('dl', 'angaben');
+  for (const [s, w] of zeilen) if (w) { const d = el('div'); d.append(el('dt', null, T[s]), el('dd', null, w)); dl.append(d); }
+  return dl.childElementCount ? dl : null;
+}
+const gelesen = a => [['geben.aussteller', a?.aussteller], ['geben.betrag', a?.betrag != null ? euro(a.betrag) : ''],
+  ['geben.datum', a?.datum ? vollDatum(a.datum) : '']];
+const ERGEBNIS = {
+  zahlung: u => [[gebenAngaben([['geben.gegenpartei', u.zahlung.gegenpartei], ['geben.zweck', u.zahlung.zweck],
+    ['geben.datum', vollDatum(u.zahlung.datum)], ['geben.betrag', geld(u.zahlung.betrag)]]), gebenSatz(T['nachreichen.hinweis'])],
+  [abbrechenKnopf(), gebenKnopf('geben.zahlung.ablegen', 'primaer', gebenAblegen)]],
+  ohne_zahlung: u => [[gebenAngaben(gelesen(u.angaben)), gebenSatz(T['geben.ohne.satz'])],
+    [abbrechenKnopf(), gebenKnopf('geben.ohne.merken', 'primaer', gebenAblegen)]],
+  schon_da: u => [[gebenSatz(u.text), gebenAngaben(gelesen(u.beleg?.angaben)), gebenSatz(T['geben.schon.satz'])],
+    [...(u.beleg ? [ansehenKnopf(u.beleg.sha256)] : []), fertigKnopf()]],
+  kein_beleg: u => [[gebenSatz(T['geben.kein.satz'].replace('{grund}', () => u.grund))], [fertigKnopf()]],
+};
+function gebenKopf(titel, punkt = null) {
+  $('#gebenTitelText').textContent = T[titel];
+  $('#gebenPunkt').className = 'geben-punkt ' + (punkt ?? '');
+  $('#gebenPunkt').hidden = !punkt;
+}
+function gebenMeldung(schluessel) {
+  $('#gebenMeldung').hidden = !schluessel;
+  $('#gebenMeldung').textContent = schluessel ? T[schluessel] : '';
+}
+/** Inhalt und Knöpfe des Fensters; der letzte Knopf ist der Hauptknopf (rechts) und bekommt den Fokus. */
+function gebenFuellen(inhalt, knoepfe) {
+  $('#gebenInhalt').replaceChildren(...inhalt.filter(Boolean));
+  $('#gebenKnoepfe').replaceChildren(...knoepfe);
+  knoepfe.at(-1)?.focus();
+}
+function gebenZeigen(u, geaendert = false) {
+  geben.urteil = u;
+  gebenKopf(TITEL[u.urteil], u.urteil);
+  $('#gebenGeaendert').hidden = !geaendert;
+  $('#gebenWarnung').hidden = u.urteil !== 'zahlung';
+  gebenMeldung();
+  gebenFuellen(...ERGEBNIS[u.urteil](u));
+}
+function gebenFehler(schluessel) {
+  gebenKopf('geben.knopf');
+  gebenMeldung(schluessel);
+  gebenFuellen([], [fertigKnopf()]);
+}
+/** -> [Status, Antwort]; [0, {}] bei Netzfehler. */
+async function gebenSenden(weg, d, kopf = {}) {
+  try {
+    const [antwort, daten] = await anfrage('/api/beleg/' + weg, { method: 'POST', body: d,
+      headers: { 'X-Dateiname': encodeURIComponent(d.name), ...kopf } }, jsonOderLeer, GRENZE_LANG_MS);
+    return [antwort.status, daten];
+  } catch { return [0, {}]; }
+}
+const gebenFehlerwort = (status, fehler) => NACHREICHEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
+/** Fenster öffnen (Name, Art, Größe, „BuHa prüft …“), dann das Urteil von `pruefen`; nichts wird geschrieben. */
+async function gebenPruefen(d) {
+  const nr = ++gebenNr;
+  [geben, gebenLaeuft] = [{ datei: d, urteil: null }, false]; // ein noch laufendes Ablegen der vorigen Datei zählt nicht mehr
+  $('#gebenName').textContent = d.name;
+  $('#gebenArt').textContent = dateiArt(d);
+  $('#gebenGeaendert').hidden = $('#gebenWarnung').hidden = true;
+  gebenKopf('geben.prueft');
+  gebenMeldung();
+  gebenFuellen([], []);
+  if (!$('#gebenFenster').open) $('#gebenFenster').showModal();
+  if (d.size > NACHREICHEN_MAX) return gebenFehler('nachreichen.fehler.gross');
+  const [status, daten] = await gebenSenden('pruefen', d);
+  if (nr !== gebenNr || !$('#gebenFenster').open) return; // inzwischen geschlossen oder eine neue Datei
+  if (status === 401) { gebenZu(); return anmeldungZeigen(); }
+  if (status !== 200) return gebenFehler(gebenFehlerwort(status, daten.fehler));
+  gebenZeigen(daten);
+}
+/** Ablegen bzw. Merken mit der Bestätigung; 409 „geaendert“ zeigt das neue Urteil, andere Fehler bleiben im Fenster. */
+async function gebenAblegen(e) {
+  const { datei: d, urteil: u } = geben ?? {}, knopf = e.currentTarget, nr = gebenNr;
+  if (!u || gebenLaeuft) return;
+  gebenLaeuft = knopf.disabled = true;
+  gebenMeldung();
+  const [status, daten] = await gebenSenden('ablegen', d, { 'X-Urteil': u.urteil,
+    ...(u.urteil === 'zahlung' ? { 'X-Zahlung': u.finom_id } : {}) });
+  if (nr !== gebenNr) return; // F001: abgebrochen, inzwischen eine andere Datei: die Antwort verwerfen
+  gebenLaeuft = knopf.disabled = false;
+  if (status === 401) { gebenZu(); return anmeldungZeigen(); }
+  if (status === 409 && daten.fehler === 'geaendert') return gebenZeigen(daten.urteil, true);
+  if (status !== 200) return gebenMeldung(gebenFehlerwort(status, daten.fehler));
+  gebenZu();
+  await seiteLaden();
+  leisteNachgereicht(d.name, u.urteil === 'zahlung' ? 'nachreichen.erledigt' : 'geben.ohne.erledigt');
+}
+$('#gebenKnopf').addEventListener('click', () => $('#gebenDatei').click());
+$('#gebenDatei').addEventListener('change', e => {
+  const d = e.target.files[0];
+  e.target.value = '';
+  if (d) gebenPruefen(d);
+});
+$('#gebenFenster').addEventListener('cancel', e => { if (gebenLaeuft) e.preventDefault(); });
+$('#gebenFenster').addEventListener('close', () => { // das Ereignis kann spät kommen: hier kein Zustand
+  if ($('#gebenFenster').contains(document.activeElement)) document.activeElement.blur(); // wie #hilfe (#88)
+});
+// Ziehen: nur angemeldet, nur Dateien, nicht bei offenem Fenster; über dem Ablagefeld einer Zahlung gilt das Nachreichen.
+const dateienAngemeldet = e => !$('#nav').hidden && [...(e.dataTransfer?.types ?? [])].includes('Files');
+const mitDateien = e => dateienAngemeldet(e) && !$('#gebenFenster').open;
+/** F002: bei offenem Fenster fängt die Seite die Datei ab (kein Öffnen durch den Browser), ohne Schleier, ohne neue Prüfung. */
+const fensterFaengt = e => dateienAngemeldet(e) && $('#gebenFenster').open && !e.preventDefault();
+const aufAblage = e => !!e.target.closest?.('#ablage');
+function schleier(an) {
+  $('#schleier').hidden = !an;
+  if (!an) ziehTiefe = 0;
+}
+document.addEventListener('dragenter', e => { if (mitDateien(e)) { ++ziehTiefe; schleier(!aufAblage(e)); } });
+document.addEventListener('dragover', e => {
+  if (fensterFaengt(e) || !mitDateien(e)) return;
+  if (!aufAblage(e)) e.preventDefault();
+  schleier(!aufAblage(e));
+});
+document.addEventListener('dragleave', e => { if (mitDateien(e) && --ziehTiefe <= 0) schleier(false); });
+document.addEventListener('drop', e => {
+  if (fensterFaengt(e) || !mitDateien(e) || aufAblage(e)) return;
+  e.preventDefault();
+  schleier(false);
+  const dateien = e.dataTransfer.files;
+  if (dateien.length > 1) return leisteNachgereicht('', 'geben.eine');
+  if (dateien.length === 1) gebenPruefen(dateien[0]);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#schleier').hidden) schleier(false); });
 /** Ohne offenen Anhang oder offene Zahlung ist der Detailbereich ausgeblendet: dann steht die Meldung in der Leiste. */
 function rueckgaengigMeldung(schluessel, mitNochmal) {
   if (!$('#anhang').hidden) return anhangMeldung(schluessel, mitNochmal);
@@ -2337,7 +2483,7 @@ $('#neuListe').addEventListener('close', () => {
 
 /** Kürzel nur nach der Anmeldung, nie im Eingabefeld, mit Strg/Cmd/Alt oder bei offener Übersicht. */
 function tasteDrueckt(e) {
-  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#claude').open || $('#neuListe').open
+  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#claude').open || $('#neuListe').open || $('#gebenFenster').open
     || !$('#kontoMenue').hidden || $('#nav').hidden) return;
   const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (buchstabenAus && BUCHSTABEN.includes(taste)) return;

@@ -470,3 +470,25 @@ select.feld{appearance:auto;margin:0}
 .schritte{padding-left:22px}.schritte li{margin:6px 0}
 .claude-adresse{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px}.claude-adresse code{user-select:all;overflow-wrap:anywhere}
 #claude .meldung{color:var(--warn);font-weight:600;margin:8px 0 0}
+/* #254: Beleg an BuHa geben (Knopf in der Kopfleiste, Schleier beim Ziehen, Ergebnisfenster) */
+.geben{border:0;background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow);border-radius:99px;font-weight:600;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:6px}
+.geben svg,.schleier-feld svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.schleier{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 82%,transparent);pointer-events:none}
+.schleier-feld{display:flex;flex-direction:column;align-items:center;gap:6px;width:min(520px,calc(100% - 48px));padding:44px 24px;border:2px dashed var(--accent);border-radius:18px;background:var(--surface);color:var(--ink);text-align:center;box-shadow:var(--shadow)}
+.schleier-feld svg{width:36px;height:36px;color:var(--accent);stroke-width:1.8}
+.schleier-feld b{font:700 1.25rem/1.2 var(--f-display)}
+.schleier-feld span{color:var(--muted)}
+.geben-fenster{width:min(560px,calc(100% - 32px))}
+.geben-datei{display:flex;flex-direction:column;gap:2px;padding-bottom:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.geben-datei span{color:var(--muted);font-size:.875rem}
+.geben-geaendert{margin:14px 0 0;font-weight:600;color:var(--orange)}
+.geben-titel{display:flex;align-items:center;gap:10px;font:700 1.375rem/1.2 var(--f-display);margin:16px 0 4px}
+.geben-punkt{width:10px;height:10px;border-radius:50%;flex:none;background:var(--muted)}
+.geben-punkt.zahlung{background:var(--ok)}.geben-punkt.ohne_zahlung{background:var(--orange)}
+.geben-punkt.schon_da{background:var(--accent)}.geben-punkt.kein_beleg{background:var(--warn)}
+.geben-fenster .angaben{background:var(--col);box-shadow:none}
+.geben-satz{margin:12px 0 0;overflow-wrap:anywhere}
+#gebenMeldung{color:var(--warn);font-weight:600;margin:12px 0 0}
+.geben-fenster .knoepfe{justify-content:flex-end;flex-wrap:wrap}
+.geben-fenster .knoepfe .btn{flex:none;display:inline-flex;align-items:center;text-decoration:none}
+.geben-fenster .hinweis{margin-bottom:0}
