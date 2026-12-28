@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import tempfile
 
-from . import relevanz, texte_de
+from . import eigenbeleg, pdf, relevanz, texte_de
 from .eingang import nachsuche
 from .zahlungshinweis import ADRESSE, ADRESSE_MAX
 
@@ -71,6 +71,15 @@ legt dann selbst ein Ticket für den fehlenden Abrufweg an (oder ergänzt ein vo
 von selbst. Bitte den Betreiber nie, eine Rechnung selbst herunterzuladen oder Entwicklung zu beauftragen. Der Anbieter
 steht nur als Firmenname im Feld, ohne Beträge, Rechnungsnummern und Link; er muss im Text des Betreibers, in der
 Gegenpartei oder im Verwendungszweck stehen. Frage nicht, ob es ein Kundenkonto gibt."""
+
+EIGENBELEG = f"""
+{{"aktion": "eigenbeleg", "gegenstand": "<wofür die Zahlung war>"}}
+"eigenbeleg" wählst du, wenn der Betreiber sagt, dass es zu dieser Zahlung keine Rechnung gibt oder er keine bekommt,
+kein Kandidat passt und keiner der Gründe für "kein-beleg" zutrifft. Der Gegenstand steht in seinen Worten oder im
+Verwendungszweck, höchstens {FELD_MAX} Zeichen, ohne Vermutungen; der Name des Empfängers allein ist keiner. Sagt er, dass
+es keine Rechnung gibt, dann gilt das: Frage nicht nach Rechnung, App, Kundenkonto oder Anbieter. Fehlt nur der Gegenstand, stelle wörtlich diese Rückfrage:
+{json.dumps(eigenbeleg.FRAGEN["gegenstand"], ensure_ascii=False)}
+Kommt die Rechnung nur später oder liegt sie woanders, ist das kein Fall für "eigenbeleg"."""
 
 
 def rufe(befehl: list[str], *, eingabe: str, zeitgrenze: float, env: dict, cwd: str) -> subprocess.CompletedProcess:
@@ -159,9 +168,14 @@ def _abrufweg_erlaubt(eintraege: list[dict]) -> bool:
     return not any(_KEINE_RECHNUNG.search(t) for t in texte) and any(_BEIM_ANBIETER.search(t) for t in texte)
 
 
-def ausweg() -> dict:
-    """#401: statt einer weiteren Rückfrage oder eines unzulässigen Tickets der direkte Weg an der Zahlung."""
-    return {"art": "ausweg", "text": texte_de.TEXTE["zahlung.hinweis.ausweg"]}
+def ausweg(zahlung: dict) -> dict:
+    """#401: statt einer weiteren Rückfrage oder eines unzulässigen Tickets der direkte Weg an der Zahlung; #361: bei
+    Ausgaben auch der Eigenbeleg."""
+    return {"art": "ausweg", "text": texte_de.TEXTE["zahlung.hinweis.ausweg" + (".eigenbeleg" if _ausgabe(zahlung) else "")]}
+
+
+def _rueckfrage(frage: str, zahlung: dict, eintraege: list[dict]) -> dict:
+    return {"art": "rueckfrage", "text": frage} if _rueckfrage_erlaubt(frage, eintraege) else ausweg(zahlung)
 
 
 def _gesucht(g: dict) -> str:
@@ -185,12 +199,21 @@ def _feld(k: dict, f: str):
     return [_euro(p) for p in k.get(f) or []] if f == "positionen" else k.get(f)
 
 
+def _ausgabe(zahlung: dict) -> bool:
+    return (zahlung.get("betrag") or 0) < 0
+
+
+def _eigenbeleg_geht(zahlung: dict) -> bool:
+    """#361: nur zu Ausgaben mit einem Empfänger, den das PDF darstellen kann (ADR-0040)."""
+    return _ausgabe(zahlung) and bool(pdf.lesbar(zahlung.get("gegenpartei") or ""))
+
+
 def eingabe(zahlung: dict, eintraege: list[dict], kandidaten: list[dict], ticket: bool = False, *,
             gesucht: dict | None = None, fruehere: dict | None = None) -> str:
     """Anweisung, Zahlung, Verlauf (je mit Rolle), #247: was gesucht wurde, und Kandidaten (nummeriert ab 1); Daten je
-    Zeile als JSON-Text. #244: Mit `ticket` gehört die Aktion „abrufweg“ zur Anweisung. #248: Mit `fruehere`
+    Zeile als JSON-Text. #244: Mit `ticket` gehört die Aktion „abrufweg“ zur Anweisung, #361: bei Ausgaben „eigenbeleg“. #248: Mit `fruehere`
     (`zahlungshinweis.fruehere`) trägt die Zahlung ihr Konto, und nach den Kandidaten folgen die bisherigen Entscheidungen."""
-    teile = [ANWEISUNG + (ABRUFWEG if ticket else ""), "", "Zahlung: " + _zahlung(zahlung, fruehere), "",
+    teile = [ANWEISUNG + (ABRUFWEG if ticket else "") + (EIGENBELEG if _eigenbeleg_geht(zahlung) else ""), "", "Zahlung: " + _zahlung(zahlung, fruehere), "",
              *_verlaufszeilen(eintraege)]
     teile += ["", _gesucht(gesucht)] if gesucht is not None else []
     menge = _menge(kandidaten)
@@ -222,14 +245,14 @@ def _satz(wert) -> str | None:
 
 
 def _gelesen(ausgabe: str, formen: dict[str, set[str]]) -> tuple[dict, str] | str:
-    """Antwort mit genau den Feldern einer der Formen und ihre Begründung oder Frage, sonst die Art des Fehlers."""
+    """Antwort mit genau den Feldern einer der Formen und ihre Begründung, Frage oder #361 ihr Gegenstand, sonst die Art des Fehlers."""
     innen = _innen(ausgabe)
     if isinstance(innen, str):
         return innen
     form = formen.get(innen.get("aktion")) if isinstance(innen.get("aktion"), str) else None
     if form is None:
         return "aktion"
-    text = _satz(innen.get("frage" if "frage" in form else "begruendung"))
+    text = _satz(innen.get(next(n for n in ("frage", "begruendung", "gegenstand") if n in form)))
     return "feld" if set(innen) != form or text is None else (innen, text)
 
 
@@ -272,16 +295,17 @@ def pruefe(ausgabe: str, zahlung: dict, eintraege: list[dict], kandidaten: list[
     """Prüft die Antwort gegen die feste Liste: Vorschlag, Rückfrage, Ticket-Wunsch (#244, nur mit `ticket`) oder Fehler
     (nur die Art). #401: Eine zweite oder wiederholte Rückfrage und ein Ticket gegen die Aussage des Betreibers werden zum
     Ausweg. #248: Mit `immer` und Konto (aus `fruehere`) nennt die Begründung das Konto."""
-    gelesen = _gelesen(ausgabe, _FORMEN | ({"abrufweg": {"aktion", "anbieter", "begruendung"}} if ticket else {}))
+    gelesen = _gelesen(ausgabe, _FORMEN | ({"abrufweg": {"aktion", "anbieter", "begruendung"}} if ticket else {})
+                       | ({"eigenbeleg": {"aktion", "gegenstand"}} if _eigenbeleg_geht(zahlung) else {}))
     if isinstance(gelesen, str):
         return {"art": "fehler", "text": gelesen}
     innen, text = gelesen
     art, name = innen["aktion"], zahlung.get("gegenpartei") or ""
     if art == "rueckfrage":
-        return {"art": "rueckfrage", "text": text} if _rueckfrage_erlaubt(text, eintraege) else ausweg()
+        return _rueckfrage(text, zahlung, eintraege)
     if art == "abrufweg":
         if not _abrufweg_erlaubt(eintraege):
-            return ausweg()
+            return ausweg(zahlung)
         if (anbieter := _anbieter(innen["anbieter"], zahlung, eintraege, _menge(kandidaten))) is None:
             return {"art": "fehler", "text": "anbieter"}
         return {"art": "ticket", "text": text, "aktion": {"aktion": art, "anbieter": anbieter, "von": "claude", "modell": modell}}
@@ -294,6 +318,13 @@ def pruefe(ausgabe: str, zahlung: dict, eintraege: list[dict], kandidaten: list[
         aktion = {"aktion": art, "grund": innen["grund"], "immer": immer}
         konto = bool(fruehere and fruehere.get("konto"))
         text += texte_de.TEXTE["zahlung.hinweis.immer" + (".konto" if konto else "")].format(name=name) if immer else ""
+    elif art == "eigenbeleg":  # #361: nur ein Vorschlag, den Text schreibt das Programm
+        if len(text) > FELD_MAX or not (gegenstand := pdf.lesbar(text)):
+            return {"art": "fehler", "text": "feld"}
+        aktion = {"aktion": art, "empfaenger": pdf.lesbar(name), "gegenstand": gegenstand}
+        if not eigenbeleg.sagt_etwas(gegenstand.casefold().replace(aktion["empfaenger"].casefold(), " ")):
+            return _rueckfrage(eigenbeleg.FRAGEN["gegenstand"], zahlung, eintraege)  # „Zahlung an <Empfänger>“ sagt nicht, wofür
+        text = eigenbeleg.T["vorschlag"].format(empfaenger=aktion["empfaenger"], gegenstand=gegenstand)
     elif art == "zuordnen":
         menge, nr = _menge(kandidaten), innen["kandidat"]
         if not isinstance(nr, int) or isinstance(nr, bool):

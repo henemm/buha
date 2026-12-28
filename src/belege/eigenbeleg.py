@@ -73,7 +73,7 @@ class Auftrag:
     verlangt: bool  # der Betreiber fordert den Eigenbeleg; sonst nur vorschlagen
 
 
-def _sagt_etwas(text: str) -> bool:
+def sagt_etwas(text: str) -> bool:
     return any(len(w) >= 3 and w.lower().translate(_FALTEN) not in _LEER for w in re.findall(r"[^\W\d_]+", text))
 
 
@@ -111,7 +111,7 @@ def _aussage(text: str) -> tuple[str, bool] | None:
                 if not (m := _OHNE_FUER.match(stueck)):
                     continue
                 stueck = stueck[m.end():]
-            if _sagt_etwas(stueck):
+            if sagt_etwas(stueck):
                 teile.append(stueck)
                 satzrest = satzrest or stueck.split()[-1].isalpha() and stueck.split()[-1].islower()  # „… zurücknehmen“, „… erledigt“
         saetze += [", ".join(teile)] if teile else []

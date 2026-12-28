@@ -559,7 +559,7 @@ FRAGE_401 = ("Ich habe in offenen und weggelassenen Anhängen, im Archiv und im 
              "gefunden. Wie hoch sind die Einzelbeträge?")
 VERLAUF_401 = [HINWEIS_401, _e(2, "rueckfrage", FRAGE_401, 1),
                _e(3, "antwort", "Das steht im Beleg. Es gibt auch keine Rechnung beim Anbieter.", 2)]
-AUSWEG_401 = {"art": "ausweg", "text": texte_de.TEXTE.get("zahlung.hinweis.ausweg")}
+AUSWEG_401 = {"art": "ausweg", "text": texte_de.TEXTE.get("zahlung.hinweis.ausweg.eigenbeleg")}  # #361: bei Ausgaben mit Eigenbeleg
 
 
 def _p401(innen, eintraege, ticket=True):
@@ -627,7 +627,69 @@ def test_401_ganzer_ablauf_hoechstens_eine_rueckfrage_danach_der_ausweg():
 
 
 def test_401_meldungen_ohne_ticketnummer_und_ausweg_nennt_den_direkten_weg():
-    for schluessel in ("zahlung.hinweis.ticket", "zahlung.hinweis.ticket.vorhanden", "zahlung.hinweis.ausweg"):
+    for schluessel in ("zahlung.hinweis.ticket", "zahlung.hinweis.ticket.vorhanden", "zahlung.hinweis.ausweg",
+                       "zahlung.hinweis.ausweg.eigenbeleg"):
         assert "#" not in texte_de.TEXTE[schluessel] and "Ticket" not in texte_de.TEXTE[schluessel]
     assert "„Beleg nachreichen“" in texte_de.TEXTE["zahlung.hinweis.ausweg"]
+    assert all(w in texte_de.TEXTE["zahlung.hinweis.ausweg.eigenbeleg"] for w in ("„Beleg nachreichen“", "„Eigenbeleg für …“"))
     assert "Ticket" not in texte_de.TEXTE["zhinweis.claude"]
+
+
+# ==== #361: Eigenbeleg vorschlagen, wenn es keine Rechnung gibt (ADR-0040) ===========================================
+
+def test_361_eigenbeleg_ist_ein_vorschlag_mit_empfaenger_aus_der_zahlung():
+    e = _pruefe({"aktion": "eigenbeleg", "gegenstand": "Ladung  Firmenwagen in Musterstadt"})
+    assert e["art"] == "vorschlag"
+    assert e["aktion"] == {"aktion": "eigenbeleg", "empfaenger": NAME, "gegenstand": "Ladung Firmenwagen in Musterstadt",
+                           "von": "claude", "modell": "sonnet"}
+    assert f"Empfänger: {NAME}. Gegenstand: Ladung Firmenwagen in Musterstadt." in e["text"]
+
+
+@pytest.mark.parametrize("innen", [
+    {"aktion": "eigenbeleg", "gegenstand": ""}, {"aktion": "eigenbeleg"}, {"aktion": "eigenbeleg", "gegenstand": 7},
+    {"aktion": "eigenbeleg", "gegenstand": "g" * 201}, {"aktion": "eigenbeleg", "gegenstand": "Парковка"},
+    {"aktion": "eigenbeleg", "gegenstand": "Parken", "empfaenger": "Fremde GmbH"}])
+def test_361_eigenbeleg_ungueltiges_feld_ist_fehler(innen):
+    assert _pruefe(innen) == {"art": "fehler", "text": "feld"}
+
+
+@pytest.mark.parametrize("zahlung", [{**ZAHLUNG, "betrag": 11900}, {**ZAHLUNG, "betrag": None}, {**ZAHLUNG, "gegenpartei": None},
+                                     {**ZAHLUNG, "gegenpartei": "Парковка"}])
+def test_361_eigenbeleg_nur_bei_ausgaben_mit_darstellbarem_empfaenger(zahlung):
+    assert '"eigenbeleg"' not in hinweis_claude.eingabe(zahlung, HINWEIS, [])
+    assert _pruefe({"aktion": "eigenbeleg", "gegenstand": "Parken"}, zahlung=zahlung) == {"art": "fehler", "text": "aktion"}
+
+
+def test_361_anweisung_beendet_die_frage_nach_der_rechnung_und_fragt_nur_nach_dem_gegenstand():
+    from belege import eigenbeleg
+
+    e = hinweis_claude.eingabe(ZAHLUNG, HINWEIS, [])
+    assert '{"aktion": "eigenbeleg", "gegenstand": ' in e and "nicht nach Rechnung, App, Kundenkonto oder Anbieter" in e.replace("\n", " ")
+    # wörtlich dieselbe Frage: die Antwort darauf liest die feste Regel (`eigenbeleg.deute`), ohne Claude
+    assert json.dumps(eigenbeleg.FRAGEN["gegenstand"], ensure_ascii=False) in e
+    frage = _pruefe({"aktion": "rueckfrage", "frage": eigenbeleg.FRAGEN["gegenstand"]})
+    verlauf = [_e(1, "hinweis", "Da bekomme ich keine Rechnung"), _e(2, "rueckfrage", frage["text"], 1)]
+    auftrag = eigenbeleg.deute("Parken in Musterstadt", NAME, verlauf)
+    assert (auftrag.gegenstand, auftrag.verlangt) == ("Parken in Musterstadt", False)
+
+
+@pytest.mark.parametrize("gegenstand", [f"Zahlung an {NAME}", NAME.upper(), "Zahlung"])
+def test_361_gegenstand_ohne_anlass_wird_zur_rueckfrage(gegenstand):
+    from belege import eigenbeleg
+
+    assert _pruefe({"aktion": "eigenbeleg", "gegenstand": gegenstand}) == {"art": "rueckfrage", "text": eigenbeleg.FRAGEN["gegenstand"]}
+
+
+def test_361_ausweg_nennt_den_eigenbeleg_nur_bei_ausgaben():
+    frage, schon = {"aktion": "rueckfrage", "frage": "War das privat?"}, [_e(1, "hinweis", "Parken"), _e(2, "rueckfrage", "Wo?", 1)]
+    assert _pruefe(frage, eintraege=schon) == {"art": "ausweg", "text": texte_de.TEXTE["zahlung.hinweis.ausweg.eigenbeleg"]}
+    ohne_namen = _pruefe(frage, zahlung={**ZAHLUNG, "gegenpartei": None}, eintraege=schon)  # die feste Regel fragt dann nach dem Namen
+    assert ohne_namen["text"] == texte_de.TEXTE["zahlung.hinweis.ausweg.eigenbeleg"]
+    assert _pruefe(frage, zahlung={**ZAHLUNG, "betrag": 11900}, eintraege=schon)["text"] == texte_de.TEXTE["zahlung.hinweis.ausweg"]
+
+
+def test_361_rueckfrage_nach_dem_gegenstand_zaehlt_als_rueckfrage():
+    """#401: zu einem Hinweis höchstens eine Rückfrage, auch wenn BuHa die Frage nach dem Gegenstand selbst stellt."""
+    schon = [_e(1, "hinweis", "Ich bekomme da nichts"), _e(2, "rueckfrage", "War das privat?", 1), _e(3, "antwort", "Nein", 2)]
+    assert _pruefe({"aktion": "eigenbeleg", "gegenstand": f"Zahlung an {NAME}"}, eintraege=schon)["art"] == "ausweg"
+    assert _pruefe({"aktion": "eigenbeleg", "gegenstand": "Parken"}, eintraege=schon)["art"] == "vorschlag"
