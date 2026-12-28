@@ -1318,3 +1318,37 @@ def test_205_ac9_ohne_tabelle_kein_fehler_und_nichts_angelegt(tmp_path):
     _uebergib(k, "2026-4", JETZT)
     assert [z[5] for z in _zahlungsliste(tmp_path / "uebergaben" / "2026-Q4_1")] == ["", ""]
     assert "zahlung_hinweis" not in _tabellen(pfad)
+
+
+# ==== #375: „kein Beleg“ kommt nie ins Paket ========================================================================
+def test_375_kein_beleg_nie_im_paket_und_nie_offen(tmp_path):
+    cfg, shas, k = _bestand(tmp_path)
+    from belege import uebergaben
+
+    grenzen = date(2026, 10, 1), date(2026, 12, 31)
+    gebucht, offen, _ = uebergaben.bestand(k, *grenzen)
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    archiv = {p: p.read_bytes() for p in (tmp_path / "archiv").rglob("*") if p.is_file()}
+    assert archiv
+    for sha in (gebucht[0]["sha256"], offen[0]["sha256"]):
+        assert s.stimmt_nicht(sha, "kein_beleg", "2026-12-30T08:00:00+00:00") == []
+    neu, neu_offen, _ = uebergaben.bestand(k, *grenzen)
+    assert (len(neu), len(neu_offen)) == (len(gebucht) - 1, len(offen) - 1)
+    assert _echt(cfg) == 0
+    im_paket = {z[0] for z in _abfrage(tmp_path, "SELECT sha256 FROM uebergabe_beleg")}
+    assert im_paket == {g["sha256"] for g in gebucht[1:]}
+    assert {p: p.read_bytes() for p in archiv} == archiv  # Original unverändert
+    assert s.stimmt_nicht_zurueck(gebucht[0]["sha256"], "2026-12-31T08:00:00+00:00") == []
+    assert len(uebergaben.bestand(k, *grenzen)[0]) == len(gebucht)
+
+
+def test_375_schon_uebergeben_und_dann_kein_beleg_steht_in_der_anleitung(tmp_path):
+    cfg, shas, k = _bestand(tmp_path)
+    assert _echt(cfg) == 0
+    sha = _abfrage(tmp_path, "SELECT sha256 FROM uebergabe_beleg ORDER BY datum")[0][0]
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").stimmt_nicht(sha, "kein_beleg", "2027-01-11T08:00:00+00:00")
+    erg = _uebergib(k, "2026-4", datetime(2027, 1, 12, 9), probe=tmp_path / "probe")
+    if erg is None:  # ohne Neues keine Nachlieferung: eine weitere Zahlung ohne Beleg löst sie aus
+        assert zuordnung.Speicher(tmp_path / "bewegungen.sqlite").kein_beleg("Z-OFFEN", "Beitrag", "2027-01-11T09:00:00+00:00")
+        _uebergib(k, "2026-4", datetime(2027, 1, 12, 9), probe=tmp_path / "probe")
+    assert "; heute kein Beleg" in _anleitung(tmp_path / "probe")

@@ -23,7 +23,7 @@ Nur „Beleg nachreichen“ (Nulllinie): funktioniert, kostet aber Herunter- und
 
 ## Folgen
 
-Zahlungen ohne Beleg lassen sich mit einem Klick erledigen, wenn der Beleg schon im System liegt. Merklisten-Einträge tragen künftig Angaben. Das Zuordnen vom offenen Anhang aus (#171) folgt als eigener Schritt; das Lösen einer Zuordnung ist nicht vorgesehen.
+Zahlungen ohne Beleg lassen sich mit einem Klick erledigen, wenn der Beleg schon im System liegt. Merklisten-Einträge tragen künftig Angaben. Das Zuordnen vom offenen Anhang aus (#171) folgt als eigener Schritt; das Lösen einer Zuordnung regelt seit #375 [ADR-0041](0041-stimmt-nicht-nur-ergaenzend.md).
 
 ## Ergänzung 2026-12-26: Suche über die übrigen Kandidaten (#170)
 

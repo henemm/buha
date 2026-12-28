@@ -548,13 +548,13 @@ _ZUORDENBAR = ("sicher", "mittel")  # #177: nur diese Stufen bekommen „Zuordne
 
 
 def _zugeordnete(k, deckung: bool = False) -> set[str]:
-    """#177: Prüfsummen, die schon einer Zahlung gehören (#198: mit `deckung` auch die in `datev_deckung`); nur lesend,
+    """#177: Prüfsummen, die schon einer Zahlung gehören (#198: mit `deckung` auch die in `datev_deckung`) oder kein Beleg sind (#375); nur lesend,
     Fehler ergeben keine."""
     try:
-        db = sqlite3.connect(f"{_bewegungen(k).resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+        db = zuordnung.lesend(_bewegungen(k))
         try:
             gedeckt = {z[0] for z in db.execute("SELECT sha256 FROM datev_deckung")} if deckung else set()
-            return {z[0] for z in db.execute("SELECT sha256 FROM zuordnung")} | gedeckt
+            return {z[0] for z in db.execute("SELECT sha256 FROM zuordnung")} | gedeckt | set(zuordnung.lies_kein_beleg(_bewegungen(k)))
         finally:
             db.close()
     except sqlite3.Error:
@@ -821,13 +821,19 @@ def _buchungen_db(k) -> Path:
     return k.zustand_pfad.parent / "buchungen.sqlite"
 
 
+def _ohne_markierte(k, liste: list[dict]) -> list[dict]:
+    """#375: ohne Belege, die als „kein Beleg“ markiert sind."""
+    markiert = zuordnung.lies_kein_beleg(_bewegungen(k))
+    return [b for b in liste if b["sha256"] not in markiert]
+
+
 def _lies_buchungen(k) -> tuple[list[dict], dict]:
     """#22: offene unsichere Vorschläge und die Auswahl, nur über buchungen.py (#96). Fehlt die Datenbank, wird sie nicht
     angelegt; Fehler der Datenbank gehen an den Aufrufer."""
     if not _buchungen_db(k).exists():
         return [], {"lieferanten": [], "konten": [], "steuer": []}
     s = buchungen.Speicher(_buchungen_db(k))
-    return s.offene(), s.auswahl()
+    return _ohne_markierte(k, s.offene()), s.auswahl()
 
 
 def _offene_buchungen(k) -> tuple[list[dict], dict, list[dict]]:
@@ -839,7 +845,7 @@ def _offene_buchungen(k) -> tuple[list[dict], dict, list[dict]]:
         return [], leer, []
     try:
         s = buchungen.Speicher(_buchungen_db(k))
-        return s.offene(), s.auswahl(), s.offene("sicher", "wahrscheinlich")
+        return _ohne_markierte(k, s.offene()), s.auswahl(), _ohne_markierte(k, s.offene("sicher", "wahrscheinlich"))
     except (sqlite3.Error, OSError):
         return [], leer, []
 

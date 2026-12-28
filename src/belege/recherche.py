@@ -129,17 +129,17 @@ def _kandidat(f: gmail.Fund, quelle: str, regeln) -> Kandidat:
 
 
 def _vergeben(pfad: Path, frei) -> set[str]:
-    """Prüfsummen aus `zuordnung` und `datev_deckung` (ohne die Deckungen in `frei`), nur lesend; ohne Datei leer."""
+    """Prüfsummen aus `zuordnung`, `datev_deckung` (ohne die Deckungen in `frei`) und „kein Beleg“ (#375), nur lesend; ohne Datei leer."""
     if not pfad.exists():
         return set()
-    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    db = zuordnung.lesend(pfad)
     try:
         da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         zu = {z[0] for z in db.execute("SELECT sha256 FROM zuordnung")} if "zuordnung" in da else set()
         gedeckt = {z[0] for z in db.execute("SELECT sha256 FROM datev_deckung")} if "datev_deckung" in da else set()
     finally:
         db.close()
-    return zu | (gedeckt - set(frei))
+    return zu | (gedeckt - set(frei)) | set(zuordnung.lies_kein_beleg(pfad))  # #375
 
 
 def datev_bestand(k, frei=()) -> list[DatevDatei]:
@@ -213,7 +213,7 @@ def kandidaten_hash(ks: list[Kandidat]) -> str:
 def _lernstoff(pfad: Path) -> tuple | None:
     """Lernstoff der Namensbrücke (#72): Bank, bestätigte Paare, Angaben; nur lesend. None ohne Tabellen oder bei
     beschädigtem Zwischenstand (dann ohne Namensbrücke)."""
-    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    db = zuordnung.lesend(pfad)
     try:
         da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         if not {"transaktion", "zuordnung", "beleg_angaben"} <= da:
@@ -426,7 +426,7 @@ def _paare(pfad: Path, anzahl: int) -> list[tuple[dict, str, str]]:
     """Bestätigte Ausgaben mit genau einem Beleg, neueste zuerst: (Zahlung wie lies_offene_zahlungen, Prüfsumme, Regel)."""
     if not pfad.exists():
         return []
-    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    db = zuordnung.lesend(pfad)
     try:
         if not {"transaktion", "zuordnung"} <= {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
             return []
@@ -444,7 +444,7 @@ def _datev_paare(pfad: Path, anzahl: int) -> list[tuple[dict, str, str]]:
     """#176: Ausgaben aus `datev_deckung` (erledigt, EUR), neueste zuerst: (Zahlung, Prüfsumme der DATEV-Datei, "datev")."""
     if not pfad.exists():
         return []
-    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    db = zuordnung.lesend(pfad)
     try:
         if not {"transaktion", "datev_deckung"} <= {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
             return []
