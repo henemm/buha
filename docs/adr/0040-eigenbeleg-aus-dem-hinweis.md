@@ -57,5 +57,5 @@ fest. Er berechtigt nicht zum Vorsteuerabzug. Das Archiv ist unveränderbar, ein
 ## Folgen
 
 - Ein irrtümlich geforderter Eigenbeleg bleibt im Archiv; taucht die Rechnung später auf, kommt sie als weiterer Beleg dazu.
-  BuHa rät dann nicht zum Weglassen. Beide liegen aber im Quartalspaket, der Aufwand könnte doppelt gebucht werden (#383).
+  Sie ersetzt den Eigenbeleg ([ADR-0045](0045-rechnung-ersetzt-eigenbeleg.md), #383): Paket und Buchungsliste lassen ihn aus.
 - `pdf.py` steht auch für andere erzeugte Belege bereit (#357).
