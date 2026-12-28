@@ -153,7 +153,7 @@ def test_266_ac10_neue_notiz_zum_konto_menue_und_ihr_stand():
            if (m := re.fullmatch(r"notiz\.(\d+)\.satz", s)) and w == "Oben rechts gibt es jetzt das Konto-Menü."]
     assert len(neu) == 1, neu
     n = neu[0]
-    assert n == 4 and hoechste_notiz() >= 5  # #237 K5: Notiz 4 bleibt; spätere Notizen (#254: 6) kommen dazu
+    assert n == 4 and hoechste_notiz() >= 5  # #237 K5: Notiz 4 bleibt; spätere Notizen (#254: 6, #326: 7) kommen dazu
     assert [texte.get(f"notiz.{n}.punkt.{k}") for k in (1, 2, 3)] == [
         "Dort stehen der Name deiner Version, „Was ist neu“ und „Abmelden“.",
         "„Was ist neu“ zeigt die Neuerungen aller Versionen, die neueste zuerst.",

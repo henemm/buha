@@ -1,0 +1,26 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-326-neueres
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 942 items / 894 deselected / 48 selected
+
+tests/test_oberflaeche.py .............................................. [ 95%]
+..                                                                       [100%]
+
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+================ 48 passed, 894 deselected in 116.97s (0:01:56) ================
+exit=0
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-326-neueres
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 6 items
+
+tests/test_notizen.py ......                                             [100%]
+
+============================== 6 passed in 0.11s ===============================
+exit=0

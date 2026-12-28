@@ -21,6 +21,7 @@ TEXTE = {
     "version.offline": "Ohne Netz nicht prüfbar.",
     "version.fehler": "Gerade nicht prüfbar. Bitte später noch einmal.",
     "version.da": "Neue Version verfügbar: {wort}",
+    "version.erst_speichern": "Neue Version verfügbar – erst speichern, dann aktualisieren",
     # #266: Konto-Menü oben rechts und Fenster „Was ist neu“.
     "konto.knopf": "Konto",
     "konto.version": "Version",
@@ -64,6 +65,7 @@ TEXTE = {
     "notiz.6.satz": "Belege kannst du jetzt überall in BuHa hineinziehen oder oben mit „Beleg geben“ auswählen.",
     "notiz.6.punkt.1": "BuHa prüft die Datei zuerst und zeigt, ob sie zu einer Zahlung passt, schon da ist oder kein Beleg ist.",
     "notiz.6.punkt.2": "Abgelegt wird erst, wenn du es bestätigst.",
+    "notiz.7.satz": "Im Konto-Menü siehst du eine neue Version jetzt auch, während du noch schreibst.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
