@@ -43,12 +43,15 @@ async def dienst_starten(aiohttp_server, aiohttp_unused_port, buha):
 @pytest.fixture
 async def buehne(aiohttp_server, aiohttp_unused_port, browser, buha):
     """Dienst auf freiem Port; `oeffnen` öffnet die Startseite in einer Größe und einem Farbschema, vorher meldet sich
-    der Browser-Kontext über den echten Weg an (#11; `anmelden=False` lässt das weg)."""
+    der Browser-Kontext über den echten Weg an (#11; `anmelden=False` lässt das weg). `helfer=False` sperrt den Service
+    Worker: wer Anfragen per `route` umleitet, braucht das, denn betreut der Helfer die Seite, gehen ihre Abrufe in WebKit
+    an `route` vorbei (#360; Playwright rät dann zu `service_workers="block"`)."""
     server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
 
-    async def oeffnen(groesse=HANDY, schema="hell", vorher=None, anmelden=True):
+    async def oeffnen(groesse=HANDY, schema="hell", vorher=None, anmelden=True, helfer=True):
         kontext = await browser.new_context(viewport={"width": groesse[0], "height": groesse[1]}, locale="de-DE",
-                                            color_scheme="dark" if schema == "dunkel" else "light")
+                                            color_scheme="dark" if schema == "dunkel" else "light",
+                                            service_workers="allow" if helfer else "block")
         if anmelden:
             await buha.anmelden_im_browser(kontext, adresse)
         seite = await kontext.new_page()
@@ -81,7 +84,7 @@ async def test_ac4_leerer_zustand_folgt_aus_der_antwort_des_dienstes(buehne):
         await seite.route("**/api/aufgaben", lambda r: r.fulfill(
             status=200, content_type="application/json", body=json.dumps({"stapel": [{"art": "beispiel"}]})))
 
-    seite = await buehne(vorher=gefuellt)
+    seite = await buehne(vorher=gefuellt, helfer=False)
     await expect(seite.locator("h1")).to_have_text("Aufgaben")
     await seite.wait_for_load_state("networkidle")
     await expect(seite.locator("#leer")).to_be_hidden()
@@ -92,7 +95,7 @@ async def test_ac4_scheitert_der_abruf_kommt_fehlerzeile_und_nochmal_laedt_neu(b
     async def sperren(seite):
         await seite.route("**/api/aufgaben", lambda r: r.abort())
 
-    seite = await buehne(vorher=sperren)
+    seite = await buehne(vorher=sperren, helfer=False)
     await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     knopf = seite.get_by_role("button", name="Erneut versuchen")
     await expect(knopf).to_be_visible()
@@ -8141,7 +8144,7 @@ async def _liste_da(seite):
 
 
 async def test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst(buehne):
-    seite = await buehne(vorher=_tot)
+    seite = await buehne(vorher=_tot, helfer=False)
     await _keine_verbindung(seite)
     await seite.clock.fast_forward(31000)  # noch tot: es bleibt bei der Fehlerzeile und wird später wieder versucht
     await _keine_verbindung(seite)
@@ -8155,7 +8158,7 @@ async def test_240_ac1_nach_dreissig_sekunden_kommt_die_liste_von_selbst(buehne)
 
 @pytest.mark.parametrize("ereignis", ["online", "visibilitychange"])
 async def test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort(buehne, ereignis):
-    seite = await buehne(vorher=_tot)
+    seite = await buehne(vorher=_tot, helfer=False)
     await _keine_verbindung(seite)
     await seite.unroute("**/api/aufgaben")
     ziel = "window" if ereignis == "online" else "document"
@@ -8164,7 +8167,7 @@ async def test_240_ac2_netz_zurueck_oder_zurueck_in_der_app_laedt_sofort(buehne,
 
 
 async def test_240_ac3_im_hintergrund_wird_nicht_gefragt_erst_beim_zurueckkehren(buehne):
-    seite = await buehne(vorher=_tot)
+    seite = await buehne(vorher=_tot, helfer=False)
     await _keine_verbindung(seite)
     await seite.evaluate("Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true})")
     await seite.unroute("**/api/aufgaben")
@@ -8183,7 +8186,7 @@ async def test_240_ac4_eine_antwort_des_dienstes_wird_nicht_wiederholt(buehne):
         await seite.clock.install()
         await seite.route("**/api/aufgaben", lambda r: r.fulfill(status=503, json={"fehler": "merkliste"}))
 
-    seite = await buehne(vorher=kaputt)
+    seite = await buehne(vorher=kaputt, helfer=False)
     await expect(seite.locator("#fehler")).to_be_visible()
     vorher = len(seite.anfragen)
     await seite.clock.fast_forward(61000)
@@ -8248,7 +8251,7 @@ async def _gestoert_mit_nochmal(seite):
 
 @pytest.mark.parametrize("fall", GESTOERT_FAELLE)
 async def test_281_ac2_gestoerter_dienst_sagt_es_liegt_nicht_am_netz(buehne, fall):
-    seite = await buehne(vorher=_antwort(*GESTOERT_FAELLE[fall]))
+    seite = await buehne(vorher=_antwort(*GESTOERT_FAELLE[fall]), helfer=False)
     await _gestoert_mit_nochmal(seite)
 
 
@@ -8260,7 +8263,7 @@ async def test_281_ac2_belege_datenbank_gestoert_ist_nicht_das_archiv(belege_sei
 
 
 async def test_281_ac3_gestoert_fragt_nach_dreissig_sekunden_von_selbst(buehne):
-    seite = await buehne(vorher=_antwort("/api/aufgaben", 502, "text/html", HTML_502, uhr=True))
+    seite = await buehne(vorher=_antwort("/api/aufgaben", 502, "text/html", HTML_502, uhr=True), helfer=False)
     await expect(seite.locator("#fehler span")).to_have_text(GESTOERT)
     await seite.unroute("**/api/aufgaben")  # BuHa läuft wieder
     vorher = len(seite.anfragen)
@@ -8272,25 +8275,24 @@ async def test_281_ac3_gestoert_fragt_nach_dreissig_sekunden_von_selbst(buehne):
 
 
 async def test_281_ac4_netz_zurueck_zeile_bleibt_bis_der_dienst_antwortet(buehne):
-    seite = await buehne(vorher=lambda s: s.route("**/api/aufgaben", lambda r: r.abort()))
+    seite = await buehne(vorher=lambda s: s.route("**/api/aufgaben", lambda r: r.abort()), helfer=False)
     await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
-    frei = asyncio.Event()
+    gehalten, frei = asyncio.Event(), asyncio.Event()
 
     async def aufhalten(route):
+        gehalten.set()
         await frei.wait()
         await route.continue_()
 
     await seite.unroute("**/api/aufgaben")
     await seite.route("**/api/aufgaben", aufhalten)
-    vorher = len(seite.anfragen)
     await seite.evaluate("window.dispatchEvent(new Event('online'))")
-    for _ in range(100):
-        if _abfragen_nach(seite, vorher, "/api/aufgaben"):
-            break
-        await asyncio.sleep(0.05)
-    assert _abfragen_nach(seite, vorher, "/api/aufgaben"), "online fragt nicht nach"
-    await asyncio.sleep(0.3)  # die Anfrage läuft, der Dienst hat noch nicht geantwortet
-    assert await seite.locator("#fehler").is_visible()
+    try:  # #360: auf die gehaltene Anfrage warten statt auf eine feste Pause
+        await asyncio.wait_for(gehalten.wait(), 5)
+    except TimeoutError:
+        raise AssertionError("online fragt nicht nach") from None
+    # die Anfrage läuft, der Dienst hat noch nicht geantwortet: die Zeile steht noch
+    await expect(seite.locator("#fehler")).to_be_visible()
     await expect(seite.locator("#fehler span")).to_have_text(KEIN_NETZ)
     await expect(seite.locator("#leer")).to_be_hidden()
     frei.set()
@@ -8299,7 +8301,7 @@ async def test_281_ac4_netz_zurueck_zeile_bleibt_bis_der_dienst_antwortet(buehne
 
 @pytest.mark.parametrize("pfad", ["/api/belege", "/api/uebergabe"])
 async def test_281_ac5_archiv_weg_eigener_satz_ohne_nachfrage(buehne, pfad):
-    seite = await buehne(vorher=_antwort(pfad, 503, "application/json", '{"fehler": "archiv"}', uhr=True))
+    seite = await buehne(vorher=_antwort(pfad, 503, "application/json", '{"fehler": "archiv"}', uhr=True), helfer=False)
     await _ansicht_oeffnen(seite, pfad)
     await expect(seite.locator("#fehler span")).to_have_text(ARCHIV_WEG)
     vorher = len(seite.anfragen)
@@ -8752,6 +8754,12 @@ async def _zurueck_280(seite, ereignis="visibilitychange"):
     await seite.evaluate(RUECKKEHR_280[ereignis])
 
 
+async def _gezaehlt_280(seite):
+    """Belege und Übergabe zählen nach dem Laden noch die Aufgaben für die Navigation; solange der Abruf läuft, fragt
+    `frisch` bei der Rückkehr nicht nach (#324). Die Zahl entsteht erst nach dem Ende des Abrufs (#360)."""
+    await expect(seite.locator(ZAHL)).to_have_count(1)
+
+
 async def _keine_nachfrage_280(seite, pfad="/api/aufgaben"):
     """Jede Art der Rückkehr, danach fragt die Seite nicht beim Endpunkt nach."""
     vorher = len(_abrufe_280(seite, pfad))
@@ -8794,6 +8802,7 @@ async def test_280_ac2_neuer_beleg_nach_rueckkehr(belege_seite):
 
     seite = await belege_seite()
     await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    await _gezaehlt_280(seite)
     await seite.evaluate("window.ohneNeuladen280 = true")
     _beleg_dazu_280(seite.bestand)
     await _zurueck_280(seite)
@@ -8843,6 +8852,7 @@ async def test_280_ac2_uebergabe_neuer_stand_gewaehltes_quartal_bleibt(uebergabe
     await expect(seite.locator("#uebergabe")).to_be_visible()
     await seite.locator("#reiter [data-q='2027-1']").click()
     await expect(seite.locator("#reiter [data-q='2027-1']")).to_have_attribute("aria-selected", "true")
+    await _gezaehlt_280(seite)
     aenderung["2027-1"] = {"buchungen": 42}
     await _zurueck_280(seite)
     await expect(seite.locator("#kommtZeilen .kz b").first).to_have_text("42")
@@ -8926,6 +8936,7 @@ async def test_280_ac4_gewaehlter_beleg_und_suchtext_bleiben(belege_seite, groes
     await expect(seite.locator("#belegListe .zeile")).to_have_count(2)
     await zeile(seite, "Beispiel Hosting").click()
     await expect(seite.locator("#belegTitel")).to_contain_text("Beispiel Hosting")
+    await _gezaehlt_280(seite)
     _beleg_dazu_280(seite.bestand)
     await _zurueck_280(seite)
     await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
@@ -9054,7 +9065,7 @@ async def test_280_ac6_spaete_antwort_nach_ansichtswechsel_wird_verworfen(belege
 
     seite = await belege_seite(vorher=langsam)
     await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
-    await seite.wait_for_load_state("networkidle")  # #324: `frisch` fragt nicht nach, solange noch ein Abruf läuft
+    await _gezaehlt_280(seite)  # #324: `frisch` fragt nicht nach, solange noch ein Abruf läuft
     gehalten = []
 
     async def halten(route):
