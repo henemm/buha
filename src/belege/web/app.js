@@ -743,8 +743,9 @@ async function keinBeleg() {
 let zuordnenLaeuft = false;
 const tageText = n => T[n === 0 ? 'zuordnen.tage.gleich' : 'zuordnen.tage.' + (n > 0 ? 'spaeter' : 'frueher')
   + (Math.abs(n) === 1 ? '.eins' : '.viele')].replace('{n}', Math.abs(n));
-/** Der Kasten steht bei jeder Zahlung (#170): Vorschläge (falls es welche gibt), darunter das Suchfeld mit den Treffern. */
-function vorschlaegeZeigen(p, meldung) {
+/** Der Kasten steht bei jeder Zahlung (#170): Vorschläge (falls es welche gibt), darunter das Suchfeld mit den Treffern.
+ *  #363: eine Meldung zu einer Zeile (bei = ihr sha256) steht direkt unter dieser Zeile und im Blick (BED-05). */
+function vorschlaegeZeigen(p, meldung, bei) {
   document.querySelector('#zahlung .vorschlaege')?.remove();
   if (!p) return;
   const kasten = el('div', 'kasten vorschlaege'), zeilen = el('div', 'vorschlagzeilen');
@@ -760,6 +761,10 @@ function vorschlaegeZeigen(p, meldung) {
   kasten.append(m, el('p', 'hinweis', T['zuordnen.hinweis']));
   $('#zahlung .nachreichen').before(kasten);
   trefferZeigen(p);
+  if (!meldung) return;
+  const zeile = bei && [...kasten.querySelectorAll('.vorschlag')].find(z => z.dataset.sha === bei);
+  if (zeile) zeile.after(m);
+  m.scrollIntoView({ block: 'nearest' });
 }
 /** #177: Hinweis der Recherche unter den Zeilen (schwacher Fund oder nicht gefunden), ohne „Zuordnen“. */
 function rechercheHinweis(h) {
@@ -774,6 +779,7 @@ const dateiWeg = (p, v) => (v.quelle === 'postfach' || v.quelle === 'datev' ? za
   : (v.quelle === 'beleg' ? '/api/belege/' : '/api/aufgaben/') + v.sha256 + '/datei');
 function vorschlagZeile(p, v) {
   const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
+  z.dataset.sha = v.sha256;
   const datev = v.quelle === 'datev', postfach = v.quelle === 'postfach' || datev, r = v.recherche;
   txt.append(el('b', null, v.titel || v.dateiname || T[datev ? 'recherche.datev' : 'recherche.postfach']));
   if (r?.begruendung) txt.append(el('span', 'begruendung', r.begruendung));
@@ -937,7 +943,7 @@ async function zuordnen(p, v, vomAnhang = false) {
   if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
   if (status === 404) return aufgabenLaden();
   const meldung = fehler === 'link' ? linkFehler(daten) : ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
-  if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung);
+  if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung, v.sha256);
   offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
   leisteNachgereicht(v.dateiname || daten.dateiname, daten.datev ? 'recherche.datev.erledigt' : 'zuordnen.erledigt');
@@ -951,7 +957,7 @@ async function ablehnen(p, v) {
   zuordnenLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   if (status === 404) return aufgabenLaden();
-  if (status !== 200) return vorschlaegeZeigen(p, ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler));
+  if (status !== 200) return vorschlaegeZeigen(p, ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler), v.sha256);
   if (offen === p.finom_id) {
     if (v.quelle === 'postfach') p.vorschlaege = p.vorschlaege.filter(x => x.sha256 !== v.sha256);
     else delete v.recherche;
