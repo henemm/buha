@@ -200,6 +200,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zahlung.hinweis.adressen": "Im Hinweis stehen die Adressen {adressen}. Vorschlag: Belege von diesen Adressen "
                                     "künftig {name} zuordnen.",  # #247
         # #207: Begründungen der Regel zum Hinweis eines Anhangs
+        # #359: Kurzfassung des offenen Anhangs in der Detailansicht
+        "anhang.kurz.an": "Gezahlt an", "anhang.kurz.wofuer": "Wofür", "anhang.kurz.betrag": "Betrag",
+        "anhang.kurz.datum": "Datum", "anhang.kurz.nummer": "Nummer", "anhang.kurz.vorschlag": "Was zu tun ist",
         "anhang.regel.archivieren": "Im Hinweis steht „{wort}“. Vorschlag: Archivieren.",
         "anhang.regel.weglassen": "Im Hinweis steht „{wort}“. Vorschlag: Weglassen.",
         "anhang.regel.zuordnen": "Der Hinweis nennt die Zahlung an {name}. Vorschlag: Archivieren und dieser Zahlung zuordnen.",
