@@ -745,14 +745,81 @@ def test_vorgezogener_ordner_wird_trotzdem_ausgeliefert(u):
     assert _inhalt(u.ausgeliefert) == neu and u.meldungen() == []
 
 
-def test_vorgezogener_ordner_bei_laufenden_tests_wartet(u):
-    """GIVEN der Klon ist vorgezogen, die Tests des neuesten Commits laufen noch, der Vorgänger ist grün
+def test_vorgezogener_ordner_spielt_gruenen_vorgaenger_ein(u):
+    """GIVEN der Klon ist auf den neuesten Commit vorgezogen, dessen Tests laufen noch, der Vorgänger ist grün
+    WHEN das Skript läuft (#386)
+    THEN steht der Klon auf dem Vorgänger (Zweig main, sauber), beide Dienste laufen damit, ausgeliefert
+    nennt ihn, Stempel ja, keine Warnung; sind die Tests des neuesten grün, kommt er beim nächsten Lauf."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    assert u.kopf() == neu
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == mitte and _inhalt(u.ausgeliefert) == mitte
+    assert _git(u.klon, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+    assert _git(u.klon, "status", "--porcelain") == ""
+    assert len(u.neustarts()) == 1 and u.neustarts()[0].endswith("@" + mitte)
+    assert any("install -e" in z and z.endswith("@" + mitte) for z in u.log("pip"))
+    assert u.stempel.exists() and u.meldungen() == [] and _inhalt(u.gescheitert) == ""
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == neu and _inhalt(u.ausgeliefert) == neu and len(u.neustarts()) == 2
+
+
+def test_vorgezogener_ordner_hinter_dem_gruenen_vorgaenger(u):
+    """GIVEN der Klon ist nur bis vor den grünen Vorgänger vorgezogen, der neueste Commit läuft noch
     WHEN das Skript läuft
-    THEN wird nichts eingespielt, zurückgenommen oder als gescheitert vermerkt."""
+    THEN wird der Vorgänger per fast-forward eingespielt."""
+    u.neuer_stand("Erfundener Stand 2")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    mitte = u.neuer_stand("Erfundener Stand 3")
+    neu = u.neuer_stand("Erfundener Stand 4")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == mitte and _inhalt(u.ausgeliefert) == mitte and u.meldungen() == []
+
+
+def test_vorgezogener_ordner_ohne_gruenen_vorgaenger_wartet(u):
+    """GIVEN der Klon ist vorgezogen, kein neuer Commit ist grün
+    WHEN das Skript läuft
+    THEN wird nichts eingespielt, zurückgenommen oder als gescheitert vermerkt, Stempel ja."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress", mitte: "failure"}))
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.neustarts() == [] and u.meldungen() == [] and _inhalt(u.gescheitert) == ""
+    assert u.kopf() == neu and _inhalt(u.ausgeliefert) == u.alt and u.stempel.exists()
+
+
+def test_vorgezogener_ordner_gescheiterter_vorgaenger_kehrt_auf_alt_zurueck(u):
+    """GIVEN der Klon ist vorgezogen, der grüne Vorgänger scheitert beim Neustart
+    WHEN das Skript läuft
+    THEN läuft wieder der zuletzt ausgelieferte Stand, eine Warnung, kein Stempel."""
+    mitte = u.neuer_stand("Erfundener Stand 2")
+    neu = u.neuer_stand("Erfundener Stand 3")
+    _git(u.klon, "pull", "-q", "--ff-only")
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}), SUDO_SCHEITERT_BEI=mitte)
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == u.alt and _inhalt(u.ausgeliefert) == u.alt and _inhalt(u.gescheitert) == mitte
+    assert u.neustarts()[-1].endswith("@" + u.alt)
+    assert len(u.meldungen()) == 1 and not u.stempel.exists()
+
+
+@pytest.mark.parametrize("zustand", ["in_progress", "success"])
+def test_eigene_commits_im_ordner_bleiben_unangetastet(u, zustand):
+    """GIVEN im Klon liegt ein Commit, der nicht auf origin/main ist
+    WHEN das Skript läuft, egal ob der neueste Stand grün ist oder noch läuft
+    THEN geht der Commit nicht verloren: nichts angefasst, kein Neustart, kein Stempel, Exit 1."""
     u.neuer_stand("Erfundener Stand 2")
     neu = u.neuer_stand("Erfundener Stand 3")
     _git(u.klon, "pull", "-q", "--ff-only")
-    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: "in_progress"}))
-    assert erg.returncode == 0, erg.stdout + erg.stderr
-    assert u.neustarts() == [] and u.meldungen() == [] and _inhalt(u.gescheitert) == ""
-    assert u.kopf() == neu and _inhalt(u.ausgeliefert) == u.alt
+    (u.klon / "eigenes.txt").write_text("nur hier\n")
+    _git(u.klon, "add", "eigenes.txt")
+    _git(u.klon, "commit", "-q", "-m", "nur im Klon")
+    eigener = u.kopf()
+    erg = u.starte(GH_ZUSTAENDE=_zustaende(**{neu: zustand}))
+    assert erg.returncode == 1, erg.stdout + erg.stderr
+    assert u.kopf() == eigener and _inhalt(u.ausgeliefert) == u.alt
+    assert u.neustarts() == [] and u.log("pip") == [] and not u.stempel.exists()

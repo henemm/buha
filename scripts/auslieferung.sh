@@ -1,8 +1,9 @@
 #!/bin/bash
 # Auslieferung nach grünen Tests (Cron alle 5 Minuten, siehe docs/betrieb.md „Auslieferung“, Issue #51).
 #
-# Spielt den neuesten Stand von origin/main per fast-forward in diesen Klon ein, sobald der
-# GitHub-Workflow „Tests“ für genau diesen Commit grün ist, und startet buha und buha-abnahme neu.
+# Spielt den neuesten Stand von origin/main in diesen Klon ein, sobald der GitHub-Workflow „Tests“
+# für genau diesen Commit grün ist, und startet buha und buha-abnahme neu. Laufen dessen Tests noch,
+# kommt der neueste grüne Vorgänger, auch wenn der Ordner schon weiter vorgezogen ist (#386).
 # Scheitert ein Schritt, wird der alte Stand wiederhergestellt, der Commit unter
 # daten/auslieferung/gescheitert vermerkt und einmal per Telegram gewarnt. Den Erfolgsstempel
 # überwacht das Server-Monitoring (außerhalb dieses Repos).
@@ -82,12 +83,23 @@ zuruecknehmen() {
     return 1
 }
 
+# Setzt den Ordner auf den Commit: per fast-forward, oder zurück, wenn ihn jemand schon weiter
+# vorgezogen hat (#386). ausliefern hat geprüft, dass alles im Ordner auch auf origin/main steht.
+ordner_setzen() {
+    if git merge-base --is-ancestor "$1" HEAD; then
+        git reset -q --keep "$1" || return 1
+    else
+        git merge --ff-only -q "$1" || return 1
+    fi
+    [ "$(git rev-parse HEAD)" = "$1" ]
+}
+
 # Alle Schritte prüfen ihren Fehler selbst: einspielen läuft in einem "||"-Zusammenhang, dort
 # wirkt set -e nicht.
 einspielen() {
     local alt="$1" neu="$2" grund
     echo "Spiele ${neu:0:7} ein (bisher ${alt:0:7})."
-    if ! git merge --ff-only -q "$neu" || [ "$(git rev-parse HEAD)" != "$neu" ]; then
+    if ! ordner_setzen "$neu"; then
         zuruecknehmen "$alt" "$neu" "fast-forward" ohne_dienste
         return 1
     fi
@@ -132,7 +144,7 @@ klon_pruefen() {
 }
 
 ausliefern() {
-    local alt neu kopf ergebnis vorgaenger
+    local alt neu ergebnis vorgaenger
     klon_pruefen || return 1
     git fetch -q origin || { echo "GitHub nicht erreichbar (git fetch)."; return 1; }
     alt=$(git rev-parse HEAD)
@@ -141,7 +153,6 @@ ausliefern() {
         { mkdir -p "$STAND" && echo "$alt" > "$STAND/ausgeliefert"; } || { echo "$STAND nicht schreibbar."; return 1; }
     fi
     # Maßstab ist der ausgelieferte Stand, nicht HEAD: ein anderer kann den Ordner vorgezogen haben (#52).
-    kopf=$alt
     alt=$(cat "$STAND/ausgeliefert")
     if [ "$neu" = "$alt" ]; then
         stempeln; return 0
@@ -152,6 +163,10 @@ ausliefern() {
     fi
     if ! git merge-base --is-ancestor "$alt" "$neu"; then
         echo "Kein fast-forward von ${alt:0:7} nach ${neu:0:7} möglich."
+        return 1
+    fi
+    if ! git merge-base --is-ancestor HEAD "$neu"; then
+        echo "Klon hat eigene Commits, die nicht auf origin/main stehen: nichts angefasst."
         return 1
     fi
     ergebnis=$(testergebnis "$neu") || { echo "GitHub nicht erreichbar (gh)."; return 1; }
@@ -174,9 +189,7 @@ ausliefern() {
             return 1 ;;
         *)
             echo "Tests für ${neu:0:7} laufen noch oder fehlen, warte."
-            vorgaenger=""
-            # Ist der Ordner schon vorgezogen, liegt dort kein Vorgänger mehr: nur warten.
-            [ "$kopf" != "$alt" ] || vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
+            vorgaenger=$(gruener_vorgaenger "$alt" "$neu")
             if [ -n "$vorgaenger" ]; then
                 echo "Spiele stattdessen den grünen Vorgänger ${vorgaenger:0:7} ein."
                 einspielen "$alt" "$vorgaenger" || return 1

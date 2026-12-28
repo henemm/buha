@@ -20,7 +20,7 @@ Nicht dabei: neue Funktionen in BuHa, Änderungen am täglichen Lauf selbst. Ver
 
 ## Festlegungen
 
-- **Ort:** derselbe Klon `~/henemm-buchfuhrung`, nur `origin/main`, nur fast-forward (`git merge --ff-only`); ein Klon mit lokalen Änderungen oder einem anderen Zweig wird nicht angefasst (Fehler, kein Stempel).
+- **Ort:** derselbe Klon `~/henemm-buchfuhrung`, nur `origin/main`, fast-forward (`git merge --ff-only`); ist der Ordner schon weiter vorgezogen als der einzuspielende Commit, zurück auf diesen (`git reset --keep`, #386). Ein Klon mit lokalen Änderungen, eigenen Commits (nicht auf `origin/main`) oder einem anderen Zweig wird nicht angefasst (Fehler, kein Stempel).
 - **Stand-Dateien** unter `daten/auslieferung/`: `ausgeliefert` (Commit, der läuft), `gescheitert` (Commit, dessen Einspielen gescheitert ist; wird nicht noch einmal versucht), `rot` (Commit mit roten Tests, für den schon gewarnt wurde; sperrt nicht). Ohne `ausgeliefert` gilt der jetzige `HEAD` als ausgeliefert (erster Lauf übernimmt ihn, statt ihn neu einzuspielen).
 - **Tests grün:** `gh run list --workflow Tests --commit <sha> --event push -L 1`. Kein Lauf oder noch laufend: warten (Stempel ja). Rot: `rot` setzen, eine Warnung je Commit, nichts einspielen; wird der Lauf desselben Commits wiederholt und grün, spielt der nächste Lauf ihn ein.
 - **Sperre:** nur unter `flock -n daten/lauf.lock` (dieselbe Sperre wie `scripts/taeglicher-lauf.sh`); ist sie belegt, endet der Lauf still und versucht es 5 Minuten später.

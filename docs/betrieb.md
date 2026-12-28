@@ -83,7 +83,9 @@ es ihn per fast-forward ein, installiert (`pip install -e '.[google,web]'`), pr�
 `~/backups/buha-auslieferung.log`.
 
 - **Maßstab** ist der zuletzt ausgelieferte Stand (`daten/auslieferung/ausgeliefert`): Ist der Ordner schon
-  vorgezogen, werden die Dienste trotzdem neu gestartet.
+  vorgezogen, werden die Dienste trotzdem neu gestartet. Laufen die Tests des neuesten Commits noch, setzt das Skript
+  den vorgezogenen Ordner auf den neuesten grünen Vorgänger zurück und startet damit neu (#386). Liegen im Ordner
+  Commits, die nicht auf `origin/main` stehen, fasst es nichts an und stempelt nicht.
 - **Nichts eingespielt** wird zwischen 05:00 und 07:00 UTC (täglicher Lauf), solange `daten/lauf.lock` belegt ist,
   solange die Tests laufen oder fehlen (läuft der neueste Stand noch und ist ein neuerer Vorgänger als der ausgelieferte
   schon grün, spielt das Skript stattdessen den neuesten grünen Vorgänger ein; geprüft werden höchstens die letzten 10
