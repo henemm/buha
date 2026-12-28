@@ -47,7 +47,14 @@ export function installierenPruefen() {
   $('#kontoInstallieren').hidden = alsApp();
   $('#installieren').hidden = !faellig;
   vorrang(ausMenue);
+  karteMessen();
 }
+/** #317: Solange die Karte steht, bleibt unter dem Inhalt Platz in ihrer Höhe; so lässt sich alles darunter noch erreichen. */
+function karteMessen() {
+  const k = $('#installieren');
+  document.documentElement.style.setProperty('--karte-h', k.hidden ? '0px' : k.offsetHeight + 'px');
+}
+new ResizeObserver(karteMessen).observe($('#installieren'));
 /** Jeder Knopf beendet den Hinweis dauerhaft auf diesem Gerät. */
 function beenden() {
   getippt = true;
@@ -68,6 +75,7 @@ $('#kontoInstallieren').hidden = alsApp();
 // Auf Android hält BuHa die eigene Leiste des Browsers nur zurück, solange der Hinweis aussteht; am Rechner hat der
 // Browser keine solche Leiste, dort hält BuHa das Angebot immer (Vorbild Paula). Gemerkt wird es überall.
 addEventListener('beforeinstallprompt', e => {
+  if (istAndroid() && $('#nav').hidden) return; // #317: vor der Anmeldung bleibt das Angebot beim Browser, nichts wird gemerkt
   if (!istAndroid() || !erledigt()) e.preventDefault();
   angebot = e;
   installierenPruefen();
