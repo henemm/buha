@@ -81,7 +81,8 @@ TEXTE = {
     "notiz.14.satz": "Klappt „Zuordnen“ nicht, steht der Grund jetzt direkt unter dem Vorschlag, auf den du geklickt hast.",  # #363
     "notiz.15.satz": "Bei einem neuen Lieferanten steht im Hinweis unter „Stimmt so“ jetzt „dieses Lieferanten“ statt des Dateinamens, bis du einen Lieferanten wählst.",  # #371
     "notiz.16.satz": "Die Leiste unten schwebt jetzt über dem Inhalt: Listen und Belegvorschau reichen bis an den unteren Rand, und der letzte Eintrag lässt sich ganz darüber schieben.",  # #370
-    "notiz.17.satz": "Die Meldung unten nach „Weglassen“ (mit „Rückgängig“) verschwindet jetzt nach einigen Sekunden von selbst.",  # #356
+    "notiz.17.satz": "Zu deinem Hinweis an einer Zahlung gibt es höchstens eine Rückfrage; deine Angaben gelten, und sonst steht dort der direkte Weg „Beleg nachreichen“.",  # #401
+    "notiz.18.satz": "Die Meldung unten nach „Weglassen“ (mit „Rückgängig“) verschwindet jetzt nach einigen Sekunden von selbst.",  # #356
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -246,8 +247,9 @@ TEXTE = {
     "zahlung.grund.anderer": "Anderer Grund",
     "zahlung.grund.platzhalter": "Grund in ein paar Worten",
     "zahlung.hinweis.grund": "Im Hinweis steht „{wort}“. Vorschlag: Kein Beleg nötig – {grund}.",  # #205: Begründungen der Regel
-    "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} ist angelegt; der Beleg kommt nach dem Einbau von selbst.",  # #244
-    "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Das Ticket #{nr} gibt es schon und ist ergänzt; der Beleg kommt nach dem Einbau von selbst.",
+    "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist vorgemerkt; der Beleg kommt nach dem Einbau von selbst.",  # #244, #401: ohne Nummer
+    "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist schon vorgemerkt, diese Zahlung auch; der Beleg kommt nach dem Einbau von selbst.",
+    "zahlung.hinweis.ausweg": "Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über „Beleg nachreichen“ hoch oder entscheide unten selbst.",  # #401
     "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
     "zahlung.hinweis.immer.konto": " Gilt für alle Zahlungen von und an dieses Konto ({name}).",  # #248: Regel am Gegenkonto
     "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig {name} zuordnen.",
@@ -263,7 +265,7 @@ TEXTE = {
     "zhinweis.vorschlag": "Vorschlag · {zeit}",
     "zhinweis.vorschlag.claude": "Claude · {zeit} · Vorschlag",
     "zhinweis.uebernommen": "Übernommen · {zeit}",
-    "zhinweis.ticket": "Claude · {zeit} · Ticket",
+    "zhinweis.claude": "Claude · {zeit}",  # #401: Ticket und Ausweg, ohne Technikwort
     "zhinweis.verworfen": "Verworfen · {zeit}",
     "zhinweis.wartet": "Claude liest den Hinweis. Du kannst weiterarbeiten, der Vorschlag erscheint hier.",
     "zhinweis.ungedeutet": "Claude konnte den Hinweis nicht deuten. Schreib ihn anders oder entscheide unten selbst.",

@@ -417,3 +417,16 @@ def test_ac7_fruehere_nur_mit_transaktion_ohne_regeln_und_hinweise_248(tmp_path)
     db = sqlite3.connect(pfad)
     assert [z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")] == ["transaktion"]
     db.close()
+
+
+# ==== #401: Ausweg statt weiterer Rückfrage: eigener Stand, wartet nicht auf Claude, ein neuer Text ist ein Hinweis ====
+
+def test_401_ausweg_beendet_das_warten_und_der_naechste_text_ist_ein_neuer_hinweis(tmp_path):
+    pfad = _db(tmp_path)
+    zahlungshinweis.speichere(pfad, "Z1", "Beleg hochgeladen, Summe aus zwei Fahrkarten", None, JETZT)
+    nr = zahlungshinweis.lies(pfad)["Z1"][-1]["nr"]
+    assert zahlungshinweis.speichere_ergebnis(pfad, "Z1", nr, {"art": "ausweg", "text": "Weg"}, JETZT)
+    assert stand(zahlungshinweis.lies(pfad)["Z1"]) == "ausweg" and zahlungshinweis.wartende(pfad) == []
+    zahlungshinweis.speichere(pfad, "Z1", "Noch ein Versuch", None, JETZT)
+    z1 = zahlungshinweis.lies(pfad)["Z1"]
+    assert z1[-1]["art"] == "hinweis" and stand(z1) == "wartet"

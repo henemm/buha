@@ -46,3 +46,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0038](0038-hilfe-zum-installieren.md) | BuHa zeigt auf dem Handy einmal, wie die App auf den Startbildschirm kommt; hebt diesen Punkt aus [ADR-0033](0033-web-app-baut-auf-den-erprobten-pwas-auf.md) auf | 2026-12-27 |
 | [0039](0039-pruefungen-reparieren-ohne-rueckfrage.md) | Reparaturen an den eigenen Prüfungen (wackelnde Tests, Prüftechnik) startet der Leitstand ohne Rückfrage; alles Sichtbare fragt weiter den Betreiber | 2026-12-28 |
 | [0041](0041-stimmt-nicht-nur-ergaenzend.md) | „Stimmt nicht“ zu einer Buchung (kein Beleg, falsche Zahlung), gespeichert nur als Ergänzung; ergänzt [ADR-0025](0025-beleg-zuordnen-per-klick.md) | 2026-12-28 |
+| [0042](0042-auslieferungsordner-bewegt-nur-die-auslieferung.md) | Den Auslieferungsordner auf dem Server bewegt nur die Auslieferung: sie schaltet dort das Vorziehen durch Sitzungen ab | 2026-12-28 |
