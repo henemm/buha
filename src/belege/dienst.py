@@ -1244,16 +1244,33 @@ def _zahlung_deuten(k, z: dict, text: str) -> eigenbeleg.Auftrag | dict | None:
     return zahlungshinweis.deute(text, z.get("gegenpartei"))
 
 
+def _eigenbeleg_vorhanden(k, f: str) -> tuple[bytes, str] | None:
+    """#361: (Bytes, Dateiname) des Eigenbelegs, der für die Zahlung `f` schon im Archiv liegt, aber an keiner hängt: Beim
+    letzten Versuch scheiterte nach der Ablage das Speichern. Als falsch gelöste (#375) zählen nicht."""
+    da = [e for e in manifest.lese_index(k.index_pfad) if e.quelle == "eigenbeleg" and e.quell_info.get("finom_id") == f]
+    if not da:
+        return None
+    s = zuordnung.Speicher(_bewegungen(k))
+    geloest = set(zuordnung.lies_kein_beleg(s.pfad)) | {sha for _, sha in s.gesperrt()}
+    frei = next((e for e in reversed(da) if e.sha256 not in geloest and not s.vergeben(e.sha256)), None)
+    return frei and (archiv.oeffne(k).lese(archiv.dokument_schluessel(frei.sha256)), frei.dateiname)
+
+
 def _eigenbeleg_ablegen(anfrage: web.Request, z: dict, auftrag: eigenbeleg.Auftrag, jetzt: str) -> None:
-    """#361: PDF bauen, ins Archiv legen und der Zahlung zuordnen, wie beim Nachreichen in der Sperre des Laufs."""
+    """#361: PDF bauen, ins Archiv legen und der Zahlung zuordnen, wie beim Nachreichen in der Sperre des Laufs.
+    Liegt vom letzten Versuch schon einer da, gilt dieser, damit nie zwei zur selben Zahlung im Archiv liegen."""
     k = anfrage.app[KONFIG]
     ersteller = ", ".join(t for t in (k.datev.firma, anfrage.app[ANMELDUNG].e.adresse) if t)
     heute = datetime.fromisoformat(jetzt).astimezone(_BERLIN).date().isoformat()
     daten = eigenbeleg.dokument(auftrag, z, heute, ersteller)
     try:
         with _sperre(k):
-            _zuordnen_und_ablegen(anfrage, z["finom_id"], abs(z["betrag"]), daten, eigenbeleg.dateiname(z, auftrag.empfaenger),
-                                  jetzt, "eigenbeleg", regel="eigenbeleg")
+            try:
+                da = _eigenbeleg_vorhanden(k, z["finom_id"])
+            except Exception as ex:  # nie blind einen zweiten ablegen
+                raise _Abbruch(503, "archiv") from ex
+            daten, name = da or (daten, eigenbeleg.dateiname(z, auftrag.empfaenger))
+            _zuordnen_und_ablegen(anfrage, z["finom_id"], abs(z["betrag"]), daten, name, jetzt, "eigenbeleg", regel="eigenbeleg")
     except _Abbruch as ab:  # „vergeben“ heißt hier immer: die Zahlung ist inzwischen erledigt; die App lädt dann neu
         raise _Abbruch(409, "zahlung") if ab.fehler == "vergeben" else ab
 

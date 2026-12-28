@@ -8103,7 +8103,14 @@ async def _verwaist_361(c, monkeypatch, text="Bitte Eigenbeleg erstellen: Parken
 
 async def test_361_ablage_gelungen_speichern_gescheitert_der_zweite_versuch_nimmt_denselben_beleg(zahlungen_client, monkeypatch):
     c = await _client_361(zahlungen_client)
+    from belege import archiv, auslesen, zuordnung
+
     sha = await _verwaist_361(c, monkeypatch)
+    e = c.m.index()[0]
+    angaben = auslesen.lies(archiv.oeffne(c.m.konfig).lese(archiv.dokument_schluessel(sha)), e.dateiname, c.m.konfig.regeln)
+    assert angaben.hinweis == "eigenbeleg"
+    zuordnung.Speicher(c.m.bewegungen).speichere({sha: angaben}, [], "2026-12-01T10:00:00+00:00")
+    assert zuordnung.lies_freie_belege(c.m.bewegungen)[0] == {}  # nie ein Vorschlag für eine andere Zahlung
     antwort = await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt Nord")
     assert antwort.status == 200 and (await antwort.json())["eigenbeleg"] is True
     assert [e.sha256 for e in c.m.index()] == [sha] and _zuordnung_zeilen(c) == [("Z1", sha, 2345, "eigenbeleg")]

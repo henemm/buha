@@ -20,7 +20,8 @@ fest. Er berechtigt nicht zum Vorsteuerabzug. Das Archiv ist unveränderbar, ein
 - **Das bloße Wort genügt nicht:** Fragen, Verneinungen und Aufgeschobenes („noch keinen Eigenbeleg“) lösen nichts aus. Steht das
   Wort in anderer Form da, entsteht höchstens ein Vorschlag mit „Übernehmen“ und „Verwerfen“.
 - **Der Gegenstand muss eine Sache benennen:** Steht dort nur Datum, Betrag oder „die andere Zahlung“, fragt BuHa nach. Bei ganzen
-  Aussagen („für Parken schreibt Frau Muster“), mehreren Zahlungen oder Vorbehalten („Entwurf“) entsteht nur ein Vorschlag.
+  Aussagen („für Parken schreibt Frau Muster“), mehreren Zahlungen, Vorbehalten („Entwurf“), einem zweiten Satz oder einem „Nein, …“
+  vor der Forderung entsteht nur ein Vorschlag.
 - **Fehlt eine Angabe,** fragt BuHa einmal genau danach; die Antwort ergibt den Vorschlag, nie sofort den Beleg.
 - **Nur „es gibt keine Rechnung“** mit Gegenstand ergibt den Vorschlag, ohne Gegenstand nichts (der Hinweis geht wie bisher an
   Claude). Ein fester Grund (etwa Bankgebühr) bleibt „Kein Beleg nötig“.
@@ -32,7 +33,10 @@ fest. Er berechtigt nicht zum Vorsteuerabzug. Das Archiv ist unveränderbar, ein
   (Firma und angemeldete Adresse) und der Vermerk „Eigenbeleg, kein Vorsteuerabzug“.
 - **Archiv:** Quelle `eigenbeleg`, Quellkennung ist die Zahlung; Zuordnungsregel `eigenbeleg`. Scheitert das Archiv, wird nichts
   gespeichert und die Zahlung bleibt offen. Scheitert danach nur das Speichern von Hinweis oder Entscheidung, gilt der Beleg als
-  erstellt. Die Regeln des täglichen Laufs hängen einen Eigenbeleg nie an eine andere Zahlung.
+  erstellt. Scheitert nach der Ablage die Zuordnung, bleibt die Zahlung offen; der nächste Versuch nimmt den vorhandenen Beleg,
+  statt einen zweiten zu erstellen, auch bei geändertem Wortlaut. Ein mit „Stimmt nicht“ gelöster
+  ([ADR-0041](0041-stimmt-nicht-nur-ergaenzend.md)) kommt nicht wieder, dann entsteht ein neuer. Weder der tägliche Lauf noch ein
+  Vorschlag hängt einen Eigenbeleg an eine andere Zahlung.
 - **Buchung ohne Steuer:** Der Buchungsvorschlag trägt nie einen Steuerschlüssel. Ein Konto, das die Vorsteuer von selbst zieht,
   führt zur Prüfung durch den Betreiber.
 - **PDF in reinem Python** (`pdf.py`), damit es im abgeschotteten Dienst ohne Browser entsteht. Es stellt lateinische Schrift dar:
