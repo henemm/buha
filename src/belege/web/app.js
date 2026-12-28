@@ -1090,9 +1090,11 @@ function hinweisFehler(p, status, fehler, daten) {
 async function hinweisSenden() {
   const p = hinweisGegenstand(), text = $('#zhinweisText').value.trim();
   if (!p || !text || hinweisLaeuft) return;
+  const nr = ladung;
   const [status, fehler, daten] = await hinweisPost(p, 'hinweis', { text });
   if (status !== 200) return hinweisFehler(p, status, fehler);
   if (offen === hinweisKennung(p)) $('#zhinweisText').value = '';
+  if (daten.eigenbeleg) return zahlungHinweisErledigt(p, { aktion: 'eigenbeleg' }, nr); // #361: verlangt und sofort abgelegt
   hinweisStand(p, daten.stand, daten.verlauf);
   hinweiseZeigen(); // #317: Das Feld ist leer, die Karten kommen gleich und nicht erst beim nächsten Tipp
 }
@@ -1106,7 +1108,10 @@ async function hinweisEntscheiden(p, e, weg) {
     hinweisStand(p, daten.stand, daten.verlauf);
     return a.aktion === 'quelle' && weg === 'uebernehmen' && aufgabenLaden(hinweisKennung(p)); // die neue Belegquelle im Kasten
   }
-  if (hinweisAnhang(p)) return anhangHinweisErledigt(p, a, nr);
+  return hinweisAnhang(p) ? anhangHinweisErledigt(p, a, nr) : zahlungHinweisErledigt(p, a, nr);
+}
+/** Zahlung durch den Hinweis erledigt: Zeile weg, nächste wählen (#361: nur wenn sie noch gewählt ist), Leiste je Aktion. */
+async function zahlungHinweisErledigt(p, a, nr) {
   const i = zahlungen.findIndex(x => x.finom_id === p.finom_id);
   if (i >= 0) zahlungen.splice(i, 1);
   if (a.aktion === 'zuordnen') {
@@ -1114,9 +1119,10 @@ async function hinweisEntscheiden(p, e, weg) {
     for (const z of zahlungen) z.vorschlaege = (z.vorschlaege ?? []).filter(x => x.sha256 !== a.sha256);
   }
   if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
-  offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
+  if (offen === p.finom_id) offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
   anhaengeZeigen();
   if (a.aktion === 'zuordnen') return leisteNachgereicht(a.dateiname, 'zuordnen.erledigt');
+  if (a.aktion === 'eigenbeleg') return leisteNachgereicht(zahlungName(p), 'eigenbeleg.erledigt');
   if (a.immer) await aufgabenLaden(offen);
   leisteZahlung(p, a.immer);
 }

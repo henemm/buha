@@ -74,6 +74,11 @@ Die feste Regel aus #205 deutet nur Adressen und feste Gründe; alles andere ble
   ausgeführt wird erst nach dem Klick auf „Übernehmen“. Die IBAN steht nur in der Eingabe an Claude, nie im Protokoll.
   Verworfen: Namensvarianten über Claude zusammenführen (Regel vor Modell; das Konto ist eindeutig).
 
+### Ergänzung: geforderter Eigenbeleg (#361)
+
+- **Ausnahme von „nichts ohne Klick“:** Fordert der Betreiber im Hinweis ausdrücklich einen Eigenbeleg, erstellt und archiviert
+  ihn der Dienst sofort. Das entscheidet eine feste Regel, nie Claude. Einzelheiten: [ADR-0040](0040-eigenbeleg-aus-dem-hinweis.md).
+
 ## Claude im gehärteten Dienst (#222)
 
 Der Dienst läuft mit `ProtectHome=tmpfs`; damit `claude -p` dort läuft, hat BuHa eine **eigene schmale Anmeldung**: ein

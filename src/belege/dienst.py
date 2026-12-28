@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1218,30 +1218,70 @@ async def _hinweistext(anfrage: web.Request) -> str | None:
 
 
 async def zahlung_hinweis(anfrage: web.Request) -> web.Response:
-    """#205 POST …/hinweis {"text": …}: speichert den Hinweis und, wenn die Regel trifft, den Vorschlag; führt nichts aus."""
+    """#205 POST …/hinweis {"text": …}: speichert den Hinweis und, wenn die Regel trifft, den Vorschlag; führt nichts aus.
+    #361: Einzige Ausnahme ist der ausdrücklich geforderte Eigenbeleg, er wird sofort erstellt (ADR-0040)."""
     f = await _zahlung_kennung(anfrage)
     if (text := await _hinweistext(anfrage)) is None:
         return _json({"fehler": "text"}, 400)
     z = await _offene_zahlung(anfrage, f)
-    return await _hinweis_speichern(anfrage, f, text, zahlungshinweis.deute(text, z.get("gegenpartei")))
+    deutung = await asyncio.to_thread(_zahlung_deuten, anfrage.app[KONFIG], z, text)
+    if isinstance(deutung, eigenbeleg.Auftrag):
+        return await _hinweis_speichern(anfrage, f, text, None, lambda jetzt: _eigenbeleg_ablegen(anfrage, z, deutung, jetzt))
+    return await _hinweis_speichern(anfrage, f, text, deutung)
 
 
-async def _hinweis_speichern(anfrage: web.Request, f: str, text: str, deutung: dict | None) -> web.Response:
+def _zahlung_deuten(k, z: dict, text: str) -> eigenbeleg.Auftrag | dict | None:
+    """#361: Bei Ausgaben zuerst der Eigenbeleg: gefordert der Auftrag, es fehlt eine Angabe die Rückfrage, sonst der
+    Vorschlag. Danach die Regel aus #205."""
+    if z["betrag"] < 0:
+        auftrag = eigenbeleg.deute(text, z.get("gegenpartei"), zahlungshinweis.lies(_bewegungen(k)).get(z["finom_id"], []))
+        if isinstance(auftrag, str):
+            return {"art": "rueckfrage", "begruendung": auftrag, "aktion": None}
+        if auftrag is not None:
+            return auftrag if auftrag.verlangt else {
+                "aktion": {"aktion": "eigenbeleg", "empfaenger": auftrag.empfaenger, "gegenstand": auftrag.gegenstand},
+                "begruendung": eigenbeleg.T["vorschlag"].format(empfaenger=auftrag.empfaenger, gegenstand=auftrag.gegenstand)}
+    return zahlungshinweis.deute(text, z.get("gegenpartei"))
+
+
+def _eigenbeleg_ablegen(anfrage: web.Request, z: dict, auftrag: eigenbeleg.Auftrag, jetzt: str) -> None:
+    """#361: PDF bauen, ins Archiv legen und der Zahlung zuordnen, wie beim Nachreichen in der Sperre des Laufs."""
+    k = anfrage.app[KONFIG]
+    ersteller = ", ".join(t for t in (k.datev.firma, anfrage.app[ANMELDUNG].e.adresse) if t)
+    heute = datetime.fromisoformat(jetzt).astimezone(_BERLIN).date().isoformat()
+    daten = eigenbeleg.dokument(auftrag, z, heute, ersteller)
+    try:
+        with _sperre(k):
+            _zuordnen_und_ablegen(anfrage, z["finom_id"], abs(z["betrag"]), daten, eigenbeleg.dateiname(z, auftrag.empfaenger),
+                                  jetzt, "eigenbeleg", regel="eigenbeleg")
+    except _Abbruch as ab:  # „vergeben“ heißt hier immer: die Zahlung ist inzwischen erledigt; die App lädt dann neu
+        raise _Abbruch(409, "zahlung") if ab.fehler == "vergeben" else ab
+
+
+async def _hinweis_speichern(anfrage: web.Request, f: str, text: str, deutung: dict | None, vorher=None) -> web.Response:
     """Hinweis und Vorschlag unter dem Schlüssel `f` (Zahlung oder #207: Anhang); Antwort {stand, verlauf}.
-    #216: nie zwischen Ausführen und Speichern einer Entscheidung."""
+    #216: nie zwischen Ausführen und Speichern einer Entscheidung. #361: `vorher(jetzt)` legt den Eigenbeleg ab; scheitert
+    das, wird auch der Hinweis nicht gespeichert, sonst trägt die Antwort `eigenbeleg`, auch wenn danach nur der Hinweis scheitert."""
     try:
         async with anfrage.app[HINWEIS]["entscheiden"]:
             jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
-            if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
-                                           lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True):
-                raise _Abbruch(503, "datenbank")  # es gibt noch keine Bankdatenbank, und hier wird keine angelegt
+            if vorher is not None:
+                await asyncio.to_thread(vorher, jetzt)
+            try:
+                if not await asyncio.to_thread(_zahlung_schreiben, anfrage,
+                                               lambda s: zahlungshinweis.speichere(s.pfad, f, text, deutung, jetzt) or True):
+                    raise _Abbruch(503, "datenbank")  # es gibt noch keine Bankdatenbank, und hier wird keine angelegt
+            except _Abbruch as ab:
+                if vorher is None:
+                    raise
+                log.error("Hinweis zum Eigenbeleg nicht gespeichert (%s), der Beleg liegt im Archiv", ab.fehler)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
     # #319: den Stand lesen, bevor die Hintergrundarbeit geweckt wird, sonst zeigt die Antwort schon ihren Vorschlag
     stand = await asyncio.to_thread(_hinweis_stand, anfrage.app[KONFIG], f)
     if (wecken := anfrage.app[HINWEIS]["wecken"]) is not None:
         wecken.set()  # #206: die Hintergrundarbeit sieht sofort nach
-    return _json(stand)
+    return _json({**stand, "eigenbeleg": True} if vorher is not None else stand)
 
 
 def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None:
@@ -1255,6 +1295,10 @@ def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None
         grund = _grund({"grund": aktion["grund"]})
         if not _zahlung_schreiben(anfrage, lambda s: s.kein_beleg(f, grund, jetzt, aktion["immer"], aktion.get("zweck"))):
             raise web.HTTPNotFound()
+        return
+    if aktion["aktion"] == "eigenbeleg":  # #361: der Wortlaut des Betreibers kommt aus dem Verlauf
+        wortlaut = eigenbeleg.wortlaut(zahlungshinweis.lies(_bewegungen(anfrage.app[KONFIG])).get(f, []))
+        _eigenbeleg_ablegen(anfrage, z, eigenbeleg.Auftrag(aktion["empfaenger"], aktion["gegenstand"], wortlaut, False), jetzt)
         return
     if not nachsuche.mit_namen(name):
         raise _Abbruch(400, "ohne-namen")
@@ -1288,7 +1332,16 @@ def _entscheidung_ausfuehren(anfrage: web.Request, f: str, nr: int, weg: str, ak
         if weg == "uebernehmen":
             ausfuehren(aktion, jetzt)
         text = "uebernommen" if weg == "uebernehmen" else "verworfen"
-        gespeichert = _zahlung_schreiben(anfrage, lambda s: zahlungshinweis.entscheide(s.pfad, f, nr, text, jetzt))
+        abgelegt = weg == "uebernehmen" and aktion["aktion"] == "eigenbeleg"
+        try:
+            gespeichert = _zahlung_schreiben(anfrage, lambda s: zahlungshinweis.entscheide(s.pfad, f, nr, text, jetzt))
+        except _Abbruch:
+            if not abgelegt:
+                raise
+            gespeichert = False
+        if abgelegt and not gespeichert:  # #361: der Beleg liegt unveränderbar im Archiv, die Zahlung ist erledigt
+            log.error("Entscheidung zum Eigenbeleg nicht gespeichert, der Beleg liegt im Archiv")
+            return
     if not gespeichert:
         raise _Abbruch(409, "nicht-offen")
 
@@ -1388,8 +1441,8 @@ def _nachreichen_passt(k, daten: bytes, name: str) -> bool:
 
 
 def _zuordnen_und_ablegen(anfrage: web.Request, f: str, betrag: int, daten: bytes, name: str, jetzt: str,
-                         quelle: str) -> None:
-    """Zuordnen (Regel `nachgereicht`) und in derselben Schreib-Transaktion ins Archiv (#113 F001; nur ergänzen, schon
+                         quelle: str, regel: str = "nachgereicht") -> None:
+    """Zuordnen (Regel `nachgereicht`, #361 `eigenbeleg`) und in derselben Schreib-Transaktion ins Archiv (#113 F001; nur ergänzen, schon
     da gilt als Erfolg). Scheitert das Archiv, bleibt die Zahlung offen; ist die Zuordnung abgewiesen, wird nichts abgelegt.
     Nur in der Sperre des Laufs aufrufen."""
     k, h = anfrage.app[KONFIG], hashlib.sha256(daten).hexdigest()
@@ -1401,7 +1454,7 @@ def _zuordnen_und_ablegen(anfrage: web.Request, f: str, betrag: int, daten: byte
         except Exception as ex:
             raise _Abbruch(503, "archiv") from ex
 
-    if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen)):
+    if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, h, betrag, jetzt, ablegen=ablegen, regel=regel)):
         raise _Abbruch(409, "vergeben")
 
 

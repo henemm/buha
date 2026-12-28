@@ -6227,7 +6227,8 @@ async def test_202_ac10_ohne_offene_anhaenge_ist_zahlungen_gewaehlt(anhaenge_sei
 
 ZEIT_208 = "2026-12-20T08:00:00+00:00"  # deutsche Ortszeit 20.12. 09:00 (der Browser läuft in UTC)
 UHR_208 = r"\d\d\.\d\d\. \d\d:\d\d"
-ERKLAERUNG_208 = "Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst."
+ERKLAERUNG_208 = ("Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst. "
+                  "Nur wenn du zu einer Zahlung einen Eigenbeleg verlangst, wird er sofort erstellt und abgelegt.")  # #361
 REGEL_208 = "Steuervorauszahlung, braucht keinen Beleg"
 REGEL_BEGR_208 = "Im Hinweis steht „Steuervorauszahlung“. Vorschlag: Kein Beleg nötig – Zahlung ans Finanzamt."
 OFFEN_208 = "Gehört zur Rechnung vom 3.12. im Postfach"
@@ -6381,6 +6382,86 @@ async def test_208_ac3_uebernehmen_kein_beleg_wie_der_knopf(anhaenge_seite):
     await expect(seite.get_by_text("Kein Beleg nötig: Beispielbank AG", exact=True)).to_be_visible()
     assert ohne_beleg_zeilen(seite) == [("Z-AUS", "Zahlung ans Finanzamt")]
     await expect(hinweis_verlauf(seite)).to_have_count(0)  # die nächste Zahlung hat keinen Hinweis
+
+
+# ---- #361 Eigenbeleg aus dem Hinweis ----
+
+async def eigenbeleg_erledigt_361(seite):
+    """Wie nach „Beleg ablegen“: Zeile weg, nächste gewählt, Leiste ohne „Rückgängig“, Zahlung im Archiv belegt."""
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(seite.get_by_text("Eigenbeleg erstellt und abgelegt: Beispielbank AG", exact=True)).to_be_visible()
+    await expect(seite.get_by_role("button", name="Rückgängig", exact=True)).to_be_hidden()
+    await expect(seite.locator(ZAHL)).to_have_text("1")
+    await expect(hinweis_feld(seite)).to_have_value("")
+    await expect(hinweis_verlauf(seite)).to_have_count(0)
+    assert zuordnung_zeilen(seite) == [("Z-AUS", "eigenbeleg")] and ohne_beleg_zeilen(seite) == []
+    assert [e.quelle for e in seite.m.index()] == ["eigenbeleg"]
+
+
+async def test_361_geforderter_eigenbeleg_zahlung_verschwindet_und_die_leiste_meldet_es(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await feld_fuellen_208(seite, "Bitte Eigenbeleg erstellen: Parken in Musterstadt")
+    await hinweis_knopf(seite).click()
+    await eigenbeleg_erledigt_361(seite)
+    # unter „Belege“ steht die Herkunft in Alltagssprache
+    await seite.goto(seite.adresse + "/#belege")
+    await expect(seite.get_by_text("Eigenbeleg aus BuHa").first).to_be_visible()
+
+
+async def test_361_vorschlag_eigenbeleg_erst_uebernehmen_legt_ab(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await feld_fuellen_208(seite, "Parken in Musterstadt. Es gibt keine Rechnung.")
+    await hinweis_knopf(seite).click()
+    karte = hinweis_verlauf(seite).nth(1)
+    await expect(karte.get_by_text("Gegenstand: Parken in Musterstadt.")).to_be_visible()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    assert zuordnung_zeilen(seite) == [] and seite.m.index() == []
+    await kasten_knopf_208(seite, "Übernehmen").click()
+    await eigenbeleg_erledigt_361(seite)
+
+
+async def test_361_waehrend_des_sendens_andere_ansicht_die_zahl_stimmt(anhaenge_seite):
+    """Wechselt die Ansicht, bevor die Antwort da ist, zählt die belegte Zahlung trotzdem nicht mehr mit (#218)."""
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await expect(seite.locator(ZAHL)).to_have_text("2")
+    weiter = asyncio.Event()
+
+    async def halten(route):
+        antwort = await route.fetch()
+        await weiter.wait()
+        await route.fulfill(response=antwort)
+
+    await seite.route("**/api/zahlungen/Z-AUS/hinweis", halten)
+    await feld_fuellen_208(seite, "Bitte Eigenbeleg erstellen: Parken in Musterstadt")
+    await hinweis_knopf(seite).click()
+    await seite.locator("#navBelege").click()
+    await expect(seite.locator("#anhaenge")).to_be_hidden()
+    weiter.set()
+    await expect(seite.locator(ZAHL)).to_have_text("1")
+
+
+async def test_361_waehrend_des_sendens_andere_zahlung_auswahl_und_text_bleiben(anhaenge_seite):
+    """Wer während des Sendens schon an der nächsten Zahlung schreibt, wird nicht weggeschoben und verliert keinen Text."""
+    from conftest import zahlung
+
+    seite = await anhaenge_seite([], zahlungen=[zahlung(f"Z{i}", tag_vor(30 + i), -1000 - i, f"Firma {i}", "Karte") for i in (1, 2, 3)])
+    weiter = asyncio.Event()
+
+    async def halten(route):
+        antwort = await route.fetch()
+        await weiter.wait()
+        await route.fulfill(response=antwort)
+
+    await seite.route("**/api/zahlungen/Z1/hinweis", halten)
+    await feld_fuellen_208(seite, "Bitte Eigenbeleg erstellen: Parken in Musterstadt")
+    await hinweis_knopf(seite).click()
+    await zahlung_waehlen(seite, 2)
+    await hinweis_feld(seite).fill("Text zu Firma 3")
+    weiter.set()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−10,03 €")
+    await expect(hinweis_feld(seite)).to_have_value("Text zu Firma 3")
 
 
 async def test_208_ac3_verwerfen_zahlung_bleibt_verlauf_endet_mit_verworfen(anhaenge_seite):

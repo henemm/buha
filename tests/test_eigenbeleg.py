@@ -1,12 +1,13 @@
 """Eigenbeleg (#361): Wunsch aus dem Hinweis, Rückfrage nur nach der fehlenden Angabe, PDF mit allen Pflichtangaben.
 Alle Zahlungen, Namen und Kennzeichen sind erfunden."""
+import dataclasses
 import io
 from decimal import Decimal
 
 import pytest
 from pypdf import PdfReader
 
-from belege import auslesen, eigenbeleg, kontierung, pdf, pflichtangaben, texte_de
+from belege import auslesen, eigenbeleg, kontierung, pdf, pflichtangaben, texte_de, zuordnung
 
 ZAHLUNG = {"finom_id": "tx-0001", "datum": "2026-12-05", "betrag": -2345, "gegenpartei": "Muster Ladestrom GmbH", "zweck": "Karte 0000"}
 NAME = ZAHLUNG["gegenpartei"]
@@ -264,3 +265,11 @@ def test_automatikkonto_ist_beim_eigenbeleg_nie_sicher(mehr):
 def test_pflichtangaben_einer_rechnung_fehlen_dem_eigenbeleg_nicht():
     p = pflichtangaben.pruefe(auslesen.lies(_beleg(zahlung={**ZAHLUNG, "betrag": -123456}), "x.pdf"))
     assert (p.pruefbar, p.fehlt) == (True, [])
+
+
+def test_eigenbeleg_ohne_zuordnung_haengt_der_lauf_an_keine_andere_zahlung():
+    andere = {**ZAHLUNG, "finom_id": "tx-0002", "datum": "2026-12-06", "status": "Completed", "waehrung": "EUR"}
+    eigen = auslesen.lies(_beleg(), "x.pdf")
+    assert zuordnung.ordne_zu([andere], [("a" * 64, eigen)], set()) == []
+    # Gegenprobe: dieselben Angaben als Rechnung passen
+    assert [p[:2] for p in zuordnung.ordne_zu([andere], [("a" * 64, dataclasses.replace(eigen, hinweis=None))], set())] == [("tx-0002", "a" * 64)]

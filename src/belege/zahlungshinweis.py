@@ -209,14 +209,14 @@ def _letzter(db, finom_id: str):
 
 def speichere(pfad: Path, finom_id: str, text: str, deutung: dict | None, jetzt: str) -> None:
     """Hinweis und, wenn die Regel trifft, den Vorschlag dazu in einem Schreibvorgang. #206: Ist der jüngste Eintrag
-    eine Rückfrage, wird der Text als `antwort` darauf gespeichert."""
+    eine Rückfrage, wird der Text als `antwort` darauf gespeichert. #361: `art` in der Deutung: `rueckfrage` statt `vorschlag`."""
     db = _schreiben(pfad)
     try:
         letzter = _letzter(db, finom_id)
         frage = letzter[0] if letzter is not None and letzter[1] == "rueckfrage" else None
         nr = _einfuegen(db, finom_id, "antwort" if frage else "hinweis", text, None, frage, jetzt)
         if deutung is not None:
-            _einfuegen(db, finom_id, "vorschlag", deutung["begruendung"], deutung["aktion"], nr, jetzt)
+            _einfuegen(db, finom_id, deutung.get("art", "vorschlag"), deutung["begruendung"], deutung["aktion"], nr, jetzt)
         db.execute("COMMIT")
     finally:
         db.close()
