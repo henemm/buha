@@ -357,7 +357,7 @@ html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;b
 #zoomWert{min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
 .b-flaeche{height:calc(100vh - 210px);min-height:320px;overflow:auto;background:var(--col);border-radius:14px}
 /* #370: am Desktop reicht die Vorschau bis an den Fensterrand; innen Abstand in Leistenhöhe, der Beleg endet über der Leiste */
-@media (min-width:900px){ .mit-leiste .b-flaeche{height:calc(100vh - 253px);padding-bottom:var(--ueber-leiste)} }
+@media (min-width:900px){ .mit-leiste .b-flaeche{height:calc(100vh - 254px);padding-bottom:var(--ueber-leiste)} }
 .vorschau{display:block;border:0;width:100%;height:100%;background:#fff}
 img.vorschau{height:auto}
 .b-flaeche .angaben{margin:0 14px 14px}
