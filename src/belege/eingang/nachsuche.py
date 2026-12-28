@@ -12,7 +12,7 @@ from email.utils import parseaddr
 from pathlib import Path
 
 from ..erkennung import normiert
-from ..zuordnung import NACH, PROGRAMM, VOR, WARTEN, ZAHLUNGSDIENSTE
+from ..zuordnung import NACH, PROGRAMM, VOR, WARTEN, ZAHLUNGSDIENSTE, lesend
 
 ZUSTAND = "nachsuche"  # zustand.json: je finom_id die schon durchsuchten Adressen
 OHNE = "-in:sent -in:drafts -in:spam -in:trash"
@@ -26,7 +26,7 @@ def lies_paare(pfad: Path) -> tuple[list[tuple[str, str]], list[dict]]:
     """(Paare aus Tabelle `zuordnung`, Transaktionen mit Gegenpartei); nur lesend, ohne Datei oder Tabellen leer."""
     if not pfad.exists():
         return [], []
-    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=WARTEN)
+    db = lesend(pfad)
     try:
         da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         if not {"zuordnung", "transaktion"} <= da:

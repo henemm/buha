@@ -229,13 +229,14 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
         print(f"Archiv liefert ein Dokument nicht ({type(ex).__name__}); nichts gespeichert", file=sys.stderr)
         return 1
     angaben = {**zwischen, **neu}
-    belege = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in eintraege)]
+    markiert, gesperrt = zuordnung.lies_kein_beleg(speicher.pfad), speicher.gesperrt()  # #375
+    belege = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in eintraege) if s not in markiert]
     vergeben = {x for p in alte for x in p}
-    paare = zuordnung.ordne_zu(transaktionen, belege, vergeben, speicher.bestaetigte())
+    paare = zuordnung.ordne_zu(transaktionen, belege, vergeben, speicher.bestaetigte(), gesperrt)
     vergeben |= {x for p in paare for x in p[:2]}
-    sammel = zuordnung.ordne_sammel_zu(transaktionen, belege, vergeben)  # #140
+    sammel = zuordnung.ordne_sammel_zu(transaktionen, belege, vergeben, gesperrt)  # #140
     vergeben |= {x for p in sammel for x in p[:2]}
-    paare += sammel + zuordnung.ordne_teil_zu(transaktionen, belege, vergeben, speicher.teilbetraege())
+    paare += sammel + zuordnung.ordne_teil_zu(transaktionen, belege, vergeben, speicher.teilbetraege(), gesperrt)
     try:  # #156: Belege im DATEV-Bestand decken die danach noch offenen Zahlungen; nichts davon kommt ins Archiv
         bestand = zuordnung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
     except OSError as ex:  # nur die Art, nie Pfade
@@ -248,7 +249,7 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     gedeckt, datev = [], set()
     if bestand is not None:
         frei = vergeben | {x for p in paare for x in p[:2]} | speicher.datev_vergeben()
-        gedeckt = zuordnung.ordne_datev_zu(transaktionen, belege, bestand, frei, speicher.bestaetigte())
+        gedeckt = zuordnung.ordne_datev_zu(transaktionen, belege, bestand, frei, speicher.bestaetigte(), gesperrt)
         speicher.decke(gedeckt, jetzt)
         datev = {t["finom_id"] for t in geprueft} & {f for f, _ in speicher.gedeckte()} - zugeordnet
     offen = sum(t["finom_id"] not in zugeordnet | datev for t in geprueft)

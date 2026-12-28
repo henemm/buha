@@ -108,7 +108,7 @@ def lies_bewegungen(pfad: Path) -> tuple[list[dict], set[str], dict[str, Angaben
     Angaben archivierter Belege. Fehlt die Datei oder eine Tabelle, ist der Teil leer; nichts wird angelegt."""
     if not pfad.exists():
         return [], set(), {}
-    db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
+    db = zuordnung.lesend(pfad)
     db.row_factory = sqlite3.Row
     try:
         da = {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
@@ -118,7 +118,8 @@ def lies_bewegungen(pfad: Path) -> tuple[list[dict], set[str], dict[str, Angaben
     finally:
         db.close()
     angaben = {}
-    for sha, text in zeilen:
+    markiert = zuordnung.lies_kein_beleg(pfad)  # #375
+    for sha, text in (z for z in zeilen if z[0] not in markiert):
         with contextlib.suppress(Exception):  # beschädigter Zwischenstand: zählt nicht
             angaben[sha] = zuordnung._aus_json(text)
     return zahlungen, vergeben, angaben

@@ -65,6 +65,8 @@ def bestand(k, von, bis) -> tuple[list[dict], list[dict], list[dict]]:
     gezahlt = zuordnung.lies_euro(daten / "bewegungen.sqlite")  # #145: Summe der zugeordneten Zahlung
     euro = kurse.euro_je_beleg(daten / kurse.DATEI, angaben)  # #140: EZB-Betrag der Belege in fremder Währung
     gebucht, offen = buchungen.Speicher.lesend(daten / "buchungen.sqlite").gebuchte(von, bis, arten, euro, gezahlt)
+    markiert = zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite")  # #375: nie im Paket, nie offen
+    gebucht, offen = ([b for b in liste if b["sha256"] not in markiert] for liste in (gebucht, offen))
     return gebucht, offen, zuordnung.lies_ohne_beleg(daten / "bewegungen.sqlite", von, bis)
 
 
@@ -114,8 +116,9 @@ def _lesend(pfad: Path) -> sqlite3.Connection:
     return db
 
 
-def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict]) -> list[tuple[dict, dict | str]]:
-    """Übergebene Belege dieses Quartals, deren heutige Buchung von der Momentaufnahme abweicht oder fehlt."""
+def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict], markiert=frozenset()) -> list[tuple[dict, dict | str]]:
+    """Übergebene Belege dieses Quartals, deren heutige Buchung von der Momentaufnahme abweicht oder fehlt (#375: auch,
+    weil er inzwischen als „kein Beleg“ markiert ist)."""
     heute, offen = {g["sha256"]: g for g in gebucht}, {o["sha256"]: o for o in offen}
     aus = []
     for z in db.execute("SELECT b.* FROM uebergabe_beleg b JOIN uebergabe u ON u.nr = b.uebergabe WHERE u.quartal = ? "
@@ -125,7 +128,7 @@ def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict]) -> list
                       for t in json.loads(f.get("teile") or "[]")]  # alt: keine; #8: mit Gegenkonto
         if h is None:
             aus.append((f, f"offen ({offen[f['sha256']]['grund']})" if f["sha256"] in offen
-                        else "nicht mehr in diesem Quartal"))
+                        else "kein Beleg" if f["sha256"] in markiert else "nicht mehr in diesem Quartal"))
         elif any(h[s] != f[s] for s in BELEG[:5]) or bool(h["privat"]) != bool(f.get("privat")) or \
                 ((f["teile"] or _konto_teile(h)) and _paare(f) != _paare(h)):  # #7: alter Speicher ohne Spalte privat: gilt als 0
             aus.append((f, h))
@@ -175,7 +178,8 @@ def uebergib(k, quartal: str, jetzt: datetime, probe: Path | None = None) -> Ueb
         if ordner.exists():
             raise FileExistsError(f"Ordner {ordner} gibt es schon; nichts überschrieben, nichts festgehalten")
         begleit = paket.Begleit(lauf=lauf, frueher=frueher, offen=len(offen), probe=bool(probe),
-                                geaendert=_geaendert(db, name, gebucht, offen))
+                                geaendert=_geaendert(db, name, gebucht, offen,
+                                                     zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite")))
         posten = paket.posten_aus_buchungen(neu_b, archiv_mod.oeffne(k),
                                            k.datev.verrechnungskonto or paket.PLATZHALTER_VERRECHNUNG,
                                            kursdifferenz=k.datev.kursdifferenzkonto)
