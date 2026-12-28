@@ -331,11 +331,42 @@ def _summe_ohne_wort(zeilen: list[str]):
     return None, None
 
 
+def _summen(zeilen: list[str]) -> list[Decimal]:
+    """Je Summenwort der letzte Betrag dahinter in derselben Zeile."""
+    return [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen for m in SUMME.finditer(z)
+            if ZAHL.search(z[m.end():])]
+
+
 def _groesste_summe(zeilen: list[str]) -> Decimal | None:
     """Brutto ist der größte Betrag hinter einem Summenwort (Netto, Steuer, Zwischenstände sind kleiner)."""
-    werte = [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen for m in SUMME.finditer(z)
-             if ZAHL.search(z[m.end():])]
+    werte = _summen(zeilen)
     return max(werte) if werte else None
+
+
+# #369: Zusatz zwischen Summenwort und Betrag (oder davor), der die Zeile zu Netto, Steuer, Rabatt oder Posten macht
+KEIN_RECHNUNGSBETRAG = re.compile(r"netto|\bnet\b|exkl|excl|ohne|before|pre-tax|Position|Posten|Stück|Artikel|Zwischen"
+                                  r"|\bSteuer\b|\d|%", re.I)
+# unschädlich trotz Ziffern: „inkl. 19 % MwSt“, Datum („vom 12.03.2026“, „bis 01.02.“)
+INKL_SATZ = re.compile(r"\b(?:inkl|incl)\.?\s*\d{1,2}(?:[.,]\d+)?\s?%", re.I)
+DATUM_KURZ = re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{2,4})?")
+
+
+def _rechnungsbetrag(vor: str, zwischen: str) -> bool:
+    zwischen = INKL_SATZ.sub(" inkl ", DATUM_KURZ.sub(" ", ZAHL.sub(" ", zwischen)))
+    return not (NETTO.search(vor) or RABATT.search(vor + zwischen) or KEIN_RECHNUNGSBETRAG.search(zwischen)
+                or (STEUER.search(zwischen) and not re.search(r"\b(?:inkl|incl)", zwischen, re.I)))
+
+
+def summenbetraege(text: str) -> set[Decimal]:
+    """#369: alle Beträge hinter einem Summenwort (ohne Steuersummen, Netto, Rabatt, Posten), z. B. Rechnungsbetrag
+    neben dem höheren zu zahlenden Betrag mit offenem Rest; die Recherche prüft die Zahlung gegen jeden davon."""
+    werte = set()
+    for z in (STEUERSUMME.sub("", z) for z in text.splitlines()):
+        for m in SUMME.finditer(z):
+            zahlen = list(ZAHL.finditer(z, m.end()))
+            if zahlen and _rechnungsbetrag(z[:m.start()], z[m.end():zahlen[-1].start()]):
+                werte.add(_betrag(zahlen[-1].group()))
+    return werte
 
 
 def _schraeg_reihenfolge(text: str) -> str | None:

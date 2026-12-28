@@ -281,6 +281,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.12.satz": "Nach dem Aktualisieren steht jetzt „die Version“ vor dem Namen, damit klar ist, was er bedeutet.",  # #346
         "notiz.13.satz": "Ein Hinweis wie „Privat, wenn ‚Darlehen‘ im Zweck steht“ gilt jetzt für alle Zahlungen an dasselbe Konto mit diesem Wort im Verwendungszweck.",  # #351
         "notiz.14.satz": "Klappt „Zuordnen“ nicht, steht der Grund jetzt direkt unter dem Vorschlag, auf den du geklickt hast.",  # #363
+        "notiz.15.satz": "Bei einem neuen Lieferanten steht im Hinweis unter „Stimmt so“ jetzt „dieses Lieferanten“ statt des Dateinamens, bis du einen Lieferanten wählst.",  # #371
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
@@ -1818,6 +1819,7 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.vorschlag": "Vorschlag des Programms", "pruefen.lieferant": "Lieferant", "pruefen.konto": "Konto",
     "pruefen.steuer": "Steuer", "pruefen.stimmt": "Stimmt so",
     "pruefen.hinweis": "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von {lieferant}.",
+    "pruefen.hinweis.ohne": "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege dieses Lieferanten.",  # #371
     "pruefen.gemerkt": "Gemerkt: gilt ab jetzt für alle Belege von {lieferant}.",
     "pruefen.fertig": "Alle Buchungen geprüft.",
     "pruefen.mehrere.satz": "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.",

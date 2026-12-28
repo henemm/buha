@@ -1726,8 +1726,9 @@ $('#hinweisText').addEventListener('input', () => {
 const hwMitschicken = () => (!$('#hinweisZeile').hidden && hwText() ? { hinweis: hwText() } : {});
 /** Hinweis mit dem gewählten Lieferanten; Der Knopf erst, wenn alles gewählt ist und keine Anfrage läuft. */
 function hinweisSetzen() {
-  const b = pruefListe[pruefI], name = $('#wahlLieferant').selectedOptions[0]?.textContent || lieferantName(b);
-  $('#pruefHinweis').textContent = konten ? T['pruefen.konten.hinweis'] : teile ? T['pruefen.aufteilen.hinweis'] : mehrere(b) ? T['pruefen.mehrere.hinweis'] : T['pruefen.hinweis'].replace('{lieferant}', () => name);
+  const b = pruefListe[pruefI], name = $('#wahlLieferant').value && $('#wahlLieferant').selectedOptions[0].textContent;
+  $('#pruefHinweis').textContent = konten ? T['pruefen.konten.hinweis'] : teile ? T['pruefen.aufteilen.hinweis'] : mehrere(b) ? T['pruefen.mehrere.hinweis'] :
+    name ? T['pruefen.hinweis'].replace('{lieferant}', () => name) : T['pruefen.hinweis.ohne']; // #371: nie der Dateiname
   $('#stimmt').disabled = pruefLaeuft || !$('#wahlLieferant').value || !$('#wahlKonto').value ||
     (konten ? !konten.gueltig : teile ? !teileGueltig() : !mehrere(b) && !$('#wahlSteuer').value);
 }

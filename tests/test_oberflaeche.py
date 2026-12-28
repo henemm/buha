@@ -3033,6 +3033,33 @@ async def test_126_namen_mit_dollar_zeichen_stehen_woertlich_in_liste_hinweis_un
     await expect(seite.get_by_text("Gemerkt: gilt ab jetzt für alle Belege von Muster $& GmbH.", exact=True)).to_be_visible()
 
 
+
+async def test_371_neuer_lieferant_hinweis_ohne_dateinamen_und_regel_am_lieferanten(pruef_seite):
+    # GIVEN ein Beleg eines neuen Lieferanten (kein Lieferant, kein Konto vorgeschlagen), Datei rechnung-beispiel.pdf
+    from conftest import buchung
+
+    seite = await pruef_seite([buchung("rechnung-beispiel.pdf", lieferant=None, konto=None, gruende=("Lieferant unbekannt",))])
+    await oeffne_pruefen(seite)
+    hinweis = seite.locator("#pruefHinweis")
+    # THEN nennt der Hinweis keinen Dateinamen, sondern „dieses Lieferanten“
+    await expect(hinweis).to_have_text(
+        "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege dieses Lieferanten.")
+    # WHEN Lieferant und Konto gewählt werden, THEN nennt er den gewählten Lieferanten
+    p = seite.locator("#pruefen")
+    await p.get_by_label("Lieferant", exact=True).select_option(label="Beispiel Baumarkt KG")
+    await expect(hinweis).to_have_text(REGEL_HINWEIS)
+    await p.get_by_label("Konto", exact=True).select_option(label="Software und Lizenzen")
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Gemerkt: gilt ab jetzt für alle Belege von Beispiel Baumarkt KG.", exact=True)).to_be_visible()
+    # THEN hängt die gemerkte Regel am Lieferanten, nicht am Dateinamen
+    import sqlite3
+
+    db = sqlite3.connect(seite.m.buchungen_db)
+    try:
+        assert db.execute("SELECT konto FROM regel").fetchall() == [(70103,)]
+    finally:
+        db.close()
+
 # ==== #109 Übersicht je Quartal: Seite „Übergabe“ (Spec docs/specs/fast/quartal-uebersicht.md), AC-7 bis AC-12 ==========
 # Vereinbarungen für die Umsetzung: Abschnitt `#uebergabe`, Leisteneintrag „Übergabe“ (Link auf /#uebergabe, aria-current),
 # Reiter mit role="tab" und aria-selected="true" beim gewählten; eine Zeile eines Kastens ist das Elternelement ihrer
