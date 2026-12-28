@@ -1,3 +1,9 @@
+---
+spec_file: docs/specs/fast/rechnung-ersetzt-eigenbeleg.md
+spec_sha256: 2d1f4cd4941d4537460b7a6d4507d7601f830e6a8ee3f255fd02cb3fc9dba3fe
+spec_frozen_sha256: ff255953647cb9fc8fe9672843a64eb67b7d844b611fe9af5056417b12497527
+---
+
 # PO-Briefing: rechnung-ersetzt-eigenbeleg
 
 - **Spec:** docs/specs/fast/rechnung-ersetzt-eigenbeleg.md
