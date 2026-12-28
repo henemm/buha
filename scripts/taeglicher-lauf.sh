@@ -27,6 +27,7 @@ main() {
     timeout 15m "$BELEGE" kontieren  # Buchungsvorschläge (Lieferant, Konto, Steuer) für BuHa
     timeout 90m "$BELEGE" relevanz --ohne-browser  # #163: offene Anhänge von Claude prüfen; Modellfehler: Exit 0
     timeout 60m "$BELEGE" recherche --ohne-browser  # #178: Claude sucht Belege zu offenen Zahlungen; nur Vorschläge
+    timeout 15m "$BELEGE" mailfassungen  # #357: zu jedem Mail-Beleg die PDF-Fassung, nur ergänzend
     if [ "$(date +%d)" = "01" ]; then
         timeout 45m "$BELEGE" pruefen
     fi

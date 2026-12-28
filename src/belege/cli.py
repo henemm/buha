@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
-from . import bewegungen, buchungen, kurse, linkreparatur, recherche, texte_de, zuordnung
+from . import bewegungen, buchungen, kurse, linkreparatur, mailfassung, recherche, texte_de, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
@@ -510,9 +510,17 @@ def cmd_auslesen(args, k) -> int:
 
 
 def _belegtext(daten: bytes, name: str) -> str:
-    if formate.mime_typ(daten, name) == "application/pdf":
+    mime = formate.mime_typ(daten, name)
+    if mime == "application/pdf":
         return erkennung.pdf_text(daten)
+    if mime == "message/rfc822":  # #357: der Text der Mail wie im Mailprogramm, nicht ihre Rohform mit allen Kopfzeilen
+        return erkennung.mail_text(daten)
     return daten.decode("utf-8", "ignore")
+
+
+def _rohe_mail(e, texte: dict) -> bool:
+    """#357: Text einer Mail, der vor dem Fix aus der Rohform gespeichert wurde (mit MIME-Kopf); wird neu gelesen."""
+    return e.mime == "message/rfc822" and "Content-Type:" in texte.get(e.sha256, "")
 
 
 def cmd_vorschlagen(args, k) -> int:
@@ -548,7 +556,8 @@ def _kontier_belege(k, angaben: dict, texte: dict) -> tuple[list, dict]:
     neu, arch = {}, None
     for e in eintraege:
         bekannt = e.sha256 in angaben
-        if bekannt and (e.sha256 in texte or not _im_zeitraum(angaben[e.sha256], k.zuordnung_ab)):
+        if bekannt and ((e.sha256 in texte and not _rohe_mail(e, texte)) or not _im_zeitraum(angaben[e.sha256],
+                                                                                              k.zuordnung_ab)):
             continue
         arch = arch or archiv_mod.oeffne(k)
         daten = arch.lese(archiv_mod.dokument_schluessel(e.sha256))
@@ -630,6 +639,17 @@ def cmd_pruefen(args, k) -> int:
 def cmd_index(args, k) -> int:
     n = manifest.baue_index(archiv_mod.oeffne(k), k.index_pfad)
     print(f"Index neu aufgebaut: {n} Einträge in {k.index_pfad}")
+    return 0
+
+
+def cmd_mailfassungen(args, k) -> int:
+    """#357: zu jedem Mail-Beleg die PDF-Fassung ablegen, die noch fehlt; nur ergänzend, Originale bleiben unverändert."""
+    try:
+        neu, alle = mailfassung.nachtragen(archiv_mod.oeffne(k), manifest.lese_index(k.index_pfad))
+    except Exception as ex:  # nur die Art, nie Dateinamen
+        print(f"PDF-Fassung nicht abgelegt ({type(ex).__name__}: {ex})", file=sys.stderr)
+        return 1
+    print(f"{alle} Mail-Belege, {neu} PDF-Fassungen neu abgelegt")
     return 0
 
 
@@ -824,6 +844,9 @@ def baue_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("index", help="lokalen Index aus dem Archiv neu aufbauen")
     s.set_defaults(func=cmd_index, schreibend=True)
+
+    s = sub.add_parser("mailfassungen", help="zu jedem Mail-Beleg (.eml) die PDF-Fassung ablegen, die noch fehlt")
+    s.set_defaults(func=cmd_mailfassungen, schreibend=True)
 
     s = sub.add_parser("datev-export", help="Buchungsstapel + Beleg-ZIP für den Steuerberater erzeugen")
     s.add_argument("liste", help="Buchungsliste (TOML), siehe beispiele/testexport.toml")

@@ -831,3 +831,6 @@ EIGENBELEG = {
     "frage.beides": "An wen ging die Zahlung und wofür war sie? Danach schlage ich dir den Eigenbeleg vor.",
     "frage.schrift": "Wofür war die Zahlung? Bitte in lateinischer Schrift, andere kann ich im Eigenbeleg nicht abbilden.",
 }
+
+# #357: PDF-Fassung eines Mail-Belegs (mailfassung.py). Steht im Archiv, nicht in der App-Fassung.
+MAILFASSUNG = {"titel": "Mail ohne Betreff", "von": "Von", "an": "An", "datum": "Datum", "leer": "(Die Mail enthält keinen lesbaren Text.)"}

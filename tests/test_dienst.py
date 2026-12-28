@@ -727,6 +727,31 @@ async def test_12_ac2_xml_als_text_mit_sandbox_und_fremdes_bild_zum_herunterlade
     assert antwort.headers["Content-Disposition"] == "attachment; filename*=UTF-8''scan.heic"
 
 
+def _mail_beleg():
+    from test_mailfassung import quittung
+
+    return {"dateiname": "Mail_2026-04-03_Ihre_Quittung_ERF-501.eml", "daten": quittung(), "format": "sonstig",
+            "mime": "message/rfc822", "quelle": "gmail", "empfangen_am": "2026-04-03T10:00:00+02:00",
+            "aufgenommen_am": "2026-04-03T10:05:00+00:00", "quell_info": {}}
+
+
+async def test_357_mail_beleg_als_pdf_fassung_eingebettet(belege_client):
+    """#357: Ansicht und „Buchungen zum Prüfen“ zeigen eine Mail als PDF, vor und nach dem Ablegen der Fassung."""
+    from belege import archiv, mailfassung, manifest
+
+    c = await belege_client([_mail_beleg()])
+    b = c.bestand.belege["Mail_2026-04-03_Ihre_Quittung_ERF-501.eml"]
+    for _ in range(2):
+        b, antwort, daten = await _datei(c, b["dateiname"])
+        assert antwort.status == 200 and daten == mailfassung.erzeuge(b["daten"])
+        assert antwort.headers["Content-Type"] == "application/pdf"
+        assert antwort.headers["Content-Disposition"] == "inline; filename*=UTF-8''Mail_2026-04-03_Ihre_Quittung_ERF-501.pdf"
+        assert antwort.headers["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'self'"
+        a = archiv.LokalesArchiv(c.bestand.konfig.archiv_pfad)
+        mailfassung.nachtragen(a, manifest.lese_index(c.bestand.konfig.index_pfad))
+    assert a.lese(archiv.dokument_schluessel(b["sha256"])) == b["daten"]  # das Original bleibt die Mail
+
+
 async def test_12_f001_datei_fehlt_im_archiv_503_mit_no_store(belege_client):
     c = await belege_client()
     b = c.bestand.belege["hosting-dezember.pdf"]
