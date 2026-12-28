@@ -323,6 +323,25 @@ def _nach_inhalt(dateiname: str, text: str, regeln: Regeln) -> Urteil:
 WERBEWORT = re.compile(r"\b(?:Rabatt|Angebot|Aktion|Newsletter)\w*", re.I)
 LINK = re.compile(r"https?://\S+", re.I)
 PER_LINK = "Rechnung per Link, nicht geladen"
+# Gründe der Urteile über Mails ohne Anhang; #350: nur LOCKERBAR darf die Nachsuche zur Bestätigung umwerten
+PRIVAT = "mit privater Karte bezahlt"
+SCHON_PDF = "Rechnung schon als PDF vorhanden"
+OHNE_BELEGWORT = "Rechnungsangaben ohne Belegwort im Betreff"
+OHNE_RECHNUNG = "keine Rechnung im Mailtext"
+MASSENMAIL = "Massenmail mit Belegwort"
+WERBUNG = "Werbung mit Belegwort"
+FREMDER_EMPFAENGER = "anderer Rechnungsempfänger"
+OHNE_ANGABEN = "Belegwort ohne Betrag oder Nummer"
+IM_MAILTEXT = "Rechnung im Mailtext"
+LOCKERBAR = frozenset({OHNE_RECHNUNG, OHNE_BELEGWORT, OHNE_ANGABEN, PER_LINK})
+BESTAETIGUNG = "Bestätigung einer genannten Belegquelle"
+# #350: Bestell- oder Transaktionsnummer; der Wert steht in derselben oder der nächsten nicht leeren Zeile
+BESTELLNUMMER = re.compile(
+    r"\b(?:Order (?:Number|No\.?|ID)|Transaction (?:ID|Number|No\.?)|Bestell-?(?:nummer|Nr\.?)"
+    r"|Auftrags-?(?:nummer|Nr\.?)|Transaktionsnummer)(?![A-Za-zÄÖÜäöüß])"
+    r"[ \t]*:?[ \t]*(?:\n\s*)?([A-Z0-9/-]*\d[A-Z0-9/-]*)",
+    re.I,
+)
 # #235: Rechnungslink = https, Rechnungswort in Pfad oder Abfrage, kein Nie-öffnen-Merkmal (Abbestellen, Tracking …)
 RECHNUNGSLINK_WORT = re.compile(r"rechnung|invoice|receipt|beleg|quittung|download|pdf", re.I)
 NIE_OEFFNEN = re.compile(r"unsubscribe|abbestell|abmeld|opt-?out|newsletter|notification|preferences|einstellungen"
@@ -406,21 +425,21 @@ def beurteile_mail(betreff: str, text: str, regeln: Regeln, bekannt: Bekannt, *,
     betrag = bool(BETRAG.search(text))
     nummer = MAIL_NUMMER.search(text)
     if privat_bezahlt(text, regeln):
-        return Urteil(KEIN_BELEG, "mit privater Karte bezahlt")
+        return Urteil(KEIN_BELEG, PRIVAT)
     if nummer and normiert(nummer[1]) in bekannt.rechnungen:
-        return Urteil(KEIN_BELEG, "Rechnung schon als PDF vorhanden")
+        return Urteil(KEIN_BELEG, SCHON_PDF)
     if not BELEGWORT.search(betreff or ""):
         if betrag and nummer:
-            return Urteil(UNKLAR, "Rechnungsangaben ohne Belegwort im Betreff")
-        return Urteil(KEIN_BELEG, "keine Rechnung im Mailtext")
+            return Urteil(UNKLAR, OHNE_BELEGWORT)
+        return Urteil(KEIN_BELEG, OHNE_RECHNUNG)
     if massenmail:
-        return Urteil(UNKLAR, "Massenmail mit Belegwort")
+        return Urteil(UNKLAR, MASSENMAIL)
     if WERBEWORT.search(f"{betreff}\n{text}"):
-        return Urteil(UNKLAR, "Werbung mit Belegwort")
+        return Urteil(UNKLAR, WERBUNG)
     if _fremder_empfaenger(text, regeln.empfaenger):
-        return Urteil(UNKLAR, "anderer Rechnungsempfänger")
+        return Urteil(UNKLAR, FREMDER_EMPFAENGER)
     if not (betrag and nummer):
         if rechnungslinks(text):
             return Urteil(UNKLAR, PER_LINK)
-        return Urteil(UNKLAR, "Belegwort ohne Betrag oder Nummer")
-    return Urteil(BELEG, "Rechnung im Mailtext")
+        return Urteil(UNKLAR, OHNE_ANGABEN)
+    return Urteil(BELEG, IM_MAILTEXT)

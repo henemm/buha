@@ -231,12 +231,14 @@ def importiere(
     relevanz=None,
     geprueft: Collection[str] = (),
     linkabruf=None,
+    bestaetigung=None,
 ) -> Bericht:
     """Ohne `regeln` kommt jeder Anhang mit passender Endung ins Archiv, außer seine
     Prüfsumme steht in `weglassen`. Mit `suche_mail` holt ein zweiter Suchlauf Mails ohne Anhang und
     nimmt die Mail selbst auf, wenn die Regeln sie als Beleg erkennen (#154). Mit `relevanz` (#163) beurteilt diese Stufe
     jeden unklaren Fund, dessen Prüfsumme nicht in `geprueft` steht; das Urteil steht in `Bericht.relevanz`. Mit `linkabruf`
-    (#235, etwa `linkabruf.lade`) lädt die zweite Stufe die Datei hinter einem Rechnungslink; ohne ihn wird nichts geladen."""
+    (#235, etwa `linkabruf.lade`) lädt die zweite Stufe die Datei hinter einem Rechnungslink; ohne ihn wird nichts geladen.
+    #350: `bestaetigung` (Fund → bool, nur aus der Nachsuche) reicht bis `beurteile_ohne_anhang`."""
     bericht = Bericht()
     kandidaten: list[Fund] = []
     for mid in _nachrichten_ids(service, suche_mit_zeitraum(suche, seit)):
@@ -249,7 +251,8 @@ def importiere(
         kandidaten = _belege(kandidaten, archiv, regeln, bekannt, bericht, weglassen)
     if suche_mail:
         kandidaten += _mails_ohne_anhang(service, suche_mit_zeitraum(suche_mail, seit), archiv,
-                                         regeln or erkennung.Regeln(), bekannt, bericht, weglassen, linkabruf)
+                                         regeln or erkennung.Regeln(), bekannt, bericht, weglassen, linkabruf,
+                                         bestaetigung)
     abschliesse(archiv, kandidaten, bericht, index_pfad, trocken, weglassen, relevanz, geprueft)
     return bericht
 
@@ -309,7 +312,7 @@ def _belege(funde: list[Fund], archiv: Archiv, regeln, bekannt, bericht: Bericht
 
 
 def _mails_ohne_anhang(service, suche: str, archiv: Archiv, regeln, bekannt, bericht: Bericht,
-                       weglassen, linkabruf=None) -> list[Fund]:
+                       weglassen, linkabruf=None, bestaetigung=None) -> list[Fund]:
     """#154: Beurteilt Mails ohne Anhang nach Betreff, Text und Kopfzeilen; nach den Anhängen, damit schon als PDF
     bekannte Rechnungsnummern zählen."""
     aufnehmen = []
@@ -318,14 +321,16 @@ def _mails_ohne_anhang(service, suche: str, archiv: Archiv, regeln, bekannt, ber
         if fund is None:
             continue
         bericht.mails += 1
-        aufnehmen += beurteile_ohne_anhang(fund, archiv, regeln, bekannt, bericht, weglassen, linkabruf)
+        aufnehmen += beurteile_ohne_anhang(fund, archiv, regeln, bekannt, bericht, weglassen, linkabruf, bestaetigung)
     return aufnehmen
 
 
 def beurteile_ohne_anhang(fund: Fund, archiv: Archiv, regeln, bekannt, bericht: Bericht, weglassen,
-                          linkabruf=None) -> list[Fund]:
+                          linkabruf=None, bestaetigung=None) -> list[Fund]:
     """Beurteilt eine ganze Mail (.eml) nach Betreff und Text; gibt zurück, was aufgenommen wird (auch „schon
-    vorhanden“). Mit `linkabruf` (#235) erst die Datei hinter dem Rechnungslink, dann die Mail."""
+    vorhanden“). Mit `linkabruf` (#235) erst die Datei hinter dem Rechnungslink, dann die Mail. #350: Ist sie aus einem
+    lockerbaren Grund kein Beleg und gilt `bestaetigung(fund)`, wird sie als Bestätigung einer genannten Quelle
+    aufgenommen."""
     h = sha256(fund.daten)
     if h in weglassen:
         return []
@@ -333,11 +338,21 @@ def beurteile_ohne_anhang(fund: Fund, archiv: Archiv, regeln, bekannt, bericht: 
         return [fund]  # zählt als „schon vorhanden“
     betreff = fund.info["betreff"] or ""
     urteil = erkennung.beurteile_mail(betreff, fund.text, regeln, bekannt, massenmail=fund.massenmail)
+    lockerbar = urteil.grund in erkennung.LOCKERBAR
     if urteil.grund == erkennung.PER_LINK and linkabruf is not None:
-        link, grund = mit_link(fund, linkabruf, regeln, bekannt)
+        geliefert = []  # #350: PER_LINK ist nur lockerbar, wenn kein Link eine Datei geliefert hat
+
+        def abruf(url):
+            ergebnis = linkabruf(url)
+            geliefert.append(ergebnis.daten is not None)
+            return ergebnis
+
+        link, grund = mit_link(fund, abruf, regeln, bekannt)
         if link is not None:
             return [link, fund]  # erst die Datei: fehlt sie nach einem Abbruch, lädt der nächste Lauf sie neu
-        urteil = erkennung.Urteil(erkennung.UNKLAR, grund)
+        urteil, lockerbar = erkennung.Urteil(erkennung.UNKLAR, grund), not any(geliefert)
+    if lockerbar and urteil.art != erkennung.BELEG and bestaetigung is not None and bestaetigung(fund):
+        urteil = erkennung.Urteil(erkennung.BELEG, erkennung.BESTAETIGUNG)
     if urteil.art == erkennung.KEIN_BELEG:
         bericht.kein_beleg.add(h)
         bericht.uebersprungen.append((betreff, fund.dateiname, urteil.grund))
