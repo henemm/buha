@@ -207,6 +207,23 @@ def test_datumsformate(zeile, iso):
     assert a.datum == iso and a.brutto == Decimal("1234.56")
 
 
+@pytest.mark.parametrize("zeile,iso", [
+    ("30th November 2026 - €12.34", "2026-11-30"),  # #347: englische Ordnungszahl vor dem Monat
+    ("Date: 1st Dec 2026", "2026-12-01"),
+    ("Date: 2nd March 2026", "2026-03-02"),
+    ("Date: 23rd Oct 2026", "2026-10-23"),
+    ("Date: November 30th, 2026", "2026-11-30"),  # #347: Ordnungszahl hinter dem Monat
+])
+def test_347_datum_mit_englischer_ordnungszahl(zeile, iso):
+    a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", zeile, "Summe brutto 1.234,56 EUR"]), "b.pdf")
+    assert a.datum == iso
+
+
+def test_347_ordnungszahl_ohne_monat_ist_kein_datum():
+    a = lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", "Your 4th order 2026", "Summe brutto 1.234,56 EUR"]), "b.pdf")
+    assert a.datum is None
+
+
 def _schraeg(*zeilen):
     return lies(text_pdf(["Beispiel Laden UG", "99999 Irgendwo", *zeilen, "Summe brutto 10,00 EUR"]), "b.pdf")
 

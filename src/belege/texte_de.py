@@ -52,7 +52,7 @@ TEXTE = {
     "notiz.mehrere": "{n} Aktualisierungen auf einmal:",
     "notiz.weitere": "und {n} weitere.",
     "notiz.aktualisiert": "Aktualisiert",
-    "notiz.jetzt": "Du benutzt jetzt {wort}.",
+    "notiz.jetzt": "Du benutzt jetzt die Version „{wort}“.",
     "notiz.ok": "OK",
     "notiz.1.satz": "Bei einer neuen Version siehst du jetzt, was neu ist.",
     "notiz.1.punkt.1": "Vor dem Aktualisieren steht hier ein Satz dazu; „Mehr erfahren“ zeigt die Einzelheiten.",
@@ -76,6 +76,8 @@ TEXTE = {
     "notiz.10.satz": "Die Hilfe zum Installieren verdeckt keine Knöpfe mehr, und nach „Senden“ erscheinen Hinweise sofort.",
     "notiz.11.satz": "BuHa merkt sich jetzt Fehler und Hänger auf deinem Gerät und meldet sie, damit sie behoben werden können.",
     "notiz.11.punkt.1": "Dabei gehen keine Belegdaten mit: keine Absender, Beträge, Dateinamen oder Suchbegriffe.",
+    "notiz.12.satz": "Nach dem Aktualisieren steht jetzt „die Version“ vor dem Namen, damit klar ist, was er bedeutet.",
+    "notiz.13.satz": "Ein Hinweis wie „Privat, wenn ‚Darlehen‘ im Zweck steht“ gilt jetzt für alle Zahlungen an dasselbe Konto mit diesem Wort im Verwendungszweck.",  # #351
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -279,6 +281,8 @@ TEXTE = {
     "zahlung.immer.hinweis": "Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
                              "Du kannst die Regel unten in der Liste aufheben.",
     "regeln.titel": "Regeln: Kein Beleg nötig", "regeln.anzahl.eins": "1 Regel", "regeln.anzahl.viele": "{n} Regeln",
+    "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
+    "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
     "regeln.seit": "{grund} · seit {datum}", "regeln.aufheben": "Aufheben",
     "automatik.finanzamt": "Zahlungen an Finanzbehörden",  # #203
     "automatik.an.viele": "Automatisch erkannt · {n} Zahlungen", "automatik.an.eins": "Automatisch erkannt · 1 Zahlung",
@@ -746,3 +750,19 @@ def steuer_text(schluessel: str, saetze=()) -> str:
 
 
 GRUND_PRIVAT = TEXTE["zahlung.grund.privat"]  # #7: das Paket erkennt private Zahlungen an diesem gespeicherten Wortlaut
+
+# #361: Eigenbeleg (ADR-0040). Eigener Katalog, weil diese Texte im Archiv stehen und nicht zur App-Fassung gehören;
+# auslesen.py liest `angabe.*` und `vermerk` aus dem PDF zurück: nie umbenennen.
+EIGENBELEG = {
+    "titel": "Eigenbeleg", "vermerk": "Eigenbeleg, kein Vorsteuerabzug",
+    "angabe.vermerk": "Vermerk", "angabe.datum": "Zahlungsdatum", "angabe.betrag": "Betrag",
+    "angabe.empfaenger": "Zahlungsempfänger", "angabe.gegenstand": "Gegenstand / Anlass",
+    "angabe.grund": "Grund", "angabe.hinweis": "Angaben im Wortlaut",
+    "angabe.bank": "Bankbuchung", "angabe.zweck": "Verwendungszweck",
+    "angabe.erstellt": "Erstellt am", "angabe.ersteller": "Erstellt von",
+    "grund": "Zu dieser Zahlung gibt es nach Angabe des Betreibers keine Rechnung.",
+    "bank": "Abbuchung vom {tag} über {betrag}, Kennung {nr}",
+    "frage.gegenstand": "Wofür war die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "frage.empfaenger": "An wen ging die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "frage.beides": "An wen ging die Zahlung und wofür war sie? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+}

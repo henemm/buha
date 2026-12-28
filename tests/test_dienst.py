@@ -242,7 +242,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         # #238: Änderungsnotizen in der Karte und die erste Notiz
         "notiz.mehr": "Mehr erfahren", "notiz.weniger": "Weniger", "notiz.standard": "Kleine Fehlerbehebungen und Verbesserungen.",
         "notiz.mehrere": "{n} Aktualisierungen auf einmal:", "notiz.weitere": "und {n} weitere.",
-        "notiz.aktualisiert": "Aktualisiert", "notiz.jetzt": "Du benutzt jetzt {wort}.", "notiz.ok": "OK",
+        "notiz.aktualisiert": "Aktualisiert", "notiz.jetzt": "Du benutzt jetzt die Version „{wort}“.", "notiz.ok": "OK",
         "notiz.1.satz": "Bei einer neuen Version siehst du jetzt, was neu ist.",
         "notiz.1.punkt.1": "Vor dem Aktualisieren steht hier ein Satz dazu; „Mehr erfahren“ zeigt die Einzelheiten.",
         "notiz.1.punkt.2": "Nach dem Aktualisieren zeigt BuHa einmal, was seit deinem letzten Besuch neu ist.",
@@ -278,6 +278,10 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.10.satz": "Die Hilfe zum Installieren verdeckt keine Knöpfe mehr, und nach „Senden“ erscheinen Hinweise sofort.",  # #317
         "notiz.11.satz": "BuHa merkt sich jetzt Fehler und Hänger auf deinem Gerät und meldet sie, damit sie behoben werden können.",  # #286: Änderungsnotiz zur Spur
         "notiz.11.punkt.1": "Dabei gehen keine Belegdaten mit: keine Absender, Beträge, Dateinamen oder Suchbegriffe.",
+        "notiz.12.satz": "Nach dem Aktualisieren steht jetzt „die Version“ vor dem Namen, damit klar ist, was er bedeutet.",  # #346
+        "notiz.13.satz": "Ein Hinweis wie „Privat, wenn ‚Darlehen‘ im Zweck steht“ gilt jetzt für alle Zahlungen an dasselbe Konto mit diesem Wort im Verwendungszweck.",  # #351
+        "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
+        "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 

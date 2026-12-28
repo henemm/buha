@@ -87,7 +87,7 @@ def test_ac1_sichtbare_texte_der_karte_stehen_im_katalog():
         "notiz.mehr": "Mehr erfahren", "notiz.weniger": "Weniger",
         "notiz.standard": "Kleine Fehlerbehebungen und Verbesserungen.",
         "notiz.mehrere": "{n} Aktualisierungen auf einmal:", "notiz.weitere": "und {n} weitere.",
-        "notiz.aktualisiert": "Aktualisiert", "notiz.jetzt": "Du benutzt jetzt {wort}.", "notiz.ok": "OK"}
+        "notiz.aktualisiert": "Aktualisiert", "notiz.jetzt": "Du benutzt jetzt die Version „{wort}“.", "notiz.ok": "OK"}
 
 
 def test_ac1_pruefung_meldet_luecken_und_fremde_schluessel():

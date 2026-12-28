@@ -663,7 +663,8 @@ async def test_12_ac7_suche_auf_dem_geraet(belege_seite):
     seite = await belege_seite()
     zeilen = seite.locator("#belegListe .zeile")
     await expect(zeilen).to_have_count(3)
-    api = lambda: [a for a in seite.anfragen if "/api/" in a]  # noqa: E731
+    # Gerätemeldungen (#286) gehen zeitversetzt hinaus und sind kein Datenabruf (#362)
+    api = lambda: [a for a in seite.anfragen if "/api/" in a and "/api/geraetelog" not in a]  # noqa: E731
     anfragen = len(api())
     suche = seite.get_by_placeholder("Suchen: Absender, Betreff, Datei")
     await suche.fill("HOSTING")
@@ -7815,7 +7816,7 @@ async def test_238_ac8_karte_aktualisiert_nach_start_ohne_tipp(aiohttp_server, a
     await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
     await expect(karte).to_be_visible(timeout=15000)
     await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
-    await expect(seite.locator("#neuSatz")).to_have_text(f"Du benutzt jetzt {versionswort.name(dienst.STAND_DER_APP)}.")
+    await expect(seite.locator("#neuSatz")).to_have_text(f"Du benutzt jetzt die Version „{versionswort.name(dienst.STAND_DER_APP)}“.")
     await expect(karte.get_by_text("2 Aktualisierungen auf einmal:", exact=True)).to_be_visible()
     await expect(karte.locator("#neuNotizen li:visible")).to_have_text([satz_238(3), satz_238(2)])
     await expect(karte.locator("button")).to_have_text(["OK"])

@@ -35,7 +35,7 @@ ist eine Prüfsumme über `web/` und `texte_de.TEXTE`; Karte `#neu` in `index.ht
    `applyUpdate`: was gerade gelesen wurde, erscheint nicht noch einmal).
 6. **Karte „Aktualisiert“** nach dem Start, wenn die eigene höchste Notiz größer als der Merker ist (die Fassung kam ohne Tipp,
    etwa nach Schließen und Öffnen, oder es ist die erste Auslieferung): an derselben Stelle Titel „Aktualisiert“, Satz „Du
-   benutzt jetzt ‹Wort›.“ (Wort aus `laufendesWort()`, ohne Wort entfällt der Satz), die Neuerungen wie in 5 (aus dem eigenen
+   benutzt jetzt die Version „‹Wort›“.“ (Wort aus `laufendesWort()`, ohne Wort entfällt der Satz), die Neuerungen wie in 5 (aus dem eigenen
    Katalog), „Mehr erfahren“ wie in 5, Knopf „OK“. Beim Zeigen wird der Merker auf die eigene höchste Notiz gesetzt, damit
    Neuladen sie nicht wiederholt; „OK“ schließt die Karte. Wartet zugleich eine neue Fassung, zeigt die Karte nur diese (5),
    ab demselben Merker, also inklusive der verpassten Notizen (Kotoba `noteUpdated`).
@@ -47,7 +47,7 @@ ist eine Prüfsumme über `web/` und `texte_de.TEXTE`; Karte `#neu` in `index.ht
 ### Sichtbare Texte (wörtlich, neue Schlüssel)
 - `notiz.mehr` „Mehr erfahren“, `notiz.weniger` „Weniger“, `notiz.standard` „Kleine Fehlerbehebungen und Verbesserungen.“
 - `notiz.mehrere` „{n} Aktualisierungen auf einmal:“, `notiz.weitere` „und {n} weitere.“
-- `notiz.aktualisiert` „Aktualisiert“, `notiz.jetzt` „Du benutzt jetzt {wort}.“, `notiz.ok` „OK“
+- `notiz.aktualisiert` „Aktualisiert“, `notiz.jetzt` „Du benutzt jetzt die Version „{wort}“.“ (#346), `notiz.ok` „OK“
 - `notiz.1.satz` „Bei einer neuen Version siehst du jetzt, was neu ist.“
 - `notiz.1.punkt.1` „Vor dem Aktualisieren steht hier ein Satz dazu; „Mehr erfahren“ zeigt die Einzelheiten.“
 - `notiz.1.punkt.2` „Nach dem Aktualisieren zeigt BuHa einmal, was seit deinem letzten Besuch neu ist.“
@@ -61,7 +61,7 @@ ist eine Prüfsumme über `web/` und `texte_de.TEXTE`; Karte `#neu` in `index.ht
 - **AC-5:** Given Merker 1 und eine wartende Fassung mit den Notizen 2 bis 7 (erfunden) / When die Karte erscheint / Then steht „6 Aktualisierungen auf einmal:“, darunter die Sätze der Notizen 7, 6, 5, 4 in dieser Reihenfolge und „und 2 weitere.“; „Mehr erfahren“ zeigt alle sechs Notizen mit Satz und Punkten.
 - **AC-6:** Given eine wartende Fassung ohne Notiz über dem Merker, oder deren Vorrat liefert keine Texte / When die Karte erscheint / Then steht als Neuerung „Kleine Fehlerbehebungen und Verbesserungen.“ und es gibt keinen Knopf „Mehr erfahren“.
 - **AC-7:** Given die Karte aus AC-3 / When man „Aktualisieren“ tippt / Then lädt die Seite genau einmal neu, der Merker ist 2, und nach dem Neuladen erscheint keine Karte „Aktualisiert“.
-- **AC-8:** Given Merker 1 und die Seite startet mit einer Fassung mit höchster Notiz 3 (ohne vorherigen Tipp) / When die Seite geladen ist / Then zeigt die Karte unten „Aktualisiert“, „Du benutzt jetzt ‹Wort›.“, „2 Aktualisierungen auf einmal:“ mit den Sätzen der Notizen 3 und 2 und „OK“; der Merker ist 3; nach „OK“ ist die Karte weg, und nach erneutem Laden erscheint sie nicht wieder.
+- **AC-8:** Given Merker 1 und die Seite startet mit einer Fassung mit höchster Notiz 3 (ohne vorherigen Tipp) / When die Seite geladen ist / Then zeigt die Karte unten „Aktualisiert“, „Du benutzt jetzt die Version „‹Wort›“.“, „2 Aktualisierungen auf einmal:“ mit den Sätzen der Notizen 3 und 2 und „OK“; der Merker ist 3; nach „OK“ ist die Karte weg, und nach erneutem Laden erscheint sie nicht wieder.
 - **AC-9:** Given kein Merker auf dem Gerät und die laufende Fassung hat höchste Notiz 1 / When die Seite geladen ist / Then erscheint einmal „Aktualisiert“ mit dem Satz von Notiz 1 und „Mehr erfahren“ (drei Punkte); danach ist der Merker 1.
 - **AC-10:** Given die Karten aus AC-3 und AC-8 in hell und dunkel / When ihre Texte geprüft werden / Then hat jede Schrift auf der Karte mindestens 4,5 : 1 Kontrast, die Karte bleibt unten mittig über dem Inhalt wie in #27 AC-12, und `app.js` enthält keinen der neuen Wortlaute.
 - **AC-11:** Given ein erfundener Katalog mit den Notizen 1 bis 3 (Notiz 2 ohne Punkte) / When `notizenSeit(texte, 0, 3)` und `notizenSeit(texte, 1, 2)` laufen / Then liefert die erste die Notizen 3, 2, 1 mit Satz und Punkten in dieser Reihenfolge (Notiz 2 mit leerer Punkteliste), die zweite nur Notiz 2.

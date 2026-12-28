@@ -38,6 +38,23 @@ def _finanzamt(w: str) -> bool:
             or w.startswith(("steuerzahlung", "steuervorauszahlung", "steuernachzahlung", "steuererstattung")))
 
 
+# #351: „im Zweck/Betreff/Verwendungszweck steht …“: das Stichwort in Anführungszeichen oder das Wort nach wenn/falls/sobald
+_ANF = r"[„“\"‚‘'»«]"
+_ZWECK_ORT = r"(?:im|in)\s+(?:dem\s+)?(?:verwendungs)?(?:zweck|betreff|buchungstext)"
+_STICHWORT = (re.compile(_ANF + r"([^„“\"‚‘'»«]{3,60}?)[“”\"‘’'«»]\s+(?:steht\s+|vorkommt\s+|enthalten\s+|drin\s+)?" + _ZWECK_ORT, re.IGNORECASE),
+              re.compile(r"\b(?:wenn|falls|sobald)\s+(?:das\s+wort\s+|der\s+begriff\s+)?([^\W\d_]{4,40})\s+" + _ZWECK_ORT, re.IGNORECASE))
+
+
+def _zweck_stichwort(text: str) -> str | None:
+    """#351: das Stichwort, das laut Hinweis im Verwendungszweck stehen soll; bei mehreren Wörtern das letzte („Gesellschafter
+    Darlehen“ → „Darlehen“, denn der Zweck schreibt es oft zusammen oder anders). Sonst None."""
+    for muster in _STICHWORT:
+        if (m := muster.search(text)) and (woerter := re.findall(r"[^\W\d_]+", m.group(1))):
+            wort = woerter[-1]
+            return wort if zuordnung.ZWECK_MIN <= len(wort) <= zuordnung.ZWECK_MAX else None
+    return None
+
+
 _GRUENDE = {"finanzamt": _finanzamt, "privat": lambda w: w.startswith("privat"),
             "bankgebuehr": lambda w: w.startswith(("bankgebuehr", "kontogebuehr", "kartengebuehr", "kontofuehrung")),
             "umbuchung": lambda w: w.startswith(("umbuchung", "uebertrag"))}
@@ -51,6 +68,8 @@ def _treffer(woerter: list[str]) -> dict[str, str]:
         for grund, passt in _GRUENDE.items():
             if passt(w):
                 treffer.setdefault(grund, woerter[i])
+        if w.endswith("darlehen") and "gesellschafter" in "".join(gefaltet):  # #351: Gesellschafterdarlehen ist privat (Verrechnungskonto)
+            treffer.setdefault("privat", woerter[i])
         if w in ("eigene", "eigenes", "eigenen") and i + 1 < len(gefaltet) and gefaltet[i + 1].endswith(("konto", "konten")):
             treffer.setdefault("umbuchung", f"{woerter[i]} {woerter[i + 1]}")
     return treffer
@@ -76,10 +95,13 @@ def deute(text: str, name: str | None) -> dict | None:
                 t["zahlung.hinweis.adressen"].format(adressen=", ".join(adressen), name=name))
         return {"aktion": {"aktion": "quelle", "adressen": adressen}, "begruendung": text}
     (grund, wort), = treffer.items()
-    immer = mit_namen and bool(gefaltet & _IMMER)
+    zweck = _zweck_stichwort(text) if mit_namen else None
+    immer = mit_namen and (zweck is not None or bool(gefaltet & _IMMER))
     begruendung = t["zahlung.hinweis.grund"].format(wort=wort, grund=t[f"zahlung.grund.{grund}"])
-    return {"aktion": {"aktion": "kein-beleg", "grund": grund, "immer": immer},
-            "begruendung": begruendung + (t["zahlung.hinweis.immer"].format(name=name) if immer else "")}
+    aktion = {"aktion": "kein-beleg", "grund": grund, "immer": immer, **({"zweck": zweck} if zweck else {})}
+    folge = (t["zahlung.hinweis.zweck"].format(name=name, zweck=zweck) if zweck else
+             t["zahlung.hinweis.immer"].format(name=name) if immer else "")  # #351: Text und Aktion sagen dasselbe
+    return {"aktion": aktion, "begruendung": begruendung + folge}
 
 
 def _juengster(eintraege: list[dict]) -> dict | None:
@@ -143,7 +165,8 @@ def fruehere(pfad: Path, ohne: str) -> dict:
     finally:
         db.close()
     regeln = [{"gegenpartei": r["name"], "grund": r["grund"],
-               "konto": r["schluessel"].removeprefix(zuordnung.KONTO) if r["schluessel"].startswith(zuordnung.KONTO) else None}
+               "konto": r["schluessel"].split(zuordnung.ZWECK)[0].removeprefix(zuordnung.KONTO) if r["schluessel"].startswith(zuordnung.KONTO) else None,
+               **({"zweck": r["schluessel"].split(zuordnung.ZWECK)[1]} if zuordnung.ZWECK in r["schluessel"] else {})}
               for r in zuordnung.lies_regeln(pfad)[:REGELN_MAX]]
     return {"konto": zuordnung.iban(bank.get(ohne, (None,) * 4)[2]), "regeln": regeln,
             "entscheidungen": [_entschieden(bank.get(f, (None,) * 4), json.loads(a), text) for f, a, text in zeilen]}
