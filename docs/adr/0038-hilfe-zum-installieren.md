@@ -25,3 +25,7 @@ BuHa zeigt auf dem Handy nach der Anmeldung einmal je Gerät eine Karte unten, d
 
 - Es gibt keine Stelle zum erneuten Aufrufen und keinen Hinweis in anderen iPhone-Browsern als Safari.
 - Die übrigen Punkte aus ADR-0033 gelten weiter; Mitteilungen aufs Handy bleiben eine eigene, offene Frage.
+
+## Nachtrag 28.12.2026 (#316)
+
+Die Folge „keine Stelle zum erneuten Aufrufen“ entfällt: Im Konto-Menü steht dauerhaft der Punkt „Als App installieren“ (nach „Claude“, vor „Was ist neu“; in der installierten App verborgen). Ein Tipp zeigt die Installier-Karte unten, auch wenn sie schon weggetippt wurde, und auch am Rechner, dort mit einem zum Browser passenden Satz. Die einmalige automatische Karte auf dem Handy bleibt unverändert; die Entscheidung selbst bleibt bestehen. Spec: `docs/specs/fast/installierhilfe-konto-menue.md`.

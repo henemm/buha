@@ -25,12 +25,14 @@ TEXTE = {
     "konto.knopf": "Konto",
     "konto.version": "Version",
     "konto.neu": "Was ist neu",
+    "konto.installieren": "Als App installieren",  # #316 (BED-09)
     "neu.liste.titel": "Was ist neu",
     "neu.liste.zeile": "Neueste Version zuerst.",
     "neu.liste.diese": "Diese Version",
     "neu.spaeter": "Später",
     "neu.laden": "Aktualisieren",
     "installieren.titel": "BuHa auf den Startbildschirm",
+    "installieren.titel.rechner": "BuHa als App installieren",  # #316: außer auf iPhone, iPad und Android
     "installieren.satz": "Dann öffnet sich BuHa wie eine eigene App, ohne Adresszeile.",
     "installieren.iphone.teilen": "In Safari auf „Teilen“ tippen. Fehlt der Knopf, lange auf die Adresszeile drücken.",
     "installieren.iphone.home": "„Zum Home-Bildschirm“ wählen.",
@@ -40,6 +42,8 @@ TEXTE = {
     "installieren.verstanden": "Verstanden",
     "installieren.spaeter": "Später",
     "installieren.los": "Installieren",
+    "installieren.mac": "In Safari oben im Menü „Ablage“ auf „Zum Dock hinzufügen“ klicken.",
+    "installieren.sonst": "Im Menü des Browsers gibt es dafür „App installieren“ oder „Zum Startbildschirm hinzufügen“.",
     # #238: Änderungsnotizen. Je Auslieferung eine Notiz notiz.<n>.satz mit Einzelheiten notiz.<n>.punkt.<k> (tests/test_notizen.py).
     "notiz.mehr": "Mehr erfahren",
     "notiz.weniger": "Weniger",
@@ -65,6 +69,8 @@ TEXTE = {
     "notiz.6.punkt.1": "BuHa prüft die Datei zuerst und zeigt, ob sie zu einer Zahlung passt, schon da ist oder kein Beleg ist.",
     "notiz.6.punkt.2": "Abgelegt wird erst, wenn du es bestätigst.",
     "notiz.7.satz": "Die Meldung „Aktualisiert“ bleibt jetzt stehen, bis du „OK“ tippst, auch wenn schon eine neue Version bereitliegt.",
+    "notiz.8.satz": "Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü.",
+    "notiz.8.punkt.1": "„Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",

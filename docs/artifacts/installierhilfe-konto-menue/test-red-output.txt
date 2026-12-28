@@ -1,0 +1,692 @@
+..........FFFF..........FF..FF......FFFFFFFF............................ [ 64%]
+.......FFFFFFFFFFFFFFFFFFFFFFFFFF......F                                 [100%]
+=================================== FAILURES ===================================
+________ test_266_ac2_menue_mit_versionskopf_und_drei_punkten[chromium] ________
+tests/test_oberflaeche.py:9105: in test_266_ac2_menue_mit_versionskopf_und_drei_punkten
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"),  # #237 K4
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Auf Neueres prüfen\\s*$'), re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Auf Neueres prüfen', 'Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 4 elements
+_________ test_266_ac2_menue_mit_versionskopf_und_drei_punkten[webkit] _________
+tests/test_oberflaeche.py:9105: in test_266_ac2_menue_mit_versionskopf_und_drei_punkten
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"),  # #237 K4
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Auf Neueres prüfen\\s*$'), re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Auf Neueres prüfen', 'Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 4 elements
+___________ test_266_ac3_tastatur_oeffnen_wandern_und_esc[chromium] ____________
+tests/test_oberflaeche.py:9130: in test_266_ac3_tastatur_oeffnen_wandern_und_esc
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: inactive 
+E   Call log:
+E     - Expect "to_be_focused" get_by_role("menuitem", name="Claude", exact=True) with timeout 5000ms
+E     - waiting for get_by_role("menuitem", name="Claude", exact=True)
+E       14 × locator resolved to <button type="button" tabindex="-1" role="menuitem" data-oeffnet="claude" data-t="claude.titel">Claude</button>
+E          - unexpected value "inactive"
+E   
+E   Aria snapshot:
+E   - menuitem "Claude"
+____________ test_266_ac3_tastatur_oeffnen_wandern_und_esc[webkit] _____________
+tests/test_oberflaeche.py:9130: in test_266_ac3_tastatur_oeffnen_wandern_und_esc
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: inactive 
+E   Call log:
+E     - Expect "to_be_focused" get_by_role("menuitem", name="Claude", exact=True) with timeout 5000ms
+E     - waiting for get_by_role("menuitem", name="Claude", exact=True)
+E       14 × locator resolved to <button type="button" tabindex="-1" role="menuitem" data-oeffnet="claude" data-t="claude.titel">Claude</button>
+E          - unexpected value "inactive"
+E   
+E   Aria snapshot:
+E   - menuitem "Claude"
+_________ test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar[chromium] __________
+tests/test_oberflaeche.py:9270: in test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 3 elements
+__________ test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar[webkit] ___________
+tests/test_oberflaeche.py:9270: in test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 3 elements
+_ test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen[chromium] __
+tests/test_oberflaeche.py:9322: in test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()  # #316: „Was ist neu“ steht jetzt vor „Abmelden“
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to be focused
+E   Actual value: inactive 
+E   Call log:
+E     - Expect "to_be_focused" get_by_role("menuitem", name=re.compile(r"^\s*Was ist neu")) with timeout 5000ms
+E     - waiting for get_by_role("menuitem", name=re.compile(r"^\s*Was ist neu"))
+E       14 × locator resolved to <button type="button" tabindex="-1" role="menuitem" id="kontoNeuigkeiten">…</button>
+E          - unexpected value "inactive"
+E   
+E   Aria snapshot:
+E   - menuitem "Was ist neu"
+__ test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen[webkit] ___
+tests/test_oberflaeche.py:9322: in test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()  # #316: „Was ist neu“ steht jetzt vor „Abmelden“
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to be focused
+E   Actual value: inactive 
+E   Call log:
+E     - Expect "to_be_focused" get_by_role("menuitem", name=re.compile(r"^\s*Was ist neu")) with timeout 5000ms
+E     - waiting for get_by_role("menuitem", name=re.compile(r"^\s*Was ist neu"))
+E       14 × locator resolved to <button type="button" tabindex="-1" role="menuitem" id="kontoNeuigkeiten">…</button>
+E          - unexpected value "inactive"
+E   
+E   Aria snapshot:
+E   - menuitem "Was ist neu"
+________ test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter[chromium] _________
+tests/test_oberflaeche.py:9393: in test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()  # #316: ohne Helfer ist „Claude“ der erste Punkt
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to be focused
+E   Actual value: inactive 
+E   Call log:
+E     - Expect "to_be_focused" get_by_role("menuitem", name="Claude", exact=True) with timeout 5000ms
+E     - waiting for get_by_role("menuitem", name="Claude", exact=True)
+E       14 × locator resolved to <button type="button" tabindex="-1" role="menuitem" data-oeffnet="claude" data-t="claude.titel">Claude</button>
+E          - unexpected value "inactive"
+E   
+E   Aria snapshot:
+E   - menuitem "Claude"
+_________ test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter[webkit] __________
+tests/test_oberflaeche.py:9393: in test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()  # #316: ohne Helfer ist „Claude“ der erste Punkt
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to be focused
+E   Actual value: inactive 
+E   Call log:
+E     - Expect "to_be_focused" get_by_role("menuitem", name="Claude", exact=True) with timeout 5000ms
+E     - waiting for get_by_role("menuitem", name="Claude", exact=True)
+E       14 × locator resolved to <button type="button" tabindex="-1" role="menuitem" data-oeffnet="claude" data-t="claude.titel">Claude</button>
+E          - unexpected value "inactive"
+E   
+E   Aria snapshot:
+E   - menuitem "Claude"
+_____ test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu[chromium] ______
+tests/test_oberflaeche.py:9532: in test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"),
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Auf Neueres prüfen\\s*$'), re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Auf Neueres prüfen', 'Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 4 elements
+______ test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu[webkit] _______
+tests/test_oberflaeche.py:9532: in test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"),
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Auf Neueres prüfen\\s*$'), re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Auf Neueres prüfen', 'Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 4 elements
+______________ test_237_ac1_tastatur_im_menue_mit_block[chromium] ______________
+tests/test_oberflaeche.py:9560: in test_237_ac1_tastatur_im_menue_mit_block
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()  # #316 BED-09: nach dem Block kommt „Claude“
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to be focused
+E   Actual value: inactive 
+E   Call log:
+E     - Expect "to_be_focused" get_by_role("menuitem", name="Claude", exact=True) with timeout 5000ms
+E     - waiting for get_by_role("menuitem", name="Claude", exact=True)
+E       14 × locator resolved to <button type="button" tabindex="-1" role="menuitem" data-oeffnet="claude" data-t="claude.titel">Claude</button>
+E          - unexpected value "inactive"
+E   
+E   Aria snapshot:
+E   - menuitem "Claude"
+_______________ test_237_ac1_tastatur_im_menue_mit_block[webkit] _______________
+tests/test_oberflaeche.py:9560: in test_237_ac1_tastatur_im_menue_mit_block
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()  # #316 BED-09: nach dem Block kommt „Claude“
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to be focused
+E   Actual value: inactive 
+E   Call log:
+E     - Expect "to_be_focused" get_by_role("menuitem", name="Claude", exact=True) with timeout 5000ms
+E     - waiting for get_by_role("menuitem", name="Claude", exact=True)
+E       14 × locator resolved to <button type="button" tabindex="-1" role="menuitem" data-oeffnet="claude" data-t="claude.titel">Claude</button>
+E          - unexpected value "inactive"
+E   
+E   Aria snapshot:
+E   - menuitem "Claude"
+_________ test_237_ac1_ohne_helfer_kein_block_menue_wie_266[chromium] __________
+tests/test_oberflaeche.py:9591: in test_237_ac1_ohne_helfer_kein_block_menue_wie_266
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 3 elements
+__________ test_237_ac1_ohne_helfer_kein_block_menue_wie_266[webkit] ___________
+tests/test_oberflaeche.py:9591: in test_237_ac1_ohne_helfer_kein_block_menue_wie_266
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 3 elements
+_______ test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten[chromium] _______
+tests/test_oberflaeche.py:9990: in test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316, WAS_IST_NEU,
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 3 elements
+________ test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten[webkit] ________
+tests/test_oberflaeche.py:9990: in test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316, WAS_IST_NEU,
+E   AssertionError: Locator expected to have text '[re.compile('^\\s*Claude\\s*$'), re.compile('^\\s*Als App installieren\\s*$'), re.compile('^\\s*Was ist neu'), re.compile('^\\s*Abmelden\\s*$')]'
+E   Actual value: ['Was ist neu', 'Claude', 'Abmelden'] 
+E   Call log:
+E     - Expect "to_have_text" get_by_role("menu").get_by_role("menuitem") with timeout 5000ms
+E     - waiting for get_by_role("menu").get_by_role("menuitem")
+E       14 × locator resolved to 3 elements
+_____ test_316_ac2_rechner_karte_mit_satz_verstanden_und_erneut[chromium] ______
+tests/test_oberflaeche.py:10016: in test_316_ac2_rechner_karte_mit_satz_verstanden_und_erneut
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+______ test_316_ac2_rechner_karte_mit_satz_verstanden_und_erneut[webkit] _______
+tests/test_oberflaeche.py:10016: in test_316_ac2_rechner_karte_mit_satz_verstanden_und_erneut
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac3_iphone_safari_merker_gesetzt_drei_schritte_ueber_der_leiste[chromium] _
+tests/test_oberflaeche.py:10037: in test_316_ac3_iphone_safari_merker_gesetzt_drei_schritte_ueber_der_leiste
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac3_iphone_safari_merker_gesetzt_drei_schritte_ueber_der_leiste[webkit] _
+tests/test_oberflaeche.py:10037: in test_316_ac3_iphone_safari_merker_gesetzt_drei_schritte_ueber_der_leiste
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal[chromium-android] _
+tests/test_oberflaeche.py:10061: in test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal[chromium-rechner] _
+tests/test_oberflaeche.py:10057: in test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal
+    assert zurueckgehalten is (ua == RECHNER_CHROME)
+E   AssertionError: assert False is ('Mozilla/5.0 ...Safari/537.36' == 'Mozilla/5.0 ...Safari/537.36'
+E     
+E     Skipping 100 identical leading characters in diff, use -v to show
+E       fari/537.36)
+_ test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal[webkit-android] _
+tests/test_oberflaeche.py:10061: in test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal[webkit-rechner] _
+tests/test_oberflaeche.py:10057: in test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal
+    assert zurueckgehalten is (ua == RECHNER_CHROME)
+E   AssertionError: assert False is ('Mozilla/5.0 ...Safari/537.36' == 'Mozilla/5.0 ...Safari/537.36'
+E     
+E     Skipping 100 identical leading characters in diff, use -v to show
+E       fari/537.36)
+_______________ test_316_ac5_mac_safari_satz_zum_dock[chromium] ________________
+tests/test_oberflaeche.py:10089: in test_316_ac5_mac_safari_satz_zum_dock
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+________________ test_316_ac5_mac_safari_satz_zum_dock[webkit] _________________
+tests/test_oberflaeche.py:10089: in test_316_ac5_mac_safari_satz_zum_dock
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+___ test_316_ac6_android_ohne_angebot_merker_gesetzt_zwei_schritte[chromium] ___
+tests/test_oberflaeche.py:10101: in test_316_ac6_android_ohne_angebot_merker_gesetzt_zwei_schritte
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+____ test_316_ac6_android_ohne_angebot_merker_gesetzt_zwei_schritte[webkit] ____
+tests/test_oberflaeche.py:10101: in test_316_ac6_android_ohne_angebot_merker_gesetzt_zwei_schritte
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+__ test_316_ac7_installierte_app_ohne_menuepunkt[chromium-iphone-standalone] ___
+tests/test_oberflaeche.py:10116: in test_316_ac7_installierte_app_ohne_menuepunkt
+    await expect(seite.locator("#kontoInstallieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#kontoInstallieren") with timeout 5000ms
+E     - waiting for locator("#kontoInstallieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_316_ac7_installierte_app_ohne_menuepunkt[chromium-rechner-display-mode] _
+tests/test_oberflaeche.py:10116: in test_316_ac7_installierte_app_ohne_menuepunkt
+    await expect(seite.locator("#kontoInstallieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#kontoInstallieren") with timeout 5000ms
+E     - waiting for locator("#kontoInstallieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+___ test_316_ac7_installierte_app_ohne_menuepunkt[webkit-iphone-standalone] ____
+tests/test_oberflaeche.py:10116: in test_316_ac7_installierte_app_ohne_menuepunkt
+    await expect(seite.locator("#kontoInstallieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#kontoInstallieren") with timeout 5000ms
+E     - waiting for locator("#kontoInstallieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+__ test_316_ac7_installierte_app_ohne_menuepunkt[webkit-rechner-display-mode] __
+tests/test_oberflaeche.py:10116: in test_316_ac7_installierte_app_ohne_menuepunkt
+    await expect(seite.locator("#kontoInstallieren")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#kontoInstallieren") with timeout 5000ms
+E     - waiting for locator("#kontoInstallieren")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder[chromium-neue version-versionen0] _
+tests/test_oberflaeche.py:10148: in test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder[chromium-aktualisiert-versionen0] _
+tests/test_oberflaeche.py:10148: in test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder[webkit-neue version-versionen0] _
+tests/test_oberflaeche.py:10148: in test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder[webkit-aktualisiert-versionen0] _
+tests/test_oberflaeche.py:10148: in test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac9_android_mit_merker_kein_preventdefault_angebot_im_menue[chromium] _
+tests/test_oberflaeche.py:10166: in test_316_ac9_android_mit_merker_kein_preventdefault_angebot_im_menue
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac9_android_mit_merker_kein_preventdefault_angebot_im_menue[webkit] _
+tests/test_oberflaeche.py:10166: in test_316_ac9_android_mit_merker_kein_preventdefault_angebot_im_menue
+    karte = await installieren_waehlen_316(seite)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9965: in installieren_waehlen_316
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+.venv/lib/python3.15/site-packages/playwright/async_api/_generated.py:11219: in click
+    await self._impl_obj.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+.venv/lib/python3.15/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.15/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("menuitem", name="Als App installieren", exact=True)
+_ test_316_ac9_rechner_erster_besuch_keine_karte_angebot_zurueckgehalten[chromium] _
+tests/test_oberflaeche.py:10177: in test_316_ac9_rechner_erster_besuch_keine_karte_angebot_zurueckgehalten
+    assert await seite.evaluate(ANGEBOT) is True
+E   assert False is True
+_ test_316_ac9_rechner_erster_besuch_keine_karte_angebot_zurueckgehalten[webkit] _
+tests/test_oberflaeche.py:10177: in test_316_ac9_rechner_erster_besuch_keine_karte_angebot_zurueckgehalten
+    assert await seite.evaluate(ANGEBOT) is True
+E   assert False is True
+________ test_316_ac10_neue_wortlaute_im_katalog_notiz_7_und_ihr_stand _________
+tests/test_notizen.py:183: in test_316_ac10_neue_wortlaute_im_katalog_notiz_7_und_ihr_stand
+    assert {k: texte.get(k) for k in NEUE_TEXTE_316} == NEUE_TEXTE_316
+E   AssertionError: assert {'konto.insta...t': None, ...} == {'konto.insta...fügen“.', ...}
+E     
+E     Differing items:
+E     {'installieren.mac': None} != {'installieren.mac': 'In Safari oben im Menü „Ablage“ auf „Zum Dock hinzufügen“ klicken.'}
+E     {'notiz.7.satz': None} != {'notiz.7.satz': 'Die Hilfe zum Installieren findest du jetzt jederzeit im Konto-Menü.'}
+E     {'konto.installieren': None} != {'konto.installieren': 'Als App installieren'}
+E     {'notiz.7.punkt.1': None} != {'notiz.7.punkt.1': '„Als App installieren“ zeigt, wie BuHa auf den Startbildschirm oder ins Dock kommt, auch am Rechner.'}
+E     {'installieren.sonst': None} != {'installieren.sonst': 'Im Menü des Browsers gibt es dafür „App ...
+E     
+E     ...Full output truncated, use '-vv' to show
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_266_ac2_menue_mit_versionskopf_und_drei_punkten[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac2_menue_mit_versionskopf_und_drei_punkten[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac3_tastatur_oeffnen_wandern_und_esc[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac3_tastatur_oeffnen_wandern_und_esc[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar[webkit]
+FAILED tests/test_oberflaeche.py::test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen[chromium]
+FAILED tests/test_oberflaeche.py::test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen[webkit]
+FAILED tests/test_oberflaeche.py::test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter[chromium]
+FAILED tests/test_oberflaeche.py::test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac1_tastatur_im_menue_mit_block[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac1_tastatur_im_menue_mit_block[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac1_ohne_helfer_kein_block_menue_wie_266[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac1_ohne_helfer_kein_block_menue_wie_266[webkit]
+FAILED tests/test_oberflaeche.py::test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten[chromium]
+FAILED tests/test_oberflaeche.py::test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten[webkit]
+FAILED tests/test_oberflaeche.py::test_316_ac2_rechner_karte_mit_satz_verstanden_und_erneut[chromium]
+FAILED tests/test_oberflaeche.py::test_316_ac2_rechner_karte_mit_satz_verstanden_und_erneut[webkit]
+FAILED tests/test_oberflaeche.py::test_316_ac3_iphone_safari_merker_gesetzt_drei_schritte_ueber_der_leiste[chromium]
+FAILED tests/test_oberflaeche.py::test_316_ac3_iphone_safari_merker_gesetzt_drei_schritte_ueber_der_leiste[webkit]
+FAILED tests/test_oberflaeche.py::test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal[chromium-android]
+FAILED tests/test_oberflaeche.py::test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal[chromium-rechner]
+FAILED tests/test_oberflaeche.py::test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal[webkit-android]
+FAILED tests/test_oberflaeche.py::test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal[webkit-rechner]
+FAILED tests/test_oberflaeche.py::test_316_ac5_mac_safari_satz_zum_dock[chromium]
+FAILED tests/test_oberflaeche.py::test_316_ac5_mac_safari_satz_zum_dock[webkit]
+FAILED tests/test_oberflaeche.py::test_316_ac6_android_ohne_angebot_merker_gesetzt_zwei_schritte[chromium]
+FAILED tests/test_oberflaeche.py::test_316_ac6_android_ohne_angebot_merker_gesetzt_zwei_schritte[webkit]
+FAILED tests/test_oberflaeche.py::test_316_ac7_installierte_app_ohne_menuepunkt[chromium-iphone-standalone]
+FAILED tests/test_oberflaeche.py::test_316_ac7_installierte_app_ohne_menuepunkt[chromium-rechner-display-mode]
+FAILED tests/test_oberflaeche.py::test_316_ac7_installierte_app_ohne_menuepunkt[webkit-iphone-standalone]
+FAILED tests/test_oberflaeche.py::test_316_ac7_installierte_app_ohne_menuepunkt[webkit-rechner-display-mode]
+FAILED tests/test_oberflaeche.py::test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder[chromium-neue version-versionen0]
+FAILED tests/test_oberflaeche.py::test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder[chromium-aktualisiert-versionen0]
+FAILED tests/test_oberflaeche.py::test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder[webkit-neue version-versionen0]
+FAILED tests/test_oberflaeche.py::test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder[webkit-aktualisiert-versionen0]
+FAILED tests/test_oberflaeche.py::test_316_ac9_android_mit_merker_kein_preventdefault_angebot_im_menue[chromium]
+FAILED tests/test_oberflaeche.py::test_316_ac9_android_mit_merker_kein_preventdefault_angebot_im_menue[webkit]
+FAILED tests/test_oberflaeche.py::test_316_ac9_rechner_erster_besuch_keine_karte_angebot_zurueckgehalten[chromium]
+FAILED tests/test_oberflaeche.py::test_316_ac9_rechner_erster_besuch_keine_karte_angebot_zurueckgehalten[webkit]
+FAILED tests/test_notizen.py::test_316_ac10_neue_wortlaute_im_katalog_notiz_7_und_ihr_stand
+43 failed, 69 passed, 890 deselected in 745.88s (0:12:25)

@@ -9033,6 +9033,8 @@ async def test_280_ac7_im_hintergrund_keine_nachfrage(anhaenge_seite):
 
 VERSION_ZEILE = "So heißt die Version, die du gerade benutzt."
 WAS_IST_NEU = re.compile(r"^\s*Was ist neu")  # der Pfeil „›“ dahinter gehört nicht zum Namen
+INSTALLIEREN_316 = "Als App installieren"  # #316 (BED-09): Menüpunkt zwischen „Claude“ und „Was ist neu“
+PUNKT_316 = re.compile(r"^\s*Als App installieren\s*$")
 
 
 def konto_knopf(seite):
@@ -9123,8 +9125,9 @@ async def test_266_ac2_menue_mit_versionskopf_und_drei_punkten(buehne, monkeypat
     await expect(menue.get_by_text(VERSION_ZEILE, exact=True)).to_be_visible()
     farbe = await menue.get_by_text(wort, exact=True).evaluate("e => getComputedStyle(e).color")
     assert farbe == AKZENT["hell"]
-    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"), WAS_IST_NEU, re.compile(r"^\s*Claude\s*$"),  # #237 K4
-                                                              re.compile(r"^\s*Abmelden\s*$")])
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"),  # #237 K4
+                                                              re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316 BED-09
+                                                              WAS_IST_NEU, re.compile(r"^\s*Abmelden\s*$")])
     # Der Kopf ist kein Menüpunkt und steht über den Punkten; das Menü steht rechtsbündig unter dem Knopf.
     kopf = await menue.get_by_text(wort, exact=True).bounding_box()
     erster = await menuepunkt(seite, "Was ist neu").bounding_box()
@@ -9146,10 +9149,12 @@ async def test_266_ac3_tastatur_oeffnen_wandern_und_esc(buehne):
     await seite.keyboard.press("Enter")
     await expect(menuepunkt(seite, V_PRUEFEN)).to_be_focused()
     await expect(konto).to_have_attribute("aria-expanded", "true")
+    await seite.keyboard.press("ArrowDown")  # #316 BED-09: Claude, Als App installieren, Was ist neu, Abmelden
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, INSTALLIEREN_316)).to_be_focused()
     await seite.keyboard.press("ArrowDown")
     await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
-    await seite.keyboard.press("ArrowDown")
-    await expect(menuepunkt(seite, "Claude")).to_be_focused()
     await seite.keyboard.press("ArrowDown")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("ArrowDown")  # umlaufend
@@ -9285,8 +9290,8 @@ async def test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar(aiohttp_server, aioh
     await kurz_warten_266(seite)
     await expect(menue.get_by_text("Version", exact=True)).to_be_hidden()
     await expect(menue.get_by_text(VERSION_ZEILE, exact=True)).to_be_hidden()
-    await expect(menue.get_by_role("menuitem")).to_have_text([WAS_IST_NEU, re.compile(r"^\s*Claude\s*$"),
-                                                              re.compile(r"^\s*Abmelden\s*$")])
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+                                                              WAS_IST_NEU, re.compile(r"^\s*Abmelden\s*$")])
     await menuepunkt(seite, "Was ist neu").click()
     dialog = seite.get_by_role("dialog", name="Was ist neu")
     await expect(dialog).to_be_visible()
@@ -9337,7 +9342,7 @@ async def test_266_klarstellung_verborgene_menuepunkte_werden_uebersprungen(bueh
     await seite.keyboard.press("ArrowUp")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("ArrowUp")
-    await expect(menuepunkt(seite, "Claude")).to_be_focused()
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()  # #316: „Was ist neu“ steht jetzt vor „Abmelden“
     await seite.keyboard.press("ArrowDown")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("ArrowDown")
@@ -9408,7 +9413,7 @@ async def test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter(belege_seite):
     for taste in tasten:
         await konto.focus()
         await seite.keyboard.press("Enter")
-        await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+        await expect(menuepunkt(seite, "Claude")).to_be_focused()  # #316: ohne Helfer ist „Claude“ der erste Punkt
         await seite.keyboard.press(taste)
         await expect(konto_menue(seite)).to_be_hidden()
         assert not await seite.evaluate(imkonto), (taste, await seite.evaluate("document.activeElement.outerHTML.slice(0, 120)"))
@@ -9547,8 +9552,9 @@ async def test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu(helfer_diens
     await expect(knopf).to_have_text(V_PRUEFEN)
     await expect(status).to_have_text("")  # in Ruhe keine Statuszeile
     await frei_237(knopf)
-    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"), WAS_IST_NEU,
-                                                              re.compile(r"^\s*Claude\s*$"), re.compile(r"^\s*Abmelden\s*$")])
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"),
+                                                              re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+                                                              WAS_IST_NEU, re.compile(r"^\s*Abmelden\s*$")])
     assert await seite.evaluate(LAGE_237) == {"imMenue": True, "nachKopf": True, "vorNeu": True, "knopfNachStatus": True,
                                               "art": "button", "rolle": "menuitem", "marke": "BUTTON DIV",
                                               "live": None, "statusRolle": None, "gruppe": "group", "verborgen": "true",
@@ -9574,7 +9580,7 @@ async def test_237_ac1_tastatur_im_menue_mit_block(versionen):
     await seite.keyboard.press("Enter")
     await expect(knopf).to_be_focused()
     await seite.keyboard.press("ArrowDown")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()  # #316 BED-09: nach dem Block kommt „Claude“
     await seite.keyboard.press("ArrowUp")
     await expect(knopf).to_be_focused()
     await seite.keyboard.press("ArrowUp")  # umlaufend
@@ -9605,13 +9611,13 @@ async def test_237_ac1_ohne_helfer_kein_block_menue_wie_266(aiohttp_server, aioh
     await kurz_warten_266(seite)
     await expect(seite.locator("#versionBlock")).to_have_count(1)  # das Markup steht da, bleibt aber verborgen
     await expect(seite.locator("#versionBlock")).to_be_hidden()
-    await expect(menue.get_by_role("menuitem")).to_have_text([WAS_IST_NEU, re.compile(r"^\s*Claude\s*$"),
-                                                              re.compile(r"^\s*Abmelden\s*$")])
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+                                                              WAS_IST_NEU, re.compile(r"^\s*Abmelden\s*$")])
     await konto_knopf(seite).click()
     await expect(menue).to_be_hidden()
     await konto_knopf(seite).focus()
     await seite.keyboard.press("Enter")
-    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()  # der verborgene Block wird übersprungen
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()  # der verborgene Block wird übersprungen (#316: Claude zuerst)
     await seite.keyboard.press("ArrowUp")
     await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
     await seite.keyboard.press("Escape")
@@ -9921,6 +9927,283 @@ def test_237_ac12_texte_im_katalog_und_nicht_in_app_js():
     for wort in (V_PRUEFEN, "Prüfe", "Neue Version wird geladen", "Es gibt keine neuere Version", "Ohne Netz nicht",
                  "Gerade nicht prüfbar", "Neue Version verfügbar"):
         assert wort not in quelle, wort
+
+
+# ==== #316: Hilfe zum Installieren dauerhaft im Konto-Menü (docs/specs/fast/installierhilfe-konto-menue.md) ==========
+# PWA-24/BED-09: „Als App installieren“ nach „Claude“, vor „Was ist neu“; ein Tipp zeigt die Karte #installieren unten,
+# unabhängig vom Merker. Gerätekennung je Test, Merker per localStorage vorbelegt, das Angebot des Browsers ist das
+# nachgestellte `ANGEBOT` aus #285 mit gezähltem prompt(). Die Wortlaute stehen wörtlich wie in der Spec; dass sie im
+# Katalog stehen, prüft tests/test_notizen.py (AC-10). Alle Daten sind erfunden.
+RECHNER_CHROME = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/130.0.0.0 Safari/537.36")
+MAC_SAFARI = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+              "Version/18.0 Safari/605.1.15")
+TITEL_HANDY_316, TITEL_RECHNER_316 = "BuHa auf den Startbildschirm", "BuHa als App installieren"
+SATZ_316 = "Dann öffnet sich BuHa wie eine eigene App, ohne Adresszeile."
+MAC_316 = "In Safari oben im Menü „Ablage“ auf „Zum Dock hinzufügen“ klicken."
+SONST_316 = "Im Menü des Browsers gibt es dafür „App installieren“ oder „Zum Startbildschirm hinzufügen“."
+IPHONE_SCHRITTE_316 = ["In Safari auf „Teilen“ tippen. Fehlt der Knopf, lange auf die Adresszeile drücken.",
+                       "„Zum Home-Bildschirm“ wählen.", "Auf „Hinzufügen“ tippen."]
+ANDROID_SCHRITTE_316 = ["Oben rechts auf die drei Punkte tippen.",
+                        "„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen."]
+MERKER_316 = "try { localStorage.setItem('buha-installhinweis', '1'); } catch {}"
+ALS_APP_316 = {
+    "standalone": "Object.defineProperty(navigator, 'standalone', { get: () => true })",
+    "display-mode": "{ const m = matchMedia.bind(window); window.matchMedia = q => q === '(display-mode: standalone)' "
+                    "? { matches: true, addEventListener() {} } : m(q); }"}
+
+
+@pytest.fixture
+async def geraet_316(aiohttp_server, aiohttp_unused_port, browser, buha):
+    """`oeffnen(ua, merker=False, skript=None)`: angemeldete Startseite mit der Kennung `ua`; iPhone und Android als Handy
+    mit Berührung, sonst als Rechner ohne Berührung (ein Mac mit Berührung gälte als iPad). Ohne Helfer, also ohne
+    Versionsknopf im Menü."""
+    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
+    kontexte = []
+
+    async def oeffnen(ua, merker=False, skript=None):
+        handy = ua in (IPHONE_SAFARI, ANDROID)
+        groesse = HANDY if handy else DESKTOP
+        kontext = await browser.new_context(viewport={"width": groesse[0], "height": groesse[1]}, locale="de-DE",
+                                            user_agent=ua, has_touch=handy, service_workers="block")
+        kontexte.append(kontext)
+        await buha.anmelden_im_browser(kontext, adresse)
+        seite = await kontext.new_page()
+        if merker:
+            await seite.add_init_script(MERKER_316)
+        if skript:
+            await seite.add_init_script(skript)
+        await seite.goto(adresse + "/")
+        await geladen(seite)
+        return seite
+
+    yield oeffnen
+    for k in kontexte:
+        await k.close()
+
+
+async def installieren_waehlen_316(seite):
+    """Öffnet „Konto“ und tippt „Als App installieren“; das Menü schließt sich, die Karte steht unten."""
+    await konto_oeffnen(seite)
+    await menuepunkt(seite, INSTALLIEREN_316).click()
+    await expect(konto_menue(seite)).to_be_hidden()
+    await expect(konto_knopf(seite)).to_have_attribute("aria-expanded", "false")
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_visible()
+    return karte
+
+
+async def saetze_316(karte, sichtbar):
+    """Der Satz aus #285 steht immer da; von den Sätzen für den Rechner genau `sichtbar` (oder keiner)."""
+    await expect(karte.get_by_text(SATZ_316, exact=True)).to_be_visible()
+    for satz in (MAC_316, SONST_316):
+        if satz == sichtbar:
+            await expect(karte.get_by_text(satz, exact=True)).to_be_visible()
+        else:
+            await expect(karte.get_by_text(satz, exact=True)).to_be_hidden()
+
+
+async def test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten(geraet_316):
+    """GIVEN angemeldet am Rechner im Browser (Chromium ohne Angebot, ohne Helfer) / WHEN man „Konto“ öffnet / THEN
+    stehen „Claude“, „Als App installieren“, „Was ist neu“, „Abmelden“ in dieser Reihenfolge, und die Pfeiltasten
+    wandern über alle (umlaufend)."""
+    seite = await geraet_316(RECHNER_CHROME)
+    await expect(seite.locator("#installieren")).to_be_hidden()  # von selbst kommt am Rechner keine Karte (#285)
+    menue = await konto_oeffnen(seite)
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316, WAS_IST_NEU,
+                                                              re.compile(r"^\s*Abmelden\s*$")])
+    punkt = menuepunkt(seite, INSTALLIEREN_316)
+    await expect(punkt).to_have_attribute("id", "kontoInstallieren")
+    await expect(punkt.locator("svg")).to_have_count(0)  # ohne Pfeil
+    await konto_knopf(seite).click()
+    await expect(menue).to_be_hidden()
+    await konto_knopf(seite).focus()
+    await seite.keyboard.press("Enter")
+    reihe = ["Claude", INSTALLIEREN_316, "Was ist neu", "Abmelden", "Claude"]
+    await expect(menuepunkt(seite, reihe[0])).to_be_focused()
+    for name in reihe[1:]:
+        await seite.keyboard.press("ArrowDown")
+        await expect(menuepunkt(seite, name)).to_be_focused()
+    for name in ["Abmelden", "Was ist neu", INSTALLIEREN_316, "Claude"]:
+        await seite.keyboard.press("ArrowUp")
+        await expect(menuepunkt(seite, name)).to_be_focused()
+    await seite.keyboard.press("Escape")
+    await expect(menue).to_be_hidden()
+
+
+async def test_316_ac2_rechner_karte_mit_satz_verstanden_und_erneut(geraet_316):
+    """GIVEN AC-1 / WHEN man „Als App installieren“ wählt / THEN schließt sich das Menü, unten steht die Karte mit
+    „BuHa als App installieren“, dem Satz, dem Satz für andere Browser und „Verstanden“; „Verstanden“ schließt sie und
+    setzt den Merker, ein zweiter Aufruf aus dem Menü zeigt sie wieder."""
+    seite = await geraet_316(RECHNER_CHROME)
+    karte = await installieren_waehlen_316(seite)
+    await expect(karte.locator("strong")).to_have_text(TITEL_RECHNER_316)
+    await saetze_316(karte, SONST_316)
+    await expect(karte.locator("li:visible")).to_have_count(0)
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+    kasten = await karte.bounding_box()
+    assert kasten["y"] > DESKTOP[1] / 2  # unten (BED-01)
+    await karte.get_by_role("button", name="Verstanden").click()
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate("localStorage.getItem('buha-installhinweis')") is not None
+    karte = await installieren_waehlen_316(seite)
+    await expect(karte.locator("strong")).to_have_text(TITEL_RECHNER_316)
+    await saetze_316(karte, SONST_316)
+
+
+async def test_316_ac3_iphone_safari_merker_gesetzt_drei_schritte_ueber_der_leiste(geraet_316):
+    """GIVEN ein iPhone in Safari, auf dem „Verstanden“ schon getippt wurde (Merker gesetzt) / WHEN man im Konto-Menü
+    „Als App installieren“ wählt / THEN zeigt die Karte „BuHa auf den Startbildschirm“, die drei iPhone-Schritte und
+    „Verstanden“, vollständig oberhalb der Navigationsleiste."""
+    seite = await geraet_316(IPHONE_SAFARI, merker=True)
+    await expect(seite.locator("#installieren")).to_be_hidden()  # von selbst nicht mehr
+    karte = await installieren_waehlen_316(seite)
+    await expect(karte.locator("strong")).to_have_text(TITEL_HANDY_316)
+    await saetze_316(karte, None)
+    await expect(karte.locator("li:visible")).to_have_text(IPHONE_SCHRITTE_316)
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+    kasten, nav = await karte.bounding_box(), await seite.locator("#nav").bounding_box()
+    assert kasten["y"] >= 0 and kasten["y"] + kasten["height"] <= nav["y"]
+    await karte.get_by_role("button", name="Verstanden").click()
+    await expect(karte).to_be_hidden()
+
+
+@pytest.mark.parametrize("ua", [ANDROID, RECHNER_CHROME], ids=["android", "rechner"])
+async def test_316_ac4_angebot_nach_dem_hinweis_installieren_genau_einmal(geraet_316, ua):
+    """GIVEN ein Gerät, dessen Browser die Installation anbietet, Merker schon gesetzt (das Angebot kam erst nach dem
+    Hinweis) / WHEN man den Menüpunkt wählt / THEN zeigt die Karte „Später“ und „Installieren“ ohne Schritte;
+    „Installieren“ ruft das Angebot genau einmal auf und schließt die Karte; ein weiterer Aufruf zeigt danach die
+    Variante ohne Angebot."""
+    seite = await geraet_316(ua, merker=True)
+    zurueckgehalten = await seite.evaluate(ANGEBOT)
+    # Android: der Hinweis ist erledigt, die Leiste des Browsers bleibt (AC-9); am Rechner hält BuHa das Angebot immer.
+    assert zurueckgehalten is (ua == RECHNER_CHROME)
+    await seite.wait_for_timeout(300)
+    karte = seite.locator("#installieren")
+    await expect(karte).to_be_hidden()  # das Angebot allein bringt keine Karte
+    karte = await installieren_waehlen_316(seite)
+    await expect(karte.locator("strong")).to_have_text(TITEL_HANDY_316 if ua == ANDROID else TITEL_RECHNER_316)
+    await expect(karte.locator("button:visible")).to_have_text(["Später", "Installieren"])
+    await expect(karte.locator("li:visible")).to_have_count(0)
+    await saetze_316(karte, None)
+    await karte.get_by_role("button", name="Installieren").click()
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate("window.angebote") == 1
+    karte = await installieren_waehlen_316(seite)  # das Angebot ist verbraucht
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+    if ua == ANDROID:
+        await expect(karte.locator("li:visible")).to_have_text(ANDROID_SCHRITTE_316)
+        await saetze_316(karte, None)
+    else:
+        await expect(karte.locator("li:visible")).to_have_count(0)
+        await saetze_316(karte, SONST_316)
+    await karte.get_by_role("button", name="Verstanden").click()
+    await expect(karte).to_be_hidden()
+    assert await seite.evaluate("window.angebote") == 1
+
+
+async def test_316_ac5_mac_safari_satz_zum_dock(geraet_316):
+    """GIVEN ein Mac in Safari (ohne Berührung), erster Besuch / WHEN man den Menüpunkt wählt / THEN zeigt die Karte
+    „BuHa als App installieren“, den Satz und „In Safari oben im Menü „Ablage“ auf „Zum Dock hinzufügen“ klicken.“ mit
+    „Verstanden“; von selbst kam vorher keine Karte."""
+    seite = await geraet_316(MAC_SAFARI)
+    await seite.wait_for_timeout(300)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+    karte = await installieren_waehlen_316(seite)
+    await expect(karte.locator("strong")).to_have_text(TITEL_RECHNER_316)
+    await saetze_316(karte, MAC_316)
+    await expect(karte.locator("li:visible")).to_have_count(0)
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+
+
+async def test_316_ac6_android_ohne_angebot_merker_gesetzt_zwei_schritte(geraet_316):
+    """GIVEN ein Android-Handy ohne Angebot, Merker gesetzt / WHEN man den Menüpunkt wählt / THEN zeigt die Karte die
+    zwei Android-Schritte und „Verstanden“."""
+    seite = await geraet_316(ANDROID, merker=True)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+    karte = await installieren_waehlen_316(seite)
+    await expect(karte.locator("strong")).to_have_text(TITEL_HANDY_316)
+    await saetze_316(karte, None)
+    await expect(karte.locator("li:visible")).to_have_text(ANDROID_SCHRITTE_316)
+    await expect(karte.locator("button:visible")).to_have_text(["Verstanden"])
+
+
+@pytest.mark.parametrize("ua,wie", [(IPHONE_SAFARI, "standalone"), (RECHNER_CHROME, "display-mode")],
+                         ids=["iphone-standalone", "rechner-display-mode"])
+async def test_316_ac7_installierte_app_ohne_menuepunkt(geraet_316, ua, wie):
+    """GIVEN BuHa läuft als installierte App (`navigator.standalone` oder `display-mode: standalone`) / WHEN man
+    „Konto“ öffnet / THEN fehlt „Als App installieren“ (das Markup steht, bleibt verborgen), und die Pfeiltasten
+    überspringen ihn."""
+    seite = await geraet_316(ua, skript=ALS_APP_316[wie])
+    menue = await konto_oeffnen(seite)
+    await expect(seite.locator("#kontoInstallieren")).to_have_count(1)
+    await expect(seite.locator("#kontoInstallieren")).to_be_hidden()
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), WAS_IST_NEU,
+                                                              re.compile(r"^\s*Abmelden\s*$")])
+    await konto_knopf(seite).click()
+    await expect(menue).to_be_hidden()
+    await konto_knopf(seite).focus()
+    await seite.keyboard.press("Enter")
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("ArrowUp")
+    await expect(menuepunkt(seite, "Claude")).to_be_focused()
+    await seite.keyboard.press("Escape")
+
+
+@pytest.mark.parametrize("versionen", [{"ua": RECHNER_CHROME}], indirect=True)
+@pytest.mark.parametrize("fall", ["neue version", "aktualisiert"])
+async def test_316_ac8_installieren_karte_steht_allein_versionskarte_kommt_wieder(versionen, fall):
+    """GIVEN eine neue Version wartet (bzw. „Aktualisiert“ ist fällig) und ihre Karte ist sichtbar / WHEN man den
+    Menüpunkt wählt / THEN ist nur die Installieren-Karte sichtbar; nach „Verstanden“ erscheint die Versionskarte
+    wieder (BED-02)."""
+    seite, ausliefern = versionen
+    neu = seite.locator("#neu")
+    if fall == "neue version":
+        ausliefern("eins")
+        await seite.evaluate(NACHSEHEN)
+    else:
+        await seite.evaluate("localStorage.setItem('buha-notiz-gesehen', '0')")
+        await seite.reload()
+        await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+    await expect(neu).to_be_visible(timeout=15000)
+    karte = await installieren_waehlen_316(seite)
+    await expect(neu).to_be_hidden()
+    await expect(karte.locator("strong")).to_have_text(TITEL_RECHNER_316)
+    await karte.get_by_role("button", name="Verstanden").click()
+    await expect(karte).to_be_hidden()
+    await expect(neu).to_be_visible()
+    if fall == "aktualisiert":
+        await expect(seite.locator("#neuTitel")).to_have_text("Aktualisiert")
+
+
+async def test_316_ac9_android_mit_merker_kein_preventdefault_angebot_im_menue(geraet_316):
+    """GIVEN Android mit gesetztem Merker / WHEN der Browser `beforeinstallprompt` schickt / THEN ruft BuHa kein
+    `preventDefault` auf (die Leiste des Browsers bleibt), zeigt keine Karte von selbst, merkt das Angebot aber: im
+    Konto-Menü erscheint der Knopf „Installieren“."""
+    seite = await geraet_316(ANDROID, merker=True)
+    assert await seite.evaluate(ANGEBOT) is False
+    await seite.wait_for_timeout(300)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+    karte = await installieren_waehlen_316(seite)
+    await expect(karte.get_by_role("button", name="Installieren")).to_be_visible()
+    await expect(karte.locator("button:visible")).to_have_text(["Später", "Installieren"])
+
+
+async def test_316_ac9_rechner_erster_besuch_keine_karte_angebot_zurueckgehalten(geraet_316):
+    """GIVEN ein erster Besuch am Rechner (kein Merker) / WHEN die Seite geladen ist und der Browser die Installation
+    anbietet / THEN kommt wie in #285 keine Karte von selbst; BuHa hält das Angebot aber zurück (`preventDefault`) und
+    bietet es im Menü an."""
+    seite = await geraet_316(RECHNER_CHROME)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+    assert await seite.evaluate(ANGEBOT) is True
+    await seite.wait_for_timeout(300)
+    await expect(seite.locator("#installieren")).to_be_hidden()
+    karte = await installieren_waehlen_316(seite)
+    await expect(karte.locator("button:visible")).to_have_text(["Später", "Installieren"])
+
+
 # ==== #254: Beleg an BuHa geben, Schritt 3: überall hineinziehen und Ergebnis zeigen ================================
 # Spec docs/specs/fast/beleg-geben-oberflaeche.md. Ziehen per synthetischem DataTransfer; alle Daten sind erfunden.
 

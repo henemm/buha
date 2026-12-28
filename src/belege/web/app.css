@@ -69,7 +69,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.quiet{background:var(--col);color:var(--ink)}
 .neu{position:fixed;inset:auto 0 calc(20px + env(safe-area-inset-bottom,0px)) 0;margin:0 auto;width:fit-content;max-width:min(calc(100% - 32px),26rem);z-index:7;display:flex;flex-direction:column;gap:6px;background:var(--surface);color:var(--ink);border-radius:16px;padding:12px 12px 12px 16px;box-shadow:0 8px 24px -6px rgba(0,0,0,.4)}
-.neu p{margin:0;color:var(--muted)}
+.neu p,#installierenRechner{margin:0;color:var(--muted)}
 .neu-zeile{display:flex;justify-content:flex-end;align-items:center;gap:10px}
 /* #238: Neuerungen in Tintenfarbe, Einzelheiten gedämpft, der Knopf für die Einzelheiten links in der Akzentfarbe */
 .neu p.notiz{color:var(--ink)}
