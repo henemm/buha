@@ -27,7 +27,7 @@ ADRESSE_MAX = 254
 _IMMER = {"immer", "alle", "jede", "jeden", "jedes", "stets", "monatlich", "regelmaessig"}
 _STAND = {"hinweis": "wartet", "vorschlag": "vorschlag", "uebernommen": "erledigt", "verworfen": "verworfen",
           "rueckfrage": "rueckfrage", "antwort": "wartet",
-          "ticket": "ticket"}  # #244: Ticket zum fehlenden Abrufweg angelegt  # #206: Rückfrage von Claude, Antwort des Betreibers
+          "ticket": "ticket", "ausweg": "ausweg"}  # #401: direkter Weg statt weiterer Rückfrage  # #244: Ticket zum fehlenden Abrufweg angelegt  # #206: Rückfrage von Claude, Antwort des Betreibers
 VERSUCHE = 3  # #206: so viele Fehler auf den jüngsten Eintrag, dann „ungedeutet“
 REGELN_MAX, ENTSCHEIDUNGEN_MAX = 30, 20  # #248: so viele Regeln und übernommene Vorschläge sieht Claude, die neuesten
 _ANHANG = "anhang:"  # #207: Hinweise zu Anhängen (anhanghinweis.PRAEFIX; Import wäre zirkulär)
