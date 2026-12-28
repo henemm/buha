@@ -40,6 +40,7 @@ TEXTE = {
     "notiz.1.punkt.2": "Nach dem Aktualisieren zeigt BuHa einmal, was seit deinem letzten Besuch neu ist.",
     "notiz.1.punkt.3": "Jede Version hat einen Namen aus zwei Wörtern; du findest ihn unter „Tastenkürzel“.",
     "notiz.2.satz": "Auf dem Handy erklärt BuHa jetzt, wie es auf den Startbildschirm kommt.",
+    "notiz.3.satz": "Die Zahl an „Aufgaben“ stimmt jetzt auch, wenn du während einer Entscheidung die Ansicht wechselst.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
