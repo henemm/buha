@@ -34,6 +34,7 @@ Gesamtbestand der Entscheidungen: [docs/adr/](docs/adr/README.md); die Liste hie
 - **Dieses Projekt ist öffentlich. Keine echten Belegdaten** in Code, Tests, Doku, Issues, Kommentaren oder Bildschirmfotos; nur erfundene. Auch keine Auszählungen, Messwerte, Beträge, Kontostände oder Namen aus dem eigenen Bestand; Messungen am echten Bestand bleiben auf dem Server.
 - Aufgabennummern bis #147 in Doku und Code gehören zum nicht öffentlichen Vorgängerprojekt und haben hier keine Entsprechung.
 - **Echte Belege lesen und daraus lernen, ohne zu fragen** (nur lesend, auch über die Abnahme-Instanz, #62). Die Regel „keine echten Belegdaten“ betrifft nur Code, Tests, Doku und Issues, auch keine Bildschirmfotos echter Belege dort.
+- **Reparaturen an den eigenen Prüfungen** (wackelnde oder zeitabhängige Tests, Prüftechnik) startet der Leitstand ohne Rückfrage; alles in BuHa Sichtbare fragt weiter den Betreiber ([ADR-0039](docs/adr/0039-pruefungen-reparieren-ohne-rueckfrage.md)).
 
 ### Täglicher Lauf
 
