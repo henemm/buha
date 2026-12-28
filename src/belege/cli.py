@@ -222,7 +222,11 @@ def cmd_finom(args, k: config.Konfiguration) -> int:
 
 
 def cmd_zuordnen(args, k: config.Konfiguration) -> int:
-    """Zahlungen und Belege nach festen Regeln zuordnen (#19); Archiv, Index und transaktion nur lesen; 1: Archiv liefert nicht."""
+    """Zahlungen und Belege nach festen Regeln zuordnen (#19); Archiv, Index und transaktion nur lesen; 1: Archiv liefert nicht.
+    #399: in der Merkliste nur die Angaben offener, in BuHa gegebener Dateien neu (läuft im täglichen Lauf unter dessen Sperre)."""
+    zustand = kern.lade_zustand(k.zustand_pfad)  # #399: gegebene Dateien neu auslesen, für die Vorschläge in BuHa
+    if vorlage.lies_hochgeladene_neu(zustand, vorlage.hochgeladen_ordner(k.zustand_pfad), k.regeln):
+        kern.speichere_zustand(k.zustand_pfad, zustand)
     speicher = zuordnung.Speicher(k.zustand_pfad.parent / "bewegungen.sqlite")
     transaktionen, alte, zwischen = speicher.lese()
     eintraege, neu, arch = manifest.lese_index(k.index_pfad), {}, None
