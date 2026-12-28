@@ -97,6 +97,17 @@ Versionswort (#236, fehlt, wenn keins bekannt ist), „Was ist neu“ (Dialog mi
 trägt „Diese Version“), „Claude“ und „Abmelden“ (dieselbe Abmeldung wie zuvor). Das Versionswort steht nicht mehr im
 Tastenkürzel-Blatt. Markup in `index.html`, Steuerung in `app.js`, Wortlaute im Textkatalog.
 
+**Auf Neueres prüfen (#237, Kopie von Paula #25, ADR-0033):** Ist der Helfer angemeldet, steht im Konto-Menü direkt unter
+dem Versionskopf der Block `#versionBlock` mit Statuszeile und dem ersten Menüpunkt „Auf Neueres prüfen“. Der Tipp schließt
+das Menü nicht; `helferPruefen()` ruft `reg.update()` und, wenn danach nichts lädt oder wartet, genau ein zweites Mal
+(der Browser kann den Tipp mit einer laufenden Prüfung zusammenlegen). Lädt eine Fassung, wartet die App bis 90 s darauf.
+Rückmeldungen: „Prüfe …“, „Neue Version wird geladen …“, „Aktuell: Es gibt keine neuere Version.“, „Ohne Netz nicht prüfbar.“,
+„Gerade nicht prüfbar. Bitte später noch einmal.“ (bei Fehler, verworfenem oder zu langsamem Laden, nie „Aktuell“). Wartet
+eine Fassung, auch nach „Später“ auf der Karte, heißt der Menüpunkt „Aktualisieren“ und wechselt über `uebernehmen()`
+sofort. `versionBlock()` leitet den Zustand ab und schreibt den Text auch in die versteckte Ansage `#versionAnsage`
+außerhalb des Menüs (axe erlaubt im Menü keine Live-Region). Bekannte Grenze: Bei ungespeichertem Text in einem
+Eingabefeld meldet die Prüfung „Aktuell“, obwohl eine Fassung wartet (#326).
+
 **Zeitgrenze für Anfragen (#239, Muster von Kotoba #72, ADR-0033):** Jeder Abruf der Web-App läuft über `anfrage()` in `app.js`
 mit `AbortController`; die Grenze gilt auch für das Lesen des Antworttexts (eine Antwort, die beginnt und stockt, hängt sonst
 ohne Ende). Ein Abbruch zählt als Netzfehler („Keine Verbindung.“ mit „Erneut versuchen“ bzw. „Nochmal“). Kurz, 10 s: Listen,
