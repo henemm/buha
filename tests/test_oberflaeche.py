@@ -663,7 +663,8 @@ async def test_12_ac7_suche_auf_dem_geraet(belege_seite):
     seite = await belege_seite()
     zeilen = seite.locator("#belegListe .zeile")
     await expect(zeilen).to_have_count(3)
-    api = lambda: [a for a in seite.anfragen if "/api/" in a]  # noqa: E731
+    # Gerätemeldungen (#286) gehen zeitversetzt hinaus und sind kein Datenabruf (#362)
+    api = lambda: [a for a in seite.anfragen if "/api/" in a and "/api/geraetelog" not in a]  # noqa: E731
     anfragen = len(api())
     suche = seite.get_by_placeholder("Suchen: Absender, Betreff, Datei")
     await suche.fill("HOSTING")
