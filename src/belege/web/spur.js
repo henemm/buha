@@ -11,7 +11,7 @@ const WORTE = new Set(['api', 'app', 'gesundheit', 'texte', 'de', 'aufgaben', 'u
   'aufheben', 'automatik', 'beleg', 'pruefen', 'zuordnen', 'suche', 'fund', 'ablehnen', 'quelle', 'buchungen', 'entscheiden',
   'privat', 'sw.js', 'belege', 'geraetelog', 'manifest.webmanifest', 'mcp', 'finom', 'verbinden', 'rueckruf', 'token',
   'register', 'authorize', '.well-known', 'oauth-protected-resource', 'oauth-authorization-server', 'anmeldung', 'code',
-  'abmelden', 'version', 'ablegen', 'claude', 'trennen']);
+  'abmelden', 'version', 'ablegen', 'claude', 'trennen', 'stimmt-nicht']);
 
 let zeilen = null, gesendet = 0, geraet = null, schreibUhr = 0, laeuft = null, takt = 0, erwartet = 0, anfrageNr = 0;
 const offen = new Map(); // laufende Anfragen: Nummer -> { pfad, beginn, stufe }

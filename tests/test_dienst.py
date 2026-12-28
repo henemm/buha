@@ -302,8 +302,28 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.22.punkt.3": "Vorsteuer wird dabei nicht abgezogen, dafür braucht es eine echte Rechnung.",
         "notiz.23.satz": "Sagst du im Hinweis, dass es keine Rechnung gibt, fragt BuHa nicht mehr danach, sondern schlägt dir einen Eigenbeleg vor.",  # #361
         "notiz.23.punkt.1": "Findet BuHa zu einer Ausgabe keinen Beleg, nennt es jetzt auch den Weg zum Eigenbeleg.",
+    "notiz.24.satz": "Beim Prüfen einer Buchung gibt es jetzt neben „Stimmt so“ auch „Stimmt nicht“.",  # #377
+    "notiz.24.punkt.1": "„Das ist kein Beleg“ nimmt die Datei aus der Prüfung und aus dem Paket ans Steuerbüro; die Zahlung ist wieder offen.",
+    "notiz.24.punkt.2": "„Falsche Zahlung“ löst nur die Zuordnung, der Beleg bleibt zum Prüfen.",
+    "notiz.24.punkt.3": "Mit „Rückgängig“ nimmst du es zurück. Die Datei im Archiv bleibt immer unverändert.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
+        "pruefen.nicht": "Stimmt nicht",  # #377
+        "pruefen.nicht.titel": "Was stimmt nicht?",  # #377
+        "pruefen.nicht.kein": "Das ist kein Beleg",  # #377
+        "pruefen.nicht.kein.hinweis": "Werbung, Doppel oder Mail ohne Rechnung. Die Datei bleibt im Archiv, kommt aber nicht ins Paket.",  # #377
+        "pruefen.nicht.falsch": "Falsche Zahlung",  # #377
+        "pruefen.nicht.falsch.hinweis": "Der Beleg gehört nicht zu dieser Zahlung. Er bleibt zum Prüfen, die Zahlung wird wieder offen.",  # #377
+        "pruefen.nicht.abbrechen": "Abbrechen",  # #377
+        "pruefen.nicht.kein.fertig": "Kein Beleg: {datei}",  # #377
+        "pruefen.nicht.kein.zahlung": "Kein Beleg: {datei}. Die Zahlung ist wieder offen.",  # #377
+        "pruefen.nicht.falsch.fertig": "Zuordnung gelöst: {datei}",  # #377
+        "pruefen.nicht.falsch.zahlung": "Zuordnung gelöst: {datei}. Die Zahlung ist wieder offen.",  # #377
+        "pruefen.nicht.nichts.falsch": "Dieser Beleg gehört zu keiner Zahlung. Es gibt nichts zu lösen.",  # #377
+        "pruefen.nicht.zurueck.fehler": "Das lässt sich nicht mehr zurücknehmen.",  # #377
+        "pruefen.nicht.schon": "Dieser Beleg ist inzwischen als kein Beleg markiert.",  # #377
+        "beleg.pruefung": "Prüfung",  # #377
+        "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
@@ -8222,3 +8242,104 @@ async def test_361_nach_dem_ausweg_wird_der_geforderte_eigenbeleg_sofort_erstell
     antwort = await _hinweis_205(c, "Z1", "Eigenbeleg für Parken in Musterstadt")  # genau so, wie es der Ausweg sagt
     assert antwort.status == 200 and (await antwort.json())["eigenbeleg"] is True
     assert "Parken in Musterstadt" in _archiv_361(c)[0][1] and [z[3] for z in _zuordnung_zeilen(c)] == ["eigenbeleg"]
+
+
+# ---- #377: „Stimmt nicht“ in der Prüfansicht (ADR-0041) ---------------------------------------------------------
+
+async def _mit_zahlung_377(buchungen_client):
+    """Hosting-Beleg an einer erfundenen Zahlung; gibt (Client, sha) zurück."""
+    from belege import zuordnung
+    from conftest import zahlung
+
+    c = await buchungen_client()
+    c.m.zahlungen([zahlung("Z-377", "2026-12-12", -11900, "Beispiel Hosting GmbH")])
+    sha = c.sha["hosting-4471.pdf"]
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [("Z-377", sha, 11900, "name")], "2026-12-13T05:17:00+00:00")
+    return c, sha
+
+
+def _stimmt_nicht(c, sha, grund):
+    return c.post_an(f"/api/buchungen/{sha}/stimmt-nicht", json={"grund": grund})
+
+
+async def test_377_kein_beleg_markiert_loest_die_zahlung_und_verschwindet_aus_der_pruefung(buchungen_client):
+    c, sha = await _mit_zahlung_377(buchungen_client)
+    antwort = await _stimmt_nicht(c, sha, "kein-beleg")
+    assert antwort.status == 200 and await antwort.json() == {"zahlungen": ["Z-377"]}
+    assert sha not in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+    belege = (await (await c.get("/api/belege", headers=c.kopf)).json())["belege"]
+    assert next(b for b in belege if b["sha256"] == sha)["kein_beleg"]
+    assert all("kein_beleg" not in b for b in belege if b["sha256"] != sha)
+    assert [z["finom_id"] for z in (await _aufgaben(c))["zahlungen"]] == ["Z-377"]
+
+
+async def test_377_falsche_zahlung_loest_nur_die_zuordnung_der_beleg_bleibt_pruefbar(buchungen_client):
+    c, sha = await _mit_zahlung_377(buchungen_client)
+    antwort = await _stimmt_nicht(c, sha, "falsche-zahlung")
+    assert antwort.status == 200 and await antwort.json() == {"zahlungen": ["Z-377"]}
+    assert sha in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+    belege = (await (await c.get("/api/belege", headers=c.kopf)).json())["belege"]
+    assert all("kein_beleg" not in b for b in belege)
+
+
+async def test_377_zurueck_stellt_den_vorherigen_stand_her(buchungen_client):
+    c, sha = await _mit_zahlung_377(buchungen_client)
+    await _stimmt_nicht(c, sha, "kein-beleg")
+    antwort = await c.post_an(f"/api/buchungen/{sha}/stimmt-nicht/zurueck")
+    assert antwort.status == 200 and await antwort.json() == {"zahlungen": ["Z-377"]}
+    assert sha in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+    assert (await _aufgaben(c))["zahlungen"] == []
+    zweite = await c.post_an(f"/api/buchungen/{sha}/stimmt-nicht/zurueck")
+    assert zweite.status == 409 and await zweite.json() == {"fehler": "nichts"}
+
+
+async def test_377_nichts_zu_tun_ist_409_und_ungueltiges_400_404(buchungen_client):
+    c, sha = await _mit_zahlung_377(buchungen_client)
+    andere = c.sha["mobilfunk-12.pdf"]  # an keiner Zahlung
+    antwort = await _stimmt_nicht(c, andere, "falsche-zahlung")
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "nichts"}
+    assert (await _stimmt_nicht(c, sha, "quatsch")).status == 400
+    assert (await c.post_an(f"/api/buchungen/{sha}/stimmt-nicht", data=b"kein json")).status == 400
+    assert (await _stimmt_nicht(c, "a" * 64, "kein-beleg")).status == 404
+    assert (await _stimmt_nicht(c, "kein-sha", "kein-beleg")).status == 404
+    assert (await _stimmt_nicht(c, sha, "kein-beleg")).status == 200
+    assert (await _stimmt_nicht(c, sha, "kein-beleg")).status == 409  # schon markiert
+
+
+async def test_377_belegter_lauf_409_lauf_und_nichts_geschrieben(buchungen_client):
+    import fcntl
+
+    c, sha = await _mit_zahlung_377(buchungen_client)
+    with open(c.m.sperre, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        antwort = await _stimmt_nicht(c, sha, "kein-beleg")
+        assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
+    assert (await _stimmt_nicht(c, sha, "kein-beleg")).status == 200
+
+
+async def test_377_stimmt_so_auf_markierten_beleg_wird_abgefangen(buchungen_client):
+    c, sha = await _mit_zahlung_377(buchungen_client)
+    await _stimmt_nicht(c, sha, "kein-beleg")
+    antwort = await c.entscheiden(sha, lieferant=70101, konto=4920, steuer="401")
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "kein-beleg"}
+    assert _entscheidungen(c) == []
+
+
+async def test_377_nur_lesen_403_nichts_geschrieben(buchungen_client):
+    c = await buchungen_client(BUHA_NUR_LESEN="1")
+    sha, roh = c.sha["hosting-4471.pdf"], None
+    c.m.zahlungen([])
+    roh = c.m.bewegungen.read_bytes()
+    for pfad, koerper in ((f"/api/buchungen/{sha}/stimmt-nicht", {"grund": "kein-beleg"}),
+                          (f"/api/buchungen/{sha}/stimmt-nicht/zurueck", None)):
+        antwort = await c.post_an(pfad, json=koerper)
+        assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
+    assert c.m.bewegungen.read_bytes() == roh
+
+
+async def test_377_eigenbeleg_ist_in_den_vorschlaegen_gekennzeichnet(buchungen_client):
+    from conftest import buchung
+
+    c = await buchungen_client([buchung("eigenbeleg-parken.pdf", quelle="eigenbeleg"), buchung("hosting-4471.pdf")])
+    liste = {b["dateiname"]: b for b in (await _aufgaben(c))["buchungen"]}
+    assert liste["eigenbeleg-parken.pdf"]["eigenbeleg"] is True and "eigenbeleg" not in liste["hosting-4471.pdf"]

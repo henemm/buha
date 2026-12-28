@@ -570,7 +570,7 @@ NAMEN_22 = [(70101, "Beispiel Hosting GmbH", "lieferant"), (70102, "Beispiel Mob
 def buchung(dateiname: str, *, lieferant=70101, konto=4920, schluessel="401", saetze=("19",),
             gruende=("Lieferant mehrdeutig",), datum="2026-12-12", betrag=11900, rechnungsnummer="R-4471",
             daten: bytes | None = None, format="pdf", mime="application/pdf", stufe="unsicher",
-            stufe_grund: str | None = None) -> dict:
+            stufe_grund: str | None = None, quelle: str = "ordner") -> dict:
     """Ein erfundener Vorschlag samt Beleg (ohne `daten`: ein lesbares PDF mit diesen Angaben); Standard unsicher,
     `stufe_grund` ohne Angabe wie im Lauf aus dem ersten Grund (#101: auch sicher/wahrscheinlich)."""
     if daten is None:
@@ -578,7 +578,7 @@ def buchung(dateiname: str, *, lieferant=70101, konto=4920, schluessel="401", sa
                           f"Gesamt {betrag / 100:.2f} EUR"])
     return {"dateiname": dateiname, "lieferant": lieferant, "konto": konto, "schluessel": schluessel, "saetze": saetze,
             "gruende": gruende, "datum": datum, "betrag": betrag, "rechnungsnummer": rechnungsnummer, "daten": daten,
-            "format": format, "mime": mime, "stufe": stufe, "stufe_grund": stufe_grund}
+            "format": format, "mime": mime, "stufe": stufe, "stufe_grund": stufe_grund, "quelle": quelle}
 
 
 def buchungen_anlegen(konfig, liste: list[dict], entschieden: tuple = ()) -> dict[str, str]:
@@ -595,7 +595,7 @@ def buchungen_anlegen(konfig, liste: list[dict], entschieden: tuple = ()) -> dic
         a.schreibe_neu(archiv.dokument_schluessel(sha), b["daten"], b["mime"])
         manifest.anhaengen(konfig.index_pfad, manifest.Eintrag(
             sha256=sha, groesse=len(b["daten"]), mime=b["mime"], format=b["format"], dateiname=b["dateiname"],
-            quelle="ordner", quell_id="beispiel-" + sha[:8], empfangen_am=None, aufgenommen_am="2026-12-20T09:00:00+00:00",
+            quelle=b.get("quelle", "ordner"), quell_id="beispiel-" + sha[:8], empfangen_am=None, aufgenommen_am="2026-12-20T09:00:00+00:00",
             quell_info={}, erkennung={"profil": "erfunden"}))
         zeilen.append((sha, b["lieferant"], b["konto"], b["schluessel"], json.dumps(list(b["saetze"])),
                        b.get("stufe", "unsicher"), b.get("stufe_grund") or texte_de.GRUENDE[b["gruende"][0]], json.dumps(list(b["gruende"]), ensure_ascii=False), b["betrag"],

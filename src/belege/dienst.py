@@ -823,9 +823,11 @@ def _buchungen_db(k) -> Path:
 
 
 def _ohne_markierte(k, liste: list[dict]) -> list[dict]:
-    """#375: ohne Belege, die als „kein Beleg“ markiert sind."""
+    """#375: ohne Belege, die als „kein Beleg“ markiert sind. #377: Eigenbelege tragen `eigenbeleg` (dort gibt es kein
+    „Falsche Zahlung“: ein Eigenbeleg gehört nur zu seiner Zahlung)."""
     markiert = zuordnung.lies_kein_beleg(_bewegungen(k))
-    return [b for b in liste if b["sha256"] not in markiert]
+    eigene = {e.sha256 for e in manifest.lese_index(k.index_pfad) if e.quelle == "eigenbeleg"} if liste else set()
+    return [{**b, "eigenbeleg": True} if b["sha256"] in eigene else b for b in liste if b["sha256"] not in markiert]
 
 
 def _mit_aussteller(k, liste: list[dict]) -> list[dict]:
@@ -928,6 +930,8 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
         d = await anfrage.json()
     except ValueError:
         d = None
+    if sha in await asyncio.to_thread(zuordnung.lies_kein_beleg, _bewegungen(k)):  # #377: veralteter Tab, Beleg inzwischen markiert
+        return _json({"fehler": "kein-beleg"}, 409)
     teile = d.get("teile") if isinstance(d, dict) else None
     neu = d.get("neuer_lieferant") if isinstance(d, dict) else None
     if not isinstance(d, dict) or not (isinstance(neu, str) if "lieferant" not in d else _ganz(d["lieferant"]) and
@@ -954,6 +958,55 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
         return _json({"fehler": "lauf" if belegt else "datenbank"}, 409 if belegt else 503)
     except (sqlite3.Error, OSError):
         return _json({"fehler": "datenbank"}, 503)
+
+
+_STIMMT_NICHT = {"kein-beleg": zuordnung.KEIN_BELEG, "falsche-zahlung": zuordnung.FALSCHE_ZAHLUNG}
+
+
+async def _stimmt_nicht_ausfuehren(anfrage: web.Request, aktion) -> web.Response:
+    """#377: gemeinsamer Weg für „Stimmt nicht“ und Rückgängig: Beleg muss im Archiv sein, Schreiben in der Laufsperre
+    (ADR-0041). Der Speicher gibt die betroffenen Zahlungen zurück; None heißt „nichts zu tun“: 409 „nichts“."""
+    k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
+    if k is None or not _KENNUNG.fullmatch(sha) or not _bewegungen(k).exists():
+        raise web.HTTPNotFound()
+    if anfrage.app[ANMELDUNG].e.nur_lesen:
+        return _json({"fehler": "nur-lesen"}, 403)
+    if not any(e.sha256 == sha for e in manifest.lese_index(k.index_pfad)):
+        raise web.HTTPNotFound()
+    jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+
+    def schreiben():
+        with _sperre(k):
+            return aktion(zuordnung.Speicher(_bewegungen(k)), jetzt)
+    try:
+        offen = await asyncio.to_thread(schreiben)
+    except _Abbruch as ab:
+        return _json({"fehler": ab.fehler}, ab.status)
+    except sqlite3.OperationalError as ex:
+        belegt = "locked" in str(ex) or "busy" in str(ex)
+        return _json({"fehler": "lauf" if belegt else "datenbank"}, 409 if belegt else 503)
+    except (sqlite3.Error, OSError):
+        return _json({"fehler": "datenbank"}, 503)
+    return _json({"fehler": "nichts"}, 409) if offen is None else _json({"zahlungen": offen})
+
+
+async def buchung_stimmt_nicht(anfrage: web.Request) -> web.Response:
+    """#377: POST /api/buchungen/{sha256}/stimmt-nicht mit {"grund": "kein-beleg"|"falsche-zahlung"} (ADR-0041); 200
+    {"zahlungen": […]} mit den dadurch wieder offenen Zahlungen (leer: nur die Marke), 409 „nichts“, wenn nichts zu tun ist."""
+    try:
+        d = await anfrage.json()
+    except ValueError:
+        d = None
+    grund = _STIMMT_NICHT.get(d.get("grund")) if isinstance(d, dict) and isinstance(d.get("grund"), str) else None
+    if grund is None:
+        return _json({"fehler": "grund"}, 400)
+    return await _stimmt_nicht_ausfuehren(anfrage, lambda s, jetzt: s.stimmt_nicht(anfrage.match_info["sha256"], grund, jetzt))
+
+
+async def buchung_stimmt_nicht_zurueck(anfrage: web.Request) -> web.Response:
+    """#377: POST /api/buchungen/{sha256}/stimmt-nicht/zurueck nimmt die jüngste Entscheidung zurück; 200 {"zahlungen": […]}
+    mit den wieder geltenden Zahlungen (leer: nur die Marke fällt weg), 409 „nichts“, wenn es nichts zurückzunehmen gibt."""
+    return await _stimmt_nicht_ausfuehren(anfrage, lambda s, jetzt: s.stimmt_nicht_zurueck(anfrage.match_info["sha256"], jetzt))
 
 
 async def buchung_privat(anfrage: web.Request) -> web.Response:
@@ -2027,8 +2080,14 @@ async def belege(anfrage: web.Request) -> web.Response:
         teile = zuordnung.lies_teilzahlungen(_bewegungen(anfrage.app[KONFIG]))
     except (sqlite3.Error, OSError):
         teile = {}
+    try:  # #377: als „kein Beleg“ markierte Belege tragen den Zeitpunkt
+        markiert = zuordnung.lies_kein_beleg(_bewegungen(anfrage.app[KONFIG]))
+    except (sqlite3.Error, OSError):
+        markiert = {}
     liste = [_beleg(e) for e in eintraege]
     for b in liste:
+        if (m := markiert.get(b["sha256"])) is not None:
+            b["kein_beleg"] = m
         if (t := teile.get(b["sha256"])) is not None:
             b["teilzahlung"] = {**t, "offen": t["rechnungsbetrag"] - sum(z["betrag"] for z in t["zahlungen"])}
     return _mit_stand(anfrage, {"belege": liste})
@@ -2199,6 +2258,8 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
                         zahlung_hinweis_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/privat", buchung_privat)
+    app.router.add_post("/api/buchungen/{sha256}/stimmt-nicht", buchung_stimmt_nicht)
+    app.router.add_post("/api/buchungen/{sha256}/stimmt-nicht/zurueck", buchung_stimmt_nicht_zurueck)
     app.router.add_post("/api/buchungen/{sha256}/hinweis", buchung_hinweis)
     app.router.add_get("/sw.js", app_helfer)
     app.router.add_get("/api/belege", belege)

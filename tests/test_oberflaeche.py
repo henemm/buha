@@ -11030,3 +11030,92 @@ async def test_359_ac5_zahlung_im_konto_bleibt_direkt_nach_warum_offen(anhaenge_
     await expect(konto_219(seite)).to_have_text("Keine passende")
     assert await angaben_titel_219(seite) == ["Gezahlt an", "Wofür", "Betrag", "Datum", "Nummer", "Was zu tun ist",
                                               "Warum offen", "Zahlung im Konto", "Eingegangen", "Von", "Datei"]
+
+
+# ---- #377: „Stimmt nicht“ in der Prüfansicht ---------------------------------------------------------------
+
+async def _pruef_mit_zahlung(pruef_seite):
+    """Prüfansicht mit erfundener Zahlung, an der der Hosting-Beleg hängt."""
+    from belege import zuordnung
+    from conftest import zahlung
+
+    seite = await pruef_seite(zahlungen=[zahlung("Z-377", "2026-12-12", -11900, "Beispiel Hosting GmbH")])
+    zuordnung.Speicher(seite.m.bewegungen).speichere({}, [("Z-377", seite.sha["hosting-4471.pdf"], 11900, "name")],
+                                                     "2026-12-13T05:17:00+00:00")
+    await seite.reload()
+    return seite
+
+
+async def test_377_kein_beleg_und_anzeige_in_der_belegansicht(pruef_seite, tmp_path):
+    seite = await _pruef_mit_zahlung(pruef_seite)
+    await oeffne_pruefen(seite)
+    p, leiste = seite.locator("#pruefen"), seite.locator("#leiste")
+    await expect(seite.locator("#nichtWahl")).to_be_hidden()
+    await p.get_by_role("button", name="Stimmt nicht", exact=True).click()
+    await expect(seite.locator("#nichtWahl")).to_be_visible()
+    await expect(seite.locator("#nichtKein")).to_be_focused()
+    await seite.locator("#nichtKein").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    await expect(leiste).to_contain_text("Kein Beleg: hosting-4471.pdf. Die Zahlung ist wieder offen.")
+    await expect(seite.locator("#rueckgaengig")).to_be_visible()
+    await seite.screenshot(path=str(tmp_path / "377-kein-beleg.png"))
+    # Belegansicht: „Kein Beleg, markiert am …“
+    await seite.locator("#navBelege").click()
+    await expect(seite.locator("#belegZeiten")).to_contain_text("Kein Beleg, markiert am")
+
+
+async def test_377_rueckgaengig_stellt_den_beleg_in_der_pruefung_wieder_her(pruef_seite):
+    seite = await _pruef_mit_zahlung(pruef_seite)
+    await oeffne_pruefen(seite)
+    await seite.locator("#stimmtNicht").click()
+    await seite.locator("#nichtKein").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    await seite.locator("#rueckgaengig").click()
+    await expect(seite.locator("#leiste")).to_be_hidden()
+    assert [a for a in seite.anfragen if a.endswith("/stimmt-nicht/zurueck")]
+    await expect(seite.locator("#buchungZeilen .zeile")).to_have_count(3)
+
+
+async def test_377_falsche_zahlung_laesst_den_beleg_pruefbar(pruef_seite):
+    seite = await _pruef_mit_zahlung(pruef_seite)
+    await oeffne_pruefen(seite)
+    await seite.locator("#stimmtNicht").click()
+    await seite.locator("#nichtFalsch").click()
+    await expect(seite.locator("#leiste")).to_contain_text("Zuordnung gelöst: hosting-4471.pdf. Die Zahlung ist wieder offen.")
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 3")
+    await expect(seite.locator("#nichtWahl")).to_be_hidden()
+
+
+async def test_377_abbrechen_schliesst_die_auswahl_ohne_anfrage(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    await seite.locator("#stimmtNicht").click()
+    await seite.locator("#nichtAbbrechen").click()
+    await expect(seite.locator("#nichtWahl")).to_be_hidden()
+    assert not [a for a in seite.anfragen if "/stimmt-nicht" in a]
+    await expect(seite.locator("#stimmtNicht")).to_be_focused()
+
+
+async def test_377_leiste_verschwindet_nach_acht_sekunden(pruef_seite):
+    seite = await _pruef_mit_zahlung(pruef_seite)
+    await seite.clock.install()
+    await oeffne_pruefen(seite)
+    await seite.locator("#stimmtNicht").click()
+    await seite.locator("#nichtKein").click()
+    await expect(seite.locator("#leiste")).to_be_visible()
+    await seite.clock.run_for(9000)
+    await expect(seite.locator("#leiste")).to_be_hidden()
+
+
+async def test_377_bei_eigenbeleg_nur_kein_beleg(pruef_seite):
+    from conftest import buchung
+
+    seite = await pruef_seite(buchungen=[buchung("eigenbeleg-parken.pdf", quelle="eigenbeleg"), buchung("hosting-4471.pdf")])
+    await oeffne_pruefen(seite)
+    await seite.locator("#stimmtNicht").click()
+    await expect(seite.locator("#nichtKein")).to_be_visible()
+    await expect(seite.locator("#nichtFalsch")).to_be_hidden()
+    await seite.locator("#nichtAbbrechen").click()
+    await seite.locator("#pruefNach").click()
+    await seite.locator("#stimmtNicht").click()
+    await expect(seite.locator("#nichtFalsch")).to_be_visible()

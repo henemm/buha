@@ -30,4 +30,4 @@ Die Zeile aus `zuordnung` entfernen und in ein Protokoll verschieben: weniger Ä
 
 ## Folgen
 
-Ergänzt [ADR-0025](0025-beleg-zuordnen-per-klick.md) um das Lösen einer Zuordnung. Bis #377 gibt es in BuHa noch keinen Knopf dafür.
+Ergänzt [ADR-0025](0025-beleg-zuordnen-per-klick.md) um das Lösen einer Zuordnung. Den Knopf in der Prüfansicht liefert #377, das Claude-Werkzeug folgt mit #378.

@@ -247,6 +247,15 @@
             <button type="button" id="kontenAufheben" class="auf-aufheben" data-t="pruefen.konten.aufheben" hidden></button>
             <p id="pruefMeldung" class="meldung" role="alert" hidden></p>
             <button type="button" id="stimmt" class="btn primaer voll" data-t="pruefen.stimmt"></button>
+            <button type="button" id="stimmtNicht" class="btn quiet voll" aria-expanded="false" aria-controls="nichtWahl" data-t="pruefen.nicht"></button>
+            <div id="nichtWahl" class="nicht-wahl" role="group" aria-labelledby="nichtTitel" hidden>
+              <p id="nichtTitel" class="dkopf" data-t="pruefen.nicht.titel"></p>
+              <button type="button" id="nichtKein" class="btn quiet voll" data-t="pruefen.nicht.kein"></button>
+              <p class="hinweis" data-t="pruefen.nicht.kein.hinweis"></p>
+              <button type="button" id="nichtFalsch" class="btn quiet voll" data-t="pruefen.nicht.falsch"></button>
+              <p id="nichtFalschHinweis" class="hinweis" data-t="pruefen.nicht.falsch.hinweis"></p>
+              <button type="button" id="nichtAbbrechen" class="btn quiet voll" data-t="pruefen.nicht.abbrechen"></button>
+            </div>
             <p id="pruefHinweis" class="hinweis"></p>
           </div>
         </div>
