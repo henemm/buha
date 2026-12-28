@@ -291,6 +291,18 @@ TEXTE = {
     "automatik.aus.eins": "Ausgeschaltet · 1 Zahlung steht unter den Aufgaben", "automatik.aus.keine": "Ausgeschaltet",
     "automatik.einschalten": "Einschalten",
     "automatik.erstattung": "Erstattung vom Finanzamt",  # Grund in der Übergabe; Ausgang: zahlung.grund.finanzamt
+    # #361: Eigenbeleg (ADR-0040); `eigenbeleg.angabe.*` stehen im PDF, auslesen.py liest sie zurück: nie umbenennen
+    "eigenbeleg.titel": "Eigenbeleg", "eigenbeleg.vermerk": "Eigenbeleg, kein Vorsteuerabzug",
+    "eigenbeleg.angabe.vermerk": "Vermerk", "eigenbeleg.angabe.datum": "Zahlungsdatum", "eigenbeleg.angabe.betrag": "Betrag",
+    "eigenbeleg.angabe.empfaenger": "Zahlungsempfänger", "eigenbeleg.angabe.gegenstand": "Gegenstand / Anlass",
+    "eigenbeleg.angabe.grund": "Grund", "eigenbeleg.angabe.hinweis": "Angaben im Wortlaut",
+    "eigenbeleg.angabe.bank": "Bankbuchung", "eigenbeleg.angabe.zweck": "Verwendungszweck",
+    "eigenbeleg.angabe.erstellt": "Erstellt am", "eigenbeleg.angabe.ersteller": "Erstellt von",
+    "eigenbeleg.grund": "Zu dieser Zahlung gibt es nach Angabe des Betreibers keine Rechnung.",
+    "eigenbeleg.bank": "Abbuchung vom {tag} über {betrag}, Kennung {nr}",
+    "eigenbeleg.frage.gegenstand": "Wofür war die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "eigenbeleg.frage.empfaenger": "An wen ging die Zahlung? Mit deiner Antwort erstelle ich den Eigenbeleg.",
+    "eigenbeleg.frage.beides": "An wen ging die Zahlung und wofür war sie? Mit deiner Antwort erstelle ich den Eigenbeleg.",
     "zahlung.kein.beleg": "Kein Beleg nötig",
     "zahlung.kein.beleg.hinweis": "Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.",
     "zahlung.erledigt": "Kein Beleg nötig: {name}",
