@@ -12,9 +12,9 @@ from . import pdf, texte_de, zahlungshinweis
 from .eingang import nachsuche
 from .hinweis import _FALTEN
 
-T = texte_de.TEXTE
-FRAGEN = {"gegenstand": T["eigenbeleg.frage.gegenstand"], "empfaenger": T["eigenbeleg.frage.empfaenger"],
-          "beides": T["eigenbeleg.frage.beides"]}
+T = texte_de.EIGENBELEG
+FRAGEN = {"gegenstand": T["frage.gegenstand"], "empfaenger": T["frage.empfaenger"],
+          "beides": T["frage.beides"]}
 _WORT = re.compile(r"\beigen-?beleg\w*", re.IGNORECASE)
 _BELEG = r"(?:rechnung(?:en)?|belege?|quittung(?:en)?|kassenbons?|bons?|kassenzettel)\b"
 _KEINE = re.compile(rf"\b(?:gibt|gab)\b(?:\s+\w+){{0,4}}?\s+keine?n?\s+(?:\w+\s+)?{_BELEG}|"
@@ -98,10 +98,10 @@ def dateiname(zahlung: dict, empfaenger: str) -> str:
 
 
 def dokument(auftrag: Auftrag, zahlung: dict, heute: str, ersteller: str) -> bytes:
-    """Das PDF mit allen Pflichtangaben; `auslesen` liest die Angaben unter denselben Namen (`eigenbeleg.angabe.*`) zurück."""
-    angaben = [("vermerk", T["eigenbeleg.vermerk"]), ("datum", _tag(zahlung["datum"])), ("betrag", betrag(zahlung["betrag"])),
-               ("empfaenger", auftrag.empfaenger), ("gegenstand", auftrag.gegenstand), ("grund", T["eigenbeleg.grund"]),
-               ("hinweis", auftrag.hinweis), ("bank", T["eigenbeleg.bank"].format(
+    """Das PDF mit allen Pflichtangaben; `auslesen` liest die Angaben unter denselben Namen (`angabe.*`) zurück."""
+    angaben = [("vermerk", T["vermerk"]), ("datum", _tag(zahlung["datum"])), ("betrag", betrag(zahlung["betrag"])),
+               ("empfaenger", auftrag.empfaenger), ("gegenstand", auftrag.gegenstand), ("grund", T["grund"]),
+               ("hinweis", auftrag.hinweis), ("bank", T["bank"].format(
                    tag=_tag(zahlung["datum"]), betrag=betrag(zahlung["betrag"]), nr=zahlung["finom_id"])),
                ("zweck", zahlung.get("zweck") or "–"), ("erstellt", _tag(heute)), ("ersteller", ersteller)]
-    return pdf.erzeuge(T["eigenbeleg.titel"], [(T["eigenbeleg.angabe." + n] + ":", w) for n, w in angaben])
+    return pdf.erzeuge(T["titel"], [(T["angabe." + n] + ":", w) for n, w in angaben])
