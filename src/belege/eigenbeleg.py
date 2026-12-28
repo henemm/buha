@@ -1,7 +1,8 @@
 """Eigenbeleg (#361, ADR-0040): Wunsch aus dem Hinweis des Betreibers lesen und den Beleg als PDF bauen.
 
-Nur feste Regeln, kein Modell. Ein Eigenbeleg kommt unveränderbar ins Archiv, darum zählt nur eine klare Aussage: das Wort
-„Eigenbeleg“ oder „es gibt keine Rechnung“. Fragen, Verneinungen und „noch keine Rechnung“ lösen nichts aus.
+Nur feste Regeln, kein Modell. Ein Eigenbeleg kommt unveränderbar ins Archiv und entsteht nur, wenn der Betreiber ihn fordert
+(`verlangt`: das Wort „Eigenbeleg“). „Es gibt keine Rechnung“ allein ergibt nur einen Auftrag zum Vorschlagen. Fragen,
+Verneinungen und „noch keine Rechnung“ lösen nichts aus.
 """
 from __future__ import annotations
 
@@ -9,7 +10,6 @@ import re
 from dataclasses import dataclass
 
 from . import pdf, texte_de, zahlungshinweis
-from .eingang import nachsuche
 from .hinweis import _FALTEN
 
 T = texte_de.EIGENBELEG
@@ -22,8 +22,6 @@ _KEINE = re.compile(rf"\b(?:gibt|gab)\b(?:\s+\w+){{0,4}}?\s+keine?n?\s+(?:\w+\s+
                     rf"\b{_BELEG}\s+(?:gibt|gab)\s+es\s+(?:\w+\s+)?nicht\b", re.IGNORECASE)
 _NICHT = re.compile(r"\bkeine?n?\s+(?:\w+\s+)?eigen-?beleg|\beigen-?beleg\w*(?:\s+\w+){0,3}\s+nicht\b|\bnicht\b(?:\s+\w+){0,3}\s+eigen-?beleg"
                     r"|\bnoch\s+keine?n?\b|\b(?:nötig|notwendig|erforderlich)\b|\?", re.IGNORECASE)
-_IMMER = re.compile(r"\b(?:immer|stets|künftig|zukünftig|monatlich|regelmäßig)\b|"
-                    r"\b(?:alle|jede[nrs]?)\s+(?:\w+\s+){1,2}?(?:an|bei|von|dies\w+)\b", re.IGNORECASE)
 _FUER = re.compile(r"^.*?\beigen-?beleg\w*\s+(?:\w+\s+)?(?:für|über|wegen)\s+", re.IGNORECASE)
 _SAETZE = re.compile(r"(?<=[.!?;:])\s+(?=[A-ZÄÖÜ\"„])|\n+|(?<=[a-zäöüß]{3})\.\s+")
 # Wörter, die allein keinen Gegenstand ergeben („Bitte immer für alle Zahlungen an diesen Empfänger“)
@@ -38,11 +36,11 @@ class Auftrag:
     empfaenger: str
     gegenstand: str
     hinweis: str  # Wortlaut des Betreibers
-    immer: bool = False
+    verlangt: bool  # der Betreiber fordert den Eigenbeleg; sonst nur vorschlagen
 
 
 def _aussage(text: str) -> str:
-    """Der Text ohne die Sätze und Satzteile, die nur den Eigenbeleg verlangen, die fehlende Rechnung nennen oder die Regel."""
+    """Der Text ohne die Sätze und Satzteile, die nur den Eigenbeleg verlangen oder die fehlende Rechnung nennen."""
     teile = []
     for satz in _SAETZE.split(text):
         satz = _FUER.sub("", satz)
@@ -78,10 +76,12 @@ def deute(text: str, name: str | None, eintraege: list[dict] = ()) -> Auftrag | 
     gegenstand = antwort if frage in ("gegenstand", "beides") else "; ".join(
         a for t in (davor if frage == "empfaenger" else texte) if (a := _aussage(t)))
     empfaenger = name or (antwort if frage in ("empfaenger", "beides") else "")
+    verlangt = any(_WORT.search(t) for t in texte)
     if not (gegenstand and empfaenger):
+        if not verlangt:
+            return None  # nichts gefordert: keine Rückfrage von hier
         return FRAGEN["beides" if not (gegenstand or empfaenger) else "empfaenger" if gegenstand else "gegenstand"]
-    immer = nachsuche.mit_namen(name) and any(_IMMER.search(t) for t in texte)
-    return Auftrag(empfaenger, gegenstand, "\n".join(texte), immer)
+    return Auftrag(empfaenger, gegenstand, "\n".join(texte), verlangt)
 
 
 def _tag(iso: str) -> str:

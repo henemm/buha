@@ -25,7 +25,7 @@ def text_von(daten):
 def test_klarer_hinweis_ergibt_auftrag_ohne_rueckfrage(hinweis, gegenstand):
     a = eigenbeleg.deute(hinweis, NAME)
     assert isinstance(a, eigenbeleg.Auftrag)
-    assert (a.gegenstand, a.empfaenger, a.hinweis, a.immer) == (gegenstand, NAME, hinweis, False)
+    assert (a.gegenstand, a.empfaenger, a.hinweis, a.verlangt) == (gegenstand, NAME, hinweis, "igenbeleg" in hinweis)
 
 
 @pytest.mark.parametrize("hinweis", [
@@ -55,14 +55,17 @@ def test_fehlt_der_empfaenger_wird_nur_nach_ihm_gefragt():
 def test_antwort_auf_rueckfrage_von_claude_nimmt_den_hinweis_davor():
     verlauf = [{"art": "hinweis", "text": "Ladung Firmenwagen XX-YY 123"}, {"art": "rueckfrage", "text": "Hast du ein Kundenkonto?"}]
     a = eigenbeleg.deute("Es gibt keine Rechnung", NAME, verlauf)
-    assert a.gegenstand == "Ladung Firmenwagen XX-YY 123"
+    assert (a.gegenstand, a.verlangt) == ("Ladung Firmenwagen XX-YY 123", False)
 
 
-@pytest.mark.parametrize("zusatz, immer", [("Das gilt immer.", True), ("Gilt für alle Ladungen an Säulen dieses Betreibers.", True),
-                                           ("Alle vier Reifen geprüft.", False)])
-def test_immer(zusatz, immer):
-    a = eigenbeleg.deute("Eigenbeleg erstellen. Ladung Firmenwagen. " + zusatz, NAME)
-    assert a.immer is immer and "Ladung Firmenwagen" in a.gegenstand
+def test_keine_rechnung_ohne_forderung_fragt_nicht_nach_dem_gegenstand():
+    assert eigenbeleg.deute("Es gibt keine Rechnung", NAME) is None
+
+
+def test_immer_gilt_nur_fuer_diese_zahlung():
+    # Entscheidung des Betreibers (28.12.2026): kein automatischer Eigenbeleg, nur auf Anforderung je Zahlung
+    a = eigenbeleg.deute("Eigenbeleg erstellen. Ladung Firmenwagen. Bitte immer.", NAME)
+    assert a.gegenstand == "Ladung Firmenwagen"
 
 
 def test_pdf_hat_alle_pflichtangaben_und_gleiche_bytes():
