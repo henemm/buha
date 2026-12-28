@@ -6110,7 +6110,8 @@ def test_230_anmeldung_schreibt_ablaufdatum_in_einem_jahr(tmp_path):
     erg, _ = _anmeldung(tmp_path, _ERFUNDENES_TOKEN)
     assert erg.returncode == 0, erg.stderr
     inhalt = (tmp_path / "ablauf").read_text(encoding="utf-8").strip()
-    erwartet = datetime.date.today() + datetime.timedelta(days=365)
+    # Das Skript schreibt bewusst das UTC-Datum (date -u), nicht das lokale.
+    erwartet = datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=365)
     assert inhalt == erwartet.isoformat()
     assert _ERFUNDENES_TOKEN not in inhalt + erg.stdout + erg.stderr
 
