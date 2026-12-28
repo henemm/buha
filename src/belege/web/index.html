@@ -174,6 +174,11 @@
           <div id="ablegenKnoepfe" class="knoepfe" hidden><button type="button" id="belegAblegen" class="btn primaer" data-t="nachreichen.ablegen"></button></div>
           <p id="nachreichenWarnung" class="hinweis" data-t="nachreichen.warnung" hidden></p>
         </div>
+        <div id="eigenbelegKasten" class="kasten" hidden>
+          <h3 data-t="eigenbeleg.titel"></h3>
+          <p class="hinweis" data-t="eigenbeleg.hinweis"></p>
+          <div class="knoepfe"><button type="button" id="eigenbelegOeffnen" class="btn quiet" data-t="eigenbeleg.knopf"></button></div>
+        </div>
         <div class="kasten">
           <h3 data-t="zahlung.frage"></h3>
           <div id="zahlungWahl" class="wahl" role="radiogroup">
@@ -302,6 +307,17 @@
   <p id="gebenMeldung" class="meldung" role="alert" hidden></p>
   <div id="gebenKnoepfe" class="knoepfe"></div>
   <p id="gebenWarnung" class="hinweis" data-t="nachreichen.warnung" hidden></p>
+</dialog>
+<dialog id="eigenbelegFenster" class="dialog eigenbeleg-fenster" aria-labelledby="eigenbelegTitel">
+  <div class="dkopfz"><h2 id="eigenbelegTitel" data-t="eigenbeleg.fenster.titel"></h2></div>
+  <p id="eigenbelegZahlung" class="dsub"></p>
+  <label class="eigenbeleg-zeile"><span data-t="eigenbeleg.anlass"></span>
+    <input id="eigenbelegAnlass" class="feld" type="text" maxlength="200" autocomplete="off" data-tp="eigenbeleg.anlass.platzhalter"></label>
+  <label id="eigenbelegEmpfaengerZeile" class="eigenbeleg-zeile" hidden><span data-t="eigenbeleg.empfaenger"></span>
+    <input id="eigenbelegEmpfaenger" class="feld" type="text" maxlength="200" autocomplete="off"></label>
+  <p class="hinweis" data-t="eigenbeleg.warnung"></p>
+  <p id="eigenbelegMeldung" class="meldung" role="alert" hidden></p>
+  <div class="knoepfe"><button type="button" id="eigenbelegAbbrechen" class="verweis" data-t="eigenbeleg.abbrechen"></button><button type="button" id="eigenbelegAblegen" class="btn primaer" data-t="eigenbeleg.ablegen" disabled></button></div>
 </dialog>
 <dialog id="hilfe" class="dialog" aria-labelledby="hilfeTitel">
   <div class="dkopfz"><h2 id="hilfeTitel" data-t="hilfe.titel"></h2><button type="button" id="hilfeZu" class="zu"><span data-t="hilfe.zu"></span><kbd aria-hidden="true" data-t="taste.esc"></kbd></button></div>

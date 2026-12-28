@@ -11119,3 +11119,80 @@ async def test_377_bei_eigenbeleg_nur_kein_beleg(pruef_seite):
     await seite.locator("#pruefNach").click()
     await seite.locator("#stimmtNicht").click()
     await expect(seite.locator("#nichtFalsch")).to_be_visible()
+
+
+# ---- #365 Knopf „Eigenbeleg erstellen“ an der Zahlung ----
+
+def eigenbeleg_fenster_365(seite):
+    return seite.locator("#eigenbelegFenster")
+
+
+async def test_365_knopf_nur_an_der_ausgabe_oeffnet_ein_fenster_mit_bestaetigung(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    knopf = seite.get_by_role("button", name="Eigenbeleg erstellen …", exact=True)
+    await expect(seite.locator("#zahlung h2")).to_have_text("−4,90 €")
+    await expect(knopf).to_be_visible()
+    fenster = eigenbeleg_fenster_365(seite)
+    await expect(fenster).to_be_hidden()  # öffnet sich nie von selbst (BED-07)
+    await zahlung_waehlen(seite, 1)  # der Zahlungseingang
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    await expect(knopf).to_be_hidden()
+    await zahlung_waehlen(seite, 0)
+    await knopf.click()
+    await expect(fenster).to_be_visible()
+    await expect(fenster.get_by_text("Beispielbank AG · −4,90 €", exact=False)).to_be_visible()
+    await expect(fenster.get_by_text("bleibt für immer im Archiv", exact=False)).to_be_visible()
+    await expect(fenster.locator("#eigenbelegEmpfaengerZeile")).to_be_hidden()  # der Name ist bekannt
+    ablegen = fenster.get_by_role("button", name="Eigenbeleg ablegen", exact=True)
+    await expect(ablegen).to_be_disabled()  # ohne Anlass nichts
+    await fenster.get_by_role("button", name="Abbrechen", exact=True).click()
+    await expect(fenster).to_be_hidden()
+    assert seite.m.index() == [] and zuordnung_zeilen(seite) == []  # nichts abgelegt
+    await knopf.click()
+    await seite.keyboard.press("Escape")
+    await expect(fenster).to_be_hidden()
+    assert seite.m.index() == []
+
+
+async def test_365_anlass_bestaetigt_legt_ab_zahlung_verschwindet_und_die_leiste_meldet_es(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await seite.get_by_role("button", name="Eigenbeleg erstellen …", exact=True).click()
+    fenster = eigenbeleg_fenster_365(seite)
+    await fenster.locator("#eigenbelegAnlass").fill("Parken am Bahnhof")
+    await fenster.get_by_role("button", name="Eigenbeleg ablegen", exact=True).click()
+    await expect(fenster).to_be_hidden()
+    await expect(seite.get_by_text("Eigenbeleg erstellt und abgelegt: Beispielbank AG", exact=True)).to_be_visible()
+    await expect(zahlung_zeilen(seite)).to_have_count(1)
+    await expect(seite.locator("#zahlung h2")).to_have_text("+2.500,00 €")
+    assert zuordnung_zeilen(seite) == [("Z-AUS", "eigenbeleg")]
+    assert [e.quelle for e in seite.m.index()] == ["eigenbeleg"]
+
+
+async def test_365_ohne_namen_fragt_das_fenster_nach_dem_empfaenger(anhaenge_seite):
+    from conftest import zahlung
+
+    seite = await anhaenge_seite([], zahlungen=[zahlung("Z-AUS", tag_vor(30), -490, "", "Karte")])
+    await seite.get_by_role("button", name="Eigenbeleg erstellen …", exact=True).click()
+    fenster = eigenbeleg_fenster_365(seite)
+    await expect(fenster.locator("#eigenbelegEmpfaengerZeile")).to_be_visible()
+    ablegen = fenster.get_by_role("button", name="Eigenbeleg ablegen", exact=True)
+    await fenster.locator("#eigenbelegAnlass").fill("Parken am Bahnhof")
+    await expect(ablegen).to_be_disabled()  # der Empfänger fehlt noch
+    await fenster.locator("#eigenbelegEmpfaenger").fill("Parkhaus Beispiel")
+    await ablegen.click()
+    await expect(fenster).to_be_hidden()
+    await expect(zahlung_zeilen(seite)).to_have_count(0)
+    assert [e.quelle for e in seite.m.index()] == ["eigenbeleg"]
+
+
+async def test_365_fehler_bleibt_im_fenster_und_nichts_wird_abgelegt(anhaenge_seite):
+    seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
+    await seite.get_by_role("button", name="Eigenbeleg erstellen …", exact=True).click()
+    fenster = eigenbeleg_fenster_365(seite)
+    await fenster.locator("#eigenbelegAnlass").fill("东京停车场")
+    await fenster.get_by_role("button", name="Eigenbeleg ablegen", exact=True).click()
+    await expect(fenster.locator("#eigenbelegMeldung")).to_have_text(
+        "Der Eigenbeleg kann nur lateinische Schrift abbilden. Bitte schreib Anlass und Empfänger so.")
+    await expect(fenster).to_be_visible()
+    await expect(zahlung_zeilen(seite)).to_have_count(2)
+    assert seite.m.index() == []
