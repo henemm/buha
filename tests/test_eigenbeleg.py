@@ -34,6 +34,8 @@ def deute(text, name=NAME, *verlauf):
     ("Bitte lege dafür einen Eigenbeleg an. Parken in Musterstadt", "Parken in Musterstadt"),
     ("Eigen-Beleg für Ladung", "Ladung"),
     ("Eigenbeleg erstellen. Ladung Firmenwagen. Bitte immer.", "Ladung Firmenwagen"),  # gilt nur für diese Zahlung
+    ("Eigenbeleg für mehrtägiges Parken im Dezember", "mehrtägiges Parken im Dezember"),
+    ("Eigenbeleg für das monatliche Laden, Dezember", "das monatliche Laden, Dezember"),
 ])
 def test_klare_forderung_mit_allen_angaben_erstellt_sofort(hinweis, gegenstand):
     assert deute(hinweis) == eigenbeleg.Auftrag(NAME, gegenstand, hinweis, True)
@@ -51,6 +53,17 @@ def test_klare_forderung_mit_allen_angaben_erstellt_sofort(hinweis, gegenstand):
     ("An der Säule gab es keine Quittung. Bitte Eigenbeleg erstellen.", "An der Säule"),  # nur ein Satzrest
     ("Eigenbeleg Ladung Firmenwagen XX-YY 123", "Ladung Firmenwagen XX-YY 123"),
     ("Eigenbeleg für Bankgebühr", "Bankgebühr"),  # fester Grund und Eigenbeleg widersprechen sich
+    # der Gegenstand ist keine schlichte Benennung: jemand anderes, mehrere Zahlungen, ein Vorbehalt, nur der Empfänger
+    ("Eigenbeleg für alle Zahlungen an Muster", "alle Zahlungen an Muster"),
+    ("Eigenbeleg für Parken schreibt Frau Muster", "Parken schreibt Frau Muster"),
+    ("Eigenbeleg für Parken macht Anna", "Parken macht Anna"),
+    ("Eigenbeleg für Parken, Kosten trägt Kunde", "Parken, Kosten trägt Kunde"),
+    ("Eigenbeleg für Parken, Original beim Kunden", "Parken, Original beim Kunden"),
+    ("Eigenbeleg für Parken - Entwurf", "Parken, Entwurf"),
+    ("Eigenbeleg für Parken nächste Woche", "Parken nächste Woche"),
+    ("Eigenbeleg für Parken nur im Notfall", "Parken nur im Notfall"),
+    ("Eigenbeleg für Parken am Montag erstellen", "Parken am Montag"),
+    ("Eigenbeleg für Muster Ladestrom GmbH", "Muster Ladestrom GmbH"),
 ])
 def test_nicht_eindeutig_gefordert_ergibt_nur_einen_vorschlag(hinweis, gegenstand):
     assert deute(hinweis) == eigenbeleg.Auftrag(NAME, gegenstand, hinweis, False)
@@ -84,6 +97,13 @@ def test_fehlt_der_gegenstand_genau_eine_rueckfrage_die_antwort_ergibt_den_vorsc
     a = deute("Parken in Musterstadt", NAME, *GEFRAGT)
     assert (a.gegenstand, a.empfaenger, a.verlangt) == ("Parken in Musterstadt", NAME, False)
     assert deute("Eigenbeleg bitte", NAME, *GEFRAGT) is None  # nicht dieselbe Frage noch einmal
+
+
+@pytest.mark.parametrize("hinweis", [
+    "Eigenbeleg für die andere Zahlung", "Eigenbeleg für die Zahlung vom 3.12.", "Eigenbeleg für 23,45 EUR", "Eigenbeleg über 20 Euro",
+    "Eigenbeleg für Dezember"])
+def test_nur_datum_betrag_oder_zahlung_ist_kein_gegenstand(hinweis):
+    assert deute(hinweis) == eigenbeleg.FRAGEN["gegenstand"]
 
 
 @pytest.mark.parametrize("antwort", [

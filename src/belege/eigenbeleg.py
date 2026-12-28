@@ -47,6 +47,15 @@ _LEER = frozenset("""bitte immer stets kuenftig zukuenftig alle jede jeden jedes
     zahlungen buchung buchungen empfaenger betreiber anbieter erstellen erstelle anlegen lege mache machen nutze brauche brauchen
     ich wir habe hab danke ja leider aber nur noch mal einfach monatlich regelmaessig okay gut genau weil denn wurde geschaeftlich betrieblich
     dienstlich""".split())
+# Zeit, Betrag und „die andere Zahlung“ sagen auch zusammen nicht, wofür gezahlt wurde
+_NEBENBEI = _LEER | frozenset("""vom bis ueber eur euro cent andere anderen anderer januar februar maerz april mai juni juli august
+    september oktober november dezember firma""".split())
+# Sofort nur bei schlichter Benennung: Hauptwörter, Zahlen, diese Bindewörter und ein Eigenschaftswort vorn („das monatliche Laden“).
+# Jedes andere kleingeschriebene Wort („Parken macht Anna“) und jeder Vorbehalt führt zum Vorschlag.
+_BINDE = frozenset("""der die das den dem des ein eine einen einem einer eines und oder am an im in ins auf aus bei beim mit nach vom von
+    vor zu zum zur für bis ab je pro über unter zwischen""".split())
+_VORBEHALT = re.compile(r"\b(?:all\w*|jede\w*|ander\w*|nächste\w*|beide\w*|mehrere\w*|original\w*|entwurf|vorschlag|kopie|notfall|fall|test|"
+                        r"verlust|von\s+hand|(?:mon|diens|donners|frei|sams|sonn)tag|mittwoch|woche)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -59,6 +68,18 @@ class Auftrag:
 
 def _sagt_etwas(text: str) -> bool:
     return any(len(w) >= 3 and w.lower().translate(_FALTEN) not in _LEER for w in re.findall(r"[^\W\d_]+", text))
+
+
+def _schlicht(gegenstand: str, name: str) -> bool:
+    """Der Gegenstand benennt nur eine Sache; der Empfänger allein ist keine."""
+    if _VORBEHALT.search(gegenstand) or gegenstand.lower() == name.lower():
+        return False
+    for teil in re.split(r"[,;]\s+", gegenstand):
+        klein = [w for w in teil.split() if w[:1].islower() and w not in _BINDE]
+        vorn = next((w for w in teil.split() if w not in _BINDE), "")
+        if klein and not (klein == [vorn] and re.search(r"e[mnrs]?$", vorn)):
+            return False
+    return True
 
 
 def _aussage(text: str) -> tuple[str, bool] | None:
@@ -83,6 +104,8 @@ def _aussage(text: str) -> tuple[str, bool] | None:
                 teile.append(stueck)
                 unklar = unklar or stueck.split()[-1].isalpha() and stueck.split()[-1].islower()  # „… zurücknehmen“, „… erledigt“
         saetze += [", ".join(teile)] if teile else []
+    if not any(w.lower().translate(_FALTEN) not in _NEBENBEI for s in saetze for w in re.findall(r"[^\W\d_]{3,}", s)):
+        saetze = []
     return "; ".join(saetze), gefordert and not unklar
 
 
@@ -112,7 +135,7 @@ def deute(text: str, name: str | None, eintraege: list[dict] = ()) -> Auftrag | 
     if (lateinisch := pdf.lesbar(gegenstand)) is None or (empfaenger := pdf.lesbar(empfaenger)) is None:
         return FRAGEN["schrift"]
     if lateinisch and empfaenger:
-        return Auftrag(empfaenger, lateinisch, text, gefordert and not frage)
+        return Auftrag(empfaenger, lateinisch, text, gefordert and not frage and _schlicht(lateinisch, empfaenger))
     if frage or not gefordert and not (_WORT.search(text) and lateinisch):
         return None  # nichts gefordert oder schon gefragt: keine Rückfrage von hier
     return FRAGEN["beides" if not (lateinisch or empfaenger) else "empfaenger" if lateinisch else "gegenstand"]
