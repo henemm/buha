@@ -285,14 +285,17 @@ def _relevanz_bericht(urteile, fehlt: int = 0) -> str:
 
 
 def cmd_relevanz(args, k: config.Konfiguration) -> int:
-    """#163: Offene Anhänge ohne Marke einmal nachbeurteilen (höchstens `max_je_lauf`); `--messen` ändert nichts."""
+    """#163: Offene Anhänge ohne Marke einmal nachbeurteilen (höchstens `max_je_lauf`); `--messen` ändert nichts.
+    #359: ebenso einmal offene ohne `kurzfassung_am` (auch in BuHa gegebene), nur für die Kurzfassung."""
     if args.messen:
         return _relevanz_messen(args, k)
     if not k.relevanz_aktiv:
         print("Relevanzprüfung abgeschaltet ([relevanz] aktiv = false). Nichts geändert.")
         return 0
     zustand = kern.lade_zustand(k.zustand_pfad)
-    offen = [(h, a) for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items() if not a.get("relevanz_geprueft")]
+    offen = [(h, a) for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()  # #359: auch ohne Kurzfassung
+             if not a.get("relevanz_geprueft") or not a.get("kurzfassung_am")]
+    ordner = vorlage.hochgeladen_ordner(k.zustand_pfad)
     urteile, fehlt = [], 0
     if offen:
         service, stufe = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser), _stufe(k)
@@ -301,7 +304,7 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
             for h, a in offen:
                 if len(urteile) >= k.relevanz_max_je_lauf:
                     break
-                fund = imap.hole_vorgemerkt(service, postfach, a["mail_id"], h)
+                fund = vorlage.hole_datei(a, h, service, ordner, postfach)
                 if fund is None:  # nicht mehr im Postfach: bleibt offen ohne Marke
                     fehlt += 1
                     continue
