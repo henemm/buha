@@ -62,13 +62,16 @@ TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha25
 DECKUNG = ("CREATE TABLE IF NOT EXISTS datev_deckung (finom_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE, "
            "betrag INTEGER NOT NULL, regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
 KEIN_BELEG, FALSCHE_ZAHLUNG = "kein_beleg", "falsche_zahlung"  # #375: Gründe für „Stimmt nicht“
-_SAMMEL, _ZUGEORDNET = "sammelzahlung", "zugeordnet"  # mitgelöster Beleg einer Sammelzahlung; später von Hand zugeordnet
+# Weitere Gründe: mitgelöster Beleg einer Sammelzahlung; danach neu zugeordnet; „Stimmt nicht“ zurückgenommen
+_SAMMEL, _ZUGEORDNET, _ZURUECK = "sammelzahlung", "zugeordnet", "zurueck"
 _UNVERAENDERBAR = "BEGIN SELECT RAISE(ABORT, 'Einträge sind unveränderbar'); END"
 # Ohne finom_id: Marke „kein Beleg“ am Beleg (gilt 0: kein Beleg), sonst Stand des Paars; je Beleg oder Paar gilt die größte nr.
-# `ausloeser` ist der Beleg, zu dem entschieden wurde, `vorgang` hält die Zeilen einer Entscheidung zusammen.
+# `ausloeser` ist der Beleg, zu dem entschieden wurde, `vorgang` hält die Zeilen einer Entscheidung oder Zuordnung zusammen.
+# `z_erledigt`/`b_vergeben`: die Zahlung war schon beim Lösen anders erledigt bzw. der Beleg auch anderswo vergeben.
 EINSPRUCH = ("CREATE TABLE IF NOT EXISTS einspruch (nr INTEGER PRIMARY KEY, vorgang INTEGER NOT NULL, ausloeser TEXT NOT NULL, "
              "finom_id TEXT, sha256 TEXT NOT NULL, gilt INTEGER NOT NULL CHECK (gilt IN (0, 1)), grund TEXT NOT NULL, "
-             "betrag INTEGER, regel TEXT, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)",
+             "betrag INTEGER, regel TEXT, z_erledigt INTEGER NOT NULL DEFAULT 0, b_vergeben INTEGER NOT NULL DEFAULT 0, "
+             "zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)",
              f"CREATE TRIGGER IF NOT EXISTS einspruch_kein_update BEFORE UPDATE ON einspruch FOR EACH ROW {_UNVERAENDERBAR}",
              f"CREATE TRIGGER IF NOT EXISTS einspruch_kein_delete BEFORE DELETE ON einspruch FOR EACH ROW {_UNVERAENDERBAR}",
              "CREATE TRIGGER IF NOT EXISTS einspruch_kein_ersetzen BEFORE INSERT ON einspruch FOR EACH ROW WHEN EXISTS "
@@ -442,14 +445,24 @@ def _einzeln(belege: list[tuple[str, Angaben]], vergeben: set[str]) -> list[tupl
     """#103: Dateien mit gleicher Rechnungsnummer, gleichem Aussteller, Empfänger, Betrag, Datum und Art sind eine Rechnung:
     die kleinste Kennung vertritt sie, die anderen entfallen; ist eine davon schon vergeben, gilt die Rechnung als vergeben.
     Ohne Rechnungsnummer wird nie zusammengefasst."""
-    schluessel = lambda a: (normiert(a.rechnungsnummer or ""), normiert(a.aussteller or ""), normiert(a.empfaenger or ""),
-                            a.brutto, a.datum or a.leistungsdatum, a.art, a.waehrung)
+    gruppen = _rechnungen(belege)
+    weg = {s for g in gruppen for s in sorted(g)[1:]} | {s for g in gruppen if vergeben & set(g) for s in g}
+    return [(s, a) for s, a in belege if s not in weg]
+
+
+def _rechnungen(belege: list[tuple[str, Angaben]]) -> list[list[str]]:
+    """#103: die Prüfsummen je Rechnung mit Rechnungsnummer (Merkmale wie in `_einzeln`)."""
     gruppen: dict[tuple, list[str]] = {}
     for s, a in belege:
-        if schluessel(a)[0]:
-            gruppen.setdefault(schluessel(a), []).append(s)
-    weg = {s for g in gruppen.values() for s in sorted(g)[1:]} | {s for g in gruppen.values() if vergeben & set(g) for s in g}
-    return [(s, a) for s, a in belege if s not in weg]
+        if nummer := normiert(a.rechnungsnummer or ""):
+            gruppen.setdefault((nummer, normiert(a.aussteller or ""), normiert(a.empfaenger or ""), a.brutto,
+                                a.datum or a.leistungsdatum, a.art, a.waehrung), []).append(s)
+    return list(gruppen.values())
+
+
+def ganze_rechnung(gesperrt: set[tuple[str, str]], belege: list[tuple[str, Angaben]]) -> set[tuple[str, str]]:
+    """#375: Gehört eine Datei nicht zu einer Zahlung, dann auch keine andere Datei derselben Rechnung: `gesperrt` samt diesen."""
+    return gesperrt | {(f, s) for g in _rechnungen(belege) for f, b in gesperrt if b in g for s in g}
 
 
 def _paare(transaktionen: list[dict], belege: list[tuple[str, Angaben]], vergeben: set[str], gelernt: dict,
@@ -807,41 +820,88 @@ def _vorgang(db: sqlite3.Connection) -> int:
 
 
 def _ergaenze(db: sqlite3.Connection, vorgang: int, ausloeser: str, zeilen: list[tuple], jetzt: str) -> None:
-    """#375: neue Zeilen (finom_id, sha256, gilt, grund, betrag, regel) in `einspruch`."""
-    db.executemany("INSERT INTO einspruch (vorgang, ausloeser, finom_id, sha256, gilt, grund, betrag, regel, zeitpunkt, "
-                   "programm) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [(vorgang, ausloeser, *z, jetzt, PROGRAMM) for z in zeilen])
+    """#375: neue Zeilen (finom_id, sha256, gilt, grund, betrag, regel, z_erledigt, b_vergeben) in `einspruch`."""
+    db.executemany("INSERT INTO einspruch (vorgang, ausloeser, finom_id, sha256, gilt, grund, betrag, regel, z_erledigt, "
+                   "b_vergeben, zeitpunkt, programm) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   [(vorgang, ausloeser, *z, jetzt, PROGRAMM) for z in zeilen])
 
 
-def _trage_ein(db: sqlite3.Connection, finom_id: str, sha256: str, betrag: int, regel: str, jetzt: str) -> None:
-    """Ein neues Paar. #375: Gibt es die Zeile schon und ist sie gelöst, gilt sie mit Betrag und Regel von jetzt wieder."""
+def _trage_ein(db: sqlite3.Connection, finom_id: str, sha256: str, betrag: int, regel: str, jetzt: str, vorgang: int) -> None:
+    """Ein neues Paar. #375: Gab es zu der Zahlung schon einen Einspruch, hält eine Zeile mit `vorgang` die neue Belegung fest
+    (`_belegung`); eine gelöste Zeile gilt so mit Betrag und Regel von jetzt wieder."""
     paar = (finom_id, sha256)
-    if db.execute("SELECT 1 FROM main.zuordnung WHERE finom_id = ? AND sha256 = ?", paar).fetchone() and \
-            not db.execute("SELECT 1 FROM zuordnung WHERE finom_id = ? AND sha256 = ?", paar).fetchone():
-        _ergaenze(db, _vorgang(db), sha256, [(*paar, 1, _ZUGEORDNET, betrag, regel)], jetzt)
-    else:
+    geloest = db.execute("SELECT 1 FROM main.zuordnung WHERE finom_id = ? AND sha256 = ?", paar).fetchone() and \
+        not db.execute("SELECT 1 FROM zuordnung WHERE finom_id = ? AND sha256 = ?", paar).fetchone()
+    if not geloest:
         db.execute("INSERT INTO main.zuordnung (finom_id, sha256, betrag, regel, zeitpunkt, programm) VALUES (?, ?, ?, ?, ?, ?)",
                    (*paar, betrag, regel, jetzt, PROGRAMM))
+    if db.execute("SELECT 1 FROM einspruch WHERE finom_id = ?", (finom_id,)).fetchone():
+        _ergaenze(db, vorgang, sha256, [(*paar, 1, _ZUGEORDNET, betrag, regel, 0, 0)], jetzt)
+
+
+def _belegung(db: sqlite3.Connection, finom_id: str, sha256: str) -> int:
+    """#375: die Belegung der Zahlung, zu der das Paar gehört (0: die vor jedem Einspruch). Nur Belege derselben Belegung
+    (Sammelzahlung, Mail und Datei) gehören zugleich an eine Zahlung."""
+    return db.execute("SELECT COALESCE(max(vorgang), 0) FROM einspruch WHERE finom_id = ? AND sha256 = ? AND grund = ?",
+                      (finom_id, sha256, _ZUGEORDNET)).fetchone()[0]
+
+
+def _anders_vergeben(db: sqlite3.Connection, ohne=frozenset()) -> tuple[set[str], set[str]]:
+    """#375: (Zahlungen mit „Kein Beleg nötig“ oder Deckung durch DATEV, Belege an einer Zahlung oder als Deckung); die Paare in
+    `ohne` zählen nicht."""
+    zahlungen = {z[0] for z in db.execute("SELECT finom_id FROM ohne_beleg")}
+    belege = {z[1] for z in db.execute("SELECT finom_id, sha256 FROM zuordnung") if (z[0], z[1]) not in ohne}
+    if db.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'datev_deckung'").fetchone():
+        for z in db.execute("SELECT finom_id, sha256 FROM datev_deckung"):
+            zahlungen.add(z[0])
+            belege.add(z[1])
+    return zahlungen, belege
 
 
 def _zu_loesen(db: sqlite3.Connection, sha256: str, grund: str) -> list[tuple]:
     """#375: die Paarzeilen für „Stimmt nicht“ zum Beleg: seine eigenen und die weiteren Belege derselben Zahlungen, die mit
     ihm fallen: bei einer Sammelzahlung alle (die Summe stimmt nicht mehr), bei „falsche Zahlung“ auch die Mail zur Datei."""
-    zeilen = []
-    for f, s, betrag, regel in db.execute("SELECT finom_id, sha256, betrag, regel FROM zuordnung WHERE finom_id IN "
-                                          "(SELECT finom_id FROM zuordnung WHERE sha256 = ?) ORDER BY finom_id, sha256", (sha256,)):
-        sammel = regel.startswith("sammel")
-        if s == sha256 or sammel or grund == FALSCHE_ZAHLUNG:
-            zeilen.append((f, s, 0, _SAMMEL if sammel and s != sha256 else grund, betrag, regel))
-    return zeilen
+    paare = [tuple(z) for z in db.execute(
+        "SELECT finom_id, sha256, betrag, regel FROM zuordnung WHERE finom_id IN "
+        "(SELECT finom_id FROM zuordnung WHERE sha256 = ?) ORDER BY finom_id, sha256", (sha256,))]
+    paare = [z for z in paare if z[1] == sha256 or z[3].startswith("sammel") or grund == FALSCHE_ZAHLUNG]
+    erledigt, vergeben = _anders_vergeben(db, {z[:2] for z in paare})
+    return [(f, s, 0, _SAMMEL if regel.startswith("sammel") and s != sha256 else grund, betrag, regel, f in erledigt, s in vergeben)
+            for f, s, betrag, regel in paare]
 
 
-def _inzwischen_belegt(db: sqlite3.Connection, seit: str) -> set[str]:
-    """#375: was eine Rücknahme nicht anfasst: zugeordnete Belege und Zahlungen, die seit der Entscheidung einen Beleg bekamen,
-    „Kein Beleg nötig“ tragen oder durch DATEV gedeckt sind. Ein Beleg, den die Zahlung schon damals behielt, stört nicht."""
-    gedeckt = db.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'datev_deckung'").fetchone()
-    return {z[0] for z in db.execute(
-        "SELECT sha256 FROM zuordnung UNION SELECT finom_id FROM zuordnung WHERE zeitpunkt > ? UNION SELECT finom_id FROM ohne_beleg"
-        + (" UNION SELECT finom_id FROM datev_deckung" if gedeckt else ""), (seit,))}
+def _ruecknahme(db: sqlite3.Connection, vorgang: int, sha256: str) -> tuple[bool, list[sqlite3.Row], list[tuple]]:
+    """#375: was die Rücknahme der Entscheidung `vorgang` zum Beleg bewirkt: (Marke fällt, Paarzeilen, die wieder gelten,
+    [(Paarzeile, Vorgang, Beleg)], die an die Marke eines anderen Belegs übergehen). Je Zahlung ganz oder gar nicht: Ist über
+    sie oder einen ihrer Belege inzwischen anders entschieden, bleibt sie, wie sie ist. Hindert nur die Marke „kein Beleg“ an
+    einem anderen Beleg, geht das Lösen an dessen Entscheidung über; fällt auch sie, gilt der alte Stand wieder."""
+    juengste = {(z[0], z[1]): z[2] for z in db.execute(
+        "SELECT finom_id, sha256, vorgang, max(nr) FROM einspruch GROUP BY finom_id, sha256")}
+    zeilen = {(z["finom_id"], z["sha256"]): z for z in db.execute(
+        "SELECT * FROM einspruch WHERE vorgang = ? AND gilt = 0 ORDER BY nr", (vorgang,))}
+    marke = zeilen.pop((None, sha256), None) is not None and juengste[None, sha256] == vorgang
+    markiert = set(_markierte(db)) - ({sha256} if marke else set())
+    erledigt, vergeben = _anders_vergeben(db)
+    wieder, weiter = [], []
+    for f in sorted({p[0] for p in zeilen}):
+        gruppe = [z for p, z in zeilen.items() if p[0] == f]
+        belegung = {_belegung(db, f, z["sha256"]) for z in gruppe} | {
+            _belegung(db, f, z[0]) for z in db.execute("SELECT sha256 FROM zuordnung WHERE finom_id = ?", (f,)).fetchall()}
+        if len(belegung) > 1 or any(juengste[f, z["sha256"]] != vorgang or (f in erledigt and not z["z_erledigt"])
+                                    or (z["sha256"] in vergeben and not z["b_vergeben"]) for z in gruppe):
+            continue
+        sperrt = [z["sha256"] for z in gruppe if z["sha256"] in markiert]
+        if any(db.execute("SELECT 1 FROM einspruch WHERE vorgang = ? AND finom_id != ? AND sha256 = ?",
+                          (juengste[None, s], f, z["sha256"])).fetchone() for s in sperrt for z in gruppe):
+            continue  # gehörte beim Markieren schon zu einer anderen Zahlung
+        sammel = any(z["regel"].startswith("sammel") for z in gruppe)
+        for z in gruppe:
+            if sperrt and (sammel or z["sha256"] in markiert):
+                halter = sperrt[0] if sammel else z["sha256"]
+                weiter.append((z, juengste[None, halter], halter))
+            else:
+                wieder.append(z)
+    return marke, wieder, weiter
 
 
 class Speicher:
@@ -891,10 +951,11 @@ class Speicher:
             db.execute("BEGIN IMMEDIATE")
             db.executemany("INSERT OR REPLACE INTO beleg_angaben (sha256, angaben, programm) VALUES (?, ?, ?)",
                            [(s, _als_json(a), PROGRAMM) for s, a in angaben.items()])
-            markiert = _markierte(db)  # #375: inzwischen „kein Beleg“
+            markiert, vorgang = _markierte(db), _vorgang(db)  # #375: inzwischen „kein Beleg“; Sammelzahlung nur ganz
+            ohne = {p[0] for p in paare if p[1] in markiert}
             for p in paare:
-                if p[1] not in markiert:
-                    _trage_ein(db, *p, jetzt)
+                if p[0] not in ohne:
+                    _trage_ein(db, *p, jetzt, vorgang)
             db.execute("COMMIT")
         finally:
             db.close()
@@ -909,13 +970,15 @@ class Speicher:
             db.close()
 
     def decke(self, paare: list[tuple], jetzt: str) -> None:
-        """#156: Deckungen durch den DATEV-Bestand einfügen; schon gedeckte Zahlungen oder Dateien bleiben, wie sie sind."""
+        """#156: Deckungen durch den DATEV-Bestand einfügen; schon gedeckte Zahlungen oder Dateien bleiben, wie sie sind.
+        #375: Als „kein Beleg“ markierte Dateien decken nichts."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
             db.execute(DECKUNG)
+            markiert = _markierte(db)
             db.executemany("INSERT OR IGNORE INTO datev_deckung (finom_id, sha256, betrag, regel, zeitpunkt, programm) "
-                           "VALUES (?, ?, ?, ?, ?, ?)", [(*p, jetzt, PROGRAMM) for p in paare])
+                           "VALUES (?, ?, ?, ?, ?, ?)", [(*p, jetzt, PROGRAMM) for p in paare if p[1] not in markiert])
             db.execute("COMMIT")
         finally:
             db.close()
@@ -1026,21 +1089,21 @@ class Speicher:
 
     def ergaenze_wie(self, mail_sha: str, datei_sha: str, jetzt: str) -> int:
         """#278: Hängt die Datei an dieselben Zahlungen wie die Mail (gleicher Betrag, gleiche Regel); nur einfügen, nichts,
-        wenn die Datei schon einer anderen Zahlung gehört. Rückgabe: Zahl der neuen Zeilen."""
+        wenn die Datei schon einer anderen Zahlung gehört oder „kein Beleg“ ist (#375). Rückgabe: Zahl der neuen Zeilen."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
             zeilen = db.execute("SELECT finom_id, betrag, regel FROM zuordnung WHERE sha256 = ?", (mail_sha,)).fetchall()
-            eigene = {z["finom_id"] for z in zeilen}
-            fremd = any(z[0] not in eigene for z in db.execute("SELECT finom_id FROM zuordnung WHERE sha256 = ?", (datei_sha,)))
-            neu = 0 if fremd else sum(db.execute(
-                "INSERT OR IGNORE INTO main.zuordnung (finom_id, sha256, betrag, regel, zeitpunkt, programm) "
-                "VALUES (?, ?, ?, ?, ?, ?)", (z["finom_id"], datei_sha, z["betrag"], z["regel"], jetzt, PROGRAMM)).rowcount
-                for z in zeilen)
+            schon = {z[0] for z in db.execute("SELECT finom_id FROM zuordnung WHERE sha256 = ?", (datei_sha,))}
+            if schon - {z["finom_id"] for z in zeilen} or datei_sha in _markierte(db):
+                zeilen = []
+            neu = [z for z in zeilen if z["finom_id"] not in schon]
+            for z in neu:
+                _trage_ein(db, z["finom_id"], datei_sha, z["betrag"], z["regel"], jetzt, _belegung(db, z["finom_id"], mail_sha))
             db.execute("COMMIT")
         finally:
             db.close()
-        return neu
+        return len(neu)
 
     def vergeben(self, sha256: str) -> bool:
         """True, wenn die Datei schon einer Zahlung zugeordnet ist."""
@@ -1061,9 +1124,10 @@ class Speicher:
             neu = not db.execute("SELECT 1 FROM zuordnung WHERE finom_id = ? OR sha256 = ? UNION ALL "
                                  "SELECT 1 FROM ohne_beleg WHERE finom_id = ?", (finom_id, sha256, finom_id)).fetchone()
             if neu:
+                vorgang = _vorgang(db)
                 if sha256 in _markierte(db):  # #375: die jüngere Entscheidung gilt
-                    _ergaenze(db, _vorgang(db), sha256, [(None, sha256, 1, _ZUGEORDNET, None, None)], jetzt)
-                _trage_ein(db, finom_id, sha256, betrag, regel, jetzt)
+                    _ergaenze(db, vorgang, sha256, [(None, sha256, 1, _ZUGEORDNET, None, None, 0, 0)], jetzt)
+                _trage_ein(db, finom_id, sha256, betrag, regel, jetzt, vorgang)
             if neu and ablegen is not None:
                 try:
                     ablegen()
@@ -1087,8 +1151,10 @@ class Speicher:
 
     def stimmt_nicht(self, sha256: str, grund: str, jetzt: str) -> list[str] | None:
         """#375: „Stimmt nicht“ zum Beleg, nur ergänzend. `kein_beleg`: markiert ihn und löst seine Zuordnungen;
-        `falsche_zahlung`: löst nur die Zuordnungen. Gibt die finom_id der Zahlungen zurück, die danach ohne Beleg sind; None,
-        wenn nichts zu tun ist (schon markiert bzw. keiner Zahlung zugeordnet). Ob es den Beleg gibt, prüft der Aufrufer.
+        `falsche_zahlung`: löst nur die Zuordnungen. Gibt die finom_id der gelösten Zahlungen zurück, die danach offen sind
+        (wie `lies_offene_zahlungen`); None, wenn nichts zu tun ist (schon markiert bzw. keiner Zahlung zugeordnet).
+        Ob es den Beleg gibt, prüft der Aufrufer; er hält auch die Laufsperre (`dienst._sperre`), sonst ordnet ein
+        gleichzeitiger Lauf nach dem alten Stand zu.
         Belegt der Lauf die Datenbank länger als WARTEN Sekunden, kommt `sqlite3.OperationalError`."""
         if grund not in (KEIN_BELEG, FALSCHE_ZAHLUNG):
             raise ValueError("grund")
@@ -1098,38 +1164,38 @@ class Speicher:
             zeilen = _zu_loesen(db, sha256, grund)
             if (sha256 in _markierte(db)) if grund == KEIN_BELEG else not zeilen:
                 return None
-            marke = [(None, sha256, 0, grund, None, None)] if grund == KEIN_BELEG else []
+            marke = [(None, sha256, 0, grund, None, None, 0, 0)] if grund == KEIN_BELEG else []
             _ergaenze(db, _vorgang(db), sha256, marke + zeilen, jetzt)
-            noch = {z[0] for z in db.execute("SELECT finom_id FROM zuordnung")}
             db.execute("COMMIT")
         finally:
             if db.in_transaction:
                 db.execute("ROLLBACK")
             db.close()
-        return sorted({z[0] for z in zeilen} - noch)
+        return sorted({z[0] for z in zeilen} & {z["finom_id"] for z in lies_offene_zahlungen(self.pfad, "0000", "9999-12-31")})
 
     def stimmt_nicht_zurueck(self, sha256: str, jetzt: str) -> list[str] | None:
         """#375: nimmt die jüngste Entscheidung „Stimmt nicht“ zu diesem Beleg zurück, ebenfalls nur ergänzend. Zuordnungen
-        gelten wieder, soweit die Zahlung nicht inzwischen erledigt und der Beleg nicht anders zugeordnet ist. Gibt deren
-        finom_id zurück; None, wenn es nichts zurückzunehmen gibt."""
+        gelten wieder, soweit seitdem nichts anderes entschieden ist (`_ruecknahme`). Gibt deren finom_id zurück (leer: nur die
+        Marke oder die Sperre fällt); None, wenn es nichts zurückzunehmen gibt. Laufsperre wie bei `stimmt_nicht`."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
-            letzte = db.execute("SELECT max(vorgang) FROM einspruch WHERE ausloeser = ?", (sha256,)).fetchone()[0]
-            alt = db.execute("SELECT finom_id, sha256, betrag, regel, zeitpunkt FROM einspruch WHERE vorgang = ? AND gilt = 0 "
-                             "ORDER BY nr", (letzte,)).fetchall()
-            belegt = _inzwischen_belegt(db, alt[0]["zeitpunkt"]) if alt else set()
-            zeilen = [(z["finom_id"], z["sha256"], 1, "zurueck", z["betrag"], z["regel"]) for z in alt
-                      if z["finom_id"] is None or not {z["finom_id"], z["sha256"]} & belegt]
-            if not zeilen:
+            letzte = db.execute("SELECT COALESCE(max(vorgang), 0) FROM einspruch WHERE ausloeser = ? AND grund != ?",
+                                (sha256, _ZUGEORDNET)).fetchone()[0]
+            marke, wieder, weiter = _ruecknahme(db, letzte, sha256)
+            if not (marke or wieder or weiter):
                 return None
-            _ergaenze(db, _vorgang(db), sha256, zeilen, jetzt)
+            _ergaenze(db, _vorgang(db), sha256, ([(None, sha256, 1, _ZURUECK, None, None, 0, 0)] if marke else []) + [
+                (z["finom_id"], z["sha256"], 1, _ZURUECK, z["betrag"], z["regel"], 0, 0) for z in wieder], jetzt)
+            for z, vorgang, halter in weiter:
+                _ergaenze(db, vorgang, halter, [(z["finom_id"], z["sha256"], 0, KEIN_BELEG if z["sha256"] == halter else _SAMMEL,
+                                                 z["betrag"], z["regel"], z["z_erledigt"], z["b_vergeben"])], jetzt)
             db.execute("COMMIT")
         finally:
             if db.in_transaction:
                 db.execute("ROLLBACK")
             db.close()
-        return sorted({z[0] for z in zeilen if z[0]})
+        return sorted({z["finom_id"] for z in wieder})
 
     def zurueck(self, finom_id: str, immer: bool = False) -> bool:
         """Nimmt „Kein Beleg nötig“ zurück, mit `immer` (#155) auch die Regel dieser Gegenpartei; False, wenn nichts

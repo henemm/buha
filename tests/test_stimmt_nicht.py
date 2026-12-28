@@ -1,6 +1,7 @@
 """#375: „Stimmt nicht“ (kein Beleg, falsche Zahlung): nur ergänzende Einträge, wirksam beim Lesen."""
 from __future__ import annotations
 
+import random
 import sqlite3
 
 import pytest
@@ -205,3 +206,202 @@ def test_alter_speicher_ohne_tabelle_bleibt_lesbar_und_unveraendert(tmp_path):
     db = sqlite3.connect(s.pfad)
     assert not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'einspruch'").fetchone()
     db.close()
+
+
+# ---- Rücknahme nach weiteren Entscheidungen: alter Stand oder gar nichts ----------------------------------------
+
+J = "2026-04-12T08:00:00+00:00"  # alles in derselben Sekunde: die Reihenfolge hängt nicht am Zeitstempel (F007)
+ZWEI = [b("B1", "100.00"), b("B2", "200.00")]
+SAMMEL = [("Z1", "B1", 10000, "sammel-name"), ("Z1", "B2", 20000, "sammel-name")]
+MAIL_DATEI = [("Z1", "MAIL", 11900, "nummer"), ("Z1", "DATEI", 11900, "nummer")]
+
+
+def _sammel(tmp_path):
+    return _db(tmp_path, [t("Z1", betrag=-30000), t("Z2", betrag=-20000)], ZWEI, SAMMEL)
+
+
+def test_ruecknahme_stellt_eine_sammelzahlung_nie_halb_her(tmp_path):  # F001
+    s = _sammel(tmp_path)
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    assert s.nachreichen("Z2", "B2", 20000, J, regel="manuell")
+    assert s.stimmt_nicht_zurueck("B1", J) == []
+    assert (s.lese()[1], zuordnung.lies_kein_beleg(s.pfad)) == ([("Z2", "B2")], {})
+
+
+@pytest.mark.parametrize("grund", ["kein_beleg", "falsche_zahlung"])
+@pytest.mark.parametrize("folge", [("B1", "B2"), ("B2", "B1")])
+def test_sammelzahlung_mit_zwei_markierten_belegen_gilt_erst_nach_beiden_ruecknahmen(tmp_path, folge, grund):  # F002a
+    s = _sammel(tmp_path)
+    s.stimmt_nicht("B1", grund, J)
+    assert s.stimmt_nicht("B2", "kein_beleg", J) == []
+    assert s.stimmt_nicht_zurueck(folge[0], J) == []
+    assert (s.lese()[1], set(zuordnung.lies_kein_beleg(s.pfad)) - {"B1", "B2"}) == ([], set())
+    assert s.stimmt_nicht_zurueck(folge[1], J) == ["Z1"]
+    assert (sorted(s.lese()[1]), zuordnung.lies_kein_beleg(s.pfad)) == ([("Z1", "B1"), ("Z1", "B2")], {})
+
+
+@pytest.mark.parametrize("folge", [("MAIL", "DATEI"), ("DATEI", "MAIL")])
+@pytest.mark.parametrize("grund", ["kein_beleg", "falsche_zahlung"])
+def test_mail_und_datei_beide_zurueck_gibt_den_alten_stand(tmp_path, folge, grund):  # F002b, F006
+    s = _db(tmp_path, [t("Z1")], [b("MAIL"), b("DATEI")], MAIL_DATEI)
+    s.stimmt_nicht("DATEI", grund, "2026-04-12T08:00:01+00:00")
+    s.stimmt_nicht("MAIL", "kein_beleg", "2026-04-12T08:00:02+00:00")
+    s.stimmt_nicht_zurueck(folge[0], "2026-04-12T08:00:03+00:00")
+    markiert = set(zuordnung.lies_kein_beleg(s.pfad))
+    assert not {x for _, x in s.lese()[1]} & markiert and folge[1] not in {x for _, x in s.lese()[1]}
+    s.stimmt_nicht_zurueck(folge[1], "2026-04-12T08:00:04+00:00")
+    assert (sorted(s.lese()[1]), _offen(s), s.gesperrt()) == ([("Z1", "DATEI"), ("Z1", "MAIL")], [], set())
+
+
+def test_ruecknahme_ueberschreibt_keine_juengere_entscheidung_zum_anderen_beleg(tmp_path):  # F002c
+    s = _sammel(tmp_path)
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    assert s.nachreichen("Z1", "B2", 30000, J, regel="manuell")
+    s.stimmt_nicht("B2", "falsche_zahlung", J)
+    assert s.stimmt_nicht_zurueck("B1", J) == []
+    assert (s.lese()[1], s.gesperrt()) == ([], {("Z1", "B2")})
+
+
+def test_ruecknahme_gibt_einem_beleg_nie_zwei_zahlungen(tmp_path):
+    """B2 gehörte beim Markieren schon zu Z2: Die alte Sammelzahlung Z1 kommt mit seiner Rücknahme nicht zurück."""
+    s = _sammel(tmp_path)
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    s.nachreichen("Z2", "B2", 20000, J, regel="manuell")
+    s.stimmt_nicht("B2", "kein_beleg", J)
+    assert s.stimmt_nicht_zurueck("B1", J) == []
+    assert s.stimmt_nicht_zurueck("B2", J) == ["Z2"]
+    assert s.lese()[1] == [("Z2", "B2")]
+
+
+def test_ruecknahme_in_derselben_sekunde_laesst_die_neue_zuordnung(tmp_path):  # F007
+    s = _db(tmp_path, [t("Z1")], [b("B1"), b("B2")], [("Z1", "B1", 11900, "name")])
+    s.stimmt_nicht("B1", "falsche_zahlung", J)
+    assert s.nachreichen("Z1", "B2", 11900, J, regel="manuell")
+    assert s.stimmt_nicht_zurueck("B1", J) is None
+    s.stimmt_nicht("B2", "falsche_zahlung", J)
+    assert s.stimmt_nicht_zurueck("B1", J) == ["Z1"]  # die Zahlung ist wieder frei
+    assert s.stimmt_nicht_zurueck("B2", J) is None
+    assert s.lese()[1] == [("Z1", "B1")]
+
+
+@pytest.mark.parametrize("grund", ["kein_beleg", "falsche_zahlung"])
+@pytest.mark.parametrize("vorher", ["deckung", "ohne"])
+def test_schon_vorher_erledigte_zahlung_hindert_die_ruecknahme_nicht(tmp_path, grund, vorher):  # F004
+    s = _db(tmp_path, [t("Z1")], [b("B1")], [])
+    if vorher == "deckung":
+        s.decke([("Z1", "BESTAND", 11900, "name")], J)
+    else:
+        s.kein_beleg("Z1", "Privat", J)
+    s.speichere({}, [("Z1", "B1", 11900, "name")], J)
+    assert s.stimmt_nicht("B1", grund, J) == []  # sie ist danach nicht offen
+    assert s.stimmt_nicht_zurueck("B1", J) == ["Z1"]
+    assert s.lese()[1] == [("Z1", "B1")]
+
+
+def test_spaetere_deckung_hindert_die_ruecknahme(tmp_path):
+    s = _einfach(tmp_path)
+    s.stimmt_nicht("B1", "falsche_zahlung", J)
+    s.decke([("Z1", "BESTAND", 11900, "name")], J)
+    assert s.stimmt_nicht_zurueck("B1", J) is None
+    assert s.lese()[1] == []
+
+
+def test_markierte_datei_haengt_sich_nicht_an_die_zahlung_der_mail(tmp_path):  # F005
+    s = _db(tmp_path, [t("Z1")], [b("MAIL"), b("DATEI")], [("Z1", "MAIL", 11900, "nummer")])
+    s.stimmt_nicht("DATEI", "kein_beleg", J)
+    assert s.ergaenze_wie("MAIL", "DATEI", J) == 0
+    assert s.lese()[1] == [("Z1", "MAIL")]
+
+
+def test_markierte_datei_deckt_keine_zahlung(tmp_path):  # F003
+    s = _db(tmp_path, [t("Z1")], [b("B1")], [])
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    s.decke([("Z1", "B1", 11900, "name")], J)
+    assert (s.gedeckte(), _offen(s)) == ([], ["Z1"])
+
+
+def test_lauf_speichert_eine_sammelzahlung_mit_markiertem_beleg_gar_nicht(tmp_path):
+    s = _db(tmp_path, [t("Z1", betrag=-30000)], ZWEI, [])
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    s.speichere({}, SAMMEL, J)
+    assert s.lese()[1] == []
+
+
+def test_sperre_gilt_fuer_jede_datei_derselben_rechnung():  # H2
+    belege = [b("B1", nummer="RE-2026-1"), b("B1b", nummer="RE-2026-1"), b("B2", nummer="RE-2026-2")]
+    assert zuordnung.ganze_rechnung({("Z1", "B1")}, belege) == {("Z1", "B1"), ("Z1", "B1b")}
+    assert zuordnung.ganze_rechnung(set(), belege) == set()
+
+
+class _Zufall:
+    """Zufällige Folge aller Wege, die Zuordnungen ändern, mit Prüfung nach jedem Schritt."""
+
+    def __init__(self, ordner, saat):
+        self.w = random.Random(saat)
+        self.betrag = {"Z1": 30000, "Z2": 20000, "Z3": 11900, "Z4": 5000}
+        belege = [*ZWEI, b("MAIL"), b("DATEI"), b("B5", "80.00")]
+        self.s = _db(ordner, [t(f, betrag=-c) for f, c in self.betrag.items()], belege, [
+            *SAMMEL, ("Z3", "MAIL", 11900, "nummer"), ("Z3", "DATEI", 11900, "nummer"), ("Z4", "B5", 5000, "teil")])
+        self.belege = [x for x, _ in belege]
+
+    def stand(self):
+        zeilen = sqlite3.connect(self.s.pfad)
+        try:
+            deckung = zeilen.execute("SELECT count(*) FROM sqlite_master WHERE name = 'datev_deckung'").fetchone()[0]
+            ohne = zeilen.execute("SELECT finom_id FROM ohne_beleg ORDER BY 1").fetchall()
+        finally:
+            zeilen.close()
+        db = zuordnung.lesend(self.s.pfad)
+        try:
+            paare = sorted(db.execute("SELECT finom_id, sha256, betrag, regel FROM zuordnung").fetchall())
+        finally:
+            db.close()
+        return paare, set(zuordnung.lies_kein_beleg(self.s.pfad)), self.s.gesperrt(), ohne, self.s.gedeckte() if deckung else []
+
+    def schritt(self):
+        s, w = self.s, self.w
+        f, x = w.choice(list(self.betrag)), w.choice(self.belege)
+        art = w.choice(["kein", "kein", "falsch", "falsch", "zurueck", "zurueck", "zurueck", "hand", "hand", "ohne", "ohne-weg", "wie", "decke"])
+        if art in ("kein", "falsch"):
+            vorher = self.stand()
+            if s.stimmt_nicht(x, "kein_beleg" if art == "kein" else "falsche_zahlung", J) is not None and w.random() < 0.4:
+                assert s.stimmt_nicht_zurueck(x, J) is not None
+                nachher = self.stand()
+                assert (nachher[0], nachher[1], nachher[3:]) == (vorher[0], vorher[1], vorher[3:])  # sofort zurück: wie vorher
+                assert nachher[2] <= vorher[2]
+        elif art == "zurueck":
+            s.stimmt_nicht_zurueck(x, J)
+        elif art == "hand":
+            s.nachreichen(f, x, self.betrag[f], J, regel="manuell")
+        elif art == "ohne":
+            s.kein_beleg(f, "Privat", J)
+        elif art == "ohne-weg":
+            s.zurueck(f)
+        elif art == "wie":
+            s.ergaenze_wie("MAIL", "DATEI", J)
+        elif f not in {p[0] for p in s.lese()[1]}:
+            s.decke([(f, f"BESTAND-{f}", self.betrag[f], "name")], J)
+
+    def pruefe(self):
+        paare, markiert, gesperrt, _, _ = self.stand()
+        geltend = {p[:2] for p in paare}
+        assert not {x for _, x in geltend} & markiert  # ein markierter Beleg gehört nie zu einer Zahlung
+        assert not geltend & gesperrt
+        for f in self.betrag:
+            an = [p for p in paare if p[0] == f]
+            sammel = [p for p in an if p[3].startswith("sammel")]
+            assert not sammel or len(sammel) == len(an) and sum(p[2] for p in an) == self.betrag[f]  # ganz oder gar nicht
+            assert len(an) < 2 or sammel or {p[1] for p in an} == {"MAIL", "DATEI"}
+        for x in self.belege:
+            assert len({p[0] for p in paare if p[1] == x}) < 2
+
+
+@pytest.mark.parametrize("saat", range(40))
+def test_zufaellige_folgen_halten_die_regeln_ein(tmp_path, saat):
+    z = _Zufall(tmp_path, saat)
+    alt = _roh(z.s)
+    for _ in range(40):
+        z.schritt()
+        z.pruefe()
+    neu = _roh(z.s)
+    assert set(alt) <= set(neu)  # nur ergänzt

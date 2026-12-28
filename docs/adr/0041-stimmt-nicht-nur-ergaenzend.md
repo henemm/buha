@@ -15,9 +15,11 @@ Eine Buchung zum Prüfen ließ sich nur bestätigen. Ist der Beleg gar keiner (W
 - **Nur ergänzen:** Beides steht als neue Zeile in der Tabelle `einspruch` (`daten/bewegungen.sqlite`), die Rücknahme als Gegenzeile. Je Beleg und je Paar gilt die jüngste Zeile. Trigger verbieten Ändern, Löschen und Ersetzen. `zuordnung`, Archiv und Manifest bleiben, wie sie sind.
 - **Wirkung beim Lesen:** Alle Leser öffnen die Datenbank über `zuordnung.lesend` (oder `zuordnung.Speicher`) und sehen unter dem Namen `zuordnung` nur geltende Paare. Wer neu auf die Tabelle zugreift, nimmt denselben Weg.
 - **Kein Beleg** fehlt in „Buchungen zum Prüfen“, im Paket ans Steuerbüro, in allen Vorschlägen und im täglichen Zuordnen. War er schon übergeben, nennt die Anleitung des nächsten Pakets ihn als geändert („heute kein Beleg“).
-- **Falsche Zahlung:** Der tägliche Lauf bildet dieses Paar nicht wieder. Von Hand bleibt es möglich.
+- **Falsche Zahlung:** Der tägliche Lauf bildet dieses Paar nicht wieder. Von Hand bleibt es möglich. Die Sperre gilt für jede Datei derselben Rechnung (gleiche Nummer, Aussteller, Betrag, Datum), auch im DATEV-Bestand. „Kein Beleg“ gilt nur für die markierte Datei: Ein Doppel derselben Rechnung darf an die Zahlung.
 - **Mehrere Belege an einer Zahlung:** Eine Sammelzahlung stimmt nur als Ganzes, darum löst ein Einspruch sie ganz; die übrigen Belege sind danach frei. Hängen Mail und Datei derselben Rechnung an der Zahlung, löst „Kein Beleg“ nur den markierten Teil, „Falsche Zahlung“ beide.
-- **Rücknahme:** stellt den vorherigen Stand her. Ist die Zahlung inzwischen anders erledigt, bleibt sie, wie sie ist; nur die Marke am Beleg fällt weg.
+- **Rücknahme:** stellt den vorherigen Stand her, je Zahlung ganz oder gar nicht. Ist über die Zahlung oder einen ihrer Belege inzwischen anders entschieden, bleibt sie, wie sie ist; nur die Marke am Beleg fällt weg. Trägt ein anderer Beleg derselben Zahlung noch „Kein Beleg“, gilt die alte Zuordnung wieder, sobald auch das zurückgenommen ist, gleich in welcher Reihenfolge. Was jünger ist, entscheidet die laufende Nummer, nie die Uhrzeit.
+- **Deckung durch DATEV:** Eine als „Kein Beleg“ markierte Datei deckt keine Zahlung neu. Eine Deckung, die schon besteht, löst „Stimmt nicht“ nicht: Der Beleg liegt beim Steuerbüro, die Zahlung bleibt erledigt.
+- **Laufsperre:** Wer „Stimmt nicht“ oder die Rücknahme aufruft (#377, #378), hält dabei die Laufsperre des Dienstes, damit kein gleichzeitiger Lauf nach dem alten Stand zuordnet.
 - **Jüngere Entscheidung gilt:** Wird ein markierter Beleg von Hand zugeordnet, ist die Marke aufgehoben.
 
 ## Alternative

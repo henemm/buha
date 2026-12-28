@@ -572,8 +572,9 @@ Entscheidung: [ADR-0041](adr/0041-stimmt-nicht-nur-ergaenzend.md). Bisher nur Sp
 Claude-Werkzeug mit #378.
 
 - **Speicher:** `zuordnung.Speicher.stimmt_nicht(sha256, grund, jetzt)` mit `KEIN_BELEG` oder `FALSCHE_ZAHLUNG` gibt die
-  Zahlungen zurück, die danach ohne Beleg sind, `None`, wenn nichts zu tun ist; `stimmt_nicht_zurueck(sha256, jetzt)`
-  nimmt die jüngste Entscheidung zurück. Ob es den Beleg gibt, prüft der Aufrufer. Beide schreiben nur neue Zeilen in
+  gelösten Zahlungen zurück, die danach offen sind, `None`, wenn nichts zu tun ist; `stimmt_nicht_zurueck(sha256, jetzt)`
+  nimmt die jüngste Entscheidung zurück, je Zahlung ganz oder gar nicht. Ob es den Beleg gibt, prüft der Aufrufer; er
+  hält auch die Laufsperre. Beide schreiben nur neue Zeilen in
   `einspruch`.
 - **Lesen:** `zuordnung.lesend(pfad)` öffnet nur lesend und legt für die Verbindung eine Sicht `zuordnung` über die
   Tabelle, die nur geltende Paare zeigt; die Tabelle selbst heißt dort `main.zuordnung`. `lies_kein_beleg(pfad)` liefert
@@ -797,7 +798,7 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 | `beleg` | id, dokument_sha, art, partner, rechnungsnr, datum, leistungszeitraum, Beträge je Steuersatz, währung, extraktion (xml/ki/manuell), geprüft |
 | `transaktion` | finom_id, datum (UTC), betrag (Cent, ausgehend negativ), waehrung, richtung, status, gegenpartei, iban, zweck, kategorie, roh (JSON), erstmals, zuletzt; seit #18 in `daten/bewegungen.sqlite` |
 | `zuordnung` | finom_id, sha256, betrag (Cent), regel (`name`/`nummer`, seit #168 auch `eindeutig`, seit #85 auch `nachgereicht`, seit #167 `manuell`, seit #140 `sammel-nummer`/`sammel-name`/`teil`, dann mehrere Zeilen je Zahlung bzw. Beleg; Euro je Beleg = `SUM(betrag)`), zeitpunkt, programm; Schlüssel finom_id + sha256, nur Einfügen; seit #19 in `daten/bewegungen.sqlite` |
-| `einspruch` | nr, vorgang (hält eine Entscheidung zusammen), ausloeser (sha256), finom_id (leer: Marke am Beleg), sha256, gilt (0/1), grund, betrag (Cent), regel, zeitpunkt, programm; nur Einfügen (Trigger), je Beleg und Paar gilt die größte nr; seit #375 in `daten/bewegungen.sqlite` |
+| `einspruch` | nr, vorgang (hält eine Entscheidung oder neue Zuordnung zusammen), ausloeser (sha256), finom_id (leer: Marke am Beleg), sha256, gilt (0/1), grund, betrag (Cent), regel, z_erledigt und b_vergeben (0/1: Zahlung schon beim Lösen anders erledigt, Beleg auch anderswo vergeben), zeitpunkt, programm; nur Einfügen (Trigger), je Beleg und Paar gilt die größte nr; seit #375 in `daten/bewegungen.sqlite` |
 | `beleg_angaben` | sha256, angaben (JSON aus `auslesen.lies`), programm; Zwischenstand, jederzeit neu erzeugbar, kein Beleg; seit #19 in `daten/bewegungen.sqlite` |
 | `vorschlag` | sha256, konto, gegenkonto, schluessel, saetze, stufe, stufe_grund, gruende (JSON, technisch), betrag (Cent), datum, rechnungsnummer, dateiname, format, zeitpunkt, programm; offene werden je Lauf ersetzt; seit #96 in `daten/buchungen.sqlite` |
 | `entscheidung` | sha256, art (`bestaetigt`/`geaendert`), konto, gegenkonto, schluessel, zeitpunkt; nur Einfügen; seit #96 in `daten/buchungen.sqlite` |

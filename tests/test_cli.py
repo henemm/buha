@@ -169,6 +169,23 @@ def test_375_lauf_bildet_ein_geloestes_paar_nicht_wieder(tmp_path, capsys, grund
     assert _stand(tmp_path) == vorher
 
 
+@pytest.mark.parametrize("grund", ["falsche_zahlung", "kein_beleg"])
+def test_375_geloester_beleg_deckt_die_zahlung_nicht_ueber_den_bestand(tmp_path, capsys, grund):
+    """Dieselbe Datei liegt auch im DATEV-Bestand: Das gelöste Paar kommt nicht als Deckung zurück."""
+    from belege import zuordnung
+
+    cfg = _zuordnen_bestand(tmp_path)
+    (tmp_path / "config.toml").write_text(CONFIG + '[erkennung]\nbestand = "eingang"\n', encoding="utf-8")
+    assert main(cfg + ["zuordnen"]) == 0
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    [(_, sha)] = s.lese()[1]
+    s.stimmt_nicht(sha, grund, "2026-04-12T08:00:00+00:00")
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert "0 bei DATEV gedeckt (0 neu)" in capsys.readouterr().out
+    assert (s.gedeckte(), s.lese()[1]) == ([], [])
+
+
 def test_19_ac8_ohne_tabelle_transaktion(tmp_path, capsys):
     (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
     assert main(["--config", str(tmp_path / "config.toml"), "zuordnen"]) == 0
