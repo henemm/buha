@@ -8193,3 +8193,17 @@ async def test_361_zweimal_gesendet_ein_beleg(zahlungen_client):
     antworten = await asyncio.gather(*(_hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt") for _ in range(2)))
     assert sorted(a.status for a in antworten)[0] == 200 and {a.status for a in antworten} <= {200, 404, 409}
     assert len(c.m.index()) == 1 and len(_zuordnung_zeilen(c)) == 1
+
+
+async def test_361_claude_schlaegt_den_eigenbeleg_vor_erst_uebernehmen_legt_ab(zahlungen_client, monkeypatch):
+    _claude_206(monkeypatch, lambda e: {"aktion": "eigenbeleg", "gegenstand": "Laden an der Säule in Musterstadt"})
+    c = await _client_206(zahlungen_client)
+    text = "Das war Laden an der Säule in Musterstadt, der Betreiber stellt mir nichts aus"
+    assert (await (await _hinweis_205(c, "Z1", text)).json())["stand"] == "wartet"  # die feste Regel erkennt ihn nicht
+    v = (await _warte_206(c, "vorschlag"))[-1]
+    assert v["aktion"]["aktion"] == "eigenbeleg" and v["aktion"]["von"] == "claude" and c.m.index() == []
+    antwort = await _entscheide_205(c, "Z1", v["nr"], "uebernehmen")
+    assert antwort.status == 200, await antwort.text()
+    (meta, pdf), = _archiv_361(c)
+    assert meta["quelle"] == "eigenbeleg" and text in " ".join(pdf.split()) and "Laden an der Säule in Musterstadt" in pdf
+    assert [z[3] for z in _zuordnung_zeilen(c)] == ["eigenbeleg"]

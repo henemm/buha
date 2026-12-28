@@ -549,7 +549,9 @@ def test_247_abrufweg_anbieter_nicht_aus_dem_absender_eines_postfach_kandidaten(
         assert v["aktion"]["anbieter"] == name  # Absender eines offenen Anhangs bleibt zulässig (#244)
 
 
-# ==== #401: keine Rückfrage-Schleife, Aussagen des Betreibers gelten, klarer Ausweg (Regel vor Modell) ===============
+# ==== #401: keine Rückfrage-Schleife, Aussagen des Betreibers gelten, klarer Ausweg (Regel vor Modell) ========
+
+
 # Erfundener Ablauf aus dem Ticket: Zahlung 150,00 € an einen Bahnanbieter, zwei Fahrkarten (100,00 € und 50,00 €).
 
 BAHN = "Beispiel Bahn AG"
@@ -631,3 +633,47 @@ def test_401_meldungen_ohne_ticketnummer_und_ausweg_nennt_den_direkten_weg():
         assert "#" not in texte_de.TEXTE[schluessel] and "Ticket" not in texte_de.TEXTE[schluessel]
     assert "„Beleg nachreichen“" in texte_de.TEXTE["zahlung.hinweis.ausweg"]
     assert "Ticket" not in texte_de.TEXTE["zhinweis.claude"]
+=======
+# ==== #361: Eigenbeleg vorschlagen, wenn es keine Rechnung gibt (ADR-0040) ===========================================
+
+def test_361_eigenbeleg_ist_ein_vorschlag_mit_empfaenger_aus_der_zahlung():
+    e = _pruefe({"aktion": "eigenbeleg", "gegenstand": "Ladung  Firmenwagen in Musterstadt"})
+    assert e["art"] == "vorschlag"
+    assert e["aktion"] == {"aktion": "eigenbeleg", "empfaenger": NAME, "gegenstand": "Ladung Firmenwagen in Musterstadt",
+                           "von": "claude", "modell": "sonnet"}
+    assert f"Empfänger: {NAME}. Gegenstand: Ladung Firmenwagen in Musterstadt." in e["text"]
+
+
+@pytest.mark.parametrize("innen", [
+    {"aktion": "eigenbeleg", "gegenstand": ""}, {"aktion": "eigenbeleg"}, {"aktion": "eigenbeleg", "gegenstand": 7},
+    {"aktion": "eigenbeleg", "gegenstand": "g" * 201}, {"aktion": "eigenbeleg", "gegenstand": "Парковка"},
+    {"aktion": "eigenbeleg", "gegenstand": "Parken", "empfaenger": "Fremde GmbH"}])
+def test_361_eigenbeleg_ungueltiges_feld_ist_fehler(innen):
+    assert _pruefe(innen) == {"art": "fehler", "text": "feld"}
+
+
+@pytest.mark.parametrize("zahlung", [{**ZAHLUNG, "betrag": 11900}, {**ZAHLUNG, "betrag": None}, {**ZAHLUNG, "gegenpartei": None},
+                                     {**ZAHLUNG, "gegenpartei": "Парковка"}])
+def test_361_eigenbeleg_nur_bei_ausgaben_mit_darstellbarem_empfaenger(zahlung):
+    assert '"eigenbeleg"' not in hinweis_claude.eingabe(zahlung, HINWEIS, [])
+    assert _pruefe({"aktion": "eigenbeleg", "gegenstand": "Parken"}, zahlung=zahlung) == {"art": "fehler", "text": "aktion"}
+
+
+def test_361_anweisung_beendet_die_frage_nach_der_rechnung_und_fragt_nur_nach_dem_gegenstand():
+    from belege import eigenbeleg
+
+    e = hinweis_claude.eingabe(ZAHLUNG, HINWEIS, [])
+    assert '{"aktion": "eigenbeleg", "gegenstand": ' in e and "nicht nach Rechnung, App, Kundenkonto oder Anbieter" in e.replace("\n", " ")
+    # wörtlich dieselbe Frage: die Antwort darauf liest die feste Regel (`eigenbeleg.deute`), ohne Claude
+    assert json.dumps(eigenbeleg.FRAGEN["gegenstand"], ensure_ascii=False) in e
+    frage = _pruefe({"aktion": "rueckfrage", "frage": eigenbeleg.FRAGEN["gegenstand"]})
+    verlauf = [_e(1, "hinweis", "Da bekomme ich keine Rechnung"), _e(2, "rueckfrage", frage["text"], 1)]
+    auftrag = eigenbeleg.deute("Parken in Musterstadt", NAME, verlauf)
+    assert (auftrag.gegenstand, auftrag.verlangt) == ("Parken in Musterstadt", False)
+
+
+@pytest.mark.parametrize("gegenstand", [f"Zahlung an {NAME}", NAME.upper(), "Zahlung"])
+def test_361_gegenstand_ohne_anlass_wird_zur_rueckfrage(gegenstand):
+    from belege import eigenbeleg
+
+    assert _pruefe({"aktion": "eigenbeleg", "gegenstand": gegenstand}) == {"art": "rueckfrage", "text": eigenbeleg.FRAGEN["gegenstand"]}
