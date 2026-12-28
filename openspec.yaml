@@ -15,3 +15,8 @@ adversary_coverage_gate:
   # Schlüssel ändert sich bei jedem Abgleich mit dem Hauptstand, der Web-Dateien
   # oder Texte berührt, und test_notizen.py sagt den neuen Wert selbst an.
   chronicle_paths: ["tests/notizen_stand.json"]
+
+# Phasen-Ablauf aus (agent-os-openspec Epic #1709, #1710/#1714). Schutz, Kontext-Leeren,
+# Wartet-auf-dich und Leitstand laufen weiter. Zurücknehmen: enabled auf true setzen.
+framework:
+  enabled: false
