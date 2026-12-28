@@ -230,9 +230,10 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
         return 1
     angaben = {**zwischen, **neu}
     markiert, gesperrt = zuordnung.lies_kein_beleg(speicher.pfad), speicher.gesperrt()  # #375
-    belege = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in eintraege) if s not in markiert]
+    alle = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in eintraege)]
+    gesperrt = zuordnung.ganze_rechnung(gesperrt, alle)  # samt markierten: deren Sperre gilt auch für ihre Doppel
+    belege = [(s, a) for s, a in alle if s not in markiert]
     vergeben = {x for p in alte for x in p}
-    gesperrt = zuordnung.ganze_rechnung(gesperrt, belege)
     paare = zuordnung.ordne_zu(transaktionen, belege, vergeben, speicher.bestaetigte(), gesperrt)
     vergeben |= {x for p in paare for x in p[:2]}
     sammel = zuordnung.ordne_sammel_zu(transaktionen, belege, vergeben, gesperrt)  # #140
@@ -250,8 +251,8 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     gedeckt, datev = [], set()
     if bestand is not None:
         frei = vergeben | {x for p in paare for x in p[:2]} | speicher.datev_vergeben()
+        gesperrt = zuordnung.ganze_rechnung(gesperrt, [*alle, *bestand])
         bestand = [(s, a) for s, a in bestand if s not in markiert]
-        gesperrt = zuordnung.ganze_rechnung(gesperrt, [*belege, *bestand])
         gedeckt = zuordnung.ordne_datev_zu(transaktionen, belege, bestand, frei, speicher.bestaetigte(), gesperrt)
         speicher.decke(gedeckt, jetzt)
         datev = {t["finom_id"] for t in geprueft} & {f for f, _ in speicher.gedeckte()} - zugeordnet

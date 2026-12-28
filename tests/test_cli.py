@@ -186,6 +186,39 @@ def test_375_geloester_beleg_deckt_die_zahlung_nicht_ueber_den_bestand(tmp_path,
     assert (s.gedeckte(), s.lese()[1]) == ([], [])
 
 
+@pytest.mark.parametrize("doppel", ["archiv", "bestand"])
+def test_375_sperre_gilt_fuer_das_doppel_auch_wenn_die_datei_danach_kein_beleg_ist(tmp_path, capsys, doppel):
+    """Gegenprüfung: „Falsche Zahlung“, dann „Kein Beleg“ zum selben Exemplar; das zweite Exemplar bekommt die Zahlung nicht."""
+    from belege import zuordnung
+    from conftest import text_pdf
+
+    zeilen = ["Beispiel Software GmbH", "Erfundene Straße 1, 12345 Musterstadt", "Rechnungsnummer: RE-2026-1",
+              "Rechnungsdatum: 03.04.2026", "1 Lizenz 119,00 €", "MwSt 19 %", "Gesamtbetrag 119,00 €"]
+    (tmp_path / "config.toml").write_text(CONFIG + '[erkennung]\nbestand = "bestand"\n', encoding="utf-8")
+    cfg = ["--config", str(tmp_path / "config.toml")]
+    for ordner in ("eingang", "bestand"):
+        (tmp_path / ordner).mkdir()
+    (tmp_path / "eingang" / "a.pdf").write_bytes(text_pdf(zeilen))
+    assert main(cfg + ["ordner", str(tmp_path / "eingang")]) == 0
+    bewegungen.Speicher(tmp_path / "bewegungen.sqlite").speichere(
+        [_bewegung("T1", 119.0, "Outgoing", "Completed", "Beispiel Software GmbH")], "2026-04-11T05:17:00+00:00")
+    assert main(cfg + ["zuordnen"]) == 0
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    [(_, sha)] = s.lese()[1]
+    assert s.stimmt_nicht(sha, "falsche_zahlung", "2026-04-12T08:00:00+00:00") == ["T1"]
+    ziel = tmp_path / ("eingang" if doppel == "archiv" else "bestand")
+    (ziel / "a2.pdf").write_bytes(text_pdf([*zeilen, "Zweitschrift"]))
+    if doppel == "archiv":
+        assert main(cfg + ["ordner", str(ziel)]) == 0
+    for _ in range(2):  # zuerst nur gesperrt, dann zusätzlich markiert
+        capsys.readouterr()
+        assert main(cfg + ["zuordnen"]) == 0
+        aus = capsys.readouterr().out
+        assert "0 neu zugeordnet" in aus and "0 bei DATEV gedeckt (0 neu)" in aus
+        s.stimmt_nicht(sha, "kein_beleg", "2026-04-12T08:01:00+00:00")
+    assert (s.lese()[1], s.gedeckte()) == ([], [])
+
+
 def test_19_ac8_ohne_tabelle_transaktion(tmp_path, capsys):
     (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
     assert main(["--config", str(tmp_path / "config.toml"), "zuordnen"]) == 0

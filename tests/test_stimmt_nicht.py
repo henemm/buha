@@ -333,13 +333,99 @@ def test_sperre_gilt_fuer_jede_datei_derselben_rechnung():  # H2
     assert zuordnung.ganze_rechnung(set(), belege) == set()
 
 
+def _doppel(tmp_path, paare):
+    """Zwei Exemplare derselben Rechnung (B1, B1b), zwei Zahlungen in derselben Höhe."""
+    return _db(tmp_path, [t("Z1"), t("Z2")], [b("B1", nummer="RE-2026-1"), b("B1b", nummer="RE-2026-1")], paare)
+
+
+@pytest.mark.parametrize("nummer", [None, "RE-2026-1"])
+@pytest.mark.parametrize("umgehaengt", [False, True])
+def test_ruecknahme_an_der_mail_uebergeht_keine_juengere_falsche_zahlung_zur_datei(tmp_path, nummer, umgehaengt):  # 2. Runde F001
+    s = _db(tmp_path, [t("Z1"), t("Z2")], [b("MAIL", nummer=nummer), b("DATEI", nummer=nummer)], MAIL_DATEI)
+    s.stimmt_nicht("MAIL", "kein_beleg", J)
+    assert s.stimmt_nicht("DATEI", "falsche_zahlung", J) == ["Z1"]
+    if umgehaengt:
+        assert s.nachreichen("Z2", "DATEI", 11900, J, regel="manuell")
+    assert s.stimmt_nicht_zurueck("MAIL", J) == []  # nur die Marke fällt
+    assert (s.lese()[1], zuordnung.lies_kein_beleg(s.pfad)) == ([("Z2", "DATEI")] if umgehaengt else [], {})
+    if not umgehaengt:  # auch die Datei zurück: der alte Stand
+        assert s.gesperrt() == {("Z1", "MAIL"), ("Z1", "DATEI")}
+        assert s.stimmt_nicht_zurueck("DATEI", J) == ["Z1"]
+        assert (sorted(s.lese()[1]), s.gesperrt()) == ([("Z1", "DATEI"), ("Z1", "MAIL")], set())
+
+
+def test_ruecknahme_haengt_eine_rechnung_nie_an_eine_zweite_zahlung(tmp_path):  # 2. Runde F003
+    s = _doppel(tmp_path, [("Z1", "B1", 11900, "nummer")])
+    s.stimmt_nicht("B1", "falsche_zahlung", J)
+    assert s.nachreichen("Z2", "B1b", 11900, J, regel="manuell")
+    assert s.stimmt_nicht_zurueck("B1", J) is None
+    assert s.lese()[1] == [("Z2", "B1b")]
+    s.stimmt_nicht("B1b", "falsche_zahlung", J)
+    assert s.stimmt_nicht_zurueck("B1", J) == ["Z1"]  # die Rechnung ist wieder frei
+
+
+def test_doppel_vorher_an_anderer_zahlung_hindert_die_ruecknahme_nicht(tmp_path):
+    s = _doppel(tmp_path, [("Z1", "B1", 11900, "manuell"), ("Z2", "B1b", 11900, "manuell")])
+    assert s.stimmt_nicht("B1", "falsche_zahlung", J) == ["Z1"]
+    assert s.stimmt_nicht_zurueck("B1", J) == ["Z1"]
+
+
+def test_beleg_bekommt_auch_mit_doppel_an_anderer_zahlung_nie_zwei_zahlungen(tmp_path):
+    s = _db(tmp_path, [t("Z1"), t("Z2"), t("Z3")], [b("B1", nummer="RE-2026-1"), b("B1b", nummer="RE-2026-1")],
+            [("Z1", "B1", 11900, "manuell"), ("Z2", "B1b", 11900, "manuell")])
+    s.stimmt_nicht("B1", "falsche_zahlung", J)
+    assert s.nachreichen("Z3", "B1", 11900, J, regel="manuell")
+    assert s.stimmt_nicht_zurueck("B1", J) is None
+    assert s.lese()[1] == [("Z2", "B1b"), ("Z3", "B1")]
+
+
+def test_ruecknahme_uebergeht_keine_juengere_falsche_zahlung_zum_doppel(tmp_path):
+    s = _doppel(tmp_path, [("Z1", "B1", 11900, "nummer")])
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    s.nachreichen("Z1", "B1b", 11900, J, regel="manuell")
+    s.stimmt_nicht("B1b", "falsche_zahlung", J)
+    assert s.stimmt_nicht_zurueck("B1", J) == []
+    assert s.stimmt_nicht_zurueck("B1b", J) == ["Z1"]
+    assert s.lese()[1] == [("Z1", "B1b")]
+
+
+def test_beide_entscheidungen_zum_selben_beleg_nacheinander_zurueck(tmp_path):  # 2. Runde F004
+    s = _einfach(tmp_path)
+    s.stimmt_nicht("B1", "falsche_zahlung", J)
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    assert s.stimmt_nicht_zurueck("B1", J) == []
+    assert (s.gesperrt(), s.lese()[1]) == ({("Z1", "B1")}, [])
+    assert s.stimmt_nicht_zurueck("B1", J) == ["Z1"]
+    assert (s.gesperrt(), s.lese()[1]) == (set(), [("Z1", "B1")])
+    assert s.stimmt_nicht_zurueck("B1", J) is None
+
+
+def test_zurueckgenommene_entscheidung_wirkt_spaeter_nicht_noch_einmal(tmp_path):
+    s = _db(tmp_path, [t("Z1")], [b("B1"), b("B2")], [("Z1", "B1", 11900, "name")])
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    s.nachreichen("Z1", "B2", 11900, J, regel="manuell")
+    assert s.stimmt_nicht_zurueck("B1", J) == []
+    s.stimmt_nicht("B2", "falsche_zahlung", J)
+    assert s.stimmt_nicht_zurueck("B1", J) is None
+    assert s.lese()[1] == []
+
+
+def test_markierte_datei_deckt_auch_von_hand_keine_zahlung(tmp_path):
+    s = _db(tmp_path, [t("Z1")], [b("B1")], [])
+    s.stimmt_nicht("B1", "kein_beleg", J)
+    assert not s.decke_einzeln("Z1", "B1", 11900, J)
+    assert (s.gedeckte(), _offen(s)) == ([], ["Z1"])
+
+
 class _Zufall:
     """Zufällige Folge aller Wege, die Zuordnungen ändern, mit Prüfung nach jedem Schritt."""
 
     def __init__(self, ordner, saat):
         self.w = random.Random(saat)
         self.betrag = {"Z1": 30000, "Z2": 20000, "Z3": 11900, "Z4": 5000}
-        belege = [*ZWEI, b("MAIL"), b("DATEI"), b("B5", "80.00")]
+        belege = [ZWEI[0], b("B2", "200.00", nummer="RE-2026-2"), b("B2b", "200.00", nummer="RE-2026-2"),
+                  b("MAIL", nummer="RE-2026-3"), b("DATEI", nummer="RE-2026-3"), b("B5", "80.00")]
+        self.gleiche = {"B2": "B2b", "B2b": "B2", "MAIL": "DATEI", "DATEI": "MAIL"}
         self.s = _db(ordner, [t(f, betrag=-c) for f, c in self.betrag.items()], belege, [
             *SAMMEL, ("Z3", "MAIL", 11900, "nummer"), ("Z3", "DATEI", 11900, "nummer"), ("Z4", "B5", 5000, "teil")])
         self.belege = [x for x, _ in belege]
@@ -370,7 +456,9 @@ class _Zufall:
                 assert (nachher[0], nachher[1], nachher[3:]) == (vorher[0], vorher[1], vorher[3:])  # sofort zurück: wie vorher
                 assert nachher[2] <= vorher[2]
         elif art == "zurueck":
+            vorher = {p[:2] for p in self.stand()[0]}
             s.stimmt_nicht_zurueck(x, J)
+            self.pruefe_ruecknahme(vorher)
         elif art == "hand":
             s.nachreichen(f, x, self.betrag[f], J, regel="manuell")
         elif art == "ohne":
@@ -381,6 +469,18 @@ class _Zufall:
             s.ergaenze_wie("MAIL", "DATEI", J)
         elif f not in {p[0] for p in s.lese()[1]}:
             s.decke([(f, f"BESTAND-{f}", self.betrag[f], "name")], J)
+
+    def pruefe_ruecknahme(self, vorher):
+        """Was wieder gilt, widerspricht keiner jüngeren Entscheidung zu einem anderen Exemplar derselben Rechnung."""
+        jetzt, gesperrt = {p[:2] for p in self.stand()[0]}, self.s.gesperrt()
+        assert vorher <= jetzt  # eine Rücknahme löst nichts
+        zeilen = _roh(self.s, "einspruch")  # nr, vorgang, ausloeser, finom_id, sha256, gilt, grund, …, b_vergeben (Spalte 10)
+        for f, x in jetzt - vorher:
+            y = self.gleiche.get(x)
+            geloest = max(z for z in zeilen if z[3:5] == (f, x) and z[5] == 0)
+            assert geloest[10] or not {g for g, w in jetzt if w == y} - {f}
+            if (f, y) in gesperrt:
+                assert max(z for z in zeilen if z[3:5] == (f, y))[1] < geloest[1]
 
     def pruefe(self):
         paare, markiert, gesperrt, _, _ = self.stand()
