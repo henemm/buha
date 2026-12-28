@@ -34,12 +34,15 @@ TABELLEN = (
     "rechnungsnummer TEXT, teile TEXT NOT NULL DEFAULT '[]', privat INTEGER NOT NULL DEFAULT 0)",
     "CREATE TABLE IF NOT EXISTS uebergabe_zahlung (finom_id TEXT PRIMARY KEY, uebergabe INTEGER NOT NULL REFERENCES "
     "uebergabe(nr), datum TEXT, betrag INTEGER, gegenpartei TEXT, zweck TEXT, grund TEXT)",
+    "CREATE TABLE IF NOT EXISTS uebergabe_lieferant (nummer INTEGER PRIMARY KEY, uebergabe INTEGER NOT NULL REFERENCES "
+    "uebergabe(nr), name TEXT NOT NULL)",  # #376: in der Anleitung genannte neue Kreditoren
 ) + tuple(f"CREATE TRIGGER IF NOT EXISTS {t}_kein_{w.lower()} BEFORE {w} ON {t} FOR EACH ROW {SPERRE}"
-          for t in ("uebergabe", "uebergabe_beleg", "uebergabe_zahlung") for w in ("UPDATE", "DELETE")) + tuple(
+          for t in ("uebergabe", "uebergabe_beleg", "uebergabe_zahlung", "uebergabe_lieferant") for w in ("UPDATE", "DELETE")) + tuple(
     f"CREATE TRIGGER IF NOT EXISTS {t}_kein_ersetzen BEFORE INSERT ON {t} FOR EACH ROW WHEN EXISTS (SELECT 1 FROM {t} "
     f"WHERE {bedingung}) {SPERRE}" for t, bedingung in (  # INSERT OR REPLACE löst den DELETE-Trigger nicht aus
         ("uebergabe", "nr = NEW.nr OR (quartal = NEW.quartal AND lauf = NEW.lauf)"),
-        ("uebergabe_beleg", "sha256 = NEW.sha256"), ("uebergabe_zahlung", "finom_id = NEW.finom_id")))
+        ("uebergabe_beleg", "sha256 = NEW.sha256"), ("uebergabe_zahlung", "finom_id = NEW.finom_id"),
+        ("uebergabe_lieferant", "nummer = NEW.nummer")))
 BELEG = ("personenkonto", "gegenkonto", "schluessel", "betrag", "datum", "rechnungsnummer", "privat")
 ZAHLUNG = ("datum", "betrag", "gegenpartei", "zweck", "grund")
 
@@ -146,11 +149,24 @@ def _neu(db, quartal: str, gebucht: list[dict], zahlungen: list[dict]) -> tuple[
             frueher)
 
 
-def _halte_fest(db, erg: Uebergabe, daten: Path, jetzt: datetime, belege: list[dict], zahlungen: list[dict]) -> None:
+def _neue_kreditoren(db, daten: Path) -> list[tuple[int, str]]:
+    """#376: (Nummer, Name) der in BuHa angelegten Lieferanten, die nicht im Kontoblatt stehen und noch in keiner
+    Übergabe genannt wurden, nach Nummer; alter Speicher ohne uebergabe_lieferant: noch nichts genannt."""
+    schon = set()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'uebergabe_lieferant'").fetchone():
+        schon = {z[0] for z in db.execute("SELECT nummer FROM uebergabe_lieferant")}
+    unbekannt = buchungen.Speicher.lesend(daten / "buchungen.sqlite").unbekannte_lieferanten()
+    return sorted((n, name) for n, name in unbekannt.items() if n not in schon)
+
+
+def _halte_fest(db, erg: Uebergabe, daten: Path, jetzt: datetime, belege: list[dict], zahlungen: list[dict],
+                lieferanten: list[tuple[int, str]] = ()) -> None:
     summe = hashlib.sha256((erg.ordner / "Pruefsummen.txt").read_bytes()).hexdigest()
     nr = db.execute("INSERT INTO uebergabe (quartal, lauf, art, zeitpunkt, ordner, pruefsumme, programm) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)", (erg.quartal, erg.lauf, erg.art, jetzt.isoformat(timespec="seconds"),
                                                      erg.ordner.relative_to(daten).as_posix(), summe, PROGRAMM)).lastrowid
+    db.executemany("INSERT INTO uebergabe_lieferant (nummer, uebergabe, name) VALUES (?, ?, ?)",
+                   [(n, nr, name) for n, name in lieferanten])  # #376
     db.executemany(f"INSERT INTO uebergabe_beleg (sha256, uebergabe, {', '.join(BELEG)}, teile) "
                    f"VALUES (?, ?{', ?' * len(BELEG)}, ?)", [(b["sha256"], nr, *(b.get(s, 0) if s == "privat" else b[s] for s in BELEG),
                      json.dumps([[t["schluessel"], t["betrag"], *([t["gegenkonto"]] if "gegenkonto" in t else [])]
@@ -179,7 +195,8 @@ def uebergib(k, quartal: str, jetzt: datetime, probe: Path | None = None) -> Ueb
             raise FileExistsError(f"Ordner {ordner} gibt es schon; nichts überschrieben, nichts festgehalten")
         begleit = paket.Begleit(lauf=lauf, frueher=frueher, offen=len(offen), probe=bool(probe),
                                 geaendert=_geaendert(db, name, gebucht, offen,
-                                                     zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite")))
+                                                     zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite")),
+                                lieferanten=_neue_kreditoren(db, daten))
         posten = paket.posten_aus_buchungen(neu_b, archiv_mod.oeffne(k),
                                            k.datev.verrechnungskonto or paket.PLATZHALTER_VERRECHNUNG,
                                            kursdifferenz=k.datev.kursdifferenzkonto)
@@ -192,7 +209,7 @@ def uebergib(k, quartal: str, jetzt: datetime, probe: Path | None = None) -> Ueb
             ueb = Uebergabe(name, lauf, "erst" if lauf == 1 else "nachlieferung", ordner, erg.anzahl_buchungen,
                             erg.anzahl_belege, len(neu_z), offen, erg.platzhalter)
             if not probe:
-                _halte_fest(db, ueb, daten, jetzt, neu_b, neu_z)
+                _halte_fest(db, ueb, daten, jetzt, neu_b, neu_z, begleit.lieferanten)
                 db.execute("COMMIT")
         except BaseException:
             shutil.rmtree(ordner, ignore_errors=True)

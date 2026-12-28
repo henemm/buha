@@ -682,7 +682,7 @@ vom Dienst über `POST /api/uebergaben`, #110). Spezifikation: [docs/specs/fast/
   `nachlieferung`, Zeitpunkt, Ordner, SHA-256 von `Pruefsummen.txt`, Programmversion. `uebergabe_beleg`: Momentaufnahme
   jeder übergebenen Buchung (Personenkonto, Gegenkonto, Schlüssel, Betrag, Datum, Rechnungsnummer, seit #123 auch die Steuer-Teile in der
   Spalte `teile`, JSON, Vorgabe `'[]'`; ältere Datenbanken werden beim schreibenden Öffnen per `ALTER TABLE` nachgerüstet);
-  `sha256` ist über alle Quartale eindeutig, ein Beleg geht höchstens einmal ans Steuerbüro. `uebergabe_zahlung`: Zahlungen ohne Beleg mit Grund.
+  `sha256` ist über alle Quartale eindeutig, ein Beleg geht höchstens einmal ans Steuerbüro. `uebergabe_zahlung`: Zahlungen ohne Beleg mit Grund. `uebergabe_lieferant` (seit #376, ebenfalls unveränderbar): die in dieser Übergabe als neu genannten Kreditoren (Nummer, Name); ältere Datenbanken bekommen die Tabelle beim schreibenden Öffnen.
 - **Ordner `daten/uebergaben/<JJJJ>-Q<n>_<lauf>/`** (Rechte 700), nie überschrieben: gibt es ihn schon, bricht die
   Übergabe ab. Scheitert das Festhalten nach dem Paket, wird genau dieser Ordner wieder entfernt.
 - **Delta:** neu sind gebuchte Belege, deren `sha256`, und Zahlungen ohne Beleg (`zuordnung.lies_ohne_beleg`, nach
@@ -692,8 +692,11 @@ vom Dienst über `POST /api/uebergaben`, #110). Spezifikation: [docs/specs/fast/
   Stapel). Seit #123 gilt auch eine Änderung nur der Steuer-Teile als Änderung, sofern für den Beleg Teile festgehalten
   sind (ohne festgehaltene Teile wird nicht verglichen); die Anleitung nennt dann früher und heute je
   „(Teile: BU 401 119,00 €, BU 402 107,00 €)“. Spec: [docs/specs/fast/uebergaben-steuer-teile.md](specs/fast/uebergaben-steuer-teile.md). Gibt es nur neue Zahlungen ohne Beleg, enthält das Paket nur Anleitung, `Zahlungen_ohne_Beleg.csv` und Prüfsummen.
+- **Neue Kreditoren (#376):** Die Anleitung nennt vor dem Stapel die Lieferanten aus `lieferant_neu`, die noch in keiner
+  Übergabe genannt sind und deren Nummer nicht schon im Kontoblatt steht; nur ein Hinweis, kein Stammdatensatz
+  ([ADR-0044](adr/0044-neue-kreditoren-nur-in-der-anleitung.md), Einzelheiten: [docs/datev-export.md](datev-export.md)).
 - **Probe** (`-o ORDNER`): dieselbe Auswahl in den angegebenen neuen Ordner; `uebergaben.sqlite` wird nur gelesen und
-  ohne frühere Übergabe gar nicht angelegt.
+  ohne frühere Übergabe gar nicht angelegt. Neue Kreditoren nennt auch die Probe, hält sie aber nicht fest.
 
 ### Übersicht je Quartal in BuHa (#109)
 
