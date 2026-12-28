@@ -305,3 +305,38 @@ def test_ac9_verwaiste_wal_ohne_shm_wird_gelesen_und_nichts_angelegt(tmp_path):
         zahlungen, _, _ = belegpruefung.lies_bewegungen(kopie)
     assert [z["finom_id"] for z in zahlungen] == ["Z-WAL"]
     assert {p.name: sha(p.read_bytes()) for p in daten.iterdir()} == vorher
+
+
+# ---- #254 AC-11: gelesene Angaben in der Antwort, beim gleichen Beleg im Archiv dessen Prüfsumme -----------------
+
+ANGABEN_254 = {"aussteller": "Beispiel Software GmbH", "nummer": "RE-2026-0815", "datum": "2026-12-01", "betrag": 4990}
+
+
+def test_254_ac11_angaben_aussteller_datum_betrag_urteil_unveraendert():
+    d = rechnung()
+    u = urteil(d, zahlungen=[zahlung()])
+    assert (u["urteil"], u["finom_id"]) == ("zahlung", "Z1")
+    assert u["angaben"] == ANGABEN_254
+    assert "beleg" not in u
+    assert urteil(d)["angaben"] == ANGABEN_254 and urteil(d)["urteil"] == "ohne_zahlung"
+
+
+def test_254_ac11_gleiche_rechnung_im_archiv_mit_pruefsumme_und_angaben_des_archivierten():
+    alt = angaben(nummer="RE-2026-0815", datum="2026-11-20", brutto="49.90")
+    u = urteil(rechnung(), archiv_angaben={"b" * 64: alt, "a" * 64: angaben(nummer="RE-ANDERS-1", brutto="1.00")})
+    assert (u["urteil"], u["grund"]) == ("schon_da", "archiv_gleich")
+    assert u["angaben"] == ANGABEN_254
+    assert u["beleg"] == {"sha256": "b" * 64, "angaben": {"aussteller": "Beispiel Software GmbH", "nummer": "RE-2026-0815",
+                                                          "datum": "2026-11-20", "betrag": 4990}}
+
+
+def test_254_ac11_gleiche_pruefsumme_beleg_ist_die_datei_selbst():
+    d = rechnung()
+    u = urteil(d, archiv_hashes={sha(d)})
+    assert (u["urteil"], u["grund"]) == ("schon_da", "archiv")
+    assert u["beleg"]["sha256"] == sha(d) and u["angaben"] == ANGABEN_254
+
+
+def test_254_ac11_kein_beleg_ohne_angaben():
+    u = urteil(EINLADUNG, "einladung.pdf")
+    assert u["urteil"] == "kein_beleg" and "angaben" not in u and "beleg" not in u

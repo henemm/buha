@@ -262,7 +262,10 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.5.satz": "Im Konto-Menü kannst du jetzt selbst nach einer neuen Version suchen.",  # #237 K1
         "notiz.5.punkt.1": "„Auf Neueres prüfen“ steht unter dem Namen deiner Version.",
         "notiz.5.punkt.2": "Wartet eine neue Version, steht dort „Aktualisieren“, auch wenn du auf der Karte „Später“ gewählt hast.",
-        **WORTLAUTE_284}  # #284: Fenster „Claude“
+        "notiz.6.satz": "Belege kannst du jetzt überall in BuHa hineinziehen oder oben mit „Beleg geben“ auswählen.",
+        "notiz.6.punkt.1": "BuHa prüft die Datei zuerst und zeigt, ob sie zu einer Zahlung passt, schon da ist oder kein Beleg ist.",
+        "notiz.6.punkt.2": "Abgelegt wird erst, wenn du es bestätigst.",
+        **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -7116,6 +7119,55 @@ def test_versionswort_kein_festes_wort_in_web():
         assert not [q for q in quellen if f"'{wort}'" in q or f'"{wort}"' in q or f"{wort}-" in q], wort
     assert texte_de.TEXTE["version.satz"] == "{wort} · BuHa lädt dabei einmal neu."
     assert texte_de.TEXTE["version.zeile"] == "So heißt die Version, die du gerade benutzt."
+
+
+# #254: Wortlaute des Entwurfs A aus #252 (Knopf „Beleg geben“, Schleier, Ergebnisfenster)
+WORTLAUTE_254 = {
+    "geben.knopf": "Beleg geben",
+    "geben.schleier.titel": "Loslassen: BuHa prüft die Datei",
+    "geben.schleier.satz": "Es wird noch nichts abgelegt.",
+    "geben.eine": "Bitte nur eine Datei auf einmal.",
+    "geben.prueft": "BuHa prüft die Datei …",
+    "geben.zahlung.titel": "Passt zu einer Zahlung ohne Beleg",
+    "geben.zahlung.ablegen": "Ablegen und zuordnen",
+    "geben.ohne.titel": "Beleg, aber noch keine Zahlung dazu",
+    "geben.ohne.satz": "Keine Zahlung ohne Beleg passt dazu. BuHa merkt ihn sich bei den offenen Anhängen; kommt die "
+                       "Zahlung, kannst du ihn dort zuordnen.",
+    "geben.ohne.merken": "Merken",
+    "geben.ohne.erledigt": "Gemerkt bei den offenen Anhängen: {name}",
+    "geben.schon.titel": "Hast du schon",
+    "geben.schon.satz": "Es ist nichts zu tun, er wird nicht noch einmal abgelegt.",
+    "geben.schon.ansehen": "Beleg ansehen",
+    "geben.kein.titel": "Kein Beleg",
+    "geben.kein.satz": "Die Datei sieht nicht nach einer Rechnung oder Quittung aus: {grund}. Sie kommt nicht ins Archiv.",
+    "geben.abbrechen": "Abbrechen",
+    "geben.fertig": "Fertig",
+    "geben.geaendert": "Seit dem Prüfen hat sich etwas geändert. So sieht es jetzt aus:",
+    "geben.gegenpartei": "Gegenpartei",
+    "geben.zweck": "Zweck",
+    "geben.datum": "Datum",
+    "geben.betrag": "Betrag",
+    "geben.aussteller": "Aussteller",
+}
+
+
+async def test_254_ac11_pruefen_liefert_angaben_und_beim_gleichen_beleg_dessen_pruefsumme(zahlungen_client):
+    """#254 AC-11: `angaben` mit Aussteller, Nummer, Datum und Betrag; beim gleichen Beleg im Archiv `beleg`."""
+    import hashlib
+
+    from conftest import zahlung, zahlungen_anlegen
+
+    c = await _client_252(zahlungen_client, [])
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z1", c.tage(1), -4990, "Beispiel Software GmbH", "Lizenz")])
+    daten = _rechnung_252(c, tage=3)
+    j = await (await _pruefen(c, daten)).json()
+    assert (j["urteil"], j["finom_id"]) == ("zahlung", "Z1")
+    assert j["angaben"] == {"aussteller": "Beispiel Software GmbH", "nummer": "RE-2026-0815", "datum": c.tage(3),
+                            "betrag": 4990}
+    _archivieren_252(c, daten)
+    j = await (await _pruefen(c, daten)).json()
+    assert (j["urteil"], j["grund"]) == ("schon_da", "archiv") and _im_katalog_252(j)
+    assert j["beleg"]["sha256"] == hashlib.sha256(daten).hexdigest()
 
 
 # ==== #253: Beleg an BuHa geben, Schritt 2: geprüfte Datei ablegen oder merken (docs/specs/fast/beleg-ablegen.md) ====
