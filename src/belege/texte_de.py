@@ -280,6 +280,8 @@ TEXTE = {
     "zahlung.immer.hinweis": "Gilt auch für künftige Zahlungen, solange kein Beleg zugeordnet ist. "
                              "Du kannst die Regel unten in der Liste aufheben.",
     "regeln.titel": "Regeln: Kein Beleg nötig", "regeln.anzahl.eins": "1 Regel", "regeln.anzahl.viele": "{n} Regeln",
+    "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
+    "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
     "regeln.seit": "{grund} · seit {datum}", "regeln.aufheben": "Aufheben",
     "automatik.finanzamt": "Zahlungen an Finanzbehörden",  # #203
     "automatik.an.viele": "Automatisch erkannt · {n} Zahlungen", "automatik.an.eins": "Automatisch erkannt · 1 Zahlung",
