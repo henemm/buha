@@ -3,7 +3,7 @@
 Reines Python ohne Browser und ohne neue Abhängigkeit: der Dienst sieht auf dem Server keinen Browser (ADR-0040). Gleiche
 Eingabe ergibt gleiche Bytes (kein Zeitstempel, keine Zufallskennung), damit die Prüfsumme im Archiv nachvollziehbar bleibt.
 Schrift ist Helvetica (in jedem PDF-Programm vorhanden) mit dem Zeichensatz WinAnsi; andere Zeichen werden auf ihren
-Grundbuchstaben zurückgeführt, sonst durch „?“ ersetzt.
+Grundbuchstaben zurückgeführt, sonst als „[U+1F697]“ geschrieben: nichts verschwindet und nichts wird zu „?“.
 """
 from __future__ import annotations
 
@@ -19,6 +19,25 @@ _WEITEN = dict(enumerate(map(int, _NORMAL.split()), 32))
 _FETT = 1.08  # Helvetica-Bold läuft höchstens so viel breiter; reicht für den Umbruch
 
 
+_OHNE_ZERLEGUNG = str.maketrans("ŁłĐđĦħıŦŧ", "LlDdHhiTt")  # Unicode kennt für sie keinen Grundbuchstaben
+
+
+def _grund(z: str) -> bytes:
+    """Ein Zeichen außerhalb von WinAnsi als Grundbuchstabe, sonst leer."""
+    return unicodedata.normalize("NFKD", z.translate(_OHNE_ZERLEGUNG)).encode("ascii", "ignore")
+
+
+def lesbar(text: str) -> str | None:
+    """Der Text ohne Zeichen, die nur als „[U+…]“ erschienen (Emoji); None, wenn dabei Buchstaben oder Ziffern verloren gingen."""
+    fertig = []
+    for z in unicodedata.normalize("NFC", text):
+        if z.isspace() or z.encode("cp1252", "ignore") or _grund(z):
+            fertig.append(z)
+        elif unicodedata.category(z)[0] in "LN":
+            return None
+    return " ".join("".join(fertig).split())
+
+
 def _bytes(text: str) -> bytes:
     """Der Text in WinAnsi; Steuerzeichen fallen weg."""
     fertig = bytearray()
@@ -28,7 +47,7 @@ def _bytes(text: str) -> bytes:
         try:
             fertig += z.encode("cp1252")
         except UnicodeEncodeError:
-            fertig += unicodedata.normalize("NFKD", z).encode("ascii", "ignore") or b"?"
+            fertig += _grund(z) or (b"" if unicodedata.category(z)[0] == "M" else b"[U+%04X]" % ord(z))
     return bytes(fertig)
 
 
