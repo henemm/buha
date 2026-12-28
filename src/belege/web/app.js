@@ -3,7 +3,9 @@
 import { eingabePruefenMit, installierenPruefen, texteMit, vorrangMit } from '/app/installieren.js';
 import { hoeheBeobachten } from '/app/viewport.js';
 import { tastaturBeobachten } from '/app/tastatur.js';
+import { spurAnfrage, spurSenden, spurStarten } from '/app/spur.js';
 
+spurStarten({ fassung: helferFassung() }); // #286: als Erstes, damit auch ein Hänger beim Laden der Texte mitgeschrieben wird
 hoeheBeobachten();
 tastaturBeobachten();
 
@@ -14,15 +16,47 @@ class NichtAngemeldet extends Error {}
 /** Zeitgrenze je Anfrage (#239, Kotoba #72), auch für den Antworttext; Abbruch zählt als Netzfehler. Kurz (10 s): Listen, Entscheidungen,
  * Suche. Lang (120 s): Beleg hochladen (bis 20 MB über Mobilfunk) und Übergabe erzeugen (der Dienst packt erst das Quartal). */
 const GRENZE_MS = 10000, GRENZE_LANG_MS = 120000;
-async function anfrage(pfad, optionen = {}, lesen = jsonOderLeer, grenze = GRENZE_MS) {
+async function anfrage(pfad, optionen = {}, lesen = jsonOderLeer, grenze = GRENZE_MS, mitschreiben = true) {
   const abbruch = new AbortController();
   const uhr = setTimeout(() => abbruch.abort(), grenze);
+  const ende = mitschreiben && spurAnfrage(pfad); // #286: Beginn und Ende an die Spur (Pfad ohne Kennungen)
+  let ergebnis = 'netz';
   try {
     const antwort = await fetch(pfad, { ...optionen, signal: abbruch.signal });
+    ergebnis = antwort.status;
     const daten = await lesen(antwort);
     if (abbruch.signal.aborted) throw new Error('Zeitgrenze ' + pfad); // ein `lesen`, das Fehler schluckt, darf den Abbruch nicht verbergen
     return [antwort, daten];
-  } finally { clearTimeout(uhr); }
+  } finally {
+    clearTimeout(uhr);
+    if (ende) ende(abbruch.signal.aborted ? 'zeitgrenze' : ergebnis);
+    if (ende && !abbruch.signal.aborted && ergebnis >= 200 && ergebnis < 300) spurHinauf();
+  }
+}
+
+/** #286: Zeilen der Spur an den Dienst, nach einem gelungenen Abruf und beim Zurückkehren in die App, höchstens einmal
+ * je Minute. Die Sendeanfrage selbst steht nicht in der Spur. */
+let spurZuletzt = -Infinity;
+function spurHinauf() {
+  if (Date.now() - spurZuletzt < 60e3) return;
+  spurZuletzt = Date.now();
+  spurSenden(koerper => anfrage('/api/geraetelog', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(koerper) }, jsonOderLeer, GRENZE_MS, false).then(([a]) => a.status));
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') spurHinauf(); });
+
+/** Stand des Helfers, der die Seite betreut (sw.js antwortet auf „kennung“); ohne Helfer null, ohne Antwort nach 1 s auch. */
+function helferFassung() {
+  try {
+    const h = navigator.serviceWorker?.controller;
+    if (!h) return null;
+    return new Promise(fertig => {
+      const kanal = new MessageChannel();
+      kanal.port1.onmessage = e => fertig(e.data);
+      setTimeout(() => fertig(null), 1000);
+      h.postMessage({ typ: 'kennung' }, [kanal.port2]);
+    });
+  } catch { return null; }
 }
 const jsonOderLeer = a => a.json().catch(() => ({}));
 
