@@ -56,3 +56,8 @@ Rot zuerst in `tests/test_oberflaeche.py`, Chromium und WebKit: Friedas vier Fä
 ## Definition of Done
 
 Alle AC erfüllt, betroffene Tests grün in Chromium und WebKit, Ablauf im Browser selbst durchgespielt (Desktop 1440 × 900), ausgeliefert nach `docs/betrieb.md`, Stand und Bilder im Issue.
+
+## Klarstellungen
+
+- **K1 Änderungsnotiz (Pflicht aus #238, Prüfung `tests/test_notizen.py`):** Der neue App-Stand bekommt die nächste freie Notiz (beim Umsetzen 5; 3 = #294, 4 = #266) und ihren Eintrag in `tests/notizen_stand.json`. Wortlaut: `notiz.5.satz` „Im Konto-Menü kannst du jetzt selbst nach einer neuen Version suchen.“, `notiz.5.punkt.1` „„Auf Neueres prüfen“ steht unter dem Namen deiner Version.“, `notiz.5.punkt.2` „Wartet eine neue Version, steht dort „Aktualisieren“, auch wenn du auf der Karte „Später“ gewählt hast.“ Zählt nicht zum App-Code-Umfang (Textkatalog).
+- **K2 Reihenfolge im Menü:** Seit #284 hat das Menü drei Menüpunkte („Was ist neu“, „Claude“, „Abmelden“); der Versionsknopf steht vor allen dreien.

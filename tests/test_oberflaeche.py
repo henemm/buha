@@ -9384,3 +9384,505 @@ async def test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter(belege_seite):
         assert not await seite.evaluate(imkonto), (taste, await seite.evaluate("document.activeElement.outerHTML.slice(0, 120)"))
     if len(tasten) == 2:
         await expect(seite.get_by_role("button", name="Tastenkürzel")).to_be_focused()  # das Element vor „Konto“
+
+
+# ---- #237: „Auf Neueres prüfen“ und „Aktualisieren“ im Konto-Menü (docs/specs/fast/versionszeile-pruefen-aktualisieren.md)
+# Kopie von Paula #25 (event-planer PR #32, dort Kopie von Friedas vier Fällen und Kotobas „wartet nach Später“). Die
+# Stellschrauben sitzen als Test-Middleware im Dienst der Bühne (`helfer_dienst`), nicht im Dienst selbst: Das
+# Umleiten durch Playwright erreicht die Prüfung des Service Workers nicht. Versionswörter sind erfunden.
+
+V_PRUEFEN, V_LADEN = "Auf Neueres prüfen", "Aktualisieren"
+V_PRUEFE, V_LAEDT = "Prüfe …", "Neue Version wird geladen …"
+V_AKTUELL = "Aktuell: Es gibt keine neuere Version."
+V_OFFLINE = "Ohne Netz nicht prüfbar."
+V_FEHLER = "Gerade nicht prüfbar. Bitte später noch einmal."
+V_DA = "Neue Version verfügbar: "
+NACHSEHEN_OHNE_WARTEN = "void navigator.serviceWorker.getRegistration().then(r => r.update()).catch(() => {})"
+HELFER_STAND = "navigator.serviceWorker.getRegistration().then(r => ({ laedt: !!r.installing, wartet: !!r.waiting }))"
+LAGE_237 = """() => { const k = document.querySelector('#kontoKopf'), b = document.querySelector('#versionBlock'),
+  s = document.querySelector('#versionStatus'), p = document.querySelector('#versionKnopf'),
+  n = document.querySelector('#kontoNeuigkeiten');
+  return { imMenue: !!b && !!b.closest('#kontoMenue') && b.contains(s) && b.contains(p),
+    nachKopf: !!b && !!(k.compareDocumentPosition(b) & 4), vorNeu: !!b && !!(b.compareDocumentPosition(n) & 4),
+    knopfNachStatus: !!s && !!p && !!(s.compareDocumentPosition(p) & 4), art: p && p.getAttribute('type'),
+    rolle: p && p.getAttribute('role'), marke: p && s ? p.tagName + ' ' + s.tagName : null,
+    live: s && s.getAttribute('aria-live'), statusRolle: s && s.getAttribute('role') }; }"""
+# Schreibt jeden Zustand des Blocks mit: [Statuszeile, Menüpunkt, gesperrt].
+MITSCHREIBEN_237 = """() => { window.__verlauf = [];
+  const lesen = () => { const s = document.querySelector('#versionStatus'), k = document.querySelector('#versionKnopf');
+    if (s && k) window.__verlauf.push([s.textContent.trim(), k.textContent.trim(), k.getAttribute('aria-disabled') === 'true']); };
+  new MutationObserver(lesen).observe(document.querySelector('#kontoMenue'),
+    { subtree: true, childList: true, characterData: true, attributes: true }); }"""
+# Zählt, wie oft die Seite einem Helfer „uebernehmen“ schickt, und hält die Nachricht zurück; dazu fällt der Rückfall
+# von 4 Sekunden in uebernehmen() weg, damit die Seite für die Prüfung stehen bleibt.
+UEBERNEHMEN_ZAEHLEN_237 = """() => { window.__uebernehmen = 0; const echt = ServiceWorker.prototype.postMessage;
+  ServiceWorker.prototype.postMessage = function (nachricht, ...rest) {
+    if (nachricht && nachricht.typ === 'uebernehmen') { window.__uebernehmen++; return; }
+    return echt.call(this, nachricht, ...rest); };
+  const uhr = window.setTimeout;
+  window.setTimeout = (f, ms, ...rest) => (ms === 4000 ? 0 : uhr(f, ms, ...rest)); }"""
+# Hält die Anmeldung des Helfers zurück, bis der Test `window.__anmelden()` ruft.
+ANMELDUNG_HALTEN = """() => { const sw = navigator.serviceWorker, echt = sw.register.bind(sw);
+  const frei = new Promise(los => { window.__anmelden = los; });
+  sw.register = (...angaben) => frei.then(() => echt(...angaben)); }"""
+
+
+class HelferDienst:
+    """Stellschrauben am Dienst der Bühne (Kopie von Paulas `helfer_dienst`): `sw.js` verzögern oder mit einem Fehler
+    beantworten, eine Datei des Vorrats verzögern, Anfragen an `sw.js` zählen."""
+
+    def __init__(self):
+        self.verzoegerung = 0.0  # Sekunden, die eine Antwort auf sw.js liegen bleibt
+        self.status = 200        # anderer Wert: sw.js antwortet mit diesem Fehler
+        self.dateien = {}        # Datei unter /app/ -> Sekunden Verzögerung (langsames Laden einer neuen Fassung)
+        self.anfragen = []       # je Anfrage an sw.js der Stand, den sie beim Eintreffen sah
+
+
+@pytest.fixture
+def helfer_dienst(monkeypatch):
+    """Middleware im Dienst der Bühne; vor `versionen` anfordern, weil der Dienst beim Bauen entsteht."""
+    from aiohttp import web
+
+    stell = HelferDienst()
+    echt = dienst.app_bauen
+
+    async def liegen(anfrage, sekunden):
+        ende = asyncio.get_running_loop().time() + sekunden
+        while asyncio.get_running_loop().time() < ende:
+            if anfrage.transport is None or anfrage.transport.is_closing():
+                return  # der Browser hat aufgegeben oder der Test ist zu Ende
+            await asyncio.sleep(0.05)
+
+    def bauen(*args, **kwargs):
+        app = echt(*args, **kwargs)
+
+        @web.middleware
+        async def stellschrauben(anfrage, handler):
+            if anfrage.path == "/sw.js":
+                stell.anfragen.append(dienst.STAND_DER_APP)
+                if stell.status != 200:
+                    return web.Response(status=stell.status, text="Erfundene Störung")
+                antwort = await handler(anfrage)  # der Inhalt vom Eintreffen der Anfrage, auch wenn sie danach liegt
+                if stell.verzoegerung:
+                    await liegen(anfrage, stell.verzoegerung)
+                return antwort
+            if anfrage.path.startswith("/app/") and stell.dateien.get(anfrage.path[len("/app/"):]):
+                await liegen(anfrage, stell.dateien[anfrage.path[len("/app/"):]])
+            return await handler(anfrage)
+
+        app.middlewares.append(stellschrauben)
+        return app
+
+    monkeypatch.setattr(dienst, "app_bauen", bauen)
+    return stell
+
+
+async def warte_bis_237(bedingung, sekunden=15):
+    for _ in range(sekunden * 20):
+        if bedingung():
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError("Bedingung nie erfüllt")
+
+
+def wort_237(name):
+    return versionswort.name(stand_von(name))
+
+
+async def version_block(seite):
+    """Öffnet das Konto-Menü per Klick; gibt Statuszeile und Menüpunkt des Blocks zurück."""
+    await konto_oeffnen(seite)
+    status, knopf = seite.locator("#versionStatus"), seite.locator("#versionKnopf")
+    await expect(knopf).to_be_visible()
+    return status, knopf
+
+
+async def gesperrt_237(knopf):
+    await expect(knopf).to_have_attribute("aria-disabled", "true")
+    assert not await knopf.evaluate("k => k.disabled")  # F1a: aria-disabled, nicht disabled (bleibt fokussierbar)
+
+
+async def frei_237(knopf):
+    await expect(knopf).not_to_have_attribute("aria-disabled", "true")
+    assert not await knopf.evaluate("k => k.disabled")
+
+
+async def test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu(helfer_dienst, versionen):
+    seite, _ = versionen
+    helfer_dienst.anfragen.clear()
+    status, knopf = await version_block(seite)
+    menue = konto_menue(seite)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await expect(status).to_have_text("")  # in Ruhe keine Statuszeile
+    await frei_237(knopf)
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"), WAS_IST_NEU,
+                                                              re.compile(r"^\s*Claude\s*$"), re.compile(r"^\s*Abmelden\s*$")])
+    assert await seite.evaluate(LAGE_237) == {"imMenue": True, "nachKopf": True, "vorNeu": True, "knopfNachStatus": True,
+                                              "art": "button", "rolle": "menuitem", "marke": "BUTTON DIV",
+                                              "live": "polite", "statusRolle": None}
+    kopf = await seite.locator("#versionWort").bounding_box()
+    assert kopf["y"] + kopf["height"] <= (await knopf.bounding_box())["y"]  # direkt unter dem Kopf
+    assert (await knopf.bounding_box())["height"] >= 44
+    await seite.wait_for_timeout(300)
+    assert helfer_dienst.anfragen == []  # das Öffnen allein prüft nicht
+    # Enter auf „Konto“: der Block ist der erste Menüpunkt.
+    await konto_knopf(seite).click()
+    await expect(menue).to_be_hidden()
+    await konto_knopf(seite).focus()
+    await seite.keyboard.press("Enter")
+    await expect(knopf).to_be_focused()
+
+
+async def test_237_ac1_tastatur_im_menue_mit_block(versionen):
+    seite, _ = versionen
+    konto, knopf = konto_knopf(seite), seite.locator("#versionKnopf")
+    await konto.focus()
+    await seite.keyboard.press("Enter")
+    await expect(knopf).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
+    await seite.keyboard.press("ArrowUp")
+    await expect(knopf).to_be_focused()
+    await seite.keyboard.press("ArrowUp")  # umlaufend
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(knopf).to_be_focused()
+    await seite.keyboard.press("End")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("Home")
+    await expect(knopf).to_be_focused()
+    await seite.keyboard.press("Escape")
+    await expect(konto_menue(seite)).to_be_hidden()
+    await expect(konto).to_be_focused()
+    await seite.keyboard.press("ArrowDown")  # Pfeil runter auf dem Knopf: erster Punkt ist der Block
+    await expect(knopf).to_be_focused()
+    await seite.keyboard.press("Escape")
+
+
+async def test_237_ac1_ohne_helfer_kein_block_menue_wie_266(aiohttp_server, aiohttp_unused_port, browser, buha):
+    server, adresse = await dienst_starten(aiohttp_server, aiohttp_unused_port, buha)
+    kontext = await browser.new_context(viewport={"width": DESKTOP[0], "height": DESKTOP[1]}, locale="de-DE",
+                                        service_workers="block")
+    await buha.anmelden_im_browser(kontext, adresse)
+    seite = await kontext.new_page()
+    await seite.goto(adresse + "/")
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    menue = await konto_oeffnen(seite)
+    await kurz_warten_266(seite)
+    await expect(seite.locator("#versionBlock")).to_have_count(1)  # das Markup steht da, bleibt aber verborgen
+    await expect(seite.locator("#versionBlock")).to_be_hidden()
+    await expect(menue.get_by_role("menuitem")).to_have_text([WAS_IST_NEU, re.compile(r"^\s*Claude\s*$"),
+                                                              re.compile(r"^\s*Abmelden\s*$")])
+    await konto_knopf(seite).click()
+    await expect(menue).to_be_hidden()
+    await konto_knopf(seite).focus()
+    await seite.keyboard.press("Enter")
+    await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()  # der verborgene Block wird übersprungen
+    await seite.keyboard.press("ArrowUp")
+    await expect(menuepunkt(seite, "Abmelden")).to_be_focused()
+    await seite.keyboard.press("Escape")
+    await kontext.close()
+
+
+async def test_237_ac1_helfer_meldet_sich_nach_dem_oeffnen_an(versionen):
+    seite, _ = versionen
+    await seite.add_init_script(f"({ANMELDUNG_HALTEN})()")
+    await seite.reload()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    menue = await konto_oeffnen(seite)
+    await kurz_warten_266(seite)
+    await expect(seite.locator("#versionBlock")).to_have_count(1)
+    await expect(seite.locator("#versionBlock")).to_be_hidden()  # noch kein Helfer: kein Block
+    await seite.evaluate("window.__anmelden()")
+    knopf = seite.locator("#versionKnopf")
+    await expect(knopf).to_be_visible()
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await expect(seite.locator("#versionStatus")).to_have_text("")
+    await expect(menue).to_be_visible()
+    await frei_237(knopf)
+
+
+@pytest.mark.parametrize("wie", ["klick", "enter", "leertaste"])
+async def test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen(helfer_dienst, versionen, wie):
+    seite, _ = versionen
+    menue, knopf, status = konto_menue(seite), seite.locator("#versionKnopf"), seite.locator("#versionStatus")
+    helfer_dienst.verzoegerung = 3
+    helfer_dienst.anfragen.clear()
+    if wie == "klick":
+        await version_block(seite)
+        await knopf.click()
+    else:
+        await konto_knopf(seite).focus()
+        await seite.keyboard.press("Enter")
+        await expect(knopf).to_be_focused()
+        await seite.keyboard.press("Enter" if wie == "enter" else " ")
+    await expect(status).to_have_text(V_PRUEFE, timeout=1000)
+    await gesperrt_237(knopf)
+    await expect(menue).to_be_visible()
+    # WebKit fokussiert einen Knopf beim Klick nicht (wie Safari); den Fokus prüfen dort nur Enter und Leertaste.
+    if wie != "klick" or seite.context.browser.browser_type.name == "chromium":
+        await expect(knopf).to_be_focused()
+    await warte_bis_237(lambda: len(helfer_dienst.anfragen) >= 1)
+    # Ein Auslösen im gesperrten Zustand tut nichts.
+    if wie == "klick":
+        await knopf.click(force=True)
+    else:
+        await seite.keyboard.press("Enter" if wie == "enter" else " ")
+    await seite.wait_for_timeout(1500)  # die Antwort liegt noch beim Dienst
+    await expect(status).to_have_text(V_PRUEFE, timeout=500)
+    await gesperrt_237(knopf)
+    await expect(status).to_have_text(V_AKTUELL, timeout=20000)
+    await frei_237(knopf)
+    await expect(menue).to_be_visible()
+    if wie != "klick":
+        await expect(knopf).to_be_focused()
+    await seite.wait_for_timeout(500)
+    assert len(helfer_dienst.anfragen) == 2, helfer_dienst.anfragen  # der zweite Tipp hat nicht neu geprüft
+
+
+async def test_237_ac3_ohne_neuen_stand_zwei_abrufe_dann_aktuell(helfer_dienst, versionen):
+    seite, _ = versionen
+    alt = await seite.evaluate(FRAGE_HELFER, "laeuft")
+    status, knopf = await version_block(seite)
+    helfer_dienst.anfragen.clear()
+    await knopf.click()
+    await expect(status).to_have_text(V_AKTUELL, timeout=15000)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await frei_237(knopf)
+    await expect(konto_menue(seite)).to_be_visible()
+    await seite.wait_for_timeout(500)
+    assert len(helfer_dienst.anfragen) == 2, helfer_dienst.anfragen
+    assert await seite.evaluate(HELFER_STAND) == {"laedt": False, "wartet": False}
+    assert await seite.evaluate(FRAGE_HELFER, "laeuft") == alt
+
+
+async def test_237_ac4_neuer_stand_ein_abruf_laedt_dann_aktualisieren(helfer_dienst, versionen):
+    seite, ausliefern = versionen
+    status, knopf = await version_block(seite)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    ausliefern("eins")
+    helfer_dienst.dateien = {"app.css": 1.0}  # das Laden dauert, damit der Zwischenstand sicher zu sehen ist
+    helfer_dienst.anfragen.clear()
+    await seite.evaluate(MITSCHREIBEN_237)
+    await knopf.click()
+    await expect(status).to_have_text(V_DA + wort_237("eins"), timeout=15000)
+    await expect(knopf).to_have_text(V_LADEN)
+    await frei_237(knopf)
+    await expect(konto_menue(seite)).to_be_visible()
+    await seite.wait_for_timeout(500)
+    assert helfer_dienst.anfragen == [stand_von("eins")]  # keine zweite Prüfung, wenn schon etwas lädt
+    assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("eins")
+    verlauf = await seite.evaluate("window.__verlauf")
+    assert [z for z in verlauf if z[0] == V_LAEDT and z[2]], verlauf  # „wird geladen“ bei gesperrtem Menüpunkt
+    assert V_AKTUELL not in [z[0] for z in verlauf], verlauf
+
+
+async def test_237_ac5_zusammengelegte_pruefung_findet_die_neue_fassung(helfer_dienst, versionen):
+    seite, ausliefern = versionen
+    status, knopf = await version_block(seite)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    helfer_dienst.verzoegerung = 3
+    helfer_dienst.anfragen.clear()
+    await seite.evaluate(NACHSEHEN_OHNE_WARTEN)
+    await warte_bis_237(lambda: len(helfer_dienst.anfragen) >= 1)  # die laufende Prüfung hat sw.js im alten Stand gelesen
+    ausliefern("eins")
+    helfer_dienst.verzoegerung = 0
+    await knopf.click()
+    await expect(knopf).to_have_text(V_LADEN, timeout=30000)
+    await expect(status).to_have_text(V_DA + wort_237("eins"))
+    assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("eins")
+
+
+async def test_237_ac6_ohne_netz_ohne_abruf(helfer_dienst, versionen):
+    seite, _ = versionen
+    status, knopf = await version_block(seite)
+    helfer_dienst.anfragen.clear()
+    await seite.context.set_offline(True)
+    assert await seite.evaluate("!navigator.onLine")
+    await knopf.click()
+    await expect(status).to_have_text(V_OFFLINE)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await frei_237(knopf)
+    await seite.wait_for_timeout(500)
+    assert helfer_dienst.anfragen == []
+    await seite.context.set_offline(False)
+
+
+async def test_237_ac7_stoerung_503_meldet_gerade_nicht_pruefbar(helfer_dienst, versionen):
+    seite, _ = versionen
+    status, knopf = await version_block(seite)
+    helfer_dienst.status = 503
+    helfer_dienst.anfragen.clear()
+    await knopf.click()
+    await expect(status).to_have_text(V_FEHLER, timeout=15000)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await frei_237(knopf)
+    assert helfer_dienst.anfragen  # die Seite hat wirklich angefragt
+    assert await seite.evaluate(HELFER_STAND) == {"laedt": False, "wartet": False}
+
+
+async def test_237_ac8_gescheitertes_laden_meldet_fehler_nie_aktuell(helfer_dienst, versionen):
+    seite, ausliefern = versionen
+    status, knopf = await version_block(seite)
+    ausliefern("eins", fehlt="app.css")  # eine Datei des Vorrats fehlt: der Dienst antwortet mit 404
+    await seite.evaluate(MITSCHREIBEN_237)
+    await knopf.click()
+    await expect(status).to_have_text(V_FEHLER, timeout=15000)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await frei_237(knopf)
+    assert await seite.evaluate(HELFER_STAND) == {"laedt": False, "wartet": False}
+    verlauf = await seite.evaluate("window.__verlauf")
+    assert V_AKTUELL not in [z[0] for z in verlauf], verlauf
+
+
+@MIT_UHR
+async def test_237_ac8_laden_laenger_als_90_sekunden_meldet_fehler(helfer_dienst, versionen):
+    seite, ausliefern = versionen
+    status, knopf = await version_block(seite)
+    ausliefern("eins")
+    helfer_dienst.dateien = {"app.css": 300}  # die Datei kommt in diesem Test nie an
+    await seite.evaluate(MITSCHREIBEN_237)
+    await knopf.click()
+    await expect(status).to_have_text(V_LAEDT, timeout=15000)
+    await gesperrt_237(knopf)
+    await seite.clock.run_for(80_000)  # vor Ablauf der 90 s: es wird weiter gewartet
+    await expect(status).to_have_text(V_LAEDT)
+    await gesperrt_237(knopf)
+    await seite.clock.run_for(11_000)
+    await expect(status).to_have_text(V_FEHLER, timeout=5000)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await frei_237(knopf)
+    verlauf = await seite.evaluate("window.__verlauf")
+    assert V_AKTUELL not in [z[0] for z in verlauf], verlauf
+
+
+async def test_237_ac9_wartet_nach_spaeter_im_menue_aktualisieren(helfer_dienst, versionen):
+    seite, ausliefern = versionen
+    karte = seite.locator("#neu")
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    await expect(karte).to_be_visible(timeout=15000)
+    await seite.locator("#neuSpaeter").click()
+    await expect(karte).to_be_hidden()
+    helfer_dienst.anfragen.clear()
+    status, knopf = await version_block(seite)
+    await expect(status).to_have_text(V_DA + wort_237("eins"), timeout=2000)
+    await expect(knopf).to_have_text(V_LADEN)
+    await frei_237(knopf)
+    assert helfer_dienst.anfragen == []  # ohne Prüfung: die Fassung wartet schon
+    async with seite.expect_navigation():
+        await knopf.click()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)
+    await seite.wait_for_timeout(4500)  # auch die Rückfallzeit von 4 Sekunden lädt nicht noch einmal
+    assert len(seite.ladungen) == 2
+    assert await seite.evaluate(FRAGE_HELFER, "laeuft") == stand_von("eins")
+    await konto_oeffnen(seite)
+    await expect(seite.locator("#versionWort")).to_have_text(wort_237("eins"))
+
+
+async def test_237_ac10_aktualisieren_bleibt_gesperrt_bis_zum_neuladen(versionen):
+    seite, ausliefern = versionen
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    await warte_bis_wartet(seite)
+    status, knopf = await version_block(seite)
+    await expect(knopf).to_have_text(V_LADEN)
+    await expect(status).to_have_text(V_DA + wort_237("eins"))
+    await seite.evaluate(UEBERNEHMEN_ZAEHLEN_237)
+    await knopf.click()
+    await gesperrt_237(knopf)
+    await expect(konto_menue(seite)).to_be_visible()
+    await knopf.evaluate("k => k.click()")  # ein zweiter Tipp auf den gesperrten Menüpunkt
+    await seite.wait_for_timeout(300)
+    assert await seite.evaluate("window.__uebernehmen") == 1
+    await konto_knopf(seite).click()  # Menü zu und wieder auf
+    await expect(konto_menue(seite)).to_be_hidden()
+    status, knopf = await version_block(seite)
+    await expect(knopf).to_have_text(V_LADEN)
+    await expect(status).to_have_text(V_DA + wort_237("eins"))
+    await gesperrt_237(knopf)
+    await knopf.evaluate("k => k.click()")
+    await seite.wait_for_timeout(300)
+    assert await seite.evaluate("window.__uebernehmen") == 1
+    assert len(seite.ladungen) == 1
+
+
+async def test_237_ac11_offenes_menue_zieht_nach_fokus_bleibt(versionen):
+    seite, ausliefern = versionen
+    knopf, status = seite.locator("#versionKnopf"), seite.locator("#versionStatus")
+    await konto_knopf(seite).focus()
+    await seite.keyboard.press("Enter")
+    await expect(knopf).to_be_focused()
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await knopf.evaluate("k => { k.__probe = true; }")
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)  # Nachsehen von außen, ohne Tipp auf den Menüpunkt
+    await expect(status).to_have_text(V_DA + wort_237("eins"), timeout=15000)
+    await expect(knopf).to_have_text(V_LADEN)
+    await frei_237(knopf)
+    await expect(knopf).to_be_focused()
+    assert await knopf.evaluate("k => k.__probe === true")  # derselbe Menüpunkt, nur der Text wechselt
+    await expect(konto_menue(seite)).to_be_visible()
+
+
+async def test_237_ac11_schliessen_waehrend_der_pruefung_und_meldung_weg(helfer_dienst, versionen):
+    seite, _ = versionen
+    menue = konto_menue(seite)
+    status, knopf = await version_block(seite)
+    helfer_dienst.verzoegerung = 3
+    helfer_dienst.anfragen.clear()
+    await knopf.click()
+    await expect(status).to_have_text(V_PRUEFE, timeout=1000)
+    await konto_knopf(seite).click()  # Menü zu, die Prüfung läuft weiter
+    await expect(menue).to_be_hidden()
+    status, knopf = await version_block(seite)
+    await expect(status).to_have_text(V_PRUEFE, timeout=500)
+    await gesperrt_237(knopf)
+    await expect(status).to_have_text(V_AKTUELL, timeout=20000)
+    await frei_237(knopf)
+    await seite.wait_for_timeout(500)
+    assert len(helfer_dienst.anfragen) == 2, helfer_dienst.anfragen  # dieselbe Prüfung, keine neue
+    # Die Meldung gilt bis zum Schließen; beim nächsten Öffnen ist der Block wieder in Ruhe.
+    await konto_knopf(seite).click()
+    await expect(menue).to_be_hidden()
+    status, knopf = await version_block(seite)
+    await expect(status).to_have_text("")
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await frei_237(knopf)
+
+
+@pytest.mark.parametrize("schema", ["hell", "dunkel"])
+async def test_237_ac12_offenes_menue_mit_block_ohne_axe_verstoss(versionen, schema):
+    axe_modul = pytest.importorskip("axe_playwright_python.async_playwright")
+    seite, ausliefern = versionen
+    await seite.emulate_media(color_scheme="dark" if schema == "dunkel" else "light")
+
+    async def pruefen(zustand):
+        ergebnis = await axe_modul.Axe().run(seite)  # voller Regelsatz wie #287 (PWA-26), auch menu und menuitem
+        verstoesse = [(v["id"], v["help"], [k["target"] for k in v["nodes"]]) for v in ergebnis.response["violations"]]
+        assert not verstoesse, (schema, zustand, verstoesse)
+
+    status, knopf = await version_block(seite)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    await pruefen("Ruhe")
+    await knopf.click()
+    await expect(status).to_have_text(V_AKTUELL, timeout=15000)
+    await pruefen("Aktuell")
+    ausliefern("eins")
+    await knopf.click()
+    await expect(status).to_have_text(V_DA + wort_237("eins"), timeout=15000)
+    await expect(knopf).to_have_text(V_LADEN)
+    await pruefen("wartet")
+
+
+def test_237_ac12_texte_im_katalog_und_nicht_in_app_js():
+    erwartet = {"version.pruefen": V_PRUEFEN, "version.pruefe": V_PRUEFE, "version.laedt": V_LAEDT,
+                "version.aktuell": V_AKTUELL, "version.offline": V_OFFLINE, "version.fehler": V_FEHLER,
+                "version.da": V_DA + "{wort}"}
+    assert {k: texte_de.TEXTE.get(k) for k in erwartet} == erwartet
+    assert texte_de.TEXTE["neu.titel"] == "Neue Version verfügbar" and texte_de.TEXTE["neu.laden"] == V_LADEN
+    quelle = (dienst.WEB / "app.js").read_text(encoding="utf-8")
+    for wort in (V_PRUEFEN, "Prüfe", "Neue Version wird geladen", "Es gibt keine neuere Version", "Ohne Netz nicht",
+                 "Gerade nicht prüfbar", "Neue Version verfügbar"):
+        assert wort not in quelle, wort
