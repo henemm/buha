@@ -91,6 +91,8 @@ TEXTE = {
     "notiz.22.punkt.1": "Schreib im Hinweis zur Zahlung zum Beispiel „Eigenbeleg für Parken am Bahnhof“. Er wird sofort erstellt und liegt dann für immer im Archiv.",
     "notiz.22.punkt.2": "Ist etwas unklar, fragt BuHa nach oder schlägt ihn erst vor.",
     "notiz.22.punkt.3": "Vorsteuer wird dabei nicht abgezogen, dafür braucht es eine echte Rechnung.",
+    "notiz.23.satz": "Sagst du im Hinweis, dass es keine Rechnung gibt, fragt BuHa nicht mehr danach, sondern schlägt dir einen Eigenbeleg vor.",  # #361
+    "notiz.23.punkt.1": "Findet BuHa zu einer Ausgabe keinen Beleg, nennt es jetzt auch den Weg zum Eigenbeleg.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -265,6 +267,7 @@ TEXTE = {
     "zahlung.hinweis.ticket": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist vorgemerkt; der Beleg kommt nach dem Einbau von selbst.",  # #244, #401: ohne Nummer
     "zahlung.hinweis.ticket.vorhanden": "Für {anbieter} fehlt BuHa noch ein Weg, Rechnungen abzuholen. Er ist schon vorgemerkt, diese Zahlung auch; der Beleg kommt nach dem Einbau von selbst.",
     "zahlung.hinweis.ausweg": "Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über „Beleg nachreichen“ hoch oder entscheide unten selbst.",  # #401
+    "zahlung.hinweis.ausweg.eigenbeleg": "Mit deinen Angaben findet BuHa keinen passenden Beleg. Lade ihn direkt an dieser Zahlung über „Beleg nachreichen“ hoch. Gibt es keine Rechnung, schreib hier „Eigenbeleg für …“ und wofür die Zahlung war, dann erstellt BuHa ihn. Oder entscheide unten selbst.",  # #361
     "zahlung.hinweis.immer": " Gilt für alle Zahlungen an {name}.",
     "zahlung.hinweis.immer.konto": " Gilt für alle Zahlungen von und an dieses Konto ({name}).",  # #248: Regel am Gegenkonto
     "zahlung.hinweis.adresse": "Im Hinweis steht die Adresse {adresse}. Vorschlag: Belege von dieser Adresse künftig {name} zuordnen.",
