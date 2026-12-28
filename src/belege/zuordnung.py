@@ -65,6 +65,8 @@ AUTOMATIK_AUS = "CREATE TABLE IF NOT EXISTS automatik_aus (art TEXT PRIMARY KEY,
 GRUND_FINANZAMT = (texte_de.TEXTE["zahlung.grund.finanzamt"], texte_de.TEXTE["automatik.erstattung"])  # Ausgang, Eingang
 _IBAN = re.compile(r"[A-Z0-9]{15,34}")
 KONTO = "iban:"  # #248: Schlüssel einer Regel am Gegenkonto; aus normiert() entsteht nie ein Doppelpunkt
+ZWECK = "~zweck~"  # #351: Schlüssel einer Regel mit Stichwort: `<Konto oder Name>~zweck~<normiertes Stichwort>`; normiert() lässt keine Tilde zu
+ZWECK_MIN, ZWECK_MAX = 4, 40  # Zeichen des normierten Stichworts: kürzere träfen zu viele Zahlungen
 
 
 def iban(wert: str | None) -> str | None:
@@ -80,10 +82,26 @@ def regel_schluessel(name: str | None, konto: str | None) -> str:
     return KONTO + k if (k := iban(konto)) else normiert(name or "")
 
 
-def _passende_regel(schluessel, name: str | None, konto: str | None) -> str | None:
-    """#248: der Schlüssel der Regel, die die Zahlung erledigt (Konto vor Name), sonst None."""
+def zweck_schluessel(basis: str, stichwort: str) -> str | None:
+    """#351: der Schlüssel der Regel `basis` mit Stichwort im Verwendungszweck; None, wenn das Stichwort zu kurz oder zu lang ist."""
+    kern = normiert(stichwort)
+    return basis + ZWECK + kern if ZWECK_MIN <= len(kern) <= ZWECK_MAX else None
+
+
+def _passende_regel(schluessel, name: str | None, konto: str | None, zweck: str | None = None) -> str | None:
+    """#248: der Schlüssel der Regel, die die Zahlung erledigt (Konto vor Name), sonst None. #351: Eine Regel mit Stichwort
+    gilt nur, wenn der Verwendungszweck das Stichwort enthält (Groß-/Kleinschreibung und Trennzeichen egal)."""
     k = iban(konto)
-    return next((s for s in (KONTO + k if k else "", normiert(name or "")) if s and s in schluessel), None)
+    z = normiert(zweck or "")
+    for basis in (KONTO + k if k else "", normiert(name or "")):
+        if not basis:
+            continue
+        if basis in schluessel:
+            return basis
+        treffer = next((s for s in sorted(schluessel) if s.startswith(basis + ZWECK) and s[len(basis) + len(ZWECK):] in z), None)
+        if treffer is not None:
+            return treffer
+    return None
 
 
 def zahlungen(transaktionen: list[dict]) -> list[dict]:
@@ -113,7 +131,7 @@ def lies_offene_zahlungen(pfad: Path, ab: str, bis: str, regeln: bool = True) ->
     finally:
         db.close()
     return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z} for f, d, b, g, z, i in zeilen
-            if not (schluessel and _passende_regel(schluessel, g, i))  # #155, #248: Regel je Gegenpartei oder Konto, nur beim Lesen
+            if not (schluessel and _passende_regel(schluessel, g, i, z))  # #155, #248: Regel je Gegenpartei oder Konto, nur beim Lesen
             and not (automatisch and finanzbehoerde(g or "", z or ""))]  # #203: Finanzbehörden, nur beim Lesen
 
 
@@ -625,7 +643,7 @@ def lies_ohne_beleg(pfad: Path, von, bis) -> list[dict]:
                     "SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck, iban FROM transaktion t "
                     "WHERE status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 AND tag BETWEEN ? AND ?" + frei,
                     (str(von), str(bis))).fetchall():
-                if (s := _passende_regel(regeln, g, i)) is not None:  # #248: Konto vor Name
+                if (s := _passende_regel(regeln, g, i, z)) is not None:  # #248: Konto vor Name
                     zeilen.append((f, tag, b, g, z, *regeln[s]))
                 elif automatisch and finanzbehoerde(g or "", z or ""):
                     zeilen.append((f, tag, b, g, z, GRUND_FINANZAMT[b > 0], tag, "automatisch"))
@@ -855,26 +873,33 @@ class Speicher:
             db.close()
         return weg
 
-    def kein_beleg(self, finom_id: str, grund: str, jetzt: str, immer: bool = False) -> bool:
+    def kein_beleg(self, finom_id: str, grund: str, jetzt: str, immer: bool = False, zweck: str | None = None) -> bool:
         """Trägt „Kein Beleg nötig“ ein; mit `immer` (#155) zusätzlich die Regel für die Gegenpartei dieser Zahlung (#248: am Gegenkonto, wenn sie eines hat; Name aus
         der Datenbank; ohne Namen `ValueError("ohne-namen")`, nichts geschrieben; eine vorhandene Regel bleibt); False, wenn die Zahlung schon eingetragen ist oder der Lauf ihr inzwischen
         einen Beleg zugeordnet hat (#99, im selben Schreibvorgang geprüft). Belegt der Lauf die Datenbank länger als
-        WARTEN Sekunden, kommt `sqlite3.OperationalError`."""
+        WARTEN Sekunden, kommt `sqlite3.OperationalError`. #351: Mit `immer` und `zweck` gilt die Regel nur für Zahlungen, in
+        deren Verwendungszweck das Stichwort steht; ein unbrauchbares Stichwort ergibt `ValueError("zweck")`."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
+            regel = None
             if immer:
                 name = _gegenpartei(db, finom_id)
                 if not normiert(name):
                     raise ValueError("ohne-namen")  # die Verbindung schließt, nichts ist geschrieben
                 if len(normiert(name)) > REGEL_SCHLUESSEL_MAX:
                     raise ValueError("name-zu-lang")  # sonst ließe sich die Regel nicht mehr per Adresse aufheben
+                regel = _schluessel(db, finom_id)
+                if zweck is not None:
+                    if (regel := zweck_schluessel(regel, zweck)) is None:
+                        raise ValueError("zweck")
+                    name = texte_de.TEXTE["regeln.zweck"].format(name=name, zweck=" ".join(zweck.split()))
             neu = db.execute("INSERT OR IGNORE INTO ohne_beleg (finom_id, grund, zeitpunkt, programm) SELECT ?, ?, ?, ? "
                              "WHERE NOT EXISTS (SELECT 1 FROM zuordnung WHERE finom_id = ?)",
                              (finom_id, grund, jetzt, PROGRAMM, finom_id)).rowcount == 1
             if immer and neu:
                 db.execute("INSERT OR IGNORE INTO ohne_beleg_regel (schluessel, name, grund, zeitpunkt, programm) "
-                           "VALUES (?, ?, ?, ?, ?)", (_schluessel(db, finom_id), name, grund, jetzt, PROGRAMM))
+                           "VALUES (?, ?, ?, ?, ?)", (regel, name, grund, jetzt, PROGRAMM))
             db.execute("COMMIT")
         finally:
             db.close()

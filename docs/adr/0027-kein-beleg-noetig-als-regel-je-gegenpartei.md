@@ -24,3 +24,16 @@ müsste jede neue Zahlung von Hand erledigt werden.
 
 Beim Setzen alle bisherigen und künftigen Zahlungen einzeln mit „Kein Beleg nötig“ eintragen: Aufheben müsste jeden Eintrag
 wieder entfernen, und neue Zahlungen blieben bis zum nächsten Lauf offen. Die Regel beim Lesen ist einfacher und umkehrbar.
+
+## Nachtrag 2026-12-28 (Issue #351): Regel mit Stichwort im Verwendungszweck
+
+PO-Vorgabe: „Das Konto ist immer das gleiche und es sollte immer sowas wie Darlehen drin stehen, das sollte ausreichend [sein].“
+Eine reine Regel je Gegenpartei wäre falsch, weil an dasselbe Konto auch Rechnungszahlungen gehen.
+
+- Der Schlüssel der Regel darf ein Stichwort tragen: `<Konto oder Name>~zweck~<normiertes Stichwort>` (Tilde kommt in normierten
+  Namen nie vor). Keine neue Tabelle, kein Spaltenwechsel.
+- Die Regel gilt beim Lesen, wenn das Konto (oder der Name) passt **und** der Verwendungszweck das Stichwort enthält (Groß-/Kleinschreibung
+  und Trennzeichen egal), für bisherige und künftige Zahlungen in beiden Richtungen. Stichwort 4 bis 40 Zeichen.
+- Die Deutung eines Hinweises („wenn ‚…‘ im Zweck steht“, Regelweg vor Claude) schlägt diese Regel vor; bei mehreren Wörtern gilt das
+  letzte („Gesellschafter Darlehen“ → „Darlehen“, weil der Zweck es oft zusammenschreibt). Vorschlagstext und Aktion nennen dasselbe.
+- Alternative: das ganze Zitat als Stichwort. Verworfen, weil es „Darlehen Rate“ oder „Gesellschafterdarlehen“ verfehlt.
