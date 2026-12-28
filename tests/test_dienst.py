@@ -286,6 +286,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.16.satz": "Die Leiste unten schwebt jetzt über dem Inhalt: Listen und Belegvorschau reichen bis an den unteren Rand, und der letzte Eintrag lässt sich ganz darüber schieben.",  # #370
         "notiz.17.satz": "Zu deinem Hinweis an einer Zahlung gibt es höchstens eine Rückfrage; deine Angaben gelten, und sonst steht dort der direkte Weg „Beleg nachreichen“.",  # #401
         "notiz.18.satz": "Die Meldung unten nach „Weglassen“ (mit „Rückgängig“) verschwindet jetzt nach einigen Sekunden von selbst.",  # #356
+        "notiz.19.satz": "Beim Prüfen einer Buchung kannst du jetzt einen neuen Lieferanten anlegen: bei „Lieferant“ „Neuer Lieferant …“ wählen.",  # #374
+        "notiz.19.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
@@ -1824,6 +1826,12 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.steuer": "Steuer", "pruefen.stimmt": "Stimmt so",
     "pruefen.hinweis": "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege von {lieferant}.",
     "pruefen.hinweis.ohne": "Änderst du etwas, merkt sich das Programm das: Es gilt ab jetzt für alle Belege dieses Lieferanten.",  # #371
+    # #374: neuen Lieferanten anlegen
+    "pruefen.neu.wahl": "Neuer Lieferant …", "pruefen.neu.name": "Name",
+    "pruefen.neu.hinweis": "„Stimmt so“ legt den Lieferanten {lieferant} an. Die Angaben gelten ab jetzt für alle seine Belege.",
+    "pruefen.neu.hinweis.ohne": "Trag den Namen des neuen Lieferanten ein, „Stimmt so“ legt ihn an.",
+    "pruefen.neu.angelegt": "Lieferant {lieferant} angelegt (Nummer {nummer}). Die Angaben gelten ab jetzt für alle seine Belege.",
+    "pruefen.neu.vorhanden": "{lieferant} gibt es schon und ist jetzt ausgewählt. Neu angelegt wurde nichts.",
     "pruefen.gemerkt": "Gemerkt: gilt ab jetzt für alle Belege von {lieferant}.",
     "pruefen.fertig": "Alle Buchungen geprüft.",
     "pruefen.mehrere.satz": "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.",
@@ -1853,7 +1861,7 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.laden.fehler": "Der Beleg lässt sich gerade nicht laden.",
     "pruefen.fehler": "Das hat nicht geklappt. Bitte noch einmal versuchen."}
 BUCHUNG_FELDER = {"sha256", "lieferant", "konto", "steuer", "stufe", "stufe_grund", "gruende", "betrag", "datum",
-                  "rechnungsnummer", "format", "dateiname", "privat"}
+                  "rechnungsnummer", "format", "dateiname", "privat", "aussteller"}
 
 
 def test_22_neue_wortlaute_im_katalog_und_nur_dort():
@@ -1932,7 +1940,8 @@ async def test_22_ac1_offene_neueste_zuerst_nur_feste_felder_und_auswahl(buchung
                     "konto": {"nummer": 4920, "name": "Telefon und Internet"},
                     "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"}, "stufe": "unsicher",
                     "stufe_grund": "Neuer Lieferant", "gruende": ["Neuer Lieferant"], "betrag": 3990, "datum": "2026-12-15",
-                    "rechnungsnummer": "M-12", "format": "pdf", "dateiname": "mobilfunk-12.pdf", "privat": 0}
+                    "rechnungsnummer": "M-12", "format": "pdf", "dateiname": "mobilfunk-12.pdf", "privat": 0,
+                    "aussteller": None}
     a = daten["auswahl"]
     assert {"nummer": 70101, "name": "Beispiel Hosting GmbH"} in a["lieferanten"]
     assert {"nummer": 4964, "name": "Software und Lizenzen"} in a["konten"]
@@ -2859,7 +2868,7 @@ async def test_101_ac2_aufgaben_mit_gebucht_neueste_zuerst_entschiedene_fehlen(b
                     "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"}, "stufe": "sicher",
                     "stufe_grund": "Deine Regel für diesen Lieferanten", "gruende": ["Zwei Firmennamen im Beleg"],
                     "betrag": 5950, "datum": "2026-12-18", "rechnungsnummer": "S-7", "format": "pdf",
-                    "dateiname": "software-7.pdf", "privat": 0}
+                    "dateiname": "software-7.pdf", "privat": 0, "aussteller": None}
     assert (g[1]["stufe"], g[1]["stufe_grund"]) == ("wahrscheinlich", "Bisher 4 Belege, immer dieses Konto")
 
 

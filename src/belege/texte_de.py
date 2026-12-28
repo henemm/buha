@@ -83,6 +83,8 @@ TEXTE = {
     "notiz.16.satz": "Die Leiste unten schwebt jetzt über dem Inhalt: Listen und Belegvorschau reichen bis an den unteren Rand, und der letzte Eintrag lässt sich ganz darüber schieben.",  # #370
     "notiz.17.satz": "Zu deinem Hinweis an einer Zahlung gibt es höchstens eine Rückfrage; deine Angaben gelten, und sonst steht dort der direkte Weg „Beleg nachreichen“.",  # #401
     "notiz.18.satz": "Die Meldung unten nach „Weglassen“ (mit „Rückgängig“) verschwindet jetzt nach einigen Sekunden von selbst.",  # #356
+    "notiz.19.satz": "Beim Prüfen einer Buchung kannst du jetzt einen neuen Lieferanten anlegen: bei „Lieferant“ „Neuer Lieferant …“ wählen.",  # #374
+    "notiz.19.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -426,6 +428,12 @@ TEXTE = {
     "zoom.breit": "Ganze Breite",
     "pruefen.vorschlag": "Vorschlag des Programms",
     "pruefen.lieferant": "Lieferant",
+    "pruefen.neu.wahl": "Neuer Lieferant …",
+    "pruefen.neu.name": "Name",
+    "pruefen.neu.hinweis": "„Stimmt so“ legt den Lieferanten {lieferant} an. Die Angaben gelten ab jetzt für alle seine Belege.",
+    "pruefen.neu.hinweis.ohne": "Trag den Namen des neuen Lieferanten ein, „Stimmt so“ legt ihn an.",
+    "pruefen.neu.angelegt": "Lieferant {lieferant} angelegt (Nummer {nummer}). Die Angaben gelten ab jetzt für alle seine Belege.",
+    "pruefen.neu.vorhanden": "{lieferant} gibt es schon und ist jetzt ausgewählt. Neu angelegt wurde nichts.",
     "pruefen.konto": "Konto",
     "pruefen.steuer": "Steuer",
     "pruefen.stimmt": "Stimmt so",
@@ -685,12 +693,14 @@ KONNEKTOR = {
     "konnektor.werkzeug.auswahl.titel": "Auswahl für Buchungen",
     "konnektor.werkzeug.auswahl.text": "Zeigt die Lieferanten und Konten mit Nummer und Name und die Steuer-Möglichkeiten "
                                        "mit Schlüssel für buchung_entscheiden; mit suche nur die passenden Lieferanten und "
-                                       "Konten. Nur lesen.",
+                                       "Konten. Nur lesen. Einen neuen Lieferanten legt der Nutzer in der "
+                                       "Web-App BuHa an, danach steht er hier.",
     "konnektor.werkzeug.entscheiden.name": "buchung_entscheiden",
     "konnektor.werkzeug.entscheiden.titel": "Buchung entscheiden",
     "konnektor.werkzeug.entscheiden.text": "Bestätigt eine Buchung oder ändert Lieferant, Konto oder Steuer, wie Stimmt so "
                                            "und Ändern in BuHa; fehlt eine Angabe, gilt der Vorschlag. Eine Änderung gilt "
-                                           "ab jetzt für alle Belege dieses Lieferanten. Lässt sich nicht zurücknehmen. Nur "
+                                           "ab jetzt für alle Belege dieses Lieferanten. Legt keinen neuen Lieferanten an, "
+                                           "das geht nur in der Web-App BuHa. Lässt sich nicht zurücknehmen. Nur "
                                            "nach ausdrücklichem Ja.",
     "konnektor.angabe.suche": "Teil von Name oder Nummer eines Lieferanten oder Kontos.",
     "konnektor.angabe.kennung.buchung": "Die Kennung der Buchung aus offene_buchungen, mindestens die ersten 6 Zeichen.",
@@ -716,6 +726,8 @@ KONNEKTOR = {
     "konnektor.aus.auswahl.konten": "Konten:",
     "konnektor.aus.auswahl.steuer": "Steuer (Schlüssel und Text):",
     "konnektor.aus.auswahl.keine": "• keine passenden",
+    "konnektor.aus.auswahl.neu": "Einen neuen Lieferanten legst du in BuHa an: Buchung öffnen, bei „Lieferant“ „Neuer Lieferant …“ "
+                                 "wählen. Danach steht er hier.",
     "konnektor.aus.was.lieferant": "den Lieferanten",
     "konnektor.aus.was.konto": "das Konto",
     "konnektor.aus.was.steuer": "die Steuer",
@@ -724,6 +736,9 @@ KONNEKTOR = {
     "konnektor.fehler.buchung.stand": "Über diese Buchung wurde gerade anderswo entschieden. Bitte die Liste neu abrufen.",
     "konnektor.fehler.buchung.auswahl": "Lieferant, Konto oder Steuer passt nicht zur Auswahl. Die Auswahl zeigt "
                                         "buchungsauswahl.",
+    "konnektor.fehler.buchung.lieferant": "Zu dieser Buchung fehlt ein Vorschlag für den Lieferanten. Bitte einen aus "
+                                          "buchungsauswahl angeben; einen neuen legst du in BuHa an (bei der Buchung unter "
+                                          "„Lieferant“ „Neuer Lieferant …“).",
     "konnektor.fehler.buchung.vorschlag": "Zu dieser Buchung fehlt ein Vorschlag für {was}. Bitte angeben.",
     "konnektor.fehler.buchungen": "Die Buchungen lassen sich gerade nicht lesen. Bitte später noch einmal versuchen.",
     "konnektor.fehler.nur_lesen.buchung": "Diese BuHa ist die Abnahme-Instanz: Hier wird nur gelesen, Buchungen "

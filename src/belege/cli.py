@@ -568,6 +568,7 @@ def cmd_kontieren(args, k) -> int:
         return 1
     try:
         gebucht = kontierung.lies_kontoblatt(k.kontoblatt)
+        kreditoren = kontierung.lies_kreditoren(k.kontoblatt)  # #374
     except ValueError as ex:
         print(f"Fehler: Kontoblatt {k.kontoblatt} unlesbar ({ex}); nichts gespeichert", file=sys.stderr)
         return 1
@@ -578,6 +579,7 @@ def cmd_kontieren(args, k) -> int:
     daten = k.zustand_pfad.parent
     speicher = buchungen.Speicher(daten / "buchungen.sqlite")
     texte, vorgaben, entschieden, regelzeiten = speicher.lese()
+    kontierung.ergaenze_lieferanten(regelwerk, speicher.neue_lieferanten() | kreditoren, vorgaben)
     angaben = buchungen.lies_angaben(daten / "bewegungen.sqlite")
     try:
         belege, neu = _kontier_belege(k, angaben, texte)
@@ -598,7 +600,9 @@ def cmd_kontieren(args, k) -> int:
             zeilen.append(buchungen.zeile(e, a, v, *kontierung.stufe(v, regelwerk), jetzt))
             if (v.konto is None or v.konto in buchungen.KREDITOREN) and erkennung.bar_bezahlt(texte.get(e.sha256, "")):
                 bar.append(e.sha256)  # #9: Barbeleg eines Lieferanten
-    namen = [(n, l.name, "lieferant") for n, l in regelwerk.items()]
+    # #374: auch Kreditoren ohne Rechnungszeile; in BuHa angelegte (ohne Buchung) stehen in ihrer eigenen Tabelle
+    lieferanten = kreditoren | {n: l.name for n, l in regelwerk.items() if l.anzahl}
+    namen = [(n, s, "lieferant") for n, s in lieferanten.items()]
     speicher.speichere(zeilen, neu, namen + [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()],
                        bar, jetzt)
     stufen = Counter(z[5] for z in zeilen)

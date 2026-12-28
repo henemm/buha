@@ -1596,7 +1596,7 @@ def test_373_auswahl_ohne_personenkonto(tmp_path, capsys, ubl_xml, monkeypatch):
     assert capsys.readouterr().out == "2 Belege, 0 sicher, 1 wahrscheinlich, 1 unsicher, 0 entschieden\n"
     a = buchungen.Speicher(tmp_path / "buchungen.sqlite").auswahl()
     assert [k["nummer"] for k in a["konten"]] == [6300]
-    assert {x["nummer"] for x in a["lieferanten"]} == {70001}
+    assert {x["nummer"] for x in a["lieferanten"]} == {70001, 70002}  # #374: jeder Kreditor des Kontoblatts ist wählbar
     db = sqlite3.connect(tmp_path / "buchungen.sqlite")
     try:
         assert db.execute("SELECT COUNT(*) FROM vorschlag WHERE gegenkonto >= 10000").fetchone()[0] == 0

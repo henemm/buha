@@ -235,6 +235,10 @@ automatisch aufgeteilt (#98), wenn die Teile sicher erkannt sind, sonst bleibt e
   nächsten `belege kontieren`). Antworten: 400 `werte` (fehlerhaft oder außerhalb der Auswahl), 404 unbekannt, 409
   `entschieden` (schon entschieden) oder `lauf` (Datenbank belegt), 503 `datenbank`; bei jedem Fehler wird nichts
   gespeichert. Mit `BUHA_NUR_LESEN=1` sofort 403 `nur-lesen`. Anmeldung und Herkunftsprüfung wie bei den anderen Routen.
+- Neuer Lieferant (#374, [ADR-0043](adr/0043-neuer-lieferant-beim-pruefen.md)): `{"neuer_lieferant": Name, "konto", "steuer"}` statt
+  `lieferant` legt ihn mit der Entscheidung an (Tabelle `lieferant_neu`, nächste freie Nummer 70000–79999); die Antwort nennt
+  ihn als `lieferant` `{nummer, name}`. Gibt es den Namen schon (`kontierung.namensschluessel`): 409 `lieferant` mit dem
+  bestehenden, nichts gespeichert. `buchungen` und `gebucht` tragen dafür `aussteller` vom Beleg als Vorbelegung.
 - Wortlaute unter `pruefen.…` und `zoom.…` in `texte_de.py`, Ansicht in `index.html`, `app.js` und `app.css`.
   Spec: [docs/specs/fast/buchungen-pruefen.md](specs/fast/buchungen-pruefen.md).
 - Aufteilen auf mehrere Gegenkonten (#8): Bei einem Beleg mit genau einem Steuersatz, bekanntem Betrag und Vorschlagskonto steht unter dem
@@ -620,7 +624,8 @@ Claude-Werkzeug mit #378.
    Entscheidung: [ADR-0019](adr/0019-vorsteuer-nur-bei-rechnung-an-die-firma.md).
 
 Offene Vorschläge werden bei jedem Lauf neu berechnet, entschiedene bleiben. Eine Entscheidung (`Speicher.entscheide`)
-mit anderen Werten als der Vorschlag legt eine Regel für den Lieferanten an. Belegtexte liegen als Zwischenstand in
+mit anderen Werten als der Vorschlag legt eine Regel für den Lieferanten an. In BuHa angelegte Lieferanten (#374) und
+Kreditoren, die im Kontoblatt nur mit Zahlungen stehen, nimmt der Lauf mit ihrer Regel ins Regelwerk auf. Belegtexte liegen als Zwischenstand in
 `beleg_text`, die Angaben kommen aus `beleg_angaben` von `zuordnen`; das Archiv wird nur gelesen, wo beides fehlt.
 Messung: `werkzeuge/kontierung_messen.py KONTOBLATT.csv BELEGE.zip` (je Stufe die Quote richtiger Vorschläge).
 
