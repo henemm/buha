@@ -108,8 +108,10 @@ Rückmeldungen: „Prüfe …“, „Neue Version wird geladen …“, „Aktuel
 „Gerade nicht prüfbar. Bitte später noch einmal.“ (bei Fehler, verworfenem oder zu langsamem Laden, nie „Aktuell“). Wartet
 eine Fassung, auch nach „Später“ auf der Karte, heißt der Menüpunkt „Aktualisieren“ und wechselt über `uebernehmen()`
 sofort. `versionBlock()` leitet den Zustand ab und schreibt den Text auch in die versteckte Ansage `#versionAnsage`
-außerhalb des Menüs (axe erlaubt im Menü keine Live-Region). Bekannte Grenze: Bei ungespeichertem Text in einem
-Eingabefeld meldet die Prüfung „Aktuell“, obwohl eine Fassung wartet (#326).
+außerhalb des Menüs (axe erlaubt im Menü keine Live-Region). Ist dabei ungespeicherter Text offen
+(#241), meldet die Prüfung trotzdem die wartende Fassung (#326): Statuszeile „Neue Version verfügbar – erst speichern,
+dann aktualisieren“, „Aktualisieren“ hervorgehoben, aber gesperrt (`aria-disabled`); die Karte unten und das Neuladen
+warten weiter. Nach Speichern oder Leeren ist der Menüpunkt wie bisher frei.
 
 **Zeitgrenze für Anfragen (#239, Muster von Kotoba #72, ADR-0033):** Jeder Abruf der Web-App läuft über `anfrage()` in `app.js`
 mit `AbortController`; die Grenze gilt auch für das Lesen des Antworttexts (eine Antwort, die beginnt und stockt, hängt sonst
