@@ -280,6 +280,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.11.punkt.1": "Dabei gehen keine Belegdaten mit: keine Absender, Beträge, Dateinamen oder Suchbegriffe.",
         "notiz.12.satz": "Nach dem Aktualisieren steht jetzt „die Version“ vor dem Namen, damit klar ist, was er bedeutet.",  # #346
         "notiz.13.satz": "Ein Hinweis wie „Privat, wenn ‚Darlehen‘ im Zweck steht“ gilt jetzt für alle Zahlungen an dasselbe Konto mit diesem Wort im Verwendungszweck.",  # #351
+        "notiz.14.satz": "Klappt „Zuordnen“ nicht, steht der Grund jetzt direkt unter dem Vorschlag, auf den du geklickt hast.",  # #363
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
@@ -5389,6 +5390,19 @@ async def test_206_ac6_wartender_hinweis_wird_nach_dem_start_bearbeitet(zahlunge
     eintraege = await _warte_206(c, "rueckfrage")
     assert len(claude.eingaben) == 1 and "Gehört zur Rechnung vom 3.12." in claude.eingaben[0]
     assert eintraege[-1]["bezug"] == eintraege[0]["nr"]
+
+
+async def test_363_abnahme_instanz_deutet_keine_hinweise(zahlungen_client, monkeypatch):
+    """Die Abnahme-Instanz (BUHA_NUR_LESEN=1) schreibt nie: ihre Hintergrundarbeit ruft Claude nicht und lässt den Stand."""
+    from belege import zahlungshinweis
+
+    claude = _claude_206(monkeypatch, {"aktion": "rueckfrage", "frage": FRAGE_206})
+    # GIVEN ein Hinweis auf „wartet“ und `[hinweis] claude` WHEN die Abnahme-Instanz startet
+    c = await _client_205(zahlungen_client, hinweis={"claude": True}, BUHA_NUR_LESEN="1", vor_start=lambda m: (
+        zahlungshinweis.speichere(m.bewegungen, "Z1", "Gehört zur Rechnung vom 3.12.", None, JETZT_206)))
+    await asyncio.sleep(0.3)
+    # THEN kein Aufruf, der Stand bleibt „wartet“
+    assert claude.eingaben == [] and [e["art"] for e in _eintraege_206(c)] == ["hinweis"]
 
 
 async def test_206_ac6_neuer_hinweis_waehrend_des_aufrufs_verwirft_das_alte_ergebnis(zahlungen_client, monkeypatch):
