@@ -1,0 +1,120 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/issue-326-neueres
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 942 items / 937 deselected / 5 selected
+
+tests/test_oberflaeche.py FFFFF                                          [100%]
+
+=================================== FAILURES ===================================
+__ test_326_ac1_ac2_pruefen_bei_offenem_text_meldet_erst_speichern[chromium] ___
+tests/test_oberflaeche.py:9922: in test_326_ac1_ac2_pruefen_bei_offenem_text_meldet_erst_speichern
+    await expect(status).to_have_text(V_ERST_SPEICHERN, timeout=15000)
+E   AssertionError: Locator expected to have text 'Neue Version verfügbar – erst speichern, dann aktualisieren'
+E   Actual value: Aktuell: Es gibt keine neuere Version. 
+E   Call log:
+E     - Expect "to_have_text" locator("#versionStatus") with timeout 15000ms
+E     - waiting for locator("#versionStatus")
+E       - locator resolved to <div id="versionStatus" aria-hidden="true">Prüfe …</div>
+E       - unexpected value "Prüfe …"
+E       5 × locator resolved to <div id="versionStatus" aria-hidden="true">Neue Version wird geladen …</div>
+E         - unexpected value "Neue Version wird geladen …"
+E       28 × locator resolved to <div id="versionStatus" aria-hidden="true">Aktuell: Es gibt keine neuere Version.</div>
+E          - unexpected value "Aktuell: Es gibt keine neuere Version."
+___ test_326_ac1_ac2_pruefen_bei_offenem_text_meldet_erst_speichern[webkit] ____
+tests/test_oberflaeche.py:9922: in test_326_ac1_ac2_pruefen_bei_offenem_text_meldet_erst_speichern
+    await expect(status).to_have_text(V_ERST_SPEICHERN, timeout=15000)
+E   AssertionError: Locator expected to have text 'Neue Version verfügbar – erst speichern, dann aktualisieren'
+E   Actual value: Aktuell: Es gibt keine neuere Version. 
+E   Call log:
+E     - Expect "to_have_text" locator("#versionStatus") with timeout 15000ms
+E     - waiting for locator("#versionStatus")
+E       - locator resolved to <div id="versionStatus" aria-hidden="true">Prüfe …</div>
+E       - unexpected value "Prüfe …"
+E       5 × locator resolved to <div id="versionStatus" aria-hidden="true">Neue Version wird geladen …</div>
+E         - unexpected value "Neue Version wird geladen …"
+E       28 × locator resolved to <div id="versionStatus" aria-hidden="true">Aktuell: Es gibt keine neuere Version.</div>
+E          - unexpected value "Aktuell: Es gibt keine neuere Version."
+__ test_326_ac3_nach_leeren_meldet_das_menue_die_neue_version_frei[chromium] ___
+tests/test_oberflaeche.py:9957: in test_326_ac3_nach_leeren_meldet_das_menue_die_neue_version_frei
+    await expect(status).to_have_text(V_ERST_SPEICHERN)
+E   AssertionError: Locator expected to have text 'Neue Version verfügbar – erst speichern, dann aktualisieren'
+E   Actual value:  
+E   Call log:
+E     - Expect "to_have_text" locator("#versionStatus") with timeout 5000ms
+E     - waiting for locator("#versionStatus")
+E       14 × locator resolved to <div id="versionStatus" aria-hidden="true"></div>
+E          - unexpected value ""
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Elch-Hammer So heißt die Version, die du gerade benutzt.
+E       - group:
+E         - menuitem "Auf Neueres prüfen"
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+E   - textbox: Entwurf
+___ test_326_ac3_nach_leeren_meldet_das_menue_die_neue_version_frei[webkit] ____
+tests/test_oberflaeche.py:9957: in test_326_ac3_nach_leeren_meldet_das_menue_die_neue_version_frei
+    await expect(status).to_have_text(V_ERST_SPEICHERN)
+E   AssertionError: Locator expected to have text 'Neue Version verfügbar – erst speichern, dann aktualisieren'
+E   Actual value:  
+E   Call log:
+E     - Expect "to_have_text" locator("#versionStatus") with timeout 5000ms
+E     - waiting for locator("#versionStatus")
+E       14 × locator resolved to <div id="versionStatus" aria-hidden="true"></div>
+E          - unexpected value ""
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Elch-Hammer So heißt die Version, die du gerade benutzt.
+E       - group:
+E         - menuitem "Auf Neueres prüfen"
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+E   - textbox: Entwurf
+____________ test_326_ac5_text_und_notiz_im_katalog_nicht_in_app_js ____________
+tests/test_oberflaeche.py:9976: in test_326_ac5_text_und_notiz_im_katalog_nicht_in_app_js
+    assert texte_de.TEXTE["version.erst_speichern"] == V_ERST_SPEICHERN
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'version.erst_speichern'
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_326_ac1_ac2_pruefen_bei_offenem_text_meldet_erst_speichern[chromium]
+FAILED tests/test_oberflaeche.py::test_326_ac1_ac2_pruefen_bei_offenem_text_meldet_erst_speichern[webkit]
+FAILED tests/test_oberflaeche.py::test_326_ac3_nach_leeren_meldet_das_menue_die_neue_version_frei[chromium]
+FAILED tests/test_oberflaeche.py::test_326_ac3_nach_leeren_meldet_das_menue_die_neue_version_frei[webkit]
+FAILED tests/test_oberflaeche.py::test_326_ac5_text_und_notiz_im_katalog_nicht_in_app_js
+====================== 5 failed, 937 deselected in 45.22s ======================

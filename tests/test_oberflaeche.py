@@ -10570,3 +10570,84 @@ async def test_254_f002_bei_offenem_fenster_faengt_die_seite_eine_datei_ab(anhae
     await expect(seite.locator("#schleier")).to_be_hidden()
     await expect(fenster_254(seite).locator("#gebenName")).to_have_text("newsletter.pdf")
     assert len(beleg_anfragen_254(seite)) == vorher
+
+
+V_ERST_SPEICHERN = "Neue Version verfügbar – erst speichern, dann aktualisieren"
+# Ein sichtbares Textfeld, das kein Suchfeld ist (wie in test_241_karte_nicht_ueber_ungespeicherten_eingaben).
+PROBEFELD_326 = """() => { const f = document.createElement('input'); f.id = 'probefeld'; f.type = 'text';
+  document.body.append(f); }"""
+
+
+async def test_326_ac1_ac2_pruefen_bei_offenem_text_meldet_erst_speichern(helfer_dienst, versionen):
+    """#326 AC-1/AC-2: Wartet eine Fassung, während ein Textfeld ungespeicherten Text hält, meldet „Auf Neueres prüfen“
+    sie mit „erst speichern“, nie mit „Aktuell“; „Aktualisieren“ ist hervorgehoben, aber gesperrt und lädt nicht neu."""
+    seite, ausliefern = versionen
+    await seite.evaluate(PROBEFELD_326)
+    await seite.locator("#probefeld").fill("Entwurf")
+    status, knopf = await version_block(seite)
+    await expect(knopf).to_have_text(V_PRUEFEN)
+    ausliefern("eins")
+    helfer_dienst.dateien = {"app.css": 1.0}  # das Laden dauert wie in test_237_ac4
+    await seite.evaluate(MITSCHREIBEN_237)
+    await knopf.click()
+    # AC-1: die Prüfung findet die wartende Fassung trotz offenem Text
+    await expect(status).to_have_text(V_ERST_SPEICHERN, timeout=15000)
+    await expect(knopf).to_have_text(V_LADEN)
+    await expect(knopf).to_have_class(re.compile(r"\bwartet\b"))
+    await gesperrt_237(knopf)
+    verlauf = await seite.evaluate("window.__verlauf")
+    assert V_AKTUELL not in [z[0] for z in verlauf], verlauf
+    assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("eins")
+    # AC-2: Menü zu und wieder auf: hervorgehoben, aber gesperrt; ein Tipp lädt nicht neu, der Text bleibt
+    await konto_knopf(seite).click()
+    await expect(konto_menue(seite)).to_be_hidden()
+    status, knopf = await version_block(seite)
+    await expect(status).to_have_text(V_ERST_SPEICHERN)
+    await expect(knopf).to_have_text(V_LADEN)
+    await expect(knopf).to_have_class(re.compile(r"\bwartet\b"))
+    await gesperrt_237(knopf)
+    await seite.evaluate("window.__marke_326 = true")
+    await knopf.evaluate("k => k.click()")  # Tipp auf den gesperrten Menüpunkt
+    await seite.wait_for_timeout(500)
+    assert len(seite.ladungen) == 1
+    assert await seite.evaluate("window.__marke_326") is True
+    await expect(seite.locator("#probefeld")).to_have_value("Entwurf")
+    await expect(status).to_have_text(V_ERST_SPEICHERN)
+    assert await seite.evaluate(FRAGE_HELFER, "wartet") == stand_von("eins")
+
+
+async def test_326_ac3_nach_leeren_meldet_das_menue_die_neue_version_frei(helfer_dienst, versionen):
+    """#326 AC-3: Ist das Textfeld geleert, zeigt das erneut geöffnete Menü „Neue Version verfügbar: ‹Wort›“, und
+    „Aktualisieren“ ist frei und lädt die neue Fassung wie bisher."""
+    seite, ausliefern = versionen
+    await seite.evaluate(PROBEFELD_326)
+    await seite.locator("#probefeld").fill("Entwurf")
+    ausliefern("eins")
+    await seite.evaluate(NACHSEHEN)
+    await warte_bis_wartet(seite)
+    status, knopf = await version_block(seite)
+    await expect(status).to_have_text(V_ERST_SPEICHERN)
+    await gesperrt_237(knopf)
+    await konto_knopf(seite).click()
+    await expect(konto_menue(seite)).to_be_hidden()
+    await seite.locator("#probefeld").fill("")  # Text weg (gespeichert oder geleert)
+    status, knopf = await version_block(seite)
+    await expect(status).to_have_text(V_DA + wort_237("eins"))
+    await expect(knopf).to_have_text(V_LADEN)
+    await expect(knopf).to_have_class(re.compile(r"\bwartet\b"))
+    await frei_237(knopf)
+    async with seite.expect_navigation():
+        await knopf.click()
+    await expect(seite.locator("#leer strong")).to_have_text("Alles erledigt")
+    await helfer_bereit(seite)
+    assert await seite.evaluate(FRAGE_HELFER, "laeuft") == stand_von("eins")
+
+
+def test_326_ac5_text_und_notiz_im_katalog_nicht_in_app_js():
+    """#326 AC-5: Der neue Satz und die Änderungsnotiz stehen im Katalog, nicht in app.js."""
+    assert texte_de.TEXTE["version.erst_speichern"] == V_ERST_SPEICHERN
+    notiz = "Im Konto-Menü siehst du eine neue Version jetzt auch, während du noch schreibst."
+    assert notiz in [w for s, w in texte_de.TEXTE.items() if re.fullmatch(r"notiz\.\d+\.satz", s)]
+    quelle = (dienst.WEB / "app.js").read_text(encoding="utf-8")
+    for wort in ("erst speichern", "während du noch schreibst"):
+        assert wort not in quelle, wort
