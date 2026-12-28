@@ -266,6 +266,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "notiz.6.punkt.1": "BuHa prüft die Datei zuerst und zeigt, ob sie zu einer Zahlung passt, schon da ist oder kein Beleg ist.",
         "notiz.6.punkt.2": "Abgelegt wird erst, wenn du es bestätigst.",
         "notiz.7.satz": "Die Meldung „Aktualisiert“ bleibt jetzt stehen, bis du „OK“ tippst, auch wenn schon eine neue Version bereitliegt.",  # #318
+        # #326: wartende Fassung bei offenem Text
+        "version.erst_speichern": "Neue Version verfügbar – erst speichern, dann aktualisieren",
+        "notiz.8.satz": "Im Konto-Menü siehst du eine neue Version jetzt auch, während du noch schreibst.",
         **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg geben (Knopf, Schleier, Fenster)
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
