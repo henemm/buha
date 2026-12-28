@@ -10874,3 +10874,78 @@ async def test_356_rueckgaengig_wirkt_innerhalb_der_zeit(anhaenge_seite):
     await seite.get_by_role("button", name="Rückgängig", exact=True).click()
     await expect(anhang_zeilen(seite)).to_have_count(3)
     assert seite.m.zustand()["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]["stand"] == "offen"
+
+
+# ==== #359: Kurzfassung offener Anhänge in Liste und Detail (docs/specs/fast/anhang-kurzfassung.md, AC-5) ==============
+# Erfundene Werte: die Werkstatt-Mail trägt eine Kurzfassung von Claude und die gelesenen Angaben der Regeln (Betrag in
+# Cent, Datum, Nummer gehen vor); die Bahn-Mail hat keine und sieht aus wie heute.
+
+KURZ_359 = {"an": "Beispiel Werkstatt GmbH", "wofuer": "Inspektion Transporter", "betrag": "99 EUR",
+            "datum": "2026-12-01", "nummer": "A-2026-118"}
+SATZ_359 = "Rechnung prüfen und archivieren, Zahlung folgt per Überweisung."
+
+
+def kurzfassung_359(**anders):
+    async def vorher(seite):
+        zustand = seite.m.zustand()
+        e = zustand["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]
+        e.update(kurzfassung={**KURZ_359, **anders}, vorschlag=SATZ_359, kurzfassung_am="2026-12-28T05:20:00+00:00",
+                 angaben={"betrag": 18950, "datum": "2026-12-17", "aussteller": None, "nummer": None})
+        with open(seite.m.konfig.zustand_pfad, "w", encoding="utf-8") as f:
+            json.dump(zustand, f)
+    return vorher
+
+
+async def test_359_ac5_zeile_zeigt_kurzfassung_und_satz_ohne_wie_heute(anhaenge_seite):
+    # GIVEN BuHa (1440 px), ein offener Anhang mit Kurzfassung und einer ohne
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), vorher=kurzfassung_359())
+    # WHEN die Aufgabenseite geladen ist
+    mit, ohne = anhang_zeile(seite, "Werkstatt"), anhang_zeile(seite, "Bahn")
+    # THEN steht in der Zeile „Betrag · wofür“ statt des Betreffs (der Empfänger ist der Absender darüber, also nicht
+    # doppelt) und der Satz statt des technischen Grunds
+    await expect(mit.locator(".txt > span")).to_have_text("189,50 € · Inspektion Transporter")
+    await expect(mit.locator(".txt > i")).to_have_text(SATZ_359)
+    # und der Anhang ohne Kurzfassung sieht aus wie heute
+    await expect(ohne.locator(".txt > span")).to_have_text("Ihre Reiseunterlagen")
+    await expect(ohne.locator(".txt > i")).to_have_text("Fahrschein ohne Kaufbeleg")
+
+
+async def test_359_ac5_zeile_nennt_empfaenger_wenn_anders_als_absender(anhaenge_seite):
+    # GIVEN ein offener Anhang, dessen Geld an jemand anderen geht als an den Absender der Mail
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), vorher=kurzfassung_359(an="Beispiel Leasing AG"))
+    # WHEN die Aufgabenseite geladen ist
+    # THEN steht der Empfänger vorn in Zeile 2
+    await expect(anhang_zeile(seite, "Werkstatt").locator(".txt > span")).to_have_text(
+        "Beispiel Leasing AG · 189,50 € · Inspektion Transporter")
+
+
+async def test_359_ac5_detail_zeigt_sechs_angaben_vor_warum_offen(anhaenge_seite):
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), vorher=kurzfassung_359())
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    await expect(seite.locator("#anhangBetreff")).to_have_text("Ihr Auftrag 2026-118")  # der Betreff bleibt im Detail
+    assert await anhang_angaben(seite) == [
+        ["Gezahlt an", "Beispiel Werkstatt GmbH"], ["Wofür", "Inspektion Transporter"], ["Betrag", "189,50 €"],
+        ["Datum", "17.12.2026"], ["Nummer", "A-2026-118"], ["Was zu tun ist", SATZ_359],
+        ["Warum offen", "Scan ohne lesbaren Text"], ["Eingegangen", "18.12.2026"],
+        ["Von", "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"], ["Datei", "scan-auftrag-118.pdf"]]
+    # ohne Kurzfassung wie heute
+    await anhang_zeile(seite, "Bahn").click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    assert [t for t, _ in await anhang_angaben(seite)] == ["Warum offen", "Eingegangen", "Von", "Datei"]
+
+
+async def test_359_ac5_suche_findet_betreff_und_kurzfassung(anhaenge_seite):
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), vorher=kurzfassung_359())
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    for begriff in ("Auftrag 2026-118", "Inspektion"):
+        await seite.locator("#aufSuche").fill(begriff)
+        await expect(anhang_zeilen(seite)).to_have_count(1)
+        await expect(anhang_zeile(seite, "Werkstatt")).to_have_count(1)
+
+
+async def test_359_ac5_zahlung_im_konto_bleibt_direkt_nach_warum_offen(anhaenge_seite):
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"),
+                                 vorher=konto_aus_dem_dienst_219({"scan-auftrag-118.pdf": {}}, davor=kurzfassung_359()))
+    await expect(konto_219(seite)).to_have_text("Keine passende")
+    assert await angaben_titel_219(seite) == ["Gezahlt an", "Wofür", "Betrag", "Datum", "Nummer", "Was zu tun ist",
+                                              "Warum offen", "Zahlung im Konto", "Eingegangen", "Von", "Datei"]

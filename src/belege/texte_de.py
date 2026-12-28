@@ -86,6 +86,7 @@ TEXTE = {
     "notiz.19.satz": "Beim Prüfen einer Buchung kannst du jetzt einen neuen Lieferanten anlegen: bei „Lieferant“ „Neuer Lieferant …“ wählen.",  # #374
     "notiz.19.punkt.1": "BuHa vergibt die Nummer selbst und merkt sich den Lieferanten für die nächsten Belege.",
     "notiz.20.satz": "Der Knopf oben heißt jetzt „Beleg hochladen“ statt „Beleg geben“; der Ablauf ist unverändert.",  # #395
+    "notiz.21.satz": "Offene Anhänge zeigen jetzt gleich, an wen das Geld geht, wie viel und wofür, dazu einen Satz, was zu tun ist.",  # #359
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -161,6 +162,12 @@ TEXTE = {
     "anhang.titel": "Offener Anhang",
     "anhang.ansehen": "Anhang ansehen",
     "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
+    "anhang.kurz.an": "Gezahlt an",  # #359: Kurzfassung der Mail, über „Warum offen“
+    "anhang.kurz.wofuer": "Wofür",
+    "anhang.kurz.betrag": "Betrag",
+    "anhang.kurz.datum": "Datum",
+    "anhang.kurz.nummer": "Nummer",
+    "anhang.kurz.vorschlag": "Was zu tun ist",
     "anhang.grund": "Warum offen",
     "anhang.konto": "Zahlung im Konto",  # #219: Zeile nach „Warum offen“
     "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
