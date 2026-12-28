@@ -164,7 +164,8 @@ class Umgebung:
                        check=True, env=git_env)
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.arbeit)], check=True, env=git_env)
         _git(self.arbeit, "remote", "add", "origin", str(self.ursprung))
-        (self.arbeit / ".gitignore").write_text("daten/\n.venv/\n")
+        # wie im echten Repo: daten/, .venv/ und .claude/ (Sitzungsschalter, #388) sind ausgenommen
+        (self.arbeit / ".gitignore").write_text("daten/\n.venv/\n.claude/\n")
         (self.arbeit / "README.md").write_text("Erfundener Stand 1\n")
         _git(self.arbeit, "add", ".")
         _git(self.arbeit, "commit", "-q", "-m", "Stand 1")
@@ -906,3 +907,119 @@ def test_alter_gescheiterter_eintrag_sperrt_weiter(u):
     erg = u.starte()
     assert erg.returncode == 1, erg.stdout + erg.stderr
     assert u.kopf() == u.alt and u.neustarts() == [] and u.meldungen() == []
+# --- #388: Sitzungen ziehen den Auslieferungsordner nicht vor -------------------------------
+#
+# agent-os-openspec liest örtliche Schalter aus der ersten lesbaren dieser Dateien (config_loader,
+# LOCAL_OVERRIDE_NAMES): .claude/settings.local.json, settings.local.json,
+# .claude/.settings.local.json, .settings.local.json. Die Auslieferung setzt dort
+# main_folder.auto_sync und session_banner.behind_check auf false.
+
+_SCHALTER_DATEIEN = (".claude/settings.local.json", "settings.local.json",
+                     ".claude/.settings.local.json", ".settings.local.json")
+
+
+def _wirksame_schalter(klon: Path) -> tuple[str, dict]:
+    """Datei und Inhalt, die agent-os-openspec im Klon lesen würde (wie config_loader)."""
+    for name in _SCHALTER_DATEIEN:
+        pfad = klon / name
+        if pfad.exists():
+            try:
+                return name, json.loads(pfad.read_text())
+            except json.JSONDecodeError:
+                continue
+    return "", {}
+
+
+def _vorziehen_aus(daten: dict) -> bool:
+    return (daten.get("main_folder", {}).get("auto_sync") is False
+            and daten.get("session_banner", {}).get("behind_check") is False)
+
+
+@pytest.mark.parametrize("fall", ["neuer_stand", "nichts_neues", "pause", "fenster", "sperre"])
+def test_388_schalter_ohne_vorhandene_datei(u, fall):
+    """GIVEN der Klon hat keine örtliche Schalterdatei
+    WHEN das Skript läuft (einspielen, nichts Neues, Pause, Fenster oder Sperre belegt)
+    THEN liegt .claude/.settings.local.json mit beiden Schaltern auf false vor, sonst nichts;
+    ein grüner Stand wird trotzdem eingespielt."""
+    steuerung = {}
+    neu = u.neuer_stand() if fall == "neuer_stand" else u.alt
+    if fall == "pause":
+        (u.klon / "daten" / "auslieferung.aus").touch()
+    elif fall == "fenster":
+        steuerung["STUNDE"] = "05"
+    elif fall == "sperre":
+        steuerung["SPERRE_BELEGT"] = "1"
+    erg = u.starte(**steuerung)
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    name, daten = _wirksame_schalter(u.klon)
+    assert name == ".claude/.settings.local.json"
+    assert daten == {"main_folder": {"auto_sync": False}, "session_banner": {"behind_check": False}}
+    assert "Sitzungsschalter" in erg.stdout
+    assert u.kopf() == neu
+
+
+def test_388_vorhandene_claude_datei_wird_ergaenzt(u):
+    """GIVEN .claude/settings.local.json liegt schon da, mit eigenen Einträgen und auto_sync true
+    WHEN das Skript läuft
+    THEN stehen beide Schalter dort auf false, alle anderen Einträge bleiben, keine zweite Datei."""
+    pfad = u.klon / ".claude" / "settings.local.json"
+    pfad.parent.mkdir()
+    pfad.write_text(json.dumps({"permissions": {"allow": ["Bash(ls)"]},
+                                "env": {"OPENSPEC_ACTIVE_WORKFLOW": "beispiel"},
+                                "main_folder": {"auto_sync": True, "anderes": 1}}))
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    name, daten = _wirksame_schalter(u.klon)
+    assert name == ".claude/settings.local.json" and _vorziehen_aus(daten)
+    assert daten["permissions"] == {"allow": ["Bash(ls)"]}
+    assert daten["env"] == {"OPENSPEC_ACTIVE_WORKFLOW": "beispiel"}
+    assert daten["main_folder"]["anderes"] == 1
+    assert not (u.klon / ".claude" / ".settings.local.json").exists()
+
+
+def test_388_ungueltige_datei_wird_uebergangen(u):
+    """GIVEN .claude/settings.local.json ist kein gültiges JSON (die Werkzeuge übergehen sie)
+    WHEN das Skript läuft
+    THEN bleibt sie unverändert, die Schalter stehen in .claude/.settings.local.json."""
+    pfad = u.klon / ".claude" / "settings.local.json"
+    pfad.parent.mkdir()
+    pfad.write_text("{kaputt")
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert pfad.read_text() == "{kaputt"
+    name, daten = _wirksame_schalter(u.klon)
+    assert name == ".claude/.settings.local.json" and _vorziehen_aus(daten)
+
+
+def test_388_zweiter_lauf_schreibt_nicht_erneut(u):
+    """GIVEN die Schalter sind schon gesetzt
+    WHEN das Skript erneut läuft
+    THEN bleibt die Datei unberührt (gleicher Inhalt und Zeitstempel) und das Protokoll schweigt dazu."""
+    u.starte()
+    pfad = u.klon / ".claude" / ".settings.local.json"
+    vorher = (pfad.read_text(), pfad.stat().st_mtime_ns)
+    os.utime(pfad, ns=(1_000_000_000, 1_000_000_000))
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert pfad.read_text() == vorher[0] and pfad.stat().st_mtime_ns == 1_000_000_000
+    assert "Sitzungsschalter" not in erg.stdout
+
+
+def test_388_schalter_nicht_schreibbar_auslieferung_laeuft_weiter(u):
+    """GIVEN .claude ist eine Datei, die Schalter lassen sich nicht ablegen
+    WHEN ein grüner Stand wartet
+    THEN wird er trotzdem eingespielt (Exit 0, Stempel) und das Protokoll nennt den Fehler."""
+    (u.klon / ".claude").write_text("keine Ordner\n")
+    neu = u.neuer_stand()
+    erg = u.starte()
+    assert erg.returncode == 0, erg.stdout + erg.stderr
+    assert u.kopf() == neu and u.stempel.exists()
+    assert "Sitzungsschalter nicht gesetzt" in erg.stdout
+
+
+def test_388_schalterdateien_sind_im_repo_ausgenommen():
+    """Die Schalterdatei darf den Klon nie „mit lokalen Änderungen“ zeigen: .gitignore nimmt sie aus."""
+    repo = SKRIPT.parent.parent
+    for name in (".claude/settings.local.json", ".claude/.settings.local.json"):
+        erg = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", name])
+        assert erg.returncode == 0, name
