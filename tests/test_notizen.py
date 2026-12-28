@@ -153,12 +153,13 @@ def test_266_ac10_neue_notiz_zum_konto_menue_und_ihr_stand():
            if (m := re.fullmatch(r"notiz\.(\d+)\.satz", s)) and w == "Oben rechts gibt es jetzt das Konto-Menü."]
     assert len(neu) == 1, neu
     n = neu[0]
-    assert n >= 2 and n == hoechste_notiz()
+    assert n == 4 and hoechste_notiz() == 5  # #237 K5: Notiz 4 bleibt, Notiz 5 ist die höchste
     assert [texte.get(f"notiz.{n}.punkt.{k}") for k in (1, 2, 3)] == [
         "Dort stehen der Name deiner Version, „Was ist neu“ und „Abmelden“.",
         "„Was ist neu“ zeigt die Neuerungen aller Versionen, die neueste zuerst.",
         None]
     eintraege = json.loads(NOTIZEN_STAND.read_text(encoding="utf-8"))
     staende = list(eintraege.items())
-    assert len(staende) >= 2 and staende[-1] == (dienst.STAND_DER_APP, n)
-    assert staende[-2][1] < n
+    assert n in eintraege.values()  # #237 K5: der Eintrag der Notiz 4 ist vorhanden
+    assert len(staende) >= 2 and staende[-1] == (dienst.STAND_DER_APP, hoechste_notiz())
+    assert staende[-2][1] < hoechste_notiz()

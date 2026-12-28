@@ -1,0 +1,1181 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/optimized-stargazing-island
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 938 items / 897 deselected / 41 selected
+
+tests/test_oberflaeche.py FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFssssF      [100%]
+
+=================================== FAILURES ===================================
+_____ test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu[chromium] ______
+tests/test_oberflaeche.py:9513: in test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+______ test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu[webkit] _______
+tests/test_oberflaeche.py:9513: in test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+______________ test_237_ac1_tastatur_im_menue_mit_block[chromium] ______________
+tests/test_oberflaeche.py:9541: in test_237_ac1_tastatur_im_menue_mit_block
+    await expect(knopf).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_______________ test_237_ac1_tastatur_im_menue_mit_block[webkit] _______________
+tests/test_oberflaeche.py:9541: in test_237_ac1_tastatur_im_menue_mit_block
+    await expect(knopf).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_________ test_237_ac1_ohne_helfer_kein_block_menue_wie_266[chromium] __________
+tests/test_oberflaeche.py:9572: in test_237_ac1_ohne_helfer_kein_block_menue_wie_266
+    await expect(seite.locator("#versionBlock")).to_have_count(1)  # das Markup steht da, bleibt aber verborgen
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#versionBlock") with timeout 5000ms
+E     - waiting for locator("#versionBlock")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+__________ test_237_ac1_ohne_helfer_kein_block_menue_wie_266[webkit] ___________
+tests/test_oberflaeche.py:9572: in test_237_ac1_ohne_helfer_kein_block_menue_wie_266
+    await expect(seite.locator("#versionBlock")).to_have_count(1)  # das Markup steht da, bleibt aber verborgen
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#versionBlock") with timeout 5000ms
+E     - waiting for locator("#versionBlock")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+________ test_237_ac1_helfer_meldet_sich_nach_dem_oeffnen_an[chromium] _________
+tests/test_oberflaeche.py:9594: in test_237_ac1_helfer_meldet_sich_nach_dem_oeffnen_an
+    await expect(seite.locator("#versionBlock")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#versionBlock") with timeout 5000ms
+E     - waiting for locator("#versionBlock")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_________ test_237_ac1_helfer_meldet_sich_nach_dem_oeffnen_an[webkit] __________
+tests/test_oberflaeche.py:9594: in test_237_ac1_helfer_meldet_sich_nach_dem_oeffnen_an
+    await expect(seite.locator("#versionBlock")).to_have_count(1)
+E   AssertionError: Locator expected to have count '1'
+E   Actual value: 0 
+E   Call log:
+E     - Expect "to_have_count" locator("#versionBlock") with timeout 5000ms
+E     - waiting for locator("#versionBlock")
+E       14 × locator resolved to 0 elements
+E          - unexpected value "0"
+_ test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[chromium-klick] _
+tests/test_oberflaeche.py:9612: in test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen
+    await version_block(seite)
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_ test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[chromium-enter] _
+tests/test_oberflaeche.py:9617: in test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen
+    await expect(knopf).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_ test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[chromium-leertaste] _
+tests/test_oberflaeche.py:9617: in test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen
+    await expect(knopf).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+__ test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[webkit-klick] __
+tests/test_oberflaeche.py:9612: in test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen
+    await version_block(seite)
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+__ test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[webkit-enter] __
+tests/test_oberflaeche.py:9617: in test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen
+    await expect(knopf).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_ test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[webkit-leertaste] _
+tests/test_oberflaeche.py:9617: in test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen
+    await expect(knopf).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_______ test_237_ac3_ohne_neuen_stand_zwei_abrufe_dann_aktuell[chromium] _______
+tests/test_oberflaeche.py:9646: in test_237_ac3_ohne_neuen_stand_zwei_abrufe_dann_aktuell
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+________ test_237_ac3_ohne_neuen_stand_zwei_abrufe_dann_aktuell[webkit] ________
+tests/test_oberflaeche.py:9646: in test_237_ac3_ohne_neuen_stand_zwei_abrufe_dann_aktuell
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+____ test_237_ac4_neuer_stand_ein_abruf_laedt_dann_aktualisieren[chromium] _____
+tests/test_oberflaeche.py:9661: in test_237_ac4_neuer_stand_ein_abruf_laedt_dann_aktualisieren
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_____ test_237_ac4_neuer_stand_ein_abruf_laedt_dann_aktualisieren[webkit] ______
+tests/test_oberflaeche.py:9661: in test_237_ac4_neuer_stand_ein_abruf_laedt_dann_aktualisieren
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+___ test_237_ac5_zusammengelegte_pruefung_findet_die_neue_fassung[chromium] ____
+tests/test_oberflaeche.py:9682: in test_237_ac5_zusammengelegte_pruefung_findet_die_neue_fassung
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+____ test_237_ac5_zusammengelegte_pruefung_findet_die_neue_fassung[webkit] _____
+tests/test_oberflaeche.py:9682: in test_237_ac5_zusammengelegte_pruefung_findet_die_neue_fassung
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_________________ test_237_ac6_ohne_netz_ohne_abruf[chromium] __________________
+tests/test_oberflaeche.py:9698: in test_237_ac6_ohne_netz_ohne_abruf
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+__________________ test_237_ac6_ohne_netz_ohne_abruf[webkit] ___________________
+tests/test_oberflaeche.py:9698: in test_237_ac6_ohne_netz_ohne_abruf
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_______ test_237_ac7_stoerung_503_meldet_gerade_nicht_pruefbar[chromium] _______
+tests/test_oberflaeche.py:9713: in test_237_ac7_stoerung_503_meldet_gerade_nicht_pruefbar
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+________ test_237_ac7_stoerung_503_meldet_gerade_nicht_pruefbar[webkit] ________
+tests/test_oberflaeche.py:9713: in test_237_ac7_stoerung_503_meldet_gerade_nicht_pruefbar
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_____ test_237_ac8_gescheitertes_laden_meldet_fehler_nie_aktuell[chromium] _____
+tests/test_oberflaeche.py:9726: in test_237_ac8_gescheitertes_laden_meldet_fehler_nie_aktuell
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+______ test_237_ac8_gescheitertes_laden_meldet_fehler_nie_aktuell[webkit] ______
+tests/test_oberflaeche.py:9726: in test_237_ac8_gescheitertes_laden_meldet_fehler_nie_aktuell
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_ test_237_ac8_laden_laenger_als_90_sekunden_meldet_fehler[chromium-versionen0] _
+tests/test_oberflaeche.py:9741: in test_237_ac8_laden_laenger_als_90_sekunden_meldet_fehler
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_ test_237_ac8_laden_laenger_als_90_sekunden_meldet_fehler[webkit-versionen0] __
+tests/test_oberflaeche.py:9741: in test_237_ac8_laden_laenger_als_90_sekunden_meldet_fehler
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+______ test_237_ac9_wartet_nach_spaeter_im_menue_aktualisieren[chromium] _______
+tests/test_oberflaeche.py:9768: in test_237_ac9_wartet_nach_spaeter_im_menue_aktualisieren
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_______ test_237_ac9_wartet_nach_spaeter_im_menue_aktualisieren[webkit] ________
+tests/test_oberflaeche.py:9768: in test_237_ac9_wartet_nach_spaeter_im_menue_aktualisieren
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+____ test_237_ac10_aktualisieren_bleibt_gesperrt_bis_zum_neuladen[chromium] ____
+tests/test_oberflaeche.py:9789: in test_237_ac10_aktualisieren_bleibt_gesperrt_bis_zum_neuladen
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+E   - status:
+E     - strong: Neue Version verfügbar
+E     - paragraph: Rabe-Truhe · BuHa lädt dabei einmal neu.
+E     - paragraph: Kleine Fehlerbehebungen und Verbesserungen.
+E     - button "Später"
+E     - button "Aktualisieren"
+_____ test_237_ac10_aktualisieren_bleibt_gesperrt_bis_zum_neuladen[webkit] _____
+tests/test_oberflaeche.py:9789: in test_237_ac10_aktualisieren_bleibt_gesperrt_bis_zum_neuladen
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+E   - status:
+E     - strong: Neue Version verfügbar
+E     - paragraph: Rabe-Truhe · BuHa lädt dabei einmal neu.
+E     - paragraph: Kleine Fehlerbehebungen und Verbesserungen.
+E     - button "Später"
+E     - button "Aktualisieren"
+________ test_237_ac11_offenes_menue_zieht_nach_fokus_bleibt[chromium] _________
+tests/test_oberflaeche.py:9816: in test_237_ac11_offenes_menue_zieht_nach_fokus_bleibt
+    await expect(knopf).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+_________ test_237_ac11_offenes_menue_zieht_nach_fokus_bleibt[webkit] __________
+tests/test_oberflaeche.py:9816: in test_237_ac11_offenes_menue_zieht_nach_fokus_bleibt
+    await expect(knopf).to_be_focused()
+E   AssertionError: Locator expected to be focused
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_focused" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+___ test_237_ac11_schliessen_waehrend_der_pruefung_und_meldung_weg[chromium] ___
+tests/test_oberflaeche.py:9832: in test_237_ac11_schliessen_waehrend_der_pruefung_und_meldung_weg
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+____ test_237_ac11_schliessen_waehrend_der_pruefung_und_meldung_weg[webkit] ____
+tests/test_oberflaeche.py:9832: in test_237_ac11_schliessen_waehrend_der_pruefung_und_meldung_weg
+    status, knopf = await version_block(seite)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_oberflaeche.py:9496: in version_block
+    await expect(knopf).to_be_visible()
+E   AssertionError: Locator expected to be visible
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_be_visible" locator("#versionKnopf") with timeout 5000ms
+E     - waiting for locator("#versionKnopf")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Konto" [expanded]
+E     - menu "Konto":
+E       - text: Version Reh-Schirm So heißt die Version, die du gerade benutzt.
+E       - menuitem "Was ist neu"
+E       - menuitem "Claude"
+E       - menuitem "Abmelden"
+E   - main:
+E     - strong: Alles erledigt
+E     - text: Im Moment wartet nichts auf dich.
+______________ test_237_ac12_texte_im_katalog_und_nicht_in_app_js ______________
+tests/test_oberflaeche.py:9883: in test_237_ac12_texte_im_katalog_und_nicht_in_app_js
+    assert {k: texte_de.TEXTE.get(k) for k in erwartet} == erwartet
+E   AssertionError: assert {'version.pru...l': None, ...} == {'version.pru...ersion.', ...}
+E     
+E     Differing items:
+E     {'version.pruefen': None} != {'version.pruefen': 'Auf Neueres prüfen'}
+E     {'version.pruefe': None} != {'version.pruefe': 'Prüfe …'}
+E     {'version.da': None} != {'version.da': 'Neue Version verfügbar: {wort}'}
+E     {'version.laedt': None} != {'version.laedt': 'Neue Version wird geladen …'}
+E     {'version.offline': None} != {'version.offline': 'Ohne Netz nicht prüfbar.'}...
+E     
+E     ...Full output truncated, use '-vv' to show
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_oberflaeche.py::test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac1_tastatur_im_menue_mit_block[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac1_tastatur_im_menue_mit_block[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac1_ohne_helfer_kein_block_menue_wie_266[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac1_ohne_helfer_kein_block_menue_wie_266[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac1_helfer_meldet_sich_nach_dem_oeffnen_an[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac1_helfer_meldet_sich_nach_dem_oeffnen_an[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[chromium-klick]
+FAILED tests/test_oberflaeche.py::test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[chromium-enter]
+FAILED tests/test_oberflaeche.py::test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[chromium-leertaste]
+FAILED tests/test_oberflaeche.py::test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[webkit-klick]
+FAILED tests/test_oberflaeche.py::test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[webkit-enter]
+FAILED tests/test_oberflaeche.py::test_237_ac2_pruefen_sperrt_meldet_pruefe_menue_bleibt_offen[webkit-leertaste]
+FAILED tests/test_oberflaeche.py::test_237_ac3_ohne_neuen_stand_zwei_abrufe_dann_aktuell[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac3_ohne_neuen_stand_zwei_abrufe_dann_aktuell[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac4_neuer_stand_ein_abruf_laedt_dann_aktualisieren[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac4_neuer_stand_ein_abruf_laedt_dann_aktualisieren[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac5_zusammengelegte_pruefung_findet_die_neue_fassung[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac5_zusammengelegte_pruefung_findet_die_neue_fassung[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac6_ohne_netz_ohne_abruf[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac6_ohne_netz_ohne_abruf[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac7_stoerung_503_meldet_gerade_nicht_pruefbar[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac7_stoerung_503_meldet_gerade_nicht_pruefbar[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac8_gescheitertes_laden_meldet_fehler_nie_aktuell[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac8_gescheitertes_laden_meldet_fehler_nie_aktuell[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac8_laden_laenger_als_90_sekunden_meldet_fehler[chromium-versionen0]
+FAILED tests/test_oberflaeche.py::test_237_ac8_laden_laenger_als_90_sekunden_meldet_fehler[webkit-versionen0]
+FAILED tests/test_oberflaeche.py::test_237_ac9_wartet_nach_spaeter_im_menue_aktualisieren[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac9_wartet_nach_spaeter_im_menue_aktualisieren[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac10_aktualisieren_bleibt_gesperrt_bis_zum_neuladen[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac10_aktualisieren_bleibt_gesperrt_bis_zum_neuladen[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac11_offenes_menue_zieht_nach_fokus_bleibt[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac11_offenes_menue_zieht_nach_fokus_bleibt[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac11_schliessen_waehrend_der_pruefung_und_meldung_weg[chromium]
+FAILED tests/test_oberflaeche.py::test_237_ac11_schliessen_waehrend_der_pruefung_und_meldung_weg[webkit]
+FAILED tests/test_oberflaeche.py::test_237_ac12_texte_im_katalog_und_nicht_in_app_js
+========== 37 failed, 4 skipped, 897 deselected in 194.70s (0:03:14) ===========
+
+==== tests/test_dienst.py (Katalog, AC-12) ====
+rootdir: /Users/hem/Developer/buha/.claude/worktrees/optimized-stargazing-island
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 2 items
+
+tests/test_dienst.py F.                                                  [100%]
+
+=================================== FAILURES ===================================
+_____________ test_ac3_katalog_enthaelt_die_festgelegten_wortlaute _____________
+tests/test_dienst.py:263: in test_ac3_katalog_enthaelt_die_festgelegten_wortlaute
+    assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
+E   AssertionError: assert {'app.name': ...f dich.', ...} == {'app.name': ...f dich.', ...}
+E     
+E     Omitting 447 identical items, use -vv to show
+E     Right contains 7 more items:
+E     {'version.aktuell': 'Aktuell: Es gibt keine neuere Version.',
+E      'version.da': 'Neue Version verfügbar: {wort}',
+E      'version.fehler': 'Gerade nicht prüfbar. Bitte später noch einmal.',
+E      'version.laedt': 'Neue Version wird geladen …',...
+E     
+E     ...Full output truncated, use '-vv' to show
+=========================== short test summary info ============================
+FAILED tests/test_dienst.py::test_ac3_katalog_enthaelt_die_festgelegten_wortlaute
+========================= 1 failed, 1 passed in 0.22s ==========================
+
+==== Gegenprobe: #266 und Versionswort bleiben gruen ====
+tests/test_oberflaeche.py ......................................         [100%]
+
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+===================== 38 passed, 899 deselected in 10.93s ======================
