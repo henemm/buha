@@ -10796,3 +10796,26 @@ async def test_363_zuordnen_link_nicht_ladbar_grund_im_blick_zahlung_bleibt(anha
     await expect(satz).to_be_visible()
     await expect(satz).to_be_in_viewport()
     await expect(zahlung_zeilen(seite)).to_have_count(2)
+
+
+# ---- #356: Bestätigung mit „Rückgängig“ blendet von selbst aus ------------------------------------------------
+
+async def test_356_weggelassen_zeile_blendet_von_selbst_aus_rueckgaengig_wirkt_bis_dahin(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await knopf(seite, "Weglassen").click()
+    zeile = seite.get_by_text("Weggelassen: scan-auftrag-118.pdf")
+    await expect(zeile).to_be_visible()
+    await seite.wait_for_timeout(2000)  # nach 2 s ist sie noch da und „Rückgängig“ wirkt
+    await expect(zeile).to_be_visible()
+    await expect(seite.get_by_role("button", name="Rückgängig", exact=True)).to_be_visible()
+    await expect(seite.locator("#leiste")).to_be_hidden(timeout=9000)  # dann blendet sie von selbst aus
+    assert seite.m.zustand()["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]["stand"] == "weglassen"
+
+
+async def test_356_rueckgaengig_wirkt_innerhalb_der_zeit(anhaenge_seite):
+    seite = await anhaenge_seite()
+    await knopf(seite, "Weglassen").click()
+    await seite.wait_for_timeout(2000)
+    await seite.get_by_role("button", name="Rückgängig", exact=True).click()
+    await expect(anhang_zeilen(seite)).to_have_count(3)
+    assert seite.m.zustand()["anhaenge"][seite.m.sha("scan-auftrag-118.pdf")]["stand"] == "offen"
