@@ -490,6 +490,7 @@ select.feld{appearance:auto;margin:0}
 /* #7: Markierung durch den Gesellschafter bezahlt */
 .privat-kz{display:inline-flex;align-items:center;font-weight:700;font-size:.75rem;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent);white-space:nowrap}
 #pruefSub .privat-kz{margin-left:4px}
+#pruefSub:has(+ #pruefZahlung:not([hidden])){margin-bottom:4px} /* #469: belastete Zahlung direkt darunter */
 .privatzeile{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 2px;padding:10px 12px;border-radius:12px;background:var(--col)}
 .privatzeile[hidden]{display:none}
 .privattext b{display:block}.privattext small{color:var(--muted)}
