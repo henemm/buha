@@ -314,6 +314,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
     "notiz.28.satz": "Ist „Stimmt so“ bei einer Buchung gesperrt, steht direkt darüber, was noch fehlt.",  # #435
     "notiz.28.punkt.1": "Lieferanten, die beim Steuerbüro schon angelegt sind, aber noch keine Buchung haben, erkennt BuHa jetzt auch.",
+    "notiz.29.satz": "Bei offenen Anhängen steht jetzt der passende Knopf mit seiner Folge, statt einer Anleitung.",  # #457
+    "notiz.29.punkt.1": "Eine Mail ohne Datei bietet „Rechnung hochladen“ an; danach wird die Mail weggelassen.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377

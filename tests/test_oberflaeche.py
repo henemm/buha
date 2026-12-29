@@ -2234,7 +2234,7 @@ async def test_99_ac2_waehrend_archivieren_laeuft_bleibt_die_auswahl(anhaenge_se
     seite = await anhaenge_seite(__import__("conftest").anhaenge_standard(), vorher=vorher, zahlungen=zahlungen_beispiel())
     await expect(anhang_zeilen(seite).nth(0)).to_have_class(re.compile(r"\bgewaehlt\b"))
     async with seite.expect_request("**/api/aufgaben/*/archivieren"):
-        await seite.locator("#archivieren").click()
+        await seite.locator("#ohneZahlung").click()  # #457: mit gefundener Zahlung ordnet der Hauptknopf zu, ohne Zahlung archiviert der Verweis
     await anhang_zeilen(seite).nth(1).click()
     await seite.locator("#reiterZahlungen").click()  # #202: auch der Reiter wechselt nicht, solange die Anfrage läuft
     await expect(seite.locator("#reiterAnhaenge")).to_have_attribute("aria-selected", "true")
@@ -11238,7 +11238,7 @@ async def _seite_425(anhaenge_seite, monkeypatch, text):
 
 async def test_425_abgelaufener_link_ohne_betrag_sagt_es_am_anhang(anhaenge_seite, monkeypatch):
     seite = await _seite_425(anhaenge_seite, monkeypatch, f"Receipt from Beispiel App\nView receipt: {LINK_425}\n")
-    await knopf(seite, "Archivieren").click()
+    await knopf(seite, "Mail archivieren").click()
     satz = seite.locator("#anhang").get_by_text(re.compile("Rechnungslink abgelaufen, beim Anbieter neu anfordern"))
     await expect(satz).to_be_visible()
     await expect(anhang_zeilen(seite)).to_have_count(1)
@@ -11248,7 +11248,7 @@ async def test_425_abgelaufener_link_ohne_betrag_sagt_es_am_anhang(anhaenge_seit
 async def test_425_quittung_mit_betrag_und_nummer_wird_trotz_abgelaufenem_link_archiviert(anhaenge_seite, monkeypatch):
     text = f"Receipt from Beispiel App\nReceipt #1234-5678\nAmount paid\n9,99 EUR\nView receipt: {LINK_425}\n"
     seite = await _seite_425(anhaenge_seite, monkeypatch, text)
-    await knopf(seite, "Archivieren").click()
+    await knopf(seite, "Mail archivieren").click()
     await expect(anhang_zeilen(seite)).to_have_count(0)
     assert seite.h425 not in seite.m.zustand()["anhaenge"]
 
