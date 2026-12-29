@@ -188,3 +188,53 @@ def test_gebucht_text_mit_und_ohne_regel():
     assert bg.gebucht_text(v, False) == "Gebucht: Beispiel Mobilfunk AG, Software und Lizenzen, 7 % Vorsteuer."
     assert bg.gebucht_text(v, True) == ("Gebucht: Beispiel Mobilfunk AG, Software und Lizenzen, 7 % Vorsteuer. "
                                         "Gilt ab jetzt für alle Belege von Beispiel Mobilfunk AG.")
+
+
+# ---- #469: Beleg in fremder Währung, zugeordnete Zahlungen ----
+
+def _zeile_469(eingabe, anfang):
+    return next(z for z in eingabe.splitlines() if z.startswith(anfang))
+
+
+def test_469_eingabe_belegbetrag_mit_waehrung_und_zugeordnete_zahlungen(speicher):
+    k = speicher.kontext(SHA)
+    k["buchung"].update(waehrung="USD", zahlungen=[{"datum": "2026-12-14", "betrag": 11052}])
+    e = bg.eingabe(k, _auswahl(speicher), [])
+    assert '"betrag": "119,00 USD"' in _zeile_469(e, "Buchung: ") and "119,00 EUR" not in e
+    assert '"datum": "2026-12-14"' in _zeile_469(e, "- ") and '"betrag": "110,52 EUR"' in e
+    assert "tatsächlich belastet" in e
+
+
+def test_469_eingabe_ohne_zahlung_nennt_das_als_tatsache(speicher):
+    k = speicher.kontext(SHA)
+    k["buchung"].update(waehrung="USD", zahlungen=[])
+    e = bg.eingabe(k, _auswahl(speicher), [])
+    assert "Zugeordnete Zahlungen: noch keine Zahlung zugeordnet" in e
+    assert "nicht nach Kontoauszügen" in e
+
+
+def test_469_euro_beleg_bleibt_beim_euro_betrag(speicher):
+    k = speicher.kontext(SHA)  # ohne Währung (älterer Stand) gilt Euro
+    assert '"betrag": "119,00 EUR"' in _zeile_469(bg.eingabe(k, _auswahl(speicher), []), "Buchung: ")
+    k["buchung"].update(waehrung="EUR", zahlungen=[{"datum": "2026-12-14", "betrag": 11900}])
+    assert '"betrag": "119,00 EUR"' in _zeile_469(bg.eingabe(k, _auswahl(speicher), []), "Buchung: ")
+
+
+def test_469_claude_nennt_die_belastung_aus_der_eingabe(speicher):
+    """Attrappe für `claude -p`: antwortet mit dem Euro-Betrag, den sie in der Zeile der zugeordneten Zahlung findet."""
+    import subprocess
+
+    eingaben = []
+
+    def aufruf(befehl, *, eingabe, zeitgrenze, env, cwd):
+        eingaben.append(eingabe)
+        zahlung = json.loads(_zeile_469(eingabe, "- ")[2:])
+        antwort = {"antwort": f"Belastet wurden {zahlung['betrag']} am {zahlung['datum']}.", "vorschlag": None}
+        return subprocess.CompletedProcess(befehl, 0, json.dumps({"result": json.dumps(antwort, ensure_ascii=False)}), "")
+
+    k = speicher.kontext(SHA)
+    k["buchung"].update(waehrung="USD", zahlungen=[{"datum": "2026-12-14", "betrag": 11052}])
+    erg = bg.frage(k, _auswahl(speicher), [{"rolle": "betreiber", "text": "Wie hoch war die Belastung?", "vorschlag": None}],
+                   aufruf=aufruf)
+    assert erg["art"] == "antwort" and erg["text"] == "Belastet wurden 110,52 EUR am 2026-12-14."
+    assert "Wie hoch war die Belastung?" in eingaben[0]

@@ -116,6 +116,8 @@ TEXTE = {
     "notiz.32.punkt.1": "Der Anhang kann dann den bisherigen Beleg ersetzen; der bleibt im Archiv.",
     "notiz.33.satz": "Beim Gespräch mit Claude ist das Eingabefeld nach dem Senden leer.",  # #470
     "notiz.33.punkt.1": "Klappt das Senden nicht, steht dein Text wieder im Feld.",
+    "notiz.34.satz": "Belege in fremder Währung zeigen beim Prüfen jetzt ihren Betrag in dieser Währung.",  # #469
+    "notiz.34.punkt.1": "Darunter steht, wann und mit wie viel Euro das Konto belastet wurde. Auch das Gespräch beim Prüfen kennt beides.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -487,6 +489,8 @@ TEXTE = {
     "pruefen.naechste": "Nächste Buchung",
     "pruefen.oeffnen": "In neuem Fenster öffnen",
     "pruefen.titel": "Buchung zum Prüfen",
+    "pruefen.belastet": "Belastet am {datum}: {betrag}",  # #469: Beleg in fremder Währung, zugeordnete Zahlung in Euro
+    "pruefen.keine.zahlung": "Noch keine Zahlung zugeordnet",
     "pruefen.sicher": "Wie sicher",
     "stufe.sicher": "Sicher",
     "stufe.wahrscheinlich": "Wahrscheinlich",
