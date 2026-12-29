@@ -1,0 +1,128 @@
+"""#460: Oberfläche „Mit Claude besprechen“ in der Prüfansicht (Variante A aus #459, Texte wörtlich). Claude ist eine
+Attrappe (`hinweis_claude.rufe`), alle Namen und Daten erfunden."""
+import pytest
+from playwright.async_api import expect
+
+from test_dienst import GEBUCHT_459, VORSCHLAG_459, _claude_206
+from test_370_leiste import GROESSEN, ganz_nach_unten, ueber_der_leiste
+from test_oberflaeche import entscheidungen, oeffne_pruefen, pruef_seite, stimmt  # noqa: F401
+
+
+def kasten(seite):
+    return seite.locator("#gespraech")
+
+
+async def _fragen(seite, text):
+    await kasten(seite).get_by_placeholder("Frag nach Konto, Steuer oder Lieferant").fill(text)
+    await kasten(seite).get_by_role("button", name="Fragen", exact=True).click()
+
+
+async def _offen(pruef_seite, monkeypatch, *antworten, claude=True, groesse=None):
+    seite = await (pruef_seite(groesse=groesse) if groesse else pruef_seite())
+    seite.m.konfig.hinweis_claude = claude
+    seite.claude = _claude_206(monkeypatch, *antworten) if antworten else None
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#pruefSub")).to_contain_text("Hosting")
+    return seite
+
+
+async def test_460_frage_vorschlag_in_den_feldern_und_so_buchen_geht_weiter(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, VORSCHLAG_459)
+    await expect(kasten(seite).get_by_role("heading", name="Mit Claude besprechen")).to_be_visible()
+    await _fragen(seite, "Ist das nicht Software?")
+    verlauf = kasten(seite).locator(".hinweis-verlauf li")
+    await expect(verlauf.nth(0)).to_have_text("DuIst das nicht Software?")
+    await expect(verlauf.nth(1)).to_have_text("ClaudeDas ist eine Software-Lizenz.")
+    karte = kasten(seite).locator("li.karte")
+    await expect(karte).to_contain_text("Vorschlag von Claude")
+    await expect(karte).to_contain_text("Lieferant: Beispiel Mobilfunk AG")
+    await expect(karte).to_contain_text("Konto: Software und Lizenzen")
+    await expect(karte).to_contain_text("Steuer: 7 % Vorsteuer")
+    # Die Werte stehen sofort markiert oben in den Feldern
+    await expect(seite.locator("#wahlLieferant")).to_have_value("70102")
+    await expect(seite.locator("#wahlKonto")).to_have_value("4964")
+    await expect(seite.locator("#wahlSteuer")).to_have_value("k402")
+    for feld in ("#wahlLieferant", "#wahlKonto", "#wahlSteuer"):
+        await expect(seite.locator(feld)).to_have_class("feld von-claude")
+    await expect(kasten(seite).get_by_placeholder("Frag nach Konto, Steuer oder Lieferant")).to_have_value("")
+    await karte.get_by_role("button", name="So buchen", exact=True).click()
+    await expect(seite.locator("#leisteText")).to_have_text(GEBUCHT_459)
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")  # weiter wie nach „Stimmt so“
+    await expect(seite.locator("#pruefSub")).not_to_contain_text("Hosting")
+    await expect(kasten(seite).locator(".hinweis-verlauf li")).to_have_count(0)  # nächste Buchung, eigenes Gespräch
+    await expect(seite.locator("#wahlKonto")).not_to_have_class("feld von-claude")
+    assert entscheidungen(seite) == [(seite.sha["hosting-4471.pdf"], "geaendert", 70102, 4964, "402")]
+    assert len(seite.claude.eingaben) == 1
+
+
+async def test_460_kurzes_ja_bucht_ohne_claude(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, VORSCHLAG_459)
+    await _fragen(seite, "Was ist das?")
+    await expect(kasten(seite).locator("li.karte")).to_be_visible()
+    await _fragen(seite, "Ja, so buchen.")
+    await expect(seite.locator("#leisteText")).to_have_text(GEBUCHT_459)
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    assert len(seite.claude.eingaben) == 1 and len(entscheidungen(seite)) == 1
+
+
+async def test_460_geaendertes_feld_verliert_die_markierung_und_verlauf_bleibt(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, VORSCHLAG_459)
+    await _fragen(seite, "Was ist das?")
+    await expect(seite.locator("#wahlKonto")).to_have_class("feld von-claude")
+    await seite.locator("#wahlKonto").select_option("4930")
+    await expect(seite.locator("#wahlKonto")).to_have_class("feld")
+    await expect(seite.locator("#wahlSteuer")).to_have_class("feld von-claude")
+    await seite.locator("#pruefNach").click()
+    await expect(kasten(seite).locator(".hinweis-verlauf li")).to_have_count(0)
+    await seite.locator("#pruefVor").click()  # gespeicherter Verlauf kommt vom Dienst zurück
+    await expect(kasten(seite).locator(".hinweis-verlauf li")).to_have_count(3)
+    await expect(kasten(seite).locator("li.karte").get_by_role("button", name="So buchen")).to_be_visible()
+
+
+async def test_460_weitere_frage_nimmt_dem_alten_vorschlag_den_knopf(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, VORSCHLAG_459, {"antwort": "Bleibt so.", "vorschlag": None})
+    await _fragen(seite, "Was ist das?")
+    await _fragen(seite, "Und warum?")
+    await expect(kasten(seite).locator(".hinweis-verlauf li")).to_have_count(5)
+    await expect(kasten(seite).locator("li.karte")).to_have_count(1)
+    await expect(kasten(seite).get_by_role("button", name="So buchen")).to_have_count(0)
+
+
+@pytest.mark.parametrize("antwort, satz", [
+    ("exit", "Claude hat nicht verständlich geantwortet. Frag bitte noch einmal."),
+    ({"aktion": "buchen"}, "Noch nicht gebucht: Es gibt keinen Vorschlag von Claude."),
+])
+async def test_460_fehler_im_verlauf_als_satz(pruef_seite, monkeypatch, antwort, satz):
+    seite = await _offen(pruef_seite, monkeypatch, antwort)
+    await _fragen(seite, "Bitte buchen")
+    await expect(kasten(seite).locator(".hinweis-verlauf li").last).to_have_text(satz)
+    assert entscheidungen(seite) == []
+
+
+async def test_460_claude_aus_sagt_es_und_behaelt_den_text(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, claude=False)
+    await _fragen(seite, "Was ist das?")
+    await expect(kasten(seite).get_by_role("alert")).to_have_text("Claude ist hier ausgeschaltet.")
+    await expect(kasten(seite).get_by_placeholder("Frag nach Konto, Steuer oder Lieferant")).to_have_value("Was ist das?")
+
+
+async def test_460_knopf_fragen_erst_mit_text_und_stimmt_so_bleibt(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, VORSCHLAG_459)
+    await expect(kasten(seite).get_by_role("button", name="Fragen", exact=True)).to_be_disabled()
+    await kasten(seite).get_by_placeholder("Frag nach Konto, Steuer oder Lieferant").fill("  ")
+    await expect(kasten(seite).get_by_role("button", name="Fragen", exact=True)).to_be_disabled()
+    await expect(stimmt(seite)).to_be_visible()
+
+
+HOSTING_460 = {"antwort": "Das ist Webhosting, also Internet.", "vorschlag": {"lieferant": 70101, "konto": 4920, "schluessel": "401"}}
+
+
+@GROESSEN
+async def test_460_ganz_unten_stehen_eingabe_und_so_buchen_ueber_der_leiste(pruef_seite, monkeypatch, groesse):
+    seite = await _offen(pruef_seite, monkeypatch, HOSTING_460, groesse=groesse)
+    await _fragen(seite, "Ist das Internet?")
+    await expect(kasten(seite).locator("li.karte")).to_contain_text("Lieferant: Beispiel Hosting GmbH")
+    await ganz_nach_unten(seite, ".seite-rechts")
+    for ort in (kasten(seite).get_by_role("button", name="So buchen"), kasten(seite).get_by_role("button", name="Fragen", exact=True),
+                kasten(seite).get_by_placeholder("Frag nach Konto, Steuer oder Lieferant")):
+        assert await ueber_der_leiste(seite, ort)

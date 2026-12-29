@@ -1581,6 +1581,7 @@ function buchungZeigen() {
   hwLeeren();
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
+  gespraechLaden(b);
 }
 // ---- Lieferant anlegen (#374, ADR-0043): Der Name geht mit der Entscheidung an den Dienst, erst dort entsteht die Nummer. ----
 const NEU = 'neu', neuGewaehlt = () => $('#wahlLieferant').value === NEU, neuName = () => $('#lieferantName').value.trim().replace(/\s+/g, ' ');
@@ -2022,7 +2023,130 @@ $('#nichtAbbrechen').addEventListener('click', () => { nichtWahlZeigen(false); $
 $('#nichtKein').addEventListener('click', () => stimmtNicht('kein-beleg'));
 $('#nichtFalsch').addEventListener('click', () => stimmtNicht('falsche-zahlung'));
 $('#stimmt').addEventListener('click', stimmtSo);
-for (const id of ['#wahlLieferant', '#wahlKonto', '#wahlSteuer']) $(id).addEventListener('change', hinweisSetzen);
+for (const id of ['#wahlLieferant', '#wahlKonto', '#wahlSteuer']) $(id).addEventListener('change', () => { gespraechMarken(); hinweisSetzen(); });
+
+// ---- Gespräch mit Claude (#460, Dienst #459, ADR-0048): Fragen zur Buchung, Claudes Vorschlag in den Feldern, Buchen auf ein Ja. ----
+let gespraechVerlauf = [], gespraechFuer = null, gespraechLaeuft = false, gespraechVorschlag = null;
+const GESPRAECH_FEHLER = ['zeitgrenze', 'nicht-erreichbar', 'kein-vorschlag', 'einwand', 'mehrere'];
+const GESPRAECH_FELDER = [['#wahlLieferant', v => String(v.lieferant.nummer)], ['#wahlKonto', v => String(v.konto.nummer)],
+  ['#wahlSteuer', v => 'k' + v.steuer.schluessel]];
+/** Der Vorschlag, den der Knopf an der Karte bucht: die letzte Antwort von Claude (Fehler zählen nicht), wenn sie einen trägt. */
+function gespraechAktiv(verlauf) {
+  const e = verlauf.filter(x => x.rolle !== 'fehler').at(-1);
+  return e?.rolle === 'claude' ? e.vorschlag : null;
+}
+/** Felder, deren Wert noch Claudes Vorschlag ist, bleiben markiert; eine eigene Wahl nimmt die Markierung. */
+function gespraechMarken() {
+  for (const [id, wert] of GESPRAECH_FELDER) $(id).classList.toggle('von-claude', !!gespraechVorschlag && $(id).value === wert(gespraechVorschlag));
+}
+/** Den aktiven Vorschlag oben in die Felder setzen (nicht bei mehreren Steuersätzen). */
+function gespraechUebernehmen(b) {
+  gespraechVorschlag = mehrere(b) ? null : gespraechAktiv(gespraechVerlauf);
+  if (gespraechVorschlag) for (const [id, wert] of GESPRAECH_FELDER) $(id).value = wert(gespraechVorschlag);
+  if (gespraechVorschlag) $('#lieferantNeuZeile').hidden = true;
+  gespraechMarken();
+  hinweisSetzen();
+}
+function gespraechKarte(v, aktiv) {
+  const li = el('li', 'karte');
+  li.append(el('span', 'wer', T['gespraech.vorschlag']),
+    ...[['lieferant', v.lieferant.name], ['konto', v.konto.name], ['steuer', v.steuer.text]]
+      .map(([k, w]) => el('p', null, T['gespraech.' + k].replace('{wert}', () => w))));
+  if (aktiv) {
+    const reihe = el('div', 'knoepfe'), knopf = el('button', 'btn primaer', T['gespraech.buchen']);
+    knopf.type = 'button';
+    knopf.disabled = gespraechLaeuft;
+    knopf.addEventListener('click', () => gespraechSchicken({ buchen: true }));
+    reihe.append(knopf);
+    li.append(reihe);
+  }
+  return li;
+}
+/** Verlauf zeichnen: Texte nur als Text; Fehler als ein Satz, der sagt, was jetzt geht. */
+function gespraechZeigen() {
+  const aktiv = gespraechAktiv(gespraechVerlauf), zeilen = [];
+  for (const e of gespraechVerlauf) {
+    if (e.rolle === 'fehler') zeilen.push(el('li', 'leise', T['gespraech.fehler.' + (GESPRAECH_FEHLER.includes(e.text) ? e.text : 'sonst')]));
+    else if (e.rolle === 'gebucht') zeilen.push(el('li', 'leise', e.text));
+    else {
+      const li = el('li', e.rolle === 'claude' ? 'claude' : null);
+      li.append(el('span', 'wer', T[e.rolle === 'claude' ? 'gespraech.claude' : 'gespraech.du']), el('p', null, e.text));
+      zeilen.push(li);
+      if (e.rolle === 'claude' && e.vorschlag) zeilen.push(gespraechKarte(e.vorschlag, e.vorschlag === aktiv));
+    }
+  }
+  if (gespraechLaeuft) zeilen.push(el('li', 'wartet', T['gespraech.wartet']));
+  $('#gespraech .hinweis-verlauf').replaceChildren(...zeilen);
+  gespraechKnopf();
+}
+function gespraechKnopf() { $('#gespraechFragen').disabled = gespraechLaeuft || !$('#gespraechText').value.trim(); }
+/** Beim Zeigen einer Buchung: eigenes Gespräch, der gespeicherte Verlauf kommt vom Dienst. */
+async function gespraechLaden(b) {
+  if (gespraechFuer !== b.sha256) $('#gespraechText').value = '';
+  gespraechFuer = b.sha256;
+  gespraechVerlauf = [];
+  gespraechVorschlag = null;
+  $('#gespraechMeldung').hidden = true;
+  gespraechMarken();
+  gespraechZeigen();
+  let daten;
+  try { daten = await holen('/api/buchungen/' + b.sha256 + '/claude'); } catch (ex) {
+    if (ex instanceof NichtAngemeldet) anmeldungZeigen();
+    return;
+  }
+  if (pruefListe[pruefI] !== b || !daten) return; // inzwischen weitergeblättert
+  gespraechVerlauf = daten.verlauf;
+  gespraechZeigen();
+  if (gespraechAktiv(gespraechVerlauf)) gespraechUebernehmen(b);
+}
+function gespraechMelden(schluessel) { $('#gespraechMeldung').textContent = T[schluessel]; $('#gespraechMeldung').hidden = false; }
+/** Eine Frage oder der Knopf an der Karte an den Dienst; gebucht geht es weiter wie nach der Entscheidung (stimmtSo). */
+async function gespraechSchicken(koerper) {
+  const b = pruefListe[pruefI];
+  if (!b || gespraechLaeuft) return;
+  gespraechLaeuft = true;
+  $('#gespraechMeldung').hidden = true;
+  if (koerper.text) gespraechVerlauf = [...gespraechVerlauf, { rolle: 'betreiber', text: koerper.text, vorschlag: null }];
+  gespraechZeigen();
+  let status = 0, daten = {};
+  try {
+    const [a, d] = await anfrage('/api/buchungen/' + b.sha256 + '/claude', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(koerper) }, jsonOderLeer, GRENZE_LANG_MS + 30000);
+    [status, daten] = [a.status, d];
+  } catch { /* Netz oder Zeitgrenze: status 0 */ }
+  gespraechLaeuft = false;
+  if (status === 401) return anmeldungZeigen();
+  if (status === 409 && ['entschieden', 'kein-beleg'].includes(daten.fehler)) {
+    await aufgabenLaden();
+    return kurzMelden(T[daten.fehler === 'kein-beleg' ? 'pruefen.nicht.schon' : 'pruefen.fehler']);
+  }
+  if (pruefListe[pruefI] !== b) return;
+  if (status !== 200) {
+    if (koerper.text) gespraechVerlauf = gespraechVerlauf.slice(0, -1);
+    gespraechZeigen();
+    return gespraechMelden(status === 503 && daten.fehler === 'aus' ? 'gespraech.aus' : status === 403 ? 'fehler.nur_lesen'
+      : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
+  }
+  if (koerper.text && $('#gespraechText').value.trim() === koerper.text) $('#gespraechText').value = '';
+  gespraechVerlauf = daten.verlauf;
+  if (!daten.gebucht) { gespraechZeigen(); return gespraechUebernehmen(b); }
+  const gebucht = daten.verlauf.filter(e => e.rolle === 'gebucht').at(-1)?.text ?? null;
+  pruefListe.splice(pruefListe.indexOf(b), 1);
+  if ($('#pruefen').hidden) return zahlSetzen(offenGesamt());
+  if (!pruefListe.length) { await aufgabenLaden(); return kurzMelden(gebucht, T['pruefen.fertig']); }
+  pruefI = Math.min(pruefI, pruefListe.length - 1);
+  buchungZeigen();
+  if (gebucht) kurzMelden(gebucht);
+}
+function gespraechFragen() {
+  const text = $('#gespraechText').value.trim();
+  if (text && !gespraechLaeuft) gespraechSchicken({ text });
+}
+$('#gespraechText').addEventListener('input', gespraechKnopf);
+$('#gespraechText').addEventListener('keydown', e => {
+  if (NATIV[e.key] && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); gespraechFragen(); } // mit Befehlstaste
+});
+$('#gespraechFragen').addEventListener('click', gespraechFragen);
 $('#pruefVor').addEventListener('click', () => { if (pruefI > 0) { pruefI--; buchungZeigen(); } });
 $('#pruefNach').addEventListener('click', () => { if (pruefI < pruefListe.length - 1) { pruefI++; buchungZeigen(); } });
 $('#pruefZurueck').addEventListener('click', () => aufgabenLaden());
