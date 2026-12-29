@@ -209,7 +209,8 @@ def test_zahlung_mit_eigenbeleg_bleibt_liegen(fall, monkeypatch):
 
 @pytest.mark.parametrize("anders", [
     {"teil_id": "mail"}, {"mail_id": None}, {"quelle": "unbekannt"}, {"ausgang": "nicht_gefunden"}, {"sha256": None},
-    {"pruefungen": "kein json"}, {"pruefungen": json.dumps({"betrag_exakt": True})}])
+    {"pruefungen": "kein json"}, {"pruefungen": json.dumps({"betrag_exakt": True})},
+    {"pruefungen": json.dumps({"betrag_exakt": False, "zweiter_nahe": False})}, {"sicherheit": None}, {"sicherheit": 59}])
 def test_ablegbar_feste_bedingungen(anders):
     from belege import selbstablage
 
@@ -275,3 +276,59 @@ def test_cli_ohne_schalter_keine_zeile_und_nichts_abgelegt(fall, monkeypatch, ca
     code, _ = cli_lauf(m, monkeypatch, FakeClaude(waehle(WAHL, 90)), "aktiv = true\ntage_nachlauf = 0\nschwelle_sicher = 60\n")
     assert code == 0 and "Selbst abgelegt" not in capsys.readouterr().out
     assert zuordnungen(m) == [] and m.archiv_dateien() == []
+
+
+# ---- Gegenprüfung: Datei schon per DATEV gedeckt, Merkliste nach gescheitertem Commit -----------------------------------
+
+def test_datei_die_schon_eine_andere_zahlung_per_datev_deckt_kommt_nicht_ins_archiv(fall):
+    from belege import zuordnung
+    from belege.eingang import kern
+
+    m = bereit(fall)
+    assert zuordnung.Speicher(m.bewegungen).decke_einzeln("Z-ANDERE", SHA_119, 11900, kern.jetzt_utc())
+    a = ablegen(m)
+    assert (a.abgelegt, a.gedeckt) == (0, 0)
+    assert m.archiv_dateien() == [] and zuordnungen(m) == []
+
+
+def test_merklisteneintrag_bleibt_wenn_die_zuordnung_scheitert(fall, monkeypatch):
+    from belege import zuordnung
+    from belege.eingang import kern
+
+    a_ = anhang("rechnung.pdf", von=MUSTER_VON, betreff=WAHL, datum="2026-12-14", grund="Erfundener Grund",
+                daten=RECHNUNG_119, mail_id="m-rechnung")
+    m = bereit(fall, mails={}, anhaenge=[a_])
+    gespeichert = []
+    monkeypatch.setattr(kern, "speichere_zustand", lambda pfad, z: gespeichert.append(json.loads(json.dumps(z))))
+    echt = zuordnung.Speicher.nachreichen
+
+    def scheitert(self, *a, ablegen=None, **kw):
+        echt(self, *a, ablegen=ablegen, **kw)
+        raise RuntimeError("Commit gescheitert (Attrappe)")
+    monkeypatch.setattr(zuordnung.Speicher, "nachreichen", scheitert)
+    from belege import selbstablage
+
+    zustand = {}
+    monkeypatch.setattr(kern, "lade_zustand", lambda pfad, _echt=kern.lade_zustand: zustand.setdefault("z", _echt(pfad)))
+    assert selbstablage.lege_selbst_ab(m.konfig, m.service, heute=HEUTE).fehler == 1
+    assert SHA_119 in zustand["z"]["anhaenge"] and gespeichert == []
+
+
+def test_aelterer_fund_zaehlt_nicht_wenn_die_neueste_zeile_nichts_fand(fall):
+    m = bereit(fall)
+    db = sqlite3.connect(m.bewegungen)
+    db.execute("INSERT INTO recherche (finom_id, zeitpunkt, ausgang, kandidaten_hash) VALUES "
+               "('Z-A', '2026-12-27T05:17:00+00:00', 'nicht_gefunden', 'h-neu')")
+    db.commit()
+    db.close()
+    nichts_passiert(m, ablegen(m))
+
+
+def test_zahlung_kein_beleg_noetig_bleibt_liegen(fall, monkeypatch):
+    from belege import zuordnung
+
+    m = bereit(fall)
+    echt = zuordnung.lies_offene_zahlungen
+    monkeypatch.setattr(zuordnung, "lies_offene_zahlungen",
+                        lambda *a, **kw: [z for z in echt(*a, **kw) if z["finom_id"] != "Z-A"])
+    nichts_passiert(m, ablegen(m))

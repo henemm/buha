@@ -71,7 +71,10 @@ def _datev(k, speicher: zuordnung.Speicher, zahlung: dict, z: dict, jetzt: str) 
 
 def _archiv(k, speicher, service, postfach, zustand: dict, zahlung: dict, z: dict, jetzt: str) -> bool:
     """Postfach: Datei holen (Prüfsumme muss stimmen), ablegen und zuordnen; Merkliste: wie Archivieren aus der Merkliste."""
-    h, ziel = z["sha256"], archiv.oeffne(k)
+    h = z["sha256"]
+    if h in speicher.datev_vergeben():  # deckt schon eine Zahlung per DATEV (auch aus diesem Lauf): nie ins Archiv
+        return False
+    ziel = archiv.oeffne(k)
     if merkliste := h in vorlage.mit_stand(zustand, vorlage.OFFEN):
         def ablegen():
             if vorlage.archiviere(zustand, h, service, ziel, k.index_pfad, postfach, None, k.regeln) is None:
@@ -83,7 +86,13 @@ def _archiv(k, speicher, service, postfach, zustand: dict, zahlung: dict, z: dic
 
         def ablegen():
             vorlage.lege_ab(ziel, [fund], k.index_pfad)
-    if not speicher.nachreichen(zahlung["finom_id"], h, abs(zahlung["betrag"]), jetzt, ablegen=ablegen, regel=REGEL):
+    eintrag, neu = vorlage.liste(zustand).get(h), False
+    try:
+        neu = speicher.nachreichen(zahlung["finom_id"], h, abs(zahlung["betrag"]), jetzt, ablegen=ablegen, regel=REGEL)
+    finally:
+        if not neu and eintrag is not None:  # ohne Commit bleibt der Eintrag in der Merkliste
+            vorlage.liste(zustand)[h] = eintrag
+    if not neu:
         return False
     if merkliste:  # erst nach dem Commit: der Eintrag ist aus der Merkliste gestrichen
         kern.speichere_zustand(k.zustand_pfad, zustand)
