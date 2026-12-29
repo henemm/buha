@@ -38,7 +38,7 @@ def lade(pfad: Path | None) -> list[Buchung]:
         if alt and alt[0] == stand:
             return alt[1]
         buchungen = lies_kontoblatt(Path(pfad))
-    except (OSError, ValueError, UnicodeDecodeError):
+    except (OSError, ValueError, ArithmeticError):  # ArithmeticError: unlesbarer Betrag (decimal.InvalidOperation)
         return []
     _zwischenspeicher[Path(pfad)] = (stand, buchungen)
     return buchungen

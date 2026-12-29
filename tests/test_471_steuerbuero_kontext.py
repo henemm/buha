@@ -137,6 +137,10 @@ def test_bestand_unlesbar_gespraech_geht_ohne(tmp_path):
     kaputt = tmp_path / "kaputt.csv"
     kaputt.write_text("keine Kopfzeile", encoding="utf-8")
     assert steuerbuero.lade(tmp_path / "fehlt.csv") == [] and steuerbuero.lade(kaputt) == [] and steuerbuero.lade(None) == []
+    betrag = tmp_path / "betrag.csv"
+    betrag.write_bytes(("\n".join([KOPF, "70201;Erfunden Ladenetz GmbH;04.03.2026;401;6530;Kfz;Laden;ERF-11;abc;"]) + "\n")
+                       .encode("utf-8-sig"))
+    assert steuerbuero.lade(betrag) == []  # unlesbarer Betrag bricht das Gespräch nicht
 
 
 def test_lade_liest_neu_nur_wenn_sich_die_datei_aendert(tmp_path):
