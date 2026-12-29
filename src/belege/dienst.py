@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -922,6 +922,8 @@ def _buchungen_fuer_claude(app: web.Application, k):
     def entscheiden(sha: str, lieferant: int, konto: int, steuer: str | None) -> bool:
         jetzt = datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
         with _buchungsfehler():
+            if sha in zuordnung.lies_kein_beleg(_bewegungen(k)):  # #378: die Liste war schon geholt, der Beleg ist inzwischen markiert
+                raise konnektor.Fehler("buchung.markiert")
             try:
                 return buchungen.Speicher(_buchungen_db(k)).entscheide(sha, lieferant, konto, steuer, jetzt)
             except KeyError:  # der Lauf hat den Vorschlag gerade ersetzt
@@ -929,6 +931,25 @@ def _buchungen_fuer_claude(app: web.Application, k):
             except ValueError as ex:  # zwischen Finden und Speichern anderswo entschieden, oder Wert außerhalb der Auswahl
                 raise konnektor.Fehler("buchung.stand" if "entschieden" in str(ex) else "buchung.auswahl") from None
     return lesen, entscheiden
+
+
+def _stimmt_nicht_fuer_claude(app: web.Application, k):
+    """#378: „Stimmt nicht“ und Rückgängig für den Konnektor, derselbe Weg wie POST /api/buchungen/{sha256}/stimmt-nicht[/zurueck]:
+    Beleg im Archiv, Schreiben in der Laufsperre (ADR-0041). Grund None nimmt die jüngste Entscheidung zurück."""
+    def stimmt_nicht(sha: str, grund: str | None) -> list[str] | None:
+        jetzt = datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+        if not _bewegungen(k).exists():
+            raise konnektor.Fehler("buchungen")
+        if not any(e.sha256 == sha for e in manifest.lese_index(k.index_pfad)):
+            raise konnektor.Fehler("buchung.stand")
+        try:
+            with _sperre(k):
+                with _buchungsfehler():
+                    s = zuordnung.Speicher(_bewegungen(k))
+                    return s.stimmt_nicht_zurueck(sha, jetzt) if grund is None else s.stimmt_nicht(sha, _STIMMT_NICHT[grund], jetzt)
+        except _Abbruch as ab:
+            raise konnektor.Fehler(ab.fehler) from ab
+    return stimmt_nicht
 
 
 def _ganz(wert) -> bool:
@@ -1309,6 +1330,35 @@ async def zahlung_hinweis(anfrage: web.Request) -> web.Response:
     if isinstance(deutung, eigenbeleg.Auftrag):
         return await _hinweis_speichern(anfrage, f, text, None, lambda jetzt: _eigenbeleg_ablegen(anfrage, z, deutung, jetzt))
     return await _hinweis_speichern(anfrage, f, text, deutung)
+
+
+async def zahlung_eigenbeleg(anfrage: web.Request) -> web.Response:
+    """#365 POST …/eigenbeleg {"anlass": …, "empfaenger": …}: der Knopf „Eigenbeleg erstellen“ an einer Ausgabe ohne Beleg.
+    Derselbe Ablauf wie der geforderte Eigenbeleg aus dem Hinweis (#361, ADR-0040): Der Anlass wird als Hinweis gespeichert
+    und der Beleg sofort abgelegt; das Fenster mit der Bestätigung liegt in der App. Fehlt der Empfänger, nennt ihn die App."""
+    f = await _zahlung_kennung(anfrage)
+    try:
+        daten = await anfrage.json()
+    except ValueError:
+        daten = None
+    wert = lambda n: " ".join(daten[n].split()) if isinstance(daten, dict) and isinstance(daten.get(n), str) else ""  # noqa: E731
+    anlass, genannt = wert("anlass"), wert("empfaenger")
+    if not 1 <= len(anlass) <= zahlungshinweis.TEXT_MAX or not _speicherbar(anlass):
+        return _json({"fehler": "text"}, 400)
+    z = await _offene_zahlung(anfrage, f)
+    if z["betrag"] >= 0:  # nur Ausgaben (ADR-0040)
+        return _json({"fehler": "ausgabe"}, 400)
+    empfaenger = pdf.lesbar(genannt or z.get("gegenpartei") or "")
+    if empfaenger is None or (genannt and len(genannt) > 200):
+        return _json({"fehler": "schrift"}, 400)
+    if not empfaenger:
+        return _json({"fehler": "empfaenger"}, 400)
+    if (gegenstand := pdf.lesbar(anlass)) is None:
+        return _json({"fehler": "schrift"}, 400)
+    if not gegenstand:
+        return _json({"fehler": "text"}, 400)
+    auftrag = eigenbeleg.Auftrag(empfaenger, gegenstand, anlass, True)
+    return await _hinweis_speichern(anfrage, f, anlass, None, lambda jetzt: _eigenbeleg_ablegen(anfrage, z, auftrag, jetzt))
 
 
 def _zahlung_deuten(k, z: dict, text: str) -> eigenbeleg.Auftrag | dict | None:
@@ -2177,7 +2227,7 @@ async def mcp(anfrage: web.Request) -> web.Response:
     k, e = anfrage.app[KONFIG], anfrage.app[ANMELDUNG].e
     lesen, entscheiden = _buchungen_fuer_claude(anfrage.app, k)
     zugang = konnektor.Zugang(k, e.basis, entscheiden=_entscheiden_fuer_claude(anfrage.app, k), nur_lesen=e.nur_lesen,
-                              buchungen=lesen, buchung=entscheiden)
+                              buchungen=lesen, buchung=entscheiden, stimmt_nicht=_stimmt_nicht_fuer_claude(anfrage.app, k))
     antwort = await asyncio.to_thread(konnektor.antwort, zugang, nachricht)
     if antwort is None:
         return web.Response(status=202)  # Mitteilung ohne id: angenommen, nichts zu sagen
@@ -2291,6 +2341,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/zahlungen/{finom_id}/fund/{sha256}/ablehnen", fund_ablehnen)
     app.router.add_post("/api/zahlungen/{finom_id}/quelle", zahlung_quelle)
     app.router.add_post("/api/zahlungen/{finom_id}/hinweis", zahlung_hinweis)
+    app.router.add_post("/api/zahlungen/{finom_id}/eigenbeleg", zahlung_eigenbeleg)
     app.router.add_post("/api/zahlungen/{finom_id}/hinweis/{nr:[0-9]{1,18}}/{weg:uebernehmen|verwerfen}",
                         zahlung_hinweis_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)

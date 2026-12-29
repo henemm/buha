@@ -215,10 +215,11 @@ def lerne(buchungen: list[Buchung]) -> Regelwerk:
 
 
 def ergaenze_lieferanten(regeln: Regelwerk, namen: dict[int, str], vorgaben: dict) -> None:
-    """#374: Kreditoren mit einer Regel, aber ohne gelernte Buchung (in BuHa angelegt oder im Kontoblatt nur mit
-    Zahlungen) ins Regelwerk aufnehmen, damit ihr Name erkannt wird; Konto und Steuer liefert die Regel."""
+    """#374/#424: Kreditoren ohne gelernte Buchung (in BuHa angelegt oder im Kontoblatt nur mit Zahlungen) ins Regelwerk
+    aufnehmen, damit ihr Name erkannt wird: kein „Neuer Lieferant“ neben einem vorhandenen Kreditor. Konto und Steuer
+    liefert die Regel; gibt es keine, bleiben sie zur Auswahl."""
     for konto, name in namen.items():
-        if konto in vorgaben and konto not in regeln:
+        if konto not in regeln and name:
             regeln[konto] = Lieferant(name)
 
 
@@ -524,6 +525,10 @@ def stufe(v: Vorschlag, regeln: Regelwerk) -> tuple[str, str]:
 
 
 def _nach_historie(v: Vorschlag, konto: int, l: Lieferant, automatik: set[int] = frozenset()) -> None:
+    if not l.gegenkonten:  # #424: Kreditor ohne gelernte Buchung und ohne Regel: nur der Lieferant, der Rest bleibt zur Auswahl
+        v.konto = konto
+        v.gruende.append(ZU_WENIGE)
+        return
     v.konto, v.gegenkonto = konto, _haeufigster(l.gegenkonten, l, "g")
     if l.anzahl < MIN_BUCHUNGEN:
         v.gruende.append(ZU_WENIGE)

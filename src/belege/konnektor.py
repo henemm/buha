@@ -26,9 +26,10 @@ VERSION = "1"
 BERLIN = ZoneInfo("Europe/Berlin")
 _MONAT = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
 _HEX = re.compile(r"[0-9a-f]+")
+GRUENDE = ("kein-beleg", "falsche-zahlung")  # #378: wie POST /api/buchungen/{sha}/stimmt-nicht
 ANGABEN = {"monat": {"type": "string"}, "kennung": {"type": "string", "minLength": vorlage.MIN_PRAEFIX},
            "suche": {"type": "string"}, "lieferant": {"type": "integer"}, "konto": {"type": "integer"},
-           "steuer": {"type": "string"}}
+           "steuer": {"type": "string"}, "grund": {"type": "string", "enum": list(GRUENDE)}}
 # Werkzeuge: (interner Name, Angaben, Pflichtangaben, Wirkung). Texte: konnektor.werkzeug.<name>.name/.titel/.text
 WERKZEUGE = (
     ("offen", [], [], "lesen"),
@@ -41,6 +42,8 @@ WERKZEUGE = (
     ("buchungen", [], [], "lesen"),
     ("auswahl", ["suche"], [], "lesen"),
     ("entscheiden", ["kennung", "lieferant", "konto", "steuer"], ["kennung"], "schreiben"),
+    ("stimmt_nicht", ["kennung", "grund"], ["kennung", "grund"], "schreiben"),
+    ("stimmt_nicht_zurueck", ["kennung"], ["kennung"], "schreiben"),
 )
 
 
@@ -60,6 +63,7 @@ class Zugang:
     nur_lesen: bool = False  # Abnahme-Instanz (BUHA_NUR_LESEN, #62): kein Schreibwerkzeug wirkt
     buchungen: Callable[[], tuple[list[dict], dict]] | None = None  # #97: (offene, auswahl) wie /api/aufgaben; wirft Fehler
     buchung: Callable[[str, int, int, str | None], bool] | None = None  # #97: entscheide(); True: Regel entstand
+    stimmt_nicht: Callable[[str, str | None], list[str] | None] | None = None  # #378: (sha, Grund; None: zurücknehmen) -> offene Zahlungen
 
 
 def t(schluessel: str, /, **angaben) -> str:
@@ -81,7 +85,8 @@ def _angabe(name: str, a: str, wirkung: str) -> str:
     """Beschreibung einer Angabe; die Kennung der Schreibwerkzeuge meint einen (weggelassenen) Anhang oder eine Buchung."""
     if wirkung != "schreiben" or a != "kennung":
         return t("angabe." + a)
-    return t("angabe.kennung." + {"zurueckholen": "weggelassen", "entscheiden": "buchung"}.get(name, "anhang"))
+    return t("angabe.kennung." + {"zurueckholen": "weggelassen", "entscheiden": "buchung",
+                                                  "stimmt_nicht": "buchung", "stimmt_nicht_zurueck": "beleg"}.get(name, "anhang"))
 
 
 def _passt(wert, art: str) -> bool:
@@ -194,15 +199,20 @@ def _monat(z: Zugang, a: dict) -> str:
     return "\n".join(zeilen)
 
 
-def _lesen(z: Zugang, a: dict) -> str:
-    """Ein Beleg mit allen Angaben zur Herkunft; die Kennung sind die ersten Zeichen der Prüfsumme."""
-    k = a["kennung"].strip().lower()
+def _beleg(z: Zugang, kennung: str) -> manifest.Eintrag:
+    """Der eine archivierte Beleg, dessen Prüfsumme mit der Kennung beginnt."""
+    k = kennung.strip().lower()
     if len(k) < vorlage.MIN_PRAEFIX or not _HEX.fullmatch(k):
         raise Fehler("kennung.kurz")
     treffer = {e.sha256: e for e in manifest.lese_index(z.konfig.index_pfad) if e.sha256.startswith(k)}
     if len(treffer) != 1:
-        raise Fehler("kennung.mehrere" if treffer else "kennung.keiner", k=a["kennung"])
-    e = next(iter(treffer.values()))
+        raise Fehler("kennung.mehrere" if treffer else "kennung.keiner", k=kennung)
+    return next(iter(treffer.values()))
+
+
+def _lesen(z: Zugang, a: dict) -> str:
+    """Ein Beleg mit allen Angaben zur Herkunft; die Kennung sind die ersten Zeichen der Prüfsumme."""
+    e = _beleg(z, a["kennung"])
     von, betreff = e.quell_info.get("von"), e.quell_info.get("betreff")
     zeilen = [_absender(von, e.dateiname), betreff and t("aus.betreff", wert=betreff),
               t("aus.eingegangen", wert=_zeit(e.empfangen_am)), t("aus.archiviert", wert=_zeit(e.aufgenommen_am)),
@@ -325,11 +335,39 @@ def _entscheiden(z: Zugang, a: dict) -> str:
     return text + ("\n" + t("aus.buchung.mehrere") if mehrere else "")
 
 
+def _stimmt_nicht(z: Zugang, a: dict) -> str:
+    """#378: wie der Knopf „Stimmt nicht“ der Prüfansicht (ADR-0041), nur für eine offene Buchung."""
+    if a["grund"] not in GRUENDE:
+        raise Fehler("stimmt_nicht.grund")
+    b, _ = _offene_buchung(z, a["kennung"])
+    if b.get("eigenbeleg") and a["grund"] == "falsche-zahlung":
+        raise Fehler("stimmt_nicht.eigenbeleg")
+    zahlungen = z.stimmt_nicht(b["sha256"], a["grund"])
+    if zahlungen is None:
+        raise Fehler("stimmt_nicht.nichts." + ("kein" if a["grund"] == "kein-beleg" else "falsch"))
+    beleg = ", ".join(x for x in (b["lieferant"] and b["lieferant"]["name"], _datum(b["datum"]),
+                                  b["betrag"] is not None and _euro(b["betrag"]), b["dateiname"]) if x)
+    text = t("aus.stimmt_nicht." + ("kein" if a["grund"] == "kein-beleg" else "falsch"), beleg=beleg)
+    return text + (" " + t("aus.stimmt_nicht.zahlung" if len(zahlungen) == 1 else "aus.stimmt_nicht.zahlungen") if zahlungen else "")
+
+
+def _stimmt_nicht_zurueck(z: Zugang, a: dict) -> str:
+    """#378: wie „Rückgängig“ nach „Stimmt nicht“; der Beleg steht nicht mehr in der Liste, darum Suche im Archiv."""
+    e = _beleg(z, a["kennung"])
+    zahlungen = z.stimmt_nicht(e.sha256, None)
+    if zahlungen is None:
+        raise Fehler("stimmt_nicht.zurueck.nichts")
+    return t("aus.stimmt_nicht.zurueck", beleg=e.dateiname) + " " + t(
+        "aus.stimmt_nicht.zurueck." + ("zahlung" if zahlungen else "marke"))
+
+
 _SCHREIBEN = {name for name, *_, wirkung in WERKZEUGE if wirkung == "schreiben"}
+_SCHREIBEN_ANHANG = {"archivieren", "weglassen", "zurueckholen"}
 _AUSFUEHREN = {"offen": _liste(vorlage.OFFEN, "offen"), "monat": _monat, "lesen": _lesen,
                "weggelassen": _liste(vorlage.WEGLASSEN, "weggelassen"), "archivieren": _schreiben("archivieren"),
                "weglassen": _schreiben("weglassen"), "zurueckholen": _schreiben("zurueck", vorlage.WEGLASSEN),
-               "buchungen": _buchungen, "auswahl": _auswahl, "entscheiden": _entscheiden}
+               "buchungen": _buchungen, "auswahl": _auswahl, "entscheiden": _entscheiden,
+               "stimmt_nicht": _stimmt_nicht, "stimmt_nicht_zurueck": _stimmt_nicht_zurueck}
 
 
 def aufrufen(z: Zugang, name, eingabe) -> tuple[str, bool]:
@@ -337,7 +375,7 @@ def aufrufen(z: Zugang, name, eingabe) -> tuple[str, bool]:
     try:
         intern = _intern(name, eingabe)
         if z.nur_lesen and intern in _SCHREIBEN:  # Abnahme-Instanz: vor allem anderen, auch ohne config.toml
-            raise Fehler("nur_lesen.buchung" if intern == "entscheiden" else "nur_lesen")
+            raise Fehler("nur_lesen" if intern in _SCHREIBEN_ANHANG else "nur_lesen.buchung")
         if z.konfig is None:
             raise Fehler("archiv")
         return _AUSFUEHREN[intern](z, eingabe or {}), False

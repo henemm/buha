@@ -97,9 +97,11 @@ TEXTE = {
     "notiz.24.punkt.1": "„Das ist kein Beleg“ nimmt die Datei aus der Prüfung und aus dem Paket ans Steuerbüro; die Zahlung ist wieder offen.",
     "notiz.24.punkt.2": "„Falsche Zahlung“ löst nur die Zuordnung, der Beleg bleibt zum Prüfen.",
     "notiz.24.punkt.3": "Mit „Rückgängig“ nimmst du es zurück. Die Datei im Archiv bleibt immer unverändert.",
-    "notiz.25.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
-    "notiz.25.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
-    "notiz.25.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
+    "notiz.25.satz": "An jeder Ausgabe ohne Beleg gibt es jetzt den Knopf „Eigenbeleg erstellen“.",  # #365
+    "notiz.25.punkt.1": "Du nennst nur, wofür die Zahlung war. Nach deiner Bestätigung liegt der Eigenbeleg für immer im Archiv.",
+    "notiz.26.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
+    "notiz.26.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
+    "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -328,6 +330,19 @@ TEXTE = {
     "zahlung.kein.beleg": "Kein Beleg nötig",
     "zahlung.kein.beleg.hinweis": "Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.",
     "zahlung.erledigt": "Kein Beleg nötig: {name}",
+    # #365: Knopf „Eigenbeleg erstellen“ an der Zahlung (ADR-0040)
+    "eigenbeleg.titel": "Keine Rechnung vorhanden?",
+    "eigenbeleg.hinweis": "Dann erstellt BuHa einen Eigenbeleg mit deinen Angaben. Er berechtigt nicht zum Vorsteuerabzug.",
+    "eigenbeleg.knopf": "Eigenbeleg erstellen …",
+    "eigenbeleg.fenster.titel": "Eigenbeleg erstellen",
+    "eigenbeleg.anlass": "Wofür war die Zahlung?",
+    "eigenbeleg.anlass.platzhalter": "z. B. Parken am Bahnhof",
+    "eigenbeleg.empfaenger": "An wen ging die Zahlung?",
+    "eigenbeleg.warnung": "Der Eigenbeleg bleibt für immer im Archiv und lässt sich nicht mehr ändern. Prüfe deine Angaben.",
+    "eigenbeleg.abbrechen": "Abbrechen",
+    "eigenbeleg.ablegen": "Eigenbeleg ablegen",
+    "eigenbeleg.fehler.empfaenger": "Bitte nenne, an wen die Zahlung ging.",
+    "eigenbeleg.fehler.schrift": "Der Eigenbeleg kann nur lateinische Schrift abbilden. Bitte schreib Anlass und Empfänger so.",
     # #85: Beleg nachreichen (Entwurf A, ADR-0014)
     "nachreichen.titel": "Beleg nachreichen",
     "nachreichen.ziehen": "Datei hierher ziehen",
@@ -638,7 +653,9 @@ KONNEKTOR = {
         "{buchungen}, die Auswahl an Lieferanten, Konten und Steuer zeigt {auswahl}. Mit {entscheiden} bestätigst oder "
         "änderst du eine Buchung, auch das nur nach ausdrücklichem Ja: Nenne vorher Lieferant, Datum, Betrag, "
         "Vorschlag und die geplante Entscheidung und lass sie dir bestätigen. Eine Änderung gilt ab jetzt für alle Belege "
-        "dieses Lieferanten. Eine Entscheidung lässt sich nicht zurücknehmen, und gelöscht wird nichts."),
+        "dieses Lieferanten. Eine Entscheidung lässt sich nicht zurücknehmen, und gelöscht wird nichts. Passt ein Beleg "
+        "nicht (kein Beleg, etwa Werbung oder ein Doppel, oder falsche Zahlung), markierst du ihn mit {stimmt_nicht}, "
+        "auch das nur nach ausdrücklichem Ja mit dem Grund; {stimmt_nicht_zurueck} nimmt es zurück."),
     "konnektor.werkzeug.offen.name": "offene_anhaenge",
     "konnektor.werkzeug.offen.titel": "Offene Anhänge",
     "konnektor.werkzeug.offen.text": "Zeigt die Anhänge aus dem Postfach, über die noch entschieden wird, neueste zuerst, "
@@ -748,6 +765,39 @@ KONNEKTOR = {
                                            "ab jetzt für alle Belege dieses Lieferanten. Legt keinen neuen Lieferanten an, "
                                            "das geht nur in der Web-App BuHa. Lässt sich nicht zurücknehmen. Nur "
                                            "nach ausdrücklichem Ja.",
+    "konnektor.werkzeug.stimmt_nicht.name": "buchung_stimmt_nicht",
+    "konnektor.werkzeug.stimmt_nicht.titel": "Buchung: Stimmt nicht",
+    "konnektor.werkzeug.stimmt_nicht.text": "Markiert eine Buchung zum Prüfen als „Stimmt nicht“, wie der Knopf in BuHa: Grund "
+                                            "kein-beleg (Werbung, Doppel, Mail ohne Rechnung: der Beleg kommt nicht ins Paket "
+                                            "ans Steuerbüro, die Datei bleibt im Archiv) oder falsche-zahlung (der Beleg "
+                                            "gehört nicht zu seiner Zahlung: die Zuordnung wird gelöst, der Beleg bleibt "
+                                            "zum Prüfen; bei Eigenbelegen nicht möglich). Die Zahlung wird dadurch wieder "
+                                            "offen. Mit buchung_stimmt_nicht_zurueck zurücknehmbar. Nur nach ausdrücklichem Ja.",
+    "konnektor.werkzeug.stimmt_nicht_zurueck.name": "buchung_stimmt_nicht_zurueck",
+    "konnektor.werkzeug.stimmt_nicht_zurueck.titel": "Stimmt nicht zurücknehmen",
+    "konnektor.werkzeug.stimmt_nicht_zurueck.text": "Nimmt die jüngste „Stimmt nicht“-Entscheidung zu einem Beleg zurück und "
+                                                    "stellt die Zuordnung wieder her, soweit die Zahlung seitdem nicht "
+                                                    "anders entschieden wurde. Nur nach ausdrücklichem Ja.",
+    "konnektor.angabe.grund": "kein-beleg oder falsche-zahlung; der Nutzer nennt den Grund.",
+    "konnektor.angabe.kennung.beleg": "Die Kennung des Belegs, mindestens die ersten 6 Zeichen.",
+    "konnektor.aus.stimmt_nicht.kein": "Als kein Beleg markiert: {beleg}. Er kommt nicht ins Paket ans Steuerbüro, die Datei "
+                                       "bleibt im Archiv.",
+    "konnektor.aus.stimmt_nicht.falsch": "Zuordnung gelöst: {beleg}. Der Beleg bleibt zum Prüfen.",
+    "konnektor.aus.stimmt_nicht.zahlung": "Die Zahlung ist wieder offen.",
+    "konnektor.aus.stimmt_nicht.zahlungen": "Die Zahlungen sind wieder offen.",
+    "konnektor.aus.stimmt_nicht.zurueck": "Zurückgenommen: {beleg}.",
+    "konnektor.aus.stimmt_nicht.zurueck.zahlung": "Die Zuordnung zur Zahlung gilt wieder.",
+    "konnektor.aus.stimmt_nicht.zurueck.marke": "Die Zahlung ist inzwischen anders entschieden und bleibt, wie sie ist; "
+                                                "nur die Markierung am Beleg ist weg.",
+    "konnektor.fehler.stimmt_nicht.grund": "Als Grund gilt nur kein-beleg oder falsche-zahlung.",
+    "konnektor.fehler.stimmt_nicht.eigenbeleg": "Ein Eigenbeleg gehört nur zu seiner Zahlung: Hier geht nur der Grund "
+                                                "kein-beleg.",
+    "konnektor.fehler.stimmt_nicht.nichts.kein": "Dieser Beleg ist schon als kein Beleg markiert.",
+    "konnektor.fehler.stimmt_nicht.nichts.falsch": "Dieser Beleg gehört zu keiner Zahlung. Es gibt nichts zu lösen.",
+    "konnektor.fehler.stimmt_nicht.zurueck.nichts": "Dazu gibt es nichts zurückzunehmen, oder es lässt sich nicht mehr "
+                                                    "zurücknehmen.",
+    "konnektor.fehler.buchung.markiert": "Dieser Beleg ist inzwischen als kein Beleg markiert und lässt sich nicht "
+                                         "entscheiden. Bitte die Liste neu abrufen.",
     "konnektor.angabe.suche": "Teil von Name oder Nummer eines Lieferanten oder Kontos.",
     "konnektor.angabe.kennung.buchung": "Die Kennung der Buchung aus offene_buchungen, mindestens die ersten 6 Zeichen.",
     "konnektor.angabe.lieferant": "Nummer des Lieferanten aus buchungsauswahl; ohne Angabe gilt der Vorschlag.",

@@ -1,6 +1,7 @@
 """#374 (ADR-0043): Beim Prüfen einer Buchung einen neuen Lieferanten anlegen. Alle Namen und Daten erfunden."""
 import json
 import sqlite3
+from decimal import Decimal
 
 import pytest
 from playwright.async_api import expect
@@ -354,3 +355,29 @@ async def test_374_namensfeld_auf_dem_handy_nicht_breiter_als_der_bildschirm(pru
     await expect(seite.locator("#lieferantName")).to_be_visible()
     assert await seite.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert await seite.locator("#lieferantName").evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 16
+
+
+# ---- #424: vorhandener Kreditor ohne Buchung und ohne Regel ----------------------------------------------------------
+
+def test_424_kreditor_ohne_buchung_und_regel_ist_erkannt_nicht_neu(tmp_path):
+    """Der Kreditor steht im Kontoblatt nur als Zahlung: er wird als Lieferant erkannt (Konto offen), nicht „Neuer Lieferant“."""
+    tb.kontoblatt(tmp_path, [*tb.KONTOBLATT, "70050;Ladestrom Beispiel GmbH;09.03.2026;;1800;Bank;Zahlung;;10,00;"])
+    pfad = tmp_path / "kontoblatt.csv"
+    regelwerk = kontierung.lerne(kontierung.lies_kontoblatt(pfad))
+    kontierung.ergaenze_lieferanten(regelwerk, kontierung.lies_kreditoren(pfad), {})
+    v = kontierung.schlage_vor(Angaben(aussteller="Ladestrom Beispiel GmbH", brutto=Decimal("23.80")), regelwerk,
+                               "Quittung Ladestrom Beispiel GmbH", (), {})
+    assert v.konto == 70050
+    assert kontierung.LIEFERANT_UNBEKANNT not in v.gruende
+    assert not v.sicher  # Konto und Steuer wählt der Betreiber
+
+
+def test_424_lauf_erkennt_den_kreditor_ohne_buchung(tmp_path):
+    """Ganzer Weg über `kontieren`: Beleg des Kreditors, der im Kontoblatt nur gezahlt wurde, bekommt ihn als Lieferanten."""
+    cfg = tb.bestand(tmp_path, ("a1.pdf",))
+    tb.kontoblatt(tmp_path, [*tb.KONTOBLATT, "70050;Zulunova Werkzeuge Ltd.;09.03.2026;;1800;Bank;Zahlung;;10,00;"])
+    eingang = tmp_path / "eingang"
+    (eingang / "n1.pdf").write_bytes(tb._beleg("Zulunova Werkzeuge Ltd.", "16", "23,80", "ERF-901"))
+    assert tb.main(cfg + ["ordner", str(eingang)]) == 0
+    tb.kontieren(cfg)
+    assert tb.vorschlag(tmp_path, tb.sha_von(tmp_path, "ERF-901"))[0] == 70050

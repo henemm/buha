@@ -398,7 +398,8 @@ async def test_ac12_mcp_mit_bearer_ohne_origin(dienst_client):
     assert liste.status == 200
     assert [w["name"] for w in (await liste.json())["result"]["tools"]] == [
         "offene_anhaenge", "belege_monat", "beleg_lesen", "weggelassene_anhaenge", "anhang_archivieren", "anhang_weglassen",
-        "anhang_zurueckholen", "offene_buchungen", "buchungsauswahl", "buchung_entscheiden"]
+        "anhang_zurueckholen", "offene_buchungen", "buchungsauswahl", "buchung_entscheiden", "buchung_stimmt_nicht",
+        "buchung_stimmt_nicht_zurueck"]
 
 
 async def test_ac12_mcp_fremder_origin_403(dienst_client):

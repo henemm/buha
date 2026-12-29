@@ -306,9 +306,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.24.punkt.1": "„Das ist kein Beleg“ nimmt die Datei aus der Prüfung und aus dem Paket ans Steuerbüro; die Zahlung ist wieder offen.",
     "notiz.24.punkt.2": "„Falsche Zahlung“ löst nur die Zuordnung, der Beleg bleibt zum Prüfen.",
     "notiz.24.punkt.3": "Mit „Rückgängig“ nimmst du es zurück. Die Datei im Archiv bleibt immer unverändert.",
-    "notiz.25.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
-    "notiz.25.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
-    "notiz.25.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
+    "notiz.26.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
+    "notiz.26.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
+    "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
@@ -327,7 +327,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "pruefen.nicht.schon": "Dieser Beleg ist inzwischen als kein Beleg markiert.",  # #377
         "beleg.pruefung": "Prüfung",  # #377
         "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
-        **WORTLAUTE_284, **WORTLAUTE_254,  # #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
+        **WORTLAUTE_365, **WORTLAUTE_284, **WORTLAUTE_254,  # #365: Knopf Eigenbeleg; #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
         **WORTLAUTE_383}  # #383: die spätere Rechnung ersetzt den Eigenbeleg
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
@@ -7576,6 +7576,23 @@ async def test_253_f001_zahlung_abgewiesen_eintrag_und_kopie_bleiben(zahlungen_c
 
 # ---- #284 AC-3: Claude-Verbindungen über die Schnittstelle (nur mit Sitzung) -----------------------------------------
 
+WORTLAUTE_365 = {  # #365: Knopf „Eigenbeleg erstellen“ an der Zahlung
+    "eigenbeleg.titel": "Keine Rechnung vorhanden?",
+    "eigenbeleg.hinweis": "Dann erstellt BuHa einen Eigenbeleg mit deinen Angaben. Er berechtigt nicht zum Vorsteuerabzug.",
+    "eigenbeleg.knopf": "Eigenbeleg erstellen …",
+    "eigenbeleg.fenster.titel": "Eigenbeleg erstellen",
+    "eigenbeleg.anlass": "Wofür war die Zahlung?",
+    "eigenbeleg.anlass.platzhalter": "z. B. Parken am Bahnhof",
+    "eigenbeleg.empfaenger": "An wen ging die Zahlung?",
+    "eigenbeleg.warnung": "Der Eigenbeleg bleibt für immer im Archiv und lässt sich nicht mehr ändern. Prüfe deine Angaben.",
+    "eigenbeleg.abbrechen": "Abbrechen",
+    "eigenbeleg.ablegen": "Eigenbeleg ablegen",
+    "eigenbeleg.fehler.empfaenger": "Bitte nenne, an wen die Zahlung ging.",
+    "eigenbeleg.fehler.schrift": "Der Eigenbeleg kann nur lateinische Schrift abbilden. Bitte schreib Anlass und Empfänger so.",
+    "notiz.25.satz": "An jeder Ausgabe ohne Beleg gibt es jetzt den Knopf „Eigenbeleg erstellen“.",
+    "notiz.25.punkt.1": "Du nennst nur, wofür die Zahlung war. Nach deiner Bestätigung liegt der Eigenbeleg für immer im Archiv.",
+}
+
 WORTLAUTE_284 = {  # Wortlaut aus der Spec (docs/specs/fast/claude-zugaenge.md)
     "claude.titel": "Claude",
     "claude.unter": "Claude kann über diese Verbindungen Belege lesen und offene Anhänge nach deinem Ja ablegen.",
@@ -8489,3 +8506,49 @@ async def test_383_ac2_ac6_ersetzter_eigenbeleg_fehlt_in_der_pruefung_und_traegt
     b = next(x for x in belege if x["sha256"] == eigen)
     assert b["ersetzt"] == {"zeit": "2026-12-21T08:00:00+00:00", "datei": name} and "kein_beleg" not in b
     assert all("ersetzt" not in x for x in belege if x["sha256"] != eigen)
+
+
+# ==== #365: Knopf „Eigenbeleg erstellen“ an der Zahlung (derselbe Ablauf wie #361) ===================================
+
+def _eigenbeleg_365(c, fid, **koerper):
+    return c.post_an(f"/api/zahlungen/{fid}/eigenbeleg", json=koerper)
+
+
+async def test_365_knopf_legt_den_eigenbeleg_ab_und_speichert_den_anlass_als_hinweis(zahlungen_client):
+    c = await _client_361(zahlungen_client)
+    antwort = await _eigenbeleg_365(c, "Z1", anlass="Ladung Firmenwagen XX-YY 123")
+    assert antwort.status == 200, await antwort.text()
+    daten = await antwort.json()
+    assert daten["eigenbeleg"] is True and [(e["art"], e["text"]) for e in daten["verlauf"]] == [("hinweis", "Ladung Firmenwagen XX-YY 123")]
+    (meta, pdf_text), = _archiv_361(c)
+    assert meta["quelle"] == "eigenbeleg" and meta["quell_info"] == {"finom_id": "Z1"}
+    for stueck in ("Eigenbeleg, kein Vorsteuerabzug", "Muster Ladestrom GmbH", "Ladung Firmenwagen XX-YY 123"):
+        assert stueck in pdf_text, stueck
+    assert _zuordnung_zeilen(c) == [("Z1", c.m.index()[0].sha256, 2345, "eigenbeleg")]
+    assert [z["finom_id"] for z in await _zahlungen(c)] == ["Z2"]
+
+
+async def test_365_ohne_gegenpartei_nennt_die_app_den_empfaenger(zahlungen_client):
+    c = await _client_361(zahlungen_client, name="")
+    antwort = await _eigenbeleg_365(c, "Z1", anlass="Parken am Bahnhof")
+    assert antwort.status == 400 and (await antwort.json()) == {"fehler": "empfaenger"} and c.m.index() == []
+    antwort = await _eigenbeleg_365(c, "Z1", anlass="Parken am Bahnhof", empfaenger="Parkhaus Beispiel")
+    assert antwort.status == 200, await antwort.text()
+    (meta, pdf_text), = _archiv_361(c)
+    assert "Parkhaus Beispiel" in pdf_text and "Parken am Bahnhof" in pdf_text
+
+
+async def test_365_abgelehnt_wird_nichts_abgelegt(zahlungen_client):
+    c = await _client_361(zahlungen_client)
+    assert (await _eigenbeleg_365(c, "Z1", anlass="  ")).status == 400
+    assert (await _eigenbeleg_365(c, "Z1")).status == 400
+    antwort = await _eigenbeleg_365(c, "Z1", anlass="Parken", empfaenger="东京停车场")
+    assert antwort.status == 400 and (await antwort.json()) == {"fehler": "schrift"}
+    assert (await _eigenbeleg_365(c, "Z9", anlass="Parken")).status == 404
+    assert c.m.index() == [] and len(await _zahlungen(c)) == 2
+
+
+async def test_365_nur_ausgaben_haben_einen_eigenbeleg(zahlungen_client):
+    c = await _client_361(zahlungen_client, betrag=2345)
+    antwort = await _eigenbeleg_365(c, "Z1", anlass="Parken am Bahnhof")
+    assert antwort.status == 400 and (await antwort.json()) == {"fehler": "ausgabe"} and c.m.index() == []

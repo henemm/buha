@@ -609,6 +609,7 @@ function zahlungZeigen(p) {
   if (p?.finom_id !== dateiFuer) dateiSetzen(null, p?.finom_id); // Wechsel der Zahlung leert die Wahl (#85)
   vorschlaegeZeigen(p);
   quelleZeigen(p);
+  $('#eigenbelegKasten').hidden = !(p && p.betrag < 0); // #365: nur Ausgaben (ADR-0040)
   if (!p) return;
   const name = zahlungName(p), voll = tag(p.datum) + p.datum.slice(0, 4);
   $('#zahlungTitel').textContent = geld(p.betrag);
@@ -1168,6 +1169,57 @@ $('#zhinweisText').addEventListener('keydown', e => {
   if (NATIV[e.key] && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); hinweisSenden(); } // mit Befehlstaste
 });
 $('#zhinweisSenden').addEventListener('click', hinweisSenden);
+// ---- Eigenbeleg per Knopf (#365): Fenster mit Anlass, Bestätigung, derselbe Ablauf wie der Hinweis aus #361 ---------
+let eigenbelegFuer = null, eigenbelegLaeuft = false;
+const EIGENBELEG_FEHLER = { empfaenger: 'eigenbeleg.fehler.empfaenger', schrift: 'eigenbeleg.fehler.schrift' };
+function eigenbelegMeldung(schluessel) {
+  $('#eigenbelegMeldung').hidden = !schluessel;
+  $('#eigenbelegMeldung').textContent = schluessel ? T[schluessel] : '';
+}
+function eigenbelegKnopf() {
+  const braucht = !$('#eigenbelegEmpfaengerZeile').hidden;
+  $('#eigenbelegAblegen').disabled = eigenbelegLaeuft || !$('#eigenbelegAnlass').value.trim() || (braucht && !$('#eigenbelegEmpfaenger').value.trim());
+}
+function eigenbelegOeffnen() {
+  const p = zahlungen.find(x => x.finom_id === offen);
+  if (!p || p.betrag >= 0 || eigenbelegLaeuft) return;
+  eigenbelegFuer = p.finom_id;
+  $('#eigenbelegZahlung').textContent = zahlungName(p) + ' · ' + geld(p.betrag) + ' · ' + tag(p.datum) + p.datum.slice(0, 4);
+  $('#eigenbelegAnlass').value = $('#eigenbelegEmpfaenger').value = '';
+  $('#eigenbelegEmpfaengerZeile').hidden = !!p.gegenpartei; // fehlt der Name, nennt ihn der Betreiber
+  eigenbelegMeldung();
+  eigenbelegKnopf();
+  $('#eigenbelegFenster').showModal();
+  $('#eigenbelegAnlass').focus();
+}
+async function eigenbelegAblegen() {
+  const p = zahlungen.find(x => x.finom_id === eigenbelegFuer), anlass = $('#eigenbelegAnlass').value.trim();
+  if (!p || !anlass || eigenbelegLaeuft) return;
+  eigenbelegLaeuft = true;
+  eigenbelegKnopf();
+  eigenbelegMeldung();
+  const nr = ladung, empfaenger = $('#eigenbelegEmpfaengerZeile').hidden ? undefined : $('#eigenbelegEmpfaenger').value.trim();
+  const [status, fehler] = await postSenden(zahlungPfad(p, 'eigenbeleg'), { anlass, empfaenger });
+  eigenbelegLaeuft = false;
+  if (status !== 200) {
+    eigenbelegKnopf();
+    if (status === 401) { $('#eigenbelegFenster').close(); return anmeldungZeigen(); }
+    if (status === 404 || (status === 409 && fehler === 'zahlung')) { $('#eigenbelegFenster').close(); return aufgabenLaden(offen); }
+    if (status === 400 && fehler !== 'text' && fehler !== 'ausgabe') { // Name fehlt oder nicht abbildbar: Feld zeigen
+      $('#eigenbelegEmpfaengerZeile').hidden = false;
+      eigenbelegKnopf();
+    }
+    return eigenbelegMeldung(EIGENBELEG_FEHLER[fehler] ?? (status === 403 ? 'fehler.nur_lesen' : zahlungFehler(status, fehler)));
+  }
+  $('#eigenbelegFenster').close();
+  return zahlungHinweisErledigt(p, { aktion: 'eigenbeleg' }, nr);
+}
+$('#eigenbelegOeffnen').addEventListener('click', eigenbelegOeffnen);
+$('#eigenbelegAbbrechen').addEventListener('click', () => $('#eigenbelegFenster').close());
+$('#eigenbelegAblegen').addEventListener('click', eigenbelegAblegen);
+for (const f of ['#eigenbelegAnlass', '#eigenbelegEmpfaenger']) $(f).addEventListener('input', () => { eigenbelegKnopf(); eigenbelegMeldung(); });
+$('#eigenbelegFenster').addEventListener('cancel', e => { if (eigenbelegLaeuft) e.preventDefault(); });
+
 // ---- Nachreichen (#85, Entwurf A): Datei wählen, prüfen, ablegen ------ -------------------------------------------
 const NACHREICHEN_MAX = 20 * 1024 * 1024;
 let datei = null, dateiFuer = null, ablegenLaeuft = false;
@@ -1357,9 +1409,9 @@ $('#gebenFenster').addEventListener('close', () => { // das Ereignis kann spät 
 });
 // Ziehen: nur angemeldet, nur Dateien, nicht bei offenem Fenster; über dem Ablagefeld einer Zahlung gilt das Nachreichen.
 const dateienAngemeldet = e => !$('#nav').hidden && [...(e.dataTransfer?.types ?? [])].includes('Files');
-const mitDateien = e => dateienAngemeldet(e) && !$('#gebenFenster').open;
+const mitDateien = e => dateienAngemeldet(e) && !$('#gebenFenster').open && !$('#eigenbelegFenster').open;
 /** F002: bei offenem Fenster fängt die Seite die Datei ab (kein Öffnen durch den Browser), ohne Schleier, ohne neue Prüfung. */
-const fensterFaengt = e => dateienAngemeldet(e) && $('#gebenFenster').open && !e.preventDefault();
+const fensterFaengt = e => dateienAngemeldet(e) && ($('#gebenFenster').open || $('#eigenbelegFenster').open) && !e.preventDefault();
 const aufAblage = e => !!e.target.closest?.('#ablage');
 function schleier(an) {
   $('#schleier').hidden = !an;
@@ -2650,7 +2702,7 @@ $('#neuListe').addEventListener('close', () => {
 
 /** Kürzel nur nach der Anmeldung, nie im Eingabefeld, mit Strg/Cmd/Alt oder bei offener Übersicht. */
 function tasteDrueckt(e) {
-  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#claude').open || $('#neuListe').open || $('#gebenFenster').open
+  if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('#hilfe').open || $('#claude').open || $('#neuListe').open || $('#gebenFenster').open || $('#eigenbelegFenster').open
     || !$('#kontoMenue').hidden || $('#nav').hidden) return;
   const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (buchstabenAus && BUCHSTABEN.includes(taste)) return;
