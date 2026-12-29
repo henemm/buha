@@ -326,6 +326,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.32.punkt.1": "Der Anhang kann dann den bisherigen Beleg ersetzen; der bleibt im Archiv.",
     "notiz.33.satz": "Beim Gespräch mit Claude ist das Eingabefeld nach dem Senden leer.",  # #470
     "notiz.33.punkt.1": "Klappt das Senden nicht, steht dein Text wieder im Feld.",
+    "notiz.34.satz": "Belege in fremder Währung zeigen beim Prüfen jetzt ihren Betrag in dieser Währung.",  # #469
+    "notiz.34.punkt.1": "Darunter steht, wann und mit wie viel Euro das Konto belastet wurde. Auch das Gespräch beim Prüfen kennt beides.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
