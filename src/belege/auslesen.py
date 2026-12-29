@@ -231,7 +231,7 @@ STEUERSUMME = re.compile(
 NETTO = re.compile(r"\b(?:Netto|Zwischensumme|Teilsumme|Subtotal)", re.I)
 # #54: Rechnungsbetrag nur als Spaltenkopf einer Summentabelle („USt-Satz Nettobetrag USt-Betrag Bruttorechnungsbetrag“)
 SUMME_KOPF = re.compile(r"(?:Brutto-?)?Rechnungsbetrag", re.I)
-STEUER = re.compile(r"\b(?:MwSt|USt|Umsatzsteuer|Steuern|VAT|Tax|TVA|IVA|BTW)\b", re.I)
+STEUER = re.compile(r"\b(?:MwSt|USt|Mehrwertsteuer|Umsatzsteuer|Steuern|VAT|Tax|TVA|IVA|BTW)\b", re.I)
 SATZ = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d{1,2})?)\s?%")
 SPALTENWERT = re.compile(SATZ.pattern + "|" + ZAHL.pattern)  # #54: ein Wert je Spalte
 SATZ_BEKANNT = re.compile(r"(?<![\d.,])(19|7|0)(?:[.,]0+)?\s?%")
@@ -281,6 +281,26 @@ def _betrag(s: str) -> Decimal:
     return Decimal(re.sub(r"[.,]", "", s[:-3]) + "." + s[-2:])
 
 
+def _unter_beschriftungen(zeilen: list[str], i: int) -> list[str]:
+    """#443: Beschriftungen („Zwischensumme (Netto)“, „Mehrwertsteuer (19%)“, „Gesamtbetrag (Brutto)“) stehen untereinander,
+    die Beträge erst danach, je einer pro Zeile. Der Betrag der Zeile i ist dann der an derselben Stelle des Betragsblocks;
+    reicht der Block nicht für alle Beschriftungen, bleibt es beim bisherigen Verhalten (leere Liste)."""
+    def beschriftung(z: str) -> bool:
+        return not ZAHL.search(z) and bool(SUMME.search(z) or NETTO.search(z) or STEUER.search(z))
+    von = i
+    while von > 0 and beschriftung(zeilen[von - 1]):
+        von -= 1
+    bis = i + 1
+    while bis < len(zeilen) and beschriftung(zeilen[bis]):
+        bis += 1
+    if bis - von < 2:
+        return []
+    werte = zeilen[bis:bis + (bis - von)]
+    if len(werte) < bis - von or not all(ZAHL.search(z) and OHNE_WORT.fullmatch(z) for z in werte):
+        return []
+    return ZAHL.findall(werte[i - von])
+
+
 def _hinter(zeilen: list[str], wort: re.Pattern, letzte: bool = False, letzter_betrag: bool = False,
             ohne_null: bool = False):
     """Betrag hinter dem Schlüsselwort (gleiche oder nächste Zeile); (Betrag, Zeilennummer) oder (None, None).
@@ -288,7 +308,8 @@ def _hinter(zeilen: list[str], wort: re.Pattern, letzte: bool = False, letzter_b
     folge = range(len(zeilen) - 1, -1, -1) if letzte else range(len(zeilen))
     for i in folge:
         for m in wort.finditer(zeilen[i]):
-            rest = ZAHL.findall(zeilen[i][m.end():]) or ZAHL.findall(zeilen[i + 1] if i + 1 < len(zeilen) else "")
+            rest = (ZAHL.findall(zeilen[i][m.end():]) or _unter_beschriftungen(zeilen, i)
+                    or ZAHL.findall(zeilen[i + 1] if i + 1 < len(zeilen) else ""))
             wert = _betrag(rest[-1] if letzter_betrag else rest[0]) if rest else None
             if wert is not None and not (ohne_null and wert == 0):
                 return wert, i

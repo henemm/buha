@@ -1159,6 +1159,8 @@ def _zahlung_schreiben(anfrage: web.Request, aktion) -> bool:
     pfad = _bewegungen(anfrage.app[KONFIG])
     try:
         return pfad.exists() and aktion(zuordnung.Speicher(pfad))
+    except zuordnung.ZuvielZugeordnet as ex:  # #422: die Rechnung ist schon zum Teil bezahlt
+        raise _Abbruch(409, "teilbezahlt") from ex
     except sqlite3.OperationalError as ex:
         belegt = "locked" in str(ex) or "busy" in str(ex)
         raise _Abbruch(409 if belegt else 503, "lauf" if belegt else "datenbank") from ex
