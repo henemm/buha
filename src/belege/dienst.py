@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1007,6 +1007,123 @@ async def buchung_entscheiden(anfrage: web.Request) -> web.Response:
         return _json({"fehler": "lauf" if belegt else "datenbank"}, 409 if belegt else 503)
     except (sqlite3.Error, OSError):
         return _json({"fehler": "datenbank"}, 503)
+
+
+GESPRAECH_MAX = 500  # #459: Zeichen einer Nachricht des Betreibers
+
+
+def _gespraech_buchen(s: buchungen.Speicher, sha: str, vorschlag: dict, jetzt: str) -> bool:
+    """#459: bucht den gespeicherten Vorschlag über `entscheide` (Werte prüft der Speicher gegen die Auswahl) und hängt die
+    Tatsache an; True, wenn eine Regel entstand."""
+    regel = s.entscheide(sha, vorschlag["lieferant"]["nummer"], vorschlag["konto"]["nummer"],
+                         vorschlag["steuer"]["schluessel"], jetzt)
+    try:
+        s.sage(sha, "gebucht", buchung_gespraech.gebucht_text(vorschlag, regel), jetzt, vorschlag=vorschlag)
+    except sqlite3.OperationalError:  # gebucht ist gebucht; nur die Tatsache fehlt im Verlauf
+        log.warning("Gespräch: Eintrag „gebucht“ nicht gespeichert")
+    return regel
+
+
+def _gespraech_schritt(app: web.Application, sha: str, text: str | None) -> dict:
+    """#459: ein Schritt im Gespräch, synchron (im Thread): `text` None ist der Knopf „So buchen“. Ein kurzes Ja auf einen
+    Vorschlag bucht ohne Claude; sonst fragt Claude. _Abbruch bei unbekanntem, entschiedenem oder markiertem Beleg, ohne
+    Vorschlag zum Buchen und wenn Claude abgeschaltet ist; dann ist nichts gespeichert."""
+    k = app[KONFIG]
+    zeit = lambda: datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")  # noqa: E731
+    s = buchungen.Speicher(_buchungen_db(k))
+    try:
+        kontext = s.kontext(sha)
+    except KeyError:
+        raise _Abbruch(404, "unbekannt") from None
+    if kontext["entschieden"]:
+        raise _Abbruch(409, "entschieden")
+    if sha in zuordnung.lies_kein_beleg(_bewegungen(k)):  # #377: veralteter Tab, Beleg inzwischen markiert
+        raise _Abbruch(409, "kein-beleg")
+    verlauf = s.gespraech(sha)
+    vorschlag = None if kontext["mehrere"] else buchung_gespraech.letzter_vorschlag(verlauf)
+    kurz = text is None or buchung_gespraech.ist_ja(text)
+    if text is None and vorschlag is None:
+        raise _Abbruch(409, "kein-vorschlag")
+    if not (kurz and vorschlag) and not k.hinweis_claude:
+        raise _Abbruch(503, "aus")
+    if text is not None:
+        s.sage(sha, "betreiber", text, zeit())
+    if not (kurz and vorschlag):
+        erg = buchung_gespraech.frage(kontext, s.auswahl(), s.gespraech(sha), modell=k.hinweis_modell,
+                                      zeitgrenze=k.hinweis_zeitgrenze)
+        if erg["art"] == "buchen" and (vorschlag is None or buchung_gespraech.mit_einwand(text)):
+            erg = {"art": "fehler", "text": "kein-vorschlag" if vorschlag is None else "einwand"}
+        if erg["art"] != "buchen":
+            s.sage(sha, "claude" if erg["art"] == "antwort" else "fehler", erg["text"], zeit(), vorschlag=erg.get("vorschlag"),
+                   modell=erg.get("modell"))
+            return {"verlauf": s.gespraech(sha), "gebucht": False}
+    try:
+        regel = _gespraech_buchen(s, sha, vorschlag, zeit())
+    except KeyError:
+        raise _Abbruch(404, "unbekannt") from None
+    except ValueError as ex:
+        raise _Abbruch(409, "entschieden" if "entschieden" in str(ex) else "werte") from None
+    return {"verlauf": s.gespraech(sha), "gebucht": True, "regel": regel}
+
+
+async def buchung_gespraech_lesen(anfrage: web.Request) -> web.Response:
+    """GET /api/buchungen/{sha256}/claude (#459): 200 {"verlauf": [{rolle, text, vorschlag, zeitpunkt}]}; unbekannt 404."""
+    k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
+    if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
+        raise web.HTTPNotFound()
+
+    def lesen() -> list[dict] | None:
+        s = buchungen.Speicher(_buchungen_db(k))
+        try:
+            s.kontext(sha)
+        except KeyError:
+            return None
+        return s.gespraech(sha)
+    try:
+        verlauf = await asyncio.to_thread(lesen)
+    except (sqlite3.Error, OSError):
+        return _json({"fehler": "datenbank"}, 503)
+    if verlauf is None:
+        raise web.HTTPNotFound()
+    return _json({"verlauf": verlauf})
+
+
+async def buchung_gespraech_schicken(anfrage: web.Request) -> web.Response:
+    """POST /api/buchungen/{sha256}/claude (#459, ADR-0048) mit {text} (1 bis 500 Zeichen) oder {buchen: true} (Knopf
+    „So buchen“): 200 {verlauf, gebucht[, regel]}. Unbekannt 404, entschieden/markiert/ohne Vorschlag 409, Claude aus 503,
+    Abnahme-Instanz 403, je Beleg nur ein Schritt zugleich (409 „laeuft“)."""
+    k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
+    if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
+        raise web.HTTPNotFound()
+    if anfrage.app[ANMELDUNG].e.nur_lesen:
+        return _json({"fehler": "nur-lesen"}, 403)
+    try:
+        d = await anfrage.json()
+    except ValueError:
+        d = None
+    text = d.get("text") if isinstance(d, dict) else None
+    if isinstance(d, dict) and set(d) == {"buchen"} and d["buchen"] is True:
+        text = None
+    elif not (isinstance(d, dict) and set(d) == {"text"} and isinstance(text, str) and _speicherbar(text)
+              and 1 <= len(text := text.strip()) <= GESPRAECH_MAX):
+        return _json({"fehler": "werte"}, 400)
+    laufend = anfrage.app[HINWEIS].setdefault("gespraech", set())
+    if sha in laufend:
+        return _json({"fehler": "laeuft"}, 409)
+    laufend.add(sha)
+    try:
+        return _json(await asyncio.to_thread(_gespraech_schritt, anfrage.app, sha, text))
+    except _Abbruch as ab:
+        if ab.status == 404:
+            raise web.HTTPNotFound() from None
+        return _json({"fehler": ab.fehler}, ab.status)
+    except sqlite3.OperationalError as ex:
+        belegt = "locked" in str(ex) or "busy" in str(ex)
+        return _json({"fehler": "lauf" if belegt else "datenbank"}, 409 if belegt else 503)
+    except (sqlite3.Error, OSError):
+        return _json({"fehler": "datenbank"}, 503)
+    finally:
+        laufend.discard(sha)
 
 
 _STIMMT_NICHT = {"kein-beleg": zuordnung.KEIN_BELEG, "falsche-zahlung": zuordnung.FALSCHE_ZAHLUNG}
@@ -2351,6 +2468,8 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/buchungen/{sha256}/stimmt-nicht", buchung_stimmt_nicht)
     app.router.add_post("/api/buchungen/{sha256}/stimmt-nicht/zurueck", buchung_stimmt_nicht_zurueck)
     app.router.add_post("/api/buchungen/{sha256}/hinweis", buchung_hinweis)
+    app.router.add_get("/api/buchungen/{sha256}/claude", buchung_gespraech_lesen)
+    app.router.add_post("/api/buchungen/{sha256}/claude", buchung_gespraech_schicken)
     app.router.add_get("/sw.js", app_helfer)
     app.router.add_get("/api/belege", belege)
     app.router.add_post("/api/geraetelog", geraetelog_annehmen)

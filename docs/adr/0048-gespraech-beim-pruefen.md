@@ -1,0 +1,38 @@
+# ADR-0048: Gespräch mit Claude beim Prüfen einer Buchung, Buchen nur über den gespeicherten Vorschlag
+
+- **Status:** gilt
+- **Datum:** 2026-12-29
+- **Quelle:** Issue #459 (Epic #367), Oberfläche #460; Entwurf A Runde 2, Entscheidung Leitstand und PO 29.12.2026
+- **Entscheidung von:** PO (Buchen auf „ja“), Tech Lead (Speicherung, Prüfung)
+
+## Kontext
+
+In der Prüfansicht einer unsicheren Buchung soll der Betreiber mit Claude über Lieferant, Konto und Steuer sprechen können und
+auf ein „ja“ hin buchen lassen. Eine Buchung ist Geld: Werte aus freiem Text oder aus einer ungeprüften Antwort des Modells
+dürfen nie ins Buchungsprotokoll.
+
+## Entscheidung
+
+- **Buchen nur über den gespeicherten Vorschlag:** Gebucht wird ausschließlich der zuletzt gespeicherte Vorschlag von Claude,
+  über `Speicher.entscheide` wie bei „Stimmt so“ (Regel entsteht, wenn er vom Vorschlag des Laufs abweicht). Claude liefert
+  Nummern und Schlüssel; der Dienst prüft sie gegen `auswahl()`, ein Wert außerhalb wird nicht gespeichert.
+- **Regel vor Modell:** Ein kurzes, eindeutiges Ja als ganze Nachricht (feste Liste: „ja“, „ja bitte“, „so buchen“, „passt,
+  buchen“ …) und der Knopf „So buchen“ buchen ohne Claude. Alles andere geht an Claude, das mit einer Antwort (höchstens ein
+  Vorschlag) oder mit der Absicht „buchen“ antwortet; ein Ja mit Änderung ist kein Buchen. Ohne Vorschlag wird nie gebucht.
+- **Einwand schlägt Claude (Gegenprüfung):** Die Absicht „buchen“ von Claude bucht nur, wenn die Nachricht des Betreibers keinen
+  Einwand enthält (Fragezeichen, Zahl oder Wort wie „nein“, „nicht“, „aber“, „statt“, feste Liste `_EINWAND`); sonst steht ein
+  Eintrag `fehler` „einwand“ im Verlauf. Ein Vorschlag gilt nicht mehr, sobald der Betreiber danach etwas anderes als ein
+  kurzes Ja geschrieben hat, auch wenn Claude darauf nicht antworten konnte.
+- **Verlauf gespeichert, nur einfügen:** Tabelle `gespraech` in `buchungen.sqlite` (sha256, rolle, text, vorschlag, zeitpunkt,
+  modell). Nach dem Buchen ein Eintrag `gebucht` mit den gebuchten Werten und dem Satz „Gebucht: …“. Fehler von Claude stehen
+  nur als Art im Verlauf. Der Verlauf ist Arbeitsprotokoll, kein Beleg; er geht nicht ins Quartalspaket.
+- **Mehrere Steuersätze:** Gespräch ja, aber kein Vorschlag und kein Buchen daraus; dort bleibt das Aufteilen von Hand.
+- **Aufruf:** synchron im Thread über `hinweis_claude.frage` (`claude -p` ohne Werkzeug, Schalter `[hinweis] claude`); ist er
+  aus, antwortet der Dienst 503 und speichert nichts, außer ein kurzes Ja auf einen schon gespeicherten Vorschlag.
+
+## Alternativen
+
+- **Claude bucht selbst über den Konnektor** (wie `buchung` in `konnektor.py`): verworfen, das Gespräch findet in BuHa statt,
+  und ein zweiter Weg zum Buchen wäre schwerer zu prüfen. Kippt, wenn das Gespräch künftig in claude.ai statt in BuHa läuft.
+- **Nur Vorschläge, Buchen immer mit „Stimmt so“:** sicherer, aber der PO hat sich am 29.12.2026 für „ja“ im Gespräch
+  entschieden.

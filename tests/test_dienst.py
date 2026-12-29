@@ -8575,3 +8575,197 @@ async def test_365_nur_ausgaben_haben_einen_eigenbeleg(zahlungen_client):
     c = await _client_361(zahlungen_client, betrag=2345)
     antwort = await _eigenbeleg_365(c, "Z1", anlass="Parken am Bahnhof")
     assert antwort.status == 400 and (await antwort.json()) == {"fehler": "ausgabe"} and c.m.index() == []
+
+
+# ==== #459: Gespräch mit Claude in der Prüfansicht einer Buchung (GET/POST /api/buchungen/{sha256}/claude) ==========
+# Verlauf in buchungen.sqlite (Tabelle `gespraech`, nur einfügen). Claude über `hinweis_claude.rufe` (Attrappe). Ein kurzes
+# Ja als ganze Nachricht oder {"buchen": true} bucht den zuletzt gespeicherten Vorschlag ohne Claude; sonst deutet Claude.
+# Gebucht wird über `Speicher.entscheide`, nie mit Werten aus freiem Text.
+
+VORSCHLAG_459 = {"antwort": "Das ist eine Software-Lizenz.", "vorschlag": {"lieferant": 70102, "konto": 4964, "schluessel": "402"}}
+GEBUCHT_459 = ("Gebucht: Beispiel Mobilfunk AG, Software und Lizenzen, 7 % Vorsteuer. "
+               "Gilt ab jetzt für alle Belege von Beispiel Mobilfunk AG.")
+
+
+def _gespraech_459(c, sha, koerper):
+    return c.post_an(f"/api/buchungen/{sha}/claude", json=koerper)
+
+
+async def _client_459(buchungen_client, liste=None, **umgebung):
+    c = await buchungen_client(liste, **umgebung)
+    c.m.konfig.hinweis_claude = True
+    return c
+
+
+async def test_459_get_leer_und_unbekannt_404(buchungen_client):
+    c = await _client_459(buchungen_client)
+    antwort = await c.get(f"/api/buchungen/{c.sha['hosting-4471.pdf']}/claude", headers=c.kopf)
+    assert antwort.status == 200 and await antwort.json() == {"verlauf": []}
+    assert (await c.get(f"/api/buchungen/{'a' * 64}/claude", headers=c.kopf)).status == 404
+    assert (await c.get("/api/buchungen/kein-sha/claude", headers=c.kopf)).status == 404
+
+
+async def test_459_frage_vorschlag_dann_ja_bucht_ohne_claude(buchungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, VORSCHLAG_459)
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await _gespraech_459(c, sha, {"text": "Ist das nicht Software?"})
+    assert antwort.status == 200, await antwort.text()
+    d = await antwort.json()
+    assert d["gebucht"] is False
+    assert [(e["rolle"], e["text"]) for e in d["verlauf"]] == [("betreiber", "Ist das nicht Software?"),
+                                                              ("claude", "Das ist eine Software-Lizenz.")]
+    assert d["verlauf"][1]["vorschlag"] == {"lieferant": {"nummer": 70102, "name": "Beispiel Mobilfunk AG"},
+                                            "konto": {"nummer": 4964, "name": "Software und Lizenzen"},
+                                            "steuer": {"schluessel": "402", "text": "7 % Vorsteuer"}}
+    assert len(claude.eingaben) == 1 and "Ist das nicht Software?" in claude.eingaben[0]
+    assert "--tools" in claude.befehle[0]
+    assert _entscheidungen(c) == []  # ein Vorschlag bucht nicht
+    # WHEN der Betreiber kurz zustimmt THEN bucht BuHa genau den gespeicherten Vorschlag, ohne Claude zu fragen
+    antwort = await _gespraech_459(c, sha, {"text": "Ja, so buchen."})
+    assert antwort.status == 200, await antwort.text()
+    d = await antwort.json()
+    assert d["gebucht"] is True and d["regel"] is True
+    assert len(claude.eingaben) == 1
+    assert _entscheidungen(c) == [(sha, "geaendert", 70102, 4964, "402")]
+    assert _regeln(c) == [(70102, 4964, "402", sha)]
+    assert [(e["rolle"], e["text"]) for e in d["verlauf"]][-2:] == [("betreiber", "Ja, so buchen."), ("gebucht", GEBUCHT_459)]
+    assert sha not in [b["sha256"] for b in (await _aufgaben(c))["buchungen"]]
+    # der Verlauf bleibt lesbar, auch nach dem Buchen
+    lesen = await (await c.get(f"/api/buchungen/{sha}/claude", headers=c.kopf)).json()
+    assert lesen["verlauf"] == d["verlauf"]
+    # ein weiteres Ja bucht nichts mehr
+    antwort = await _gespraech_459(c, sha, {"text": "ja"})
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "entschieden"}
+
+
+async def test_459_knopf_so_buchen_bucht_den_gespeicherten_vorschlag(buchungen_client, monkeypatch):
+    _claude_206(monkeypatch, {"antwort": "Passt so.", "vorschlag": {"lieferant": 70101, "konto": 4920, "schluessel": "401"}})
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    antwort = await _gespraech_459(c, sha, {"buchen": True})
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "kein-vorschlag"}
+    await _gespraech_459(c, sha, {"text": "Was meinst du?"})
+    antwort = await _gespraech_459(c, sha, {"buchen": True})
+    assert antwort.status == 200
+    d = await antwort.json()
+    assert d["gebucht"] is True and d["regel"] is False
+    assert d["verlauf"][-1]["text"] == "Gebucht: Beispiel Hosting GmbH, Telefon und Internet, 19 % Vorsteuer."
+    assert _entscheidungen(c) == [(sha, "bestaetigt", 70101, 4920, "401")] and _regeln(c) == []
+
+
+async def test_459_claude_erkennt_buchen_absicht(buchungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, VORSCHLAG_459, {"aktion": "buchen"})
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    await _gespraech_459(c, sha, {"text": "Was ist das?"})
+    d = await (await _gespraech_459(c, sha, {"text": "Klingt gut, mach das so"})).json()
+    assert len(claude.eingaben) == 2 and d["gebucht"] is True
+    assert _entscheidungen(c) == [(sha, "geaendert", 70102, 4964, "402")]
+
+
+async def test_459_buchen_ohne_vorschlag_und_ja_mit_aenderung_bucht_nicht(buchungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, {"aktion": "buchen"})
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    d = await (await _gespraech_459(c, sha, {"text": "ja"})).json()  # ohne Vorschlag: kein kurzer Weg, Claude fragt
+    assert len(claude.eingaben) == 1 and d["gebucht"] is False
+    assert d["verlauf"][-1]["rolle"] == "fehler" and d["verlauf"][-1]["text"] == "kein-vorschlag"
+    _claude_206(monkeypatch, VORSCHLAG_459, {"antwort": "Dann 7 %?", "vorschlag": None})
+    await _gespraech_459(c, sha, {"text": "Was ist das?"})
+    d = await (await _gespraech_459(c, sha, {"text": "ja, aber 7 %"})).json()
+    assert d["gebucht"] is False and _entscheidungen(c) == []
+
+
+async def test_459_mehrere_saetze_gespraech_ohne_vorschlag_und_ja_bucht_nicht(buchungen_client, monkeypatch):
+    from conftest import buchung
+
+    claude = _claude_206(monkeypatch, VORSCHLAG_459)
+    c = await _client_459(buchungen_client, [buchung("mehr.pdf", schluessel="mehrere", saetze=("19", "7"))])
+    sha = c.sha["mehr.pdf"]
+    d = await (await _gespraech_459(c, sha, {"text": "Was ist das?"})).json()
+    assert d["verlauf"][-1]["vorschlag"] is None
+    assert (await _gespraech_459(c, sha, {"buchen": True})).status == 409
+    d = await (await _gespraech_459(c, sha, {"text": "ja"})).json()
+    assert len(claude.eingaben) == 2 and d["gebucht"] is False and _entscheidungen(c) == []
+
+
+async def test_459_vorschlag_ausserhalb_der_auswahl_wird_nicht_gespeichert(buchungen_client, monkeypatch):
+    _claude_206(monkeypatch, {"antwort": "So.", "vorschlag": {"lieferant": 79999, "konto": 4964, "schluessel": "402"}})
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    d = await (await _gespraech_459(c, sha, {"text": "Was ist das?"})).json()
+    assert [(e["rolle"], e["text"], e["vorschlag"]) for e in d["verlauf"]][-1] == ("fehler", "auswahl", None)
+    assert (await _gespraech_459(c, sha, {"buchen": True})).status == 409
+
+
+async def test_459_claude_aus_503_nichts_gespeichert_ausser_ja_auf_vorschlag(buchungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, VORSCHLAG_459)
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    await _gespraech_459(c, sha, {"text": "Was ist das?"})
+    c.m.konfig.hinweis_claude = False
+    antwort = await _gespraech_459(c, sha, {"text": "Und warum?"})
+    assert antwort.status == 503 and await antwort.json() == {"fehler": "aus"}
+    assert len(_db_22(c, "SELECT * FROM gespraech")) == 2
+    d = await (await _gespraech_459(c, sha, {"text": "ja"})).json()  # die Regel braucht Claude nicht
+    assert d["gebucht"] is True and len(claude.eingaben) == 1
+
+
+async def test_459_claude_fehler_steht_im_verlauf(buchungen_client, monkeypatch):
+    _claude_206(monkeypatch, "exit")
+    c = await _client_459(buchungen_client)
+    d = await (await _gespraech_459(c, c.sha["hosting-4471.pdf"], {"text": "Was ist das?"})).json()
+    assert [(e["rolle"], e["text"]) for e in d["verlauf"]] == [("betreiber", "Was ist das?"), ("fehler", "exit-code")]
+
+
+@pytest.mark.parametrize("koerper", [{"text": ""}, {"text": "   "}, {"text": "x" * 501}, {"text": 5}, {}, {"buchen": False},
+                                     {"buchen": True, "text": "ja"}, {"text": "\ud800"}])
+async def test_459_ungueltiger_koerper_400(buchungen_client, monkeypatch, koerper):
+    _claude_206(monkeypatch, VORSCHLAG_459)
+    c = await _client_459(buchungen_client)
+    antwort = await _gespraech_459(c, c.sha["hosting-4471.pdf"], koerper)
+    assert antwort.status == 400 and _db_22(c, "SELECT * FROM gespraech") == []
+
+
+async def test_459_unbekannt_404_entschieden_409_nur_lesen_403(buchungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, VORSCHLAG_459)
+    c = await _client_459(buchungen_client, entschieden=("baumarkt.pdf",))
+    assert (await _gespraech_459(c, "a" * 64, {"text": "Was?"})).status == 404
+    antwort = await _gespraech_459(c, c.sha["baumarkt.pdf"], {"text": "Was?"})
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "entschieden"}
+    lesend = await _client_459(buchungen_client, BUHA_NUR_LESEN="1")
+    antwort = await _gespraech_459(lesend, lesend.sha["hosting-4471.pdf"], {"text": "Was?"})
+    assert antwort.status == 403 and claude.eingaben == []
+
+
+async def test_459_claude_buchen_bei_einwand_bucht_nicht(buchungen_client, monkeypatch):
+    """Gegenprüfung F001: Claude meldet „buchen“, der Betreiber hat aber widersprochen: nichts gebucht."""
+    _claude_206(monkeypatch, VORSCHLAG_459, {"aktion": "buchen"})
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    await _gespraech_459(c, sha, {"text": "Was ist das?"})
+    d = await (await _gespraech_459(c, sha, {"text": "Nein, nimm bitte 19 %"})).json()
+    assert d["gebucht"] is False and _entscheidungen(c) == []
+    assert (d["verlauf"][-1]["rolle"], d["verlauf"][-1]["text"]) == ("fehler", "einwand")
+
+
+async def test_459_ja_nach_einwand_und_claude_fehler_bucht_nicht(buchungen_client, monkeypatch):
+    """Gegenprüfung F002: Vorschlag, Einwand, Claude fällt aus, dann „ja“: der alte Vorschlag gilt nicht mehr."""
+    claude = _claude_206(monkeypatch, VORSCHLAG_459, "exit", {"antwort": "Was genau soll ich ändern?", "vorschlag": None})
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    await _gespraech_459(c, sha, {"text": "Was ist das?"})
+    await _gespraech_459(c, sha, {"text": "Nein, das ist falsch, nimm 19 %"})
+    d = await (await _gespraech_459(c, sha, {"text": "ja"})).json()
+    assert len(claude.eingaben) == 3 and d["gebucht"] is False and _entscheidungen(c) == []
+    assert (await _gespraech_459(c, sha, {"buchen": True})).status == 409
+
+
+async def test_459_buchen_nur_mit_wahrheitswert(buchungen_client, monkeypatch):
+    """Gegenprüfung F003: {"buchen": 1} ist kein Knopfdruck."""
+    _claude_206(monkeypatch, VORSCHLAG_459)
+    c = await _client_459(buchungen_client)
+    sha = c.sha["hosting-4471.pdf"]
+    await _gespraech_459(c, sha, {"text": "Was ist das?"})
+    assert (await _gespraech_459(c, sha, {"buchen": 1})).status == 400 and _entscheidungen(c) == []
