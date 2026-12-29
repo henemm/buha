@@ -894,6 +894,8 @@ def _buchungen_fuer_claude(app: web.Application, k):
     def entscheiden(sha: str, lieferant: int, konto: int, steuer: str | None) -> bool:
         jetzt = datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
         with _buchungsfehler():
+            if sha in zuordnung.lies_kein_beleg(_bewegungen(k)):  # #378: die Liste war schon geholt, der Beleg ist inzwischen markiert
+                raise konnektor.Fehler("buchung.markiert")
             try:
                 return buchungen.Speicher(_buchungen_db(k)).entscheide(sha, lieferant, konto, steuer, jetzt)
             except KeyError:  # der Lauf hat den Vorschlag gerade ersetzt
@@ -901,6 +903,25 @@ def _buchungen_fuer_claude(app: web.Application, k):
             except ValueError as ex:  # zwischen Finden und Speichern anderswo entschieden, oder Wert außerhalb der Auswahl
                 raise konnektor.Fehler("buchung.stand" if "entschieden" in str(ex) else "buchung.auswahl") from None
     return lesen, entscheiden
+
+
+def _stimmt_nicht_fuer_claude(app: web.Application, k):
+    """#378: „Stimmt nicht“ und Rückgängig für den Konnektor, derselbe Weg wie POST /api/buchungen/{sha256}/stimmt-nicht[/zurueck]:
+    Beleg im Archiv, Schreiben in der Laufsperre (ADR-0041). Grund None nimmt die jüngste Entscheidung zurück."""
+    def stimmt_nicht(sha: str, grund: str | None) -> list[str] | None:
+        jetzt = datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
+        if not _bewegungen(k).exists():
+            raise konnektor.Fehler("buchungen")
+        if not any(e.sha256 == sha for e in manifest.lese_index(k.index_pfad)):
+            raise konnektor.Fehler("buchung.stand")
+        try:
+            with _sperre(k):
+                with _buchungsfehler():
+                    s = zuordnung.Speicher(_bewegungen(k))
+                    return s.stimmt_nicht_zurueck(sha, jetzt) if grund is None else s.stimmt_nicht(sha, _STIMMT_NICHT[grund], jetzt)
+        except _Abbruch as ab:
+            raise konnektor.Fehler(ab.fehler) from ab
+    return stimmt_nicht
 
 
 def _ganz(wert) -> bool:
@@ -2143,7 +2164,7 @@ async def mcp(anfrage: web.Request) -> web.Response:
     k, e = anfrage.app[KONFIG], anfrage.app[ANMELDUNG].e
     lesen, entscheiden = _buchungen_fuer_claude(anfrage.app, k)
     zugang = konnektor.Zugang(k, e.basis, entscheiden=_entscheiden_fuer_claude(anfrage.app, k), nur_lesen=e.nur_lesen,
-                              buchungen=lesen, buchung=entscheiden)
+                              buchungen=lesen, buchung=entscheiden, stimmt_nicht=_stimmt_nicht_fuer_claude(anfrage.app, k))
     antwort = await asyncio.to_thread(konnektor.antwort, zugang, nachricht)
     if antwort is None:
         return web.Response(status=202)  # Mitteilung ohne id: angenommen, nichts zu sagen
