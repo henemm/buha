@@ -312,6 +312,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
     "notiz.27.satz": "Eine Messung auf dem Server sperrt das Zuordnen nicht mehr.",
     "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
+    "notiz.28.satz": "Ist „Stimmt so“ bei einer Buchung gesperrt, steht direkt darüber, was noch fehlt.",  # #435
+    "notiz.28.punkt.1": "Lieferanten, die beim Steuerbüro schon angelegt sind, aber noch keine Buchung haben, erkennt BuHa jetzt auch.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
@@ -1897,6 +1899,11 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.neu.hinweis": "„Stimmt so“ legt den Lieferanten {lieferant} an. Die Angaben gelten ab jetzt für alle seine Belege.",
     "pruefen.neu.hinweis.ohne": "Trag den Namen des neuen Lieferanten ein, „Stimmt so“ legt ihn an.",
     "pruefen.neu.angelegt": "Lieferant {lieferant} angelegt (Nummer {nummer}). Die Angaben gelten ab jetzt für alle seine Belege.",
+    # #435: was für „Stimmt so“ noch fehlt, direkt am Knopf
+    "pruefen.fehlt": "Es fehlt noch: {was}.", "pruefen.fehlt.liste": "{vorne} und {letztes}",
+    "pruefen.fehlt.lieferant": "Lieferant", "pruefen.fehlt.name": "Name des neuen Lieferanten", "pruefen.fehlt.konto": "Konto",
+    "pruefen.fehlt.steuer": "Steuer",
+    "pruefen.fehlt.neu": "Steht der Lieferant nicht in der Liste, wähl dort „Neuer Lieferant …“.",
     "pruefen.neu.vorhanden": "{lieferant} gibt es schon und ist jetzt ausgewählt. Neu angelegt wurde nichts.",
     "pruefen.gemerkt": "Gemerkt: gilt ab jetzt für alle Belege von {lieferant}.",
     "pruefen.fertig": "Alle Buchungen geprüft.",

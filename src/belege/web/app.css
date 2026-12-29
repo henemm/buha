@@ -271,6 +271,9 @@ html.tastatur body{padding-bottom:var(--tastatur)}
 html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;bottom:calc(var(--tastatur) + 8px);z-index:4}
 .kasten .knoepfe{margin-top:10px}
 .kasten .hinweis{margin:10px 2px 0}
+.fehlt{color:var(--orange);font-size:.8125rem;margin:10px 2px 8px} /* #435: was zum Bestätigen noch fehlt */
+.fehlt[hidden]{display:none}
+.feld[aria-invalid="true"]{border-color:var(--orange)}
 /* Hinweis an Claude (#208, Entwurf A): Kopf mit Marke, Gesprächszeilen, Vorschlagskarte, Rückfrage, Schlusszeile */
 .hinweis-marke.stand-vorschlag{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
 .hinweis-marke.stand-rueckfrage{color:var(--orange);border-color:color-mix(in srgb,var(--orange) 50%,transparent)}

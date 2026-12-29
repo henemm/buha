@@ -159,10 +159,25 @@ def lies_kontoblatt(pfad: Path) -> list[Buchung]:
     return ergebnis
 
 
+def _kontenuebersicht(pfad: Path) -> dict[int, str]:
+    """#435: Nummer → Name der Kreditoren aus der Kontenübersicht des DATEV-Kontoblatts (über der Kopfzeile, eingeleitet
+    von „Konto:“); sie listet jedes Konto, auch ohne eine einzige Buchung. Ohne Übersicht leer."""
+    zeilen = list(csv.reader(io.StringIO(Path(pfad).read_text(encoding="utf-8-sig")), delimiter=";"))
+    ergebnis, drin = {}, False
+    for z in zeilen:
+        if z[:len(KOPF)] == KOPF:
+            break
+        if z[:1] == ["Konto:"]:
+            drin = True
+        elif drin and len(z) > 1 and z[0].strip().isdigit() and 70000 <= int(z[0]) <= 79999 and z[1].strip():
+            ergebnis[int(z[0])] = z[1].strip()
+    return ergebnis
+
+
 def lies_kreditoren(pfad: Path) -> dict[int, str]:
     """#374: Nummer → Name aller Kreditoren im Kontoblatt, auch ohne Rechnungszeile und nur als Gegenkonto: Ihre Nummern
     sind vergeben, ihre Namen keine neuen Lieferanten."""
-    kreditoren = {}
+    kreditoren = _kontenuebersicht(pfad)  # #435: auch Kreditoren ganz ohne Buchung
     for b in _kontoblatt_zeilen(pfad):
         for spalte in ("Gegenkonto", "Konto"):
             nummer, name = int(b[spalte] or 0), b["Beschriftung " + spalte].strip()
@@ -282,6 +297,14 @@ def _erkenne(regeln: Regelwerk, text: str, unscharf: bool = False, eigen: set[st
         vorn = [k for k in beste if land[k] and land[k] == max(land.values())]
         beste = vorn if len(vorn) == 1 else beste
     return (beste[0], False) if len(beste) == 1 else (None, len(beste) > 1)
+
+
+def _gleicher_name(regeln: Regelwerk, name: str) -> int | None:
+    """#435: das einzige Konto, dessen Name genau wie der Aussteller geschrieben ist (`schreibweise`, Rechtsform zählt mit);
+    löst Gleichstand der Namenswörter."""
+    s = schreibweise(name)
+    konten = [k for k, l in regeln.items() if s and schreibweise(l.name) == s]
+    return konten[0] if len(konten) == 1 else None
 
 
 def kuerzel(name: str) -> str | None:
@@ -411,6 +434,8 @@ def schlage_vor(angaben: Angaben, regeln: Regelwerk, text: str = "", eigene=(),
     partner = geschaeftspartner(angaben, set(namenswoerter(firma)).union(*map(namenswoerter, eigene)))
     aussteller, beleg = _ohne(partner, eigen), _ohne(text, eigen)
     konto, mehrdeutig = _erkenne(regeln, aussteller)
+    if mehrdeutig and (gleich := _gleicher_name(regeln, partner)) is not None:  # #435
+        konto, mehrdeutig, v.unscharf = gleich, False, True  # nie „sicher“: ein Mensch sieht es einmal an
     if konto is None and not mehrdeutig and text:
         konto, mehrdeutig = _erkenne(regeln, beleg)
         if konto is not None:
