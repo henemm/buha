@@ -489,3 +489,13 @@ def test_350_ac7_bestellnummer_mit_crlf_und_geschuetztem_leerzeichen(text, numme
 @pytest.mark.parametrize("text", ["Transaction ID:\r\n\r\n", "Order Number\r\nN/A\r\n", "Order Number\r\n\r\nsiehe unten 5\r\n"])
 def test_350_ac7_ohne_nummer_auch_mit_crlf(text):
     assert e.BESTELLNUMMER.search(text) is None
+
+
+# ==== #425: Link-Muster von Ladesäulen- und Zahlungsdienst-Quittungen (erfunden) =====================================
+
+@pytest.mark.parametrize("url", [
+    "https://api.ladesaeule.example/wallet/receipts/0b7c1e2a-1111-4222-8333-444455556666/download",
+    "https://dashboard.zahlungsdienst.example/receipts/payment/CAcQARoXChVhY2N0X0FiQzEyMw",
+], ids=["ladesaeule", "zahlungsdienst"])
+def test_425_quittungslinks_werden_erkannt(url):
+    assert e.rechnungslinks(f"Quittung herunterladen:\n{url}\n") == [url]
