@@ -5519,11 +5519,13 @@ async def test_171_ac3_457_hauptknopf_archivieren_und_zuordnen_mit_folge_sonst_a
     await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_visible()
     await expect(seite.locator("#ohneZahlungZeile")).to_contain_text("nur archivieren, nicht zuordnen")
     await expect(knopf(seite, "Weglassen")).to_be_visible()
-    await expect(seite.locator("#entscheiden .folge").nth(1)).to_have_text("Kein Beleg, verschwindet aus der Liste")
-    # WHEN die offene Mail gewählt wird, THEN derselbe Handgriff mit ihrer Zahlung
+    await expect(seite.locator("#entscheiden .folge").last).to_have_text("Kein Beleg, verschwindet aus der Liste")
+    # WHEN die offene Mail gewählt wird, THEN ist „Rechnung hochladen“ der Hauptknopf, ihre Zahlung steht im Kasten
     await anhang_zeile(seite, "Ihre Reiseunterlagen").click()
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
-    await expect(knopf(seite, "Archivieren und zuordnen")).to_be_visible()
+    await expect(knopf(seite, "Rechnung hochladen")).to_be_visible()
+    await expect(knopf(seite, "Archivieren und zuordnen")).to_have_count(0)
+    await expect(zahlung_kasten_171(seite).locator(".vorschlag")).to_have_count(1)
     # WHEN ein Anhang ohne passende Zahlung gewählt wird, THEN heißt der Knopf „Archivieren“ mit eigener Folge
     await anhang_zeile(seite, "Vertrag und Konditionen 2027").click()
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Software Ltd.")
@@ -5540,10 +5542,12 @@ async def test_171_ac4_zuordnen_datei_unveraendert_im_archiv_anhang_und_zahlung_
     seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf", "reiseunterlagen.pdf"), zahlungen=zahlungen_167(),
                                  vorher=vorbereiten_167(mail=True))
     await anhang_zeile(seite, betreff).click()
-    await expect(knopf(seite, "Archivieren und zuordnen")).to_be_visible()
     original, sha = seite.m.anhaenge[name]["daten"], seite.m.sha(name)
-    # WHEN „Archivieren und zuordnen“ geklickt wird (#457: der Hauptknopf, kein Kasten mehr bei einer Zahlung)
-    await knopf(seite, "Archivieren und zuordnen").click()
+    # WHEN „Archivieren und zuordnen“ (Datei, #457: kein Kasten bei einer Zahlung) bzw. im Kasten „Zuordnen“ (Mail) geklickt wird
+    if name == "reiseunterlagen.pdf":
+        await zuordnen_knoepfe_171(seite).click()
+    else:
+        await knopf(seite, "Archivieren und zuordnen").click()
     # THEN verschwinden Anhang und Zahlung, die Leiste meldet es, die Datei liegt unverändert im Archiv
     await expect(seite.get_by_text(f"Beleg zugeordnet: {name}", exact=True)).to_be_visible()
     await expect(anhang_zeile(seite, betreff)).to_have_count(0)
@@ -5607,9 +5611,9 @@ async def test_171_ac5_ansehen_waehlt_die_zahlung_ohne_zahlung_archivieren_wie_b
     await knopf(seite, "Ohne Zahlung archivieren").click()
     await expect(seite.get_by_text("Archiviert: scan-auftrag-118.pdf")).to_be_visible()
     assert [e.dateiname for e in seite.m.index()] == ["scan-auftrag-118.pdf"] and zuordnung_zeilen(seite) == []
-    # WHEN bei der Mail „Ohne Zahlung archivieren“ geklickt wird, THEN archiviert ohne Zuordnung
+    # WHEN bei der Mail „Mail archivieren“ geklickt wird, THEN archiviert ohne Zuordnung
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
-    await knopf(seite, "Ohne Zahlung archivieren").click()
+    await knopf(seite, "Mail archivieren").click()
     await expect(seite.get_by_text("Archiviert: reiseunterlagen.pdf")).to_be_visible()
     assert sorted(e.dateiname for e in seite.m.index()) == ["reiseunterlagen.pdf", "scan-auftrag-118.pdf"]
     assert zuordnung_zeilen(seite) == []
@@ -11247,3 +11251,41 @@ async def test_425_quittung_mit_betrag_und_nummer_wird_trotz_abgelaufenem_link_a
     await knopf(seite, "Archivieren").click()
     await expect(anhang_zeilen(seite)).to_have_count(0)
     assert seite.h425 not in seite.m.zustand()["anhaenge"]
+
+
+# ==== #457 Teil 2: Mail ohne Datei, „Rechnung hochladen“ ======================================================
+
+
+async def test_457_mail_ohne_datei_zeigt_tatsache_und_hauptknopf_rechnung_hochladen(anhaenge_seite):
+    # GIVEN eine offene Mail, deren Rechnung nicht anhängt
+    seite = await anhaenge_seite(_standard_167("reiseunterlagen.pdf"), vorher=vorbereiten_167(mail=True))
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    # THEN steht die Tatsache statt „Datei“, der Hauptknopf ist „Rechnung hochladen“ mit Folge, leise „Mail archivieren“, „Weglassen“
+    assert ["Anhang", "Keine Datei, die Rechnung hängt nicht an"] in await anhang_angaben(seite)
+    assert "Datei" not in [t for t, _ in await anhang_angaben(seite)]
+    await expect(seite.get_by_role("link", name="Mail ansehen")).to_be_visible()
+    await expect(knopf(seite, "Rechnung hochladen")).to_have_class(re.compile(r"^btn$"))
+    await expect(seite.get_by_text("Du wählst die Datei; sie kommt ins Archiv, diese Mail wird weggelassen", exact=True)).to_be_visible()
+    await expect(knopf(seite, "Mail archivieren")).to_have_class(re.compile(r"\bquiet\b"))
+    await expect(seite.get_by_text("Wenn die Rechnung im Mailtext steht", exact=True)).to_be_visible()
+    await expect(knopf(seite, "Weglassen")).to_be_visible()
+    await expect(knopf(seite, "Ohne Zahlung archivieren")).to_be_hidden()
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+
+
+async def test_457_rechnung_hochladen_legt_die_datei_ab_und_laesst_die_mail_weg(anhaenge_seite):
+    # GIVEN eine offene Mail ohne Datei und eine passende offene Zahlung
+    seite = await anhaenge_seite(_standard_167("reiseunterlagen.pdf"), zahlungen=zahlungen_254(),
+                                 vorher=vorbereiten_167(mail=True))
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    daten = rechnung_254()
+    # WHEN die Datei über „Rechnung hochladen“ gewählt und im Fenster abgelegt wird
+    async with seite.expect_file_chooser() as wahl:
+        await knopf(seite, "Rechnung hochladen").click()
+    await (await wahl.value).set_files({"name": "rechnung-254.pdf", "mimeType": "application/pdf", "buffer": daten})
+    await fenster_knopf_254(seite, "Ablegen und zuordnen").click()
+    # THEN liegt die Rechnung im Archiv, die Mail ist weggelassen und steht nicht mehr offen
+    await expect(seite.locator("#leisteText")).to_be_visible()
+    await expect(anhang_zeile(seite, "Ihre Reiseunterlagen")).to_have_count(0)
+    assert hashlib.sha256(daten).hexdigest() in [e.sha256 for e in seite.m.index()]
+    assert seite.m.zustand()["anhaenge"][seite.m.sha("reiseunterlagen.pdf")]["stand"] == "weglassen"

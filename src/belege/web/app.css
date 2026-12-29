@@ -528,3 +528,4 @@ select.feld{appearance:auto;margin:0}
 .geben-fenster .knoepfe{justify-content:flex-end;flex-wrap:wrap}
 .geben-fenster .knoepfe .btn{flex:none;display:inline-flex;align-items:center;text-decoration:none}
 .geben-fenster .hinweis{margin-bottom:0}
+#hochladen svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}

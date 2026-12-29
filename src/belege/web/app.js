@@ -632,12 +632,13 @@ function anhangZeigen(a) {
   $('#anhangTitel').textContent = absender(a);
   $('#anhangBetreff').textContent = a.betreff || '';
   $('#ansehen').href = '/api/aufgaben/' + a.sha256 + '/datei';
+  $('#ansehenText').textContent = T[a.mail ? 'anhang.mail_ansehen' : 'anhang.ansehen'];
   const k = a.kurz ?? {}, kurz = [['anhang.kurz.an', k.an], ['anhang.kurz.wofuer', k.wofuer], ['anhang.kurz.betrag', k.betrag],
     ['anhang.kurz.datum', vollDatum(k.datum)], ['anhang.kurz.nummer', k.nummer]]
     .filter(([, w]) => w); // #359: die Kurzfassung oben
   angabenSetzen('#anhangAngaben', [...kurz, ['anhang.grund', a.grund],
     ['beleg.eingegangen', a.datum && tag(a.datum) + a.datum.slice(0, 4)],
-    ['beleg.von', a.von], ['beleg.datei', a.dateiname]]); // #202: der Betreff steht in der Unterzeile
+    ['beleg.von', a.von], a.mail ? ['anhang.keine_datei', T['anhang.keine_datei.wert']] : ['beleg.datei', a.dateiname]]); // #202: der Betreff steht in der Unterzeile
   const konto = kontoAngabe(a), zeilen = $('#anhangAngaben').children; // #219: Konto direkt nach dem Grund
   const davor = zeilen[kurz.length - (a.grund ? 0 : 1)];
   if (konto) davor ? davor.after(konto) : $('#anhangAngaben').prepend(konto);
@@ -874,15 +875,18 @@ function trefferZeigen(p) {
 function zahlungenZeigen(a, meldung) {
   document.querySelector('#anhang .vorschlaege')?.remove();
   const liste = (a?.zahlungen ?? []).filter(v => v.eigenbeleg || zahlungen.some(z => z.finom_id === v.finom_id)), name = $('#archivieren span');
-  zuordnenZiel = liste[0] ?? null; // #457: der Hauptknopf ordnet der besten gefundenen Zahlung zu
-  name.dataset.t = zuordnenZiel ? 'anhang.zuordnen' : 'anhang.archivieren';
+  const mail = !!a?.mail; // #457: eine Mail ohne Datei: Hauptknopf ist das Hochladen, die Mail selbst zu archivieren ist leise
+  zuordnenZiel = mail ? null : liste[0] ?? null; // der Hauptknopf ordnet der besten gefundenen Zahlung zu
+  name.dataset.t = mail ? 'anhang.mail_archivieren' : zuordnenZiel ? 'anhang.zuordnen' : 'anhang.archivieren';
   name.textContent = T[name.dataset.t];
+  $('#hochladenK').hidden = !mail;
+  $('#archivieren').classList.toggle('quiet', mail);
   $('#ohneZahlungZeile').hidden = !zuordnenZiel;
   const folge = $('#archivierenFolge');
-  folge.textContent = zuordnenZiel ? T['anhang.zuordnen.folge' + (zuordnenZiel.eigenbeleg ? '.eigenbeleg' : '')]
+  folge.textContent = mail ? T['anhang.mail_archivieren.folge'] : zuordnenZiel ? T['anhang.zuordnen.folge' + (zuordnenZiel.eigenbeleg ? '.eigenbeleg' : '')]
     .replace('{tag}', () => tag(zuordnenZiel.datum)).replace('{betrag}', () => euro(Math.abs(zuordnenZiel.betrag))) : T['anhang.archivieren.folge'];
   for (const k of ['#archivieren', '#weglassen', '#ohneZahlung']) $(k).disabled = false;
-  if (liste.length < 2) return; // eine einzige Zahlung braucht keine Auswahl: der Hauptknopf nennt sie
+  if (liste.length < (mail ? 1 : 2)) return; // eine einzige Zahlung braucht keine Auswahl: der Hauptknopf nennt sie (die Mail behält den Kasten)
   const kasten = el('div', 'kasten vorschlaege'), zeilen = el('div', 'vorschlagzeilen');
   kasten.append(el('h3', null, T['zuordnen.zahlung.titel']), el('p', 'dsub', T['zuordnen.zahlung.untertitel']), zeilen);
   for (const v of liste) {
@@ -1403,11 +1407,15 @@ async function gebenAblegen(e) {
   if (status === 401) { gebenZu(); return anmeldungZeigen(); }
   if (status === 409 && daten.fehler === 'geaendert') return gebenZeigen(daten.urteil, true);
   if (status !== 200) return gebenMeldung(gebenFehlerwort(status, daten.fehler));
+  const mail = gebenMail;
   gebenZu();
+  if (mail) await anhangSenden(mail, 'weglassen'); // die Rechnung liegt im Archiv: die Mail ohne Datei ist erledigt
   await seiteLaden();
   leisteNachgereicht(d.name, u.urteil === 'zahlung' ? 'nachreichen.erledigt' : 'geben.ohne.erledigt');
 }
-$('#gebenKnopf').addEventListener('click', () => $('#gebenDatei').click());
+let gebenMail = null; // #457: die offene Mail, die nach dem Ablegen der hochgeladenen Rechnung weggelassen wird
+$('#gebenKnopf').addEventListener('click', () => { gebenMail = null; $('#gebenDatei').click(); });
+$('#hochladen').addEventListener('click', () => { gebenMail = offen; $('#gebenDatei').click(); });
 $('#gebenDatei').addEventListener('change', e => {
   const d = e.target.files[0];
   e.target.value = '';
@@ -1415,6 +1423,7 @@ $('#gebenDatei').addEventListener('change', e => {
 });
 $('#gebenFenster').addEventListener('cancel', e => { if (gebenLaeuft) e.preventDefault(); });
 $('#gebenFenster').addEventListener('close', () => { // das Ereignis kann spät kommen: hier kein Zustand
+  gebenMail = null;
   if ($('#gebenFenster').contains(document.activeElement)) document.activeElement.blur(); // wie #hilfe (#88)
 });
 // Ziehen: nur angemeldet, nur Dateien, nicht bei offenem Fenster; über dem Ablagefeld einer Zahlung gilt das Nachreichen.

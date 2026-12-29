@@ -203,6 +203,13 @@ TEXTE = {
     "anhang.zuordnen": "Archivieren und zuordnen",
     "anhang.zuordnen.folge": "Wird der Zahlung vom {tag} ({betrag}) zugeordnet",
     "anhang.zuordnen.folge.eigenbeleg": "Wird der Zahlung vom {tag} ({betrag}) zugeordnet, ersetzt den Eigenbeleg",
+    "anhang.hochladen": "Rechnung hochladen",  # #457: Mail ohne angehängte Datei
+    "anhang.hochladen.folge": "Du wählst die Datei; sie kommt ins Archiv, diese Mail wird weggelassen",
+    "anhang.mail_archivieren": "Mail archivieren",
+    "anhang.mail_archivieren.folge": "Wenn die Rechnung im Mailtext steht",
+    "anhang.mail_ansehen": "Mail ansehen",
+    "anhang.keine_datei": "Anhang",
+    "anhang.keine_datei.wert": "Keine Datei, die Rechnung hängt nicht an",
     "anhang.ohne_zahlung.folge": "nur archivieren, nicht zuordnen",
     "anhang.weggelassen": "Weggelassen: {datei}",
     # #163: Weggelassene, auch automatisch nach dem Urteil von Claude, mit Begründung; Zurückholen macht sie wieder offen
