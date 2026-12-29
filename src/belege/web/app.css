@@ -358,7 +358,18 @@ html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;b
 #zoomWert{min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
 .b-flaeche{height:calc(100vh - 210px);min-height:320px;overflow:auto;background:var(--col);border-radius:14px}
 /* #370: am Desktop reicht die Vorschau bis an den Fensterrand; innen Abstand in Leistenhöhe, der Beleg endet über der Leiste */
-@media (min-width:900px){ .mit-leiste .b-flaeche{height:calc(100vh - 254px);padding-bottom:var(--ueber-leiste)} }
+/* #436: die Seite rollt nicht; Belegfläche und rechte Spalte reichen bis an den Fensterrand, die Leiste schwebt darüber,
+   die rechte Spalte rollt für sich und lässt ihren letzten Knopf über die Leiste */
+@media (min-width:900px){
+  .zeige-pruefen .page{height:100vh;height:100dvh;height:max(100dvh,var(--viewport-h,0px));display:flex;flex-direction:column;padding-bottom:0}
+  .zeige-pruefen main{flex:1;min-height:0;display:flex;flex-direction:column}
+  .zeige-pruefen #pruefen{flex:1;min-height:0;display:flex;flex-direction:column}
+  .zeige-pruefen .pbody{flex:1;min-height:0;align-items:stretch}
+  .zeige-pruefen .betrachter{display:flex;flex-direction:column;min-height:0}
+  .zeige-pruefen .b-flaeche{flex:1;height:auto;min-height:0;border-radius:14px 14px 0 0}
+  .zeige-pruefen .b-flaeche:has(> img.vorschau){padding-bottom:var(--ueber-leiste)} /* Bild rollt ganz über die Leiste; der PDF-Rahmen reicht bis zum Rand */
+  .zeige-pruefen .seite-rechts{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:var(--ueber-leiste)}
+}
 .vorschau{display:block;border:0;width:100%;height:100%;background:#fff}
 img.vorschau{height:auto}
 .b-flaeche .angaben{margin:0 14px 14px}
