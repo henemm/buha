@@ -652,7 +652,7 @@ Claude-Werkzeug folgt mit #378.
 
 Offene Vorschläge werden bei jedem Lauf neu berechnet, entschiedene bleiben. Eine Entscheidung (`Speicher.entscheide`)
 mit anderen Werten als der Vorschlag legt eine Regel für den Lieferanten an. In BuHa angelegte Lieferanten (#374) und
-Kreditoren, die im Kontoblatt nur mit Zahlungen stehen, nimmt der Lauf mit ihrer Regel ins Regelwerk auf. Belegtexte liegen als Zwischenstand in
+Kreditoren, die im Kontoblatt nur mit Zahlungen stehen oder nur in der Kontenübersicht über der Kopfzeile (ganz ohne Buchung, #435), nimmt der Lauf mit ihrer Regel ins Regelwerk auf. Teilen sich zwei Lieferanten die Namenswörter des Ausstellers, entscheidet der genau gleich geschriebene Name (Rechtsform zählt mit); ein so gefundener Vorschlag wird nie „sicher“ (#435). Belegtexte liegen als Zwischenstand in
 `beleg_text`, die Angaben kommen aus `beleg_angaben` von `zuordnen`; das Archiv wird nur gelesen, wo beides fehlt.
 Messung: `werkzeuge/kontierung_messen.py KONTOBLATT.csv BELEGE.zip` (je Stufe die Quote richtiger Vorschläge).
 

@@ -104,8 +104,10 @@ TEXTE = {
     "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
     "notiz.27.satz": "Eine Messung auf dem Server sperrt das Zuordnen nicht mehr.",  # #434
     "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
-    "notiz.28.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
-    "notiz.28.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
+    "notiz.28.satz": "Ist „Stimmt so“ bei einer Buchung gesperrt, steht direkt darüber, was noch fehlt.",  # #435
+    "notiz.28.punkt.1": "Lieferanten, die beim Steuerbüro schon angelegt sind, aber noch keine Buchung haben, erkennt BuHa jetzt auch.",
+    "notiz.29.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
+    "notiz.29.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -480,6 +482,13 @@ TEXTE = {
     "pruefen.neu.name": "Name",
     "pruefen.neu.hinweis": "„Stimmt so“ legt den Lieferanten {lieferant} an. Die Angaben gelten ab jetzt für alle seine Belege.",
     "pruefen.neu.hinweis.ohne": "Trag den Namen des neuen Lieferanten ein, „Stimmt so“ legt ihn an.",
+    "pruefen.fehlt": "Es fehlt noch: {was}.",  # #435: direkt am Knopf, solange „Stimmt so“ gesperrt ist
+    "pruefen.fehlt.liste": "{vorne} und {letztes}",
+    "pruefen.fehlt.lieferant": "Lieferant",
+    "pruefen.fehlt.name": "Name des neuen Lieferanten",
+    "pruefen.fehlt.konto": "Konto",
+    "pruefen.fehlt.steuer": "Steuer",
+    "pruefen.waehlen": "Bitte wählen …", "pruefen.neu.knopf": "{name} als neuen Lieferanten anlegen",
     "pruefen.neu.angelegt": "Lieferant {lieferant} angelegt (Nummer {nummer}). Die Angaben gelten ab jetzt für alle seine Belege.",
     "pruefen.neu.vorhanden": "{lieferant} gibt es schon und ist jetzt ausgewählt. Neu angelegt wurde nichts.",
     "pruefen.konto": "Konto",

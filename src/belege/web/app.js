@@ -1529,7 +1529,7 @@ function pruefenOeffnen(i, liste) {
   $('#stimmt').focus();
 }
 function wahlFuellen(id, liste, wert, text, gewaehlt) {
-  const leer = el('option', null, '');
+  const leer = el('option', null, T['pruefen.waehlen']); // #435: ein leeres Feld zeigt, dass hier gewählt wird
   leer.value = '';
   $(id).replaceChildren(leer, ...liste.map(x => { const o = el('option', null, text(x)); o.value = wert(x); return o; }));
   $(id).value = gewaehlt ?? '';
@@ -1588,6 +1588,13 @@ function lieferantVorhanden(l) {
 }
 $('#wahlLieferant').addEventListener('change', () => { $('#lieferantNeuZeile').hidden = !neuGewaehlt(); $('#lieferantMeldung').hidden = true; });
 $('#lieferantName').addEventListener('input', () => hinweisSetzen());
+$('#lieferantNeuKnopf').addEventListener('click', () => { // nur auf Klick, nichts vorausgewählt (ADR-0043)
+  $('#wahlLieferant').value = NEU;
+  $('#lieferantNeuZeile').hidden = false;
+  $('#lieferantMeldung').hidden = true;
+  hinweisSetzen();
+  $('#lieferantName').focus();
+});
 /** #7: Schalter und Kennzeichen der Prüfansicht nach dem Stand des Belegs. */
 function privatZeigen(b) {
   $('#privatZeile').hidden = !kreditor(b);
@@ -1842,6 +1849,21 @@ function hinweisSetzen() {
     neuGewaehlt() ? neuHinweis() : name ? T['pruefen.hinweis'].replace('{lieferant}', () => name) : T['pruefen.hinweis.ohne']; // #371: nie der Dateiname
   $('#stimmt').disabled = pruefLaeuft || lieferantFehlt() || !$('#wahlKonto').value ||
     (konten ? !konten.gueltig : teile ? !teileGueltig() : !mehrere(b) && !$('#wahlSteuer').value);
+  fehltZeigen(b);
+}
+/** #435 (BED-05): direkt am Knopf, welche Angabe zum Bestätigen noch fehlt; die leeren Felder sind markiert. */
+function fehltZeigen(b) {
+  const felder = [['#wahlLieferant', 'lieferant', lieferantFehlt() && !neuGewaehlt()], ['#lieferantName', 'name', lieferantFehlt() && neuGewaehlt()],
+    ['#wahlKonto', 'konto', !$('#wahlKonto').value], ['#wahlSteuer', 'steuer', !konten && !teile && !mehrere(b) && !$('#wahlSteuer').value]];
+  for (const [id, , leer] of felder) if (leer) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid');
+  const was = felder.filter(f => f[2]).map(f => T['pruefen.fehlt.' + f[1]]);
+  const liste = was.length > 1 ? T['pruefen.fehlt.liste'].replace('{vorne}', () => was.slice(0, -1).join(', ')).replace('{letztes}', () => was.at(-1)) : was[0];
+  const satz = was.length ? T['pruefen.fehlt'].replace('{was}', () => liste) : '';
+  $('#stimmtFehlt').textContent = satz;
+  $('#lieferantNeuKnopf').hidden = !(b.aussteller && !$('#wahlLieferant').value); // #435/#457: Handgriff statt Anleitung
+  $('#lieferantNeuKnopf').textContent = T['pruefen.neu.knopf'].replace('{name}', () => b.aussteller ?? '');
+  $('#stimmtFehlt').hidden = !was.length;
+  if (was.length) $('#stimmt').setAttribute('aria-describedby', 'stimmtFehlt'); else $('#stimmt').removeAttribute('aria-describedby');
 }
 /** Links der Beleg: PDF eingebettet, Bild als Bild, XML als Tabelle; liefert das Archiv nicht, ein Satz statt der Vorschau. */
 async function vorschauZeigen(b, nr) {
