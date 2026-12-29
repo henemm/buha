@@ -1,0 +1,25 @@
+Metadata-Version: 2.4
+Name: belege
+Version: 0.1.0
+Summary: Belegerfassung und GoBD-Archiv der HENEMM GmbH
+Author: HENEMM GmbH
+License-Expression: AGPL-3.0-only
+Requires-Python: >=3.11
+License-File: LICENSE
+Requires-Dist: pypdf>=4
+Requires-Dist: defusedxml>=0.7
+Provides-Extra: google
+Requires-Dist: google-api-python-client>=2; extra == "google"
+Requires-Dist: google-auth-oauthlib>=1; extra == "google"
+Requires-Dist: google-cloud-storage>=2.10; extra == "google"
+Provides-Extra: web
+Requires-Dist: aiohttp>=3.9; extra == "web"
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: lxml>=5; extra == "dev"
+Requires-Dist: playwright; extra == "dev"
+Requires-Dist: pytest-asyncio; extra == "dev"
+Requires-Dist: pytest-aiohttp; extra == "dev"
+Requires-Dist: pillow; extra == "dev"
+Requires-Dist: axe-playwright-python; extra == "dev"
+Dynamic: license-file

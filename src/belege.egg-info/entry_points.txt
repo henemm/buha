@@ -1,0 +1,2 @@
+[console_scripts]
+belege = belege.cli:main

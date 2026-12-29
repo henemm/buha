@@ -142,3 +142,19 @@ async def test_436_belegflaeche_reicht_bis_zum_fensterrand(pruef_seite):
     assert await unter_der_leiste(seite, "#pruefFlaeche")
     await ganz_nach_unten(seite, ".seite-rechts")
     assert await ueber_der_leiste(seite, seite.locator(".seite-rechts > :not([hidden])").last)
+
+
+
+
+async def test_452_leiste_verdeckt_die_belegflaeche_nicht(pruef_seite):
+    # GIVEN Desktop, eine Buchung zum Prüfen mit Beleg (der PDF-Rahmen lässt sich nicht mit Innenabstand versehen)
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    flaeche, nav = await seite.locator("#pruefFlaeche").bounding_box(), await seite.locator("#nav").bounding_box()
+    # THEN reicht die Belegfläche weiter bis zum Fensterrand, und die Leiste liegt nicht über ihr
+    assert flaeche["y"] + flaeche["height"] >= 900 - 1
+    assert nav["x"] >= flaeche["x"] + flaeche["width"] - 0.5, (nav, flaeche)
+    # AND die Leiste bleibt vollständig im Fenster, über der rechten Spalte
+    assert nav["x"] + nav["width"] <= 1440 + 0.5
+    rechts = await seite.locator(".seite-rechts").bounding_box()
+    assert nav["x"] >= rechts["x"] - 0.5
