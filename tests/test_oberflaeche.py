@@ -7120,6 +7120,25 @@ async def test_215_ac4_zuordnen_zeigt_zahlung_und_uebernehmen_ordnet_zu(anhaenge
     await expect(zahlung_zeilen(seite)).to_have_count(1)
 
 
+async def test_472_vorschlag_nennt_den_beleg_den_der_anhang_ersetzt(anhaenge_seite):
+    """#472 (erfundene Daten): Hat die vorgeschlagene Zahlung schon einen Beleg, nennt die Karte ihn als Folge."""
+    async def vorher(seite):
+        await vorbereiten_167()(seite)
+        anhang_hinweis_215(seite, ANHANG_215, "Such nach Beispielhost")
+        ergebnis_ablegen_208(seite.m.bewegungen, anhang_schluessel_215(seite), "vorschlag", CLAUDE_BEGR_208, {
+            "aktion": "zuordnen", "finom_id": "Z-HOST", "gegenpartei": "BEISPIEL-HOST.NET* X1", "betrag": -1200,
+            "datum": tag_vor(30), "ersetzt": "cd" * 32, "ersetzt_datei": "verlaengerung-info.html", "von": "claude",
+            "modell": "sonnet"})
+
+    seite = await anhaenge_seite(anhaenge_215(), zahlungen=zahlungen_167(), vorher=vorher)
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    karte = hinweis_kasten(seite).locator("ol.hinweis-verlauf > li.karte")
+    await expect(karte).to_contain_text("BEISPIEL-HOST.NET* X1")
+    await expect(karte.get_by_text("Ersetzt den bisherigen Beleg verlaengerung-info.html; er bleibt im Archiv.",
+                                   exact=True)).to_be_visible()
+    assert "cd" * 32 not in await karte.inner_text()
+
+
 async def test_215_ac5_rueckfrage_orange_antworten_dann_claude_liest(anhaenge_seite):
     async def vorher(seite):
         await vorher_215((ANHANG_215, OFFEN_208))(seite)

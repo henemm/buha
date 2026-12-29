@@ -594,3 +594,46 @@ def test_ruecknahme_prueft_auch_die_andere_datei_an_einer_mitgeloesten_zahlung(t
     assert s.nachreichen("Z2", "B1b", 8000, "j2", regel="manuell")
     assert s.stimmt_nicht_zurueck("B1", "j3") is None
     assert (_offen(s), s.lese()[1]) == (["Z1"], [("Z2", "B1b")])
+
+
+# ==== #472: ein Anhang ersetzt den bisherigen Beleg einer Zahlung (nur ergänzend, rückgängig über „Stimmt nicht“) =======
+
+def _paare(s):
+    return sorted((z["finom_id"], z["sha256"]) for z in zuordnung.lies_belegte_zahlungen(s.pfad, AB, BIS))
+
+
+def test_472_ersetzen_loest_den_bisherigen_und_ordnet_den_neuen_zu_in_einem_schritt(tmp_path):
+    s = _db(tmp_path, [t("Z1")], [b("MAIL"), b("PDF")], [("Z1", "MAIL", 11900, "name")])
+    vorher, abgelegt = _roh(s), []
+    assert s.nachreichen("Z1", "PDF", 11900, "2026-04-12T08:00:00+00:00", ablegen=lambda: abgelegt.append(1),
+                         regel="manuell", ersetzt="MAIL")
+    assert abgelegt == [1] and _paare(s) == [("Z1", "PDF")] and _offen(s) == []
+    assert _roh(s)[:len(vorher)] == vorher  # bestehende Zeilen unverändert, nur ergänzt
+    assert set(zuordnung.lies_freie_belege(s.pfad)[0]) == {"MAIL"}  # die Mail bleibt, nur ohne Zahlung
+    assert ("Z1", "MAIL") in s.gesperrt()  # der Lauf ordnet sie nicht wieder zu
+
+
+def test_472_ersetzen_rueckgaengig_ueber_stimmt_nicht_und_ruecknahme(tmp_path):
+    s = _db(tmp_path, [t("Z1")], [b("MAIL"), b("PDF")], [("Z1", "MAIL", 11900, "name")])
+    assert s.nachreichen("Z1", "PDF", 11900, "j1", regel="manuell", ersetzt="MAIL")
+    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j2") == ["Z1"]
+    assert s.stimmt_nicht_zurueck("MAIL", "j3") == ["Z1"]
+    assert _paare(s) == [("Z1", "MAIL")] and _offen(s) == []
+
+
+def test_472_ersetzen_nur_wenn_der_bisherige_noch_an_der_zahlung_haengt(tmp_path):
+    s = _db(tmp_path, [t("Z1"), t("Z2")], [b("MAIL"), b("PDF")], [("Z2", "MAIL", 11900, "name")])
+    vorher, abgelegt = _roh(s, "einspruch"), []
+    assert not s.nachreichen("Z1", "PDF", 11900, "j", ablegen=lambda: abgelegt.append(1), regel="manuell", ersetzt="MAIL")
+    assert abgelegt == [] and _roh(s, "einspruch") == vorher and _paare(s) == [("Z2", "MAIL")]
+
+
+def test_472_ersetzen_scheitert_das_ablegen_bleibt_alles_wie_es_war(tmp_path):
+    s = _db(tmp_path, [t("Z1")], [b("MAIL"), b("PDF")], [("Z1", "MAIL", 11900, "name")])
+
+    def kaputt():
+        raise OSError("archiv")
+
+    with pytest.raises(OSError):
+        s.nachreichen("Z1", "PDF", 11900, "j", ablegen=kaputt, regel="manuell", ersetzt="MAIL")
+    assert _paare(s) == [("Z1", "MAIL")] and _roh(s, "einspruch") == []

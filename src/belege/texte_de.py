@@ -314,6 +314,7 @@ TEXTE = {
     "zhinweis.vorschlag": "Vorschlag · {zeit}",
     "zhinweis.vorschlag.claude": "Claude · {zeit} · Vorschlag",
     "zhinweis.uebernommen": "Übernommen · {zeit}",
+    "zhinweis.ersetzt": "Ersetzt den bisherigen Beleg {datei}; er bleibt im Archiv.",  # #472
     "zhinweis.claude": "Claude · {zeit}",  # #401: Ticket und Ausweg, ohne Technikwort
     "zhinweis.verworfen": "Verworfen · {zeit}",
     "zhinweis.wartet": "Claude liest den Hinweis. Du kannst weiterarbeiten, der Vorschlag erscheint hier.",

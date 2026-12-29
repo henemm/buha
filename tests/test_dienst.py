@@ -219,6 +219,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zhinweis.titel": "Hinweis an Claude", "zhinweis.du": "Du · {zeit}", "zhinweis.antwort": "Du · {zeit} · Antwort",
         "zhinweis.rueckfrage": "Claude · {zeit} · Rückfrage", "zhinweis.vorschlag": "Vorschlag · {zeit}",
         "zhinweis.vorschlag.claude": "Claude · {zeit} · Vorschlag", "zhinweis.uebernommen": "Übernommen · {zeit}",
+        "zhinweis.ersetzt": "Ersetzt den bisherigen Beleg {datei}; er bleibt im Archiv.",  # #472
         "zhinweis.verworfen": "Verworfen · {zeit}",
         "zhinweis.wartet": "Claude liest den Hinweis. Du kannst weiterarbeiten, der Vorschlag erscheint hier.",
         "zhinweis.ungedeutet": "Claude konnte den Hinweis nicht deuten. Schreib ihn anders oder entscheide unten selbst.",
@@ -5811,6 +5812,68 @@ async def test_207_ac4_claude_vorschlag_und_uebernehmen(zahlungen_client, monkey
     else:
         assert [e.sha256 for e in c.m.index()] == [sha] and sha not in c.m.zustand()["anhaenge"]
         assert _zuordnung_zeilen(c) == ([("Z1", sha, 4990, "manuell")] if innen["aktion"] == "zuordnen" else [])
+
+
+async def test_472_ac3_belegte_zahlung_vorgelegt_und_anhang_ersetzt_den_bisherigen_beleg(zahlungen_client, monkeypatch):
+    """#472 (erfundene Daten): Der Hinweis nennt den Anbieter zusammengezogen; die Zahlung trägt schon eine Mail als Beleg."""
+    from belege import archiv
+
+    claude = _claude_206(monkeypatch, {"aktion": "zuordnen", "zahlung": 1, "begruendung": BEGR_206})
+    c = await _client_207(zahlungen_client, _z167("Z2", betrag=-300, gegen="Unbeteiligt AG", zweck="x"), *_zahlungen_472(),
+                          hinweis={"claude": True})
+    sha, mail = c.m.sha(DATEI_207), _beleg_167(c, "Erfundene Verlaengerungsmail", "verlaengerung-info.pdf", 1200)
+    _belegen_472(c, "Z9", mail, 1200)
+    _belegen_472(c, "Z8", _beleg_167(c, "Erfundener Beleg Zwei", "zwei.pdf", 800), 800)
+    mail_daten = archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(mail))
+    # WHEN der Hinweis nennt den Anbieter zusammengezogen THEN legt Claude die belegte Zahlung samt bisherigem Beleg vor
+    assert (await (await _hinweis_207(c, "Such nach Beispielhost, dieses PDF ist die Rechnung")).json())["stand"] == "wartet"
+    v = (await _warte_206(c, "vorschlag", "anhang:" + sha))[-1]
+    (eingabe,) = claude.eingaben
+    assert json.loads(_zeile_206(eingabe, "Zahlung 1: ").removeprefix("Zahlung 1: "))["bisheriger_beleg"] == {
+        "dateiname": "verlaengerung-info.pdf", "format": "pdf"}
+    assert "Unbeteiligt" not in eingabe and mail not in eingabe and "Z9" not in eingabe  # AC-4: nicht Genanntes fehlt
+    assert v["aktion"] == {"aktion": "zuordnen", "finom_id": "Z9", "gegenpartei": "BEISPIEL-HOST.NET* X1", "betrag": -1200,
+                           "datum": "2026-12-10", "ersetzt": mail, "ersetzt_datei": "verlaengerung-info.pdf",
+                           "von": "claude", "modell": "sonnet"}
+    assert sha not in {z[1] for z in _zuordnung_zeilen(c)}  # vor dem Ja nichts geändert
+    # WHEN übernommen THEN der Anhang archiviert und zugeordnet, die Mail gelöst und unverändert im Archiv
+    antwort = await _entscheide_207(c, v["nr"])
+    assert antwort.status == 200, await antwort.text()
+    assert (await antwort.json())["stand"] == "erledigt"
+    from belege import zuordnung
+    db = zuordnung.lesend(c.m.bewegungen)  # nur die geltenden Zuordnungen
+    belegt = {(z[0], z[1]) for z in db.execute("SELECT finom_id, sha256 FROM zuordnung")}
+    db.close()
+    assert ("Z9", sha) in belegt and ("Z9", mail) not in belegt
+    assert archiv.LokalesArchiv(c.m.konfig.archiv_pfad).lese(archiv.dokument_schluessel(mail)) == mail_daten
+    assert {mail, sha} <= {e.sha256 for e in c.m.index()} and sha not in c.m.zustand()["anhaenge"]
+
+
+async def test_472_ersetzen_veraltet_wenn_der_bisherige_beleg_schon_geloest_ist(zahlungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, {"aktion": "zuordnen", "zahlung": 1, "begruendung": BEGR_206})
+    c = await _client_207(zahlungen_client, *_zahlungen_472(), hinweis={"claude": True})
+    sha, mail = c.m.sha(DATEI_207), _beleg_167(c, "Erfundene Verlaengerungsmail", "verlaengerung-info.pdf", 1200)
+    _belegen_472(c, "Z9", mail, 1200)
+    await _hinweis_207(c, "Such nach Beispielhost")
+    v = (await _warte_206(c, "vorschlag", "anhang:" + sha))[-1]
+    from belege import zuordnung
+    zuordnung.Speicher(c.m.bewegungen).stimmt_nicht(mail, "falsche_zahlung", "2026-12-20T08:00:00+00:00")
+    vorher = c.m.zustand_roh()
+    antwort = await _entscheide_207(c, v["nr"])
+    assert antwort.status == 409 and (await antwort.json())["fehler"] == "zahlung"
+    assert c.m.zustand_roh() == vorher and sha not in {e.sha256 for e in c.m.index()} and claude.eingaben
+
+
+def _zahlungen_472():
+    """Zwei erfundene Zahlungen vom 2026-12-10, die die Tests mit `_belegen_472` belegen."""
+    return [_z167("Z9", betrag=-1200, gegen="BEISPIEL-HOST.NET* X1", zweck="Domain"),
+            _z167("Z8", betrag=-800, gegen="Unbeteiligt Zwei AG", zweck="Domain")]
+
+
+def _belegen_472(c, fid, sha, betrag):
+    from belege import zuordnung
+
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [(fid, sha, betrag, "name")], "2026-12-11T05:17:00+00:00")
 
 
 async def test_207_ac5_rueckfrage_und_antwort_ueber_denselben_weg(zahlungen_client, monkeypatch):
