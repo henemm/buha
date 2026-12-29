@@ -116,7 +116,7 @@ TEXTE = {
     "notiz.32.punkt.1": "Der Anhang kann dann den bisherigen Beleg ersetzen; der bleibt im Archiv.",
     "notiz.33.satz": "Beim Gespräch mit Claude ist das Eingabefeld nach dem Senden leer.",  # #470
     "notiz.33.punkt.1": "Klappt das Senden nicht, steht dein Text wieder im Feld.",
-    "notiz.34.satz": "Claudes Vorschlag im Hinweis liegt jetzt ganz frei: „Übernehmen“ und „Verwerfen“ verschwinden nicht mehr unter den Leisten.",  # #477
+    "notiz.34.satz": "Claudes Vorschlag im Hinweis liegt jetzt ganz frei: „Übernehmen“ und „Verwerfen“ verschwinden nicht mehr unter den Leisten, und „Fragen“ steht neben dem Eingabefeld.",  # #477
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
