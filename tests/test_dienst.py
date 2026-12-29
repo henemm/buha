@@ -324,7 +324,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "pruefen.nicht.schon": "Dieser Beleg ist inzwischen als kein Beleg markiert.",  # #377
         "beleg.pruefung": "Prüfung",  # #377
         "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
-        **WORTLAUTE_284, **WORTLAUTE_254}  # #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
+        **WORTLAUTE_284, **WORTLAUTE_254,  # #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
+        **WORTLAUTE_383}  # #383: die spätere Rechnung ersetzt den Eigenbeleg
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 

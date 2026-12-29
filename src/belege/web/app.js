@@ -329,7 +329,8 @@ function belegZeigen(b) {
   $('#oeffnen').href = '/api/belege/' + b.sha256 + '/datei';
   zahlungSetzen(b.teilzahlung);
   angabenSetzen('#belegZeiten', [['beleg.eingegangen', zeit(b.eingegangen)], ['beleg.archiviert', zeit(b.archiviert)],
-    ['beleg.pruefung', b.kein_beleg && T['beleg.kein'].replace('{zeit}', () => zeit(b.kein_beleg))]]);
+    ['beleg.pruefung', b.ersetzt ? T['beleg.ersetzt'].replace(/\{(datei|zeit)\}/g, (_, n) => n === 'zeit' ? zeit(b.ersetzt.zeit) : b.ersetzt.datei)
+      : b.kein_beleg && T['beleg.kein'].replace('{zeit}', () => zeit(b.kein_beleg))]]); // #383: ersetzter Eigenbeleg
   angabenSetzen('#belegHerkunft', [['beleg.quelle', T['quelle.' + b.quelle] ?? b.quelle], ['beleg.von', b.von],
     ['beleg.betreff', b.betreff], ['beleg.datei', b.dateiname + ' · ' + groesse(b.groesse)], ['beleg.art', art(b)]]);
 }
@@ -656,6 +657,10 @@ function kontoAngabe(a) {
     dd.classList.add('warn');
     dd.append(el('b', null, T['anhang.konto.belegt'].replace('{datei}', () => k.belegt)),
       el('small', null, T['anhang.konto.belegt.folge']));
+  } else if (k.eigenbeleg) { // #383: die Rechnung ersetzt den Eigenbeleg
+    dd.classList.add('ok');
+    dd.append(el('b', null, T['anhang.konto.eigenbeleg'].replace('{datei}', () => k.eigenbeleg)),
+      el('small', null, T['anhang.konto.eigenbeleg.folge']));
   } else dd.append(el('span', null, T['anhang.konto.keine']));
   d.append(el('dt', null, T['anhang.konto']), dd);
   return d;
@@ -863,7 +868,7 @@ function trefferZeigen(p) {
 /** #171: Kasten mit passenden offenen Zahlungen über den Knöpfen; mit ihm heißt der Knopf anders, ohne ihn wie bisher. */
 function zahlungenZeigen(a, meldung) {
   document.querySelector('#anhang .vorschlaege')?.remove();
-  const liste = (a?.zahlungen ?? []).filter(v => zahlungen.some(z => z.finom_id === v.finom_id)), name = $('#archivieren span');
+  const liste = (a?.zahlungen ?? []).filter(v => v.eigenbeleg || zahlungen.some(z => z.finom_id === v.finom_id)), name = $('#archivieren span');
   name.dataset.t = liste.length ? 'anhang.ohne_zahlung' : 'anhang.archivieren';
   name.textContent = T[name.dataset.t];
   if (!liste.length) return;
@@ -871,14 +876,15 @@ function zahlungenZeigen(a, meldung) {
   kasten.append(el('h3', null, T['zuordnen.zahlung.titel']), el('p', 'dsub', T['zuordnen.zahlung.untertitel']), zeilen);
   for (const v of liste) {
     const z = el('div', 'vorschlag'), txt = el('div', 'txt'), marken = el('div', 'marken'), rechts = el('div', 'rechts');
-    txt.append(el('b', null, zahlungName(v)), el('span', 'herkunft', T['zuordnen.zahlung.marke']), el('span', null, v.zweck || ''), marken);
+    txt.append(el('b', null, zahlungName(v)), el('span', 'herkunft', T[v.eigenbeleg ? 'zuordnen.zahlung.eigenbeleg' : 'zuordnen.zahlung.marke']),
+      el('span', null, v.zweck || ''), marken); // #383: Zahlung mit Eigenbeleg
     for (const g of v.gruende) marken.append(el('i', 'marke', T['zuordnen.grund.' + g]));
     if (v.tage != null) marken.append(el('i', 'marke leise', tageText(v.tage)));
     const ansehen = el('button', 'verweis', T['zuordnen.ansehen']), knopf = el('button', 'btn', T['zuordnen.knopf']);
     [ansehen.type, knopf.type, ansehen.disabled, knopf.disabled] = ['button', 'button', zuordnenLaeuft, zuordnenLaeuft];
     ansehen.addEventListener('click', () => zahlungAnsehen(v.finom_id));
     knopf.addEventListener('click', () => zuordnen(v, a, true));
-    rechts.append(el('span', 'betrag', geld(v.betrag)), el('time', null, tag(v.datum) + v.datum.slice(0, 4)), ansehen, knopf);
+    rechts.append(el('span', 'betrag', geld(v.betrag)), el('time', null, tag(v.datum) + v.datum.slice(0, 4)), ...(v.eigenbeleg ? [] : [ansehen]), knopf);
     z.append(txt, rechts);
     zeilen.append(z);
   }

@@ -64,6 +64,9 @@ DECKUNG = ("CREATE TABLE IF NOT EXISTS datev_deckung (finom_id TEXT PRIMARY KEY,
 KEIN_BELEG, FALSCHE_ZAHLUNG = "kein_beleg", "falsche_zahlung"  # #375: Gründe für „Stimmt nicht“
 # Weitere Gründe: mitgelöster Beleg einer Sammelzahlung; danach neu zugeordnet; „Stimmt nicht“ zurückgenommen
 _SAMMEL, _ZUGEORDNET, _ZURUECK = "sammelzahlung", "zugeordnet", "zurueck"
+ERSETZT = "ersetzt"  # #383: eine spätere Rechnung ersetzt den Eigenbeleg (ADR-0045); nie über „Stimmt nicht“ zurückzunehmen
+_NUR_EIGEN = ("SELECT finom_id, min(sha256) AS sha256 FROM zuordnung GROUP BY finom_id "
+              "HAVING SUM(regel != 'eigenbeleg') = 0")  # #383: Zahlungen, deren geltende Zuordnungen alle Eigenbelege sind
 _UNVERAENDERBAR = "BEGIN SELECT RAISE(ABORT, 'Einträge sind unveränderbar'); END"
 # Ohne finom_id: Marke „kein Beleg“ am Beleg (gilt 0: kein Beleg), sonst Stand des Paars; je Beleg oder Paar gilt die größte nr.
 # `ausloeser` ist der Beleg, zu dem entschieden wurde, `vorgang` hält die Zeilen einer Entscheidung oder Zuordnung zusammen.
@@ -121,6 +124,41 @@ def lies_kein_beleg(pfad: Path) -> dict[str, str]:
         return _markierte(db)
     finally:
         db.close()
+
+
+def lies_ersetzt(pfad: Path) -> dict[str, dict]:
+    """#383: Prüfsumme des ersetzten Eigenbelegs → {"zeit", "durch": Prüfsumme der Rechnung}; gilt, solange die jüngste
+    Marke am Beleg die Ersetzung ist. Nur lesend: ohne Datei oder Tabelle leer."""
+    if not pfad.exists():
+        return {}
+    db = lesend(pfad)
+    try:
+        if not db.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'einspruch'").fetchone():
+            return {}
+        return {z[0]: {"zeit": z[1], "durch": z[2]} for z in db.execute(
+            "SELECT sha256, zeitpunkt, ausloeser FROM einspruch WHERE gilt = 0 AND grund = ? AND nr IN "
+            "(SELECT max(nr) FROM einspruch WHERE finom_id IS NULL GROUP BY sha256)", (ERSETZT,))}
+    finally:
+        db.close()
+
+
+def lies_eigenbeleg_zahlungen(pfad: Path, ab: str, bis: str) -> list[dict]:
+    """#383: Zahlungen, deren geltende Zuordnungen alle Eigenbelege sind (erledigt, EUR, Betrag ≠ 0, Tag von `ab` bis
+    `bis`), in den Feldern von `lies_offene_zahlungen` und mit `sha256` des Eigenbelegs; neueste zuerst. Nur lesend: fehlt
+    die Datei oder eine Tabelle, ist die Liste leer, und nichts wird angelegt."""
+    if not pfad.exists():
+        return []
+    db = lesend(pfad)
+    try:
+        if {"transaktion", "zuordnung"} - {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return []
+        zeilen = db.execute(
+            "SELECT t.finom_id, substr(t.datum, 1, 10) AS tag, t.betrag, t.gegenpartei, t.zweck, e.sha256 FROM transaktion t "
+            f"JOIN ({_NUR_EIGEN}) e ON e.finom_id = t.finom_id WHERE t.status = 'Completed' AND t.waehrung = 'EUR' "
+            "AND t.betrag != 0 AND tag BETWEEN ? AND ? ORDER BY tag DESC, t.finom_id", (ab, bis)).fetchall()
+    finally:
+        db.close()
+    return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z, "sha256": sha} for f, d, b, g, z, sha in zeilen]
 
 
 def _markierte(db: sqlite3.Connection) -> dict[str, str]:
@@ -853,6 +891,18 @@ def _trage_ein(db: sqlite3.Connection, finom_id: str, sha256: str, betrag: int, 
         _ergaenze(db, vorgang, sha256, [(*paar, 1, _ZUGEORDNET, betrag, regel, 0, 0)], jetzt)
 
 
+def _ersetze(db: sqlite3.Connection, finom_id: str, sha256: str, regel: str, jetzt: str, vorgang: int) -> None:
+    """#383 (ADR-0045): Trägt die Zahlung nur Eigenbelege und ist die neue Zuordnung keiner, ersetzt `sha256` sie: je
+    Eigenbeleg die Marke und das gelöste Paar mit Grund `ersetzt`, nur ergänzend und in der Transaktion des Aufrufers."""
+    if regel == "eigenbeleg":
+        return
+    belegt = db.execute("SELECT sha256, betrag, regel FROM zuordnung WHERE finom_id = ? ORDER BY sha256", (finom_id,)).fetchall()
+    if belegt and all(z["regel"] == "eigenbeleg" for z in belegt):
+        _ergaenze(db, vorgang, sha256, [z for e in belegt for z in (
+            (None, e["sha256"], 0, ERSETZT, None, None, 0, 0), (finom_id, e["sha256"], 0, ERSETZT, e["betrag"], e["regel"], 0, 0))],
+            jetzt)
+
+
 def _belegung(db: sqlite3.Connection, finom_id: str, sha256: str) -> int:
     """#375: die Belegung der Zahlung, zu der das Paar gehört (0: die vor jedem Einspruch). Nur Belege derselben Belegung
     (Sammelzahlung, Mail und Datei) gehören zugleich an eine Zahlung."""
@@ -934,10 +984,12 @@ def _zu_loesen(db: sqlite3.Connection, sha256: str, grund: str) -> list[tuple]:
 
 
 def _letzte_entscheidung(db: sqlite3.Connection, sha256: str) -> int:
-    """#375: der jüngste Vorgang „Stimmt nicht“ zum Beleg, der weder zurückgenommen noch ganz überholt ist; 0: keiner."""
-    return db.execute("SELECT COALESCE(max(e.vorgang), 0) FROM einspruch e WHERE e.ausloeser = ? AND e.gilt = 0 AND NOT EXISTS "
+    """#375: der jüngste Vorgang „Stimmt nicht“ zum Beleg, der weder zurückgenommen noch ganz überholt ist; 0: keiner.
+    #383: Eine Ersetzung ist keine solche Entscheidung."""
+    return db.execute("SELECT COALESCE(max(e.vorgang), 0) FROM einspruch e WHERE e.ausloeser = ? AND e.gilt = 0 AND e.grund != ? "
+                      "AND NOT EXISTS "
                       "(SELECT 1 FROM einspruch x WHERE x.bezug = e.vorgang) AND NOT EXISTS (SELECT 1 FROM einspruch y "
-                      "WHERE y.nr > e.nr AND y.finom_id IS e.finom_id AND y.sha256 = e.sha256)", (sha256,)).fetchone()[0]
+                      "WHERE y.nr > e.nr AND y.finom_id IS e.finom_id AND y.sha256 = e.sha256)", (sha256, ERSETZT)).fetchone()[0]
 
 
 def _ruecknahme(db: sqlite3.Connection, vorgang: int, sha256: str) -> tuple[bool, list[sqlite3.Row], list[tuple]]:
@@ -1034,6 +1086,7 @@ class Speicher:
             ohne = {p[0] for p in paare if p[1] in markiert}
             for p in paare:
                 if p[0] not in ohne:
+                    _ersetze(db, p[0], p[1], p[3], jetzt, vorgang)  # #383
                     _trage_ein(db, *p, jetzt, vorgang)
             db.execute("COMMIT")
         finally:
@@ -1185,6 +1238,14 @@ class Speicher:
             db.close()
         return len(neu)
 
+    def nur_eigenbeleg(self) -> set[str]:
+        """#383: Zahlungen, deren geltende Zuordnungen alle Eigenbelege sind; für die Regeln des Laufs offen."""
+        db = self._verbinde()
+        try:
+            return {z[0] for z in db.execute(_NUR_EIGEN)}
+        finally:
+            db.close()
+
     def vergeben(self, sha256: str) -> bool:
         """True, wenn die Datei schon einer Zahlung zugeordnet ist."""
         db = self._verbinde()
@@ -1195,16 +1256,19 @@ class Speicher:
 
     def nachreichen(self, finom_id: str, sha256: str, betrag: int, jetzt: str, ablegen=None, regel: str = "nachgereicht") -> bool:
         """Ordnet einen nachgereichten Beleg zu (#85, Regel 'nachgereicht'; #167: 'manuell' beim Zuordnen); False, wenn die Zahlung schon zugeordnet
+        (#383: außer nur mit Eigenbelegen, die der Beleg dann ersetzt, `_ersetze`)
         oder „Kein Beleg nötig“ ist oder die Datei schon einer Zahlung gehört (im selben Schreibvorgang geprüft).
         Bestehende Zeilen werden nie geändert. `ablegen` (#113) läuft nach dem Einfügen in derselben Transaktion;
         scheitert er, wird zurückgerollt und der Fehler weitergegeben."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
-            neu = not db.execute("SELECT 1 FROM zuordnung WHERE finom_id = ? OR sha256 = ? UNION ALL "
-                                 "SELECT 1 FROM ohne_beleg WHERE finom_id = ?", (finom_id, sha256, finom_id)).fetchone()
+            eigen = regel != "eigenbeleg" and finom_id in {z[0] for z in db.execute(_NUR_EIGEN)}  # #383: wird ersetzt
+            neu = not db.execute("SELECT 1 FROM zuordnung WHERE (finom_id = ? AND NOT ?) OR sha256 = ? UNION ALL "
+                                 "SELECT 1 FROM ohne_beleg WHERE finom_id = ?", (finom_id, eigen, sha256, finom_id)).fetchone()
             if neu:
                 vorgang = _vorgang(db)
+                _ersetze(db, finom_id, sha256, regel, jetzt, vorgang)
                 if sha256 in _markierte(db):  # #375: die jüngere Entscheidung gilt
                     _ergaenze(db, vorgang, sha256, [(None, sha256, 1, _ZUGEORDNET, None, None, 0, 0)], jetzt)
                 _trage_ein(db, finom_id, sha256, betrag, regel, jetzt, vorgang)
