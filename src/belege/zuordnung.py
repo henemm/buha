@@ -948,7 +948,7 @@ def _zuviel(db: sqlite3.Connection, finom_id: str, sha256: str, betrag: int) -> 
     for f, b in db.execute(f"SELECT finom_id, betrag FROM zuordnung WHERE sha256 IN ({marken})", tuple(rechnung)):
         if f != finom_id:
             bisher[f] = max(b, bisher.get(f, 0))
-    angaben = db.execute("SELECT angaben FROM beleg_angaben WHERE sha256 = ? AND programm = ?", (sha256, PROGRAMM)).fetchone()
+    angaben = db.execute("SELECT angaben FROM beleg_angaben WHERE sha256 = ?", (sha256,)).fetchone()  # #446: jüngster Stand
     if not bisher or angaben is None:
         return False
     try:
