@@ -312,6 +312,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
     "notiz.27.satz": "Eine Messung auf dem Server sperrt das Zuordnen nicht mehr.",
     "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
+    "notiz.28.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
+    "notiz.28.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
