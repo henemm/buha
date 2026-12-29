@@ -1,0 +1,244 @@
+FFFFFFFFFFFFFF.FFFF                                                      [100%]
+=================================== FAILURES ===================================
+________ test_383_ac1_nachreichen_ersetzt_den_eigenbeleg_nur_ergaenzend ________
+tests/test_zuordnung.py:2101: in test_383_ac1_nachreichen_ersetzt_den_eigenbeleg_nur_ergaenzend
+    assert s.nur_eigenbeleg() == {"Z-E"}
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: 'Speicher' object has no attribute 'nur_eigenbeleg'
+___________ test_383_ac1_lauf_ersetzt_den_eigenbeleg_ueber_speichere ___________
+tests/test_zuordnung.py:2127: in test_383_ac1_lauf_ersetzt_den_eigenbeleg_ueber_speichere
+    assert _geltend_383(s) == [("Z-E", "R-SPAET")]
+E   AssertionError: assert [('Z-E', 'E-E...', 'R-SPAET')] == [('Z-E', 'R-SPAET')]
+E     
+E     At index 0 diff: ('Z-E', 'E-EIGEN') != ('Z-E', 'R-SPAET')
+E     Left contains one more item: ('Z-E', 'R-SPAET')
+E     Use -v to get more diff
+__________________ test_383_ac1_sammelzahlung_ersetzt_einmal ___________________
+tests/test_zuordnung.py:2136: in test_383_ac1_sammelzahlung_ersetzt_einmal
+    assert _geltend_383(s) == [("Z-E", "R-A"), ("Z-E", "R-B")]
+E   AssertionError: assert [('Z-E', 'E-E...'Z-E', 'R-B')] == [('Z-E', 'R-A...'Z-E', 'R-B')]
+E     
+E     At index 0 diff: ('Z-E', 'E-EIGEN') != ('Z-E', 'R-A')
+E     Left contains one more item: ('Z-E', 'R-B')
+E     Use -v to get more diff
+________________ test_383_ac3_zweiter_eigenbeleg_ersetzt_nichts ________________
+tests/test_zuordnung.py:2143: in test_383_ac3_zweiter_eigenbeleg_ersetzt_nichts
+    assert _geltend_383(s) == [("Z-E", "E-EIGEN")] and zuordnung.lies_ersetzt(s.pfad) == {}
+                                                       ^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_ersetzt'
+_______ test_383_ac3_mit_weiterem_beleg_nimmt_die_zahlung_keine_rechnung _______
+tests/test_zuordnung.py:2153: in test_383_ac3_mit_weiterem_beleg_nimmt_die_zahlung_keine_rechnung
+    assert s.nur_eigenbeleg() == set()
+           ^^^^^^^^^^^^^^^^
+E   AttributeError: 'Speicher' object has no attribute 'nur_eigenbeleg'
+________ test_383_ac3_scheiterndes_ablegen_laesst_den_eigenbeleg_gelten ________
+tests/test_zuordnung.py:2167: in test_383_ac3_scheiterndes_ablegen_laesst_den_eigenbeleg_gelten
+    with pytest.raises(OSError):
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE OSError
+___________ test_383_ac7_ruecknahme_nimmt_die_ersetzung_nie_zurueck ____________
+tests/test_zuordnung.py:2176: in test_383_ac7_ruecknahme_nimmt_die_ersetzung_nie_zurueck
+    assert s.nachreichen("Z-E", "R-SPAET", 4900, JETZT_383, regel="manuell")
+E   AssertionError: assert False
+E    +  where False = nachreichen('Z-E', 'R-SPAET', 4900, '2026-12-20T08:00:00+00:00', regel='manuell')
+E    +    where nachreichen = <belege.zuordnung.Speicher object at 0x109d53c50>.nachreichen
+___________ test_383_rechnung_geloest_eigenbeleg_kommt_nicht_zurueck ___________
+tests/test_zuordnung.py:2189: in test_383_rechnung_geloest_eigenbeleg_kommt_nicht_zurueck
+    assert s.nachreichen("Z-E", "R-SPAET", 4900, JETZT_383, regel="manuell")
+E   AssertionError: assert False
+E    +  where False = nachreichen('Z-E', 'R-SPAET', 4900, '2026-12-20T08:00:00+00:00', regel='manuell')
+E    +    where nachreichen = <belege.zuordnung.Speicher object at 0x109d53ed0>.nachreichen
+_____________________ test_383_eigenbeleg_zahlungen_lesen ______________________
+tests/test_zuordnung.py:2203: in test_383_eigenbeleg_zahlungen_lesen
+    assert zuordnung.lies_eigenbeleg_zahlungen(s.pfad, "2026-06-01", "2026-12-31") == [
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_eigenbeleg_zahlungen'. Did you mean '.lies_belegte_zahlungen' instead of '.lies_eigenbeleg_zahlungen'?
+_ test_383_ac4_lauf_ordnet_die_spaetere_rechnung_zu_und_ersetzt_den_eigenbeleg _
+tests/test_cli.py:233: in test_383_ac4_lauf_ordnet_die_spaetere_rechnung_zu_und_ersetzt_den_eigenbeleg
+    assert AUSGABE.fullmatch(aus) and "1 neu zugeordnet" in aus
+E   AssertionError: assert (<re.Match object; span=(0, 71), match='2 Zahlungen geprüft, 0 neu zugeordnet, 1 insgesam> and '1 neu zugeordnet' in '2 Zahlungen geprüft, 0 neu zugeordnet, 1 insgesamt zugeordnet, 1 offen\n')
+E    +  where <re.Match object; span=(0, 71), match='2 Zahlungen geprüft, 0 neu zugeordnet, 1 insgesam> = <built-in method fullmatch of re.Pattern object at 0x7b4f96c710>('2 Zahlungen geprüft, 0 neu zugeordnet, 1 insgesamt zugeordnet, 1 offen\n')
+E    +    where <built-in method fullmatch of re.Pattern object at 0x7b4f96c710> = re.compile('\\d+ Zahlungen geprüft, \\d+ neu zugeordnet, \\d+ insgesamt zugeordnet, \\d+ offen\\n').fullmatch
+______ test_383_ac4_datev_bestand_deckt_eine_zahlung_mit_eigenbeleg_nicht ______
+tests/test_cli.py:262: in test_383_ac4_datev_bestand_deckt_eine_zahlung_mit_eigenbeleg_nicht
+    assert (s.gedeckte(), s.lese()[1], zuordnung.lies_ersetzt(s.pfad)) == ([], [("T1", "E-EIGEN")], {})
+                                       ^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'belege.zuordnung' has no attribute 'lies_ersetzt'
+_________________ test_383_wortlaute_im_katalog_und_in_der_app _________________
+tests/test_dienst.py:8414: in test_383_wortlaute_im_katalog_und_in_der_app
+    assert {k: texte_de.TEXTE.get(k) for k in WORTLAUTE_383} == WORTLAUTE_383
+E   AssertionError: assert {'anhang.kont...rsetzt': None} == {'anhang.kont...}, am {zeit}'}
+E     
+E     Differing items:
+E     {'beleg.ersetzt': None} != {'beleg.ersetzt': 'Ersetzt durch {datei}, am {zeit}'}
+E     {'zuordnen.zahlung.eigenbeleg': None} != {'zuordnen.zahlung.eigenbeleg': 'Ersetzt den Eigenbeleg'}
+E     {'anhang.konto.eigenbeleg': None} != {'anhang.konto.eigenbeleg': 'Belegt mit Eigenbeleg {datei}'}
+E     {'anhang.konto.eigenbeleg.folge': None} != {'anhang.konto.eigenbeleg.folge': '→ zuordnen, die Rechnung ersetzt ihn'}
+E     Use -v to get more diff
+_____ test_383_ac5_anhang_zu_einer_zahlung_mit_eigenbeleg_schlaegt_sie_vor _____
+tests/test_dienst.py:8429: in test_383_ac5_anhang_zu_einer_zahlung_mit_eigenbeleg_schlaegt_sie_vor
+    assert s["konto"] == {"eigenbeleg": EIGEN_383}
+E   AssertionError: assert {} == {'eigenbeleg'...att-GmbH.pdf'}
+E     
+E     Right contains 1 more item:
+E     {'eigenbeleg': 'Eigenbeleg_2026-12-10_Beispiel-Werkstatt-GmbH.pdf'}
+E     Use -v to get more diff
+_________________ test_383_ac5_zuordnen_ersetzt_den_eigenbeleg _________________
+tests/test_dienst.py:8442: in test_383_ac5_zuordnen_ersetzt_den_eigenbeleg
+    assert antwort.status == 200, await antwort.text()
+E   AssertionError: 404: Not Found
+E   assert 404 == 200
+E    +  where 404 = <ClientResponse(http://127.0.0.1:50940/api/zahlungen/Z-118/zuordnen) [404 Not Found]>\n<CIMultiDictProxy('Content-Type'... 'no-store', 'Content-Length': '14', 'Date': 'Mon, 28 Dec 2026 23:55:12 GMT', 'Server': 'Python/3.15 aiohttp/3.14.5')>\n.status
+_ test_383_ac2_ac6_ersetzter_eigenbeleg_fehlt_in_der_pruefung_und_traegt_ersetzt _
+tests/test_dienst.py:8480: in test_383_ac2_ac6_ersetzter_eigenbeleg_fehlt_in_der_pruefung_und_traegt_ersetzt
+    assert s.nachreichen("Z-383", rechnung, 11900, "2026-12-21T08:00:00+00:00", regel="manuell")
+E   AssertionError: assert False
+E    +  where False = nachreichen('Z-383', 'b7d19d2ae16a380fb36addad12d20bb2c0eb09d646c5d26221f7ed0d077208eb', 11900, '2026-12-21T08:00:00+00:00', regel='manuell')
+E    +    where nachreichen = <belege.zuordnung.Speicher object at 0x10974c690>.nachreichen
+______ test_383_ac2_ersetzter_eigenbeleg_nie_im_paket_die_rechnung_schon _______
+tests/test_uebergaben.py:1368: in test_383_ac2_ersetzter_eigenbeleg_nie_im_paket_die_rechnung_schon
+    assert s.nachreichen("Z-OFFEN", rechnung, 2000, "2026-12-30T08:00:00+00:00", regel="manuell")
+E   AssertionError: assert False
+E    +  where False = nachreichen('Z-OFFEN', 'bb30ac19bb237cb23fa3da1e8236bf5e675f6e99dd1d117065941de03fcb514d', 2000, '2026-12-30T08:00:00+00:00', regel='manuell')
+E    +    where nachreichen = <belege.zuordnung.Speicher object at 0x10974cf50>.nachreichen
+_ test_383_ac5_ac6_anhang_ersetzt_den_eigenbeleg_und_die_belegansicht_sagt_es[chromium] _
+tests/test_oberflaeche.py:11146: in test_383_ac5_ac6_anhang_ersetzt_den_eigenbeleg_und_die_belegansicht_sagt_es
+    await expect(zeile.locator("b")).to_have_text(f"Belegt mit Eigenbeleg {EIGEN_383}")
+E   AssertionError: Locator expected to have text 'Belegt mit Eigenbeleg Eigenbeleg-Werkstatt-383.pdf'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto").locator("b") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto").locator("b")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Beleg hochladen"
+E     - button "? Tastenkürzel"
+E     - button "Konto"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - searchbox
+E     - tablist:
+E       - tab "Anhänge 1" [selected]
+E       - tab "Zahlungen 0"
+E     - tabpanel "Anhänge 1":
+E       - text: Offene Anhänge 1 Anhang
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Zahlung im Konto
+E     - definition: Keine passende
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Hinweis an Claude" [level=3]
+E     - list
+E     - textbox "Hinweis an Claude …"
+E     - button "Senden" [disabled]
+E     - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst. Nur wenn du zu einer Zahlung einen Eigenbeleg verlangst, wird er sofort erstellt und abgelegt.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+_ test_383_ac5_ac6_anhang_ersetzt_den_eigenbeleg_und_die_belegansicht_sagt_es[webkit] _
+tests/test_oberflaeche.py:11146: in test_383_ac5_ac6_anhang_ersetzt_den_eigenbeleg_und_die_belegansicht_sagt_es
+    await expect(zeile.locator("b")).to_have_text(f"Belegt mit Eigenbeleg {EIGEN_383}")
+E   AssertionError: Locator expected to have text 'Belegt mit Eigenbeleg Eigenbeleg-Werkstatt-383.pdf'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" locator("#anhangAngaben dd.konto").locator("b") with timeout 5000ms
+E     - waiting for locator("#anhangAngaben dd.konto").locator("b")
+E   
+E   Aria snapshot:
+E   - banner:
+E     - text: BuHa
+E     - heading "Aufgaben" [level=1]
+E     - navigation:
+E       - link "Aufgaben 1":
+E         - /url: /
+E       - link "Belege":
+E         - /url: /#belege
+E       - link "Übergabe":
+E         - /url: /#uebergabe
+E     - button "Beleg hochladen"
+E     - button "? Tastenkürzel"
+E     - button "Konto"
+E   - main:
+E     - paragraph: "Hier steht alles, was deine Entscheidung braucht: Anhänge, die das Programm nicht sicher als Beleg erkannt hat, und Zahlungen ohne Beleg."
+E     - searchbox
+E     - tablist:
+E       - tab "Anhänge 1" [selected]
+E       - tab "Zahlungen 0"
+E     - tabpanel "Anhänge 1":
+E       - text: Offene Anhänge 1 Anhang
+E       - button "Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text 18.12.":
+E         - text: Beispiel Werkstatt GmbH Ihr Auftrag 2026-118 Scan ohne lesbaren Text
+E         - time: 18.12.
+E     - paragraph: Mit ↑ ↓ durch die Liste, ? zeigt alle Kürzel, Tab wechselt zwischen Anhängen und Zahlungen.
+E     - paragraph: Offener Anhang
+E     - heading "Beispiel Werkstatt GmbH" [level=2]
+E     - paragraph: Ihr Auftrag 2026-118
+E     - link "Anhang ansehen":
+E       - /url: /api/aufgaben/e737e195a8f8d63f3fa27e9ec0b9b5acbac4e3d34fd84fb8bbf42d30f22e4bc9/datei
+E     - paragraph: Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.
+E     - term: Warum offen
+E     - definition: Scan ohne lesbaren Text
+E     - term: Zahlung im Konto
+E     - definition: Keine passende
+E     - term: Eingegangen
+E     - definition: 18.12.2026
+E     - term: Von
+E     - definition: Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>
+E     - term: Datei
+E     - definition: scan-auftrag-118.pdf
+E     - heading "Hinweis an Claude" [level=3]
+E     - list
+E     - textbox "Hinweis an Claude …"
+E     - button "Senden" [disabled]
+E     - paragraph: Claude deutet deinen Hinweis im Hintergrund. Ausgeführt wird nichts, bevor du „Übernehmen“ klickst. Nur wenn du zu einer Zahlung einen Eigenbeleg verlangst, wird er sofort erstellt und abgelegt.
+E     - button "Archivieren"
+E     - button "Weglassen"
+E     - paragraph: "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder."
+Browserstarts: chromium=1, webkit=1, chromium-kanal=0
+=========================== short test summary info ============================
+FAILED tests/test_zuordnung.py::test_383_ac1_nachreichen_ersetzt_den_eigenbeleg_nur_ergaenzend
+FAILED tests/test_zuordnung.py::test_383_ac1_lauf_ersetzt_den_eigenbeleg_ueber_speichere
+FAILED tests/test_zuordnung.py::test_383_ac1_sammelzahlung_ersetzt_einmal - A...
+FAILED tests/test_zuordnung.py::test_383_ac3_zweiter_eigenbeleg_ersetzt_nichts
+FAILED tests/test_zuordnung.py::test_383_ac3_mit_weiterem_beleg_nimmt_die_zahlung_keine_rechnung
+FAILED tests/test_zuordnung.py::test_383_ac3_scheiterndes_ablegen_laesst_den_eigenbeleg_gelten
+FAILED tests/test_zuordnung.py::test_383_ac7_ruecknahme_nimmt_die_ersetzung_nie_zurueck
+FAILED tests/test_zuordnung.py::test_383_rechnung_geloest_eigenbeleg_kommt_nicht_zurueck
+FAILED tests/test_zuordnung.py::test_383_eigenbeleg_zahlungen_lesen - Attribu...
+FAILED tests/test_cli.py::test_383_ac4_lauf_ordnet_die_spaetere_rechnung_zu_und_ersetzt_den_eigenbeleg
+FAILED tests/test_cli.py::test_383_ac4_datev_bestand_deckt_eine_zahlung_mit_eigenbeleg_nicht
+FAILED tests/test_dienst.py::test_383_wortlaute_im_katalog_und_in_der_app - A...
+FAILED tests/test_dienst.py::test_383_ac5_anhang_zu_einer_zahlung_mit_eigenbeleg_schlaegt_sie_vor
+FAILED tests/test_dienst.py::test_383_ac5_zuordnen_ersetzt_den_eigenbeleg - A...
+FAILED tests/test_dienst.py::test_383_ac2_ac6_ersetzter_eigenbeleg_fehlt_in_der_pruefung_und_traegt_ersetzt
+FAILED tests/test_uebergaben.py::test_383_ac2_ersetzter_eigenbeleg_nie_im_paket_die_rechnung_schon
+FAILED tests/test_oberflaeche.py::test_383_ac5_ac6_anhang_ersetzt_den_eigenbeleg_und_die_belegansicht_sagt_es[chromium]
+FAILED tests/test_oberflaeche.py::test_383_ac5_ac6_anhang_ersetzt_den_eigenbeleg_und_die_belegansicht_sagt_es[webkit]
+18 failed, 1 passed, 2109 deselected in 12.11s

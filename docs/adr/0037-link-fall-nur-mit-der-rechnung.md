@@ -24,7 +24,8 @@ geladen“, „Rechnung nur im Kundenportal“ …), legten Archivieren und Zuor
   zugeordnet, die Mail bleibt offen. Das Archiv ist unveränderbar, eine allein archivierte Mail wäre genau der Fehler;
   die Rechnung kann der Nutzer selbst an der Zahlung nachreichen (#85).
 - **Ausnahme:** trägt die Mail selbst Betrag und Nummer, ist sie selbst ein Beleg und kommt bei gescheitertem Abruf wie
-  bisher allein ins Archiv.
+  bisher allein ins Archiv. Als Nummer zählt auch „Receipt #…“ mit Belegwort im Betreff wie in der Erkennung (#358;
+  Nachtrag #425, 2026-12-29: Quittungen von Zahlungsdiensten, deren Link abgelaufen ist).
 
 ## Alternative
 

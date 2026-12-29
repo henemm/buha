@@ -476,15 +476,15 @@ def test_253_relevanz_messen_laesst_hochgeladene_aus(umgebung, tmp_path, monkeyp
 
 # ==== #249: Link-Fall nur mit der Rechnung aus dem Link archivieren (docs/specs/fast/link-fall-zuordnen.md) ==========
 
-def _link_fall_249(text=None):
+def _link_fall_249(text=None, betreff="Ihre Quittung"):
     """Postfach-Attrappe mit einer erfundenen Mail ohne Anhang (m1) und ihr offener Eintrag in der Merkliste."""
     from conftest import TEXT_249
     from test_gmail import postfach_154
 
-    service = postfach_154(m1=("Ihre Quittung", text or TEXT_249))
+    service = postfach_154(m1=(betreff, text or TEXT_249))
     h = cli.kern.sha256(service.rohmails["m1"])
     zustand = {"anhaenge": {h: {"stand": "offen", "grund": erkennung.PER_LINK, "dateiname": "Mail.eml",
-                                "datum": "2027-01-01", "von": "x", "betreff": "Ihre Quittung", "mail_id": "m1",
+                                "datum": "2027-01-01", "von": "x", "betreff": betreff, "mail_id": "m1",
                                 "teil_id": "mail"}}}
     return service, zustand, h
 
@@ -620,3 +620,23 @@ def test_kurzfassung_ac4_ohne_antwort_von_claude_keine_kurzfassung():
 
     assert vorlage.kurzfassung({"angaben": {"betrag": 500, "aussteller": "Druckerei Beispiel"}}) is None
     assert vorlage.kurzfassung({"kurzfassung_am": "2026-12-28T05:20:00+00:00"}) is None
+
+
+# ==== #425: Zahlungsdienst-Quittung mit abgelaufenem Link (erfundene Daten) ===========================================
+
+def test_425_quittung_mit_betrag_und_rautennummer_wird_trotz_abgelaufenem_link_allein_archiviert(tmp_path):
+    from belege import vorlage
+    from belege.archiv import LokalesArchiv
+    from belege.eingang import linkabruf
+
+    link = "https://dashboard.zahlungsdienst.example/receipts/payment/AbC123"
+    text = f"Receipt from Beispiel App\nReceipt #1234-5678\nAmount paid\n9,99 EUR\nView receipt: {link}\n"
+    service, zustand, h = _link_fall_249(text, betreff="Your Beispiel App receipt [#1234-5678]")
+    aufrufe = []
+
+    def abruf(url):
+        aufrufe.append(url)
+        return linkabruf.Ergebnis(None, "", linkabruf.ABGELAUFEN)
+
+    b = vorlage.archiviere(zustand, h, service, LokalesArchiv(tmp_path / "archiv"), tmp_path / "m.jsonl", linkabruf=abruf)
+    assert [e.quell_id for e in b.neu] == ["m1/mail"] and aufrufe == [link] and zustand["anhaenge"] == {}

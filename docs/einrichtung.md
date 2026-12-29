@@ -75,7 +75,8 @@ ausgeführt wird erst auf Klick. Bedienung: In der Aufgabenseite, Reiter „Zahl
 ohne Beleg im Kasten „Hinweis an Claude“ einen Satz schreiben (z. B. „Das ist die Miete für das Lager, Beleg kommt
 von hausverwaltung@beispiel.example“), Rückfragen im selben Feld beantworten und einen Vorschlag mit „Übernehmen“
 oder „Verwerfen“ entscheiden. Gibt es keine Rechnung: „Eigenbeleg für …“ mit dem Anlass schreiben, dann entsteht der Eigenbeleg
-sofort, auch ohne Claude (#361, [ADR-0040](adr/0040-eigenbeleg-aus-dem-hinweis.md)). Ohne `claude = true` deuten nur die festen Regeln;
+sofort, auch ohne Claude (#361, [ADR-0040](adr/0040-eigenbeleg-aus-dem-hinweis.md)). Kommt die Rechnung später doch, ersetzt sie beim Zuordnen den Eigenbeleg
+(#383, [ADR-0045](adr/0045-rechnung-ersetzt-eigenbeleg.md)); er bleibt im Archiv. Ohne `claude = true` deuten nur die festen Regeln;
 passt keine, bleibt der Hinweis auf „Claude liest …“ stehen. „Nicht gedeutet“ erscheint erst, wenn Claude dreimal
 scheitert. Ohne Abschnitt bleibt Claude aus:
 

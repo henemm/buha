@@ -211,14 +211,14 @@ class LinkFehler(Exception):
 
 def mit_rechnung(fund: Fund, linkabruf=None, regeln=None) -> list[Fund]:
     """#249: Was ins Archiv kommt: bei einer Mail mit Rechnungslink erst die Datei aus dem Link, dann die Mail; sonst
-    der Fund allein. Lässt sich keine Rechnung laden: LinkFehler, außer die Mail trägt selbst Betrag und Nummer (dann
-    allein). Ohne `linkabruf` wird nichts geladen."""
+    der Fund allein. Lässt sich keine Rechnung laden: LinkFehler, außer die Mail trägt selbst Betrag und Nummer (#425:
+    auch „Receipt #…“; dann allein). Ohne `linkabruf` wird nichts geladen."""
     if linkabruf is None or fund.teil_id != MAIL_TEIL or not erkennung.rechnungslinks(fund.text):
         return [fund]
     link, grund = mit_link(fund, linkabruf, regeln or erkennung.Regeln(), erkennung.Bekannt())
     if link is not None:
         return [link, fund]
-    if erkennung.BETRAG.search(fund.text) and erkennung.MAIL_NUMMER.search(fund.text):
+    if erkennung.nennt_betrag_und_nummer(fund.info.get("betreff") or "", fund.text):
         return [fund]
     raise LinkFehler(grund)
 

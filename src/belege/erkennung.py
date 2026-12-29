@@ -423,6 +423,12 @@ def _rechnungslink(url: str) -> bool:
             and not NIE_OEFFNEN.search(url) and not NIE_OEFFNEN_PFADTEIL.search(teile.path))
 
 
+def nennt_betrag_und_nummer(betreff: str, text: str) -> bool:
+    """#425: Die Mail nennt selbst Betrag und Nummer, auch als „Receipt #…“ mit Belegwort im Betreff (#358)."""
+    raute = BELEGWORT.search(betreff or "") and (RAUTE_NUMMER.search(text) or RAUTE_NUMMER.search(betreff))
+    return bool(BETRAG.search(text) and (MAIL_NUMMER.search(text) or raute))
+
+
 def beurteile_mail(betreff: str, text: str, regeln: Regeln, bekannt: Bekannt, *, massenmail: bool = False) -> Urteil:
     """BELEG nur, wenn alles zusammen passt: Belegwort im Betreff, Betrag und Nummer im Text (#358: auch „#…“, dann auch
     im Betreff), keine Massenmail, keine Werbung, kein fremder Empfänger. Im Zweifel UNKLAR; ohne Belegwort im Betreff und ohne Angaben KEIN_BELEG."""

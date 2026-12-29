@@ -530,6 +530,11 @@ ohne Herunter- und Hochladen.
   gibt keine Rechnung“ mit Gegenstand und jede unklare Form ergeben den Vorschlag `{"aktion": "eigenbeleg", "empfaenger", "gegenstand"}`. Denselben Vorschlag darf Claude machen (`hinweis_claude`, nur der Gegenstand kommt aus der Antwort). Fehler: 409 `lauf` oder
   `vergeben`, 503 `archiv`; dann ist nichts gespeichert. `auslesen` liest den festen Kopf wieder ein, `kontierung` schlägt
   nie einen Steuerschlüssel vor.
+- **Rechnung ersetzt den Eigenbeleg (#383, ADR-0045):** Kommt zu einer Zahlung, die nur einen Eigenbeleg hat, später die echte
+  Rechnung, ersetzt sie ihn beim Zuordnen (Grund `ersetzt`). Der Eigenbeleg bleibt unverändert im Archiv (GoBD), gilt aber nicht mehr.
+  Ein offener Anhang schlägt die Zahlung mit Eigenbeleg vor, die Belegansicht zeigt „ersetzt“. Der tägliche Lauf sieht solche
+  Zahlungen als offen für die Regeln, für die DATEV-Deckung gilt der Eigenbeleg weiter. Spec:
+  [docs/specs/fast/rechnung-ersetzt-eigenbeleg.md](specs/fast/rechnung-ersetzt-eigenbeleg.md).
 - **Oberfläche für Hinweise zu Zahlungen (#208, Teil von #204):** Im Detail einer offenen Zahlung ohne Beleg (Aufgabenseite,
   Reiter „Zahlungen“) steht direkt unter den Angaben der Kasten „Hinweis an Claude“ (`web/app.js`, `index.html`,
   `app.css`; Texte in `texte_de.py`). Der Betreiber schreibt einen Satz; der Verlauf erscheint als Gespräch: Hinweis,
@@ -800,8 +805,9 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   Nur lesender GET ohne Anmeldung, mit Größen- und Zeitgrenze; Abbestell-, Tracking-, Signatur- und Social-Media-Links
   zählen nicht als Rechnungslinks. Erkennt die Belegerkennung die geladene Datei (PDF oder E-Rechnung XML), wird sie
   zusammen mit der Mail archiviert (`<mail_id>/link` und `<mail_id>/mail`). Sonst bleibt die Mail offen mit genauem
-  Grund („Rechnung nur im Kundenportal“ bei Anmeldeseite oder 401/403, „Rechnung per Link nicht erreichbar“,
-  „Link-Datei: <Grund der Erkennung>“); offene Einträge mit altem Grund bekommen den neuen, weggelassene bleiben
+  Grund („Rechnung nur im Kundenportal“ bei Anmeldeseite oder 401/403, „Rechnungslink abgelaufen, beim Anbieter
+  neu anfordern“ bei 410 (#425, etwa Quittungslinks von Zahlungsdiensten nach 30 Tagen), „Rechnung per Link nicht
+  erreichbar“, „Link-Datei: <Grund der Erkennung>“); offene Einträge mit altem Grund bekommen den neuen, weggelassene bleiben
   unverändert. Der Probelauf (`--trocken`) ruft Links lesend ab.
 - **Abrufweg je Anbieter (#243, ADR-0036).** Rechnungen, die nicht von selbst ins Belegpostfach kommen, holt der erste
   tragfähige Weg aus der Rangfolge Mail, Link in der Mail, Schnittstelle, Kundenbereich; alle Wege enden in

@@ -245,7 +245,8 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     alle = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in eintraege)]
     gesperrt = zuordnung.ganze_rechnung(gesperrt, alle)  # samt markierten: deren Sperre gilt auch für ihre Doppel
     belege = [(s, a) for s, a in alle if s not in markiert]
-    vergeben = {x for p in alte for x in p}
+    eigen = speicher.nur_eigenbeleg()  # #383: für die Regeln offen, die neue Rechnung ersetzt den Eigenbeleg
+    vergeben = {x for p in alte for x in p} - eigen
     paare = zuordnung.ordne_zu(transaktionen, belege, vergeben, speicher.bestaetigte(), gesperrt)
     vergeben |= {x for p in paare for x in p[:2]}
     sammel = zuordnung.ordne_sammel_zu(transaktionen, belege, vergeben, gesperrt)  # #140
@@ -260,16 +261,17 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     speicher.speichere(neu, paare, jetzt)
     geprueft = zuordnung.zahlungen(transaktionen)
     zugeordnet = {f for f, _ in alte} | {p[0] for p in paare}
+    ersetzt = sum(f in eigen and f in {p[0] for p in paare} for f, _ in alte)  # #383: diese Eigenbelege gelten nicht mehr
     gedeckt, datev = [], set()
     if bestand is not None:
-        frei = vergeben | {x for p in paare for x in p[:2]} | speicher.datev_vergeben()
+        frei = vergeben | eigen | {x for p in paare for x in p[:2]} | speicher.datev_vergeben()  # #383: nicht durch DATEV
         gesperrt = zuordnung.ganze_rechnung(gesperrt, [*alle, *bestand])
         bestand = [(s, a) for s, a in bestand if s not in markiert]
         gedeckt = zuordnung.ordne_datev_zu(transaktionen, belege, bestand, frei, speicher.bestaetigte(), gesperrt)
         speicher.decke(gedeckt, jetzt)
         datev = {t["finom_id"] for t in geprueft} & {f for f, _ in speicher.gedeckte()} - zugeordnet
     offen = sum(t["finom_id"] not in zugeordnet | datev for t in geprueft)
-    print(f"{len(geprueft)} Zahlungen geprüft, {len(paare)} neu zugeordnet, {len(alte) + len(paare)} insgesamt zugeordnet, "
+    print(f"{len(geprueft)} Zahlungen geprüft, {len(paare)} neu zugeordnet, {len(alte) - ersetzt + len(paare)} insgesamt zugeordnet, "
           f"{offen} offen")
     if bestand is not None:
         print(f"{len(datev)} bei DATEV gedeckt ({len(gedeckt)} neu)")

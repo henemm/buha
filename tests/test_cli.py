@@ -219,6 +219,49 @@ def test_375_sperre_gilt_fuer_das_doppel_auch_wenn_die_datei_danach_kein_beleg_i
     assert (s.lese()[1], s.gedeckte()) == ([], [])
 
 
+def test_383_ac4_lauf_ordnet_die_spaetere_rechnung_zu_und_ersetzt_den_eigenbeleg(tmp_path, capsys):
+    """Echter Weg: T1 trägt nur einen Eigenbeleg, die Rechnung a.pdf liegt im Archiv; `zuordnen` hängt sie an T1."""
+    from belege import zuordnung
+
+    cfg = _zuordnen_bestand(tmp_path)
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    assert s.nachreichen("T1", "E-EIGEN", 11900, "2026-04-11T08:00:00+00:00", regel="eigenbeleg")
+    vorher = _stand(tmp_path)
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    aus = capsys.readouterr().out
+    assert AUSGABE.fullmatch(aus) and "1 neu zugeordnet" in aus
+    [(fid, sha)] = s.lese()[1]
+    assert fid == "T1" and sha != "E-EIGEN"
+    assert zuordnung.lies_ersetzt(s.pfad) == {"E-EIGEN": {"zeit": zuordnung.lies_ersetzt(s.pfad)["E-EIGEN"]["zeit"], "durch": sha}}
+    assert sorted(_paare(tmp_path)) == [("T1", 11900, "eigenbeleg"), ("T1", 11900, "name")]  # beide Zeilen stehen da
+    assert _stand(tmp_path) == vorher
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert "0 neu zugeordnet, 1 insgesamt zugeordnet" in capsys.readouterr().out
+
+
+def test_383_ac4_datev_bestand_deckt_eine_zahlung_mit_eigenbeleg_nicht(tmp_path, capsys):
+    """Die Rechnung liegt nur im DATEV-Bestand: T1 bleibt beim Eigenbeleg, keine Deckung."""
+    from belege import zuordnung
+    from conftest import text_pdf
+
+    (tmp_path / "config.toml").write_text(CONFIG + '[erkennung]\nbestand = "bestand"\n', encoding="utf-8")
+    cfg = ["--config", str(tmp_path / "config.toml")]
+    (tmp_path / "bestand").mkdir()
+    (tmp_path / "bestand" / "a.pdf").write_bytes(text_pdf(["Beispiel Software GmbH", "Erfundene Straße 1, 12345 Musterstadt",
+                                                           "Rechnungsdatum: 03.04.2026", "1 Lizenz 119,00 €", "MwSt 19 %",
+                                                           "Gesamtbetrag 119,00 €"]))
+    bewegungen.Speicher(tmp_path / "bewegungen.sqlite").speichere(
+        [_bewegung("T1", 119.0, "Outgoing", "Completed", "Beispiel Software GmbH")], "2026-04-11T05:17:00+00:00")
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    assert s.nachreichen("T1", "E-EIGEN", 11900, "2026-04-11T08:00:00+00:00", regel="eigenbeleg")
+    capsys.readouterr()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert "0 bei DATEV gedeckt (0 neu)" in capsys.readouterr().out
+    assert (s.gedeckte(), s.lese()[1], zuordnung.lies_ersetzt(s.pfad)) == ([], [("T1", "E-EIGEN")], {})
+
+
 def test_19_ac8_ohne_tabelle_transaktion(tmp_path, capsys):
     (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
     assert main(["--config", str(tmp_path / "config.toml"), "zuordnen"]) == 0

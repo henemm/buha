@@ -11121,6 +11121,50 @@ async def test_377_bei_eigenbeleg_nur_kein_beleg(pruef_seite):
     await expect(seite.locator("#nichtFalsch")).to_be_visible()
 
 
+# ---- #383: Spätere Rechnung ersetzt den Eigenbeleg (ADR-0045) ------------------------------------------------------
+# Erfunden: Z-AUS (−4,90 €, Beispiel Werkstatt GmbH, vor 30 Tagen) trägt nur einen Eigenbeleg; der offene Anhang
+# scan-auftrag-118.pdf passt dazu.
+
+EIGEN_383 = "Eigenbeleg-Werkstatt-383.pdf"
+
+
+def vorbereiten_383():
+    async def vorher(seite):
+        from test_dienst import _eigenbeleg_383
+
+        await vorbereiten_167()(seite)
+        _eigenbeleg_383(seite.m, "Z-AUS", 490, datum=tag_vor(30), name=EIGEN_383)
+    return vorher
+
+
+async def test_383_ac5_ac6_anhang_ersetzt_den_eigenbeleg_und_die_belegansicht_sagt_es(anhaenge_seite, tmp_path):
+    # GIVEN BuHa (1440 px), der offene Anhang passt zur Zahlung mit Eigenbeleg
+    seite = await anhaenge_seite(_standard_167("scan-auftrag-118.pdf"), zahlungen=zahlungen_219(), vorher=vorbereiten_383())
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
+    # THEN die Zeile „Zahlung im Konto“ nennt den Eigenbeleg und die Folge
+    zeile = konto_219(seite)
+    await expect(zeile.locator("b")).to_have_text(f"Belegt mit Eigenbeleg {EIGEN_383}")
+    await expect(zeile.locator("small")).to_have_text("→ zuordnen, die Rechnung ersetzt ihn")
+    await expect(zeile).to_have_class(re.compile(r"\bok\b"))
+    # THEN der Kasten zeigt die Zahlung mit der Marke, ohne „Ansehen“ (sie steht nicht unter den offenen Zahlungen)
+    v = zahlung_vorschlag_171(seite, "Beispiel Werkstatt GmbH")
+    await expect(v).to_have_count(1)
+    await expect(v.get_by_text("Ersetzt den Eigenbeleg", exact=True)).to_be_visible()
+    await expect(v.get_by_role("button", name="Ansehen", exact=True)).to_have_count(0)
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    await seite.screenshot(path=str(tmp_path / "383-anhang.png"))
+    # WHEN „Zuordnen“ THEN verschwindet der Anhang aus den Aufgaben
+    await v.get_by_role("button", name="Zuordnen", exact=True).click()
+    await expect(seite.locator("#leiste")).to_be_visible()
+    await expect(anhang_zeile(seite, "scan-auftrag-118.pdf")).to_have_count(0)
+    # WHEN die Belegansicht den Eigenbeleg zeigt THEN „Ersetzt durch …, am …“ statt „Kein Beleg“
+    await seite.locator("#navBelege").click()
+    await seite.locator("#belegZeilen").get_by_text(EIGEN_383).first.click()
+    await expect(seite.locator("#belegZeiten")).to_contain_text("Ersetzt durch scan-auftrag-118.pdf, am")
+    await expect(seite.locator("#belegZeiten")).not_to_contain_text("Kein Beleg")
+    await seite.screenshot(path=str(tmp_path / "383-beleg.png"))
+
+
 # ---- #365 Knopf „Eigenbeleg erstellen“ an der Zahlung ----
 
 def eigenbeleg_fenster_365(seite):
@@ -11196,3 +11240,41 @@ async def test_365_fehler_bleibt_im_fenster_und_nichts_wird_abgelegt(anhaenge_se
     await expect(fenster).to_be_visible()
     await expect(zahlung_zeilen(seite)).to_have_count(2)
     assert seite.m.index() == []
+
+
+# ==== #425: Quittung eines Zahlungsdienstes mit abgelaufenem Link (erfundene Daten, echter Weg ohne Netz) =============
+
+LINK_425 = "https://dashboard.zahlungsdienst.example/receipts/payment/AbC123"
+BETREFF_425 = "Your Beispiel App receipt [#1234-5678]"
+
+
+async def _seite_425(anhaenge_seite, monkeypatch, text):
+    from conftest import abruf_249, link_fall
+
+    from belege.eingang import linkabruf
+
+    monkeypatch.setattr(linkabruf, "lade", abruf_249(None, linkabruf.ABGELAUFEN))
+
+    async def vorher(seite):
+        seite.h425 = link_fall(seite.m, betreff=BETREFF_425, text=text)
+
+    seite = await anhaenge_seite([], vorher=vorher)
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    return seite
+
+
+async def test_425_abgelaufener_link_ohne_betrag_sagt_es_am_anhang(anhaenge_seite, monkeypatch):
+    seite = await _seite_425(anhaenge_seite, monkeypatch, f"Receipt from Beispiel App\nView receipt: {LINK_425}\n")
+    await knopf(seite, "Archivieren").click()
+    satz = seite.locator("#anhang").get_by_text(re.compile("Rechnungslink abgelaufen, beim Anbieter neu anfordern"))
+    await expect(satz).to_be_visible()
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    assert seite.m.zustand()["anhaenge"][seite.h425]["stand"] == "offen"
+
+
+async def test_425_quittung_mit_betrag_und_nummer_wird_trotz_abgelaufenem_link_archiviert(anhaenge_seite, monkeypatch):
+    text = f"Receipt from Beispiel App\nReceipt #1234-5678\nAmount paid\n9,99 EUR\nView receipt: {LINK_425}\n"
+    seite = await _seite_425(anhaenge_seite, monkeypatch, text)
+    await knopf(seite, "Archivieren").click()
+    await expect(anhang_zeilen(seite)).to_have_count(0)
+    assert seite.h425 not in seite.m.zustand()["anhaenge"]

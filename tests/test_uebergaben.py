@@ -1354,6 +1354,26 @@ def test_375_schon_uebergeben_und_dann_kein_beleg_steht_in_der_anleitung(tmp_pat
     assert "; heute kein Beleg" in _anleitung(tmp_path / "probe")
 
 
+# ==== #383: ersetzter Eigenbeleg kommt nicht ins Paket, die Rechnung schon ===========================================
+def test_383_ac2_ersetzter_eigenbeleg_nie_im_paket_die_rechnung_schon(tmp_path):
+    cfg, shas, k = _bestand(tmp_path)
+    from belege import uebergaben
+
+    grenzen = date(2026, 10, 1), date(2026, 12, 31)
+    gebucht = uebergaben.bestand(k, *grenzen)[0]
+    eigen, rechnung = gebucht[0]["sha256"], gebucht[1]["sha256"]
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    assert s.nachreichen("Z-OFFEN", eigen, 2000, "2026-12-29T08:00:00+00:00", regel="eigenbeleg")
+    archiv = {p: p.read_bytes() for p in (tmp_path / "archiv").rglob("*") if p.is_file()}
+    assert s.nachreichen("Z-OFFEN", rechnung, 2000, "2026-12-30T08:00:00+00:00", regel="manuell")
+    neu = {g["sha256"] for g in uebergaben.bestand(k, *grenzen)[0]}
+    assert eigen not in neu and rechnung in neu and len(neu) == len(gebucht) - 1
+    assert _echt(cfg) == 0
+    im_paket = {z[0] for z in _abfrage(tmp_path, "SELECT sha256 FROM uebergabe_beleg")}
+    assert eigen not in im_paket and rechnung in im_paket
+    assert {p: p.read_bytes() for p in archiv} == archiv  # Original unverändert
+
+
 # ==== #376 Neue Kreditoren im Paket (Spec docs/specs/datev/neue-kreditoren-im-paket.md), AC-1 bis AC-8 ==================
 
 MUSTER = (70012, "Muster Druck GmbH")
