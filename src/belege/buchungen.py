@@ -53,7 +53,7 @@ def lies_angaben(pfad: Path) -> dict:
     try:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'beleg_angaben'").fetchone():
             return {}
-        zeilen = db.execute("SELECT sha256, angaben FROM beleg_angaben WHERE programm = ?", (PROGRAMM,)).fetchall()
+        zeilen = db.execute("SELECT sha256, angaben FROM beleg_angaben").fetchall()  # #446: jüngster Stand, bis der Lauf neu liest
     finally:
         db.close()
     angaben = {}

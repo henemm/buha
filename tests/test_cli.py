@@ -1760,3 +1760,25 @@ def _sperre_frei(tmp_path) -> int:
     with open(tmp_path / "lauf.lock", "a") as f:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wirft BlockingIOError, wenn der Befehl sie hielte
     return 0
+
+
+def test_446_veralteter_zwischenstand_wird_neu_gelesen_und_zugeordnet(tmp_path):
+    """#446: Ein Zwischenstand aus einem älteren Stand des Auslesens (hier: falscher Betrag, gespeichert unter dem alten
+    Programmnamen) gilt nicht mehr: der Lauf liest den Beleg neu und ordnet ihn nach der neuen Lesart zu."""
+    from belege import auslesen, zuordnung
+    from belege.auslesen import Angaben
+
+    cfg = _zuordnen_bestand(tmp_path)
+    sha = next(e.sha256 for e in manifest.lese_index(tmp_path / "manifest.jsonl") if e.dateiname == "a.pdf")
+    alt = Angaben(brutto=auslesen.Decimal("100.00"), aussteller="Beispiel Software GmbH", datum="2026-04-03")
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").speichere({sha: alt}, [], "2026-04-11T05:17:00+00:00")
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    db.execute("UPDATE beleg_angaben SET programm = ?", (zuordnung.PROGRAMM,))  # so liegt es heute auf dem Server
+    db.commit()
+    db.close()
+    assert main(cfg + ["zuordnen"]) == 0
+    assert ("T1", 11900, "name") in _paare(tmp_path) or ("T1", 11900, "eindeutig") in _paare(tmp_path)
+    db = sqlite3.connect(tmp_path / "bewegungen.sqlite")
+    stand = db.execute("SELECT programm, angaben FROM beleg_angaben WHERE sha256 = ?", (sha,)).fetchone()
+    db.close()
+    assert stand[0] == zuordnung.ANGABEN and json.loads(stand[1])["brutto"] == "119.00"
