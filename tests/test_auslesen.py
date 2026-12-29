@@ -1035,3 +1035,18 @@ def test_439_rechnungsbetrag_statt_zu_zahlendem_betrag():
 def test_439_ohne_vormonat_bleibt_der_gesamtbetrag():
     text = "\n".join(["Musterfunk GmbH", "Rechnungsbetrag 40,00", "Zu zahlender Betrag 75,00"])
     assert _aus_text(text, EIGENE).brutto == Decimal("75.00")
+
+
+# #443: Beschriftungen untereinander, die Beträge erst danach – Gesamtbetrag (Brutto) statt Zwischensumme
+LADESAEULE = ["Musterstrom GmbH", "Quittung", "Ladekosten: 10,00 €", "Zwischensumme (Netto)", "Mehrwertsteuer (19%)",
+              "Gesamtbetrag (Brutto)", "10,00 €", "1,90 €", "11,90 €"]
+
+
+def test_443_beschriftungen_ueber_den_betraegen():
+    a = _aus_text("\n".join(LADESAEULE), EIGENE)
+    assert (a.brutto, a.netto, a.steuer) == (Decimal("11.90"), Decimal("10.00"), Decimal("1.90"))
+
+
+def test_443_gleicher_aufbau_ohne_netto_zeile_bleibt_unveraendert():
+    a = _aus_text("\n".join(["Musterstrom GmbH", "Quittung", "Gesamtbetrag (Brutto)", "11,90 €"]), EIGENE)
+    assert a.brutto == Decimal("11.90")
