@@ -204,7 +204,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         # #207: Begründungen der Regel zum Hinweis eines Anhangs
         # #359: Kurzfassung des offenen Anhangs in der Detailansicht
         "anhang.kurz.an": "Gezahlt an", "anhang.kurz.wofuer": "Wofür", "anhang.kurz.betrag": "Betrag",
-        "anhang.kurz.datum": "Datum", "anhang.kurz.nummer": "Nummer", "anhang.kurz.vorschlag": "Was zu tun ist",
+        "anhang.kurz.datum": "Datum", "anhang.kurz.nummer": "Nummer",
         "anhang.regel.archivieren": "Im Hinweis steht „{wort}“. Vorschlag: Archivieren.",
         "anhang.regel.weglassen": "Im Hinweis steht „{wort}“. Vorschlag: Weglassen.",
         "anhang.regel.zuordnen": "Der Hinweis nennt die Zahlung an {name}. Vorschlag: Archivieren und dieser Zahlung zuordnen.",
@@ -314,6 +314,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
     "notiz.28.satz": "Ist „Stimmt so“ bei einer Buchung gesperrt, steht direkt darüber, was noch fehlt.",  # #435
     "notiz.28.punkt.1": "Lieferanten, die beim Steuerbüro schon angelegt sind, aber noch keine Buchung haben, erkennt BuHa jetzt auch.",
+    "notiz.29.satz": "Bei offenen Anhängen steht jetzt der passende Knopf mit seiner Folge, statt einer Anleitung.",  # #457
+    "notiz.29.punkt.1": "Eine Mail ohne Datei bietet „Rechnung hochladen“ an; danach wird die Mail weggelassen.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
@@ -1141,9 +1143,20 @@ NEUE_WORTLAUTE_13 = {
                            "erkannt hat, und Zahlungen ohne Beleg.",  # #202
     "anhaenge.titel": "Offene Anhänge", "anhaenge.anzahl.eins": "1 Anhang", "anhaenge.anzahl.viele": "{n} Anhänge",
     "anhang.titel": "Offener Anhang", "anhang.ansehen": "Anhang ansehen",
-    "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
     "anhang.grund": "Warum offen", "anhang.archivieren": "Archivieren", "anhang.weglassen": "Weglassen",
-    "anhang.hinweis": "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder.",
+    "anhang.archivieren.folge": "Kommt unveränderbar ins Archiv",
+    "anhang.weglassen.folge": "Kein Beleg, verschwindet aus der Liste",
+    "anhang.zuordnen": "Archivieren und zuordnen",
+    "anhang.zuordnen.folge": "Wird der Zahlung vom {tag} ({betrag}) zugeordnet",
+    "anhang.zuordnen.folge.eigenbeleg": "Wird der Zahlung vom {tag} ({betrag}) zugeordnet, ersetzt den Eigenbeleg",
+    "anhang.hochladen": "Rechnung hochladen",
+    "anhang.hochladen.folge": "Du wählst die Datei; sie kommt ins Archiv, diese Mail wird weggelassen",
+    "anhang.mail_archivieren": "Mail archivieren",
+    "anhang.mail_archivieren.folge": "Wenn die Rechnung im Mailtext steht",
+    "anhang.mail_ansehen": "Mail ansehen",
+    "anhang.keine_datei": "Anhang",
+    "anhang.keine_datei.wert": "Keine Datei, die Rechnung hängt nicht an",
+    "anhang.ohne_zahlung.folge": "nur archivieren, nicht zuordnen",
     "anhang.weggelassen": "Weggelassen: {datei}", "anhang.rueckgaengig": "Rückgängig", "anhang.archiviert": "Archiviert: {datei}",
     "anhang.fehler.lauf": "Gerade arbeitet ein anderer Vorgang auf dem Server (zum Beispiel der tägliche Lauf). Versuche es in ein paar Minuten noch einmal.",
     "anhang.fehler.weg": "Diesen Anhang gibt es im Postfach nicht mehr.",
@@ -6302,11 +6315,11 @@ WORTLAUTE_251 = {"aufgaben.suche": "Suchen: Name, Betreff, Zweck, Betrag",
 WORTLAUTE_219 = {
     "anhang.konto": "Zahlung im Konto",
     "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
-    "anhang.konto.offen.folge": "→ unten archivieren und zuordnen",
+    "anhang.konto.offen.folge": "gefunden im Konto",
     "anhang.konto.spaeter": "Noch nicht prüfbar",
     "anhang.konto.spaeter.folge": "Konto reicht erst bis {tag}",
     "anhang.konto.belegt": "Schon belegt mit {datei}",
-    "anhang.konto.belegt.folge": "→ wahrscheinlich doppelt, weglassen",
+    "anhang.konto.belegt.folge": "wahrscheinlich doppelt",
     "anhang.konto.keine": "Keine passende",
 }
 
@@ -8421,7 +8434,7 @@ async def test_377_eigenbeleg_ist_in_den_vorschlaegen_gekennzeichnet(buchungen_c
 EIGEN_383 = "Eigenbeleg_2026-12-10_Beispiel-Werkstatt-GmbH.pdf"
 WORTLAUTE_383 = {
     "anhang.konto.eigenbeleg": "Belegt mit Eigenbeleg {datei}",
-    "anhang.konto.eigenbeleg.folge": "→ zuordnen, die Rechnung ersetzt ihn",
+    "anhang.konto.eigenbeleg.folge": "die Rechnung ersetzt ihn",
     "zuordnen.zahlung.eigenbeleg": "Ersetzt den Eigenbeleg",
     "beleg.ersetzt": "Ersetzt durch {datei}, am {zeit}",
 }

@@ -1694,7 +1694,7 @@ def test_kurzfassung_ac3_relevanz_fragt_gepruefte_und_hochgeladene_einmal_nach(t
     anhaenge = m.zustand()["anhaenge"]
     for e in (anhaenge[m.sha("rechnungsvorschlag.pdf")], anhaenge[h]):
         assert e["stand"] == "offen" and "automatisch" not in e
-        assert e["kurzfassung"] == {"an": "Beispiel GmbH"} and e["vorschlag"] == "Beleg ablegen." and e["kurzfassung_am"]
+        assert e["kurzfassung"] == {"an": "Beispiel GmbH"} and "vorschlag" not in e and e["kurzfassung_am"]  # #457
     assert len(claude.aufrufe) == 2
     assert main(cfg + ["relevanz"]) == 0 and len(claude.aufrufe) == 2  # ein zweiter Lauf fragt nicht wieder
 
