@@ -282,3 +282,76 @@ def test_207_ac6_fehler_des_aufrufs_nur_die_art_im_protokoll(fall, art, monkeypa
 
 def test_207_schluessel_mit_doppelpunkt():
     assert anhanghinweis.schluessel(SHA) == "anhang:" + SHA
+
+
+# ==== #472: genannte Zahlung auch mit Beleg, Name auch zusammengezogen =================================================
+# Alle Namen, Dateien und Beträge erfunden.
+
+ANBIETER = "BEISPIEL-HOST.NET* X1"
+MAIL = {"sha256": "cd" * 32, "dateiname": "verlaengerung-info.html", "format": "sonstig"}
+
+
+def _belegt(fid="BELEGT", gegen=ANBIETER, betrag=-1200, datum="2026-12-04", beleg=None):
+    return {**_z(fid, gegen, betrag, datum, "Domain"), "beleg": dict(beleg or MAIL)}
+
+
+@pytest.mark.parametrize("text", ["Such nach Beispielhost", "such nach BEISPIELHOST!", "Beispiel Host", "beispielhostnet"])
+def test_472_ac1_name_auch_zusammengezogen_ohne_satzzeichen(text):
+    assert [z["finom_id"] for z in anhanghinweis.auswahl(text, [], [_z("Z1", ANBIETER)])] == ["Z1"]
+
+
+@pytest.mark.parametrize("text,ja", [("Such nach Beispiel", True), ("Host", True), ("Beispielhosting", False),
+                                     ("nethost", False), ("Beispielhos", False), ("Hostbeispiel", False)])
+def test_472_ac1_zusammengezogen_nur_ganz_und_der_reihe_nach(text, ja):
+    # ein Namenswort allein trifft wie bisher; zusammengezogen nur lückenlos, ganz und in der Reihenfolge
+    assert bool(anhanghinweis.auswahl(text, [], [_z("Z1", ANBIETER)])) is ja
+
+
+def test_472_ac2_belegte_zahlung_vorgelegt_wenn_name_oder_betrag_genannt():
+    belegte = [_belegt(), _belegt("BETRAG", "Ganz Anders", -4990, "2026-11-01"), _belegt("FREMD", "Unbeteiligt AG", -100)]
+    aus = anhanghinweis.auswahl("Such nach Beispielhost oder die 49,90", [], [_z("OFFEN", datum="2026-12-05")], belegte)
+    assert [z["finom_id"] for z in aus] == ["BELEGT", "BETRAG"]
+
+
+def test_472_ac4_ohne_nennung_keine_belegte_zahlung_und_auswahl_wie_bisher():
+    offene = [_z("ALT", datum="2026-10-01"), _z("VOR", "Vorschlag KG", -700)]
+    text = "Die für Werkzeuge"
+    assert anhanghinweis.auswahl(text, [offene[1]], offene, [_belegt()]) == anhanghinweis.auswahl(text, [offene[1]], offene)
+    assert [z["finom_id"] for z in anhanghinweis.auswahl(text, [offene[1]], offene)] == ["VOR", "ALT"]
+
+
+def test_472_ac2_eingabe_nennt_den_bisherigen_beleg_ohne_pruefsumme():
+    e = anhanghinweis.eingabe(ANHANG, HINWEIS, [_z("OFFEN"), _belegt()])
+    assert "bisheriger_beleg" not in _zeile(e, "Zahlung 1: ")
+    assert json.loads(_zeile(e, "Zahlung 2: ").removeprefix("Zahlung 2: ")) == {
+        "datum": "2026-12-04", "betrag": "-12,00 EUR", "gegenpartei": ANBIETER, "verwendungszweck": "Domain",
+        "bisheriger_beleg": {"dateiname": "verlaengerung-info.html", "format": "sonstig"}}
+    assert MAIL["sha256"] not in e and "BELEGT" not in e
+    assert "bisheriger_beleg" in anhanghinweis.ANWEISUNG  # Claude weiß, was „zuordnen“ dann heißt
+
+
+def test_472_ac3_zuordnen_zur_belegten_zahlung_ersetzt_den_bisherigen_beleg():
+    v = _pruefe({"aktion": "zuordnen", "zahlung": 2, "begruendung": BEGR}, zahlungen=[_z("OFFEN"), _belegt()])
+    assert v["aktion"] == {"aktion": "zuordnen", "finom_id": "BELEGT", "gegenpartei": ANBIETER, "betrag": -1200,
+                           "datum": "2026-12-04", "ersetzt": MAIL["sha256"], "ersetzt_datei": MAIL["dateiname"],
+                           "von": "claude", "modell": "sonnet"}
+    offen = _pruefe({"aktion": "zuordnen", "zahlung": 1, "begruendung": BEGR}, zahlungen=[_z("OFFEN"), _belegt()])
+    assert "ersetzt" not in offen["aktion"]
+
+
+def test_472_ac3_quelle_zu_einer_belegten_zahlung_bleibt_moeglich():
+    v = _pruefe({"aktion": "quelle", "zahlung": 1, "begruendung": BEGR}, zahlungen=[_belegt()])
+    assert v["aktion"]["finom_id"] == "BELEGT" and "ersetzt" not in v["aktion"]
+
+
+def test_472_deute_legt_die_belegte_zahlung_vor():
+    gesehen = []
+
+    def aufruf(befehl, *, eingabe, zeitgrenze, env, cwd):
+        gesehen.append(eingabe)
+        return subprocess.CompletedProcess(befehl, 0, _aus({"aktion": "zuordnen", "zahlung": 1, "begruendung": BEGR}), "")
+
+    ergebnis = anhanghinweis.deute(ANHANG, [_e(1, "hinweis", "Such nach Beispielhost")], [], [], belegte=[_belegt()],
+                                   aufruf=aufruf)
+    assert ergebnis["aktion"]["ersetzt"] == MAIL["sha256"]
+    assert "verlaengerung-info.html" in _zeile(gesehen[0], "Zahlung 1: ")

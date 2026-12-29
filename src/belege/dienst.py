@@ -411,6 +411,27 @@ def _offene_zahlungen(anfrage: web.Request, regeln: bool = True) -> list[dict]:
         return []
 
 
+def _belegte_zahlungen(k) -> list[dict]:
+    """#472: zugeordnete Zahlungen ab `[zuordnung] ab` mit genau einer geltenden Zuordnung (`zuordnung.lies_belegte_zahlungen`,
+    also nur mit gelesenen Angaben des Belegs), je mit `beleg`: Prüfsumme, Dateiname und Format aus dem Index. Nur lesend;
+    Fehler beim Lesen ergeben keine."""
+    if k is None or not k.zuordnung_ab or not _bewegungen(k).exists():
+        return []
+    try:
+        zeilen = zuordnung.lies_belegte_zahlungen(_bewegungen(k), k.zuordnung_ab, "9999-12-31")
+        index = {e.sha256: e for e in manifest.lese_index(k.index_pfad)} if zeilen else {}
+        db = zuordnung.lesend(_bewegungen(k))  # gezählt über alle geltenden Zuordnungen, auch ohne gelesene Angaben
+        try:
+            je_zahlung = [z[0] for z in db.execute("SELECT finom_id FROM zuordnung")] if zeilen else []
+        finally:
+            db.close()
+    except (sqlite3.Error, OSError, ValueError):
+        return []
+    return [{**{n: z[n] for n in ("finom_id", "datum", "betrag", "gegenpartei", "zweck")},
+             "beleg": {"sha256": z["sha256"], "dateiname": e.dateiname, "format": e.format}}
+            for z in zeilen if je_zahlung.count(z["finom_id"]) == 1 and (e := index.get(z["sha256"])) is not None]
+
+
 def _eigenbeleg_zahlungen(k, bis: str) -> list[dict]:
     """#383: Zahlungen nur mit Eigenbeleg im Zeitraum der offenen Zahlungen (`zuordnung.lies_eigenbeleg_zahlungen`); eine
     unlesbare Datenbank ergibt keine."""
@@ -1667,12 +1688,16 @@ async def aufgabe_hinweis(anfrage: web.Request) -> web.Response:
 
 def _anhang_ausfuehren(anfrage: web.Request, h: str, aktion: dict, jetzt: str) -> None:
     """#207: die Aktion eines Vorschlags über dieselben Wege wie die Knöpfe; die Zahlung zu „zuordnen“ und „quelle“ muss
-    gerade offen sein, sonst 409 „zahlung“."""
+    gerade offen sein, sonst 409 „zahlung“; #472: zu „zuordnen“ mit `ersetzt` muss sie noch genau diesen Beleg tragen."""
     if aktion["aktion"] in ("archivieren", "weglassen"):
         mehr = {"grund": aktion["grund"]} if aktion["aktion"] == "weglassen" else {}
         _aendern(anfrage.app, anfrage.app[KONFIG], h, aktion["aktion"], **mehr)
         return
-    z = next((z for z in _offene_zahlungen(anfrage) if z["finom_id"] == aktion["finom_id"]), None)
+    if aktion.get("ersetzt"):
+        zahlungen = [z for z in _belegte_zahlungen(anfrage.app[KONFIG]) if z["beleg"]["sha256"] == aktion["ersetzt"]]
+    else:
+        zahlungen = _offene_zahlungen(anfrage)
+    z = next((z for z in zahlungen if z["finom_id"] == aktion["finom_id"]), None)
     if z is None:
         raise _Abbruch(409, "zahlung")
     _ausfuehren(anfrage, z, {**aktion, "sha256": h}, jetzt)
@@ -1928,7 +1953,8 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
                 raise web.HTTPNotFound()  # #167: ein durch DATEV gedeckter Beleg ist kein Kandidat
             else:
                 ablegen = None
-        if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, ziel, betrag, jetzt, ablegen=ablegen, regel="manuell")):
+        if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, ziel, betrag, jetzt, ablegen=ablegen, regel="manuell",
+                                                                    ersetzt=hinweis.get("ersetzt"))):  # #472
             raise _Abbruch(409, "vergeben")
         if eintrag is not None:
             kern.speichere_zustand(k.zustand_pfad, zustand)
@@ -1978,7 +2004,7 @@ def _anhang_deuten(app: web.Application, h: str, eintraege: list[dict]) -> dict 
     kandidaten, gelernt = _kandidaten(k, zustand)
     kandidat = next(c for c in kandidaten if c["sha256"] == h)
     return anhanghinweis.deute(anhang, eintraege, zuordnung.zahlungsvorschlaege(kandidat, offene, gelernt), offene,
-                               modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze)
+                               belegte=_belegte_zahlungen(k), modell=k.hinweis_modell, zeitgrenze=k.hinweis_zeitgrenze)
 
 
 def _ticket_melden(k, ergebnis: dict) -> dict:

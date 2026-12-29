@@ -1296,18 +1296,28 @@ class Speicher:
         finally:
             db.close()
 
-    def nachreichen(self, finom_id: str, sha256: str, betrag: int, jetzt: str, ablegen=None, regel: str = "nachgereicht") -> bool:
+    def nachreichen(self, finom_id: str, sha256: str, betrag: int, jetzt: str, ablegen=None, regel: str = "nachgereicht",
+                    ersetzt: str | None = None) -> bool:
         """Ordnet einen nachgereichten Beleg zu (#85, Regel 'nachgereicht'; #167: 'manuell' beim Zuordnen); False, wenn die Zahlung schon zugeordnet
         (#383: außer nur mit Eigenbelegen, die der Beleg dann ersetzt, `_ersetze`)
         oder „Kein Beleg nötig“ ist oder die Datei schon einer Zahlung gehört (im selben Schreibvorgang geprüft).
+        #472: Mit `ersetzt` löst derselbe Schreibvorgang erst die Belege der Zahlung wie „Stimmt nicht“ (falsche Zahlung) zu
+        diesem Beleg; False (und nichts gelöst), wenn er nicht mehr an der Zahlung hängt oder nicht zugeordnet wird.
         Bestehende Zeilen werden nie geändert. `ablegen` (#113) läuft nach dem Einfügen in derselben Transaktion;
         scheitert er, wird zurückgerollt und der Fehler weitergegeben."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
+            if ersetzt is not None:  # #472: nur die Paare dieser Zahlung; rückgängig über „Stimmt nicht“ und Rücknahme
+                if not (zeilen := [z for z in _zu_loesen(db, ersetzt, FALSCHE_ZAHLUNG) if z[0] == finom_id]):
+                    return False
+                _ergaenze(db, _vorgang(db), ersetzt, zeilen, jetzt)
             eigen = regel != "eigenbeleg" and finom_id in {z[0] for z in db.execute(_NUR_EIGEN)}  # #383: wird ersetzt
             neu = not db.execute("SELECT 1 FROM zuordnung WHERE (finom_id = ? AND NOT ?) OR sha256 = ? UNION ALL "
                                  "SELECT 1 FROM ohne_beleg WHERE finom_id = ?", (finom_id, eigen, sha256, finom_id)).fetchone()
+            if ersetzt is not None and not neu:  # #472: ohne neue Zuordnung bleibt auch der bisherige Beleg
+                db.execute("ROLLBACK")
+                return False
             if neu and _zuviel(db, finom_id, sha256, betrag):
                 raise ZuvielZugeordnet(sha256)
             if neu:

@@ -1038,6 +1038,7 @@ function hinweisVorschlag(p, e, li, offenerVorschlag) {
   if (a.aktion === 'zuordnen' && hinweisAnhang(p)) { // #215: die vorgeschlagene Zahlung; die Datei ist der Anhang selbst
     li.append(el('p', 'hinweis-datei', [zahlungName(a), a.betrag != null && geld(a.betrag), a.datum && tag(a.datum) + a.datum.slice(0, 4)]
       .filter(Boolean).join(' · ')));
+    if (a.ersetzt_datei) li.append(el('p', 'hinweis-datei', T['zhinweis.ersetzt'].replace('{datei}', () => a.ersetzt_datei))); // #472
   } else if (a.aktion === 'zuordnen') {
     const datei = el('p', 'hinweis-datei'), ansehen = el('a', 'verweis', T['zuordnen.ansehen']);
     [ansehen.href, ansehen.target, ansehen.rel] = [dateiWeg(p, a), '_blank', 'noopener'];
