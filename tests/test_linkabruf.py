@@ -349,3 +349,12 @@ def test_ac6_tropfender_server_endet_mit_der_frist(monkeypatch, vorab, tropfen):
     dauer = time.monotonic() - beginn
     assert (e.daten, e.grund) == (None, NICHT_ERREICHBAR)
     assert dauer <= 1.5, dauer
+
+
+# ---- #425: abgelaufener Quittungslink eines Zahlungsdienstes (erfundenes Muster) ----
+
+def test_425_abgelaufener_link_sagt_das_ehrlich():
+    abgelaufen = Antwort(410, daten=b"<!DOCTYPE html><html><body><h1>Receipt URL Expired</h1></body></html>")
+    e = netz_mit(abgelaufen, host="dashboard.zahlungsdienst.example", pfad="/receipts/payment/AbC123").lade(
+        "https://dashboard.zahlungsdienst.example/receipts/payment/AbC123")
+    assert (e.daten, e.grund) == (None, "Rechnungslink abgelaufen, beim Anbieter neu anfordern")

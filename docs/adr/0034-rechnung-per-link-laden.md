@@ -31,7 +31,8 @@ Gesprächsmails mit Signaturlinks. Die Rechnung fehlt der Buchhaltung, bis jeman
   abgebrochener Körper gilt als unvollständig (die Namensauflösung hat keine eigene Grenze, die Standardbibliothek
   bietet keine); höchstens 20 MB.
 - **Antwort:** beginnt sie mit `%PDF`, ist es ein PDF; erkennt `formate.erkenne` eine E-Rechnung, ist es XML. Sonst
-  bleibt die Mail offen: 401/403 oder eine Anmeldeseite → „Rechnung nur im Kundenportal“; andere Seite oder Datei →
+  bleibt die Mail offen: 401/403 oder eine Anmeldeseite → „Rechnung nur im Kundenportal“; 410 → „Rechnungslink abgelaufen, beim Anbieter neu anfordern“ (Nachtrag #425,
+  2026-12-29: Zahlungsdienste lassen Quittungslinks nach 30 Tagen ablaufen); andere Seite oder Datei →
   „Link führt zu keiner Rechnung“; Fehler, Zeitüberschreitung, zu groß, unsichere Adresse → „Rechnung per Link nicht
   erreichbar“.
 - **Archiv nur nach erkannter Rechnung:** die geladene Datei läuft durch `erkennung.beurteile` (unter neutralem Namen,

@@ -11196,3 +11196,41 @@ async def test_365_fehler_bleibt_im_fenster_und_nichts_wird_abgelegt(anhaenge_se
     await expect(fenster).to_be_visible()
     await expect(zahlung_zeilen(seite)).to_have_count(2)
     assert seite.m.index() == []
+
+
+# ==== #425: Quittung eines Zahlungsdienstes mit abgelaufenem Link (erfundene Daten, echter Weg ohne Netz) =============
+
+LINK_425 = "https://dashboard.zahlungsdienst.example/receipts/payment/AbC123"
+BETREFF_425 = "Your Beispiel App receipt [#1234-5678]"
+
+
+async def _seite_425(anhaenge_seite, monkeypatch, text):
+    from conftest import abruf_249, link_fall
+
+    from belege.eingang import linkabruf
+
+    monkeypatch.setattr(linkabruf, "lade", abruf_249(None, linkabruf.ABGELAUFEN))
+
+    async def vorher(seite):
+        seite.h425 = link_fall(seite.m, betreff=BETREFF_425, text=text)
+
+    seite = await anhaenge_seite([], vorher=vorher)
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    return seite
+
+
+async def test_425_abgelaufener_link_ohne_betrag_sagt_es_am_anhang(anhaenge_seite, monkeypatch):
+    seite = await _seite_425(anhaenge_seite, monkeypatch, f"Receipt from Beispiel App\nView receipt: {LINK_425}\n")
+    await knopf(seite, "Archivieren").click()
+    satz = seite.locator("#anhang").get_by_text(re.compile("Rechnungslink abgelaufen, beim Anbieter neu anfordern"))
+    await expect(satz).to_be_visible()
+    await expect(anhang_zeilen(seite)).to_have_count(1)
+    assert seite.m.zustand()["anhaenge"][seite.h425]["stand"] == "offen"
+
+
+async def test_425_quittung_mit_betrag_und_nummer_wird_trotz_abgelaufenem_link_archiviert(anhaenge_seite, monkeypatch):
+    text = f"Receipt from Beispiel App\nReceipt #1234-5678\nAmount paid\n9,99 EUR\nView receipt: {LINK_425}\n"
+    seite = await _seite_425(anhaenge_seite, monkeypatch, text)
+    await knopf(seite, "Archivieren").click()
+    await expect(anhang_zeilen(seite)).to_have_count(0)
+    assert seite.h425 not in seite.m.zustand()["anhaenge"]

@@ -24,6 +24,7 @@ HOECHSTENS = 20 * 1024 * 1024  # Bytes; größer: abgebrochen
 WEITERLEITUNGEN = 5
 PORTAL, KEINE_RECHNUNG = "Rechnung nur im Kundenportal", "Link führt zu keiner Rechnung"
 NICHT_ERREICHBAR = "Rechnung per Link nicht erreichbar"
+ABGELAUFEN = "Rechnungslink abgelaufen, beim Anbieter neu anfordern"  # #425: 410, etwa Quittungslinks nach 30 Tagen
 _HTML = re.compile(rb"<!doctype html|<html", re.I)
 _ANMELDUNG = re.compile(rb"type\s*=\s*[\"']?password|\b(?:anmelden|anmeldung|einloggen|login|log in|sign in)\b", re.I)
 
@@ -142,6 +143,8 @@ def _lies(antwort, ende: float) -> bytes:
 def _deute(status: int, daten: bytes) -> Ergebnis:
     if status in (401, 403):
         return Ergebnis(None, "", PORTAL)
+    if status == 410:
+        return Ergebnis(None, "", ABGELAUFEN)
     if not 200 <= status < 300:
         return Ergebnis(None, "", NICHT_ERREICHBAR)
     if daten.startswith(b"%PDF"):
