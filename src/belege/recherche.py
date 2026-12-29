@@ -463,7 +463,7 @@ def _datev_paare(pfad: Path, anzahl: int) -> list[tuple[dict, str, str]]:
         zeilen = db.execute(
             "SELECT t.finom_id, substr(t.datum, 1, 10) AS tag, t.betrag, t.gegenpartei, t.zweck, d.sha256 FROM datev_deckung d "
             "JOIN transaktion t ON t.finom_id = d.finom_id WHERE t.status = 'Completed' AND t.waehrung = 'EUR' "
-            "AND t.betrag < 0 ORDER BY tag DESC, t.finom_id LIMIT ?", (anzahl,)).fetchall()
+            "AND t.betrag < 0 AND d.regel != 'recherche' ORDER BY tag DESC, t.finom_id LIMIT ?", (anzahl,)).fetchall()
     finally:
         db.close()
     return [({"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z}, s, "datev") for f, d, b, g, z, s in zeilen]

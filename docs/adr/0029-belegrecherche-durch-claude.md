@@ -95,3 +95,12 @@ Für offene Ausgaben entstehen Vorschläge mit Sicherheit, Begründung und Fundo
 - **Alternative:** die Brutto-Wahl im Auslesen ändern (Rechnungsbetrag vor dem zu zahlenden Betrag); verworfen, weil
   sie Brutto, Kontierung und Zuordnung aller Belege mit mehreren Summen verschiebt. Kippen würde das, wenn das Archiv
   ohnehin den Rechnungsbetrag statt des Zahlbetrags führen soll.
+
+## Nachtrag 29.12.2026: Selbst-Ablegen ohne eigene Postfach-Nachmessung (#180)
+
+- **Entscheidung von:** Betreiber (29.12.2026, nicht auf ein Datum warten, Schwelle aus der Messung am Bestand).
+- **Kontext:** Postfach-Paare bleiben zu wenige für eine eigene Nachmessung. Die Messung vom 29.12.2026 bestätigte die
+  Schwelle „sicher“ vom 28.12. auf demselben Wert ohne falschen Fund und ohne Fehlgriff der Gegenprobe; alle richtigen
+  Postfach-Funde ohne Fehlgriff.
+- **Entscheidung:** Die geforderte Nachmessung mit Postfach-Paaren entfällt; das Selbst-Ablegen regelt
+  [ADR-0046](0046-sichere-funde-selbst-ablegen.md).

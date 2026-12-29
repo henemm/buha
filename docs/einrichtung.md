@@ -250,6 +250,9 @@ passenden Beleg und speichert nur einen Vorschlag; zugeordnet oder archiviert wi
 sie in `config.toml` mit `[recherche] aktiv = true`; ohne den Abschnitt endet der Schritt mit 0 und tut nichts.
 Solange `schwelle_sicher` und `schwelle_mittel` leer sind, zeigt BuHa jeden Fund nur als Hinweis unter der Zahlung;
 die Schwellen trägt man erst nach einer Messung mit `belege recherche --messen --ablage ~/backups` ein (#197).
+Mit `[recherche] selbst_ablegen = true` legt der Schritt sichere Funde danach selbst ab: Postfach- und Merklisten-Funde
+ins Archiv und zugeordnet, DATEV-Funde nur gedeckt; Abgelehntes, Weggelassenes und „Stimmt nicht“ bleiben unberührt
+(ADR-0046, #180).
 Antwortet Claude nicht oder falsch, endet der Schritt trotzdem mit 0 und der nächste Lauf fragt erneut; ist Gmail nicht
 erreichbar, gibt es keinen Erfolgsstempel. Das Protokoll nennt nur Art und Zahl.
 
