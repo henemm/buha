@@ -24,7 +24,9 @@ ANWEISUNG = (
     "buchungsauswahl. Mit buchung_entscheiden bestätigst oder änderst du eine Buchung, auch das nur nach "
     "ausdrücklichem Ja: Nenne vorher Lieferant, Datum, Betrag, Vorschlag und die geplante Entscheidung und lass sie dir "
     "bestätigen. Eine Änderung gilt ab jetzt für alle Belege dieses Lieferanten. Eine Entscheidung lässt sich nicht "
-    "zurücknehmen, und gelöscht wird nichts.")
+    "zurücknehmen, und gelöscht wird nichts. Passt ein Beleg nicht (kein Beleg, etwa Werbung oder ein Doppel, oder "
+    "falsche Zahlung), markierst du ihn mit buchung_stimmt_nicht, auch das nur nach ausdrücklichem Ja mit dem Grund; "
+    "buchung_stimmt_nicht_zurueck nimmt es zurück.")
 
 
 def _anhaenge(*namen):
@@ -268,7 +270,7 @@ async def test_15_ac7_ohne_konfiguration(mcp_client):
     assert await c.ruf("belege_monat", {"monat": "2026-12"}, fehler=True) == archiv
     assert await c.ruf("beleg_lesen", {"kennung": "abcdef"}, fehler=True) == archiv
     assert (await c.frage("initialize", {"protocolVersion": "2025-06-18"}))["result"]["instructions"] == ANWEISUNG
-    assert len((await c.frage("tools/list"))["result"]["tools"]) == 10  # #97: drei Werkzeuge für Buchungen dazu
+    assert len((await c.frage("tools/list"))["result"]["tools"]) == 12  # #97: drei Werkzeuge für Buchungen dazu, #378: zwei für „Stimmt nicht“
 
 
 # ---- AC-8 ------------------------------------------------------------------------------------------------------
@@ -519,6 +521,7 @@ def _regeln_97(c):
 
 
 NEUE_WERKZEUGE_97 = ["offene_buchungen", "buchungsauswahl", "buchung_entscheiden"]
+NEUE_WERKZEUGE_378 = ["buchung_stimmt_nicht", "buchung_stimmt_nicht_zurueck"]
 
 
 async def test_97_ac1_drei_neue_werkzeuge_ohne_loeschen(mcp_client):
@@ -526,15 +529,15 @@ async def test_97_ac1_drei_neue_werkzeuge_ohne_loeschen(mcp_client):
     werkzeuge = (await c.frage("tools/list"))["result"]["tools"]
     assert [w["name"] for w in werkzeuge] == ["offene_anhaenge", "belege_monat", "beleg_lesen", "weggelassene_anhaenge",
                                               "anhang_archivieren", "anhang_weglassen", "anhang_zurueckholen",
-                                              *NEUE_WERKZEUGE_97]
+                                              *NEUE_WERKZEUGE_97, *NEUE_WERKZEUGE_378]
     titel = {"offene_buchungen": "Buchungen zum Prüfen", "buchungsauswahl": "Auswahl für Buchungen",
              "buchung_entscheiden": "Buchung entscheiden"}
-    for w, intern in zip(werkzeuge[7:], ("buchungen", "auswahl", "entscheiden")):
+    for w, intern in zip(werkzeuge[7:10], ("buchungen", "auswahl", "entscheiden")):
         assert w["name"] == K[f"konnektor.werkzeug.{intern}.name"]
         assert w["title"] == K[f"konnektor.werkzeug.{intern}.titel"] == titel[w["name"]]
         assert w["description"] == K[f"konnektor.werkzeug.{intern}.text"]
         assert w["inputSchema"]["type"] == "object" and w["inputSchema"]["additionalProperties"] is False
-    lesen, auswahl, entscheiden = werkzeuge[7:]
+    lesen, auswahl, entscheiden = werkzeuge[7:10]
     for w in (lesen, auswahl):
         assert w["annotations"] == {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True,
                                     "openWorldHint": False}
@@ -830,3 +833,146 @@ async def test_249_ac5_archivieren_nicht_ladbarer_link_meldet_den_grund_nichts_a
     assert text == ("Die Rechnung hinter dem Link ließ sich nicht laden: Rechnung per Link nicht erreichbar. Die Mail "
                     "bleibt offen. Lade die Rechnung selbst herunter und reiche sie an der Zahlung nach.")
     assert c.m.archiv_dateien() == vorher and c.m.zustand_roh() == zustand
+
+
+# ---- #378: „Stimmt nicht“ per Gespräch (ADR-0041), derselbe Weg wie die Prüfansicht (#377) ---------------------------
+
+async def _mit_zahlung_378(mcp_client, liste=None, **umgebung):
+    """Hosting-Beleg (erfunden) an einer erfundenen Zahlung; gibt (Client, sha) zurück."""
+    from belege import zuordnung
+    from conftest import zahlung
+
+    c = await _buchungen_client(mcp_client, liste, **umgebung)
+    c.m.zahlungen([zahlung("Z-378", "2026-12-12", -11900, "Beispiel Hosting GmbH")])
+    sha = c.sha["hosting-4471.pdf"]
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [("Z-378", sha, 11900, "name")], "2026-12-13T05:17:00+00:00")
+    return c, sha
+
+
+def _offene_zahlungen_378(c):
+    from belege import zuordnung
+
+    return [z["finom_id"] for z in zuordnung.lies_offene_zahlungen(c.m.bewegungen, "2026-01-01", "2026-12-31")]
+
+
+async def test_378_werkzeuge_schema_und_hinweise(mcp_client):
+    c = await mcp_client()
+    nicht, zurueck = (await c.frage("tools/list"))["result"]["tools"][10:]
+    assert (nicht["name"], zurueck["name"]) == tuple(NEUE_WERKZEUGE_378)
+    assert nicht["inputSchema"]["required"] == ["kennung", "grund"]
+    assert nicht["inputSchema"]["properties"]["grund"]["enum"] == ["kein-beleg", "falsche-zahlung"]
+    assert nicht["inputSchema"]["properties"]["kennung"]["minLength"] == 6
+    assert zurueck["inputSchema"]["required"] == ["kennung"] and list(zurueck["inputSchema"]["properties"]) == ["kennung"]
+    for w in (nicht, zurueck):
+        assert w["annotations"] == {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False,
+                                    "openWorldHint": False}
+        assert "ausdrücklichem Ja" in w["description"]
+
+
+async def test_378_kein_beleg_markiert_loest_die_zahlung_und_verschwindet_aus_der_liste(mcp_client):
+    from belege import zuordnung
+
+    c, sha = await _mit_zahlung_378(mcp_client)
+    text = await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"})
+    assert text.startswith("Als kein Beleg markiert:") and "hosting-4471.pdf" in text and "Die Zahlung ist wieder offen." in text
+    assert list(zuordnung.lies_kein_beleg(c.m.bewegungen)) == [sha] and _offene_zahlungen_378(c) == ["Z-378"]
+    assert sha not in await c.ruf("offene_buchungen")
+
+
+async def test_378_falsche_zahlung_loest_nur_die_zuordnung_der_beleg_bleibt_in_der_liste(mcp_client):
+    from belege import zuordnung
+
+    c, sha = await _mit_zahlung_378(mcp_client)
+    text = await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:8].upper(), "grund": "falsche-zahlung"})
+    assert text.startswith("Zuordnung gelöst:") and "Die Zahlung ist wieder offen." in text
+    assert zuordnung.lies_kein_beleg(c.m.bewegungen) == {} and _offene_zahlungen_378(c) == ["Z-378"]
+    assert sha in await c.ruf("offene_buchungen")
+
+
+async def test_378_zurueck_findet_den_markierten_beleg_ohne_liste_und_stellt_her(mcp_client):
+    c, sha = await _mit_zahlung_378(mcp_client)
+    await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"})
+    text = await c.ruf("buchung_stimmt_nicht_zurueck", {"kennung": sha[:6]})
+    assert text.startswith("Zurückgenommen:") and "Die Zuordnung zur Zahlung gilt wieder." in text
+    assert _offene_zahlungen_378(c) == [] and sha in await c.ruf("offene_buchungen")
+    satz = K["konnektor.fehler.stimmt_nicht.zurueck.nichts"]
+    assert await c.ruf("buchung_stimmt_nicht_zurueck", {"kennung": sha[:6]}, fehler=True) == satz
+
+
+async def test_378_zurueck_nach_inzwischen_vergebener_zahlung_sagt_es(mcp_client):
+    from belege import zuordnung
+
+    c, sha = await _mit_zahlung_378(mcp_client)
+    await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"})
+    assert zuordnung.Speicher(c.m.bewegungen).nachreichen("Z-378", c.sha["mobilfunk-12.pdf"], 11900, "2026-12-14T08:00:00+00:00",
+                                                          regel="manuell")
+    text = await c.ruf("buchung_stimmt_nicht_zurueck", {"kennung": sha[:6]})
+    assert text.startswith("Zurückgenommen:") and K["konnektor.aus.stimmt_nicht.zurueck.marke"] in text
+
+
+async def test_378_nichts_zu_tun_unbekannt_und_ungueltig(mcp_client):
+    c, sha = await _mit_zahlung_378(mcp_client)
+    andere = c.sha["mobilfunk-12.pdf"]  # an keiner Zahlung
+    assert await c.ruf("buchung_stimmt_nicht", {"kennung": andere[:6], "grund": "falsche-zahlung"}, fehler=True) == \
+        K["konnektor.fehler.stimmt_nicht.nichts.falsch"]
+    assert await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "quatsch"}, fehler=True) == \
+        K["konnektor.fehler.stimmt_nicht.grund"]
+    assert await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6]}, fehler=True) == K["konnektor.fehler.eingabe"]
+    assert await c.ruf("buchung_stimmt_nicht", {"kennung": "abcdef", "grund": "kein-beleg"}, fehler=True) == \
+        "Keine offene Buchung mit der Kennung abcdef gefunden."
+    assert await c.ruf("buchung_stimmt_nicht", {"kennung": "abc", "grund": "kein-beleg"}, fehler=True) == \
+        K["konnektor.fehler.kennung.kurz"]
+    assert await c.ruf("buchung_stimmt_nicht_zurueck", {"kennung": "abcdef"}, fehler=True) == \
+        "Keinen Beleg mit der Kennung abcdef gefunden."
+    assert _offene_zahlungen_378(c) == []
+
+
+async def test_378_ohne_zahlung_markiert_kein_beleg_nur_die_marke(mcp_client):
+    c = await _buchungen_client(mcp_client)
+    c.m.zahlungen([])
+    sha = c.sha["mobilfunk-12.pdf"]
+    text = await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"})
+    assert text.startswith("Als kein Beleg markiert:") and "wieder offen" not in text
+    assert sha not in await c.ruf("offene_buchungen")
+    assert (await c.ruf("buchung_stimmt_nicht_zurueck", {"kennung": sha[:6]})).startswith("Zurückgenommen:")
+
+
+async def test_378_eigenbeleg_nur_kein_beleg(mcp_client):
+    from conftest import buchung
+
+    c, sha = await _mit_zahlung_378(mcp_client, [buchung("hosting-4471.pdf", quelle="eigenbeleg")])
+    assert await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "falsche-zahlung"}, fehler=True) == \
+        K["konnektor.fehler.stimmt_nicht.eigenbeleg"]
+    assert _offene_zahlungen_378(c) == []
+    assert (await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"})).startswith("Als kein Beleg")
+
+
+async def test_378_lauf_belegt_nichts_geschrieben(mcp_client):
+    import fcntl
+
+    c, sha = await _mit_zahlung_378(mcp_client)
+    with open(c.m.sperre, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"}, fehler=True) == K["konnektor.fehler.lauf"]
+        assert await c.ruf("buchung_stimmt_nicht_zurueck", {"kennung": sha[:6]}, fehler=True) == K["konnektor.fehler.lauf"]
+    assert _offene_zahlungen_378(c) == []
+    assert (await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"})).startswith("Als kein Beleg")
+
+
+async def test_378_abnahme_instanz_schreibt_nicht(mcp_client):
+    c, sha = await _mit_zahlung_378(mcp_client, BUHA_NUR_LESEN="1")
+    roh = c.m.bewegungen.read_bytes()
+    for name, angaben in (("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"}),
+                          ("buchung_stimmt_nicht_zurueck", {"kennung": sha[:6]})):
+        assert await c.ruf(name, angaben, fehler=True) == K["konnektor.fehler.nur_lesen.buchung"]
+    assert c.m.bewegungen.read_bytes() == roh
+
+
+async def test_378_stimmt_so_auf_inzwischen_markierten_beleg_wird_abgefangen(mcp_client, monkeypatch):
+    c, sha = await _mit_zahlung_378(mcp_client)
+    veraltet = dienst._lies_buchungen
+    stand = veraltet(c.m.konfig)
+    await c.ruf("buchung_stimmt_nicht", {"kennung": sha[:6], "grund": "kein-beleg"})
+    monkeypatch.setattr(dienst, "_lies_buchungen", lambda k: stand)  # die Liste war schon geholt
+    assert await c.ruf("buchung_entscheiden", {"kennung": sha[:6]}, fehler=True) == K["konnektor.fehler.buchung.markiert"]
+    assert _entscheidungen_97(c) == []

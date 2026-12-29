@@ -293,6 +293,14 @@ Buchungen prüfen im Gespräch (#97): `offene_buchungen` (lesend, Stand wie die 
 außerhalb der Auswahl lehnt es ab, und entsteht dabei eine Regel, sagt die Antwort das. In der Abnahme-Instanz
 (`BUHA_NUR_LESEN=1`) lehnt es ab, bevor es etwas berührt. Ein Löschwerkzeug gibt es nicht.
 
+„Stimmt nicht“ im Gespräch (#378, [ADR-0041](adr/0041-stimmt-nicht-nur-ergaenzend.md)): `buchung_stimmt_nicht` (schreibend,
+`kennung` einer offenen Buchung, `grund` `kein-beleg` oder `falsche-zahlung`; bei Eigenbelegen nur `kein-beleg`) und
+`buchung_stimmt_nicht_zurueck` (`kennung` eines archivierten Belegs, auch eines schon markierten, der nicht mehr in der Liste
+steht). Beide gehen über `Zugang.stimmt_nicht` (`dienst._stimmt_nicht_fuer_claude`) denselben Weg wie `POST
+/api/buchungen/{sha256}/stimmt-nicht[/zurueck]`: Beleg im Archiv, Schreiben in der Laufsperre, nur ergänzend. Die Antwort sagt, ob die
+Zahlung wieder offen ist, und „nichts zu tun“ bzw. „nicht mehr rücknehmbar“ als Fehlertext. `buchung_entscheiden` lehnt einen
+inzwischen als „kein Beleg“ markierten Beleg ab (`buchung.markiert`). In der Abnahme-Instanz lehnen beide ab, bevor sie etwas berühren.
+
 ### Zugangsschlüssel für Claude (#16, Schritt 1)
 
 `/mcp` verlangt `Authorization: Bearer <access>`; das Cookie der Web-App öffnet es nicht mehr. Ohne gültigen Schlüssel (fehlt,
