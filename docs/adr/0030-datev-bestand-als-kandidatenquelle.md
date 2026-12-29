@@ -45,3 +45,21 @@ DATEV-Funde der Stufe sicher oder mittel erscheinen im Kasten „Passt einer die
   „Zuordnen“ bestätigt dann nur die Deckung. Die bisherige Regel „zählt nur dort“ (im Postfach) entfällt.
 - **Alternative:** Postfach-Kandidat behalten und nur das Archivieren beim Zuordnen sperren; verworfen, weil die
   Zahlung dann gar nicht zu decken wäre. Kippen würde das, wenn DATEV-Belege doch ins Archiv sollen (ADR-0002).
+
+## Nachtrag 29.12.2026: gedeckte Zahlung kommt nicht noch einmal ins Quartalspaket (#450)
+
+- **Entscheidung von:** Tech Lead (folgt aus ADR-0002 und ADR-0013: was beim Steuerbüro liegt, geht nicht ein zweites Mal hin; ADR-0008: Archiv bleibt unverändert).
+- **Kontext:** Das Quartalspaket entsteht je Archivbeleg, nicht je Zahlung. Ist eine Zahlung durch eine Datei aus dem
+  DATEV-Bestand gedeckt und wird später ein Archivbeleg derselben Zahlung zugeordnet (etwa per Regel „name“), kam der
+  Archivbeleg bisher als Buchung ins Paket, obwohl das Steuerbüro die Ausgabe schon hat.
+- **Entscheidung:** Die Zuordnung entsteht weiter und bleibt erhalten; sie ist der Beleg dafür, dass der Archivbeleg zu
+  einer schon gedeckten Zahlung gehört. Das Paket lässt einen Archivbeleg weg, dessen geltend zugeordnete Zahlungen alle
+  in `datev_deckung` stehen (weder gebucht noch offen, wie „kein Beleg“). Ist nur ein Teil seiner Zahlungen gedeckt,
+  bleibt er offen mit Grund „teils bei DATEV gedeckt“ und kommt nicht ins Paket, bis der Betreiber es klärt. Wurde
+  der Beleg schon übergeben, nennt die Anleitung der nächsten Nachlieferung ihn mit „heute bei DATEV gedeckt“.
+  Gelesen wird nur (`zuordnung.lies_datev_doppel`); Archiv, `zuordnung` und `datev_deckung` bleiben unverändert.
+- **Alternative:** Die Zuordnung zu einer gedeckten Zahlung gar nicht erst entstehen lassen. Verworfen, weil das Paket
+  je Beleg entsteht: der Archivbeleg bliebe ungebunden und käme trotzdem ins Paket, die Doppelung wäre dann nicht mehr
+  erkennbar. Kippen würde die Entscheidung, wenn sich zeigt, dass solche Paare oft eine andere Rechnung desselben
+  Lieferanten treffen (dann gehört der Beleg zu einer anderen, offenen Zahlung): dann zusätzlich gedeckte Zahlungen beim
+  Zuordnen als vergeben behandeln.

@@ -609,6 +609,23 @@ def lies_euro(pfad: Path) -> dict[str, int]:
         db.close()
 
 
+def lies_datev_doppel(pfad: Path) -> tuple[set[str], set[str]]:
+    """#450: (ganz, teils): Prüfsummen geltend zugeordneter Belege, deren Zahlungen alle bzw. nur zum Teil schon durch
+    den DATEV-Bestand gedeckt sind (`datev_deckung`). Nur lesend: fehlt die Datei oder eine Tabelle, ist beides leer."""
+    if not pfad.exists():
+        return set(), set()
+    db = lesend(pfad)
+    try:
+        if {"zuordnung", "datev_deckung"} - {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return set(), set()
+        zeilen = db.execute("SELECT z.sha256, count(DISTINCT z.finom_id) = count(DISTINCT d.finom_id) FROM zuordnung z "
+                            "LEFT JOIN datev_deckung d ON d.finom_id = z.finom_id GROUP BY z.sha256 "
+                            "HAVING count(d.finom_id) > 0").fetchall()
+    finally:
+        db.close()
+    return {s for s, ganz in zeilen if ganz}, {s for s, ganz in zeilen if not ganz}
+
+
 def lies_teilzahlungen(pfad: Path) -> dict[str, dict]:
     """#5: Belege, die erst teilweise bezahlt sind: alle Zeilen Regel 'teil', Brutto (jüngster Zwischenstand)
     bekannt und positiv, Summe kleiner als der Rechnungsbetrag. Je sha256 {"rechnungsbetrag": Cent, "zahlungen":
