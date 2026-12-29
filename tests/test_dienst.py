@@ -321,6 +321,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     # #460: Gespräch mit Claude in der Prüfansicht
     "notiz.31.satz": "Beim Prüfen einer Buchung kannst du jetzt Claude fragen und auf ein Ja buchen.",  # #460
     "notiz.31.punkt.1": "Claudes Vorschlag steht sofort markiert in den Feldern; „So buchen“ oder ein kurzes „Ja“ bucht ihn.",
+    "notiz.32.satz": "Beim Gespräch mit Claude ist das Eingabefeld nach dem Senden leer.",  # #470
+    "notiz.32.punkt.1": "Klappt das Senden nicht, steht dein Text wieder im Feld.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
