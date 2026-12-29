@@ -1545,3 +1545,40 @@ def test_179_ac7_leere_schwellen_alles_schwach_zaehlung_null_ohne_fehler(fall):
     assert recherche.lehne_ab(m.bewegungen, z) is False
     assert recherche.zaehle(m.bewegungen) == {"sicher": (0, 0), "mittel": (0, 0)}
     assert not _hat_tabelle_179(m.bewegungen, "ablehnung") or _ablehnungen_179(m.bewegungen) == []
+
+
+# ---- #180: lesende Aufrufe nehmen die Laufsperre nicht -----------------------------------------------------------------
+
+@pytest.mark.parametrize("argumente", [["--messen"], ["--ablehnungen"]], ids=["messen", "ablehnungen"])
+def test_180_lesende_aufrufe_laufen_bei_belegter_sperre(fall, monkeypatch, capsys, argumente):
+    """Messung und Zählung ändern nichts; sie dürfen BuHa und den täglichen Lauf nicht sperren (und umgekehrt)."""
+    import fcntl
+
+    from belege import cli, relevanz
+
+    m = messbestand(fall, [paar("Z-A", "2026-12-15", -11900, "Musterhandel GmbH", "nummer")])
+    with open(m.config_pfad, "a", encoding="utf-8") as f:
+        f.write('[zuordnung]\nab = "2026-01-01"\n[recherche]\naktiv = false\ntage_nachlauf = 0\n')
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **kw: m.service)
+    monkeypatch.setattr(relevanz, "rufe", FakeClaude(modell(None, 10, "Kein Kandidat passt.", LIEFERANT_SCHRITT)))
+    monkeypatch.delenv("BELEGE_SPERRE_GEHALTEN", raising=False)
+    with open(m.konfig.zustand_pfad.parent / "lauf.lock", "a") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert cli.main(["--config", str(m.config_pfad), "recherche", *argumente]) == 0
+    assert "lauf.lock ist belegt" not in capsys.readouterr().err
+
+
+def test_180_recherche_lauf_nimmt_die_sperre_weiter(fall, monkeypatch, capsys):
+    import fcntl
+
+    from belege import cli
+
+    m = fall([zahlung_a()])
+    with open(m.config_pfad, "a", encoding="utf-8") as f:
+        f.write('[zuordnung]\nab = "2026-01-01"\n[recherche]\naktiv = true\ntage_nachlauf = 0\n')
+    monkeypatch.setattr(cli.gmail, "verbinde", lambda *a, **kw: m.service)
+    monkeypatch.delenv("BELEGE_SPERRE_GEHALTEN", raising=False)
+    with open(m.konfig.zustand_pfad.parent / "lauf.lock", "a") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert cli.main(["--config", str(m.config_pfad), "recherche"]) == 3
+    assert "lauf.lock ist belegt" in capsys.readouterr().err

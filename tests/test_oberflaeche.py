@@ -1035,7 +1035,7 @@ async def test_13_f002_rueckgaengig_bei_belegter_sperre_meldet_und_laesst_die_le
         status=409, content_type="application/json", body=json.dumps({"fehler": "lauf"})))
     await seite.get_by_role("button", name="Rückgängig", exact=True).click()
     await expect(seite.locator("#anhang").get_by_text(
-        "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.", exact=True)).to_be_visible()
+        "Gerade arbeitet ein anderer Vorgang auf dem Server (zum Beispiel der tägliche Lauf). Versuche es in ein paar Minuten noch einmal.", exact=True)).to_be_visible()
     await expect(seite.get_by_text("Weggelassen: scan-auftrag-118.pdf")).to_be_visible()
     await expect(anhang_zeilen(seite)).to_have_count(2)
     await seite.unroute("**/api/aufgaben/*/zurueck")
@@ -1071,7 +1071,7 @@ async def test_13_ac11_archivieren_bis_alles_erledigt(anhaenge_seite):
 # ---- #13 AC-12 -------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("status,fehler,satz", [
-    (409, "lauf", "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal."),
+    (409, "lauf", "Gerade arbeitet ein anderer Vorgang auf dem Server (zum Beispiel der tägliche Lauf). Versuche es in ein paar Minuten noch einmal."),
     (410, "weg", "Diesen Anhang gibt es im Postfach nicht mehr."),
     (503, "postfach", "Das Postfach ist gerade nicht erreichbar.")])
 async def test_13_ac12_fehler_beim_archivieren(anhaenge_seite, status, fehler, satz):
@@ -1170,7 +1170,7 @@ async def test_13_ac15_neue_flaechen_mindestens_4_5_kontrast(anhaenge_seite, sch
         status=409, content_type="application/json", body=json.dumps({"fehler": "lauf"})))
     await knopf(seite, "Archivieren").click()
     meldung = seite.locator("#anhang").get_by_text(
-        "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.", exact=True)
+        "Gerade arbeitet ein anderer Vorgang auf dem Server (zum Beispiel der tägliche Lauf). Versuche es in ein paar Minuten noch einmal.", exact=True)
     await expect(meldung).to_be_visible()
     assert await meldung.evaluate(KONTRAST) >= 4.5, schema
 
@@ -1287,7 +1287,7 @@ async def test_46_f005_rueckgaengig_scheitert_ohne_offene_anhaenge_meldung_sicht
     await seite.route("**/api/aufgaben/*/zurueck", lambda r: r.fulfill(
         status=409, content_type="application/json", body=json.dumps({"fehler": "lauf"})))
     await seite.get_by_role("button", name="Rückgängig", exact=True).click()
-    satz = "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal."
+    satz = "Gerade arbeitet ein anderer Vorgang auf dem Server (zum Beispiel der tägliche Lauf). Versuche es in ein paar Minuten noch einmal."
     await expect(seite.locator("#leiste").get_by_text(satz, exact=True)).to_be_visible()
     await expect(seite.get_by_role("button", name="Rückgängig", exact=True)).to_be_visible()  # die Leiste bleibt
     await seite.unroute("**/api/aufgaben/*/zurueck")
@@ -1779,7 +1779,7 @@ def ohne_beleg_zeilen(seite):
 
 
 GRUENDE = ["Bankgebühr", "Umbuchung zwischen eigenen Konten", "Zahlung ans Finanzamt", "Anderer Grund"]
-LAUF = "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal."
+LAUF = "Gerade arbeitet ein anderer Vorgang auf dem Server (zum Beispiel der tägliche Lauf). Versuche es in ein paar Minuten noch einmal."
 
 
 async def test_84_ac7_liste_mit_zahl_gruppe_und_zeilen(anhaenge_seite):

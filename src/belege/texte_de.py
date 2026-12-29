@@ -102,6 +102,8 @@ TEXTE = {
     "notiz.26.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
     "notiz.26.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
     "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
+    "notiz.27.satz": "Eine Messung auf dem Server sperrt das Zuordnen nicht mehr.",  # #434
+    "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -206,7 +208,7 @@ TEXTE = {
     "weggelassen.zurueckholen": "Zurückholen",
     "anhang.rueckgaengig": "Rückgängig",
     "anhang.archiviert": "Archiviert: {datei}",
-    "anhang.fehler.lauf": "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.",
+    "anhang.fehler.lauf": "Gerade arbeitet ein anderer Vorgang auf dem Server (zum Beispiel der tägliche Lauf). Versuche es in ein paar Minuten noch einmal.",
     "anhang.fehler.weg": "Diesen Anhang gibt es im Postfach nicht mehr.",
     "anhang.fehler.postfach": "Das Postfach ist gerade nicht erreichbar.",
     "aufgaben.fehler.merkliste": "Die Liste der offenen Anhänge ist beschädigt. Das Archiv ist davon nicht betroffen.",

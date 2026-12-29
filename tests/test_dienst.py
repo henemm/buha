@@ -309,6 +309,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.26.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
     "notiz.26.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
     "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
+    "notiz.27.satz": "Eine Messung auf dem Server sperrt das Zuordnen nicht mehr.",
+    "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
@@ -1140,7 +1142,7 @@ NEUE_WORTLAUTE_13 = {
     "anhang.grund": "Warum offen", "anhang.archivieren": "Archivieren", "anhang.weglassen": "Weglassen",
     "anhang.hinweis": "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder.",
     "anhang.weggelassen": "Weggelassen: {datei}", "anhang.rueckgaengig": "Rückgängig", "anhang.archiviert": "Archiviert: {datei}",
-    "anhang.fehler.lauf": "Der tägliche Lauf arbeitet gerade. Versuche es in ein paar Minuten noch einmal.",
+    "anhang.fehler.lauf": "Gerade arbeitet ein anderer Vorgang auf dem Server (zum Beispiel der tägliche Lauf). Versuche es in ein paar Minuten noch einmal.",
     "anhang.fehler.weg": "Diesen Anhang gibt es im Postfach nicht mehr.",
     "anhang.fehler.postfach": "Das Postfach ist gerade nicht erreichbar.",
     # #46 F003

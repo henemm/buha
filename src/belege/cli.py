@@ -874,10 +874,15 @@ def baue_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _nur_lesend(args) -> bool:
+    """#434: Messung und Zählung ändern nichts; sie nehmen die Laufsperre nicht (sonst sperren sie BuHa)."""
+    return any(getattr(args, name, False) for name in ("messen", "ablehnungen"))
+
+
 def main(argv: list[str] | None = None) -> int:
     args = baue_parser().parse_args(argv)
     k = None if getattr(args, "ohne_config", False) else config.lade(args.config)
-    if not getattr(args, "schreibend", False):
+    if not getattr(args, "schreibend", False) or _nur_lesend(args):
         return args.func(args, k)
     try:
         with kern.sperre(k.zustand_pfad):

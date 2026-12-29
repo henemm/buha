@@ -1707,3 +1707,33 @@ def test_399_lauf_liest_gemerkte_hochgeladene_neu_vorschlag_mit_betrag(tmp_path,
     kandidaten, gelernt = dienst._kandidaten(k, nachher)
     [v] = [v for v in zuordnung.vorschlaege(zahlung, kandidaten, gelernt) if v["sha256"] == h]
     assert "betrag" in v["gruende"]
+
+
+@pytest.mark.parametrize("befehl, funktion", [
+    (["recherche", "--messen"], "cmd_recherche"),
+    (["recherche", "--ablehnungen"], "cmd_recherche"),
+    (["relevanz", "--messen"], "cmd_relevanz"),
+])
+def test_434_lesende_befehle_nehmen_keine_laufsperre(tmp_path, monkeypatch, befehl, funktion):
+    """#434: Eine Messung oder Zählung läuft auch bei belegter Sperre und blockiert BuHa nicht."""
+    import fcntl
+
+    from belege import cli
+
+    monkeypatch.delenv("BELEGE_SPERRE_GEHALTEN", raising=False)
+    (tmp_path / "config.toml").write_text(CONFIG, encoding="utf-8")
+    monkeypatch.setattr(cli, funktion, lambda args, k: 0)
+    with open(tmp_path / "lauf.lock", "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert main(["--config", str(tmp_path / "config.toml")] + befehl) == 0
+    # und umgekehrt: während einer Messung ist die Sperre frei für BuHa
+    monkeypatch.setattr(cli, funktion, lambda args, k: _sperre_frei(tmp_path))
+    assert main(["--config", str(tmp_path / "config.toml")] + befehl) == 0
+
+
+def _sperre_frei(tmp_path) -> int:
+    import fcntl
+
+    with open(tmp_path / "lauf.lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wirft BlockingIOError, wenn der Befehl sie hielte
+    return 0
