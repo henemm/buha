@@ -2108,6 +2108,7 @@ async function gespraechSchicken(koerper) {
   gespraechLaeuft = true;
   $('#gespraechMeldung').hidden = true;
   if (koerper.text) gespraechVerlauf = [...gespraechVerlauf, { rolle: 'betreiber', text: koerper.text, vorschlag: null }];
+  if (koerper.text && $('#gespraechText').value.trim() === koerper.text) $('#gespraechText').value = ''; // #470: steht im Verlauf, also raus aus dem Feld
   gespraechZeigen();
   let status = 0, daten = {};
   try {
@@ -2124,11 +2125,11 @@ async function gespraechSchicken(koerper) {
   if (pruefListe[pruefI] !== b) return;
   if (status !== 200) {
     if (koerper.text) gespraechVerlauf = gespraechVerlauf.slice(0, -1);
+    if (koerper.text && !$('#gespraechText').value) $('#gespraechText').value = koerper.text; // #470: gescheitert, Text zurück
     gespraechZeigen();
     return gespraechMelden(status === 503 && daten.fehler === 'aus' ? 'gespraech.aus' : status === 403 ? 'fehler.nur_lesen'
       : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
   }
-  if (koerper.text && $('#gespraechText').value.trim() === koerper.text) $('#gespraechText').value = '';
   gespraechVerlauf = daten.verlauf;
   if (!daten.gebucht) { gespraechZeigen(); return gespraechUebernehmen(b); }
   const gebucht = daten.verlauf.filter(e => e.rolle === 'gebucht').at(-1)?.text ?? null;

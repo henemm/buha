@@ -126,3 +126,58 @@ async def test_460_ganz_unten_stehen_eingabe_und_so_buchen_ueber_der_leiste(prue
     for ort in (kasten(seite).get_by_role("button", name="So buchen"), kasten(seite).get_by_role("button", name="Fragen", exact=True),
                 kasten(seite).get_by_placeholder("Frag nach Konto, Steuer oder Lieferant")):
         assert await ueber_der_leiste(seite, ort)
+
+
+FELD_460 = "Frag nach Konto, Steuer oder Lieferant"
+
+
+async def _haelt_an(seite):
+    """Hält die Antwort des Dienstes auf die Frage an, bis `frei.set()` gerufen wird."""
+    import asyncio
+    frei = asyncio.Event()
+
+    async def halten(route):
+        if route.request.method != "POST":
+            return await route.continue_()
+        await frei.wait()
+        await route.continue_()
+
+    await seite.route("**/api/buchungen/*/claude", halten)
+    return frei
+
+
+async def test_470_gesendeter_text_verlaesst_das_feld_sobald_er_im_verlauf_steht(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, VORSCHLAG_459)
+    frei = await _haelt_an(seite)
+    feld = kasten(seite).get_by_placeholder(FELD_460)
+    await feld.fill("Ist das nicht Software?")
+    await feld.press("ControlOrMeta+Enter")  # per Tastatur
+    await expect(kasten(seite).locator(".hinweis-verlauf li").first).to_have_text("DuIst das nicht Software?")
+    await expect(kasten(seite).locator(".wartet")).to_be_visible()  # Claude antwortet noch
+    await expect(feld).to_have_value("")
+    # Der Knopf zeigt seine Beschriftung, nie eine rohe Zahl (#470)
+    await expect(kasten(seite).locator("#gespraechFragen")).to_have_text("Fragen")
+    frei.set()
+    await expect(kasten(seite).locator("li.karte")).to_be_visible()
+    await expect(feld).to_have_value("")
+
+
+async def test_470_knopf_leert_das_feld_ebenso(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, VORSCHLAG_459)
+    frei = await _haelt_an(seite)
+    feld = kasten(seite).get_by_placeholder(FELD_460)
+    await _fragen(seite, "Was ist das?")
+    await expect(kasten(seite).locator(".wartet")).to_be_visible()
+    await expect(feld).to_have_value("")
+    frei.set()
+    await expect(kasten(seite).locator("li.karte")).to_be_visible()
+
+
+async def test_470_scheitert_das_senden_steht_der_text_wieder_im_feld(pruef_seite, monkeypatch):
+    seite = await _offen(pruef_seite, monkeypatch, claude=False)
+    feld = kasten(seite).get_by_placeholder(FELD_460)
+    await _fragen(seite, "Was ist das?")
+    await expect(kasten(seite).get_by_role("alert")).to_have_text("Claude ist hier ausgeschaltet.")
+    await expect(feld).to_have_value("Was ist das?")
+    await expect(kasten(seite).locator("#gespraechFragen")).to_have_text("Fragen")
+    await expect(kasten(seite).locator("#gespraechFragen")).to_be_enabled()

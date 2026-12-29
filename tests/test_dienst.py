@@ -324,6 +324,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.31.punkt.1": "Claudes Vorschlag steht sofort markiert in den Feldern; „So buchen“ oder ein kurzes „Ja“ bucht ihn.",
     "notiz.32.satz": "Nennst du beim Hinweis zu einem Anhang eine Zahlung, findet BuHa sie jetzt auch, wenn sie schon einen Beleg hat.",  # #472
     "notiz.32.punkt.1": "Der Anhang kann dann den bisherigen Beleg ersetzen; der bleibt im Archiv.",
+    "notiz.33.satz": "Beim Gespräch mit Claude ist das Eingabefeld nach dem Senden leer.",  # #470
+    "notiz.33.punkt.1": "Klappt das Senden nicht, steht dein Text wieder im Feld.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
