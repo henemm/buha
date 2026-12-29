@@ -93,17 +93,19 @@ async def test_370_pruefen_belegvorschau_reicht_bis_zum_rand_beleg_ganz_ueber_di
     # WHEN Vorschau und Seite ganz nach unten gerollt THEN liegt das Bild und die rechte Spalte ganz über der Leiste
     await ganz_nach_unten(seite, "#pruefFlaeche")
     assert await ueber_der_leiste(seite, bild)
+    await ganz_nach_unten(seite, ".seite-rechts")
     assert await ueber_der_leiste(seite, seite.locator(".seite-rechts > :not([hidden])").last)
 
 
-async def test_370_pruefen_pdf_vorschau_endet_ueber_der_leiste(pruef_seite):
-    # GIVEN Desktop, ein PDF-Beleg: der Betrachter im Rahmen rollt selbst, er darf nicht unter der Leiste enden
+async def test_370_pruefen_pdf_vorschau_reicht_bis_zum_rand(pruef_seite):
+    # GIVEN Desktop, ein PDF-Beleg: der Rahmen nutzt die volle Höhe (#436), die Leiste schwebt darüber
     seite = await pruef_seite()
     await oeffne_pruefen(seite)
     rahmen = seite.locator("#pruefFlaeche .vorschau")
     await expect(rahmen).to_be_attached()
     assert await unter_der_leiste(seite, "#pruefFlaeche")
-    assert await ueber_der_leiste(seite, rahmen)
+    box = await rahmen.bounding_box()
+    assert box["y"] + box["height"] >= 900 - 1
 
 
 @GROESSEN
@@ -125,3 +127,18 @@ async def test_432_meldung_am_anhang_ist_ganz_lesbar_nicht_unter_knoepfen_und_le
     m, k = await seite.locator("#anhangMeldung").bounding_box(), await seite.locator("#entscheiden").bounding_box()
     assert await ueber_der_leiste(seite, seite.locator("#anhangMeldung"))
     assert m["y"] + m["height"] <= k["y"] + 0.5
+
+
+async def test_436_belegflaeche_reicht_bis_zum_fensterrand(pruef_seite):
+    # GIVEN Desktop, eine Buchung zum Prüfen mit Beleg
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    # THEN endet die Belegfläche am unteren Fensterrand, kein dunkler Streifen darunter, die Seite rollt nicht
+    unten = await seite.evaluate("(() => { const r = document.querySelector('#pruefFlaeche').getBoundingClientRect();"
+                                 " return [r.bottom, innerHeight, document.scrollingElement.scrollHeight]; })()")
+    assert unten[0] >= unten[1] - 1, unten
+    assert unten[2] <= unten[1] + 1, unten
+    # AND die rechte Spalte rollt für sich und lässt ihren letzten Knopf über die Leiste
+    assert await unter_der_leiste(seite, "#pruefFlaeche")
+    await ganz_nach_unten(seite, ".seite-rechts")
+    assert await ueber_der_leiste(seite, seite.locator(".seite-rechts > :not([hidden])").last)
