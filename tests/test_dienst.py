@@ -306,6 +306,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.24.punkt.1": "„Das ist kein Beleg“ nimmt die Datei aus der Prüfung und aus dem Paket ans Steuerbüro; die Zahlung ist wieder offen.",
     "notiz.24.punkt.2": "„Falsche Zahlung“ löst nur die Zuordnung, der Beleg bleibt zum Prüfen.",
     "notiz.24.punkt.3": "Mit „Rückgängig“ nimmst du es zurück. Die Datei im Archiv bleibt immer unverändert.",
+    "notiz.26.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
+    "notiz.26.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
+    "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
@@ -324,7 +327,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "pruefen.nicht.schon": "Dieser Beleg ist inzwischen als kein Beleg markiert.",  # #377
         "beleg.pruefung": "Prüfung",  # #377
         "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
-        **WORTLAUTE_365, **WORTLAUTE_284, **WORTLAUTE_254}  # #365: Knopf Eigenbeleg; #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
+        **WORTLAUTE_365, **WORTLAUTE_284, **WORTLAUTE_254,  # #365: Knopf Eigenbeleg; #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
+        **WORTLAUTE_383}  # #383: die spätere Rechnung ersetzt den Eigenbeleg
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -8385,6 +8389,123 @@ async def test_377_eigenbeleg_ist_in_den_vorschlaegen_gekennzeichnet(buchungen_c
     c = await buchungen_client([buchung("eigenbeleg-parken.pdf", quelle="eigenbeleg"), buchung("hosting-4471.pdf")])
     liste = {b["dateiname"]: b for b in (await _aufgaben(c))["buchungen"]}
     assert liste["eigenbeleg-parken.pdf"]["eigenbeleg"] is True and "eigenbeleg" not in liste["hosting-4471.pdf"]
+
+
+# ==== #383: Spätere Rechnung ersetzt den Eigenbeleg (ADR-0045) ======================================================
+# Erfunden: Z-118 (−118,00 €, Beispiel Werkstatt GmbH) trägt nur einen Eigenbeleg; die Rechnung RE-2026-118 kommt später
+# als offener Anhang. Am Anhang: `konto` {"eigenbeleg": Dateiname} und in `zahlungen` die Zahlung mit `eigenbeleg`.
+
+EIGEN_383 = "Eigenbeleg_2026-12-10_Beispiel-Werkstatt-GmbH.pdf"
+WORTLAUTE_383 = {
+    "anhang.konto.eigenbeleg": "Belegt mit Eigenbeleg {datei}",
+    "anhang.konto.eigenbeleg.folge": "→ zuordnen, die Rechnung ersetzt ihn",
+    "zuordnen.zahlung.eigenbeleg": "Ersetzt den Eigenbeleg",
+    "beleg.ersetzt": "Ersetzt durch {datei}, am {zeit}",
+}
+
+
+def _eigenbeleg_383(m, fid, betrag, datum="2026-12-10", name=EIGEN_383):
+    """Ein erfundener Eigenbeleg im Archiv und Index (Quelle `eigenbeleg`), der Zahlung `fid` zugeordnet (Regel `eigenbeleg`)."""
+    import hashlib
+
+    from belege import archiv, manifest, zuordnung
+    from conftest import pdf
+
+    daten = pdf(text="Erfundener Eigenbeleg " + fid)
+    sha = hashlib.sha256(daten).hexdigest()
+    archiv.LokalesArchiv(m.konfig.archiv_pfad).schreibe_neu(archiv.dokument_schluessel(sha), daten, "application/pdf")
+    manifest.anhaengen(m.konfig.index_pfad, manifest.Eintrag(
+        sha256=sha, groesse=len(daten), mime="application/pdf", format="pdf", dateiname=name, quelle="eigenbeleg",
+        quell_id="eigenbeleg-" + fid, empfangen_am=datum + "T08:00:00+00:00", aufgenommen_am=datum + "T08:00:00+00:00",
+        quell_info={"finom_id": fid}, erkennung={}))
+    assert zuordnung.Speicher(m.bewegungen).nachreichen(fid, sha, betrag, datum + "T08:00:00+00:00", regel="eigenbeleg")
+    return sha
+
+
+async def _anhang_zu_eigenbeleg_383(zahlungen_client):
+    c = await zahlungen_client([_z167("Z-118", datum="2026-12-10", betrag=-11800, gegen="Beispiel Werkstatt GmbH")],
+                               anhaenge=[_a167("rechnung-118-kopie.pdf")])
+    sha_eigen = _eigenbeleg_383(c.m, "Z-118", 11800)
+    _angaben_167(c, "rechnung-118-kopie.pdf", 11800, datum="2026-12-02", aussteller="Beispiel Werkstatt GmbH",
+                 nummer="RE-2026-118")
+    return c, sha_eigen
+
+
+def test_383_wortlaute_im_katalog_und_in_der_app():
+    assert {k: texte_de.TEXTE.get(k) for k in WORTLAUTE_383} == WORTLAUTE_383
+    quelle = (WEB / "app.js").read_text(encoding="utf-8")
+    assert all(k in quelle for k in WORTLAUTE_383)
+    for wort in ("Belegt mit Eigenbeleg", "Ersetzt den Eigenbeleg", "Ersetzt durch"):
+        assert not _enthaelt_wortlaut(quelle, wort), wort
+
+
+async def test_383_ac5_anhang_zu_einer_zahlung_mit_eigenbeleg_schlaegt_sie_vor(zahlungen_client):
+    # GIVEN Z-118 trägt nur den Eigenbeleg, ein offener Anhang mit derselben Summe und dem Namen
+    c, sha_eigen = await _anhang_zu_eigenbeleg_383(zahlungen_client)
+    # WHEN /api/aufgaben gelesen wird
+    daten = await _aufgaben_171(c)
+    # THEN ist Z-118 keine offene Zahlung, am Anhang aber vorgeschlagen, mit dem Dateinamen des Eigenbelegs
+    assert daten["zahlungen"] == []
+    [s] = daten["stapel"]
+    assert s["konto"] == {"eigenbeleg": EIGEN_383}
+    [v] = s["zahlungen"]
+    assert (v["finom_id"], v["betrag"], v["eigenbeleg"]) == ("Z-118", -11800, EIGEN_383)
+    assert set(s) == STAPEL_FELDER_219 and sha_eigen not in json.dumps(daten["stapel"])
+
+
+async def test_383_ac5_zuordnen_ersetzt_den_eigenbeleg(zahlungen_client):
+    from belege import zuordnung
+
+    c, sha_eigen = await _anhang_zu_eigenbeleg_383(zahlungen_client)
+    sha = c.m.sha("rechnung-118-kopie.pdf")
+    # WHEN „Zuordnen“ am Anhang
+    antwort = await _zuordnen(c, "Z-118", sha)
+    assert antwort.status == 200, await antwort.text()
+    # THEN hängt die Zahlung an der Rechnung, der Eigenbeleg ist ersetzt, beide Zeilen stehen in der Tabelle
+    s = zuordnung.Speicher(c.m.bewegungen)
+    assert s.lese()[1] == [("Z-118", sha)]
+    assert zuordnung.lies_ersetzt(s.pfad)[sha_eigen]["durch"] == sha
+    assert sorted(_zuordnung_zeilen(c)) == sorted([("Z-118", sha_eigen, 11800, "eigenbeleg"), ("Z-118", sha, 11800, "manuell")])
+    daten = await _aufgaben_171(c)
+    assert daten["stapel"] == [] and daten["zahlungen"] == []
+
+
+async def test_383_ac5_zahlung_mit_eigenbeleg_und_weiterem_beleg_nimmt_nichts(zahlungen_client):
+    import sqlite3
+
+    c, sha_eigen = await _anhang_zu_eigenbeleg_383(zahlungen_client)
+    db = sqlite3.connect(c.m.bewegungen)
+    db.execute("INSERT INTO zuordnung VALUES ('Z-118', 'R-SCHON', 11800, 'name', '2026-12-11T05:17:00+00:00', 'alt')")
+    db.commit()
+    db.close()
+    [s] = (await _aufgaben_171(c))["stapel"]
+    assert s["zahlungen"] == [] and "eigenbeleg" not in s["konto"]
+    assert (await _zuordnen(c, "Z-118", c.m.sha("rechnung-118-kopie.pdf"))).status == 404
+
+
+async def test_383_ac2_ac6_ersetzter_eigenbeleg_fehlt_in_der_pruefung_und_traegt_ersetzt(buchungen_client):
+    from belege import bewegungen, zuordnung
+
+    c = await buchungen_client()
+    bewegungen.Speicher(c.m.bewegungen).speichere([
+        {"id": "Z-383", "amount": 119.0, "direction": "Outgoing", "status": "Completed", "currency": "EUR",
+         "executed": "2026-12-19T09:00:00Z", "participantName": "Muster Hosting GmbH", "description": "Erfundene Zahlung"}],
+        "2026-12-20T05:17:00+00:00")
+    eigen, rechnung = c.sha["hosting-4471.pdf"], next(s for n, s in c.sha.items() if n != "hosting-4471.pdf")
+    name = next(n for n, s in c.sha.items() if s == rechnung)
+    s = zuordnung.Speicher(c.m.bewegungen)
+    assert s.nachreichen("Z-383", eigen, 11900, "2026-12-20T08:00:00+00:00", regel="eigenbeleg")
+    namen = lambda daten: [x["dateiname"] for x in daten["buchungen"]]
+    assert "hosting-4471.pdf" in namen(await _aufgaben(c))
+    # WHEN die Rechnung nachgereicht wird
+    assert s.nachreichen("Z-383", rechnung, 11900, "2026-12-21T08:00:00+00:00", regel="manuell")
+    # THEN fehlt der Eigenbeleg in der Prüfung, die Rechnung bleibt
+    assert "hosting-4471.pdf" not in namen(await _aufgaben(c)) and name in namen(await _aufgaben(c))
+    # THEN die Belegansicht trägt `ersetzt` statt `kein_beleg`
+    belege = (await (await c.get("/api/belege", headers=c.kopf)).json())["belege"]
+    b = next(x for x in belege if x["sha256"] == eigen)
+    assert b["ersetzt"] == {"zeit": "2026-12-21T08:00:00+00:00", "datei": name} and "kein_beleg" not in b
+    assert all("ersetzt" not in x for x in belege if x["sha256"] != eigen)
 
 
 # ==== #365: Knopf „Eigenbeleg erstellen“ an der Zahlung (derselbe Ablauf wie #361) ===================================

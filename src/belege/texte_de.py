@@ -99,6 +99,9 @@ TEXTE = {
     "notiz.24.punkt.3": "Mit „Rückgängig“ nimmst du es zurück. Die Datei im Archiv bleibt immer unverändert.",
     "notiz.25.satz": "An jeder Ausgabe ohne Beleg gibt es jetzt den Knopf „Eigenbeleg erstellen“.",  # #365
     "notiz.25.punkt.1": "Du nennst nur, wofür die Zahlung war. Nach deiner Bestätigung liegt der Eigenbeleg für immer im Archiv.",
+    "notiz.26.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
+    "notiz.26.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
+    "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -189,6 +192,8 @@ TEXTE = {
     "anhang.konto.spaeter.folge": "Konto reicht erst bis {tag}",
     "anhang.konto.belegt": "Schon belegt mit {datei}",
     "anhang.konto.belegt.folge": "→ wahrscheinlich doppelt, weglassen",
+    "anhang.konto.eigenbeleg": "Belegt mit Eigenbeleg {datei}",  # #383: die Rechnung ersetzt den Eigenbeleg
+    "anhang.konto.eigenbeleg.folge": "→ zuordnen, die Rechnung ersetzt ihn",
     "anhang.konto.keine": "Keine passende",
     "anhang.archivieren": "Archivieren",
     "anhang.ohne_zahlung": "Ohne Zahlung archivieren",  # #171: solange der Kasten Zahlungen vorschlägt
@@ -426,6 +431,7 @@ TEXTE = {
     "zuordnen.zahlung.titel": "Gehört zu einer Zahlung?",  # #171: Kasten beim offenen Anhang
     "zuordnen.zahlung.untertitel": "Zahlungen ohne Beleg, die zu diesem Anhang passen.",
     "zuordnen.zahlung.marke": "Zahlung",
+    "zuordnen.zahlung.eigenbeleg": "Ersetzt den Eigenbeleg",  # #383: Marke statt „Zahlung“
     "zuordnen.zahlung.hinweis": "Beim Zuordnen kommt der Anhang unverändert ins Archiv und gehört dann zur Zahlung.",
     # #177: Funde der Belegrecherche im Kasten
     "recherche.sicher": "Sicher",
@@ -495,6 +501,7 @@ TEXTE = {
     "pruefen.nicht.schon": "Dieser Beleg ist inzwischen als kein Beleg markiert.",
     "beleg.pruefung": "Prüfung",
     "beleg.kein": "Kein Beleg, markiert am {zeit}",
+    "beleg.ersetzt": "Ersetzt durch {datei}, am {zeit}",  # #383
     "pruefen.mehrere.satz": "Das Aufteilen auf beide Steuersätze kommt in einem späteren Schritt.",
     "pruefen.mehrere.hinweis": "„Stimmt so“ bestätigt Lieferant und Konto. Der Beleg bleibt für das Aufteilen vorgemerkt.",
     # #7: „privat bezahlt“ (Schalter in der Prüfansicht, Kennzeichen in der Liste)

@@ -2059,3 +2059,149 @@ def test_361_eigenbeleg_haengen_die_regeln_nie_an_eine_zahlung(fall):
     assert paare()  # dieselben Angaben als Rechnung ergeben ein Paar
     eigen.hinweis = "eigenbeleg"
     assert paare() == []
+
+
+# ==== #383: Spätere Rechnung ersetzt den Eigenbeleg (ADR-0045), nur ergänzend in `einspruch` ====================
+# Zahlung Z-E (−49,00 €, Anderer Händler KG) hat nur den Eigenbeleg E-EIGEN (Regel `eigenbeleg`); die Rechnung R-SPAET
+# kommt später. Alle Daten erfunden.
+
+JETZT_383 = "2026-12-20T08:00:00+00:00"
+
+
+def _eigen_383(tmp_path, weitere=()):
+    """Datenbank mit Z-E (Eigenbeleg E-EIGEN) und weiteren Zahlungen; gibt den Speicher zurück."""
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [zahlung("Z-E", "2026-11-10", -4900, "Anderer Händler KG", "Kartenzahlung"), *weitere])
+    s = zuordnung.Speicher(pfad)
+    eigen = _angaben_219(None, brutto="49.00", datum="2026-11-10", aussteller="Anderer Händler KG")
+    eigen.hinweis = "eigenbeleg"
+    s.speichere({"E-EIGEN": eigen}, [], "2026-11-20T05:17:00+00:00")
+    assert s.nachreichen("Z-E", "E-EIGEN", 4900, "2026-11-20T08:00:00+00:00", regel="eigenbeleg")
+    return s
+
+
+def _roh_383(pfad):
+    db = sqlite3.connect(pfad)
+    try:
+        return db.execute("SELECT * FROM zuordnung ORDER BY finom_id, sha256").fetchall()
+    finally:
+        db.close()
+
+
+def _geltend_383(s):
+    return sorted(s.lese()[1])
+
+
+def test_383_ac1_nachreichen_ersetzt_den_eigenbeleg_nur_ergaenzend(tmp_path):
+    # GIVEN Z-E trägt nur den Eigenbeleg
+    s = _eigen_383(tmp_path)
+    vorher = _roh_383(s.pfad)
+    assert s.nur_eigenbeleg() == {"Z-E"}
+    # WHEN die Rechnung von Hand zugeordnet wird
+    assert s.nachreichen("Z-E", "R-SPAET", 4900, JETZT_383, regel="manuell") is True
+    # THEN zeigt die Zahlung nur auf die Rechnung, der Eigenbeleg ist ersetzt (fehlt wie „kein Beleg“)
+    assert _geltend_383(s) == [("Z-E", "R-SPAET")]
+    assert zuordnung.lies_ersetzt(s.pfad) == {"E-EIGEN": {"zeit": JETZT_383, "durch": "R-SPAET"}}
+    assert "E-EIGEN" in zuordnung.lies_kein_beleg(s.pfad) and "R-SPAET" not in zuordnung.lies_kein_beleg(s.pfad)
+    assert s.nur_eigenbeleg() == set()
+    # THEN in `zuordnung` ist nichts geändert oder gelöscht, nur die neue Zeile dazu
+    nachher = _roh_383(s.pfad)
+    assert [z for z in nachher if z[1] != "R-SPAET"] == vorher and len(nachher) == len(vorher) + 1
+    db = sqlite3.connect(s.pfad)
+    try:
+        zeilen = db.execute("SELECT ausloeser, finom_id, sha256, gilt, grund, regel FROM einspruch WHERE grund = 'ersetzt' "
+                            "ORDER BY nr").fetchall()
+    finally:
+        db.close()
+    assert zeilen == [("R-SPAET", None, "E-EIGEN", 0, "ersetzt", None), ("R-SPAET", "Z-E", "E-EIGEN", 0, "ersetzt", "eigenbeleg")]
+
+
+def test_383_ac1_lauf_ersetzt_den_eigenbeleg_ueber_speichere(tmp_path):
+    # GIVEN Z-E trägt nur den Eigenbeleg WHEN der Lauf die Rechnung nach Nummer zuordnet
+    s = _eigen_383(tmp_path)
+    s.speichere({"R-SPAET": _angaben_219("RE-2026-49", brutto="49.00", datum="2026-11-08")},
+                [("Z-E", "R-SPAET", 4900, "nummer")], JETZT_383)
+    # THEN ersetzt die Rechnung den Eigenbeleg
+    assert _geltend_383(s) == [("Z-E", "R-SPAET")]
+    assert zuordnung.lies_ersetzt(s.pfad) == {"E-EIGEN": {"zeit": JETZT_383, "durch": "R-SPAET"}}
+
+
+def test_383_ac1_sammelzahlung_ersetzt_einmal(tmp_path):
+    # GIVEN Z-E trägt nur den Eigenbeleg WHEN der Lauf zwei Rechnungen als Sammelzahlung zuordnet
+    s = _eigen_383(tmp_path)
+    s.speichere({}, [("Z-E", "R-A", 2900, "sammel_nummer"), ("Z-E", "R-B", 2000, "sammel_nummer")], JETZT_383)
+    # THEN gelten beide, der Eigenbeleg ist einmal ersetzt (Auslöser die erste Rechnung)
+    assert _geltend_383(s) == [("Z-E", "R-A"), ("Z-E", "R-B")]
+    assert zuordnung.lies_ersetzt(s.pfad) == {"E-EIGEN": {"zeit": JETZT_383, "durch": "R-A"}}
+
+
+def test_383_ac3_zweiter_eigenbeleg_ersetzt_nichts(tmp_path):
+    s = _eigen_383(tmp_path)
+    assert s.nachreichen("Z-E", "E-ZWEI", 4900, JETZT_383, regel="eigenbeleg") is False
+    assert _geltend_383(s) == [("Z-E", "E-EIGEN")] and zuordnung.lies_ersetzt(s.pfad) == {}
+
+
+def test_383_ac3_mit_weiterem_beleg_nimmt_die_zahlung_keine_rechnung(tmp_path):
+    # GIVEN Z-E trägt neben dem Eigenbeleg noch einen weiteren Beleg (Stand von vor #383, direkt eingetragen)
+    s = _eigen_383(tmp_path)
+    db = sqlite3.connect(s.pfad)
+    db.execute("INSERT INTO zuordnung VALUES ('Z-E', 'R-SCHON', 4900, 'name', '2026-11-21T05:17:00+00:00', 'alt')")
+    db.commit()
+    db.close()
+    assert s.nur_eigenbeleg() == set()
+    vorher = _roh_383(s.pfad)
+    # WHEN noch eine Rechnung kommt THEN nimmt die Zahlung sie nicht, nichts ist ersetzt
+    assert s.nachreichen("Z-E", "R-SPAET", 4900, JETZT_383, regel="manuell") is False
+    assert _roh_383(s.pfad) == vorher and zuordnung.lies_ersetzt(s.pfad) == {}
+
+
+def test_383_ac3_scheiterndes_ablegen_laesst_den_eigenbeleg_gelten(tmp_path):
+    s = _eigen_383(tmp_path)
+    vorher = _roh_383(s.pfad)
+
+    def ablegen():
+        raise OSError("Archiv nicht erreichbar")
+
+    with pytest.raises(OSError):
+        s.nachreichen("Z-E", "R-SPAET", 4900, JETZT_383, ablegen=ablegen, regel="manuell")
+    assert _geltend_383(s) == [("Z-E", "E-EIGEN")] and _roh_383(s.pfad) == vorher
+    assert zuordnung.lies_ersetzt(s.pfad) == {} and zuordnung.lies_kein_beleg(s.pfad) == {}
+
+
+def test_383_ac7_ruecknahme_nimmt_die_ersetzung_nie_zurueck(tmp_path):
+    # GIVEN die Rechnung hat den Eigenbeleg ersetzt
+    s = _eigen_383(tmp_path)
+    assert s.nachreichen("Z-E", "R-SPAET", 4900, JETZT_383, regel="manuell")
+    # THEN am Eigenbeleg gibt es nichts zurückzunehmen
+    assert s.stimmt_nicht_zurueck("E-EIGEN", "2026-12-21T08:00:00+00:00") is None
+    # WHEN die Rechnung als „Kein Beleg“ markiert und das zurückgenommen wird
+    assert s.stimmt_nicht("R-SPAET", "kein_beleg", "2026-12-21T08:01:00+00:00") == ["Z-E"]
+    assert s.stimmt_nicht_zurueck("R-SPAET", "2026-12-21T08:02:00+00:00") == ["Z-E"]
+    # THEN gilt die Rechnung wieder, und ein zweites Zurück findet nichts (die Ersetzung bleibt)
+    assert s.stimmt_nicht_zurueck("R-SPAET", "2026-12-21T08:03:00+00:00") is None
+    assert _geltend_383(s) == [("Z-E", "R-SPAET")] and "E-EIGEN" in zuordnung.lies_ersetzt(s.pfad)
+
+
+def test_383_rechnung_geloest_eigenbeleg_kommt_nicht_zurueck(tmp_path):
+    s = _eigen_383(tmp_path)
+    assert s.nachreichen("Z-E", "R-SPAET", 4900, JETZT_383, regel="manuell")
+    assert s.stimmt_nicht("R-SPAET", "falsche_zahlung", "2026-12-21T08:01:00+00:00") == ["Z-E"]
+    assert _geltend_383(s) == [] and "E-EIGEN" in zuordnung.lies_ersetzt(s.pfad)
+
+
+def test_383_eigenbeleg_zahlungen_lesen(tmp_path):
+    # GIVEN Z-E nur mit Eigenbeleg, Z-N mit einem gewöhnlichen Beleg, Z-O offen, Z-ALT außerhalb des Zeitraums
+    from conftest import zahlung
+
+    s = _eigen_383(tmp_path, [zahlung("Z-N", "2026-11-11", -1000, "Muster GmbH"), zahlung("Z-O", "2026-11-12", -2000),
+                              zahlung("Z-ALT", "2026-01-05", -3000, "Anderer Händler KG")])
+    s.speichere({}, [("Z-N", "R-N", 1000, "name")], "2026-11-21T05:17:00+00:00")
+    assert s.nachreichen("Z-ALT", "E-ALT", 3000, "2026-11-21T08:00:00+00:00", regel="eigenbeleg")
+    # WHEN gelesen THEN genau Z-E mit dem Eigenbeleg, in den Feldern der offenen Zahlungen
+    assert zuordnung.lies_eigenbeleg_zahlungen(s.pfad, "2026-06-01", "2026-12-31") == [
+        {"finom_id": "Z-E", "datum": "2026-11-10", "betrag": -4900, "gegenpartei": "Anderer Händler KG",
+         "zweck": "Kartenzahlung", "sha256": "E-EIGEN"}]
+    assert zuordnung.lies_eigenbeleg_zahlungen(tmp_path / "fehlt.sqlite", "2026-01-01", "2026-12-31") == []
+    assert not (tmp_path / "fehlt.sqlite").exists()

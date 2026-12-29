@@ -411,6 +411,17 @@ def _offene_zahlungen(anfrage: web.Request, regeln: bool = True) -> list[dict]:
         return []
 
 
+def _eigenbeleg_zahlungen(k, bis: str) -> list[dict]:
+    """#383: Zahlungen nur mit Eigenbeleg im Zeitraum der offenen Zahlungen (`zuordnung.lies_eigenbeleg_zahlungen`); eine
+    unlesbare Datenbank ergibt keine."""
+    if k is None or not k.zuordnung_ab:
+        return []
+    try:
+        return zuordnung.lies_eigenbeleg_zahlungen(_bewegungen(k), k.zuordnung_ab, bis)
+    except (sqlite3.Error, OSError):
+        return []
+
+
 def _regeln(k) -> list[dict]:
     """#155: Regeln „Kein Beleg nötig“ je Gegenpartei, Zeitpunkt als Datum; eine unlesbare Datenbank ergibt keine."""
     try:
@@ -516,10 +527,25 @@ def _vorschlaege(k, zahlungen: list[dict], zustand: dict, stapel: list[dict], bi
             _mit_fund(z, f, kandidaten)
 
     offen = {c["sha256"]: c for c in kandidaten if c["quelle"] != "beleg"}
+    eigen = _mit_eigenbeleg(k, bis) if mit_konto else {}
     for s in stapel:
         s["zahlungen"] = zuordnung.zahlungsvorschlaege(offen[s["sha256"]], zahlungen, gelernt) if s["sha256"] in offen else []
+        s["zahlungen"] += [{**v, "eigenbeleg": eigen[v["finom_id"]][1]} for v in zuordnung.zahlungsvorschlaege(
+            offen[s["sha256"]], [z for z, _ in eigen.values()], gelernt)] if s["sha256"] in offen and eigen else []  # #383
     if mit_konto:
         _konto(k, offen, gelernt, stapel, bis)
+
+
+def _mit_eigenbeleg(k, bis: str) -> dict[str, tuple[dict, str]]:
+    """#383: je Zahlung nur mit Eigenbeleg (Zeitraum wie die offenen) die Zahlung und der Dateiname des Eigenbelegs aus dem
+    Index; ohne Eintrag im Index fehlt sie. Fehler beim Lesen ergeben keine."""
+    if not (zahlungen := _eigenbeleg_zahlungen(k, bis)):
+        return {}
+    try:
+        namen = {e.sha256: e.dateiname for e in manifest.lese_index(k.index_pfad)}
+    except (OSError, ValueError):
+        return {}
+    return {z["finom_id"]: (z, namen[z["sha256"]]) for z in zahlungen if z["sha256"] in namen}
 
 
 def _konto(k, offen: dict, gelernt: dict, stapel: list[dict], bis: str) -> None:
@@ -541,6 +567,8 @@ def _konto(k, offen: dict, gelernt: dict, stapel: list[dict], bis: str) -> None:
             s["konto"] = {"bis": bis}
         elif (b := zuordnung.belegt_mit(c, belegte, gelernt)) is not None:
             s["konto"] = {"belegt": namen[b["sha256"]]}
+        elif e := next((v["eigenbeleg"] for v in s.get("zahlungen", []) if "eigenbeleg" in v), None):
+            s["konto"] = {"eigenbeleg": e}  # #383: die Rechnung ersetzt den Eigenbeleg
         else:
             s["konto"] = {}
 
@@ -1782,7 +1810,8 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
 
 
 async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
-    """POST …/zuordnen (#167): Körper {"sha256": …}; nur für Zahlungen, die gerade offen sind."""
+    """POST …/zuordnen (#167): Körper {"sha256": …}; nur für Zahlungen, die gerade offen sind oder nur einen Eigenbeleg
+    tragen (#383)."""
     f = await _zahlung_kennung(anfrage)
     try:
         daten = await anfrage.json()
@@ -1791,7 +1820,9 @@ async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
     h = daten.get("sha256") if isinstance(daten, dict) else None
     if not isinstance(h, str) or not _KENNUNG.fullmatch(h):
         return _json({"fehler": "kennung"}, 400)
-    zahlung = next((z for z in await asyncio.to_thread(_offene_zahlungen, anfrage) if z["finom_id"] == f), None)
+    zahlung = next((z for z in await asyncio.to_thread(_offene_zahlungen, anfrage) if z["finom_id"] == f), None) or next(
+        (z for z in await asyncio.to_thread(_eigenbeleg_zahlungen, anfrage.app[KONFIG], _bis_zahlungen(anfrage))
+         if z["finom_id"] == f), None)  # #383: die Rechnung ersetzt den Eigenbeleg
     if zahlung is None:
         raise web.HTTPNotFound()
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
@@ -2130,13 +2161,16 @@ async def belege(anfrage: web.Request) -> web.Response:
         teile = zuordnung.lies_teilzahlungen(_bewegungen(anfrage.app[KONFIG]))
     except (sqlite3.Error, OSError):
         teile = {}
-    try:  # #377: als „kein Beleg“ markierte Belege tragen den Zeitpunkt
+    try:  # #377: als „kein Beleg“ markierte Belege tragen den Zeitpunkt; #383: ersetzte Eigenbelege `ersetzt` statt dessen
         markiert = zuordnung.lies_kein_beleg(_bewegungen(anfrage.app[KONFIG]))
+        ersetzt = zuordnung.lies_ersetzt(_bewegungen(anfrage.app[KONFIG]))
     except (sqlite3.Error, OSError):
-        markiert = {}
-    liste = [_beleg(e) for e in eintraege]
+        markiert, ersetzt = {}, {}
+    liste, namen = [_beleg(e) for e in eintraege], {e.sha256: e.dateiname for e in eintraege}
     for b in liste:
-        if (m := markiert.get(b["sha256"])) is not None:
+        if (r := ersetzt.get(b["sha256"])) is not None:
+            b["ersetzt"] = {"zeit": r["zeit"], "datei": namen.get(r["durch"])}
+        elif (m := markiert.get(b["sha256"])) is not None:
             b["kein_beleg"] = m
         if (t := teile.get(b["sha256"])) is not None:
             b["teilzahlung"] = {**t, "offen": t["rechnungsbetrag"] - sum(z["betrag"] for z in t["zahlungen"])}

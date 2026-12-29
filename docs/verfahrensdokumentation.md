@@ -44,7 +44,7 @@ Mengengerüst: TODO Banktransaktionen und Ausgangsrechnungen pro Jahr.
 | Ausgangsrechnungen | Erstellung in Finom, Download als ZUGFeRD | `belege datei` |
 | Kontoauszüge | monatlicher PDF-Auszug aus Finom | `belege datei` |
 | Fehlende Belege zu Zahlungen | Datei oder Foto, in der Web-App BuHa unter „Aufgaben“ zur Zahlung ohne Beleg nachgereicht (PDF, Foto, E-Rechnung, bis 20 MB) | „Beleg ablegen“ nach Bestätigung; Quelle `nachgereicht`, Zuordnung zur Zahlung |
-| Ausgaben, zu denen es keine Rechnung gibt | Eigenbeleg als PDF, von BuHa aus dem Hinweis des Betreibers erstellt (Datum, Betrag, Empfänger, Gegenstand, Grund, Wortlaut, Ersteller; Vermerk „kein Vorsteuerabzug“) | nur auf ausdrückliche Forderung oder nach „Übernehmen“, nie automatisch; Quelle `eigenbeleg`, Zuordnung zur Zahlung, Buchung ohne Vorsteuer |
+| Ausgaben, zu denen es keine Rechnung gibt | Eigenbeleg als PDF, von BuHa aus dem Hinweis des Betreibers erstellt (Datum, Betrag, Empfänger, Gegenstand, Grund, Wortlaut, Ersteller; Vermerk „kein Vorsteuerabzug“) | nur auf ausdrückliche Forderung oder nach „Übernehmen“, nie automatisch; Quelle `eigenbeleg`, Zuordnung zur Zahlung, Buchung ohne Vorsteuer; kommt später die Rechnung, ersetzt sie den Eigenbeleg (Grund `ersetzt`), der Eigenbeleg bleibt unverändert archiviert |
 
 Mails, die zur Suche passen, aber keinen verwertbaren Anhang haben (z. B. nur Link zum Portal),
 listet der Lauf ausdrücklich auf. Die GF holt diese Belege zeitnah aus dem Portal.
