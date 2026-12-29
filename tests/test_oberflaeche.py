@@ -887,7 +887,7 @@ async def test_13_ac8_aufgaben_mit_zahl_liste_und_oberstem_anhang(anhaenge_seite
     await expect(detail.get_by_text(HINWEIS_ANSEHEN, exact=True)).to_be_visible()
     await expect(detail.get_by_text(HINWEIS_ENTSCHEIDEN, exact=True)).to_be_visible()
     assert await anhang_angaben(seite) == [
-        ["Warum offen", "Scan ohne lesbaren Text"], ["Eingegangen", "18.12.2026"],
+        ["Warum offen", "Das ist ein Scan, aus dem sich kein Text lesen lässt. Bitte sieh ihn dir kurz an."], ["Eingegangen", "18.12.2026"],
         ["Von", "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"],
         ["Datei", "scan-auftrag-118.pdf"]]  # #202: der Betreff steht in der Unterzeile
     for name in ("Archivieren", "Weglassen"):
@@ -906,7 +906,7 @@ async def test_13_ac8_andere_zeile_per_klick_und_tastatur(anhaenge_seite):
     seite = await anhaenge_seite()
     await anhang_zeile(seite, "Beispiel Software Ltd.").click()
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Software Ltd.")
-    assert ["Warum offen", "Abschluss, Vertrag oder Kontoauszug"] in await anhang_angaben(seite)
+    assert ["Warum offen", "Das sieht nach einem Abschluss, Vertrag oder Kontoauszug aus, nicht nach einer Rechnung."] in await anhang_angaben(seite)
     await anhang_zeile(seite, "Beispiel Bahn").focus()
     await seite.keyboard.press("Enter")  # die Zeilen sind Knöpfe
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
@@ -939,6 +939,27 @@ async def test_13_ac8_ohne_offene_keine_zahl_und_alles_erledigt(anhaenge_seite):
     await expect(seite.locator("#leer span")).to_have_text("Im Moment wartet nichts auf dich.")
     await expect(seite.locator(ZAHL)).to_be_hidden()
     await expect(seite.locator("#anhang")).to_be_hidden()
+
+
+# ---- #458: „Warum offen“ zeigt Sätze, nie den rohen Schlüssel ---------------------------------------------------
+
+async def test_458_warum_offen_ist_ein_satz_nie_der_rohe_schluessel(anhaenge_seite):
+    from conftest import anhang
+
+    seite = await anhaenge_seite([
+        anhang("hochgeladen.pdf", von="Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>", betreff="Neuer Beleg",
+               datum="2026-12-20", grund="beleg"),
+        anhang("seltsam.pdf", von="Beispiel Bahn <service@bahn.beispiel>", betreff="Etwas Neues", datum="2026-12-19",
+               grund="irgendein_interner_schluessel")])
+    await expect(anhang_zeilen(seite)).to_have_count(2)
+    await expect(seite.locator(".grund").first).to_have_text("Ohne passende Zahlung")
+    assert ["Warum offen", "Das sieht nach einem Beleg aus, aber es gibt dazu noch keine passende Zahlung."] \
+        in await anhang_angaben(seite)
+    await anhang_zeile(seite, "Beispiel Bahn").click()  # unbekannter Grund: die Zeile entfällt, nichts Rohes
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Bahn")
+    assert "Warum offen" not in [t for t, _ in await anhang_angaben(seite)]
+    sichtbar = await seite.locator("#anhang").inner_text() + await seite.locator("#anhangListe").inner_text()
+    assert "irgendein_interner_schluessel" not in sichtbar
 
 
 # ---- #13 AC-9 --------------------------------------------------------------------------------------------------
@@ -6175,7 +6196,7 @@ async def test_202_ac8_keine_doppelten_angaben_im_detail(anhaenge_seite):
     seite = await anhaenge_seite()
     await expect(seite.locator("#anhang .dsub")).to_have_text("Ihr Auftrag 2026-118")
     assert await anhang_angaben(seite) == [
-        ["Warum offen", "Scan ohne lesbaren Text"], ["Eingegangen", "18.12.2026"],
+        ["Warum offen", "Das ist ein Scan, aus dem sich kein Text lesen lässt. Bitte sieh ihn dir kurz an."], ["Eingegangen", "18.12.2026"],
         ["Von", "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"], ["Datei", "scan-auftrag-118.pdf"]]
     seite = await anhaenge_seite([], zahlungen=zahlungen_beispiel())
     detail = seite.locator("#zahlung")
@@ -11008,7 +11029,7 @@ async def test_359_ac5_detail_zeigt_sechs_angaben_vor_warum_offen(anhaenge_seite
     assert await anhang_angaben(seite) == [
         ["Gezahlt an", "Beispiel Werkstatt GmbH"], ["Wofür", "Inspektion Transporter"], ["Betrag", "189,50 €"],
         ["Datum", "17.12.2026"], ["Nummer", "A-2026-118"], ["Was zu tun ist", SATZ_359],
-        ["Warum offen", "Scan ohne lesbaren Text"], ["Eingegangen", "18.12.2026"],
+        ["Warum offen", "Das ist ein Scan, aus dem sich kein Text lesen lässt. Bitte sieh ihn dir kurz an."], ["Eingegangen", "18.12.2026"],
         ["Von", "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>"], ["Datei", "scan-auftrag-118.pdf"]]
     # ohne Kurzfassung wie heute
     await anhang_zeile(seite, "Bahn").click()

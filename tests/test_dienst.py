@@ -864,8 +864,9 @@ async def test_13_ac1_stapel_nur_offene_neueste_zuerst_mit_festgelegten_feldern(
     assert antwort.status == 200 and antwort.headers["Cache-Control"] == "no-store"
     stapel = (await antwort.json())["stapel"]
     assert [s["dateiname"] for s in stapel] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf"]
-    assert all(set(s) == STAPEL_FELDER | {"zahlungen"} for s in stapel)  # keine mail_id, teil_id, Pfade
-    assert stapel[0] == {"sha256": c.m.sha("scan-auftrag-118.pdf"), "grund": "Scan ohne lesbaren Text",
+    assert all(set(s) == STAPEL_FELDER | {"grund_kurz", "zahlungen"} for s in stapel)  # keine mail_id, teil_id, Pfade
+    assert stapel[0] == {"sha256": c.m.sha("scan-auftrag-118.pdf"), "grund": texte_de.grund_satz("Scan ohne lesbaren Text"),
+                         "grund_kurz": "Scan ohne lesbaren Text",
                          "dateiname": "scan-auftrag-118.pdf", "datum": "2026-12-18",
                          "von": "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>", "betreff": "Ihr Auftrag 2026-118",
                          "zahlungen": []}
@@ -6287,7 +6288,7 @@ def test_222_ac3_falsche_form_wird_abgelehnt(tmp_path, falsch):
 # ist: {"bis": "JJJJ-MM-TT"} (Anhang jünger als heute − 7 Tage), {"belegt": "<Dateiname aus dem Index>"} (Beleg einer
 # zugeordneten Zahlung gleicht dem Anhang), sonst {}. Erfunden: RE-2026-118 der Beispiel Werkstatt GmbH (118,00 €).
 
-STAPEL_FELDER_219 = {"sha256", "grund", "dateiname", "datum", "von", "betreff", "zahlungen", "konto"}
+STAPEL_FELDER_219 = {"sha256", "grund", "grund_kurz", "dateiname", "datum", "von", "betreff", "zahlungen", "konto"}
 # #251: Suche in „Aufgaben“
 WORTLAUTE_251 = {"aufgaben.suche": "Suchen: Name, Betreff, Zweck, Betrag",
                   "aufgaben.suche.leer": "Nichts Offenes zu ‚{begriff}‘."}
@@ -6347,8 +6348,9 @@ async def test_219_ac4_belegter_anhang_traegt_den_dateinamen_aus_dem_index(zahlu
     assert set(s) == STAPEL_FELDER_219
     eintrag = c.m.zustand()["anhaenge"][c.m.sha("rechnung-118-kopie.pdf")]
     assert s["sha256"] == c.m.sha("rechnung-118-kopie.pdf")
-    assert {f: s[f] for f in ("grund", "dateiname", "datum", "von", "betreff")} == {
-        f: eintrag.get(f) for f in ("grund", "dateiname", "datum", "von", "betreff")}
+    assert {f: s[f] for f in ("dateiname", "datum", "von", "betreff")} == {
+        f: eintrag.get(f) for f in ("dateiname", "datum", "von", "betreff")}
+    assert s["grund"] == texte_de.grund_satz(eintrag["grund"])  # #458
     # THEN keine Prüfsumme des belegten Belegs, keine Pfade
     text = json.dumps(daten["stapel"])
     assert sha_beleg not in text and "Z-118" not in text
@@ -8568,3 +8570,15 @@ async def test_365_nur_ausgaben_haben_einen_eigenbeleg(zahlungen_client):
     c = await _client_361(zahlungen_client, betrag=2345)
     antwort = await _eigenbeleg_365(c, "Z1", anlass="Parken am Bahnhof")
     assert antwort.status == 400 and (await antwort.json()) == {"fehler": "ausgabe"} and c.m.index() == []
+
+
+async def test_458_aufgaben_liefert_satz_statt_schluessel(anhaenge_client):
+    from conftest import anhang
+
+    c = await anhaenge_client([anhang("a.pdf", von="Beispiel Bahn <service@bahn.beispiel>", betreff="A", datum="2026-12-02",
+                                      grund="beleg"),
+                               anhang("b.pdf", von="Beispiel Bahn <service@bahn.beispiel>", betreff="B", datum="2026-12-01",
+                                      grund="interner_schluessel")])
+    stapel = {s["dateiname"]: s for s in (await (await c.get("/api/aufgaben", headers=c.kopf)).json())["stapel"]}
+    assert stapel["a.pdf"]["grund"] == texte_de.grund_satz("beleg") and stapel["a.pdf"]["grund_kurz"] == "Ohne passende Zahlung"
+    assert stapel["b.pdf"]["grund"] is None and stapel["b.pdf"]["grund_kurz"] is None

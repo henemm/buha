@@ -470,7 +470,9 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
         zustand = await asyncio.to_thread(_merkliste, k)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler}, ab.status)
-    stapel = [{"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}, **({"kurz": kurz} if (kurz := vorlage.kurzfassung(a))
+    stapel = [{"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}, "grund": texte_de.grund_satz(a.get("grund")),  # #458: Satz; die Listenzeile nimmt `grund_kurz`
+               "grund_kurz": texte_de.grund_kurz(a.get("grund")),
+               **({"kurz": kurz} if (kurz := vorlage.kurzfassung(a))
                                                                         else {})}  # #359
               for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()]
     stapel.sort(key=lambda s: (s["datum"] or "", s["sha256"]), reverse=True)
