@@ -621,6 +621,7 @@ function anhangMeldung(schluessel, mitNochmal = false) {
   $('#anhangMeldung').hidden = !schluessel;
   $('#anhangMeldungText').textContent = schluessel ? T[schluessel] : '';
   $('#anhangNochmal').hidden = !mitNochmal;
+  if (schluessel) $('#anhangMeldung').scrollIntoView({ block: 'nearest' }); // #432: nicht unter Knopfreihe und Leiste
 }
 function anhangZeigen(a) {
   $('#anhang').hidden = !a;
