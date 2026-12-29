@@ -882,6 +882,10 @@ def steuer_text(schluessel: str, saetze=()) -> str:
 
 GRUND_PRIVAT = TEXTE["zahlung.grund.privat"]  # #7: das Paket erkennt private Zahlungen an diesem gespeicherten Wortlaut
 
+# #459: Tatsache nach dem Buchen aus dem Gespräch (ADR-0048). Eigener Katalog, weil der Satz im Verlauf (`gespraech`)
+# gespeichert wird und nicht zur App-Fassung gehört.
+GESPRAECH = {"gebucht": "Gebucht: {lieferant}, {konto}, {steuer}.", "regel": "Gilt ab jetzt für alle Belege von {lieferant}."}
+
 # #361: Eigenbeleg (ADR-0040). Eigener Katalog, weil diese Texte im Archiv stehen und nicht zur App-Fassung gehören;
 # auslesen.py liest `angabe.*` und `vermerk` aus dem PDF zurück: nie umbenennen.
 EIGENBELEG = {

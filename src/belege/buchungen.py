@@ -3,7 +3,7 @@
 `vorschlag`: offene Vorschläge werden bei jedem Lauf neu berechnet und ersetzt, entschiedene bleiben. `entscheidung` und
 `regel` werden nur ergänzt, nie geändert oder gelöscht; je Personenkonto gilt die jüngste Regel. `konto_name` wird bei jedem
 Lauf aus dem Kontoblatt erneuert; `lieferant_neu` (#374: in BuHa angelegte Lieferanten) wird nur ergänzt. `beleg_text` ist ein jederzeit neu erzeugbarer Zwischenstand. Der Dienst schreibt nur über
-`entscheide`.
+`entscheide`; #459: `gespraech` nur über `sage` (nur einfügen).
 """
 from __future__ import annotations
 
@@ -36,7 +36,10 @@ TABELLEN = (
     "sha256 TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS beleg_text (sha256 TEXT PRIMARY KEY, text TEXT NOT NULL, programm TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS bezahlung (sha256 TEXT NOT NULL, privat INTEGER NOT NULL CHECK (privat IN (0, 1)), "
-    "zeitpunkt TEXT NOT NULL)")  # #7: „privat bezahlt“ am Beleg, nur ergänzend, die jüngste Zeile gilt
+    "zeitpunkt TEXT NOT NULL)",  # #7: „privat bezahlt“ am Beleg, nur ergänzend, die jüngste Zeile gilt
+    "CREATE TABLE IF NOT EXISTS gespraech (sha256 TEXT NOT NULL, rolle TEXT NOT NULL, text TEXT NOT NULL, vorschlag TEXT, "
+    "zeitpunkt TEXT NOT NULL, modell TEXT)")  # #459: Gespräch mit Claude je Beleg, nur einfügen (ADR-0048)
+ROLLEN = ("betreiber", "claude", "gebucht", "fehler")  # #459: wer im Gespräch spricht
 SATZ_JE_SCHLUESSEL = {k: s for s, k in SCHLUESSEL_SATZ.items()}  # #3: "402" -> 7 %
 KREDITOREN, DEBITOREN = range(70000, 100000), range(10000, 20000)  # #23: Personenkonten im Quartalspaket
 NEUE_KREDITOREN = range(70000, 80000)  # #374: Nummernkreis für in BuHa angelegte Lieferanten
@@ -363,16 +366,18 @@ class Speicher:
             db.close()
         return z and dict(z)
 
-    def offene(self, *stufen: str) -> list[dict]:
+    def offene(self, *stufen: str, sha256: str | None = None) -> list[dict]:
         """Offene Vorschläge dieser Stufen (Standard nur „unsicher“, #101 auch mehrere) ohne Entscheidung, neueste
-        Belege zuerst; Namen und Steuer in Worten."""
+        Belege zuerst; Namen und Steuer in Worten. #459: mit `sha256` nur dieser Vorschlag, gleich welcher Stufe und auch
+        entschieden."""
         stufen = stufen or ("unsicher",)
         db = self._verbinde()
         try:
             namen = self._namen(db)
-            zeilen = db.execute(f"SELECT * FROM vorschlag v WHERE stufe IN ({', '.join('?' * len(stufen))}) AND NOT EXISTS "
-                                "(SELECT 1 FROM entscheidung e WHERE e.sha256 = v.sha256) ORDER BY datum DESC, sha256",
-                                stufen).fetchall()
+            zeilen = db.execute("SELECT * FROM vorschlag v WHERE sha256 = ?", (sha256,)).fetchall() if sha256 else \
+                db.execute(f"SELECT * FROM vorschlag v WHERE stufe IN ({', '.join('?' * len(stufen))}) AND NOT EXISTS "
+                           "(SELECT 1 FROM entscheidung e WHERE e.sha256 = v.sha256) ORDER BY datum DESC, sha256",
+                           stufen).fetchall()
             privat = _privat_stand(db)
         finally:
             db.close()
@@ -396,6 +401,54 @@ class Speicher:
                  "stufe_grund": z["stufe_grund"], "gruende": [GRUENDE.get(g, g) for g in json.loads(z["gruende"])],
                  "betrag": z["betrag"], "datum": z["datum"], "rechnungsnummer": z["rechnungsnummer"], "format": z["format"],
                  "dateiname": z["dateiname"], "privat": privat.get(z["sha256"], 0), **mehrere(z)} for z in zeilen]
+
+    def kontext(self, sha256: str) -> dict:
+        """#459: was Claude zum Gespräch über diesen Beleg braucht: die Buchung (Felder wie `offene`), ob entschieden, ob
+        mehrere Steuersätze, den Belegtext (leer, wenn keiner gespeichert ist) und die jüngsten Entscheidungen desselben
+        Lieferanten (Konto, Steuer, Belegdatum). KeyError: unbekannte Kennung."""
+        buchung = (self.offene(sha256=sha256) or [None])[0]
+        if buchung is None:
+            raise KeyError(sha256)
+        db = self._verbinde()
+        try:
+            namen = self._namen(db)
+            entschieden = db.execute("SELECT 1 FROM entscheidung WHERE sha256 = ?", (sha256,)).fetchone() is not None
+            text = db.execute("SELECT text FROM beleg_text WHERE sha256 = ?", (sha256,)).fetchone()
+            nummer = (buchung["lieferant"] or {}).get("nummer")
+            fruehere = db.execute("SELECT e.gegenkonto, e.schluessel, v.datum FROM entscheidung e LEFT JOIN vorschlag v ON "
+                                  "v.sha256 = e.sha256 WHERE e.konto = ? AND e.sha256 != ? ORDER BY e.zeitpunkt DESC, "
+                                  "e.rowid DESC LIMIT 10", (nummer, sha256)).fetchall()
+        finally:
+            db.close()
+        return {"buchung": buchung, "entschieden": entschieden, "mehrere": buchung["steuer"] is not None and
+                buchung["steuer"]["schluessel"] == MEHRERE, "belegtext": text[0] if text else "",
+                "fruehere": [{"konto": {"nummer": z[0], "name": namen.get((z[0], "gegenkonto"), "")},
+                              "steuer": None if z[1] is None else {"schluessel": z[1], "text": steuer_text(z[1])},
+                              "datum": z[2]} for z in fruehere]}
+
+    def sage(self, sha256: str, rolle: str, text: str, jetzt: str, *, vorschlag: dict | None = None,
+             modell: str | None = None) -> None:
+        """#459: hängt einen Eintrag an das Gespräch zu diesem Beleg an (nie ändern oder löschen); ValueError: unbekannte
+        Rolle, dann nichts gespeichert."""
+        if rolle not in ROLLEN:
+            raise ValueError(f"Rolle {rolle!r}")
+        db = self._verbinde()
+        try:
+            db.execute("INSERT INTO gespraech (sha256, rolle, text, vorschlag, zeitpunkt, modell) VALUES (?, ?, ?, ?, ?, ?)",
+                       (sha256, rolle, text, None if vorschlag is None else json.dumps(vorschlag, ensure_ascii=False),
+                        jetzt, modell))
+        finally:
+            db.close()
+
+    def gespraech(self, sha256: str) -> list[dict]:
+        """#459: das Gespräch zu diesem Beleg in der Reihenfolge der Einträge: [{rolle, text, vorschlag, zeitpunkt}]."""
+        db = self._verbinde()
+        try:
+            zeilen = db.execute("SELECT rolle, text, vorschlag, zeitpunkt FROM gespraech WHERE sha256 = ? ORDER BY rowid",
+                                (sha256,)).fetchall()
+        finally:
+            db.close()
+        return [{"rolle": z[0], "text": z[1], "vorschlag": z[2] and json.loads(z[2]), "zeitpunkt": z[3]} for z in zeilen]
 
     def gebuchte(self, von: date, bis: date, arten: dict[str, str | None],
                  euro: dict[str, int | None] | None = None,
