@@ -158,3 +158,18 @@ async def test_452_leiste_verdeckt_die_belegflaeche_nicht(pruef_seite):
     assert nav["x"] + nav["width"] <= 1440 + 0.5
     rechts = await seite.locator(".seite-rechts").bounding_box()
     assert nav["x"] >= rechts["x"] - 0.5
+
+
+@pytest.mark.parametrize("groesse", [(1440, 900), (1280, 640)], ids=["hoch", "niedrig"])
+async def test_452_knoepfe_stimmt_ueber_der_leiste_nach_dem_rollen(pruef_seite, groesse):
+    # GIVEN Desktop, eine Buchung zum Prüfen; die Leiste sitzt über der rechten Spalte
+    seite = await pruef_seite(groesse=groesse)
+    await oeffne_pruefen(seite)
+    # WHEN die rechte Spalte ganz nach unten gerollt wird
+    await ganz_nach_unten(seite, ".seite-rechts")
+    # THEN sind „Stimmt so“ und „Stimmt nicht“ nicht von der Leiste verdeckt, und die Belegfläche bleibt frei
+    assert await ueber_der_leiste(seite, seite.locator("#stimmt"))
+    assert await ueber_der_leiste(seite, seite.locator("#stimmtNicht"))
+    nav, flaeche = await seite.locator("#nav").bounding_box(), await seite.locator("#pruefFlaeche").bounding_box()
+    assert nav["x"] >= flaeche["x"] + flaeche["width"] - 0.5
+    assert flaeche["y"] + flaeche["height"] >= groesse[1] - 1
