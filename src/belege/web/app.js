@@ -552,7 +552,7 @@ function anhangZeile(a) {
   const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
   sym.append($('#symMail').content.cloneNode(true));
   txt.append(el('b', null, absender(a)), el('span', null, kurzZeile(a.kurz, absender(a)) || a.betreff || ''),
-    el('i', 'grund', a.kurz?.vorschlag || (a.grund || '').split(',')[0])); // #359: Kurzfassung und Satz, wenn vorhanden
+    el('i', 'grund', (a.grund || '').split(',')[0])); // #359: Kurzfassung, wenn vorhanden
   const datum = el('span', 'datum'), marke = hinweisMarke(a.hinweis_stand); // #215: Stand des Hinweises wie bei der Zahlung
   datum.append(...(marke ? [marke] : []), el('time', null, a.datum ? tag(a.datum) : ''));
   rechts.append(datum);
@@ -633,7 +633,7 @@ function anhangZeigen(a) {
   $('#anhangBetreff').textContent = a.betreff || '';
   $('#ansehen').href = '/api/aufgaben/' + a.sha256 + '/datei';
   const k = a.kurz ?? {}, kurz = [['anhang.kurz.an', k.an], ['anhang.kurz.wofuer', k.wofuer], ['anhang.kurz.betrag', k.betrag],
-    ['anhang.kurz.datum', vollDatum(k.datum)], ['anhang.kurz.nummer', k.nummer], ['anhang.kurz.vorschlag', k.vorschlag]]
+    ['anhang.kurz.datum', vollDatum(k.datum)], ['anhang.kurz.nummer', k.nummer]]
     .filter(([, w]) => w); // #359: die Kurzfassung oben
   angabenSetzen('#anhangAngaben', [...kurz, ['anhang.grund', a.grund],
     ['beleg.eingegangen', a.datum && tag(a.datum) + a.datum.slice(0, 4)],
@@ -696,6 +696,9 @@ function linkFehler(daten) {
   return 'link.fehler.grund';
 }
 const FEHLER_503 = { archiv: 'belege.fehler.archiv', merkliste: 'aufgaben.fehler.merkliste' };
+let zuordnenZiel = null; // #457: die Zahlung, der der Hauptknopf den offenen Anhang zuordnet
+/** Hauptknopf: mit gefundener Zahlung zuordnen, sonst nur archivieren. */
+const hauptHandgriff = () => zuordnenZiel ? zuordnen(zuordnenZiel, stapel.find(x => x.sha256 === offen), true) : entscheiden('archivieren');
 async function entscheiden(weg) {
   const a = stapel.find(x => x.sha256 === offen);
   if (!a || $('#archivieren').disabled) return; // eine Anfrage läuft schon (#80: schnelles Mehrfach-Enter)
@@ -871,9 +874,15 @@ function trefferZeigen(p) {
 function zahlungenZeigen(a, meldung) {
   document.querySelector('#anhang .vorschlaege')?.remove();
   const liste = (a?.zahlungen ?? []).filter(v => v.eigenbeleg || zahlungen.some(z => z.finom_id === v.finom_id)), name = $('#archivieren span');
-  name.dataset.t = liste.length ? 'anhang.ohne_zahlung' : 'anhang.archivieren';
+  zuordnenZiel = liste[0] ?? null; // #457: der Hauptknopf ordnet der besten gefundenen Zahlung zu
+  name.dataset.t = zuordnenZiel ? 'anhang.zuordnen' : 'anhang.archivieren';
   name.textContent = T[name.dataset.t];
-  if (!liste.length) return;
+  $('#ohneZahlungZeile').hidden = !zuordnenZiel;
+  const folge = $('#archivierenFolge');
+  folge.textContent = zuordnenZiel ? T['anhang.zuordnen.folge' + (zuordnenZiel.eigenbeleg ? '.eigenbeleg' : '')]
+    .replace('{tag}', () => tag(zuordnenZiel.datum)).replace('{betrag}', () => euro(Math.abs(zuordnenZiel.betrag))) : T['anhang.archivieren.folge'];
+  for (const k of ['#archivieren', '#weglassen', '#ohneZahlung']) $(k).disabled = false;
+  if (liste.length < 2) return; // eine einzige Zahlung braucht keine Auswahl: der Hauptknopf nennt sie
   const kasten = el('div', 'kasten vorschlaege'), zeilen = el('div', 'vorschlagzeilen');
   kasten.append(el('h3', null, T['zuordnen.zahlung.titel']), el('p', 'dsub', T['zuordnen.zahlung.untertitel']), zeilen);
   for (const v of liste) {
@@ -952,7 +961,7 @@ const ZUORDNEN_FEHLER = { vergeben: 'zuordnen.fehler.vergeben', teilbezahlt: 'zu
 async function zuordnen(p, v, vomAnhang = false) {
   if (zuordnenLaeuft) return;
   zuordnenLaeuft = true;
-  for (const k of document.querySelectorAll('.vorschlaege .vorschlag button')) k.disabled = true;
+  for (const k of document.querySelectorAll('.vorschlaege .vorschlag button, #archivieren, #weglassen, #ohneZahlung')) k.disabled = true;
   const nr = ladung;
   const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256 });
   zuordnenLaeuft = false;
@@ -1458,7 +1467,8 @@ async function rueckgaengig() {
   $('#leiste').hidden = true;
   aufgabenLaden(a.zahlung?.finom_id ?? a.sha256);
 }
-$('#archivieren').addEventListener('click', () => entscheiden('archivieren'));
+$('#archivieren').addEventListener('click', hauptHandgriff);
+$('#ohneZahlung').addEventListener('click', () => entscheiden('archivieren'));
 $('#weglassen').addEventListener('click', () => entscheiden('weglassen'));
 $('#rueckgaengig').addEventListener('click', rueckgaengig);
 $('#anhangNochmal').addEventListener('click', () => nochmal?.());
@@ -2600,7 +2610,7 @@ function zeileFokus() {
   z?.focus();
   return z;
 }
-$('#frageJa').addEventListener('click', () => { frageZeigen(false); entscheiden('archivieren'); });
+$('#frageJa').addEventListener('click', () => { frageZeigen(false); hauptHandgriff(); });
 $('#frageNein').addEventListener('click', () => { frageZeigen(false); zeileFokus(); });
 
 function aktiveListe() {

@@ -80,13 +80,12 @@ def aktualisiere(zustand: dict, bericht: Bericht, archiv: Archiv, regeln=None) -
 def uebernimm(eintrag: dict, urteil: relevanz.Urteil) -> None:
     """#163: Ein gelesenes Urteil setzt die Marke `relevanz_geprueft`; „sicher_irrelevant“ lässt automatisch weg. Was
     schon eine Marke trägt (auch Zurückgeholtes) oder nicht offen ist, bleibt, wie es ist; ein Fehler setzt keine Marke.
-    #359: Ein offener Eintrag ohne `kurzfassung_am` speichert Kurzfassung und Satz einmal, auch mit vorhandener Marke."""
+    #359: Ein offener Eintrag ohne `kurzfassung_am` speichert die Kurzfassung einmal (#457: kein Satz des Modells mehr), auch mit vorhandener Marke."""
     if not urteil.gelesen or eintrag["stand"] != OFFEN:
         return
     jetzt = jetzt_utc()
     if not eintrag.get("kurzfassung_am"):
-        eintrag.update(kurzfassung_am=jetzt, **({"kurzfassung": dict(urteil.kurzfassung)} if urteil.kurzfassung else {}),
-                       **({"vorschlag": urteil.vorschlag} if urteil.vorschlag else {}))
+        eintrag.update(kurzfassung_am=jetzt, **({"kurzfassung": dict(urteil.kurzfassung)} if urteil.kurzfassung else {}))
     if eintrag.get("relevanz_geprueft"):
         return
     eintrag["relevanz_geprueft"] = jetzt
@@ -100,14 +99,15 @@ def _euro(cent: int) -> str:
 
 def kurzfassung(eintrag: dict) -> dict | None:
     """#359: Kurzfassung zur Anzeige: Betrag (Cent), Datum und Nummer der Regeln (`angaben`) gehen vor, Claude füllt nur
-    Lücken; „an“ von Claude, sonst der gelesene Aussteller. None, solange Claude weder Kurzfassung noch Satz geliefert hat."""
+    Lücken; „an“ von Claude, sonst der gelesene Aussteller. None, solange Claude keine Kurzfassung geliefert hat. Ein
+    früher gespeicherter Satz des Modells (`vorschlag`, #457) wird nie angezeigt."""
     kurz, angaben = eintrag.get("kurzfassung") or {}, eintrag.get("angaben") or {}
-    if not kurz and not eintrag.get("vorschlag"):
+    if not kurz:
         return None
     betrag = _euro(angaben["betrag"]) if isinstance(angaben.get("betrag"), int) else None
     werte = {"an": kurz.get("an") or angaben.get("aussteller"), "wofuer": kurz.get("wofuer"),
              "betrag": betrag or kurz.get("betrag"), "datum": angaben.get("datum") or kurz.get("datum"),
-             "nummer": angaben.get("nummer") or kurz.get("nummer"), "vorschlag": eintrag.get("vorschlag")}
+             "nummer": angaben.get("nummer") or kurz.get("nummer")}
     return {k: v for k, v in werte.items() if v}
 
 

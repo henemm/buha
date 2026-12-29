@@ -135,12 +135,11 @@
         <h2 id="anhangTitel"></h2>
         <p id="anhangBetreff" class="dsub"></p>
         <a id="ansehen" class="btn quiet primaer" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg><span data-t="anhang.ansehen"></span><kbd aria-hidden="true" data-t="taste.enter"></kbd></a>
-        <p class="hinweis" data-t="anhang.ansehen.hinweis"></p>
         <dl id="anhangAngaben" class="angaben"></dl>
         <div id="anhangMeldung" class="meldung" role="alert" hidden><span id="anhangMeldungText"></span><button type="button" id="anhangNochmal" class="verweis" data-t="fehler.nochmal" hidden></button></div>
-        <div id="entscheiden" class="knoepfe"><button type="button" id="archivieren" class="btn"><span data-t="anhang.archivieren"></span><kbd class="buchstabe" aria-hidden="true" data-t="taste.a"></kbd></button><button type="button" id="weglassen" class="btn quiet"><span data-t="anhang.weglassen"></span><kbd class="buchstabe" aria-hidden="true" data-t="taste.w"></kbd></button></div>
+        <div id="entscheiden" class="knoepfe mit-folge"><div class="k"><button type="button" id="archivieren" class="btn"><span data-t="anhang.archivieren"></span><kbd class="buchstabe" aria-hidden="true" data-t="taste.a"></kbd></button><small id="archivierenFolge" class="folge" data-t="anhang.archivieren.folge"></small></div><div class="k"><button type="button" id="weglassen" class="btn quiet"><span data-t="anhang.weglassen"></span><kbd class="buchstabe" aria-hidden="true" data-t="taste.w"></kbd></button><small class="folge" data-t="anhang.weglassen.folge"></small></div></div>
+        <p id="ohneZahlungZeile" class="hinweis" hidden><button type="button" id="ohneZahlung" class="verweis" data-t="anhang.ohne_zahlung"></button><span class="folge" data-t="anhang.ohne_zahlung.folge"></span></p>
         <div id="frage" class="frage" hidden><b data-t="frage.titel"></b><span data-t="frage.satz"></span><div class="knoepfe"><button type="button" id="frageJa" class="btn"><span data-t="frage.ja"></span><kbd aria-hidden="true" data-t="taste.enter"></kbd></button><button type="button" id="frageNein" class="btn quiet"><span data-t="frage.nein"></span><kbd aria-hidden="true" data-t="taste.esc"></kbd></button></div></div>
-        <p class="hinweis" data-t="anhang.hinweis"></p>
       </div>
       <div id="zahlung" class="detail" hidden>
         <button type="button" id="zahlungZurueck" class="zurueck" data-t="beleg.zurueck"></button>

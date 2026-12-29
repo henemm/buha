@@ -182,6 +182,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .grund{align-self:flex-start;margin-top:4px;max-width:100%;font-size:.75rem;font-weight:600;font-style:normal;color:var(--muted);background:var(--col);border-radius:12px;padding:1px 8px;line-height:1.4;overflow-wrap:anywhere}
 .knoepfe{display:flex;gap:10px;margin-top:18px}
 .knoepfe .btn{flex:1}
+.knoepfe.mit-folge{align-items:flex-start}
+.knoepfe .k{flex:1;display:flex;flex-direction:column;gap:5px}
+#ohneZahlungZeile .folge{margin-left:8px}
+.folge{font-size:.78rem;color:var(--muted);padding:0 4px;line-height:1.3}
 .detail .meldung{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:14px 2px 0;color:var(--warn);font-weight:600}
 #anhangMeldung{scroll-margin-bottom:calc(var(--ueber-leiste) + 84px)} /* #432: über der klebenden Knopfreihe und der Leiste lesbar */
 .vorschlag + .meldung{margin:10px 2px 12px;scroll-margin-bottom:var(--ueber-leiste)} /* #363: Meldung direkt unter der Zeile, über der Leiste */
