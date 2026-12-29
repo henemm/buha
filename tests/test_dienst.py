@@ -5866,6 +5866,28 @@ async def test_472_ersetzen_veraltet_wenn_der_bisherige_beleg_schon_geloest_ist(
     assert c.m.zustand_roh() == vorher and sha not in {e.sha256 for e in c.m.index()} and claude.eingaben
 
 
+def test_472_belegte_zahlungen_nur_mit_genau_einer_zuordnung(tmp_path):
+    """Gegenprüfung F002: ein zweiter Beleg ohne gelesene Angaben zählt mit; die Zahlung wird nicht als einfach belegt vorgelegt."""
+    import sqlite3
+    from types import SimpleNamespace
+
+    from belege import manifest, zuordnung
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    zahlungen_anlegen(pfad, [zahlung("Z1", "2026-12-04", -1200, "Beispiel Host"), zahlung("Z2", "2026-12-04", -800, "Zwei AG")])
+    s = zuordnung.Speicher(pfad)
+    from test_zuordnung import b
+    s.speichere(dict([b("A"), b("C")]), [("Z1", "A", 600, "sammel"), ("Z1", "B", 600, "sammel"), ("Z2", "C", 800, "name")], "j")
+    for sha in ("A", "B", "C"):
+        manifest.anhaengen(tmp_path / "index.jsonl", manifest.Eintrag(
+            sha256=sha, groesse=1, mime="application/pdf", format="pdf", dateiname=sha + ".pdf", quelle="datei", quell_id=None,
+            empfangen_am=None, aufgenommen_am="2026-12-05T00:00:00+00:00"))
+    k = SimpleNamespace(zuordnung_ab="2026-01-01", index_pfad=tmp_path / "index.jsonl", zustand_pfad=tmp_path / "zustand.json")
+    assert sqlite3.connect(pfad).execute("SELECT count(*) FROM beleg_angaben WHERE sha256 = 'B'").fetchone()[0] == 0
+    assert [(z["finom_id"], z["beleg"]["sha256"]) for z in dienst._belegte_zahlungen(k)] == [("Z2", "C")]
+
+
 def _zahlungen_472():
     """Zwei erfundene Zahlungen vom 2026-12-10, die die Tests mit `_belegen_472` belegen."""
     return [_z167("Z9", betrag=-1200, gegen="BEISPIEL-HOST.NET* X1", zweck="Domain"),

@@ -412,16 +412,21 @@ def _offene_zahlungen(anfrage: web.Request, regeln: bool = True) -> list[dict]:
 
 
 def _belegte_zahlungen(k) -> list[dict]:
-    """#472: zugeordnete Zahlungen ab `[zuordnung] ab` mit genau einem Beleg (`zuordnung.lies_belegte_zahlungen`), je mit
-    `beleg`: Prüfsumme, Dateiname und Format aus dem Index. Nur lesend; Fehler beim Lesen ergeben keine."""
+    """#472: zugeordnete Zahlungen ab `[zuordnung] ab` mit genau einer geltenden Zuordnung (`zuordnung.lies_belegte_zahlungen`,
+    also nur mit gelesenen Angaben des Belegs), je mit `beleg`: Prüfsumme, Dateiname und Format aus dem Index. Nur lesend;
+    Fehler beim Lesen ergeben keine."""
     if k is None or not k.zuordnung_ab or not _bewegungen(k).exists():
         return []
     try:
         zeilen = zuordnung.lies_belegte_zahlungen(_bewegungen(k), k.zuordnung_ab, "9999-12-31")
         index = {e.sha256: e for e in manifest.lese_index(k.index_pfad)} if zeilen else {}
+        db = zuordnung.lesend(_bewegungen(k))  # gezählt über alle geltenden Zuordnungen, auch ohne gelesene Angaben
+        try:
+            je_zahlung = [z[0] for z in db.execute("SELECT finom_id FROM zuordnung")] if zeilen else []
+        finally:
+            db.close()
     except (sqlite3.Error, OSError, ValueError):
         return []
-    je_zahlung = [z["finom_id"] for z in zeilen]
     return [{**{n: z[n] for n in ("finom_id", "datum", "betrag", "gegenpartei", "zweck")},
              "beleg": {"sha256": z["sha256"], "dateiname": e.dateiname, "format": e.format}}
             for z in zeilen if je_zahlung.count(z["finom_id"]) == 1 and (e := index.get(z["sha256"])) is not None]

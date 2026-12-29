@@ -637,3 +637,10 @@ def test_472_ersetzen_scheitert_das_ablegen_bleibt_alles_wie_es_war(tmp_path):
     with pytest.raises(OSError):
         s.nachreichen("Z1", "PDF", 11900, "j", ablegen=kaputt, regel="manuell", ersetzt="MAIL")
     assert _paare(s) == [("Z1", "MAIL")] and _roh(s, "einspruch") == []
+
+
+def test_472_ersetzen_ohne_zuordnung_loest_auch_nichts(tmp_path):
+    # Gegenprüfung F001: gehört der Anhang schon einer anderen Zahlung, bleibt der bisherige Beleg an seiner Zahlung
+    s = _db(tmp_path, [t("Z1"), t("Z2")], [b("MAIL"), b("PDF")], [("Z1", "MAIL", 11900, "name"), ("Z2", "PDF", 11900, "name")])
+    assert not s.nachreichen("Z1", "PDF", 11900, "j", regel="manuell", ersetzt="MAIL")
+    assert _paare(s) == [("Z1", "MAIL"), ("Z2", "PDF")] and _roh(s, "einspruch") == [] and ("Z1", "MAIL") not in s.gesperrt()
