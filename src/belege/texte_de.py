@@ -104,6 +104,8 @@ TEXTE = {
     "notiz.26.punkt.2": "Ins nächste Paket ans Steuerbüro kommt dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
     "notiz.27.satz": "Eine Messung auf dem Server sperrt das Zuordnen nicht mehr.",  # #434
     "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
+    "notiz.28.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
+    "notiz.28.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
