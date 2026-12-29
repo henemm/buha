@@ -279,7 +279,7 @@ def test_relevanz_ac12_fehler_ohne_absender_dateiname_inhalt(tmp_path, caplog, c
 
 # ==== #359: Kurzfassung und Satz „was zu tun ist“ in derselben Antwort (docs/specs/fast/anhang-kurzfassung.md) ==========
 
-def _mit_kurzfassung(urteil="moeglich", kurzfassung=None, vorschlag="Rechnung prüfen und ablegen.", **weitere):
+def _mit_kurzfassung(urteil="moeglich", kurzfassung=None, vorschlag=None, **weitere):  # #457: Modell liefert keinen Satz mehr
     import json
 
     innen = {"urteil": urteil, "begruendung": MOEGLICH_BEGRUENDUNG, **weitere}
@@ -299,28 +299,29 @@ def test_kurzfassung_ac1_antwort_traegt_kurzfassung_und_satz():
 
     u = relevanz.Stufe(aufruf=FakeClaude(_mit_kurzfassung(kurzfassung=KURZ_DRUCKEREI))).beurteile(gruss_fund(), REGEL_GRUND)
     assert u.gelesen and u.urteil == relevanz.MOEGLICH
-    assert u.kurzfassung == KURZ_DRUCKEREI and u.vorschlag == "Rechnung prüfen und ablegen."
+    assert u.kurzfassung == KURZ_DRUCKEREI and not hasattr(u, "vorschlag")
 
 
 def test_kurzfassung_ac1_anweisung_verlangt_die_felder():
     from belege import relevanz
 
-    for feld in ('"kurzfassung"', '"an"', '"wofuer"', '"betrag"', '"datum"', '"nummer"', '"vorschlag"'):
+    for feld in ('"kurzfassung"', '"an"', '"wofuer"', '"betrag"', '"datum"', '"nummer"'):
         assert feld in relevanz.ANWEISUNG
+    assert '"vorschlag"' not in relevanz.ANWEISUNG  # #457: keine Handlungsanweisung vom Modell
 
 
 def test_kurzfassung_ac1_lauf_speichert_am_eintrag(tmp_path):
     claude = FakeClaude(_mit_kurzfassung(kurzfassung=KURZ_DRUCKEREI))
     _, _, e, _ = eintrag_nach_lauf(tmp_path, claude)
     assert e["stand"] == "offen" and e["relevanz_geprueft"]
-    assert e["kurzfassung"] == KURZ_DRUCKEREI and e["vorschlag"] == "Rechnung prüfen und ablegen." and e["kurzfassung_am"]
+    assert e["kurzfassung"] == KURZ_DRUCKEREI and "vorschlag" not in e and e["kurzfassung_am"]
 
 
 def test_kurzfassung_ac2_ohne_kurzfassung_bleibt_urteil_gueltig():
     from belege import relevanz
 
     u = relevanz.Stufe(aufruf=FakeClaude(claude_antwort("moeglich", MOEGLICH_BEGRUENDUNG))).beurteile(gruss_fund(), "x")
-    assert u.gelesen and u.urteil == relevanz.MOEGLICH and u.kurzfassung == {} and u.vorschlag is None
+    assert u.gelesen and u.urteil == relevanz.MOEGLICH and u.kurzfassung == {}
 
 
 @pytest.mark.parametrize("kurzfassung", ["kein Objekt", ["Liste"], 17])
@@ -329,7 +330,7 @@ def test_kurzfassung_ac2_kurzfassung_falscher_art_bleibt_urteil_gueltig(kurzfass
 
     u = relevanz.Stufe(aufruf=FakeClaude(_mit_kurzfassung(kurzfassung=kurzfassung, vorschlag=None))).beurteile(
         gruss_fund(), "x")
-    assert u.gelesen and u.kurzfassung == {} and u.vorschlag is None
+    assert u.gelesen and u.kurzfassung == {}
 
 
 def test_kurzfassung_ac2_ungueltige_felder_fehlen_links_ersetzt():
@@ -339,7 +340,7 @@ def test_kurzfassung_ac2_ungueltige_felder_fehlen_links_ersetzt():
             "betrag": "", "datum": "gestern", "nummer": None, "fremd": "nicht verlangt"}
     u = relevanz.Stufe(aufruf=FakeClaude(_mit_kurzfassung(kurzfassung=kurz, vorschlag="y" * 201))).beurteile(
         gruss_fund(), "x")
-    assert u.gelesen and u.kurzfassung == {"an": "Beispiel Druckerei [Link] GmbH"} and u.vorschlag is None
+    assert u.gelesen and u.kurzfassung == {"an": "Beispiel Druckerei [Link] GmbH"}
 
 
 def test_kurzfassung_ac2_datum_nur_gueltig_iso():

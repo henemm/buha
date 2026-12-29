@@ -106,8 +106,10 @@ TEXTE = {
     "notiz.27.punkt.1": "Nur wenn wirklich etwas Schreibendes läuft, zum Beispiel der tägliche Lauf, bittet BuHa kurz um Geduld.",
     "notiz.28.satz": "Ist „Stimmt so“ bei einer Buchung gesperrt, steht direkt darüber, was noch fehlt.",  # #435
     "notiz.28.punkt.1": "Lieferanten, die beim Steuerbüro schon angelegt sind, aber noch keine Buchung haben, erkennt BuHa jetzt auch.",
-    "notiz.29.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
-    "notiz.29.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
+    "notiz.29.satz": "Bei offenen Anhängen steht jetzt der passende Knopf mit seiner Folge, statt einer Anleitung.",  # #457
+    "notiz.29.punkt.1": "Eine Mail ohne Datei bietet „Rechnung hochladen“ an; danach wird die Mail weggelassen.",
+    "notiz.30.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
+    "notiz.30.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -183,28 +185,38 @@ TEXTE = {
     "anhaenge.anzahl.viele": "{n} Anhänge",
     "anhang.titel": "Offener Anhang",
     "anhang.ansehen": "Anhang ansehen",
-    "anhang.ansehen.hinweis": "Öffnet den Anhang aus dem Postfach in einem neuen Fenster. Archiviert wird dabei nichts.",
     "anhang.kurz.an": "Gezahlt an",  # #359: Kurzfassung der Mail, über „Warum offen“
     "anhang.kurz.wofuer": "Wofür",
     "anhang.kurz.betrag": "Betrag",
     "anhang.kurz.datum": "Datum",
     "anhang.kurz.nummer": "Nummer",
-    "anhang.kurz.vorschlag": "Was zu tun ist",
     "anhang.grund": "Warum offen",
     "anhang.konto": "Zahlung im Konto",  # #219: Zeile nach „Warum offen“
     "anhang.konto.offen": "{name}, {betrag}, {tag}, ohne Beleg",
-    "anhang.konto.offen.folge": "→ unten archivieren und zuordnen",
+    "anhang.konto.offen.folge": "gefunden im Konto",
     "anhang.konto.spaeter": "Noch nicht prüfbar",
     "anhang.konto.spaeter.folge": "Konto reicht erst bis {tag}",
     "anhang.konto.belegt": "Schon belegt mit {datei}",
-    "anhang.konto.belegt.folge": "→ wahrscheinlich doppelt, weglassen",
+    "anhang.konto.belegt.folge": "wahrscheinlich doppelt",
     "anhang.konto.eigenbeleg": "Belegt mit Eigenbeleg {datei}",  # #383: die Rechnung ersetzt den Eigenbeleg
-    "anhang.konto.eigenbeleg.folge": "→ zuordnen, die Rechnung ersetzt ihn",
+    "anhang.konto.eigenbeleg.folge": "die Rechnung ersetzt ihn",
     "anhang.konto.keine": "Keine passende",
     "anhang.archivieren": "Archivieren",
     "anhang.ohne_zahlung": "Ohne Zahlung archivieren",  # #171: solange der Kasten Zahlungen vorschlägt
     "anhang.weglassen": "Weglassen",
-    "anhang.hinweis": "Archivieren legt die Datei unveränderbar ins Archiv. Weglassen heißt: kein Beleg, der Anhang erscheint nicht wieder.",
+    "anhang.archivieren.folge": "Kommt unveränderbar ins Archiv",  # #457: die Folge steht unter dem Knopf, keine Anleitung
+    "anhang.weglassen.folge": "Kein Beleg, verschwindet aus der Liste",
+    "anhang.zuordnen": "Archivieren und zuordnen",
+    "anhang.zuordnen.folge": "Wird der Zahlung vom {tag} ({betrag}) zugeordnet",
+    "anhang.zuordnen.folge.eigenbeleg": "Wird der Zahlung vom {tag} ({betrag}) zugeordnet, ersetzt den Eigenbeleg",
+    "anhang.hochladen": "Rechnung hochladen",  # #457: Mail ohne angehängte Datei
+    "anhang.hochladen.folge": "Du wählst die Datei; sie kommt ins Archiv, diese Mail wird weggelassen",
+    "anhang.mail_archivieren": "Mail archivieren",
+    "anhang.mail_archivieren.folge": "Wenn die Rechnung im Mailtext steht",
+    "anhang.mail_ansehen": "Mail ansehen",
+    "anhang.keine_datei": "Anhang",
+    "anhang.keine_datei.wert": "Keine Datei, die Rechnung hängt nicht an",
+    "anhang.ohne_zahlung.folge": "nur archivieren, nicht zuordnen",
     "anhang.weggelassen": "Weggelassen: {datei}",
     # #163: Weggelassene, auch automatisch nach dem Urteil von Claude, mit Begründung; Zurückholen macht sie wieder offen
     "weggelassen.titel": "Weggelassene",

@@ -557,8 +557,7 @@ def test_249_ac8_anhang_und_mail_ohne_link_wie_bisher_ohne_abruf(tmp_path):
 def _urteil_359(urteil="moeglich", **kurz):
     from belege import relevanz
 
-    return relevanz.Urteil(urteil, "Rechnung einer Druckerei.", True, kurzfassung=kurz or {"an": "Beispiel Druckerei GmbH"},
-                           vorschlag="Rechnung prüfen und ablegen.")
+    return relevanz.Urteil(urteil, "Rechnung einer Druckerei.", True, kurzfassung=kurz or {"an": "Beispiel Druckerei GmbH"})
 
 
 def test_kurzfassung_ac3_geprueft_ohne_kurzfassung_erhaelt_sie_bleibt_offen():
@@ -569,7 +568,7 @@ def test_kurzfassung_ac3_geprueft_ohne_kurzfassung_erhaelt_sie_bleibt_offen():
     assert eintrag["stand"] == "offen" and "automatisch" not in eintrag
     assert eintrag["relevanz_geprueft"] == "2026-12-20T05:20:00+00:00"
     assert eintrag["kurzfassung"] == {"an": "Beispiel Druckerei GmbH"} and eintrag["kurzfassung_am"]
-    assert eintrag["vorschlag"] == "Rechnung prüfen und ablegen."
+    assert "vorschlag" not in eintrag  # #457
     # schon gefragt: eine zweite Antwort ändert nichts
     vorlage.uebernimm(eintrag, _urteil_359(an="Andere GmbH"))
     assert eintrag["kurzfassung"] == {"an": "Beispiel Druckerei GmbH"}
@@ -600,19 +599,17 @@ def test_kurzfassung_ac4_regeln_vorrangig_claude_fuellt_luecken():
                                              "nummer": "RE-1"},
                "kurzfassung": {"an": "Beispiel Druckerei GmbH", "wofuer": "Visitenkarten", "betrag": "99 EUR",
                                "datum": "2026-12-01", "nummer": "RE-9"},
-               "vorschlag": "Rechnung prüfen und ablegen."}
+               "vorschlag": "Rechnung als bezahlt ablegen."}  # #457: alter Satz des Modells, wird nie angezeigt
     assert vorlage.kurzfassung(eintrag) == {"an": "Beispiel Druckerei GmbH", "wofuer": "Visitenkarten",
-                                            "betrag": "1.234,56 €", "datum": "2026-12-21", "nummer": "RE-1",
-                                            "vorschlag": "Rechnung prüfen und ablegen."}
+                                            "betrag": "1.234,56 €", "datum": "2026-12-21", "nummer": "RE-1"}
 
 
 def test_kurzfassung_ac4_luecken_aus_claude_aussteller_ersatzweise():
     from belege import vorlage
 
     eintrag = {"angaben": {"betrag": None, "datum": None, "aussteller": "Druckerei Beispiel", "nummer": None},
-               "kurzfassung": {"betrag": "120,00 USD", "datum": "2026-12-01"}, "vorschlag": "Zahlung abwarten."}
-    assert vorlage.kurzfassung(eintrag) == {"an": "Druckerei Beispiel", "betrag": "120,00 USD", "datum": "2026-12-01",
-                                            "vorschlag": "Zahlung abwarten."}
+               "kurzfassung": {"betrag": "120,00 USD", "datum": "2026-12-01"}}
+    assert vorlage.kurzfassung(eintrag) == {"an": "Druckerei Beispiel", "betrag": "120,00 USD", "datum": "2026-12-01"}
 
 
 def test_kurzfassung_ac4_ohne_antwort_von_claude_keine_kurzfassung():
@@ -620,6 +617,7 @@ def test_kurzfassung_ac4_ohne_antwort_von_claude_keine_kurzfassung():
 
     assert vorlage.kurzfassung({"angaben": {"betrag": 500, "aussteller": "Druckerei Beispiel"}}) is None
     assert vorlage.kurzfassung({"kurzfassung_am": "2026-12-28T05:20:00+00:00"}) is None
+    assert vorlage.kurzfassung({"vorschlag": "Als bezahlt ablegen."}) is None  # #457: gespeicherter Modell-Satz erscheint nie
 
 
 # ==== #425: Zahlungsdienst-Quittung mit abgelaufenem Link (erfundene Daten) ===========================================

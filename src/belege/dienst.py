@@ -473,7 +473,8 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     stapel = [{"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}, "grund": texte_de.grund_satz(a.get("grund")),  # #458: Satz; die Listenzeile nimmt `grund_kurz`
                "grund_kurz": texte_de.grund_kurz(a.get("grund")),
                **({"kurz": kurz} if (kurz := vorlage.kurzfassung(a))
-                                                                        else {})}  # #359
+                                                                        else {}),
+               **({"mail": True} if a.get("teil_id") == "mail" else {})}  # #359; #457: Mail ohne angehängte Datei
               for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()]
     stapel.sort(key=lambda s: (s["datum"] or "", s["sha256"]), reverse=True)
     weggelassen = sorted(({"sha256": h, **{f: a.get(f) for f in _STAPEL_FELDER}, "modell_grund": a.get("modell_grund"),
