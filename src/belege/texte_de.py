@@ -423,6 +423,7 @@ TEXTE = {
     "zuordnen.erledigt": "Beleg zugeordnet: {name}",
     "eigenbeleg.erledigt": "Eigenbeleg erstellt und abgelegt: {name}",  # #361
     "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
+    "zuordnen.fehler.teilbezahlt": "Diese Rechnung ist schon zum Teil bezahlt. Mit dieser Zahlung wäre mehr zugeordnet, als sie kostet.",
     # #170: andere Anhänge, Mails und Belege durchsuchen (Entwurf A aus #167)
     "suche.platzhalter": "Andere Anhänge, Mails und Belege durchsuchen",
     "suche.leer": "Nichts gefunden.",

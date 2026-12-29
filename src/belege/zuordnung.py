@@ -934,6 +934,30 @@ def _exemplare(db: sqlite3.Connection) -> dict[str, set[str]]:
     return {s: set(g) for g in _rechnungen(belege) for s in g}
 
 
+class ZuvielZugeordnet(Exception):
+    """#422: Der Rechnung würde mehr Geld zugeordnet, als sie kostet; sie ist schon zum Teil bezahlt."""
+
+
+def _zuviel(db: sqlite3.Connection, finom_id: str, sha256: str, betrag: int) -> bool:
+    """#422: Ist die Rechnung der Datei (mit allen ihren Exemplaren, `_exemplare`) schon anderen Zahlungen zugeordnet, und
+    kämen mit `betrag` mehr als ihr Bruttobetrag zusammen? Mail und Datei an derselben Zahlung zählen einmal. Ohne bekannten
+    Betrag (EUR) oder ohne andere Zuordnung: False, es ändert sich nichts."""
+    rechnung = {sha256} | _exemplare(db).get(sha256, set())
+    marken = ", ".join("?" * len(rechnung))
+    bisher: dict[str, int] = {}
+    for f, b in db.execute(f"SELECT finom_id, betrag FROM zuordnung WHERE sha256 IN ({marken})", tuple(rechnung)):
+        if f != finom_id:
+            bisher[f] = max(b, bisher.get(f, 0))
+    angaben = db.execute("SELECT angaben FROM beleg_angaben WHERE sha256 = ? AND programm = ?", (sha256, PROGRAMM)).fetchone()
+    if not bisher or angaben is None:
+        return False
+    try:
+        a = _aus_json(angaben[0])
+    except Exception:  # beschädigter Zwischenstand: Betrag unbekannt
+        return False
+    return a.brutto is not None and a.brutto > 0 and a.waehrung == "EUR" and sum(bisher.values()) + betrag > _cent(a)
+
+
 def _woanders(orte: dict[str, set[str]], exemplare: dict[str, set[str]], sha256: str, eigene: set[str]) -> int:
     """#375: 2: Der Beleg gehört zu einer Zahlung; 1: ein anderes Exemplar seiner Rechnung zu einer außer `eigene` (dort lagen
     beide zugleich: Mail und Datei); 0: keins."""
@@ -1267,6 +1291,8 @@ class Speicher:
             eigen = regel != "eigenbeleg" and finom_id in {z[0] for z in db.execute(_NUR_EIGEN)}  # #383: wird ersetzt
             neu = not db.execute("SELECT 1 FROM zuordnung WHERE (finom_id = ? AND NOT ?) OR sha256 = ? UNION ALL "
                                  "SELECT 1 FROM ohne_beleg WHERE finom_id = ?", (finom_id, eigen, sha256, finom_id)).fetchone()
+            if neu and _zuviel(db, finom_id, sha256, betrag):
+                raise ZuvielZugeordnet(sha256)
             if neu:
                 vorgang = _vorgang(db)
                 _ersetze(db, finom_id, sha256, regel, jetzt, vorgang)
@@ -1281,6 +1307,8 @@ class Speicher:
                     raise
             db.execute("COMMIT")
         finally:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
             db.close()
         return neu
 

@@ -166,6 +166,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
         "zuordnen.erledigt": "Beleg zugeordnet: {name}",
         "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",
+        "zuordnen.fehler.teilbezahlt": "Diese Rechnung ist schon zum Teil bezahlt. Mit dieser Zahlung wäre mehr zugeordnet, als sie kostet.",
         "zuordnen.fehler.weg": "Den Anhang gibt es im Postfach nicht mehr.",
         "anhang.ohne_zahlung": "Ohne Zahlung archivieren", "zuordnen.zahlung.titel": "Gehört zu einer Zahlung?",
         "zuordnen.zahlung.untertitel": "Zahlungen ohne Beleg, die zu diesem Anhang passen.",
@@ -3459,6 +3460,19 @@ def _zuordnen(c, fid, sha, **kw):
 
 def _stand_167(c):
     return _stand(c), c.m.zustand_roh(), _dateien_167(c)
+
+
+async def test_422_zuordnen_lehnt_ab_wenn_die_rechnung_ueber_eine_zweite_fassung_zu_viel_bekaeme(zahlungen_client):
+    from belege import zuordnung
+
+    c = await zahlungen_client([_z167(betrag=-5000), _z167("Z2", datum="2026-12-09", betrag=-8000)], anhaenge=[])
+    mail = _beleg_167(c, "mail-422", "mail.pdf", 8000, nummer="RE-2026-8")
+    datei = _beleg_167(c, "datei-422", "datei.pdf", 8000, nummer="RE-2026-8")
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [("Z1", mail, 5000, "teil")], "2026-12-03T05:17:00+00:00")
+    vorher = _stand_167(c)
+    antwort = await _zuordnen(c, "Z2", datei)
+    assert antwort.status == 409 and await antwort.json() == {"fehler": "teilbezahlt"}
+    assert _stand_167(c) == vorher
 
 
 async def test_167_ac2_vorschlaege_reihenfolge_hoechstens_drei_nur_passende(zahlungen_client):

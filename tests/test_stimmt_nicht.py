@@ -1,6 +1,7 @@
 """#375: „Stimmt nicht“ (kein Beleg, falsche Zahlung): nur ergänzende Einträge, wirksam beim Lesen."""
 from __future__ import annotations
 
+import contextlib
 import random
 import sqlite3
 
@@ -374,9 +375,10 @@ def test_beleg_bekommt_auch_mit_doppel_an_anderer_zahlung_nie_zwei_zahlungen(tmp
     s = _db(tmp_path, [t("Z1"), t("Z2"), t("Z3")], [b("B1", nummer="RE-2026-1"), b("B1b", nummer="RE-2026-1")],
             [("Z1", "B1", 11900, "manuell"), ("Z2", "B1b", 11900, "manuell")])
     s.stimmt_nicht("B1", "falsche_zahlung", J)
-    assert s.nachreichen("Z3", "B1", 11900, J, regel="manuell")
-    assert s.stimmt_nicht_zurueck("B1", J) is None
-    assert s.lese()[1] == [("Z2", "B1b"), ("Z3", "B1")]
+    with pytest.raises(zuordnung.ZuvielZugeordnet):  # #422: die Rechnung ist über B1b schon voll bezahlt
+        s.nachreichen("Z3", "B1", 11900, J, regel="manuell")
+    assert s.stimmt_nicht_zurueck("B1", J) == ["Z1"]  # B1 hat keine zweite Zahlung bekommen: die Rücknahme gilt wie vor dem Lösen
+    assert s.lese()[1] == [("Z1", "B1"), ("Z2", "B1b")]
 
 
 def test_ruecknahme_uebergeht_keine_juengere_falsche_zahlung_zum_doppel(tmp_path):
@@ -460,7 +462,8 @@ class _Zufall:
             s.stimmt_nicht_zurueck(x, J)
             self.pruefe_ruecknahme(vorher)
         elif art == "hand":
-            s.nachreichen(f, x, self.betrag[f], J, regel="manuell")
+            with contextlib.suppress(zuordnung.ZuvielZugeordnet):  # #422: schon zum Teil bezahlt: abgelehnt, nichts geändert
+                s.nachreichen(f, x, self.betrag[f], J, regel="manuell")
         elif art == "ohne":
             s.kein_beleg(f, "Privat", J)
         elif art == "ohne-weg":
