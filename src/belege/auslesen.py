@@ -16,6 +16,10 @@ from defusedxml import ElementTree as ET
 from . import erkennung, formate, texte_de
 from .erkennung import Regeln
 
+# #446 (ADR-0047): Stand der Lesart. Bei jeder Änderung, die für einen schon gelesenen Beleg andere Angaben ergeben kann
+# (Regeln für Beträge, Datum, Nummer, Aussteller, Steuer), um eins erhöhen: der nächste Lauf liest dann den gespeicherten
+# Zwischenstand `beleg_angaben` aller Belege neu. 2: Rechnungsbetrag statt zu zahlender Betrag (#439).
+STAND = 2
 HINWEIS_KATEGORIE = {"AE": "13b", "E": "steuerfrei", "Z": "steuerfrei", "K": "steuerfrei", "G": "steuerfrei",
                      "O": "steuerfrei"}
 
