@@ -1,4 +1,4 @@
-# ADR-0048: Handgriffe statt Anleitungstexte
+# ADR-0049: Handgriffe statt Anleitungstexte
 
 - **Status:** gilt
 - **Datum:** 2026-12-29

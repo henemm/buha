@@ -262,6 +262,18 @@ wie `teile`); `Speicher.deute(sha256, text)` deutet gegen die Daten des Speicher
 - Die Prüfansicht zeigt noch kein Feld (Auslieferung 2). Messung: `werkzeuge/hinweis_messen.py KONTOBLATT.csv` (nur Zahlen).
   Spec: [docs/specs/fast/hinweistext-beim-pruefen.md](specs/fast/hinweistext-beim-pruefen.md).
 
+**Gespräch mit Claude beim Prüfen (#459, [ADR-0048](adr/0048-gespraech-beim-pruefen.md)):** `src/belege/buchung_gespraech.py`
+erkennt das kurze Ja (feste Liste, ganze Nachricht), baut die Eingabe (Buchung, Belegtext, frühere Entscheidungen desselben
+Lieferanten, Auswahl, Verlauf) und prüft die Antwort (`{antwort, vorschlag|null}` oder `{aktion: "buchen"}`, Vorschlag nur aus
+`auswahl()`). Aufruf wie bei den Hinweisen über `hinweis_claude.frage` (ohne Werkzeug, Schalter `[hinweis] claude`).
+
+- `GET /api/buchungen/<sha256>/claude`: 200 `{verlauf: [{rolle, text, vorschlag, zeitpunkt}]}`, 404 unbekannt.
+- `POST …/claude` `{"text"}` (1 bis 500 Zeichen) oder `{"buchen": true}` (Knopf „So buchen“): 200 `{verlauf, gebucht[, regel]}`.
+  Kurzes Ja oder Knopf auf einen gespeicherten Vorschlag bucht ohne Claude über `Speicher.entscheide`; sonst fragt Claude, die
+  Absicht „buchen“ bucht ebenso den gespeicherten Vorschlag. 409 `entschieden`, `kein-beleg`, `kein-vorschlag`, `laeuft`; 503
+  `aus` (Claude abgeschaltet, nichts gespeichert); 403 Abnahme-Instanz; 400 `werte`. Fehler von Claude stehen als Eintrag
+  `fehler` (nur die Art) im Verlauf. Belege mit mehreren Steuersätzen: Gespräch ohne Vorschlag und ohne Buchen.
+
 ### Konnektor für die Claude-App (#15)
 
 `POST /mcp` ist der Konnektor für die Claude-App (MCP über HTTP, `src/belege/konnektor.py`):
@@ -839,6 +851,7 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
 | `vorschlag` | sha256, konto, gegenkonto, schluessel, saetze, stufe, stufe_grund, gruende (JSON, technisch), betrag (Cent), datum, rechnungsnummer, dateiname, format, zeitpunkt, programm; offene werden je Lauf ersetzt; seit #96 in `daten/buchungen.sqlite` |
 | `entscheidung` | sha256, art (`bestaetigt`/`geaendert`), konto, gegenkonto, schluessel, zeitpunkt; nur Einfügen; seit #96 in `daten/buchungen.sqlite` |
 | `regel` | konto, gegenkonto, schluessel, zeitpunkt, sha256 des auslösenden Belegs; nur Einfügen, die jüngste je Konto gilt; seit #96 in `daten/buchungen.sqlite` |
+| `gespraech` | sha256, rolle (`betreiber`/`claude`/`gebucht`/`fehler`), text, vorschlag (JSON mit Nummern und Namen), zeitpunkt, modell; nur Einfügen; seit #459 in `daten/buchungen.sqlite` |
 | `konto_name`, `beleg_text` | Kontonamen aus dem Kontoblatt (je Lauf erneuert) bzw. Belegtext je sha256; Zwischenstände; seit #96 in `daten/buchungen.sqlite` |
 | `buchung` | quartal, umsatz, soll/haben, konto, gegenkonto, bu, belegdatum, belegfeld1, text, beleg_guid, status, export_id |
 | `export` | quartal, sha256_csv, sha256_zip, erstellt_am |
