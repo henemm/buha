@@ -552,7 +552,7 @@ function anhangZeile(a) {
   const sym = el('span', 'sym'), txt = el('span', 'txt'), rechts = el('span', 'rechts');
   sym.append($('#symMail').content.cloneNode(true));
   txt.append(el('b', null, absender(a)), el('span', null, kurzZeile(a.kurz, absender(a)) || a.betreff || ''),
-    el('i', 'grund', (a.grund || '').split(',')[0])); // #359: Kurzfassung, wenn vorhanden
+    el('i', 'grund', a.kurz?.vorschlag || (a.grund_kurz || '').split(',')[0])); // #359: Kurzfassung und Satz, wenn vorhanden
   const datum = el('span', 'datum'), marke = hinweisMarke(a.hinweis_stand); // #215: Stand des Hinweises wie bei der Zahlung
   datum.append(...(marke ? [marke] : []), el('time', null, a.datum ? tag(a.datum) : ''));
   rechts.append(datum);

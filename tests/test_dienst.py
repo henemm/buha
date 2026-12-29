@@ -316,6 +316,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.28.punkt.1": "Lieferanten, die beim Steuerbüro schon angelegt sind, aber noch keine Buchung haben, erkennt BuHa jetzt auch.",
     "notiz.29.satz": "Bei offenen Anhängen steht jetzt der passende Knopf mit seiner Folge, statt einer Anleitung.",  # #457
     "notiz.29.punkt.1": "Eine Mail ohne Datei bietet „Rechnung hochladen“ an; danach wird die Mail weggelassen.",
+    "notiz.30.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
+    "notiz.30.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
@@ -868,8 +870,9 @@ async def test_13_ac1_stapel_nur_offene_neueste_zuerst_mit_festgelegten_feldern(
     assert antwort.status == 200 and antwort.headers["Cache-Control"] == "no-store"
     stapel = (await antwort.json())["stapel"]
     assert [s["dateiname"] for s in stapel] == ["scan-auftrag-118.pdf", "reiseunterlagen.pdf"]
-    assert all(set(s) == STAPEL_FELDER | {"zahlungen"} for s in stapel)  # keine mail_id, teil_id, Pfade
-    assert stapel[0] == {"sha256": c.m.sha("scan-auftrag-118.pdf"), "grund": "Scan ohne lesbaren Text",
+    assert all(set(s) == STAPEL_FELDER | {"grund_kurz", "zahlungen"} for s in stapel)  # keine mail_id, teil_id, Pfade
+    assert stapel[0] == {"sha256": c.m.sha("scan-auftrag-118.pdf"), "grund": texte_de.grund_satz("Scan ohne lesbaren Text"),
+                         "grund_kurz": "Scan ohne lesbaren Text",
                          "dateiname": "scan-auftrag-118.pdf", "datum": "2026-12-18",
                          "von": "Beispiel Werkstatt GmbH <auftrag@werkstatt.beispiel>", "betreff": "Ihr Auftrag 2026-118",
                          "zahlungen": []}
@@ -6307,7 +6310,7 @@ def test_222_ac3_falsche_form_wird_abgelehnt(tmp_path, falsch):
 # ist: {"bis": "JJJJ-MM-TT"} (Anhang jünger als heute − 7 Tage), {"belegt": "<Dateiname aus dem Index>"} (Beleg einer
 # zugeordneten Zahlung gleicht dem Anhang), sonst {}. Erfunden: RE-2026-118 der Beispiel Werkstatt GmbH (118,00 €).
 
-STAPEL_FELDER_219 = {"sha256", "grund", "dateiname", "datum", "von", "betreff", "zahlungen", "konto"}
+STAPEL_FELDER_219 = {"sha256", "grund", "grund_kurz", "dateiname", "datum", "von", "betreff", "zahlungen", "konto"}
 # #251: Suche in „Aufgaben“
 WORTLAUTE_251 = {"aufgaben.suche": "Suchen: Name, Betreff, Zweck, Betrag",
                   "aufgaben.suche.leer": "Nichts Offenes zu ‚{begriff}‘."}
@@ -6367,8 +6370,9 @@ async def test_219_ac4_belegter_anhang_traegt_den_dateinamen_aus_dem_index(zahlu
     assert set(s) == STAPEL_FELDER_219
     eintrag = c.m.zustand()["anhaenge"][c.m.sha("rechnung-118-kopie.pdf")]
     assert s["sha256"] == c.m.sha("rechnung-118-kopie.pdf")
-    assert {f: s[f] for f in ("grund", "dateiname", "datum", "von", "betreff")} == {
-        f: eintrag.get(f) for f in ("grund", "dateiname", "datum", "von", "betreff")}
+    assert {f: s[f] for f in ("dateiname", "datum", "von", "betreff")} == {
+        f: eintrag.get(f) for f in ("dateiname", "datum", "von", "betreff")}
+    assert s["grund"] == texte_de.grund_satz(eintrag["grund"])  # #458
     # THEN keine Prüfsumme des belegten Belegs, keine Pfade
     text = json.dumps(daten["stapel"])
     assert sha_beleg not in text and "Z-118" not in text
@@ -8782,3 +8786,15 @@ async def test_459_buchen_nur_mit_wahrheitswert(buchungen_client, monkeypatch):
     sha = c.sha["hosting-4471.pdf"]
     await _gespraech_459(c, sha, {"text": "Was ist das?"})
     assert (await _gespraech_459(c, sha, {"buchen": 1})).status == 400 and _entscheidungen(c) == []
+
+
+async def test_458_aufgaben_liefert_satz_statt_schluessel(anhaenge_client):
+    from conftest import anhang
+
+    c = await anhaenge_client([anhang("a.pdf", von="Beispiel Bahn <service@bahn.beispiel>", betreff="A", datum="2026-12-02",
+                                      grund="beleg"),
+                               anhang("b.pdf", von="Beispiel Bahn <service@bahn.beispiel>", betreff="B", datum="2026-12-01",
+                                      grund="interner_schluessel")])
+    stapel = {s["dateiname"]: s for s in (await (await c.get("/api/aufgaben", headers=c.kopf)).json())["stapel"]}
+    assert stapel["a.pdf"]["grund"] == texte_de.grund_satz("beleg") and stapel["a.pdf"]["grund_kurz"] == "Ohne passende Zahlung"
+    assert stapel["b.pdf"]["grund"] is None and stapel["b.pdf"]["grund_kurz"] is None

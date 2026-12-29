@@ -108,6 +108,8 @@ TEXTE = {
     "notiz.28.punkt.1": "Lieferanten, die beim Steuerbüro schon angelegt sind, aber noch keine Buchung haben, erkennt BuHa jetzt auch.",
     "notiz.29.satz": "Bei offenen Anhängen steht jetzt der passende Knopf mit seiner Folge, statt einer Anleitung.",  # #457
     "notiz.29.punkt.1": "Eine Mail ohne Datei bietet „Rechnung hochladen“ an; danach wird die Mail weggelassen.",
+    "notiz.30.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
+    "notiz.30.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -919,3 +921,38 @@ EIGENBELEG = {
 
 # #357: PDF-Fassung eines Mail-Belegs (mailfassung.py). Steht im Archiv, nicht in der App-Fassung.
 MAILFASSUNG = {"titel": "Mail ohne Betreff", "von": "Von", "an": "An", "datum": "Datum", "leer": "(Die Mail enthält keinen lesbaren Text.)"}
+
+
+# #458: „Warum offen“ in der Ansicht „Offene Anhänge“. Die Schlüssel sind die gespeicherten Gründe der Erkennung
+# (erkennung.py, vorlage.py, belegpruefung.py); in der Ansicht erscheint nur der Satz. Unbekannter Grund: kein Satz.
+GRUND_SAETZE = {
+    "Bild, Text nicht lesbar": "Das ist ein Bild, aus dem sich kein Text lesen lässt. Bitte sieh es dir kurz an.",
+    "Scan ohne lesbaren Text": "Das ist ein Scan, aus dem sich kein Text lesen lässt. Bitte sieh ihn dir kurz an.",
+    "Fahrschein ohne Kaufbeleg": "Zu diesem Fahrschein fehlt der Kaufbeleg, deshalb ist unklar, wer ihn bezahlt hat.",
+    "Abschluss, Vertrag oder Kontoauszug": "Das sieht nach einem Abschluss, Vertrag oder Kontoauszug aus, nicht nach einer Rechnung.",
+    "Stornierung": "Das ist eine Stornierung. Das Programm ist nicht sicher, ob sie ein Beleg ist.",
+    "Belegmerkmal ohne Betrag": "Es gibt Merkmale einer Rechnung, aber keinen Betrag. Das Programm ist nicht sicher, ob das ein Beleg ist.",
+    "anderer Rechnungsempfänger": "Die Rechnung ist an jemand anderen gerichtet als an deine Firma.",
+    "Rechnung per Link, nicht geladen": "Die Rechnung steht hinter einem Link in der Mail und wurde noch nicht geladen.",
+    "Rechnungsangaben ohne Belegwort im Betreff": "Die Mail nennt Betrag und Nummer, aber der Betreff sagt nicht, dass es eine Rechnung ist.",
+    "Massenmail mit Belegwort": "Das sieht nach einer Rundmail aus, in der das Wort „Rechnung“ oder „Beleg“ vorkommt.",
+    "Werbung mit Belegwort": "Das sieht nach Werbung aus, in der das Wort „Rechnung“ oder „Beleg“ vorkommt.",
+    "Belegwort ohne Betrag oder Nummer": "Die Mail spricht von einer Rechnung, nennt aber keinen Betrag oder keine Nummer.",
+    "im Probelauf als Beleg erkannt": "Das Programm hält das für einen Beleg, hat es aber im Probelauf noch nicht abgelegt.",
+    "unklar": "Das Programm ist nicht sicher, ob das ein Beleg ist.",
+    "beleg": "Das sieht nach einem Beleg aus, aber es gibt dazu noch keine passende Zahlung.",
+}
+
+
+def grund_satz(grund: object) -> str | None:
+    """#458: der Satz zu einem gespeicherten Grund; None, wenn keiner bekannt ist (die Zeile entfällt, nie der rohe Wert)."""
+    return GRUND_SAETZE.get(grund) if isinstance(grund, str) else None
+
+
+# Kurzform für die Zeile in der Liste: der gespeicherte Grund selbst, wo er lesbar ist; sonst dieser Ersatz.
+GRUND_KURZ = {"unklar": "Nicht sicher, ob Beleg", "beleg": "Ohne passende Zahlung"}
+
+
+def grund_kurz(grund: object) -> str | None:
+    """#458: Kurzform des Grundes für die Listenzeile; None bei unbekanntem Grund (nie der rohe Wert)."""
+    return GRUND_KURZ.get(grund, grund) if grund_satz(grund) else None
