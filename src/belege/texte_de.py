@@ -97,6 +97,8 @@ TEXTE = {
     "notiz.24.punkt.1": "„Das ist kein Beleg“ nimmt die Datei aus der Prüfung und aus dem Paket ans Steuerbüro; die Zahlung ist wieder offen.",
     "notiz.24.punkt.2": "„Falsche Zahlung“ löst nur die Zuordnung, der Beleg bleibt zum Prüfen.",
     "notiz.24.punkt.3": "Mit „Rückgängig“ nimmst du es zurück. Die Datei im Archiv bleibt immer unverändert.",
+    "notiz.25.satz": "An jeder Ausgabe ohne Beleg gibt es jetzt den Knopf „Eigenbeleg erstellen“.",  # #365
+    "notiz.25.punkt.1": "Du nennst nur, wofür die Zahlung war. Nach deiner Bestätigung liegt der Eigenbeleg für immer im Archiv.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -323,6 +325,19 @@ TEXTE = {
     "zahlung.kein.beleg": "Kein Beleg nötig",
     "zahlung.kein.beleg.hinweis": "Der Grund wird mit Datum gespeichert und geht mit dem Quartal an das Steuerbüro.",
     "zahlung.erledigt": "Kein Beleg nötig: {name}",
+    # #365: Knopf „Eigenbeleg erstellen“ an der Zahlung (ADR-0040)
+    "eigenbeleg.titel": "Keine Rechnung vorhanden?",
+    "eigenbeleg.hinweis": "Dann erstellt BuHa einen Eigenbeleg mit deinen Angaben. Er berechtigt nicht zum Vorsteuerabzug.",
+    "eigenbeleg.knopf": "Eigenbeleg erstellen …",
+    "eigenbeleg.fenster.titel": "Eigenbeleg erstellen",
+    "eigenbeleg.anlass": "Wofür war die Zahlung?",
+    "eigenbeleg.anlass.platzhalter": "z. B. Parken am Bahnhof",
+    "eigenbeleg.empfaenger": "An wen ging die Zahlung?",
+    "eigenbeleg.warnung": "Der Eigenbeleg bleibt für immer im Archiv und lässt sich nicht mehr ändern. Prüfe deine Angaben.",
+    "eigenbeleg.abbrechen": "Abbrechen",
+    "eigenbeleg.ablegen": "Eigenbeleg ablegen",
+    "eigenbeleg.fehler.empfaenger": "Bitte nenne, an wen die Zahlung ging.",
+    "eigenbeleg.fehler.schrift": "Der Eigenbeleg kann nur lateinische Schrift abbilden. Bitte schreib Anlass und Empfänger so.",
     # #85: Beleg nachreichen (Entwurf A, ADR-0014)
     "nachreichen.titel": "Beleg nachreichen",
     "nachreichen.ziehen": "Datei hierher ziehen",

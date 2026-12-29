@@ -487,6 +487,13 @@ select.feld{appearance:auto;margin:0}
 .schleier-feld b{font:700 1.25rem/1.2 var(--f-display)}
 .schleier-feld span{color:var(--muted)}
 .geben-fenster{width:min(560px,calc(100% - 32px))}
+.eigenbeleg-fenster{width:min(520px,calc(100% - 32px))}
+#eigenbelegKasten .knoepfe{justify-content:flex-end;margin-top:8px}
+#eigenbelegKasten .knoepfe .btn{flex:none}
+.eigenbeleg-zeile{display:block;font-weight:600;margin-top:14px}
+.eigenbeleg-zeile .feld{font-weight:400;margin-top:6px}
+.eigenbeleg-fenster .knoepfe{justify-content:space-between;align-items:center}
+.eigenbeleg-fenster .knoepfe .btn{flex:none}
 .geben-datei{display:flex;flex-direction:column;gap:2px;padding-bottom:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .geben-datei span{color:var(--muted);font-size:.875rem}
 .geben-geaendert{margin:14px 0 0;font-weight:600;color:var(--orange)}

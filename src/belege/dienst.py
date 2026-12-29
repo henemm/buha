@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1304,6 +1304,35 @@ async def zahlung_hinweis(anfrage: web.Request) -> web.Response:
     return await _hinweis_speichern(anfrage, f, text, deutung)
 
 
+async def zahlung_eigenbeleg(anfrage: web.Request) -> web.Response:
+    """#365 POST …/eigenbeleg {"anlass": …, "empfaenger": …}: der Knopf „Eigenbeleg erstellen“ an einer Ausgabe ohne Beleg.
+    Derselbe Ablauf wie der geforderte Eigenbeleg aus dem Hinweis (#361, ADR-0040): Der Anlass wird als Hinweis gespeichert
+    und der Beleg sofort abgelegt; das Fenster mit der Bestätigung liegt in der App. Fehlt der Empfänger, nennt ihn die App."""
+    f = await _zahlung_kennung(anfrage)
+    try:
+        daten = await anfrage.json()
+    except ValueError:
+        daten = None
+    wert = lambda n: " ".join(daten[n].split()) if isinstance(daten, dict) and isinstance(daten.get(n), str) else ""  # noqa: E731
+    anlass, genannt = wert("anlass"), wert("empfaenger")
+    if not 1 <= len(anlass) <= zahlungshinweis.TEXT_MAX or not _speicherbar(anlass):
+        return _json({"fehler": "text"}, 400)
+    z = await _offene_zahlung(anfrage, f)
+    if z["betrag"] >= 0:  # nur Ausgaben (ADR-0040)
+        return _json({"fehler": "ausgabe"}, 400)
+    empfaenger = pdf.lesbar(genannt or z.get("gegenpartei") or "")
+    if empfaenger is None or (genannt and len(genannt) > 200):
+        return _json({"fehler": "schrift"}, 400)
+    if not empfaenger:
+        return _json({"fehler": "empfaenger"}, 400)
+    if (gegenstand := pdf.lesbar(anlass)) is None:
+        return _json({"fehler": "schrift"}, 400)
+    if not gegenstand:
+        return _json({"fehler": "text"}, 400)
+    auftrag = eigenbeleg.Auftrag(empfaenger, gegenstand, anlass, True)
+    return await _hinweis_speichern(anfrage, f, anlass, None, lambda jetzt: _eigenbeleg_ablegen(anfrage, z, auftrag, jetzt))
+
+
 def _zahlung_deuten(k, z: dict, text: str) -> eigenbeleg.Auftrag | dict | None:
     """#361: Bei Ausgaben zuerst der Eigenbeleg: gefordert der Auftrag, es fehlt eine Angabe die Rückfrage, sonst der
     Vorschlag. Danach die Regel aus #205."""
@@ -2278,6 +2307,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/zahlungen/{finom_id}/fund/{sha256}/ablehnen", fund_ablehnen)
     app.router.add_post("/api/zahlungen/{finom_id}/quelle", zahlung_quelle)
     app.router.add_post("/api/zahlungen/{finom_id}/hinweis", zahlung_hinweis)
+    app.router.add_post("/api/zahlungen/{finom_id}/eigenbeleg", zahlung_eigenbeleg)
     app.router.add_post("/api/zahlungen/{finom_id}/hinweis/{nr:[0-9]{1,18}}/{weg:uebernehmen|verwerfen}",
                         zahlung_hinweis_entscheiden)
     app.router.add_post("/api/buchungen/{sha256}/entscheiden", buchung_entscheiden)
