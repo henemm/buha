@@ -318,6 +318,28 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.29.punkt.1": "Eine Mail ohne Datei bietet „Rechnung hochladen“ an; danach wird die Mail weggelassen.",
     "notiz.30.satz": "Bei offenen Anhängen steht unter „Warum offen“ jetzt ein verständlicher Satz.",  # #458
     "notiz.30.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
+    # #460: Gespräch mit Claude in der Prüfansicht
+    "notiz.31.satz": "Beim Prüfen einer Buchung kannst du jetzt Claude fragen und auf ein Ja buchen.",  # #460
+    "notiz.31.punkt.1": "Claudes Vorschlag steht sofort markiert in den Feldern; „So buchen“ oder ein kurzes „Ja“ bucht ihn.",
+    "gespraech.titel": "Mit Claude besprechen",
+    "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
+    "gespraech.fragen": "Fragen",
+    "gespraech.du": "Du",
+    "gespraech.claude": "Claude",
+    "gespraech.vorschlag": "Vorschlag von Claude",
+    "gespraech.lieferant": "Lieferant: {wert}",
+    "gespraech.konto": "Konto: {wert}",
+    "gespraech.steuer": "Steuer: {wert}",
+    "gespraech.buchen": "So buchen",
+    "gespraech.wartet": "Claude antwortet …",
+    "gespraech.aus": "Claude ist hier ausgeschaltet.",
+    "gespraech.laeuft": "Claude antwortet noch.",
+    "gespraech.fehler.zeitgrenze": "Claude hat nicht rechtzeitig geantwortet. Frag bitte noch einmal.",
+    "gespraech.fehler.nicht-erreichbar": "Claude ist gerade nicht erreichbar.",
+    "gespraech.fehler.kein-vorschlag": "Noch nicht gebucht: Es gibt keinen Vorschlag von Claude.",
+    "gespraech.fehler.einwand": "Noch nicht gebucht: Schreib, was anders sein soll.",
+    "gespraech.fehler.mehrere": "Bei mehreren Steuersätzen buchst du mit „Stimmt so“.",
+    "gespraech.fehler.sonst": "Claude hat nicht verständlich geantwortet. Frag bitte noch einmal.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
