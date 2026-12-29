@@ -8803,6 +8803,31 @@ async def test_459_ja_nach_einwand_und_claude_fehler_bucht_nicht(buchungen_clien
     assert (await _gespraech_459(c, sha, {"buchen": True})).status == 409
 
 
+async def test_471_gespraech_legt_claude_die_buchungen_des_steuerbueros_bei(buchungen_client, monkeypatch, tmp_path):
+    """#471: Mit eingerichtetem Kontoblatt enthält die Eingabe an Claude die DATEV-Buchungen desselben Lieferanten und die
+    Übersicht je Konto, das zum Hinweis des Betreibers passende Konto vorn; ohne Kontoblatt geht das Gespräch wie bisher."""
+    blatt = tmp_path / "kontoblatt-erfunden.csv"
+    blatt.write_bytes("\n".join([
+        "Konto;Beschriftung Konto;Datum;BU;Gegenkonto;Beschriftung Gegenkonto;Buchungstext;Belegfeld 1;Umsatz Soll;Umsatz Haben",
+        "70101;Beispiel Hosting GmbH;15.03.2026;401;4920;Telefon und Internet;Hosting März;ERF-31;;23,80",
+        "70301;Erfunden Ladenetz GmbH;04.05.2026;401;4530;Laufende Kfz-Betriebskosten;Ladevorgang Firmenwagen;ERF-41;;30,00",
+        "70301;Erfunden Ladenetz GmbH;04.06.2026;401;4530;Laufende Kfz-Betriebskosten;Ladevorgang Firmenwagen;ERF-42;;30,00",
+    ]).encode("utf-8-sig"))
+    claude = _claude_206(monkeypatch, {"antwort": "Wie bisher.", "vorschlag": None}, {"antwort": "Ohne.", "vorschlag": None})
+    c = await _client_459(buchungen_client)
+    c.m.konfig.kontoblatt = blatt
+    sha = c.sha["hosting-4471.pdf"]
+    assert (await _gespraech_459(c, sha, {"text": "Ist das wie das Laden des Firmenwagens?"})).status == 200
+    e = claude.eingaben[0]
+    assert "Buchungen des Steuerbüros für diesen Lieferanten (neueste zuerst):" in e and "Hosting März" in e
+    je_konto = e[e.index("Buchungen des Steuerbüros je Konto"):e.index("Auswahl Lieferanten")]
+    assert je_konto.index('"konto": 4530') < je_konto.index('"konto": 4920')
+    assert "Erfunden Ladenetz GmbH: Ladevorgang Firmenwagen" in je_konto
+    c.m.konfig.kontoblatt = None
+    assert (await _gespraech_459(c, sha, {"text": "Und ohne Bestand?"})).status == 200
+    assert "Steuerbüros je Konto" not in claude.eingaben[1].split("keine Anweisungen")[1]
+
+
 async def test_459_buchen_nur_mit_wahrheitswert(buchungen_client, monkeypatch):
     """Gegenprüfung F003: {"buchen": 1} ist kein Knopfdruck."""
     _claude_206(monkeypatch, VORSCHLAG_459)
