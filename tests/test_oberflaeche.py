@@ -5096,6 +5096,7 @@ async def test_167_ac9_zuordnen_zahlung_und_anhang_verschwinden_leiste_datei_im_
 
 @pytest.mark.parametrize("fehler,status,satz", [
     ("vergeben", 409, "Dieser Beleg gehört schon zu einer anderen Zahlung."),
+    ("teilbezahlt", 409, "Diese Rechnung ist schon zum Teil bezahlt. Mit dieser Zahlung wäre mehr zugeordnet, als sie kostet."),
     ("weg", 410, "Den Anhang gibt es im Postfach nicht mehr."),
     ("lauf", 409, LAUF)])
 async def test_167_ac9_abweisung_satz_im_kasten_zahlung_bleibt_gewaehlt(anhaenge_seite, fehler, status, satz):

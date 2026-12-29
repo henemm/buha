@@ -945,7 +945,7 @@ async function quelleAendern(p, adresse, aktion) {
   m.textContent = T[QUELLE_FEHLER[fehler] ?? zahlungFehler(status, fehler)];
   m.hidden = false;
 }
-const ZUORDNEN_FEHLER = { vergeben: 'zuordnen.fehler.vergeben', weg: 'zuordnen.fehler.weg', archiv: 'belege.fehler.archiv',
+const ZUORDNEN_FEHLER = { vergeben: 'zuordnen.fehler.vergeben', teilbezahlt: 'zuordnen.fehler.teilbezahlt', weg: 'zuordnen.fehler.weg', archiv: 'belege.fehler.archiv',
   postfach: 'anhang.fehler.postfach', bestand: 'recherche.datev.fehler' };
 /** Zuordnen: bei Erfolg verschwinden Zahlung und offener Anhang, die nächste Zahlung (#171: vom Anhang aus der nächste
  * Anhang) ist gewählt; sonst steht der Satz im Kasten. */
@@ -1225,7 +1225,7 @@ $('#eigenbelegFenster').addEventListener('cancel', e => { if (eigenbelegLaeuft) 
 const NACHREICHEN_MAX = 20 * 1024 * 1024;
 let datei = null, dateiFuer = null, ablegenLaeuft = false;
 const NACHREICHEN_FEHLER = { format: 'nachreichen.fehler.format', gross: 'nachreichen.fehler.gross',
-  vergeben: 'nachreichen.fehler.vergeben', archiv: 'belege.fehler.archiv' };
+  vergeben: 'nachreichen.fehler.vergeben', teilbezahlt: 'zuordnen.fehler.teilbezahlt', archiv: 'belege.fehler.archiv' };
 function nachreichenMeldung(schluessel) {
   $('#nachreichenMeldung').hidden = !schluessel;
   $('#nachreichenMeldung').textContent = schluessel ? T[schluessel] : '';
