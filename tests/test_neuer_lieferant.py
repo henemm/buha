@@ -308,7 +308,7 @@ async def test_374_naechster_beleg_kennt_den_neuen_lieferanten_sofort(pruef_seit
     await expect(seite.locator("#lieferantName")).to_be_hidden()
     await expect(seite.locator("#wahlLieferant")).to_have_value("")
     assert await seite.locator("#wahlLieferant option").all_text_contents() == [
-        "", "Neuer Lieferant …", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH",
+        "Bitte wählen …", "Neuer Lieferant …", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH",
         "Beispiel Mobilfunk AG", NAME]
     await seite.locator("#wahlLieferant").select_option("neu")
     await expect(seite.locator("#lieferantName")).to_have_value("")  # ohne erkannten Aussteller leer
@@ -381,3 +381,106 @@ def test_424_lauf_erkennt_den_kreditor_ohne_buchung(tmp_path):
     assert tb.main(cfg + ["ordner", str(eingang)]) == 0
     tb.kontieren(cfg)
     assert tb.vorschlag(tmp_path, tb.sha_von(tmp_path, "ERF-901"))[0] == 70050
+
+
+# ---- #435: Kreditor nur in der Kontenübersicht über der Kopfzeile ------------------------------------------------------
+
+UEBERSICHT = ["Konto:;Beschriftung Konto:;Wirtschaftsjahr:;Zeitraum:;Währung:;EB-Wert:;S/H:;;;Umsatz Soll:;S:;Umsatz Haben:;H:;"
+              "Saldo 2026:;S/H:;Sortierung:",
+              '70055;"Zulunova Laden GmbH";01.01.2026;2026;EUR;0,00;S;;;0,00;S;0,00;H;0,00;S;Standard',
+              '6300;"Software";01.01.2026;2026;EUR;0,00;S;;;0,00;S;0,00;H;0,00;S;Standard']
+
+
+def _kontoblatt_mit_uebersicht(tmp_path):
+    (tmp_path / "kontoblatt.csv").write_bytes(
+        ("\n".join(["Firma erfunden;1;2;21.12.2026 19:40 Uhr", "", *UEBERSICHT, "", tb.KOPF, *tb.KONTOBLATT]) + "\n")
+        .encode("utf-8-sig"))
+    return tmp_path / "kontoblatt.csv"
+
+
+def test_435_kreditor_nur_in_der_kontenuebersicht_ist_bekannt(tmp_path):
+    """Das DATEV-Kontoblatt listet über der Kopfzeile alle Konten, auch Kreditoren ganz ohne Buchung: sie sind vergeben."""
+    kreditoren = kontierung.lies_kreditoren(_kontoblatt_mit_uebersicht(tmp_path))
+    assert kreditoren[70055] == "Zulunova Laden GmbH"
+    assert 6300 not in kreditoren
+    assert kreditoren[70001] == "Alpha Software GmbH"
+
+
+def test_435_lauf_erkennt_den_kreditor_der_kontenuebersicht(tmp_path):
+    """Ganzer Weg über `kontieren`: der Beleg bekommt den Kreditor, kein „Neuer Lieferant“, der Name steht zur Auswahl."""
+    cfg = tb.bestand(tmp_path, ("a1.pdf",))
+    _kontoblatt_mit_uebersicht(tmp_path)
+    eingang = tmp_path / "eingang"
+    (eingang / "n1.pdf").write_bytes(tb._beleg("Zulunova Laden GmbH", "16", "23,80", "ERF-902"))
+    assert tb.main(cfg + ["ordner", str(eingang)]) == 0
+    tb.kontieren(cfg)
+    assert tb.vorschlag(tmp_path, tb.sha_von(tmp_path, "ERF-902"))[0] == 70055
+    assert {"nummer": 70055, "name": "Zulunova Laden GmbH"} in tb.speicher(tmp_path).auswahl()["lieferanten"]
+
+
+def test_435_gleicher_name_entscheidet_bei_gemeinsamem_namenswort(tmp_path):
+    """Zwei Kreditoren teilen ein Namenswort; heißt der Aussteller genau wie einer, ist es dieser, nicht „mehrdeutig“."""
+    tb.kontoblatt(tmp_path, [*tb.KONTOBLATT, "70050;Zulu Mobility GmbH;09.03.2026;;1800;Bank;Zahlung;;10,00;",
+                             "70051;B7Mobility GmbH;09.03.2026;;1800;Bank;Zahlung;;10,00;"])
+    pfad = tmp_path / "kontoblatt.csv"
+    regelwerk = kontierung.lerne(kontierung.lies_kontoblatt(pfad))
+    kontierung.ergaenze_lieferanten(regelwerk, kontierung.lies_kreditoren(pfad), {})
+    v = kontierung.schlage_vor(Angaben(aussteller="B7Mobility GmbH", brutto=Decimal("23.80")), regelwerk,
+                               "Ladesäulenbetreiber: Beispiel Energie SE\nB7Mobility GmbH\nBeispielstraße 1", (), {})
+    assert v.konto == 70051
+    assert kontierung.LIEFERANT_MEHRDEUTIG not in v.gruende
+    assert not v.sicher
+
+
+def test_435_gleicher_name_mit_regel_wird_nie_sicher(tmp_path):
+    """Auch mit Regel des Kreditors: über den gleichen Namen gefunden heißt „ansehen“, nie ungesehen ins Paket."""
+    regelwerk = kontierung.lerne([])
+    kontierung.ergaenze_lieferanten(regelwerk, {70050: "Zulu Mobility GmbH", 70051: "B7Mobility GmbH"}, {})
+    v = kontierung.schlage_vor(Angaben(aussteller="B7Mobility GmbH", brutto=Decimal("23.80"), steuersaetze=["19"]),
+                               regelwerk, "", (), {70051: (6300, "401")})
+    assert v.konto == 70051 and v.regel
+    assert kontierung.stufe(v, regelwerk)[0] != "sicher"
+
+
+# ---- #435: Prüfansicht sagt, was für „Stimmt so“ fehlt -----------------------------------------------------------------
+
+async def test_435_unsichere_buchung_mit_neuem_lieferanten_sagt_was_fehlt_und_laesst_sich_bestaetigen(pruef_seite, tmp_path):
+    seite = await _seite(pruef_seite)
+    fehlt, lieferant, konto = seite.locator("#stimmtFehlt"), seite.locator("#wahlLieferant"), seite.locator("#wahlKonto")
+    await expect(stimmt(seite)).to_be_disabled()
+    await expect(fehlt).to_have_text("Es fehlt noch: Lieferant und Konto.")
+    await expect(konto.locator("option").first).to_have_text("Bitte wählen …")
+    await expect(lieferant.locator("option").first).to_have_text("Bitte wählen …")
+    knopf = seite.locator("#lieferantNeuKnopf")  # Handgriff statt Anleitung (#457)
+    await expect(knopf).to_have_text(f"{NAME} als neuen Lieferanten anlegen")
+    await expect(lieferant).to_have_value("")  # nichts vorausgewählt (ADR-0043)
+    await expect(stimmt(seite)).to_have_attribute("aria-describedby", "stimmtFehlt")
+    await expect(lieferant).to_have_attribute("aria-invalid", "true")
+    await expect(konto).to_have_attribute("aria-invalid", "true")
+    assert await fehlt.evaluate("e => e.nextElementSibling.id") == "stimmt"  # direkt am Knopf (BED-05)
+    await seite.screenshot(path=str(tmp_path / "fehlt.png"))
+    await knopf.click()
+    await expect(lieferant).to_have_value("neu")
+    await expect(seite.locator("#lieferantName")).to_have_value(NAME)
+    await expect(knopf).to_be_hidden()
+    await expect(fehlt).to_have_text("Es fehlt noch: Konto.")
+    await expect(lieferant).not_to_have_attribute("aria-invalid", "true")
+    await seite.locator("#lieferantName").fill(" ")
+    await expect(fehlt).to_have_text("Es fehlt noch: Name des neuen Lieferanten und Konto.")
+    await expect(seite.locator("#lieferantName")).to_have_attribute("aria-invalid", "true")
+    await seite.locator("#lieferantName").fill(NAME)
+    await konto.select_option(label="Software und Lizenzen")
+    await expect(fehlt).to_be_hidden()
+    await expect(konto).not_to_have_attribute("aria-invalid", "true")
+    await expect(stimmt(seite)).to_be_enabled()
+    await stimmt(seite).click()
+    await expect(buchung_zeilen(seite)).to_have_count(0)
+    assert entscheidungen(seite) == [(seite.sha["neuer-lieferant.pdf"], "geaendert", 70105, 4964, "401")]
+
+
+async def test_435_vollstaendiger_vorschlag_zeigt_keine_luecke(pruef_seite):
+    seite = await pruef_seite()
+    await oeffne_pruefen(seite)
+    await expect(stimmt(seite)).to_be_enabled()
+    await expect(seite.locator("#stimmtFehlt")).to_be_hidden()
+    await expect(seite.locator("#wahlKonto")).not_to_have_attribute("aria-invalid", "true")

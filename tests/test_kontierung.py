@@ -406,7 +406,9 @@ def _druck_regeln():
 
 def test_2_ac4_bekannte_schreibweise_sicher():
     regeln = _druck_regeln()
-    assert schlage_vor(angaben("Erfunden Druck GmbH", ["19"]), regeln).gruende == [LIEFERANT_MEHRDEUTIG]  # Gegenprobe
+    assert schlage_vor(angaben("Erfunden Druck", ["19"]), regeln).gruende == [LIEFERANT_MEHRDEUTIG]  # Gegenprobe
+    v = schlage_vor(angaben("Erfunden Druck GmbH", ["19"]), regeln)  # #435: gleicher Name löst den Gleichstand, nie „sicher“
+    assert v.konto == 70020 and stufe(v, regeln)[0] != "sicher"
     bekannt = {"erfunden druck gmbh": (70020, 6600, "401")}
     for aussteller in ("Erfunden Druck GmbH", "ERFUNDEN DRUCK GMBH", "erfunden  druck, GmbH.", " Erfunden Druck GmbH "):
         v = schlage_vor(angaben(aussteller), regeln, bekannt=bekannt)

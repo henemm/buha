@@ -218,6 +218,7 @@
           <div id="pruefKasten" class="kasten">
             <h3 data-t="pruefen.vorschlag"></h3>
             <div class="feldzeile"><label for="wahlLieferant" data-t="pruefen.lieferant"></label><select id="wahlLieferant" class="feld"></select></div>
+            <button type="button" id="lieferantNeuKnopf" class="konten-link" hidden></button>
             <p id="lieferantMeldung" class="hw-ergebnis" role="status" hidden></p>
             <div id="lieferantNeuZeile" class="feldzeile" hidden><label for="lieferantName" data-t="pruefen.neu.name"></label><input id="lieferantName" class="feld neu-name" type="text" maxlength="50" autocomplete="off"></div>
             <div id="kontoZeile" class="feldzeile"><label for="wahlKonto" data-t="pruefen.konto"></label><select id="wahlKonto" class="feld"></select></div>
@@ -250,6 +251,7 @@
             </div>
             <button type="button" id="kontenAufheben" class="auf-aufheben" data-t="pruefen.konten.aufheben" hidden></button>
             <p id="pruefMeldung" class="meldung" role="alert" hidden></p>
+            <p id="stimmtFehlt" class="fehlt" role="status" hidden></p>
             <button type="button" id="stimmt" class="btn primaer voll" data-t="pruefen.stimmt"></button>
             <button type="button" id="stimmtNicht" class="btn quiet voll" aria-expanded="false" aria-controls="nichtWahl" data-t="pruefen.nicht"></button>
             <div id="nichtWahl" class="nicht-wahl" role="group" aria-labelledby="nichtTitel" hidden>
