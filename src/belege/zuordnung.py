@@ -23,11 +23,12 @@ from decimal import Decimal
 from pathlib import Path
 
 from . import __version__, texte_de
-from .auslesen import Angaben, Teil, lies
+from .auslesen import STAND, Angaben, Teil, lies
 from .erkennung import Regeln, finanzbehoerde, normiert
 from .kontierung import FIRMENBEIWOERTER, namenswoerter
 
 PROGRAMM = f"belege {__version__}"
+ANGABEN = f"{PROGRAMM} auslesen {STAND}"  # #446: Zwischenstand gilt nur für diesen Stand der Lesart (ADR-0047)
 VOR_WEIT = 60  # #75: Rechnung erst nach der Zahlung ausgestellt; nur mit Namenstreffer und genau einem Kandidaten
 VOR, NACH = 7, 60  # Zahltag frühestens 7 Tage vor, spätestens 60 Tage nach dem Belegdatum
 SERIE_MIN = 8  # #246: so lange Buchstaben-Vorsilbe der Rechnungsnummer kennzeichnet die Serie eines Kontos (nicht „INV“)
@@ -609,7 +610,7 @@ def lies_euro(pfad: Path) -> dict[str, int]:
 
 
 def lies_teilzahlungen(pfad: Path) -> dict[str, dict]:
-    """#5: Belege, die erst teilweise bezahlt sind: alle Zeilen Regel 'teil', Brutto (Zwischenstand der laufenden Version)
+    """#5: Belege, die erst teilweise bezahlt sind: alle Zeilen Regel 'teil', Brutto (jüngster Zwischenstand)
     bekannt und positiv, Summe kleiner als der Rechnungsbetrag. Je sha256 {"rechnungsbetrag": Cent, "zahlungen":
     [{"datum", "betrag"}]} nach Datum, dann finom_id. Nur lesend: fehlt die Datei oder `zuordnung`, `beleg_angaben` oder
     `transaktion`, ist das Ergebnis leer, und nichts wird angelegt."""
@@ -624,7 +625,7 @@ def lies_teilzahlungen(pfad: Path) -> dict[str, dict]:
             "SELECT z.sha256, substr(t.datum, 1, 10) AS tag, z.betrag FROM zuordnung z "
             "JOIN transaktion t ON t.finom_id = z.finom_id WHERE z.sha256 IN (SELECT sha256 FROM zuordnung "
             "GROUP BY sha256 HAVING SUM(regel != 'teil') = 0) ORDER BY z.sha256, tag, z.finom_id").fetchall()
-        angaben = dict(db.execute("SELECT sha256, angaben FROM beleg_angaben WHERE programm = ?", (PROGRAMM,)).fetchall())
+        angaben = dict(db.execute("SELECT sha256, angaben FROM beleg_angaben").fetchall())  # #446: jüngster Stand
     finally:
         db.close()
     je_beleg = {}
@@ -950,7 +951,7 @@ def _teil_passt(db: sqlite3.Connection, z: sqlite3.Row, geloest: dict, orte: dic
     marken = ", ".join("?" * len(rechnung))
     jetzt = db.execute(f"SELECT finom_id, betrag, regel FROM zuordnung WHERE sha256 IN ({marken})", tuple(rechnung)).fetchall()
     zurueck = [g for p, g in geloest.items() if p[1] in rechnung]
-    angaben = db.execute("SELECT angaben FROM beleg_angaben WHERE sha256 = ? AND programm = ?", (z["sha256"], PROGRAMM)).fetchone()
+    angaben = db.execute("SELECT angaben FROM beleg_angaben WHERE sha256 = ?", (z["sha256"],)).fetchone()  # #446
     if z["regel"] != "teil" or angaben is None or any(x["regel"] != "teil" for x in jetzt + zurueck) or \
             {f for s in rechnung for f in orte.get(s, ())} - {x["finom_id"] for x in jetzt}:
         return False
@@ -1051,14 +1052,14 @@ class Speicher:
         return _nur_geltende(db)
 
     def lese(self) -> tuple[list[dict], list[tuple[str, str]], dict[str, Angaben]]:
-        """(Transaktionen, vergebene Paare, Zwischenstand passend zur laufenden Version); ohne Tabelle transaktion leer."""
+        """(Transaktionen, vergebene Paare, Zwischenstand passend zum Stand der Lesart, #446); ohne Tabelle transaktion leer."""
         db = self._verbinde()
         try:
             da = db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'transaktion'").fetchone()
             transaktionen = [dict(z) for z in db.execute("SELECT * FROM transaktion ORDER BY finom_id")] if da else []
             paare = [(z["finom_id"], z["sha256"]) for z in db.execute("SELECT finom_id, sha256 FROM zuordnung")]
             zwischen = {}
-            for z in db.execute("SELECT sha256, angaben FROM beleg_angaben WHERE programm = ?", (PROGRAMM,)):
+            for z in db.execute("SELECT sha256, angaben FROM beleg_angaben WHERE programm = ?", (ANGABEN,)):
                 try:
                     zwischen[z["sha256"]] = _aus_json(z["angaben"])
                 except Exception:  # beschädigter Zwischenstand: wie fehlend, wird neu gelesen und ersetzt
@@ -1081,7 +1082,7 @@ class Speicher:
         try:
             db.execute("BEGIN IMMEDIATE")
             db.executemany("INSERT OR REPLACE INTO beleg_angaben (sha256, angaben, programm) VALUES (?, ?, ?)",
-                           [(s, _als_json(a), PROGRAMM) for s, a in angaben.items()])
+                           [(s, _als_json(a), ANGABEN) for s, a in angaben.items()])
             markiert, vorgang = _markierte(db), _vorgang(db)  # #375: inzwischen „kein Beleg“; Sammelzahlung nur ganz
             ohne = {p[0] for p in paare if p[1] in markiert}
             for p in paare:
