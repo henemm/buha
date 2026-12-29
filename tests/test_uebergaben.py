@@ -1556,3 +1556,86 @@ def test_376_ac8_abbruch_haelt_keinen_lieferanten_fest(tmp_path, monkeypatch, ar
     erg = _uebergib(k, "2026-4", SPAETER)
     assert "  70012  Muster Druck GmbH\n" in _roh(erg.ordner)
     assert [n for n, _, _ in _genannt(tmp_path)] == [70012]
+
+
+# ==== #450: bei DATEV gedeckte Zahlung kommt nicht noch einmal ins Paket =============================================
+DECKT = "2026-12-22T08:00:00+00:00"
+
+
+def _paar_und_deckung(tmp_path, paare, gedeckt):
+    """Erfunden: Archivbelege per Regel „name“ Zahlungen zugeordnet; `gedeckt` dieser Zahlungen liegen schon bei DATEV."""
+    s = zuordnung.Speicher(tmp_path / "bewegungen.sqlite")
+    s.speichere({}, [(f, sha, betrag, "name") for f, sha, betrag in paare], DECKT)
+    s.decke([(f, f"D-{f}", betrag, "betrag") for f, _, betrag in paare if f in gedeckt], DECKT)
+    return s
+
+
+def test_450_gedeckte_zahlung_nicht_im_paket_beleg_und_zuordnung_bleiben(tmp_path):
+    """GIVEN die Zahlung Z-MUSTER ist durch eine DATEV-Datei gedeckt, später wird ein Archivbeleg derselben Zahlung
+    zugeordnet WHEN das Quartalspaket entsteht THEN fehlt dieser Beleg im Stapel und ist nicht offen; Archiv und
+    Zuordnung bleiben unverändert."""
+    from belege import uebergaben
+
+    cfg, shas, k = _bestand(tmp_path)
+    grenzen = date(2026, 10, 1), date(2026, 12, 31)
+    gebucht, offen, _ = uebergaben.bestand(k, *grenzen)
+    doppel = gebucht[0]["sha256"]
+    archiv = {p: p.read_bytes() for p in (tmp_path / "archiv").rglob("*") if p.is_file()}
+    s = _paar_und_deckung(tmp_path, [("Z-MUSTER", doppel, 3000)], {"Z-MUSTER"})
+    neu, neu_offen, _ = uebergaben.bestand(k, *grenzen)
+    assert doppel not in {b["sha256"] for b in neu + neu_offen}
+    assert len(neu) == len(gebucht) - 1 and len(neu_offen) == len(offen)
+    assert _uebersicht(k)["kommt"]["buchungen"] == len(gebucht) - 1
+    assert _echt(cfg) == 0
+    assert doppel not in {z[0] for z in _abfrage(tmp_path, "SELECT sha256 FROM uebergabe_beleg")}
+    assert {p: p.read_bytes() for p in archiv} == archiv
+    assert ("Z-MUSTER", doppel) in s.lese()[1]
+
+
+def test_450_ohne_deckung_bleibt_der_beleg_im_paket(tmp_path):
+    """GIVEN ein Archivbeleg ist einer Zahlung zugeordnet, die nicht bei DATEV gedeckt ist WHEN gebaut wird
+    THEN bleibt er im Paket (Gegenprobe)."""
+    from belege import uebergaben
+
+    _, _, k = _bestand(tmp_path)
+    grenzen = date(2026, 10, 1), date(2026, 12, 31)
+    gebucht, _, _ = uebergaben.bestand(k, *grenzen)
+    _paar_und_deckung(tmp_path, [("Z-MUSTER", gebucht[0]["sha256"], 3000)], set())
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").decke([("Z-ANDERE", "D-ANDERE", 3000, "betrag")], DECKT)
+    assert [b["sha256"] for b in uebergaben.bestand(k, *grenzen)[0]] == [b["sha256"] for b in gebucht]
+
+
+def test_450_teils_gedeckt_bleibt_offen_mit_grund(tmp_path):
+    """GIVEN ein Beleg ist zwei Zahlungen zugeordnet, nur eine davon bei DATEV gedeckt WHEN gebaut wird THEN kommt er
+    nicht ins Paket, sondern steht offen mit Grund „teils bei DATEV gedeckt“."""
+    from belege import uebergaben
+
+    _, _, k = _bestand(tmp_path)
+    grenzen = date(2026, 10, 1), date(2026, 12, 31)
+    gebucht, _, _ = uebergaben.bestand(k, *grenzen)
+    sha = gebucht[0]["sha256"]
+    _paar_und_deckung(tmp_path, [("Z-TEIL-1", sha, 1500), ("Z-TEIL-2", sha, 1500)], {"Z-TEIL-1"})
+    neu, neu_offen, _ = uebergaben.bestand(k, *grenzen)
+    assert sha not in {b["sha256"] for b in neu}
+    assert [o["grund"] for o in neu_offen if o["sha256"] == sha] == ["teils bei DATEV gedeckt"]
+
+
+def test_450_schon_uebergeben_und_dann_gedeckt_steht_in_der_anleitung(tmp_path):
+    """GIVEN ein Beleg ist schon übergeben, später zeigt sich seine Zahlung als bei DATEV gedeckt WHEN die
+    Nachlieferung entsteht THEN nennt die Anleitung ihn als „bei DATEV gedeckt“ statt „nicht mehr in diesem Quartal“."""
+    cfg, _, k = _bestand(tmp_path)
+    assert _echt(cfg) == 0
+    sha = _abfrage(tmp_path, "SELECT sha256 FROM uebergabe_beleg ORDER BY datum")[0][0]
+    _paar_und_deckung(tmp_path, [("Z-MUSTER", sha, 3000)], {"Z-MUSTER"})
+    assert zuordnung.Speicher(tmp_path / "bewegungen.sqlite").kein_beleg("Z-OFFEN", "Beitrag", "2027-01-11T09:00:00+00:00")
+    _uebergib(k, "2026-4", datetime(2027, 1, 12, 9), probe=tmp_path / "probe")
+    text = _anleitung(tmp_path / "probe")
+    assert "; heute bei DATEV gedeckt" in text and "nicht mehr in diesem Quartal" not in text
+
+
+def test_450_alter_speicher_ohne_deckungstabelle(tmp_path):
+    """Ohne Tabelle `datev_deckung` (alter Stand) ändert sich nichts, und nichts wird angelegt."""
+    _, _, _ = _bestand(tmp_path)
+    assert zuordnung.lies_datev_doppel(tmp_path / "bewegungen.sqlite") == (set(), set())
+    assert "datev_deckung" not in _tabellen(tmp_path / "bewegungen.sqlite")
+    assert zuordnung.lies_datev_doppel(tmp_path / "fehlt.sqlite") == (set(), set())

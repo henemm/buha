@@ -45,6 +45,7 @@ TABELLEN = (
         ("uebergabe_lieferant", "nummer = NEW.nummer")))
 BELEG = ("personenkonto", "gegenkonto", "schluessel", "betrag", "datum", "rechnungsnummer", "privat")
 ZAHLUNG = ("datum", "betrag", "gegenpartei", "zweck", "grund")
+TEILS_DATEV = "teils bei DATEV gedeckt"  # #450: Beleg mehrerer Zahlungen, nur ein Teil liegt schon bei DATEV
 
 
 @dataclass
@@ -70,6 +71,9 @@ def bestand(k, von, bis) -> tuple[list[dict], list[dict], list[dict]]:
     gebucht, offen = buchungen.Speicher.lesend(daten / "buchungen.sqlite").gebuchte(von, bis, arten, euro, gezahlt)
     markiert = zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite")  # #375: nie im Paket, nie offen
     gebucht, offen = ([b for b in liste if b["sha256"] not in markiert] for liste in (gebucht, offen))
+    ganz, teils = zuordnung.lies_datev_doppel(daten / "bewegungen.sqlite")  # #450: Zahlung liegt schon bei DATEV
+    offen = [o for o in offen if o["sha256"] not in ganz] + [{**b, "grund": TEILS_DATEV} for b in gebucht if b["sha256"] in teils]
+    gebucht = [b for b in gebucht if b["sha256"] not in ganz | teils]
     return gebucht, offen, zuordnung.lies_ohne_beleg(daten / "bewegungen.sqlite", von, bis)
 
 
@@ -119,9 +123,10 @@ def _lesend(pfad: Path) -> sqlite3.Connection:
     return db
 
 
-def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict], markiert=frozenset()) -> list[tuple[dict, dict | str]]:
+def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict], markiert=frozenset(),
+               gedeckt=frozenset()) -> list[tuple[dict, dict | str]]:
     """Übergebene Belege dieses Quartals, deren heutige Buchung von der Momentaufnahme abweicht oder fehlt (#375: auch,
-    weil er inzwischen als „kein Beleg“ markiert ist)."""
+    weil er inzwischen als „kein Beleg“ markiert ist; #450: oder seine Zahlung bei DATEV gedeckt ist)."""
     heute, offen = {g["sha256"]: g for g in gebucht}, {o["sha256"]: o for o in offen}
     aus = []
     for z in db.execute("SELECT b.* FROM uebergabe_beleg b JOIN uebergabe u ON u.nr = b.uebergabe WHERE u.quartal = ? "
@@ -131,7 +136,8 @@ def _geaendert(db, quartal: str, gebucht: list[dict], offen: list[dict], markier
                       for t in json.loads(f.get("teile") or "[]")]  # alt: keine; #8: mit Gegenkonto
         if h is None:
             aus.append((f, f"offen ({offen[f['sha256']]['grund']})" if f["sha256"] in offen
-                        else "kein Beleg" if f["sha256"] in markiert else "nicht mehr in diesem Quartal"))
+                        else "kein Beleg" if f["sha256"] in markiert
+                        else "bei DATEV gedeckt" if f["sha256"] in gedeckt else "nicht mehr in diesem Quartal"))
         elif any(h[s] != f[s] for s in BELEG[:5]) or bool(h["privat"]) != bool(f.get("privat")) or \
                 ((f["teile"] or _konto_teile(h)) and _paare(f) != _paare(h)):  # #7: alter Speicher ohne Spalte privat: gilt als 0
             aus.append((f, h))
@@ -195,7 +201,8 @@ def uebergib(k, quartal: str, jetzt: datetime, probe: Path | None = None) -> Ueb
             raise FileExistsError(f"Ordner {ordner} gibt es schon; nichts überschrieben, nichts festgehalten")
         begleit = paket.Begleit(lauf=lauf, frueher=frueher, offen=len(offen), probe=bool(probe),
                                 geaendert=_geaendert(db, name, gebucht, offen,
-                                                     zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite")),
+                                                     zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite"),
+                                                     zuordnung.lies_datev_doppel(daten / "bewegungen.sqlite")[0]),
                                 lieferanten=_neue_kreditoren(db, daten))
         posten = paket.posten_aus_buchungen(neu_b, archiv_mod.oeffne(k),
                                            k.datev.verrechnungskonto or paket.PLATZHALTER_VERRECHNUNG,
