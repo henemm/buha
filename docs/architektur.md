@@ -266,6 +266,9 @@ wie `teile`); `Speicher.deute(sha256, text)` deutet gegen die Daten des Speicher
 erkennt das kurze Ja (feste Liste, ganze Nachricht), baut die Eingabe (Buchung, Belegtext, frühere Entscheidungen desselben
 Lieferanten, Auswahl, Verlauf) und prüft die Antwort (`{antwort, vorschlag|null}` oder `{aktion: "buchen"}`, Vorschlag nur aus
 `auswahl()`). Aufruf wie bei den Hinweisen über `hinweis_claude.frage` (ohne Werkzeug, Schalter `[hinweis] claude`).
+Dazu (#471, [ADR-0050](adr/0050-buchungen-des-steuerbueros-im-gespraech.md)) die Buchungen des Steuerbüros aus
+`[kontierung] kontoblatt` über `src/belege/steuerbuero.py`: alle desselben Lieferanten und eine Übersicht je Konto (Name,
+Schlüssel mit Zahl, Beispiele), zum Hinweis des Betreibers passende Konten vorn, begrenzt auf 3000 + 9000 Zeichen.
 
 - `GET /api/buchungen/<sha256>/claude`: 200 `{verlauf: [{rolle, text, vorschlag, zeitpunkt}]}`, 404 unbekannt.
 - `POST …/claude` `{"text"}` (1 bis 500 Zeichen) oder `{"buchen": true}` (Knopf „So buchen“): 200 `{verlauf, gebucht[, regel]}`.

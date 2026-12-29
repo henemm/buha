@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -1052,7 +1052,11 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None) -> dict
     if text is not None:
         s.sage(sha, "betreiber", text, zeit())
     if not (kurz and vorschlag):
-        erg = buchung_gespraech.frage(kontext, s.auswahl(), s.gespraech(sha), modell=k.hinweis_modell,
+        verlauf = s.gespraech(sha)
+        lieferant = (kontext["buchung"]["lieferant"] or {}).get("nummer")  # #471: Buchungen des Steuerbüros als Kontext
+        stb = steuerbuero.kontext(steuerbuero.lade(k.kontoblatt), lieferant,
+                                  [e["text"] for e in verlauf if e["rolle"] == "betreiber"])
+        erg = buchung_gespraech.frage(kontext, s.auswahl(), verlauf, stb, modell=k.hinweis_modell,
                                       zeitgrenze=k.hinweis_zeitgrenze)
         if erg["art"] == "buchen" and (vorschlag is None or buchung_gespraech.mit_einwand(text)):
             erg = {"art": "fehler", "text": "kein-vorschlag" if vorschlag is None else "einwand"}

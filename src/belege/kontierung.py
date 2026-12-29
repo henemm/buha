@@ -85,6 +85,7 @@ class Buchung:
     nummer: str
     gegenkonto_name: str = ""
     automatik: bool = False  # #81: BU „A“, das Gegenkonto ist ein Automatikkonto
+    text: str = ""  # #471: Buchungstext des Steuerbüros, nur als Kontext fürs Gespräch
 
 
 @dataclass
@@ -155,7 +156,8 @@ def lies_kontoblatt(pfad: Path) -> list[Buchung]:
         d, m, j = b["Datum"].split(".")
         ergebnis.append(Buchung(konto, b["Beschriftung Konto"], gegen, vereinheitlicht(b["BU"]), f"{j}-{m}-{d}",
                                 _betrag(b["Umsatz Soll"]) or _betrag(b["Umsatz Haben"]), normiert(b["Belegfeld 1"]),
-                                b["Beschriftung Gegenkonto"].strip(), b["BU"].strip() == "A"))
+                                b["Beschriftung Gegenkonto"].strip(), b["BU"].strip() == "A",
+                                b["Buchungstext"].strip()))
     return ergebnis
 
 
