@@ -322,8 +322,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     # #460: Gespräch mit Claude in der Prüfansicht
     "notiz.31.satz": "Beim Prüfen einer Buchung kannst du jetzt Claude fragen und auf ein Ja buchen.",  # #460
     "notiz.31.punkt.1": "Claudes Vorschlag steht sofort markiert in den Feldern; „So buchen“ oder ein kurzes „Ja“ bucht ihn.",
-    "notiz.32.satz": "Nennst du beim Hinweis zu einem Anhang eine Zahlung, findet Claude sie jetzt auch, wenn sie schon einen Beleg hat.",  # #472
-    "notiz.32.punkt.1": "Claude kann den Anhang dann als besseren Beleg vorschlagen; der bisherige bleibt im Archiv.",
+    "notiz.32.satz": "Nennst du beim Hinweis zu einem Anhang eine Zahlung, findet BuHa sie jetzt auch, wenn sie schon einen Beleg hat.",  # #472
+    "notiz.32.punkt.1": "Der Anhang kann dann den bisherigen Beleg ersetzen; der bleibt im Archiv.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
