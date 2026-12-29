@@ -1,6 +1,8 @@
 """#370: Die Glas-Leiste unten schwebt über der Seite (ADR-0024, BED-10). Der Inhalt reicht bis an den unteren
 Fensterrand und rollt unter der Leiste durch; das letzte Element jeder Ansicht lässt sich ganz über die Leiste rollen.
 Alle Daten sind erfunden."""
+import json
+
 import pytest
 from playwright.async_api import expect
 
@@ -102,3 +104,24 @@ async def test_370_pruefen_pdf_vorschau_endet_ueber_der_leiste(pruef_seite):
     await expect(rahmen).to_be_attached()
     assert await unter_der_leiste(seite, "#pruefFlaeche")
     assert await ueber_der_leiste(seite, rahmen)
+
+
+@GROESSEN
+async def test_432_meldung_am_anhang_ist_ganz_lesbar_nicht_unter_knoepfen_und_leiste(anhaenge_seite, groesse):
+    # GIVEN ein offener Anhang, die Seite ist nicht gerollt
+    seite = await anhaenge_seite(viele_anhaenge(3), groesse=groesse)
+    if groesse == HANDY:  # am Handy steht erst die Liste, das Detail öffnet die Zeile
+        await anhang_zeilen(seite).first.click()
+    await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Firma 00")
+    # WHEN das Archivieren mit abgelaufenem Rechnungslink scheitert (lange Meldung am Anhang)
+    async def abgelaufen(route):
+        await route.fulfill(status=422, content_type="application/json", body=json.dumps(
+            {"fehler": "link", "grund": "Rechnungslink abgelaufen, beim Anbieter neu anfordern. Lade die Rechnung selbst herunter und reiche sie nach."}))
+    await seite.route("**/api/aufgaben/*/archivieren", abgelaufen)
+    await seite.locator("#archivieren").click()
+    await expect(seite.locator("#anhangMeldung")).to_be_visible()
+    await seite.wait_for_timeout(400)
+    # THEN liegt die Meldung weder unter der Knopfreihe noch unter der Leiste
+    m, k = await seite.locator("#anhangMeldung").bounding_box(), await seite.locator("#entscheiden").bounding_box()
+    assert await ueber_der_leiste(seite, seite.locator("#anhangMeldung"))
+    assert m["y"] + m["height"] <= k["y"] + 0.5
