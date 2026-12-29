@@ -352,6 +352,19 @@ def _zahl_ab(zeile: str, i: int) -> str | None:
     return m[0] if m else None
 
 
+# #439: offener Betrag aus dem Vormonat; der „zu zahlende Betrag“ enthält ihn, die Rechnung selbst nicht
+VORMONAT = re.compile(r"Forderung(?:en)?\s+aus\s+Vormonat|Saldovortrag|Übertrag\s+Vormonat|offene[rn]?\s+Betrag\s+Vormonat", re.I)
+
+
+def _ohne_vormonat(zeilen: list[str], brutto: Decimal) -> Decimal | None:
+    """#439: Ein Rechnungsbetrag r, der mit dem Vormonatsbetrag f genau den Gesamtbetrag ergibt (r + f = brutto), ist das Brutto."""
+    offen = [_betrag(ZAHL.findall(z[m.end():])[-1]) for z in zeilen if (m := VORMONAT.search(z)) and ZAHL.search(z[m.end():])]
+    for f in offen:
+        if f > 0 and (brutto - f) in _summen(zeilen):
+            return brutto - f
+    return None
+
+
 def _groesste_summe(zeilen: list[str]) -> Decimal | None:
     """Brutto ist der größte Betrag hinter einem Summenwort (Netto, Steuer, Zwischenstände sind kleiner)."""
     werte = _summen(zeilen)
@@ -537,6 +550,8 @@ def _betraege(a: Angaben, zeilen: list[str]) -> int | None:
     groesster = _groesste_summe(ohne_steuersumme)
     if groesster is not None and (a.brutto is None or groesster > a.brutto):
         a.brutto = groesster
+    if a.brutto is not None and (ohne := _ohne_vormonat(ohne_steuersumme, a.brutto)) is not None:
+        a.brutto = ohne
     if a.brutto is None:
         a.brutto, i_brutto = _aus_spalte(zeilen, SUMME_KOPF)
     if a.brutto is None:

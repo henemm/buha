@@ -1019,3 +1019,19 @@ def test_399_stempel_nach_dem_reisetag_zaehlt_nicht():
 @pytest.mark.parametrize("kopf", ["Kein Umtausch/Storno", "kein Storno möglich", "Keine Stornierung"])
 def test_399_ausgeschlossenes_storno_ist_keine_gutschrift(kopf):
     assert _aus_text(_text("Fahrschein " + kopf), EIGENE).art == "rechnung"
+
+
+# #439: offener Vormonatsbetrag – der Rechnungsbetrag ist das Brutto, nicht der „zu zahlende Betrag“
+VORMONAT = ["Musterfunk GmbH", "Rechnungsnummer 00999", "Zwischensumme Nettobetrag 33,61", "Umsatzsteuer 19 % 6,39",
+            "Rechnungsbetrag 40,00", "Forderung aus Vormonat(en) bis 05.11. 35,00", "Zu zahlender Betrag 75,00",
+            "Der Rechnungsbetrag in Höhe von 40,00 € wird am 19.11. abgebucht."]
+
+
+def test_439_rechnungsbetrag_statt_zu_zahlendem_betrag():
+    a = _aus_text("\n".join(VORMONAT), EIGENE)
+    assert a.brutto == Decimal("40.00") and a.netto == Decimal("33.61") and a.steuer == Decimal("6.39")
+
+
+def test_439_ohne_vormonat_bleibt_der_gesamtbetrag():
+    text = "\n".join(["Musterfunk GmbH", "Rechnungsbetrag 40,00", "Zu zahlender Betrag 75,00"])
+    assert _aus_text(text, EIGENE).brutto == Decimal("75.00")
