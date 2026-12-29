@@ -823,7 +823,7 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   Lauf (`gmail.mit_link`, `gmail.nimm_fund`), Ablage als `<mail_id>/link`, in der Sperre des Laufs. Die Zahlung der Mail
   bekommt über `Speicher.ergaenze_wie` eine zusätzliche Zeile mit der Prüfsumme der Datei (gleicher Betrag, gleiche
   Regel); die Zeile der Mail bleibt, es wird nur eingefügt. Gehört die Datei schon einer anderen Zahlung, wird nichts
-  zugeordnet. Ein zweiter Lauf ändert nichts.
+  zugeordnet. Ein zweiter Lauf ändert nichts. Seit #438 Teil des täglichen Laufs (nach `imap`, vor `finom`/`zuordnen`, mit `--still`: abgelaufene Links werden nicht täglich neu gemeldet); ein Fehler hält den Lauf nicht an, nimmt aber den Erfolgsstempel.
 - **Bewusst nicht automatisch:** Kontierung und Export bestätigt immer ein Mensch.
 
 ## Datenmodell (ab Phase 2)

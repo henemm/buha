@@ -81,6 +81,8 @@ def cmd_link_nachladen(args, k: config.Konfiguration) -> int:
         return 1
     if args.trocken:
         print("Probelauf: nichts archiviert, nichts zugeordnet.")
+    if args.still:  # #438: im täglichen Lauf nicht jeden Tag dieselben abgelaufenen Links melden
+        ergebnisse = [(n, e) for n, e in ergebnisse if not e.startswith("nicht ladbar")]
     for name, ergebnis in ergebnisse:
         print(f"{name}: {ergebnis}")
     for ergebnis, n in Counter(e for _, e in ergebnisse).most_common():
@@ -769,6 +771,7 @@ def baue_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("link-nachladen", help="Rechnungen hinter den Links schon archivierter Mails nachladen und der "
                                                "Zahlung der Mail zuordnen (#278; nur ergänzen)")
     s.add_argument("--trocken", action="store_true", help="Links nur laden und anzeigen, nichts schreiben")
+    s.add_argument("--still", action="store_true", help="nicht ladbare Links nicht melden (täglicher Lauf, #438)")
     s.set_defaults(func=cmd_link_nachladen, schreibend=True)
 
     s = sub.add_parser("imap", help="Belege aus dem Firmenpostfach holen (IMAP, nur lesend; ohne [imap] aus)")

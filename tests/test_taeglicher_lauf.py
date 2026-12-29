@@ -83,7 +83,7 @@ def test_finom_fehler_stempelt_nicht(lauf):
     rc, log, stempel = lauf(SCHEITERT="finom")
     assert rc == 1 and not stempel
     aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
-    assert aufrufe[:3] == ["belege gmail", "belege imap", "belege finom"]  # Gmail und Firmenpostfach (#255) vorher
+    assert aufrufe[:4] == ["belege gmail", "belege imap", "belege link-nachladen", "belege finom"]  # Gmail und Firmenpostfach (#255) vorher
 
 
 def test_finom_zugang_abgelaufen_exit_4_ohne_stempel(lauf):
@@ -105,8 +105,8 @@ def test_zuordnen_fehler_stempelt_nicht(lauf):
     rc, log, stempel = lauf(SCHEITERT="zuordnen")
     assert rc == 1 and not stempel
     aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
-    assert aufrufe[:5] == ["belege gmail", "belege imap", "belege finom", "belege nachsuchen",
-                          "belege zuordnen"]  # #159, #255
+    assert aufrufe[:6] == ["belege gmail", "belege imap", "belege link-nachladen", "belege finom",
+                          "belege nachsuchen", "belege zuordnen"]  # #159, #255
 
 
 def test_zuordnen_nach_finom_mit_timeout_15m(lauf):
@@ -138,7 +138,7 @@ def test_260_ac10_imap_fehler_laesst_die_uebrigen_schritte_laufen_ohne_stempel(l
     rc, log, stempel = lauf(SCHEITERT="imap", CODE=code, TAG="01")
     assert rc == 1 and not stempel
     aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
-    assert aufrufe == ["belege gmail", "belege imap", "belege finom", "belege nachsuchen", "belege zuordnen",
+    assert aufrufe == ["belege gmail", "belege imap", "belege link-nachladen", "belege finom", "belege nachsuchen", "belege zuordnen",
                        "belege kontieren", "belege relevanz", "belege recherche", "belege mailfassungen", "belege pruefen"]
 
 
@@ -168,3 +168,24 @@ def test_178_recherche_nach_zuordnen_und_relevanz_mit_timeout_60m(lauf):
 def test_178_recherche_fehler_stempelt_nicht(lauf):
     rc, _, stempel = lauf(SCHEITERT="recherche")
     assert rc != 0 and not stempel
+
+
+# ---- #438: Link-Nachladen im Lauf ---------------------------------------------------------------------------------
+
+def test_438_link_nachladen_nach_imap_vor_zuordnen_ohne_meldung_abgelaufener_links(lauf):
+    rc, log, stempel = lauf()
+    assert rc == 0 and stempel
+    aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
+    assert aufrufe.index("belege link-nachladen") == aufrufe.index("belege imap") + 1
+    assert aufrufe.index("belege link-nachladen") < aufrufe.index("belege zuordnen")
+    assert re.search(r"^timeout \S+ belege link-nachladen\b", log, re.M)
+    assert "belege link-nachladen" in SKRIPT.read_text(encoding="utf-8") and "--still" in SKRIPT.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("code", ["1", "124"], ids=["fehler", "zeitgrenze"])
+def test_438_link_nachladen_fehler_laesst_den_lauf_weiterlaufen_ohne_stempel(lauf, code):
+    rc, log, stempel = lauf(SCHEITERT="link-nachladen", CODE=code)
+    assert rc == 1 and not stempel
+    aufrufe = [z for z in log.splitlines() if z.startswith("belege ")]
+    assert "belege zuordnen" in aufrufe and aufrufe[-1] == "belege mailfassungen"
+    assert "Lauf erfolgreich." not in lauf.ausgabe and "Link-Nachladen" in lauf.ausgabe

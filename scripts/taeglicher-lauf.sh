@@ -5,7 +5,7 @@
 # in der Web-App BuHa unter „Aufgaben“. Nach der Zuordnung recherchiert Claude zu offenen Zahlungen (#178). Am Monatsersten zusätzlich `belege pruefen`.
 # Den Erfolgsstempel setzt nur ein vollständig gelungener Lauf; ihn überwacht
 # das Server-Monitoring (außerhalb dieses Repos). Scheitert nur das Firmenpostfach (`belege imap`, #260),
-# laufen die übrigen Schritte weiter, aber ohne Erfolgsstempel (Exit 1); ein Fehler von `belege gmail` hält sofort an.
+# laufen die übrigen Schritte weiter, aber ohne Erfolgsstempel (Exit 1); ein Fehler von `belege gmail` hält sofort an. Ebenso `belege link-nachladen` (#438).
 set -euo pipefail
 
 ORDNER="${BELEGE_ORDNER:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -21,6 +21,8 @@ main() {
     timeout 45m "$BELEGE" gmail --ohne-browser
     local firmenpostfach=0
     timeout 30m "$BELEGE" imap || firmenpostfach=$?  # #255: Firmenpostfach, nur lesend; ohne [imap] aus (Exit 0)
+    local linknachladen=0
+    timeout 30m "$BELEGE" link-nachladen --still || linknachladen=$?  # #438: Rechnungen hinter Links schon archivierter Mails; nur ergänzend, ändert beim zweiten Aufruf nichts
     timeout 10m "$BELEGE" finom  # Kontobewegungen; Exit-Code 4: Finom neu verbinden
     timeout 30m "$BELEGE" nachsuchen --ohne-browser  # #159: je offener Zahlung bei den bekannten Absendern suchen
     timeout 15m "$BELEGE" zuordnen  # Zahlung ↔ Beleg, nur eindeutige Paare
@@ -33,6 +35,10 @@ main() {
     fi
     if [ "$firmenpostfach" -ne 0 ]; then
         echo "Firmenpostfach nicht gelesen, kein Erfolgsstempel."
+        exit 1
+    fi
+    if [ "$linknachladen" -ne 0 ]; then
+        echo "Link-Nachladen fehlgeschlagen, kein Erfolgsstempel."
         exit 1
     fi
     touch "$STEMPEL"

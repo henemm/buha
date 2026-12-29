@@ -1610,6 +1610,29 @@ def test_278_link_nachladen_echt_dann_schon_vollstaendig(tmp_path, capsys, monke
     assert _stand_278(tmp_path) == vorher and len(abruf.aufrufe) == 1
 
 
+def test_438_still_meldet_abgelaufene_links_nicht_aber_neue(tmp_path, capsys, monkeypatch):
+    """Im täglichen Lauf (--still) erscheinen nur Änderungen, nicht jeden Tag dieselben abgelaufenen Links."""
+    from conftest import abruf_249
+
+    from belege.eingang import linkabruf
+
+    cfg, _ = _linkfall_278(tmp_path, monkeypatch)
+    monkeypatch.setattr(linkabruf, "lade", abruf_249(None, "Rechnungslink abgelaufen"))
+    vorher = _stand_278(tmp_path)
+    assert main(cfg + ["link-nachladen", "--still"]) == 0
+    aus = capsys.readouterr().out
+    assert "nicht ladbar" not in aus and "abgelaufen" not in aus
+    assert _stand_278(tmp_path) == vorher
+    assert main(cfg + ["link-nachladen"]) == 0
+    assert "nicht ladbar" in capsys.readouterr().out  # ohne --still wie bisher
+
+
+def test_438_still_meldet_nachgeladenes(tmp_path, capsys, monkeypatch):
+    cfg, _ = _linkfall_278(tmp_path, monkeypatch)
+    assert main(cfg + ["link-nachladen", "--still"]) == 0
+    assert "nachgeladen, an 1 Zahlung(en)" in capsys.readouterr().out
+
+
 def test_278_ac10_link_nachladen_bei_belegter_sperre(tmp_path, capsys, monkeypatch):
     """AC-10: Sperre belegt → Meldung, Exit-Code ≠ 0, nichts abgerufen, nichts geändert."""
     import fcntl
