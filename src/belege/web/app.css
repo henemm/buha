@@ -297,6 +297,7 @@ html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;b
 .hinweis-verlauf .hinweis-datei{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.875rem}
 .hinweis-verlauf .verweis{color:var(--accent);font-weight:600}
 .hinweis-verlauf .knoepfe{display:flex;gap:8px;margin-top:8px}
+.hinweis-verlauf li.karte{scroll-margin-bottom:calc(var(--ueber-leiste) + 84px)} /* #477: Karte mit „Übernehmen“ über der klebenden Knopfreihe und der Leiste */
 .feld.von-claude{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)} /* #460 */
 #gespraechText{resize:vertical;min-height:64px;width:100%}
 #gespraech .btn.voll{margin-top:8px}

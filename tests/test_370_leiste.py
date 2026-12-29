@@ -173,3 +173,19 @@ async def test_452_knoepfe_stimmt_ueber_der_leiste_nach_dem_rollen(pruef_seite, 
     nav, flaeche = await seite.locator("#nav").bounding_box(), await seite.locator("#pruefFlaeche").bounding_box()
     assert nav["x"] >= flaeche["x"] + flaeche["width"] - 0.5
     assert flaeche["y"] + flaeche["height"] >= groesse[1] - 1
+
+
+async def test_477_vorschlag_im_hinweis_liegt_frei_ueber_knopfreihe_und_leiste(anhaenge_seite):
+    # GIVEN Desktop, ein offener Anhang mit langem Hinweis samt Vorschlag; das Detail steht oben, die Karte reicht unter die Leisten
+    from test_oberflaeche import ZUORD_215, kasten_knopf_208, seite_215, zahlungen_167
+    seite = await seite_215(anhaenge_seite, ("scan-auftrag-118.pdf", ZUORD_215), zahlungen=zahlungen_167() + viele_zahlungen(8))
+    ja = kasten_knopf_208(seite, "Übernehmen")
+    await expect(ja).to_be_visible()
+    await seite.wait_for_timeout(500)
+    # THEN liegt „Übernehmen“ ganz über Knopfreihe und Leiste, und keine feste Leiste überdeckt seine Mitte
+    box, reihe = await ja.bounding_box(), await seite.locator("#entscheiden").bounding_box()
+    assert await ueber_der_leiste(seite, ja)
+    assert box["y"] + box["height"] <= reihe["y"] + 0.5, (box, reihe)
+    assert await seite.evaluate("""() => { const b = [...document.querySelectorAll('#hinweisKasten button')]
+        .find(e => e.textContent.trim() === 'Übernehmen'), r = b.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b; }""")
