@@ -57,6 +57,9 @@ tage_nachlauf = 7       # jüngere Zahlungen noch nicht: die Rechnung kann nachk
 # Stufen „sicher“ und „mittel“ (Sicherheit 0 bis 100); leer = Stufe wird nicht vergeben, alles gilt als schwach
 # schwelle_sicher = 90
 # schwelle_mittel = 60
+# Sichere Funde selbst ablegen (#180, ADR-0046): Postfach-Fund ins Archiv und zuordnen, DATEV-Fund nur decken.
+# Nur mit gesetzter schwelle_sicher; was abgelehnt, weggelassen oder „Stimmt nicht“ ist, bleibt unberührt.
+selbst_ablegen = false
 
 [hinweis]
 # Hinweis zu einer Zahlung ohne Beleg (#206) oder zu einem offenen Anhang (#207), ADR-0032: was keine Regel deutet,

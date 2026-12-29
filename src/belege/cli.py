@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
-from . import bewegungen, buchungen, kurse, linkreparatur, mailfassung, recherche, texte_de, zuordnung
+from . import bewegungen, buchungen, kurse, linkreparatur, mailfassung, recherche, selbstablage, texte_de, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
@@ -351,6 +351,9 @@ def cmd_recherche(args, k: config.Konfiguration) -> int:
     b = recherche.lauf(k, service, heute=date.today())
     print(f"Recherche: {b.funde} Funde, {b.nicht_gefunden} nicht gefunden, {b.fehler} Fehler (nächster Lauf fragt erneut), "
           f"{b.unveraendert} unverändert")
+    if k.recherche_selbst_ablegen:  # #180, ADR-0046: sichere Funde selbst ablegen, Bericht nur Zahlen
+        a = selbstablage.lege_selbst_ab(k, service, heute=date.today())
+        print(f"Selbst abgelegt: {a.abgelegt} abgelegt, {a.gedeckt} gedeckt (DATEV), {a.fehler} Fehler")
     return 0
 
 

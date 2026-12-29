@@ -90,6 +90,7 @@ class Konfiguration:
     recherche_tage_nachlauf: int = 7  # jüngere Zahlungen noch nicht: die Rechnung kann nachkommen (zuordnung.VOR)
     recherche_schwelle_sicher: int | None = None  # leer: nichts ist „sicher“, bis die Messung einen Wert zeigt
     recherche_schwelle_mittel: int | None = None
+    recherche_selbst_ablegen: bool = False  # #180: sichere Funde selbst ablegen (ADR-0046)
     hinweis_claude: bool = False  # #206: Hinweise zu Zahlungen, die keine Regel deutet, von Claude deuten lassen
     hinweis_modell: str = "sonnet"
     hinweis_zeitgrenze: int = 120  # Sekunden je Aufruf
@@ -156,6 +157,7 @@ def lade(pfad: Path | str = "config.toml") -> Konfiguration:
     r = roh.get("recherche", {})
     k.recherche_aktiv = bool(r.get("aktiv", k.recherche_aktiv))
     k.recherche_modell = str(r.get("modell", k.recherche_modell))
+    k.recherche_selbst_ablegen = bool(r.get("selbst_ablegen", k.recherche_selbst_ablegen))
     for n in ("zeitgrenze", "max_je_lauf", "tage_nachlauf"):
         setattr(k, "recherche_" + n, int(r.get(n, getattr(k, "recherche_" + n))))
     for n in ("schwelle_sicher", "schwelle_mittel"):

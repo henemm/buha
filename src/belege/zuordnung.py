@@ -1115,8 +1115,8 @@ class Speicher:
         finally:
             db.close()
 
-    def decke_einzeln(self, finom_id: str, sha256: str, betrag: int, jetzt: str) -> bool:
-        """#198: eine Deckung durch den DATEV-Bestand mit Regel 'manuell' (nur Einfügen, eigene Transaktion); False, wenn
+    def decke_einzeln(self, finom_id: str, sha256: str, betrag: int, jetzt: str, regel: str = "manuell") -> bool:
+        """#198: eine Deckung durch den DATEV-Bestand mit Regel 'manuell' (#180: 'recherche' beim Selbst-Ablegen; nur Einfügen, eigene Transaktion); False, wenn
         die Zahlung oder die Datei schon gedeckt oder zugeordnet ist, die Zahlung „Kein Beleg nötig“ trägt oder die Datei als
         „kein Beleg“ markiert ist (#375)."""
         db = self._verbinde()
@@ -1124,11 +1124,11 @@ class Speicher:
             db.execute("BEGIN IMMEDIATE")
             db.execute(DECKUNG)
             neu = db.execute("INSERT INTO datev_deckung (finom_id, sha256, betrag, regel, zeitpunkt, programm) "
-                             "SELECT ?, ?, ?, 'manuell', ?, ? WHERE NOT EXISTS "
+                             "SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS "
                              "(SELECT 1 FROM datev_deckung WHERE finom_id = ? OR sha256 = ?) AND NOT EXISTS "
                              "(SELECT 1 FROM zuordnung WHERE finom_id = ? OR sha256 = ?) AND NOT EXISTS "
                              "(SELECT 1 FROM ohne_beleg WHERE finom_id = ?)",
-                             (finom_id, sha256, betrag, jetzt, PROGRAMM, finom_id, sha256, finom_id, sha256, finom_id)
+                             (finom_id, sha256, betrag, regel, jetzt, PROGRAMM, finom_id, sha256, finom_id, sha256, finom_id)
                              ).rowcount == 1 if sha256 not in _markierte(db) else False
             db.execute("COMMIT")
         finally:
