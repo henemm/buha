@@ -328,6 +328,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.33.punkt.1": "Klappt das Senden nicht, steht dein Text wieder im Feld.",
     "notiz.34.satz": "Belege in fremder Währung zeigen beim Prüfen jetzt ihren Betrag in dieser Währung.",  # #469
     "notiz.34.punkt.1": "Darunter steht, wann und mit wie viel Euro das Konto belastet wurde. Auch das Gespräch beim Prüfen kennt beides.",
+    "notiz.35.satz": "Claudes Vorschlag im Hinweis liegt jetzt ganz frei: „Übernehmen“ und „Verwerfen“ verschwinden nicht mehr unter den Leisten, und „Fragen“ steht neben dem Eingabefeld.",  # #477
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",

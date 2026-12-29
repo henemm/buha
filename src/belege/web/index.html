@@ -268,9 +268,11 @@
           <div id="gespraech" class="kasten hinweise">
             <h3 data-t="gespraech.titel"></h3>
             <ol class="hinweis-verlauf"></ol>
-            <textarea id="gespraechText" class="feld" rows="2" maxlength="500" autocomplete="off" data-tp="gespraech.platzhalter"></textarea>
+            <div class="gespraech-zeile">
+              <textarea id="gespraechText" class="feld" rows="2" maxlength="500" autocomplete="off" data-tp="gespraech.platzhalter"></textarea>
+              <button type="button" id="gespraechFragen" class="btn quiet voll" data-t="gespraech.fragen" disabled></button>
+            </div>
             <div id="gespraechMeldung" class="meldung" role="alert" hidden></div>
-            <button type="button" id="gespraechFragen" class="btn quiet voll" data-t="gespraech.fragen" disabled></button>
           </div>
         </div>
       </div>

@@ -531,11 +531,15 @@ function auswahlZeigen() {
   anhangZeigen(a);
   zahlungZeigen(p);
   hinweisWaehlen(a ?? p);
-  if (offen === detailKennung) return;
-  detailKennung = offen;
-  for (const d of document.querySelectorAll('#anhaenge > .detail')) d.scrollTop = 0; // Desktop: das Detail rollt für sich
-  window.scrollTo(0, 0); // schmal rollt die Seite
+  if (offen !== detailKennung) {
+    detailKennung = offen;
+    for (const d of document.querySelectorAll('#anhaenge > .detail')) d.scrollTop = 0; // Desktop: das Detail rollt für sich
+    window.scrollTo(0, 0); // schmal rollt die Seite
+    vorschlagSichtbar(); // nur beim Wechsel, damit ein Nachladen die Rollposition nicht überschreibt
+  }
 }
+/** #477: Ein offener Vorschlag im Hinweis-Kasten liegt über der klebenden Knopfreihe und der Leiste (scroll-margin in der CSS). */
+const vorschlagSichtbar = () => $('#hinweisKasten li.karte')?.scrollIntoView({ block: 'nearest' });
 /** Solange kein-beleg oder Archivieren/Weglassen gesendet wird, bleibt die Auswahl stehen (#99). */
 const anfrageLaeuft = () => zahlungLaeuft || ablegenLaeuft || $('#archivieren').disabled;
 function zeileWaehlen(z, kennung) {
@@ -1088,7 +1092,7 @@ function hinweisStand(p, stand, verlauf) {
   const liste = hinweisAnhang(p) ? '#anhangZeilen' : '#zahlungZeilen';
   const alt = document.querySelector(`${liste} .zeile[data-kennung="${CSS.escape(hinweisKennung(p))}"]`);
   alt?.replaceWith(hinweisAnhang(p) ? anhangZeile(p) : zahlungZeile(p));
-  if (offen === hinweisKennung(p)) hinweisZeigen(p);
+  if (offen === hinweisKennung(p)) { hinweisZeigen(p); vorschlagSichtbar(); }
 }
 async function hinweisPost(p, weg, koerper) {
   hinweisLaeuft = true;
@@ -2106,7 +2110,7 @@ async function gespraechLaden(b) {
     if (ex instanceof NichtAngemeldet) anmeldungZeigen();
     return;
   }
-  if (pruefListe[pruefI] !== b || !daten) return; // inzwischen weitergeblättert
+  if (pruefListe[pruefI] !== b || !daten || gespraechLaeuft) return; // inzwischen weitergeblättert oder schon eine Frage unterwegs (#477: sonst überschreibt der späte Verlauf sie)
   gespraechVerlauf = daten.verlauf;
   gespraechZeigen();
   if (gespraechAktiv(gespraechVerlauf)) gespraechUebernehmen(b);

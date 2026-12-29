@@ -7003,7 +7003,8 @@ def vorher_215(*hinweise, **kw):
 
 
 async def seite_215(anhaenge_seite, *hinweise, namen=None, **kw):
-    seite = await anhaenge_seite(anhaenge_215(*(namen or ())), zahlungen=zahlungen_167(), vorher=vorher_215(*hinweise), **kw)
+    kw.setdefault("zahlungen", zahlungen_167())
+    seite = await anhaenge_seite(anhaenge_215(*(namen or ())), vorher=vorher_215(*hinweise), **kw)
     await expect(seite.locator("#anhang h2")).to_have_text("Beispiel Werkstatt GmbH")
     return seite
 

@@ -181,3 +181,26 @@ async def test_470_scheitert_das_senden_steht_der_text_wieder_im_feld(pruef_seit
     await expect(feld).to_have_value("Was ist das?")
     await expect(kasten(seite).locator("#gespraechFragen")).to_have_text("Fragen")
     await expect(kasten(seite).locator("#gespraechFragen")).to_be_enabled()
+
+
+@GROESSEN
+async def test_477_fragen_knopf_liegt_nie_unter_der_leiste_solange_das_feld_sichtbar_ist(pruef_seite, monkeypatch, groesse):
+    # GIVEN die Prüfansicht mit Gespräch; WHEN die Spalte bzw. Seite in Schritten gerollt wird
+    seite = await _offen(pruef_seite, monkeypatch, VORSCHLAG_459, groesse=groesse)
+    await expect(kasten(seite).get_by_role("button", name="Fragen", exact=True)).to_be_attached()
+    zu_sehen = await seite.evaluate("""async () => {
+      const feld = document.querySelector('#gespraechText'), knopf = document.querySelector('#gespraechFragen');
+      const nav = document.querySelector('#nav').getBoundingClientRect().top, bad = [];
+      const spalte = document.querySelector('.seite-rechts');
+      const rolle = spalte && spalte.scrollHeight > spalte.clientHeight + 1 ? spalte : document.scrollingElement;
+      const max = rolle.scrollHeight;
+      for (let y = 0; y <= max; y += 40) {
+        rolle.scrollTop = y; await new Promise(r => setTimeout(r, 30));
+        const f = feld.getBoundingClientRect(), k = knopf.getBoundingClientRect();
+        if (f.top < 0 || f.bottom > nav) continue;  // Feld nicht ganz sichtbar: nichts zu prüfen
+        const t = document.elementFromPoint(k.left + k.width / 2, Math.min(k.top + k.height / 2, innerHeight - 1));
+        if (k.bottom > nav + 0.5 || !(t === knopf || knopf.contains(t))) bad.push([y, k.top, k.bottom, nav]);
+      }
+      return bad;
+    }""")
+    assert zu_sehen == []

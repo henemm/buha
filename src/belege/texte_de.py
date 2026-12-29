@@ -118,6 +118,7 @@ TEXTE = {
     "notiz.33.punkt.1": "Klappt das Senden nicht, steht dein Text wieder im Feld.",
     "notiz.34.satz": "Belege in fremder Währung zeigen beim Prüfen jetzt ihren Betrag in dieser Währung.",  # #469
     "notiz.34.punkt.1": "Darunter steht, wann und mit wie viel Euro das Konto belastet wurde. Auch das Gespräch beim Prüfen kennt beides.",
+    "notiz.35.satz": "Claudes Vorschlag im Hinweis liegt jetzt ganz frei: „Übernehmen“ und „Verwerfen“ verschwinden nicht mehr unter den Leisten, und „Fragen“ steht neben dem Eingabefeld.",  # #477
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
