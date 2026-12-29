@@ -1903,7 +1903,7 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.fehlt": "Es fehlt noch: {was}.", "pruefen.fehlt.liste": "{vorne} und {letztes}",
     "pruefen.fehlt.lieferant": "Lieferant", "pruefen.fehlt.name": "Name des neuen Lieferanten", "pruefen.fehlt.konto": "Konto",
     "pruefen.fehlt.steuer": "Steuer",
-    "pruefen.fehlt.neu": "Steht der Lieferant nicht in der Liste, wähl dort „Neuer Lieferant …“.",
+    "pruefen.waehlen": "Bitte wählen …", "pruefen.neu.knopf": "{name} als neuen Lieferanten anlegen",
     "pruefen.neu.vorhanden": "{lieferant} gibt es schon und ist jetzt ausgewählt. Neu angelegt wurde nichts.",
     "pruefen.gemerkt": "Gemerkt: gilt ab jetzt für alle Belege von {lieferant}.",
     "pruefen.fertig": "Alle Buchungen geprüft.",

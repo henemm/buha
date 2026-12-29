@@ -486,7 +486,7 @@ TEXTE = {
     "pruefen.fehlt.name": "Name des neuen Lieferanten",
     "pruefen.fehlt.konto": "Konto",
     "pruefen.fehlt.steuer": "Steuer",
-    "pruefen.fehlt.neu": "Steht der Lieferant nicht in der Liste, wähl dort „Neuer Lieferant …“.",
+    "pruefen.waehlen": "Bitte wählen …", "pruefen.neu.knopf": "{name} als neuen Lieferanten anlegen",
     "pruefen.neu.angelegt": "Lieferant {lieferant} angelegt (Nummer {nummer}). Die Angaben gelten ab jetzt für alle seine Belege.",
     "pruefen.neu.vorhanden": "{lieferant} gibt es schon und ist jetzt ausgewählt. Neu angelegt wurde nichts.",
     "pruefen.konto": "Konto",

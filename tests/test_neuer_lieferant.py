@@ -308,7 +308,7 @@ async def test_374_naechster_beleg_kennt_den_neuen_lieferanten_sofort(pruef_seit
     await expect(seite.locator("#lieferantName")).to_be_hidden()
     await expect(seite.locator("#wahlLieferant")).to_have_value("")
     assert await seite.locator("#wahlLieferant option").all_text_contents() == [
-        "", "Neuer Lieferant …", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH",
+        "Bitte wählen …", "Neuer Lieferant …", "Beispiel Baumarkt KG", "Beispiel Feinkost GmbH", "Beispiel Hosting GmbH",
         "Beispiel Mobilfunk AG", NAME]
     await seite.locator("#wahlLieferant").select_option("neu")
     await expect(seite.locator("#lieferantName")).to_have_value("")  # ohne erkannten Aussteller leer
@@ -448,14 +448,21 @@ async def test_435_unsichere_buchung_mit_neuem_lieferanten_sagt_was_fehlt_und_la
     seite = await _seite(pruef_seite)
     fehlt, lieferant, konto = seite.locator("#stimmtFehlt"), seite.locator("#wahlLieferant"), seite.locator("#wahlKonto")
     await expect(stimmt(seite)).to_be_disabled()
-    await expect(fehlt).to_have_text("Es fehlt noch: Lieferant und Konto. "
-                                     "Steht der Lieferant nicht in der Liste, wähl dort „Neuer Lieferant …“.")
+    await expect(fehlt).to_have_text("Es fehlt noch: Lieferant und Konto.")
+    await expect(konto.locator("option").first).to_have_text("Bitte wählen …")
+    await expect(lieferant.locator("option").first).to_have_text("Bitte wählen …")
+    knopf = seite.locator("#lieferantNeuKnopf")  # Handgriff statt Anleitung (#457)
+    await expect(knopf).to_have_text(f"{NAME} als neuen Lieferanten anlegen")
+    await expect(lieferant).to_have_value("")  # nichts vorausgewählt (ADR-0043)
     await expect(stimmt(seite)).to_have_attribute("aria-describedby", "stimmtFehlt")
     await expect(lieferant).to_have_attribute("aria-invalid", "true")
     await expect(konto).to_have_attribute("aria-invalid", "true")
     assert await fehlt.evaluate("e => e.nextElementSibling.id") == "stimmt"  # direkt am Knopf (BED-05)
     await seite.screenshot(path=str(tmp_path / "fehlt.png"))
-    await lieferant.select_option(label="Neuer Lieferant …")
+    await knopf.click()
+    await expect(lieferant).to_have_value("neu")
+    await expect(seite.locator("#lieferantName")).to_have_value(NAME)
+    await expect(knopf).to_be_hidden()
     await expect(fehlt).to_have_text("Es fehlt noch: Konto.")
     await expect(lieferant).not_to_have_attribute("aria-invalid", "true")
     await seite.locator("#lieferantName").fill(" ")
