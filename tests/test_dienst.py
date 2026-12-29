@@ -306,6 +306,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.24.punkt.1": "„Das ist kein Beleg“ nimmt die Datei aus der Prüfung und aus dem Paket ans Steuerbüro; die Zahlung ist wieder offen.",
     "notiz.24.punkt.2": "„Falsche Zahlung“ löst nur die Zuordnung, der Beleg bleibt zum Prüfen.",
     "notiz.24.punkt.3": "Mit „Rückgängig“ nimmst du es zurück. Die Datei im Archiv bleibt immer unverändert.",
+    "notiz.25.satz": "Kommt zu einer Zahlung mit Eigenbeleg später doch die Rechnung, ersetzt sie den Eigenbeleg.",  # #383
+    "notiz.25.punkt.1": "Am offenen Anhang zeigt BuHa die passende Zahlung mit „Ersetzt den Eigenbeleg“; ein Klick auf „Zuordnen“ genügt.",
+    "notiz.25.punkt.2": "Ans Steuerbüro geht dann nur die Rechnung. Der Eigenbeleg bleibt unverändert im Archiv.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
         "pruefen.nicht": "Stimmt nicht",  # #377
