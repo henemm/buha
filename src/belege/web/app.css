@@ -369,6 +369,11 @@ html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;b
   .zeige-pruefen .b-flaeche{flex:1;height:auto;min-height:0;border-radius:14px 14px 0 0}
   .zeige-pruefen .b-flaeche:has(> img.vorschau){padding-bottom:var(--ueber-leiste)} /* Bild rollt ganz über die Leiste; der PDF-Rahmen reicht bis zum Rand */
   .zeige-pruefen .seite-rechts{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:var(--ueber-leiste)}
+  /* #452: der PDF-Rahmen lässt sich nicht mit Innenabstand versehen; die Leiste sitzt hier nur über der rechten Spalte (BED-10)
+     und deckt die Belegfläche nicht ab. Die rechte Spalte ist 1fr von 2,3fr der Seitenbreite abzüglich Abstand */
+  .zeige-pruefen .top nav{left:auto;right:max(32px,calc((100vw - 1180px) / 2 + 32px));margin:0;
+    width:min(460px,calc((min(100vw,1180px) - 64px - 24px) / 2.3))}
+  .zeige-pruefen.mit-leiste::after{display:none}
 }
 .vorschau{display:block;border:0;width:100%;height:100%;background:#fff}
 img.vorschau{height:auto}
