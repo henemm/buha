@@ -112,6 +112,8 @@ TEXTE = {
     "notiz.30.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
     "notiz.31.satz": "Beim Prüfen einer Buchung kannst du jetzt Claude fragen und auf ein Ja buchen.",  # #460
     "notiz.31.punkt.1": "Claudes Vorschlag steht sofort markiert in den Feldern; „So buchen“ oder ein kurzes „Ja“ bucht ihn.",
+    "notiz.32.satz": "Beim Gespräch mit Claude ist das Eingabefeld nach dem Senden leer.",  # #470
+    "notiz.32.punkt.1": "Klappt das Senden nicht, steht dein Text wieder im Feld.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
