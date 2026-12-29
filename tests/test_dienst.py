@@ -361,6 +361,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "pruefen.nicht.nichts.falsch": "Dieser Beleg gehört zu keiner Zahlung. Es gibt nichts zu lösen.",  # #377
         "pruefen.nicht.zurueck.fehler": "Das lässt sich nicht mehr zurücknehmen.",  # #377
         "pruefen.nicht.schon": "Dieser Beleg ist inzwischen als kein Beleg markiert.",  # #377
+        "pruefen.belastet": "Belastet am {datum}: {betrag}",  # #469
+        "pruefen.keine.zahlung": "Noch keine Zahlung zugeordnet",  # #469
         "beleg.pruefung": "Prüfung",  # #377
         "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
         **WORTLAUTE_365, **WORTLAUTE_284, **WORTLAUTE_254,  # #365: Knopf Eigenbeleg; #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
@@ -1977,7 +1979,8 @@ NEUE_WORTLAUTE_22 = {
     "pruefen.laden.fehler": "Der Beleg lässt sich gerade nicht laden.",
     "pruefen.fehler": "Das hat nicht geklappt. Bitte noch einmal versuchen."}
 BUCHUNG_FELDER = {"sha256", "lieferant", "konto", "steuer", "stufe", "stufe_grund", "gruende", "betrag", "datum",
-                  "rechnungsnummer", "format", "dateiname", "privat", "aussteller"}
+                  "rechnungsnummer", "format", "dateiname", "privat", "aussteller",
+                  "waehrung", "zahlungen"}  # #469
 
 
 def test_22_neue_wortlaute_im_katalog_und_nur_dort():
@@ -2057,7 +2060,7 @@ async def test_22_ac1_offene_neueste_zuerst_nur_feste_felder_und_auswahl(buchung
                     "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"}, "stufe": "unsicher",
                     "stufe_grund": "Neuer Lieferant", "gruende": ["Neuer Lieferant"], "betrag": 3990, "datum": "2026-12-15",
                     "rechnungsnummer": "M-12", "format": "pdf", "dateiname": "mobilfunk-12.pdf", "privat": 0,
-                    "aussteller": None}
+                    "aussteller": None, "waehrung": "EUR", "zahlungen": []}
     a = daten["auswahl"]
     assert {"nummer": 70101, "name": "Beispiel Hosting GmbH"} in a["lieferanten"]
     assert {"nummer": 4964, "name": "Software und Lizenzen"} in a["konten"]
@@ -2984,7 +2987,7 @@ async def test_101_ac2_aufgaben_mit_gebucht_neueste_zuerst_entschiedene_fehlen(b
                     "steuer": {"schluessel": "401", "text": "19 % Vorsteuer"}, "stufe": "sicher",
                     "stufe_grund": "Deine Regel für diesen Lieferanten", "gruende": ["Zwei Firmennamen im Beleg"],
                     "betrag": 5950, "datum": "2026-12-18", "rechnungsnummer": "S-7", "format": "pdf",
-                    "dateiname": "software-7.pdf", "privat": 0, "aussteller": None}
+                    "dateiname": "software-7.pdf", "privat": 0, "aussteller": None, "waehrung": "EUR", "zahlungen": []}
     assert (g[1]["stufe"], g[1]["stufe_grund"]) == ("wahrscheinlich", "Bisher 4 Belege, immer dieses Konto")
 
 

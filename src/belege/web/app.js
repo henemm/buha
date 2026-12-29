@@ -1495,6 +1495,16 @@ const ZOOM = [50, 75, 100, 125, 150, 200, 300], XML = ['e-rechnung-xml', 'xml'];
 const offenGesamt = () => stapel.length + zahlungen.length + buchungen.length;
 const buchAnzahl = n => (n === 1 ? T['buchungen.anzahl.eins'] : T['buchungen.anzahl.viele'].replace('{n}', n));
 const euro = cent => (cent == null ? '' : fGeld.format(cent / 100) + ' €');
+/** #469: Betrag in der Währung des Belegs (12,00 $), Euro wie bisher. */
+const belegGeld = b => (!b.waehrung || b.waehrung === 'EUR' || b.betrag == null ? euro(b.betrag)
+  : new Intl.NumberFormat('de-DE', { style: 'currency', currency: b.waehrung }).format(b.betrag / 100));
+/** #469: bei fremder Währung die zugeordneten Zahlungen in Euro oder die Tatsache, dass keine zugeordnet ist. */
+function belastetZeigen(b) {
+  const fremd = !!b.waehrung && b.waehrung !== 'EUR';
+  $('#pruefZahlung').hidden = !fremd;
+  $('#pruefZahlung').textContent = !fremd ? '' : !b.zahlungen?.length ? T['pruefen.keine.zahlung']
+    : b.zahlungen.map(z => T['pruefen.belastet'].replace('{datum}', () => vollDatum(z.datum)).replace('{betrag}', () => euro(z.betrag))).join(' · ');
+}
 const vollDatum = d => (d ? tag(d) + d.slice(0, 4) : '');
 const lieferantName = b => b.lieferant?.name || b.dateiname;
 const mehrere = b => b.steuer?.schluessel === 'mehrere';
@@ -1517,7 +1527,7 @@ function buchungZeile(b, i, liste) {
   sicher.append(stufeBauen(b), el('small', 'stufegrund', b.stufe_grund));
   if (b.privat) sicher.append(privatKz());
   txt.append(el('b', null, lieferantName(b)), el('span', 'vorschlag', T['buchung.vorschlag'].replace('{konto}', () => b.konto?.name ?? '')), sicher);
-  rechts.append(el('time', null, b.datum ? tag(b.datum) : ''), el('span', 'betrag', euro(b.betrag)));
+  rechts.append(el('time', null, b.datum ? tag(b.datum) : ''), el('span', 'betrag', belegGeld(b)));
   z.append(sym, txt, rechts);
   z.addEventListener('click', () => pruefenOeffnen(i, liste));
   return z;
@@ -1562,7 +1572,8 @@ function buchungZeigen() {
   $('#pruefStand').textContent = T['pruefen.stand'].replace('{n}', pruefI + 1).replace('{m}', pruefListe.length);
   $('#pruefVor').disabled = pruefI === 0;
   $('#pruefNach').disabled = pruefI >= pruefListe.length - 1;
-  $('#pruefBetrag').textContent = euro(b.betrag);
+  $('#pruefBetrag').textContent = belegGeld(b);
+  belastetZeigen(b);
   $('#pruefSub').textContent = [lieferantName(b), vollDatum(b.datum)].filter(Boolean).join(' · ');
   privatZeigen(b);
   $('#pruefStufe').replaceChildren(stufeBauen(b));

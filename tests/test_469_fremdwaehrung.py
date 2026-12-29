@@ -39,7 +39,7 @@ async def test_469_ac1_fremdwaehrung_zeigt_belegbetrag_und_belastete_zahlung(pru
     await expect(seite.locator("#pruefBetrag")).to_have_text("119,00 $")
     await expect(seite.locator("#pruefZahlung")).to_have_text("Belastet am 14.12.2026: 110,52 €")
     await expect(seite.locator("#pruefen")).not_to_contain_text("119,00 €")
-    await seite.screenshot(path="docs/artifacts/469-fremdwaehrung/pruefansicht-hell.png")
+    await seite.locator("#pruefen .seite-rechts").screenshot(path="docs/artifacts/469-fremdwaehrung/pruefansicht-hell.png")
 
 
 async def test_469_ac1_mehrere_zahlungen_je_zeile(pruef_seite):

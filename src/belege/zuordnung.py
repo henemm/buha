@@ -609,6 +609,25 @@ def lies_euro(pfad: Path) -> dict[str, int]:
         db.close()
 
 
+def lies_zahlungen(pfad: Path) -> dict[str, list[dict]]:
+    """#469: SHA-256 -> zugeordnete Zahlungen [{"datum": JJJJ-MM-TT, "betrag": Cent}] (Betrag der Zuordnung, jede Regel) nach
+    Datum, dann finom_id. Nur lesend: fehlt die Datei, `zuordnung` oder `transaktion`, ist das Ergebnis leer."""
+    if not pfad.exists():
+        return {}
+    db = lesend(pfad)
+    try:
+        if {"zuordnung", "transaktion"} - {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return {}
+        zeilen = db.execute("SELECT z.sha256, substr(t.datum, 1, 10) AS tag, z.betrag FROM zuordnung z JOIN transaktion t "
+                            "ON t.finom_id = z.finom_id ORDER BY z.sha256, tag, z.finom_id").fetchall()
+    finally:
+        db.close()
+    je_beleg: dict[str, list[dict]] = {}
+    for sha, tag, betrag in zeilen:
+        je_beleg.setdefault(sha, []).append({"datum": tag, "betrag": abs(betrag)})
+    return je_beleg
+
+
 def lies_datev_doppel(pfad: Path) -> tuple[set[str], set[str]]:
     """#450: (ganz, teils): Prüfsummen geltend zugeordneter Belege, deren Zahlungen alle bzw. nur zum Teil schon durch
     den DATEV-Bestand gedeckt sind (`datev_deckung`). Nur lesend: fehlt die Datei oder eine Tabelle, ist beides leer."""

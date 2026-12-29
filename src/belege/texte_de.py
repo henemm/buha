@@ -487,6 +487,8 @@ TEXTE = {
     "pruefen.naechste": "Nächste Buchung",
     "pruefen.oeffnen": "In neuem Fenster öffnen",
     "pruefen.titel": "Buchung zum Prüfen",
+    "pruefen.belastet": "Belastet am {datum}: {betrag}",  # #469: Beleg in fremder Währung, zugeordnete Zahlung in Euro
+    "pruefen.keine.zahlung": "Noch keine Zahlung zugeordnet",
     "pruefen.sicher": "Wie sicher",
     "stufe.sicher": "Sicher",
     "stufe.wahrscheinlich": "Wahrscheinlich",

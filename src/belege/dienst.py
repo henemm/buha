@@ -897,6 +897,20 @@ def _mit_aussteller(k, liste: list[dict]) -> list[dict]:
     return liste
 
 
+def _mit_zahlung(k, liste: list[dict]) -> list[dict]:
+    """#469: dazu je Buchung `waehrung` (laut Beleg, ohne Angabe EUR) und `zahlungen`, die zugeordneten Zahlungen in Euro
+    [{datum, betrag}]; ist bewegungen.sqlite nicht lesbar: EUR und keine Zahlung."""
+    try:
+        angaben = buchungen.lies_angaben(_bewegungen(k)) if liste else {}
+        zahlungen = zuordnung.lies_zahlungen(_bewegungen(k)) if liste else {}
+    except (sqlite3.Error, OSError):
+        angaben, zahlungen = {}, {}
+    for b in liste:
+        b["waehrung"] = (angaben[b["sha256"]].waehrung if b["sha256"] in angaben else None) or "EUR"
+        b["zahlungen"] = zahlungen.get(b["sha256"], [])
+    return liste
+
+
 def _lies_buchungen(k) -> tuple[list[dict], dict]:
     """#22: offene unsichere Vorschläge und die Auswahl, nur über buchungen.py (#96). Fehlt die Datenbank, wird sie nicht
     angelegt; Fehler der Datenbank gehen an den Aufrufer."""
@@ -916,7 +930,7 @@ def _offene_buchungen(k) -> tuple[list[dict], dict, list[dict]]:
     try:
         s = buchungen.Speicher(_buchungen_db(k))
         offen, gebucht = (_ohne_markierte(k, s.offene(*stufen)) for stufen in ((), ("sicher", "wahrscheinlich")))
-        _mit_aussteller(k, offen + gebucht)
+        _mit_zahlung(k, _mit_aussteller(k, offen + gebucht))
         return offen, s.auswahl(), gebucht
     except (sqlite3.Error, OSError):
         return [], leer, []
@@ -1059,6 +1073,7 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None) -> dict
         kontext = s.kontext(sha)
     except KeyError:
         raise _Abbruch(404, "unbekannt") from None
+    _mit_zahlung(k, [kontext["buchung"]])
     if kontext["entschieden"]:
         raise _Abbruch(409, "entschieden")
     if sha in zuordnung.lies_kein_beleg(_bewegungen(k)):  # #377: veralteter Tab, Beleg inzwischen markiert
