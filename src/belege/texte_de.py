@@ -112,6 +112,8 @@ TEXTE = {
     "notiz.30.punkt.1": "Kennt BuHa den Grund nicht genau, lässt es die Zeile weg, statt einen internen Begriff zu zeigen.",
     "notiz.31.satz": "Beim Prüfen einer Buchung kannst du jetzt Claude fragen und auf ein Ja buchen.",  # #460
     "notiz.31.punkt.1": "Claudes Vorschlag steht sofort markiert in den Feldern; „So buchen“ oder ein kurzes „Ja“ bucht ihn.",
+    "notiz.32.satz": "Nennst du beim Hinweis zu einem Anhang eine Zahlung, findet BuHa sie jetzt auch, wenn sie schon einen Beleg hat.",  # #472
+    "notiz.32.punkt.1": "Der Anhang kann dann den bisherigen Beleg ersetzen; der bleibt im Archiv.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -314,6 +316,7 @@ TEXTE = {
     "zhinweis.vorschlag": "Vorschlag · {zeit}",
     "zhinweis.vorschlag.claude": "Claude · {zeit} · Vorschlag",
     "zhinweis.uebernommen": "Übernommen · {zeit}",
+    "zhinweis.ersetzt": "Ersetzt den bisherigen Beleg {datei}; er bleibt im Archiv.",  # #472
     "zhinweis.claude": "Claude · {zeit}",  # #401: Ticket und Ausweg, ohne Technikwort
     "zhinweis.verworfen": "Verworfen · {zeit}",
     "zhinweis.wartet": "Claude liest den Hinweis. Du kannst weiterarbeiten, der Vorschlag erscheint hier.",
