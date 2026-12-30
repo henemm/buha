@@ -34,6 +34,15 @@ dürfen nie ins Buchungsprotokoll.
   deshalb, ob sie offen ist (`aufteilung`); dann bucht der Dienst nur einen Vorschlag mit mindestens zwei Teilen. Ohne die
   Angabe (alte, noch offene Seite) bucht er nichts und nennt den Grund. Ein Vorschlag mit einem Satz hebt eine Aufteilung von
   Hand nicht auf. Verworfen: die offene Aufteilung im Dienst speichern (zweiter Zustand, der veralten kann).
+- **Von Hand Geändertes (#485):** Das Gespräch bucht nur, wenn „Stimmt so“ genau dasselbe buchen würde. Jeder Schritt schickt
+  deshalb mit, was „Stimmt so“ buchen würde (`ansicht`); weicht es vom gespeicherten Vorschlag ab (anderes Feld, geänderte
+  Teile, offene Konto-Aufteilung, eigener Hinweis), bucht weder „So buchen“ noch ein Ja, und die Karte nennt den Grund. Gebucht
+  wird weiter der gespeicherte Vorschlag, nie `ansicht`. Solange Claude antwortet, sind die Felder dieses Belegs gesperrt, weil
+  der Dienst nur den Stand beim Absenden kennt. Eine ausgefüllte Konto-Aufteilung und von Hand geänderte Teile überstehen auch
+  einen neuen Vorschlag mit einem Satz, ein eigener Hinweis einen mit Teilen, und was vor dem Laden des Verlaufs eingegeben
+  wurde, bleibt stehen; sonst trägt ein neuer Vorschlag wie bisher seine Werte sichtbar in die Felder ein.
+  Verworfen: nur ein Merker „geändert“ aus der Seite (der Dienst könnte ihn nicht prüfen) und die geänderten Werte auf ein Ja
+  buchen (ein Ja gilt dem Vorschlag von Claude, nicht der Ansicht).
 - **Je Beleg (#486):** Eine laufende Frage gehört zu ihrem Beleg. Weiterblättern bleibt möglich, auch eine Frage zum nächsten
   Beleg; Wartehinweis, Antwort und Fehler erscheinen nur beim gefragten. Wird er währenddessen gebucht, verlässt er die Liste,
   und die übliche Meldung „Gebucht: …“ nennt ihn; die Felder des gezeigten Belegs bleiben unberührt.

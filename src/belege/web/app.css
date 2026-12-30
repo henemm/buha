@@ -299,6 +299,7 @@ html.tastatur #stimmt,html.tastatur .knoepfe:has(.btn.primaer){position:sticky;b
 .hinweis-verlauf .knoepfe{display:flex;gap:8px;margin-top:8px}
 .hinweis-verlauf li.karte{scroll-margin-bottom:calc(var(--ueber-leiste) + 84px)} /* #477: Karte mit „Übernehmen“ über der klebenden Knopfreihe und der Leiste */
 .feld.von-claude{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)} /* #460 */
+#pruefKasten>[inert]{opacity:.55} /* #485: gesperrt, solange Claude zu diesem Beleg antwortet */
 #gespraechText{resize:vertical;min-height:64px;width:100%}
 #gespraech .btn.voll{margin-top:8px}
 #gespraech .gespraech-zeile{display:flex;gap:8px;align-items:flex-end} /* #477: Sendeknopf neben dem Feld, nie weiter unten als dieses */

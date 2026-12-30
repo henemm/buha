@@ -337,7 +337,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.38.punkt.1": "In seinen Antworten nennt Claude nur die Namen, die du in der Ansicht siehst, und duzt dich.",
     "notiz.39.satz": "In der Steuer-Aufteilung bucht das Gespräch nichts mehr mit nur einem Steuersatz.",  # #483
     "notiz.39.punkt.1": "Auch ein Ja im Gespräch bucht dort nur einen Vorschlag mit mehreren Steuersätzen. Beim Blättern bleiben Lieferant, Konto und Beträge der Aufteilung stehen.",
-    "notiz.40.satz": "Beim Weiterblättern stehen „Claude antwortet …“ und die Antwort nur noch bei dem Beleg, zu dem du gefragt hast.",  # #486
+    "notiz.40.satz": "Was du beim Prüfen von Hand änderst oder aufteilst, bucht nur noch „Stimmt so“.",  # #485
+    "notiz.40.punkt.1": "Weichen deine Eingaben vom Vorschlag im Gespräch ab, verschwindet dort „So buchen“, und ein Ja bucht nichts. Solange dort eine Antwort aussteht, lassen sich die Felder nicht ändern.",
+    "notiz.41.satz": "Beim Weiterblättern stehen „Claude antwortet …“ und die Antwort nur noch bei dem Beleg, zu dem du gefragt hast.",  # #486
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
@@ -357,6 +359,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "gespraech.fehler.kein-vorschlag": "Noch nicht gebucht: Es gibt keinen Vorschlag von Claude.",
     "gespraech.fehler.einwand": "Noch nicht gebucht: Schreib, was anders sein soll.",
     "gespraech.fehler.mehrere": "Bei mehreren Steuersätzen buchst du mit „Stimmt so“.",
+    "gespraech.fehler.geaendert": "Deine Eingaben weichen vom Vorschlag ab. Du buchst sie mit „Stimmt so“.",  # #485
     "gespraech.fehler.sonst": "Claude hat nicht verständlich geantwortet. Frag bitte noch einmal.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",
@@ -8732,8 +8735,17 @@ GEBUCHT_459 = ("Gebucht: Beispiel Mobilfunk AG, Software und Lizenzen, 7 % Vorst
                "Gilt ab jetzt für alle Belege von Beispiel Mobilfunk AG.")
 
 
-def _gespraech_459(c, sha, koerper):
-    return c.post_an(f"/api/buchungen/{sha}/claude", json={"aufteilung": False, **koerper})
+async def _gespraech_459(c, sha, koerper):
+    """Ein Schritt im Gespräch; ohne eigene Angabe zeigt die Ansicht den letzten Vorschlag unverändert (#485)."""
+    if "ansicht" not in koerper:
+        lesen = await c.get(f"/api/buchungen/{sha}/claude?teile=1", headers=c.kopf)
+        verlauf = (await lesen.json())["verlauf"] if lesen.status == 200 else []
+        v = next((e["vorschlag"] for e in reversed(verlauf) if e["vorschlag"]), None)
+        koerper = {**koerper, "ansicht": {} if v is None else {
+            "lieferant": v["lieferant"]["nummer"], "konto": v["konto"]["nummer"],
+            "steuer": "mehrere" if "teile" in v else v["steuer"]["schluessel"],
+            **({"teile": [{k: t[k] for k in ("schluessel", "betrag", "steuer")} for t in v["teile"]]} if "teile" in v else {})}}
+    return await c.post_an(f"/api/buchungen/{sha}/claude", json={"aufteilung": False, **koerper})
 
 
 async def _client_459(buchungen_client, liste=None, **umgebung):

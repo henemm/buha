@@ -43,11 +43,13 @@ async def test_486_wartehinweis_steht_nur_am_gefragten_beleg(pruef_seite, monkey
     await _vor(seite)
     await expect(verlauf(seite)).to_have_count(0)
     await expect(seite.locator("#steuerTeilenLink")).to_be_enabled()
+    await expect(seite.locator("#pruefKasten > [inert]")).to_have_count(0)  # #485: nur der gefragte Beleg ist gesperrt
     await kasten(seite).get_by_placeholder(FELD).fill("Und das hier?")
     await expect(kasten(seite).locator("#gespraechFragen")).to_be_enabled()
     await _zurueck(seite)
     await expect(verlauf(seite)).to_have_text(["DuIst das nicht Software?", "Claude antwortet …"])
     await expect(seite.locator("#steuerTeilenLink")).to_be_disabled()
+    await expect(seite.locator("#pruefKasten > [inert]").first).to_be_attached()
     await _angekommen(seite, frei)
     await expect(kasten(seite).locator("li.karte")).to_be_visible()
     await expect(kasten(seite).locator(".wartet")).to_have_count(0)
