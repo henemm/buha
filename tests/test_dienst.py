@@ -335,7 +335,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.37.punkt.1": "Der gewählte Lieferant geht nicht mehr verloren. Jeden weiteren Steuersatz wählst du selbst.",
     "notiz.38.satz": "Claude kann beim Prüfen jetzt auch Belege mit mehreren Steuersätzen aufteilen und auf ein Ja buchen.",  # #479
     "notiz.38.punkt.1": "In seinen Antworten nennt Claude nur die Namen, die du in der Ansicht siehst, und duzt dich.",
-    "notiz.39.satz": "In der Steuer-Aufteilung bucht Claude nichts mehr mit nur einem Steuersatz.",  # #483
+    "notiz.39.satz": "In der Steuer-Aufteilung bucht das Gespräch nichts mehr mit nur einem Steuersatz.",  # #483
     "notiz.39.punkt.1": "Auch ein Ja im Gespräch bucht dort nur einen Vorschlag mit mehreren Steuersätzen. Beim Blättern bleiben Lieferant, Konto und Beträge der Aufteilung stehen.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",

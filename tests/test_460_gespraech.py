@@ -317,11 +317,20 @@ async def test_479_neuer_vorschlag_mit_einem_satz_fuehrt_zurueck_zur_steuerzeile
 
 
 async def test_479_aufteilen_von_hand_bleibt_trotz_vorschlag_mit_einem_satz(pruef_seite, monkeypatch):
-    seite = await _einzel_479(pruef_seite, monkeypatch, EINZEL_479)
+    from test_oberflaeche import baumarkt_119
+
+    seite = await pruef_seite([baumarkt_119(), baumarkt_119("zweiter.pdf", datum="2026-12-11", rechnungsnummer="B-120")])
+    seite.m.konfig.hinweis_claude = True
+    _claude_206(monkeypatch, EINZEL_479)
+    await oeffne_pruefen(seite)
     await _fragen(seite, "Wie buche ich das?")
     await expect(kasten(seite).locator("li.karte")).to_have_count(1)
     await seite.locator("#steuerTeilenLink").click()
-    await expect(kasten(seite).locator("li.karte")).to_have_count(1)
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    await seite.locator("#pruefNach").click()
+    await expect(seite.locator("#steuerZeile")).to_be_visible()
+    await seite.locator("#pruefVor").click()
+    await expect(kasten(seite).locator("li.karte")).to_have_count(1)  # Verlauf ist wieder geladen
     await expect(seite.locator("#aufteilen")).to_be_visible()
     await expect(seite.locator("#steuerZeile")).to_be_hidden()
 

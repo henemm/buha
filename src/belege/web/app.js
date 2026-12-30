@@ -2126,8 +2126,9 @@ function gespraechAnsicht(b, v) {
     b.teile = null;
     b.teileVonClaude = false;
   } else return;
-  teileAufbauen(b);
+  hwLeeren(); // wie beim Wechsel von Hand (#482)
   kontenAufbauen(b, false);
+  teileAufbauen(b);
 }
 /** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. #483: Stand er
  *  vor dem Blättern schon in den Feldern, bleiben die Eingaben von danach. */
