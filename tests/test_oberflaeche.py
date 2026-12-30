@@ -5945,8 +5945,8 @@ WERKZEUGWORT = re.compile(r"\b(git|github|commit|branch|merge|rebase|pull reques
 def ohne_claude_208(schluessel, wert):
     """#208: Der Kasten „Hinweis an Claude“ nennt Claude beim Namen (Spec, Wortlaut vom PO); nur dort zählt es nicht.
     #284: ebenso das Fenster „Claude“ (Texte `claude.*`, Wortlaut aus der Spec). #460: ebenso „Mit Claude besprechen“ in
-    der Prüfansicht (Texte `gespraech.*`, Wortlaut freigegeben) und dessen Änderungsnotiz."""
-    return re.sub(r"\bClaude\b", "", wert) if schluessel.startswith(("zhinweis.", "claude.", "gespraech.", "notiz.31.", "notiz.33.")) else wert
+    der Prüfansicht (Texte `gespraech.*`, Wortlaut freigegeben) und dessen Änderungsnotizen (#479: Teile je Steuersatz)."""
+    return re.sub(r"\bClaude\b", "", wert) if schluessel.startswith(("zhinweis.", "claude.", "gespraech.", "notiz.31.", "notiz.33.", "notiz.37.")) else wert
 
 
 def test_177_ac12_neue_texte_im_katalog_und_kein_werkzeugwort():

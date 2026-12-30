@@ -1,5 +1,8 @@
 """#460: Oberfläche „Mit Claude besprechen“ in der Prüfansicht (Variante A aus #459, Texte wörtlich). Claude ist eine
 Attrappe (`hinweis_claude.rufe`), alle Namen und Daten erfunden."""
+import asyncio
+import sqlite3
+
 import pytest
 from playwright.async_api import expect
 
@@ -204,3 +207,161 @@ async def test_477_fragen_knopf_liegt_nie_unter_der_leiste_solange_das_feld_sich
       return bad;
     }""")
     assert zu_sehen == []
+
+
+# ---- #479: Vorschlag mit mehreren Steuersätzen ----
+
+TEILE_479 = {"antwort": "Ein Teil mit 7 %, der Rest mit 19 %.", "vorschlag": {
+    "lieferant": 70104, "konto": 4650, "teile": [{"schluessel": "402", "betrag": 2140}, {"schluessel": "401", "betrag": 1785}]}}
+
+
+async def _mehrere_479(pruef_seite, monkeypatch, *antworten):
+    from test_oberflaeche import mehrere_beleg
+
+    seite = await pruef_seite([mehrere_beleg(lieferant=70101, konto=4920)])
+    seite.m.konfig.hinweis_claude = True
+    seite.claude = _claude_206(monkeypatch, *antworten)
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    return seite
+
+
+async def test_479_vorschlag_mit_teilen_in_karte_und_aufteilung_so_buchen_bucht(pruef_seite, monkeypatch):
+    seite = await _mehrere_479(pruef_seite, monkeypatch, TEILE_479)
+    await _fragen(seite, "Wie buche ich das?")
+    karte = kasten(seite).locator("li.karte")
+    await expect(karte).to_contain_text("Lieferant: Beispiel Feinkost GmbH")
+    await expect(karte).to_contain_text("Konto: Bewirtung")
+    await expect(karte).to_contain_text("Steuer: 7 % Vorsteuer auf 21,40 €")
+    await expect(karte).to_contain_text("Steuer: 19 % Vorsteuer auf 17,85 €")
+    # Lieferant, Konto und die Teile stehen markiert bzw. eingetragen in der Ansicht, wie von Hand aufgeteilt
+    await expect(seite.locator("#wahlLieferant")).to_have_value("70104")
+    await expect(seite.locator("#wahlKonto")).to_have_value("4650")
+    for feld in ("#wahlLieferant", "#wahlKonto"):
+        await expect(seite.locator(feld)).to_have_class("feld von-claude")
+    zeilen = seite.locator("#aufteilen .teil-zeile")
+    await expect(zeilen).to_have_count(2)
+    assert await zeilen.locator("select.teil-satz").evaluate_all("l => l.map(s => s.value)") == ["402", "401"]
+    assert await zeilen.locator(".teil-betrag").evaluate_all("l => l.map(i => i.value)") == ["21,40", "17,85"]
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    await expect(stimmt(seite)).to_be_enabled()
+    await karte.get_by_role("button", name="So buchen", exact=True).click()
+    await expect(seite.locator("#leisteText")).to_have_text(
+        "Gebucht: Beispiel Feinkost GmbH, Bewirtung, 7 % Vorsteuer auf 21,40 € und 19 % Vorsteuer auf 17,85 €. "
+        "Gilt ab jetzt für alle Belege von Beispiel Feinkost GmbH.")
+    sha = next(iter(seite.sha.values()))
+    assert entscheidungen(seite) == [(sha, "geaendert", 70104, 4650, None)]
+
+
+# ---- #479 auf #480: der Beleg nennt nur einen Steuersatz, Claude teilt ihn trotzdem auf ----
+
+EINZEL_TEILE_479 = {"antwort": "Ein Teil mit 7 %, der Rest ohne Steuer.", "vorschlag": {
+    "lieferant": 70104, "konto": 4650, "teile": [{"schluessel": "402", "betrag": 10000}, {"schluessel": "", "betrag": 1900}]}}
+EINZEL_479 = {"antwort": "Alles mit 19 %.", "vorschlag": {"lieferant": 70103, "konto": 4930, "schluessel": "401"}}
+
+
+async def _einzel_479(pruef_seite, monkeypatch, *antworten):
+    from test_oberflaeche import baumarkt_119
+
+    seite = await pruef_seite([baumarkt_119()])
+    seite.m.konfig.hinweis_claude = True
+    seite.claude = _claude_206(monkeypatch, *antworten)
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#steuerZeile")).to_be_visible()
+    return seite
+
+
+async def _aufgeteilt_479(seite, betraege):
+    zeilen = seite.locator("#aufteilen .teil-zeile")
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    await expect(zeilen).to_have_count(len(betraege))
+    assert await zeilen.locator(".teil-betrag").evaluate_all("l => l.map(i => i.value)") == betraege
+    await expect(seite.locator("#steuerZeile")).to_be_hidden()
+    await expect(seite.locator("#steuerTeilenLink")).to_be_hidden()
+
+
+@pytest.mark.parametrize("weg", ["ja", "knopf", "stimmt"])
+async def test_479_teile_bei_einem_erkannten_satz_oeffnen_die_aufteilung_und_buchen(pruef_seite, monkeypatch, weg):
+    seite = await _einzel_479(pruef_seite, monkeypatch, EINZEL_TEILE_479)
+    await _fragen(seite, "Wie buche ich das?")
+    await _aufgeteilt_479(seite, ["100,00", "19,00"])
+    await expect(seite.locator("#wahlLieferant")).to_have_value("70104")
+    await expect(seite.locator("#wahlKonto")).to_have_value("4650")
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    if weg == "ja":
+        await _fragen(seite, "Ja")
+    elif weg == "knopf":
+        await kasten(seite).get_by_role("button", name="So buchen", exact=True).click()
+    else:
+        await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    sha = next(iter(seite.sha.values()))
+    assert entscheidungen(seite) == [(sha, "geaendert", 70104, 4650, None)]
+    db = sqlite3.connect(seite.m.buchungen_db)
+    assert db.execute("SELECT teile FROM entscheidung").fetchall() == [('[["402", 10000, 654], ["", 1900, 0]]',)]
+    assert db.execute("SELECT COUNT(*) FROM regel").fetchone() == (0,)  # einmalige Aufteilung, keine Regel (#480)
+    db.close()
+
+
+async def test_479_neuer_vorschlag_mit_einem_satz_fuehrt_zurueck_zur_steuerzeile(pruef_seite, monkeypatch):
+    seite = await _einzel_479(pruef_seite, monkeypatch, EINZEL_TEILE_479, EINZEL_479)
+    await _fragen(seite, "Wie buche ich das?")
+    await _aufgeteilt_479(seite, ["100,00", "19,00"])
+    await _fragen(seite, "Nein, alles mit 19 %")
+    await expect(seite.locator("#aufteilen")).to_be_hidden()
+    await expect(seite.locator("#steuerZeile")).to_be_visible()
+    await expect(seite.locator("#wahlSteuer")).to_have_value("k401")
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    assert [e[2:] for e in entscheidungen(seite)] == [(70103, 4930, "401")]
+
+
+async def test_479_aufteilen_von_hand_bleibt_trotz_vorschlag_mit_einem_satz(pruef_seite, monkeypatch):
+    seite = await _einzel_479(pruef_seite, monkeypatch, EINZEL_479)
+    await _fragen(seite, "Wie buche ich das?")
+    await expect(kasten(seite).locator("li.karte")).to_have_count(1)
+    async with seite.expect_response(lambda a: a.url.endswith("/claude")):
+        await seite.locator("#steuerTeilenLink").click()
+    await expect(kasten(seite).locator("li.karte")).to_have_count(1)  # Verlauf ist wieder geladen
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    await expect(seite.locator("#steuerZeile")).to_be_hidden()
+
+
+async def test_479_teile_schliessen_eine_offene_konto_aufteilung(pruef_seite, monkeypatch):
+    seite = await _einzel_479(pruef_seite, monkeypatch, EINZEL_TEILE_479)
+    await seite.locator("#kontenLink").click()
+    await expect(seite.locator("#konten")).to_be_visible()
+    await _fragen(seite, "Wie buche ich das?")
+    await _aufgeteilt_479(seite, ["100,00", "19,00"])
+    await expect(seite.locator("#konten")).to_be_hidden()
+    await expect(stimmt(seite)).to_be_enabled()
+
+
+async def test_479_antwort_mit_einem_satz_nach_dem_weiterblaettern_hebt_claudes_teile_auf(pruef_seite, monkeypatch):
+    """Felder und Karte dürfen nie Verschiedenes zeigen: Die Antwort kam an, während ein anderer Beleg offen war."""
+    from test_oberflaeche import baumarkt_119
+
+    seite = await pruef_seite([baumarkt_119(), baumarkt_119("zweiter.pdf", datum="2026-12-11", rechnungsnummer="B-120")])
+    seite.m.konfig.hinweis_claude = True
+    _claude_206(monkeypatch, EINZEL_TEILE_479, EINZEL_479)
+    await oeffne_pruefen(seite)
+    await _fragen(seite, "Wie buche ich das?")
+    await _aufgeteilt_479(seite, ["100,00", "19,00"])
+    gehalten = asyncio.Event()
+
+    async def halten(route):
+        antwort = await route.fetch()
+        await gehalten.wait()
+        await route.fulfill(response=antwort)
+
+    await seite.route(lambda u: u.endswith("/claude"), lambda r: halten(r) if r.request.method == "POST" else r.continue_())
+    await _fragen(seite, "Nein, alles mit 19 %")
+    await seite.locator("#pruefNach").click()
+    await expect(seite.locator("#steuerZeile")).to_be_visible()
+    async with seite.expect_response(lambda a: a.request.method == "POST"):
+        gehalten.set()
+    await seite.locator("#pruefVor").click()
+    await expect(kasten(seite).locator("li.karte")).to_have_count(2)
+    await expect(seite.locator("#aufteilen")).to_be_hidden()
+    await expect(seite.locator("#steuerZeile")).to_be_visible()
+    await expect(seite.locator("#wahlSteuer")).to_have_value("k401")

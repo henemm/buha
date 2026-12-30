@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import hinweis_claude, steuerbuero, texte_de
+from . import buchungen, hinweis_claude, steuerbuero, texte_de
 
 ANTWORT_MAX = 1000  # Zeichen einer Antwort von Claude
 BELEGTEXT_MAX = 6000  # Zeichen des Belegtexts in der Eingabe
@@ -25,11 +25,17 @@ _ROLLE = {"betreiber": "Betreiber", "claude": "Claude", "gebucht": "BuHa"}
 ANWEISUNG = """Du hilfst der Buchhaltung einer Firma beim Prüfen einer Buchung. Der Betreiber stellt Fragen zu Lieferant,
 Konto oder Steuer. Antworte mit genau einem JSON-Objekt und sonst nichts, in einer dieser Formen:
 {"antwort": "<Text>", "vorschlag": {"lieferant": <Nummer>, "konto": <Nummer>, "schluessel": "<Schlüssel>"}}
+{"antwort": "<Text>", "vorschlag": {"lieferant": <Nummer>, "konto": <Nummer>, "teile": [{"schluessel": "<Schlüssel>", "betrag": <Cent>}, ...]}}
 {"antwort": "<Text>", "vorschlag": null}
 {"aktion": "buchen"}
-"antwort": kurz, auf Deutsch, höchstens drei Sätze, ohne Anleitung zur Bedienung. "vorschlag" nur, wenn du eine vollständige
-Buchung empfiehlst: Lieferant, Konto und Steuer-Schlüssel nur aus der Auswahl unten; sonst null. Nennt die Buchung mehrere
-Steuersätze, immer null. "buchen" nur, wenn der Betreiber deinem letzten Vorschlag ohne Änderung zustimmt; ändert er etwas
+"antwort": kurz, auf Deutsch, höchstens drei Sätze, ohne Anleitung zur Bedienung; duze den Betreiber. Nenne darin nur die
+Namen, die er in der Ansicht sieht (Lieferant, Konto, Steuer in Worten wie „7 % Vorsteuer“), nie Nummern von Konten oder
+Lieferanten und nie Steuer-Schlüssel; die stehen nur im "vorschlag". "vorschlag" nur, wenn du eine vollständige Buchung
+empfiehlst: Lieferant, Konto und Steuer-Schlüssel nur aus der Auswahl unten; sonst null. Gilt für den ganzen Beleg ein
+Steuersatz, die Form mit "schluessel". Enthält der Beleg Teile mit verschiedenen Steuersätzen (auch wenn die Buchung nur
+einen nennt; bei "steuer" mit Schlüssel "mehrere" immer), die Form mit "teile": je Steuersatz ein Teil mit Schlüssel 401 (19 %), 402 (7 %) oder "" (ohne Steuer), jeder Schlüssel höchstens einmal, "betrag"
+brutto in ganzen Cent der Belegwährung (100,00 sind 10000), alle Teile zusammen genau der Betrag der Buchung; die Steuer
+rechnet BuHa. Ist der Betrag unbekannt, null. "buchen" nur, wenn der Betreiber deinem letzten Vorschlag ohne Änderung zustimmt; ändert er etwas
 oder ist es unklar, antworte und frag nach. Bei einem neuen Lieferanten richte dich nach den Buchungen des Steuerbüros für
 vergleichbare Fälle und nenne das in der Antwort („so bucht das Steuerbüro …“). "betrag" der Buchung steht in der Währung des
 Belegs; die zugeordneten Zahlungen sind, was tatsächlich in Euro vom Konto abgebucht wurde: Fragt der Betreiber nach der
@@ -61,11 +67,19 @@ def letzter_vorschlag(verlauf: list[dict]) -> dict | None:
     return None
 
 
+def steuer_worte(vorschlag: dict) -> str:
+    """Die Steuer des Vorschlags in Worten; #479 mit Teilen z. B. „7 % Vorsteuer auf 100,00 EUR und ohne Steuer auf …“."""
+    if "teile" not in vorschlag:
+        return vorschlag["steuer"]["text"]
+    waehrung = "€" if vorschlag["waehrung"] == "EUR" else vorschlag["waehrung"]
+    return " und ".join(texte_de.GESPRAECH["teil"].format(steuer=t["text"], betrag=_betrag(t["betrag"], waehrung))
+                        for t in vorschlag["teile"])
+
+
 def gebucht_text(vorschlag: dict, regel: bool) -> str:
     """Die Tatsache nach dem Buchen, mit Regel der Zusatz für alle Belege des Lieferanten."""
     name = vorschlag["lieferant"]["name"]
-    text = texte_de.GESPRAECH["gebucht"].format(lieferant=name, konto=vorschlag["konto"]["name"],
-                                                              steuer=vorschlag["steuer"]["text"])
+    text = texte_de.GESPRAECH["gebucht"].format(lieferant=name, konto=vorschlag["konto"]["name"], steuer=steuer_worte(vorschlag))
     return text + (" " + texte_de.GESPRAECH["regel"].format(lieferant=name) if regel else "")
 
 
@@ -112,29 +126,90 @@ def _wert(nummer, liste: list[dict], feld: str) -> dict | None:
     return next((dict(x) for x in liste if x[feld] == nummer), None)
 
 
-def _vorschlag(v, auswahl: dict) -> dict | None:
-    """Der Vorschlag mit Namen und Steuertext, wenn jeder Wert in der Auswahl liegt; sonst None."""
-    if not isinstance(v, dict) or set(v) != {"lieferant", "konto", "schluessel"}:
+def _teile(teile, auswahl: dict, betrag: int | None) -> list[dict] | None:
+    """#479: die Teile mit berechneter Steuer und Steuertext, wenn sie den Regeln der Steuer-Aufteilung von Hand (#3,
+    `buchungen._pruefe_teile`) genügen; sonst None."""
+    if betrag is None or not isinstance(teile, list) or not all(isinstance(t, dict) and set(t) == {"schluessel", "betrag"} for t in teile):
+        return None
+    if not all(isinstance(t["schluessel"], str) and t["schluessel"] in buchungen.SATZ_JE_SCHLUESSEL and
+               buchungen._ganz_cent(t["betrag"]) and 0 < t["betrag"] <= betrag for t in teile):
+        return None
+    mit = [{**t, "steuer": buchungen.berechnete_steuer(t["betrag"], buchungen.SATZ_JE_SCHLUESSEL[t["schluessel"]])}
+           for t in teile]
+    try:
+        buchungen._pruefe_teile(mit, True, betrag)
+    except ValueError:
+        return None
+    texte = {x["schluessel"]: x["text"] for x in auswahl["steuer"]}
+    return [{**t, "text": texte.get(t["schluessel"], texte_de.steuer_text(t["schluessel"]))} for t in mit]
+
+
+def _vorschlag(v, auswahl: dict, mehrere: bool, betrag: int | None, waehrung: str) -> dict | None:
+    """Der Vorschlag mit Namen und Steuertext, wenn jeder Wert in der Auswahl liegt und die Form zum Beleg passt (#479:
+    Teile je Steuersatz bei jedem Beleg mit bekanntem Betrag, wie die Steuer-Aufteilung von Hand nach #3 und #480; ein
+    einzelner Schlüssel nicht bei mehreren Steuersätzen); sonst None."""
+    form = {"lieferant", "konto", "teile"}
+    if not isinstance(v, dict) or set(v) not in (form, set() if mehrere else {"lieferant", "konto", "schluessel"}):
         return None
     werte = {"lieferant": _wert(v["lieferant"], auswahl["lieferanten"], "nummer"),
-             "konto": _wert(v["konto"], auswahl["konten"], "nummer"),
-             "steuer": _wert(v["schluessel"], auswahl["steuer"], "schluessel")}
+             "konto": _wert(v["konto"], auswahl["konten"], "nummer")}
+    if "teile" in v:
+        werte.update(teile=_teile(v["teile"], auswahl, betrag), waehrung=waehrung)
+    else:
+        werte["steuer"] = _wert(v["schluessel"], auswahl["steuer"], "schluessel")
     return None if None in werte.values() else werte
 
 
-def pruefe(ausgabe: str, auswahl: dict, mehrere: bool, modell: str) -> dict:
-    """Antwort (mit geprüftem Vorschlag oder None), Absicht „buchen“ oder Fehler (nur die Art)."""
+_NUMMER = re.compile(r"(?:\b(?:Nr\.|Nummer)\s*)?(?<![\w.,/-])(\d{4,5})(?![\w/-]|[.,]\d)")
+_KONTO_DAVOR = re.compile(r"(?:konto|kontos|konten|lieferant|lieferanten|kreditor)\W*$", re.I)
+_KEINE_NUMMER_DAVOR = re.compile(r"(?:€|\b[A-Z]{3}|\b(?i:rechnung|beleg|bestellung|auftrag|ticket|buchung)\w*)\W*$|[-#]\s*$")
+_WAEHRUNG_DANACH = re.compile(r"\s*(?:€|Euro\b|Cent\b|[A-Z]{3}\b)")
+_SCHLUESSEL = re.compile(r"(?:Steuer-?)?[Ss]chlüsseln?:?\s+(\d{2,3}(?:(?:, | und | oder | bzw\. )\d{2,3})*)(?!\w|[.,]\d|\s*(?:€|%|EUR))")
+_KLAMMER = re.compile(r"\((\d{3})\)")
+
+
+def _nur_namen(text: str, auswahl: dict) -> str:
+    """#479, Regel vor Modell: Nummern von Konten und Lieferanten aus der Auswahl und Steuer-Schlüssel, die Claude trotz
+    Anweisung nennt, werden zu den Namen, die der Betreiber in der Ansicht sieht. Beträge, Belegnummern und Jahre bleiben."""
+    namen = {str(x["nummer"]): x["name"] for x in auswahl["konten"] + auswahl["lieferanten"] if x["name"]}
+    steuer = {x["schluessel"]: x["text"] for x in auswahl["steuer"] if x["schluessel"]}
+
+    def nummer(m: re.Match) -> str:
+        davor, danach = text[:m.start()], text[m.end():]
+        konto = _KONTO_DAVOR.search(davor)
+        if m[1] not in namen or _WAEHRUNG_DANACH.match(danach) or \
+                not konto and (_KEINE_NUMMER_DAVOR.search(davor) or 1900 <= int(m[1]) <= 2099):
+            return m[0]
+        return f"„{namen[m[1]]}“"
+
+    def schluessel(m: re.Match) -> str:
+        nummern = re.findall(r"\d+", m[1])
+        return re.sub(r"\d+", lambda n: f"„{steuer[n[0]]}“", m[1]) if all(n in steuer for n in nummern) else m[0]
+
+    text = _SCHLUESSEL.sub(schluessel, text)
+    text = _KLAMMER.sub(lambda m: f"(„{steuer[m[1]]}“)" if m[1] in steuer else m[0], text)
+    text = _NUMMER.sub(nummer, text)
+    for name in {*namen.values(), *steuer.values()}:  # „Name (4930)“ und „Konto 4930 (Name)“: der Name steht nur einmal
+        text = text.replace(f"{name} („{name}“)", name).replace(f"„{name}“ ({name})", f"„{name}“")
+    return text
+
+
+def pruefe(ausgabe: str, auswahl: dict, mehrere: bool, modell: str, *, betrag: int | None = None,
+           waehrung: str = "EUR") -> dict:
+    """Antwort (mit geprüftem Vorschlag oder None), Absicht „buchen“ oder Fehler (nur die Art). #479: bei mehreren
+    Steuersätzen Vorschlag mit Teilen, deren Summe `betrag` (Cent der Belegwährung) ist."""
     innen = hinweis_claude._innen(ausgabe)
     if isinstance(innen, str):
         return {"art": "fehler", "text": innen}
     if innen == {"aktion": "buchen"}:
-        return {"art": "fehler", "text": "mehrere"} if mehrere else {"art": "buchen", "modell": modell}
+        return {"art": "buchen", "modell": modell}
     text = innen.get("antwort")
-    text = " ".join(hinweis_claude._LINK.sub("[Link]", text).split()) if isinstance(text, str) else ""
+    text = _nur_namen(" ".join(hinweis_claude._LINK.sub("[Link]", text).split()), auswahl) if isinstance(text, str) else ""
     if set(innen) != {"antwort", "vorschlag"} or not 1 <= len(text) <= ANTWORT_MAX:
         return {"art": "fehler", "text": "feld"}
     vorschlag = None
-    if innen["vorschlag"] is not None and not mehrere and (vorschlag := _vorschlag(innen["vorschlag"], auswahl)) is None:
+    if innen["vorschlag"] is not None and \
+            (vorschlag := _vorschlag(innen["vorschlag"], auswahl, mehrere, betrag, waehrung)) is None:
         return {"art": "fehler", "text": "auswahl"}
     return {"art": "antwort", "text": text, "vorschlag": vorschlag, "modell": modell}
 
@@ -143,5 +218,7 @@ def frage(kontext: dict, auswahl: dict, verlauf: list[dict], stb: dict | None = 
           zeitgrenze: float = 120, aufruf=None) -> dict:
     """Legt Buchung, Beleg, Buchungen des Steuerbüros und Verlauf Claude vor (Aufruf wie #206, ohne Werkzeug); wirft nie."""
     return hinweis_claude.frage(lambda: eingabe(kontext, auswahl, verlauf, stb),
-                                lambda ausgabe: pruefe(ausgabe, auswahl, kontext["mehrere"], modell),
+                                lambda ausgabe: pruefe(ausgabe, auswahl, kontext["mehrere"], modell,
+                                                       betrag=kontext["buchung"].get("betrag"),
+                                                       waehrung=kontext["buchung"].get("waehrung") or "EUR"),
                                 modell=modell, zeitgrenze=zeitgrenze, aufruf=aufruf)

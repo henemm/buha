@@ -275,7 +275,9 @@ Schlüssel mit Zahl, Beispiele), zum Hinweis des Betreibers passende Konten vorn
   Kurzes Ja oder Knopf auf einen gespeicherten Vorschlag bucht ohne Claude über `Speicher.entscheide`; sonst fragt Claude, die
   Absicht „buchen“ bucht ebenso den gespeicherten Vorschlag. 409 `entschieden`, `kein-beleg`, `kein-vorschlag`, `laeuft`; 503
   `aus` (Claude abgeschaltet, nichts gespeichert); 403 Abnahme-Instanz; 400 `werte`. Fehler von Claude stehen als Eintrag
-  `fehler` (nur die Art) im Verlauf. Belege mit mehreren Steuersätzen: Gespräch ohne Vorschlag und ohne Buchen.
+  `fehler` (nur die Art) im Verlauf. Mehrere Steuersätze (#479): Der Vorschlag
+  trägt statt `steuer` die Teile (`teile: [{schluessel, betrag, steuer, text}]`, `waehrung`) und bucht wie die
+  Steuer-Aufteilung von Hand, auch bei nur einem erkannten Satz (#480).
 
 ### Konnektor für die Claude-App (#15)
 

@@ -26,7 +26,12 @@ dürfen nie ins Buchungsprotokoll.
 - **Verlauf gespeichert, nur einfügen:** Tabelle `gespraech` in `buchungen.sqlite` (sha256, rolle, text, vorschlag, zeitpunkt,
   modell). Nach dem Buchen ein Eintrag `gebucht` mit den gebuchten Werten und dem Satz „Gebucht: …“. Fehler von Claude stehen
   nur als Art im Verlauf. Der Verlauf ist Arbeitsprotokoll, kein Beleg; er geht nicht ins Quartalspaket.
-- **Mehrere Steuersätze:** Gespräch ja, aber kein Vorschlag und kein Buchen daraus; dort bleibt das Aufteilen von Hand.
+- **Mehrere Steuersätze (geändert 30.12.2026, #479; vorher: kein Vorschlag):** Claude schlägt Teile je Steuersatz mit Betrag
+  vor, auch wenn das Programm nur einen Satz erkannt hat. Es gelten die Regeln der Steuer-Aufteilung von Hand (jeder Satz
+  höchstens einmal, Summe gleich Belegbetrag), die Steuer rechnet BuHa. Gebucht wird über denselben Speicherweg wie von Hand;
+  aus einer solchen Aufteilung eines Belegs mit einem erkannten Satz entsteht keine Regel (#480).
+- **Nur Namen (#479):** Antworten nennen Lieferant, Konto und Steuer so, wie sie in der Ansicht stehen. Nennt Claude trotzdem
+  eine Nummer aus der Auswahl oder einen Steuer-Schlüssel, ersetzt BuHa sie nach fester Regel durch den Namen.
 - **Aufruf:** synchron im Thread über `hinweis_claude.frage` (`claude -p` ohne Werkzeug, Schalter `[hinweis] claude`); ist er
   aus, antwortet der Dienst 503 und speichert nichts, außer ein kurzes Ja auf einen schon gespeicherten Vorschlag.
 
