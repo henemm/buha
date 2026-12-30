@@ -30,6 +30,10 @@ dürfen nie ins Buchungsprotokoll.
   vor, auch wenn das Programm nur einen Satz erkannt hat. Es gelten die Regeln der Steuer-Aufteilung von Hand (jeder Satz
   höchstens einmal, Summe gleich Belegbetrag), die Steuer rechnet BuHa. Gebucht wird über denselben Speicherweg wie von Hand;
   aus einer solchen Aufteilung eines Belegs mit einem erkannten Satz entsteht keine Regel (#480).
+- **Offene Steuer-Aufteilung (#483):** Die Aufteilung von Hand gibt es nur in der Ansicht. Jeder Schritt im Gespräch sagt
+  deshalb, ob sie offen ist (`aufteilung`); dann bucht der Dienst nur einen Vorschlag mit mindestens zwei Teilen. Ohne die
+  Angabe (alte, noch offene Seite) bucht er nichts und nennt den Grund. Ein Vorschlag mit einem Satz hebt eine Aufteilung von
+  Hand nicht auf. Verworfen: die offene Aufteilung im Dienst speichern (zweiter Zustand, der veralten kann).
 - **Nur Namen (#479):** Antworten nennen Lieferant, Konto und Steuer so, wie sie in der Ansicht stehen. Nennt Claude trotzdem
   eine Nummer aus der Auswahl oder einen Steuer-Schlüssel, ersetzt BuHa sie nach fester Regel durch den Namen.
 - **Aufruf:** synchron im Thread über `hinweis_claude.frage` (`claude -p` ohne Werkzeug, Schalter `[hinweis] claude`); ist er

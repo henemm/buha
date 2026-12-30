@@ -125,6 +125,8 @@ TEXTE = {
     "notiz.37.punkt.1": "Der gewählte Lieferant geht nicht mehr verloren. Jeden weiteren Steuersatz wählst du selbst.",
     "notiz.38.satz": "Claude kann beim Prüfen jetzt auch Belege mit mehreren Steuersätzen aufteilen und auf ein Ja buchen.",  # #479
     "notiz.38.punkt.1": "In seinen Antworten nennt Claude nur die Namen, die du in der Ansicht siehst, und duzt dich.",
+    "notiz.39.satz": "In der Steuer-Aufteilung bucht Claude nichts mehr mit nur einem Steuersatz.",  # #483
+    "notiz.39.punkt.1": "Auch ein Ja im Gespräch bucht dort nur einen Vorschlag mit mehreren Steuersätzen. Beim Blättern bleiben Lieferant, Konto und Beträge der Aufteilung stehen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -939,6 +941,8 @@ GRUND_PRIVAT = TEXTE["zahlung.grund.privat"]  # #7: das Paket erkennt private Za
 # #459: Tatsache nach dem Buchen aus dem Gespräch (ADR-0048). Eigener Katalog, weil der Satz im Verlauf (`gespraech`)
 # gespeichert wird und nicht zur App-Fassung gehört.
 GESPRAECH = {"gebucht": "Gebucht: {lieferant}, {konto}, {steuer}.", "regel": "Gilt ab jetzt für alle Belege von {lieferant}.",
+             "veraltet": "Noch nicht gebucht: Diese Seite ist noch die alte Version. Wähle oben rechts unter „Konto“ erst "
+                         "„Auf Neueres prüfen“ und dann „Aktualisieren“.",  # #483
              "teil": "{steuer} auf {betrag}"}  # #479: ein Teil bei mehreren Steuersätzen
 
 # #361: Eigenbeleg (ADR-0040). Eigener Katalog, weil diese Texte im Archiv stehen und nicht zur App-Fassung gehören;

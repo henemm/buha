@@ -277,7 +277,9 @@ Schlüssel mit Zahl, Beispiele), zum Hinweis des Betreibers passende Konten vorn
   `aus` (Claude abgeschaltet, nichts gespeichert); 403 Abnahme-Instanz; 400 `werte`. Fehler von Claude stehen als Eintrag
   `fehler` (nur die Art) im Verlauf. Mehrere Steuersätze (#479): Der Vorschlag
   trägt statt `steuer` die Teile (`teile: [{schluessel, betrag, steuer, text}]`, `waehrung`) und bucht wie die
-  Steuer-Aufteilung von Hand, auch bei nur einem erkannten Satz (#480).
+  Steuer-Aufteilung von Hand, auch bei nur einem erkannten Satz (#480). Jeder Schritt trägt
+  `aufteilung` (#483): Ist sie offen, bucht nur ein Vorschlag mit mindestens zwei Teilen (sonst 409 bzw. Eintrag `mehrere`);
+  fehlt die Angabe, bucht nichts, und eine nicht gespeicherte Zeile nennt den Grund.
 
 ### Konnektor für die Claude-App (#15)
 

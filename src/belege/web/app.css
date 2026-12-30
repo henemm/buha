@@ -438,6 +438,7 @@ select.feld{appearance:auto;margin:0}
 .konten-link,.auf-aufheben{display:block;border:0;background:none;font:inherit;padding:0;min-height:44px;cursor:pointer}
 .konten-link{color:var(--accent);font-weight:600;font-size:.875rem}
 .auf-aufheben{color:var(--muted);font-size:.8125rem;text-decoration:underline}
+.konten-link:disabled{opacity:.5;cursor:default}
 .konten-link[hidden],.auf-aufheben[hidden]{display:none}
 /* #15 Entwurf A: Hinweisfeld unter der Steuer, darunter das Ergebnis der Deutung (Haken bei Treffer) */
 .hw-zeile{align-items:start}

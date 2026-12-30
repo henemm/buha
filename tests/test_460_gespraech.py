@@ -320,9 +320,8 @@ async def test_479_aufteilen_von_hand_bleibt_trotz_vorschlag_mit_einem_satz(prue
     seite = await _einzel_479(pruef_seite, monkeypatch, EINZEL_479)
     await _fragen(seite, "Wie buche ich das?")
     await expect(kasten(seite).locator("li.karte")).to_have_count(1)
-    async with seite.expect_response(lambda a: a.url.endswith("/claude")):
-        await seite.locator("#steuerTeilenLink").click()
-    await expect(kasten(seite).locator("li.karte")).to_have_count(1)  # Verlauf ist wieder geladen
+    await seite.locator("#steuerTeilenLink").click()
+    await expect(kasten(seite).locator("li.karte")).to_have_count(1)
     await expect(seite.locator("#aufteilen")).to_be_visible()
     await expect(seite.locator("#steuerZeile")).to_be_hidden()
 
