@@ -4534,6 +4534,82 @@ async def test_8_ac4_konto_und_steuer_kommen_vom_vorschlag_des_belegs(pruef_seit
     assert regeln(seite) == []
 
 
+# ---- #480: dasselbe Konto doppelt führt per Handgriff in die Steuer-Aufteilung (ADR-0049) -------------------------
+
+async def test_480_konto_doppelt_bietet_den_handgriff_in_die_steuer_aufteilung(pruef_seite):
+    from datetime import date
+
+    from belege import buchungen
+
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await konten_oeffnen(seite)
+    knopf = seite.locator("#kontenSteuerTeilen")
+    await expect(knopf).to_be_hidden()
+    await konto_setzen(seite, 0, "Bürobedarf", "100,00")
+    await konto_setzen(seite, 1, "Bürobedarf", "19,00")
+    await expect(seite.locator("#kontenMeldung")).to_have_text(KONTEN_MELDUNG["doppelt"])
+    await expect(knopf).to_be_visible()
+    await expect(knopf).to_have_text("Nach Steuersätzen aufteilen")
+    await knopf.click()
+    await expect(seite.locator("#konten")).to_be_hidden()
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    await expect(seite.locator("#wahlKonto")).to_have_value("4930")
+    await expect(teil_zeilen(seite)).to_have_count(2)
+    assert await teil_zeilen(seite).locator(".teil-betrag").evaluate_all("l => l.map(i => i.value)") == ["100,00", "19,00"]
+    saetze = await teil_zeilen(seite).locator("select.teil-satz").evaluate_all("l => l.map(s => s.value)")
+    assert len(set(saetze)) == 2 and saetze[0] == "401"  # Satz des Belegs zuerst, der zweite frei wählbar
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    await teil_satz(seite, 1, "7 %")
+    await expect(stimmt(seite)).to_be_enabled()
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    assert seite.bodies == [{"lieferant": 70103, "konto": 4930, "steuer": "mehrere",
+                             "teile": [{"schluessel": "401", "betrag": 10000, "steuer": 1597},
+                                       {"schluessel": "402", "betrag": 1900, "steuer": 124}]}]
+    sha = seite.sha["baumarkt-119.pdf"]
+    assert entscheidungen(seite) == [(sha, "geaendert", 70103, 4930, None)]
+    assert regeln(seite) == []
+    gebucht, _ = buchungen.Speicher(seite.m.buchungen_db).gebuchte(date(2026, 10, 1), date(2026, 12, 31), {sha: "rechnung"})
+    [b] = [g for g in gebucht if g["sha256"] == sha]
+    assert b["teile"] == [{"schluessel": "401", "betrag": 10000, "steuer": 1597},
+                          {"schluessel": "402", "betrag": 1900, "steuer": 124}]
+
+
+async def test_480_handgriff_an_der_steuer_zeile_oeffnet_die_aufteilung_und_speichert_wie_3(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await seite.locator("#wahlKonto").select_option(label="Bewirtung")
+    link = seite.locator("#steuerTeilenLink")
+    await expect(link).to_have_text("Nach Steuersätzen aufteilen")
+    await link.click()
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    await expect(seite.locator("#wahlKonto")).to_have_value("4650")
+    await expect(seite.locator("#steuerZeile")).to_be_hidden()
+    await expect(link).to_be_hidden()
+    await expect(teil_zeilen(seite)).to_have_count(2)
+    await teil_tippen(seite, 0, "betrag", "100,00")
+    await teil_tippen(seite, 1, "betrag", "19,00")
+    await expect(stimmt(seite)).to_be_enabled()
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    assert seite.bodies == [{"lieferant": 70103, "konto": 4650, "steuer": "mehrere",
+                             "teile": [{"schluessel": "401", "betrag": 10000, "steuer": 1597},
+                                       {"schluessel": "402", "betrag": 1900, "steuer": 124}]}]
+    assert regeln(seite) == []
+
+
+async def test_480_knopf_nur_bei_demselben_konto_in_allen_zeilen(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await konten_oeffnen(seite)
+    await konto_setzen(seite, 0, "Bürobedarf", "100,00")
+    await konto_setzen(seite, 1, "Bewirtung", "19,00")  # verschiedene Konten: Verhalten wie bisher
+    await expect(seite.locator("#kontenSteuerTeilen")).to_be_hidden()
+    await expect(stimmt(seite)).to_be_enabled()
+    await konto_setzen(seite, 1, "Bürobedarf")
+    await expect(seite.locator("#kontenSteuerTeilen")).to_be_visible()
+    await konto_setzen(seite, 1, "Bewirtung")
+    await expect(seite.locator("#kontenSteuerTeilen")).to_be_hidden()
+
+
 # ---- #8 AC-5: aufheben und wechseln -----------------------------------------------------------------------------
 
 async def test_8_ac5_aufteilung_aufheben_zeigt_die_ansicht_wie_vorher(pruef_seite):

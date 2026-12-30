@@ -1796,6 +1796,7 @@ function kontenAufbauen(b, an) {
   $('#steuerZeile').hidden = an || mehrere(b);
   $('#hinweisZeile').hidden = an || mehrere(b); // #15: Hinweis nur bei einem Konto und einem Steuersatz
   $('#kontenLink').hidden = an || !kontenMoeglich(b);
+  $('#steuerTeilenLink').hidden = an || mehrere(b) || !(b.betrag > 0); // #480: Handgriff an der Steuer-Zeile
   $('#kontoZeilen').replaceChildren(...(konten ?? []).map(z => z.row));
   if (!an) return;
   $('#kontenGesamt').textContent = T['pruefen.aufteilen.gesamt'].replace('{betrag}', euro(b.betrag));
@@ -1821,9 +1822,26 @@ function kontenRechnen() {
   $('#kontenRest').textContent = cent(rest) + ' €';
   $('#kontenRest').classList.toggle('ok', rest === 0);
   $('#kontenMeldung').textContent = meldung;
+  $('#kontenSteuerTeilen').hidden = !steuerTeilenMoeglich();
   konten.gueltig = !meldung;
   hinweisSetzen();
 }
+/** #480: Alle Zeilen führen dasselbe Konto (zwei oder drei) mit je einem Betrag: gewollt sind Teile mit eigenem Steuersatz. */
+function steuerTeilenMoeglich() {
+  return konten.length >= 2 && konten.length <= 3 && konten[0].wahl.value && konten.every(z => z.wahl.value === konten[0].wahl.value && z.cent > 0);
+}
+/** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen; der Satz des Belegs steht zuerst, die anderen sind frei. */
+function steuerTeilen(betraege = null) {
+  const b = pruefListe[pruefI], alle = ['401', '402', ''], erster = alle.includes(b.steuer?.schluessel) ? b.steuer.schluessel : alle[0];
+  const reihe = [erster, ...alle.filter(k => k !== erster)], nummer = betraege ? konten[0].wahl.value : $('#wahlKonto').value;
+  b.konto = auswahl.konten.find(x => String(x.nummer) === nummer) ?? b.konto;
+  b.teile = (betraege ?? [null, null]).map((c, i) => ({ schluessel: reihe[i], betrag: c }));
+  b.steuer = { schluessel: 'mehrere', text: b.steuer?.text ?? '' };
+  buchungZeigen();
+  teile?.[0]?.betrag.focus();
+}
+$('#kontenSteuerTeilen').addEventListener('click', () => steuerTeilen(konten.map(z => z.cent)));
+$('#steuerTeilenLink').addEventListener('click', () => steuerTeilen());
 $('#kontenLink').addEventListener('click', () => { kontenAufbauen(pruefListe[pruefI], true); hinweisSetzen(); konten?.[0].wahl.focus(); });
 $('#kontenAufheben').addEventListener('click', () => { kontenAufbauen(pruefListe[pruefI], false); hinweisSetzen(); $('#kontenLink').focus(); });
 $('#kontoNeu').addEventListener('click', () => {
