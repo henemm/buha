@@ -8731,8 +8731,17 @@ GEBUCHT_459 = ("Gebucht: Beispiel Mobilfunk AG, Software und Lizenzen, 7 % Vorst
                "Gilt ab jetzt für alle Belege von Beispiel Mobilfunk AG.")
 
 
-def _gespraech_459(c, sha, koerper):
-    return c.post_an(f"/api/buchungen/{sha}/claude", json={"aufteilung": False, **koerper})
+async def _gespraech_459(c, sha, koerper):
+    """Ein Schritt im Gespräch; ohne eigene Angabe zeigt die Ansicht den letzten Vorschlag unverändert (#485)."""
+    if "ansicht" not in koerper:
+        lesen = await c.get(f"/api/buchungen/{sha}/claude?teile=1", headers=c.kopf)
+        verlauf = (await lesen.json())["verlauf"] if lesen.status == 200 else []
+        v = next((e["vorschlag"] for e in reversed(verlauf) if e["vorschlag"]), None)
+        koerper = {**koerper, "ansicht": {} if v is None else {
+            "lieferant": v["lieferant"]["nummer"], "konto": v["konto"]["nummer"],
+            "steuer": "mehrere" if "teile" in v else v["steuer"]["schluessel"],
+            **({"teile": [{k: t[k] for k in ("schluessel", "betrag", "steuer")} for t in v["teile"]]} if "teile" in v else {})}}
+    return await c.post_an(f"/api/buchungen/{sha}/claude", json={"aufteilung": False, **koerper})
 
 
 async def _client_459(buchungen_client, liste=None, **umgebung):
