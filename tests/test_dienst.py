@@ -333,6 +333,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.36.punkt.1": "Der Knopf „Nach Steuersätzen aufteilen“ steht unter der Steuer. Auch aus der Konto-Aufteilung führt er dorthin, wenn dasselbe Konto doppelt steht.",
     "notiz.37.satz": "Beim Aufteilen nach Steuersätzen bleiben deine Angaben stehen.",  # #482
     "notiz.37.punkt.1": "Der gewählte Lieferant geht nicht mehr verloren. Jeden weiteren Steuersatz wählst du selbst.",
+    "notiz.38.satz": "Claude kann beim Prüfen jetzt auch Belege mit mehreren Steuersätzen aufteilen und auf ein Ja buchen.",  # #479
+    "notiz.38.punkt.1": "In seinen Antworten nennt Claude nur die Namen, die du in der Ansicht siehst, und duzt dich.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
@@ -343,6 +345,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "gespraech.konto": "Konto: {wert}",
     "gespraech.steuer": "Steuer: {wert}",
     "gespraech.buchen": "So buchen",
+    "gespraech.teil": "{steuer} auf {betrag}",  # #479
     "gespraech.wartet": "Claude antwortet …",
     "gespraech.aus": "Claude ist hier ausgeschaltet.",
     "gespraech.laeuft": "Claude antwortet noch.",
@@ -8816,17 +8819,75 @@ async def test_459_buchen_ohne_vorschlag_und_ja_mit_aenderung_bucht_nicht(buchun
     assert d["gebucht"] is False and _entscheidungen(c) == []
 
 
-async def test_459_mehrere_saetze_gespraech_ohne_vorschlag_und_ja_bucht_nicht(buchungen_client, monkeypatch):
-    from conftest import buchung
+VORSCHLAG_479 = {"antwort": "Ein Teil mit 7 %, der Rest mit 19 %.", "vorschlag": {
+    "lieferant": 70104, "konto": 4650, "teile": [{"schluessel": "402", "betrag": 2140}, {"schluessel": "401", "betrag": 1785}]}}
 
-    claude = _claude_206(monkeypatch, VORSCHLAG_459)
-    c = await _client_459(buchungen_client, [buchung("mehr.pdf", schluessel="mehrere", saetze=("19", "7"))])
-    sha = c.sha["mehr.pdf"]
+
+def _gebuchte_479(c):
+    from datetime import date
+
+    from belege import buchungen
+
+    gebucht, offen = buchungen.Speicher.lesend(c.m.buchungen_db).gebuchte(date(2026, 10, 1), date(2026, 12, 31),
+                                                                            {sha: "rechnung" for sha in c.sha.values()})
+    return gebucht, offen
+
+
+async def test_479_mehrere_saetze_vorschlag_mit_teilen_und_ja_bucht_wie_von_hand(buchungen_client, monkeypatch):
+    """#479 statt #459: bei mehreren Steuersätzen schlägt Claude Teile vor, ein kurzes Ja bucht sie wie die Steuer-Aufteilung
+    von Hand (#3); das Quartalspaket sieht gleich aus."""
+    claude = _claude_206(monkeypatch, VORSCHLAG_459, VORSCHLAG_479)
+    c, sha = await _mehrere_3(buchungen_client)
+    c.m.konfig.hinweis_claude = True
     d = await (await _gespraech_459(c, sha, {"text": "Was ist das?"})).json()
-    assert d["verlauf"][-1]["vorschlag"] is None
+    assert d["verlauf"][-1]["rolle"] == "fehler" and d["verlauf"][-1]["text"] == "auswahl"  # Form ohne Teile gilt nicht
+    assert (await _gespraech_459(c, sha, {"buchen": True})).status == 409
+    d = await (await _gespraech_459(c, sha, {"text": "Wie buche ich das?"})).json()
+    assert d["verlauf"][-1]["vorschlag"]["teile"] == [
+        {"schluessel": "402", "betrag": 2140, "steuer": 140, "text": "7 % Vorsteuer"},
+        {"schluessel": "401", "betrag": 1785, "steuer": 285, "text": "19 % Vorsteuer"}]
+    assert "Betrag der Buchung" in claude.eingaben[1] and _entscheidungen(c) == []
+    d = await (await _gespraech_459(c, sha, {"text": "ja"})).json()
+    assert d["gebucht"] is True and d["regel"] is False and len(claude.eingaben) == 2
+    assert d["verlauf"][-1]["text"] == ("Gebucht: Beispiel Feinkost GmbH, Bewirtung, 7 % Vorsteuer auf 21,40 € und "
+                                        "19 % Vorsteuer auf 17,85 €.")
+    assert _entscheidungen(c) == [(sha, "bestaetigt", 70104, 4650, None)]
+    assert _teile_3(c) == [(sha, '[["402", 2140, 140], ["401", 1785, 285]]')]
+    # dasselbe von Hand aufgeteilt (#3) ergibt dasselbe Quartalspaket
+    von_hand, sha2 = await _mehrere_3(buchungen_client)
+    assert (await von_hand.entscheiden(sha2, lieferant=70104, konto=4650, teile=TEILE_3)).status == 200
+    gebucht, offen = _gebuchte_479(c)
+    assert (gebucht, offen) == _gebuchte_479(von_hand) and offen == []
+    assert [(t["schluessel"], t["betrag"]) for t in gebucht[0]["teile"]] == [("402", 2140), ("401", 1785)]
+
+
+async def test_479_mehrere_saetze_knopf_so_buchen_und_buchen_absicht(buchungen_client, monkeypatch):
+    claude = _claude_206(monkeypatch, VORSCHLAG_479, {"aktion": "buchen"})
+    c, sha = await _mehrere_3(buchungen_client)
+    c.m.konfig.hinweis_claude = True
+    await _gespraech_459(c, sha, {"text": "Wie buche ich das?"})
+    d = await (await _gespraech_459(c, sha, {"text": "Klingt gut, mach das so"})).json()
+    assert d["gebucht"] is True and len(claude.eingaben) == 2
+    assert _teile_3(c) == [(sha, '[["402", 2140, 140], ["401", 1785, 285]]')]
+    _claude_206(monkeypatch, VORSCHLAG_479)
+    c, sha = await _mehrere_3(buchungen_client)
+    c.m.konfig.hinweis_claude = True
+    await _gespraech_459(c, sha, {"text": "Wie buche ich das?"})
+    assert (await (await _gespraech_459(c, sha, {"buchen": True})).json())["gebucht"] is True
+    assert len(_teile_3(c)) == 1
+
+
+async def test_479_teile_mit_falscher_summe_werden_nicht_vorgeschlagen(buchungen_client, monkeypatch):
+    falsch = {**VORSCHLAG_479, "vorschlag": {**VORSCHLAG_479["vorschlag"],
+                                             "teile": [{"schluessel": "402", "betrag": 2140}, {"schluessel": "401", "betrag": 1000}]}}
+    _claude_206(monkeypatch, falsch)
+    c, sha = await _mehrere_3(buchungen_client)
+    c.m.konfig.hinweis_claude = True
+    d = await (await _gespraech_459(c, sha, {"text": "Wie buche ich das?"})).json()
+    assert (d["verlauf"][-1]["rolle"], d["verlauf"][-1]["text"]) == ("fehler", "auswahl")
     assert (await _gespraech_459(c, sha, {"buchen": True})).status == 409
     d = await (await _gespraech_459(c, sha, {"text": "ja"})).json()
-    assert len(claude.eingaben) == 2 and d["gebucht"] is False and _entscheidungen(c) == []
+    assert d["gebucht"] is False and _entscheidungen(c) == []
 
 
 async def test_459_vorschlag_ausserhalb_der_auswahl_wird_nicht_gespeichert(buchungen_client, monkeypatch):

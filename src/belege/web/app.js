@@ -1836,6 +1836,11 @@ function kontenRechnen() {
 function steuerTeilenMoeglich() {
   return konten.length >= 2 && konten.length <= 3 && konten[0].wahl.value && konten.every(z => z.wahl.value === konten[0].wahl.value && z.cent > 0);
 }
+/** #480: Der Beleg gilt ab jetzt als „mehrere Steuersätze“; der eine Satz bleibt gemerkt (#479: Rückweg im Gespräch). */
+function steuerMehrere(b) {
+  b.steuerVorher = b.steuer;
+  b.steuer = { schluessel: 'mehrere', text: b.steuer?.text ?? '' };
+}
 /** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen. #482: Lieferant und übrige Eingaben bleiben
  *  stehen (kein buchungZeigen); nur die gewählte Steuer steht im ersten Teil, die anderen Sätze sind offen. */
 function steuerTeilen(betraege = null) {
@@ -1843,7 +1848,7 @@ function steuerTeilen(betraege = null) {
   const nummer = betraege ? konten[0].wahl.value : $('#wahlKonto').value;
   b.konto = auswahl.konten.find(x => String(x.nummer) === nummer) ?? b.konto;
   b.teile = (betraege ?? [null, null]).map((c, i) => ({ schluessel: i ? SATZ_OFFEN : erster, betrag: c }));
-  b.steuer = { schluessel: 'mehrere', text: b.steuer?.text ?? '' };
+  steuerMehrere(b);
   $('#wahlKonto').value = nummer;
   hwLeeren(); // eine noch laufende Deutung ändert nach dem Wechsel nichts mehr
   kontenAufbauen(b, false);
@@ -2081,22 +2086,48 @@ function gespraechAktiv(verlauf) {
   const e = verlauf.filter(x => x.rolle !== 'fehler').at(-1);
   return e?.rolle === 'claude' ? e.vorschlag : null;
 }
+/** #479: ohne Steuer-Auswahl (Teile) gelten nur Lieferant und Konto als Felder. */
+const gespraechFelder = v => (v?.teile ? GESPRAECH_FELDER.slice(0, 2) : GESPRAECH_FELDER);
 /** Felder, deren Wert noch Claudes Vorschlag ist, bleiben markiert; eine eigene Wahl nimmt die Markierung. */
 function gespraechMarken() {
-  for (const [id, wert] of GESPRAECH_FELDER) $(id).classList.toggle('von-claude', !!gespraechVorschlag && $(id).value === wert(gespraechVorschlag));
+  for (const [id, wert] of GESPRAECH_FELDER) {
+    const im = !!gespraechVorschlag && gespraechFelder(gespraechVorschlag).some(([x]) => x === id);
+    $(id).classList.toggle('von-claude', im && $(id).value === wert(gespraechVorschlag));
+  }
 }
-/** Den aktiven Vorschlag oben in die Felder setzen (nicht bei mehreren Steuersätzen). */
-function gespraechUebernehmen(b) {
-  gespraechVorschlag = mehrere(b) ? null : gespraechAktiv(gespraechVerlauf);
-  if (gespraechVorschlag) for (const [id, wert] of GESPRAECH_FELDER) $(id).value = wert(gespraechVorschlag);
+/** #479: Ansicht zur Form des Vorschlags: Teile öffnen die Steuer-Aufteilung (#480) auch bei einem erkannten Satz. Zurück
+ * auf einen Satz nur bei einer neuen Antwort oder wenn die Teile von Claude stammen, damit ein geladener Verlauf keine
+ * Aufteilung von Hand aufhebt. */
+function gespraechAnsicht(b, v, neu) {
+  if (v.teile && b.betrag > 0) {
+    if (!mehrere(b)) steuerMehrere(b);
+    b.teile = v.teile;
+    b.teileVonClaude = true;
+  } else if (!v.teile && mehrere(b) && b.steuerVorher !== undefined && (neu || b.teileVonClaude)) {
+    b.steuer = b.steuerVorher;
+    b.teile = null;
+    b.teileVonClaude = false;
+  } else return;
+  hwLeeren(); // wie beim Wechsel von Hand (#482)
+  kontenAufbauen(b, false);
+  teileAufbauen(b);
+}
+/** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. */
+function gespraechUebernehmen(b, neu = false) {
+  const v = gespraechAktiv(gespraechVerlauf);
+  if (v) gespraechAnsicht(b, v, neu);
+  gespraechVorschlag = v && !!v.teile === mehrere(b) ? v : null;
+  if (gespraechVorschlag) for (const [id, wert] of gespraechFelder(gespraechVorschlag)) $(id).value = wert(gespraechVorschlag);
   if (gespraechVorschlag) $('#lieferantNeuZeile').hidden = true;
   gespraechMarken();
   hinweisSetzen();
 }
 function gespraechKarte(v, aktiv) {
   const li = el('li', 'karte');
+  const steuer = v.teile ? v.teile.map(t => T['gespraech.teil'].replace('{steuer}', () => t.text)
+    .replace('{betrag}', () => belegGeld({ betrag: t.betrag, waehrung: v.waehrung }))) : [v.steuer.text];
   li.append(el('span', 'wer', T['gespraech.vorschlag']),
-    ...[['lieferant', v.lieferant.name], ['konto', v.konto.name], ['steuer', v.steuer.text]]
+    ...[['lieferant', v.lieferant.name], ['konto', v.konto.name], ...steuer.map(w => ['steuer', w])]
       .map(([k, w]) => el('p', null, T['gespraech.' + k].replace('{wert}', () => w))));
   if (aktiv) {
     const reihe = el('div', 'knoepfe'), knopf = el('button', 'btn primaer', T['gespraech.buchen']);
@@ -2176,7 +2207,7 @@ async function gespraechSchicken(koerper) {
       : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
   }
   gespraechVerlauf = daten.verlauf;
-  if (!daten.gebucht) { gespraechZeigen(); return gespraechUebernehmen(b); }
+  if (!daten.gebucht) { gespraechZeigen(); return gespraechUebernehmen(b, daten.verlauf.at(-1)?.rolle === 'claude'); }
   const gebucht = daten.verlauf.filter(e => e.rolle === 'gebucht').at(-1)?.text ?? null;
   pruefListe.splice(pruefListe.indexOf(b), 1);
   if ($('#pruefen').hidden) return zahlSetzen(offenGesamt());
