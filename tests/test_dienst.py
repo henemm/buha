@@ -339,6 +339,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.39.punkt.1": "Auch ein Ja im Gespräch bucht dort nur einen Vorschlag mit mehreren Steuersätzen. Beim Blättern bleiben Lieferant, Konto und Beträge der Aufteilung stehen.",
     "notiz.40.satz": "Was du beim Prüfen von Hand änderst oder aufteilst, bucht nur noch „Stimmt so“.",  # #485
     "notiz.40.punkt.1": "Weichen deine Eingaben vom Vorschlag im Gespräch ab, verschwindet dort „So buchen“, und ein Ja bucht nichts. Solange dort eine Antwort aussteht, lassen sich die Felder nicht ändern.",
+    "notiz.41.satz": "Beim Weiterblättern stehen „Claude antwortet …“ und die Antwort nur noch bei dem Beleg, zu dem du gefragt hast.",  # #486
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",

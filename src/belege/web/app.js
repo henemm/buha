@@ -1569,13 +1569,16 @@ function wahlFuellen(id, liste, wert, text, gewaehlt) {
   $(id).value = gewaehlt ?? '';
   if ($(id).selectedIndex < 0) $(id).value = '';
 }
+function standZeigen() {
+  $('#pruefStand').textContent = T['pruefen.stand'].replace('{n}', pruefI + 1).replace('{m}', pruefListe.length);
+  $('#pruefVor').disabled = pruefI === 0;
+  $('#pruefNach').disabled = pruefI >= pruefListe.length - 1;
+}
 function buchungZeigen() {
   const b = pruefListe[pruefI];
   $('#pruefMeldung').hidden = true;
   nichtWahlZeigen(false);
-  $('#pruefStand').textContent = T['pruefen.stand'].replace('{n}', pruefI + 1).replace('{m}', pruefListe.length);
-  $('#pruefVor').disabled = pruefI === 0;
-  $('#pruefNach').disabled = pruefI >= pruefListe.length - 1;
+  standZeigen();
   $('#pruefBetrag').textContent = belegGeld(b);
   belastetZeigen(b);
   $('#pruefSub').textContent = [lieferantName(b), vollDatum(b.datum)].filter(Boolean).join(' · ');
@@ -2108,9 +2111,12 @@ $('#stimmt').addEventListener('click', stimmtSo);
 for (const id of ['#wahlLieferant', '#wahlKonto', '#wahlSteuer']) $(id).addEventListener('change', () => { gespraechMarken(); hinweisSetzen(); });
 
 // ---- Gespräch mit Claude (#460, Dienst #459, ADR-0048): Fragen zur Buchung, Claudes Vorschlag in den Feldern, Buchen auf ein Ja. ----
-let gespraechVerlauf = [], gespraechFuer = null, gespraechLaeuft = false, gespraechVorschlag = null;
+let gespraechVerlauf = [], gespraechFuer = null, gespraechVorschlag = null;
+// #486: je Beleg (sha256) die laufende Anfrage (Verlauf mit der Frage) und ein Fehler, der beim Wegblättern eintraf.
+const gespraechOffen = new Map(), gespraechGescheitert = new Map();
+const gespraechLaeuft = () => gespraechOffen.has(pruefListe[pruefI]?.sha256);
 const GESPRAECH_FEHLER = ['zeitgrenze', 'nicht-erreichbar', 'kein-vorschlag', 'einwand', 'mehrere', 'geaendert'];
-let gespraechSperreGezeigt = null, gespraechWartet = null; // #485: Grund an der gezeigten Karte; Beleg, zu dem Claude antwortet
+let gespraechSperreGezeigt = null; // #485: Grund an der gezeigten Karte
 const GESPRAECH_FELDER = [['#wahlLieferant', v => String(v.lieferant.nummer)], ['#wahlKonto', v => String(v.konto.nummer)],
   ['#wahlSteuer', v => 'k' + v.steuer.schluessel]];
 /** Der Vorschlag, den der Knopf an der Karte bucht: die letzte Antwort von Claude (Fehler zählen nicht), wenn sie einen trägt. */
@@ -2184,7 +2190,7 @@ function gespraechKarte(v, aktiv) {
   else if (aktiv) {
     const reihe = el('div', 'knoepfe'), knopf = el('button', 'btn primaer', T['gespraech.buchen']);
     knopf.type = 'button';
-    knopf.disabled = gespraechLaeuft;
+    knopf.disabled = gespraechLaeuft();
     knopf.addEventListener('click', () => gespraechSchicken({ buchen: true }));
     reihe.append(knopf);
     li.append(reihe);
@@ -2204,27 +2210,37 @@ function gespraechZeigen() {
       if (e.rolle === 'claude' && e.vorschlag) zeilen.push(gespraechKarte(e.vorschlag, e.vorschlag === aktiv));
     }
   }
-  if (gespraechLaeuft) zeilen.push(el('li', 'wartet', T['gespraech.wartet']));
+  if (gespraechLaeuft()) zeilen.push(el('li', 'wartet', T['gespraech.wartet']));
   $('#gespraech .hinweis-verlauf').replaceChildren(...zeilen);
+  // #483: Solange eine Antwort aussteht, die noch buchen kann, öffnet sich keine Steuer-Aufteilung.
+  $('#steuerTeilenLink').disabled = $('#kontenSteuerTeilen').disabled = gespraechLaeuft();
+  felderSperren();
   gespraechKnopf();
 }
-function gespraechKnopf() { $('#gespraechFragen').disabled = gespraechLaeuft || !$('#gespraechText').value.trim(); }
+function gespraechKnopf() { $('#gespraechFragen').disabled = gespraechLaeuft() || !$('#gespraechText').value.trim(); }
 /** Beim Zeigen einer Buchung: eigenes Gespräch, der gespeicherte Verlauf kommt vom Dienst. */
 async function gespraechLaden(b) {
   if (gespraechFuer !== b.sha256) $('#gespraechText').value = '';
   gespraechFuer = b.sha256;
   kastenAngefasst = false;
-  gespraechVerlauf = [];
+  gespraechVerlauf = gespraechOffen.get(b.sha256) ?? [];
   gespraechVorschlag = null;
   $('#gespraechMeldung').hidden = true;
+  const fehler = gespraechGescheitert.get(b.sha256);
+  if (fehler) {
+    gespraechGescheitert.delete(b.sha256);
+    if (fehler.text) $('#gespraechText').value = fehler.text;
+    gespraechMelden(fehler.meldung);
+  }
   gespraechMarken();
   gespraechZeigen();
+  if (gespraechOffen.has(b.sha256)) return; // der Stand mit der Frage steht schon da
   let daten;
   try { daten = await holen('/api/buchungen/' + b.sha256 + '/claude?teile=1'); } catch (ex) {
     if (ex instanceof NichtAngemeldet) anmeldungZeigen();
     return;
   }
-  if (pruefListe[pruefI] !== b || !daten || gespraechLaeuft) return; // inzwischen weitergeblättert oder schon eine Frage unterwegs (#477: sonst überschreibt der späte Verlauf sie)
+  if (pruefListe[pruefI] !== b || !daten || gespraechOffen.has(b.sha256)) return; // inzwischen weitergeblättert oder schon eine Frage unterwegs (#477: sonst überschreibt der späte Verlauf sie)
   gespraechVerlauf = daten.verlauf;
   if (gespraechAktiv(gespraechVerlauf)) gespraechUebernehmen(b, kastenAngefasst); // #485: Eingaben von vor dem Eintreffen bleiben
   gespraechZeigen(); // nach dem Übernehmen: die Karte richtet sich nach der Ansicht
@@ -2234,26 +2250,21 @@ let kastenAngefasst = false;
 for (const art of ['input', 'change', 'click']) $('#pruefKasten').addEventListener(art, e => {
   if (art !== 'click' || e.target.closest('.konten-link, .auf button, .auf-aufheben')) kastenAngefasst = true;
 });
-/** #483: Solange eine Antwort aussteht, die noch buchen kann, öffnet sich keine Steuer-Aufteilung. */
-function gespraechLaeuftSetzen(an, b = null) {
-  gespraechLaeuft = $('#steuerTeilenLink').disabled = $('#kontenSteuerTeilen').disabled = an;
-  gespraechWartet = b?.sha256 ?? null;
-  felderSperren();
-}
-/** #485: Ebenso ändern sich die Felder dieses Belegs nicht: Der Dienst kennt nur den Stand beim Absenden. */
+/** #485: Solange Claude antwortet, ändern sich die Felder dieses Belegs nicht: Der Dienst kennt nur den Stand beim Absenden. */
 function felderSperren() {
-  const an = gespraechWartet !== null && pruefListe[pruefI]?.sha256 === gespraechWartet;
+  const an = gespraechLaeuft();
   for (const e of $('#pruefKasten').querySelectorAll(':scope > :is(.feldzeile, .konten-link, .auf, .auf-aufheben)')) e.inert = an;
 }
 function gespraechMelden(schluessel) { $('#gespraechMeldung').textContent = T[schluessel]; $('#gespraechMeldung').hidden = false; }
-/** Eine Frage oder der Knopf an der Karte an den Dienst; gebucht geht es weiter wie nach der Entscheidung (stimmtSo). */
+/** Eine Frage oder der Knopf an der Karte an den Dienst; gebucht geht es weiter wie nach der Entscheidung (stimmtSo).
+ *  #486: Die Antwort gehört zum gefragten Beleg; wurde inzwischen weitergeblättert, bleibt die Ansicht unberührt. */
 async function gespraechSchicken(koerper) {
   const b = pruefListe[pruefI];
-  if (!b || gespraechLaeuft) return;
-  gespraechLaeuftSetzen(true, b);
+  if (!b || gespraechLaeuft()) return;
   $('#gespraechMeldung').hidden = true;
   if (koerper.text) gespraechVerlauf = [...gespraechVerlauf, { rolle: 'betreiber', text: koerper.text, vorschlag: null }];
   if (koerper.text && $('#gespraechText').value.trim() === koerper.text) $('#gespraechText').value = ''; // #470: steht im Verlauf, also raus aus dem Feld
+  gespraechOffen.set(b.sha256, gespraechVerlauf);
   gespraechZeigen();
   let status = 0, daten = {};
   try {
@@ -2261,33 +2272,44 @@ async function gespraechSchicken(koerper) {
       body: JSON.stringify({ ...koerper, aufteilung: mehrere(b), ansicht: stimmtWerte(b) }) }, jsonOderLeer, GRENZE_LANG_MS + 30000);
     [status, daten] = [a.status, d];
   } catch { /* Netz oder Zeitgrenze: status 0 */ }
-  gespraechLaeuftSetzen(false);
+  gespraechOffen.delete(b.sha256);
   if (status === 401) return anmeldungZeigen();
+  const hier = pruefListe[pruefI]?.sha256 === b.sha256;
   if (status === 409 && ['entschieden', 'kein-beleg'].includes(daten.fehler)) {
+    if (!hier) return gespraechErledigt(b.sha256);
     await aufgabenLaden();
     return kurzMelden(T[daten.fehler === 'kein-beleg' ? 'pruefen.nicht.schon' : 'pruefen.fehler']);
   }
-  if (pruefListe[pruefI] !== b) return;
-  if (status !== 200) {
-    if (koerper.text) gespraechVerlauf = gespraechVerlauf.slice(0, -1);
-    if (koerper.text && !$('#gespraechText').value) $('#gespraechText').value = koerper.text; // #470: gescheitert, Text zurück
-    gespraechZeigen();
-    return gespraechMelden(status === 503 && daten.fehler === 'aus' ? 'gespraech.aus' : status === 403 ? 'fehler.nur_lesen'
-      : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : ['mehrere', 'geaendert'].includes(daten.fehler) ? 'gespraech.fehler.' + daten.fehler : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
-  }
+  if (status !== 200) return gespraechGescheitertZeigen(b.sha256, koerper.text, status, daten.fehler, hier);
+  if (daten.gebucht) return gespraechErledigt(b.sha256, daten.verlauf.filter(e => e.rolle === 'gebucht').at(-1)?.text ?? null);
+  if (!hier) return;
   gespraechVerlauf = daten.verlauf;
-  if (!daten.gebucht) { gespraechUebernehmen(b); return gespraechZeigen(); }
-  const gebucht = daten.verlauf.filter(e => e.rolle === 'gebucht').at(-1)?.text ?? null;
-  pruefListe.splice(pruefListe.indexOf(b), 1);
+  gespraechUebernehmen(pruefListe[pruefI]);
+  gespraechZeigen();
+}
+function gespraechGescheitertZeigen(sha, text, status, fehler, hier) {
+  const meldung = status === 503 && fehler === 'aus' ? 'gespraech.aus' : status === 403 ? 'fehler.nur_lesen'
+    : status === 409 && fehler === 'laeuft' ? 'gespraech.laeuft' : ['mehrere', 'geaendert'].includes(fehler) ? 'gespraech.fehler.' + fehler : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler';
+  if (!hier) return gespraechGescheitert.set(sha, { text, meldung });
+  if (text) gespraechVerlauf = gespraechVerlauf.slice(0, -1);
+  if (text && !$('#gespraechText').value) $('#gespraechText').value = text; // #470: gescheitert, Text zurück
+  gespraechZeigen();
+  gespraechMelden(meldung);
+}
+/** Gebucht (oder anderswo entschieden): der Beleg verlässt die Liste; an einem anderen Beleg bleiben Felder und Eingabe. */
+async function gespraechErledigt(sha, gebucht = null) {
+  const i = pruefListe.findIndex(x => x.sha256 === sha), hier = i === pruefI;
+  if (i >= 0) pruefListe.splice(i, 1);
   if ($('#pruefen').hidden) return zahlSetzen(offenGesamt());
   if (!pruefListe.length) { await aufgabenLaden(); return kurzMelden(gebucht, T['pruefen.fertig']); }
+  if (i >= 0 && i < pruefI) pruefI--;
   pruefI = Math.min(pruefI, pruefListe.length - 1);
-  buchungZeigen();
+  if (hier) buchungZeigen(); else standZeigen();
   if (gebucht) kurzMelden(gebucht);
 }
 function gespraechFragen() {
   const text = $('#gespraechText').value.trim();
-  if (text && !gespraechLaeuft) gespraechSchicken({ text });
+  if (text && !gespraechLaeuft()) gespraechSchicken({ text });
 }
 $('#gespraechText').addEventListener('input', gespraechKnopf);
 $('#gespraechText').addEventListener('keydown', e => {

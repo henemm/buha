@@ -43,6 +43,9 @@ dürfen nie ins Buchungsprotokoll.
   wurde, bleibt stehen; sonst trägt ein neuer Vorschlag wie bisher seine Werte sichtbar in die Felder ein.
   Verworfen: nur ein Merker „geändert“ aus der Seite (der Dienst könnte ihn nicht prüfen) und die geänderten Werte auf ein Ja
   buchen (ein Ja gilt dem Vorschlag von Claude, nicht der Ansicht).
+- **Je Beleg (#486):** Eine laufende Frage gehört zu ihrem Beleg. Weiterblättern bleibt möglich, auch eine Frage zum nächsten
+  Beleg; Wartehinweis, Antwort und Fehler erscheinen nur beim gefragten. Wird er währenddessen gebucht, verlässt er die Liste,
+  und die übliche Meldung „Gebucht: …“ nennt ihn; die Felder des gezeigten Belegs bleiben unberührt.
 - **Nur Namen (#479):** Antworten nennen Lieferant, Konto und Steuer so, wie sie in der Ansicht stehen. Nennt Claude trotzdem
   eine Nummer aus der Auswahl oder einen Steuer-Schlüssel, ersetzt BuHa sie nach fester Regel durch den Namen.
 - **Aufruf:** synchron im Thread über `hinweis_claude.frage` (`claude -p` ohne Werkzeug, Schalter `[hinweis] claude`); ist er
