@@ -1,5 +1,6 @@
 """#485: Was der Betreiber von Hand aufgeteilt oder geändert hat, verwirft weder „So buchen“ an der Claude-Karte noch ein
 Ja; dann bucht nur „Stimmt so“. Der Dienst prüft dasselbe. Claude ist eine Attrappe, alle Namen und Beträge sind erfunden."""
+import asyncio
 import json
 
 import pytest
@@ -197,6 +198,46 @@ async def test_485_seite_von_vorher_bucht_nicht(pruef_seite, monkeypatch):
     await knopf(seite).click()
     await expect(kasten(seite).locator(".hinweis-verlauf li").last).to_contain_text("Noch nicht gebucht: Diese Seite ist noch die alte Version.")
     assert entscheidungen(seite) == []
+
+
+# ---- Gegenprüfung ----
+
+ZWEI = [baumarkt_119(), baumarkt_119("zweiter.pdf", datum="2026-12-05", rechnungsnummer="B-120")]
+
+
+@pytest.mark.parametrize("antwort", [VORSCHLAG_459, EINZEL_TEILE_479], ids=["ein-satz", "teile"])
+async def test_485_spaeter_verlauf_ueberschreibt_eingaben_nicht(pruef_seite, monkeypatch, antwort):
+    _claude_206(monkeypatch, antwort)
+    seite = await pruefen_mit(pruef_seite, ZWEI)
+    seite.m.konfig.hinweis_claude = True
+    await _fragen(seite, "Was ist das?")
+    await expect(knopf(seite)).to_be_visible()
+    await seite.locator("#pruefNach").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("2 von 2")
+    frei = asyncio.Event()
+
+    async def halten(route):
+        await frei.wait()
+        await route.continue_()
+
+    await seite.route("**/api/buchungen/*/claude*", halten)
+    await seite.locator("#pruefVor").click()
+    await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
+    await seite.locator("#wahlLieferant").select_option("70101")
+    await seite.locator("#wahlKonto").select_option("4930")
+    frei.set()
+    await _gesperrt(seite)
+    await expect(seite.locator("#wahlLieferant")).to_have_value("70101")
+    await expect(seite.locator("#wahlKonto")).to_have_value("4930")
+
+
+async def test_485_antwort_mit_teilen_laesst_den_eigenen_hinweis_stehen(pruef_seite, monkeypatch):
+    seite = await _mit_vorschlag(pruef_seite, monkeypatch, VORSCHLAG_459, EINZEL_TEILE_479)
+    await seite.locator("#hinweisText").fill("Unbekanntes Wort")
+    await _fragen(seite, "Und mit zwei Sätzen?")
+    await expect(kasten(seite).locator("li.karte")).to_have_count(2)
+    await expect(seite.locator("#hinweisText")).to_have_value("Unbekanntes Wort")
+    await _gesperrt(seite)
 
 
 # ---- Dienst ----

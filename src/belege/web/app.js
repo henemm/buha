@@ -2144,13 +2144,14 @@ function gespraechAnsicht(b, v) {
 }
 /** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. #483: Stand er
  *  vor dem Blättern schon in den Feldern, bleiben die Eingaben von danach. */
-function gespraechUebernehmen(b) {
+function gespraechUebernehmen(b, angefasst = false) {
   const v = gespraechAktiv(gespraechVerlauf), stelle = gespraechVerlauf.findIndex(e => v && e.vorschlag === v); // der Verlauf wächst nur
-  const kontenVonHand = !!konten?.some(z => z.wahl.value || z.betrag.value.trim()); // #485: eine ausgefüllte Konto-Aufteilung bleibt
-  const behalten = kontenVonHand || (!!b.eingaben && mehrere(b) && b.uebernommen === stelle);
+  // #485: Eine ausgefüllte Konto-Aufteilung bleibt; ebenso ein eigener Hinweis, den die Steuer-Aufteilung verwerfen würde.
+  const vonHand = !!konten?.some(z => z.wahl.value || z.betrag.value.trim()) || (!!v?.teile && !mehrere(b) && !!hwText());
+  const behalten = angefasst || vonHand || (!!b.eingaben && mehrere(b) && b.uebernommen === stelle);
   b.uebernommen = stelle;
   if (v && !behalten) gespraechAnsicht(b, v);
-  gespraechVorschlag = v && !kontenVonHand && !!v.teile === mehrere(b) ? v : null;
+  gespraechVorschlag = v && !vonHand && !!v.teile === mehrere(b) ? v : null;
   if (gespraechVorschlag && !behalten) for (const [id, wert] of gespraechFelder(gespraechVorschlag)) $(id).value = wert(gespraechVorschlag);
   if (gespraechVorschlag) $('#lieferantNeuZeile').hidden = !neuGewaehlt();
   gespraechMarken();
@@ -2212,6 +2213,7 @@ function gespraechKnopf() { $('#gespraechFragen').disabled = gespraechLaeuft || 
 async function gespraechLaden(b) {
   if (gespraechFuer !== b.sha256) $('#gespraechText').value = '';
   gespraechFuer = b.sha256;
+  kastenAngefasst = false;
   gespraechVerlauf = [];
   gespraechVorschlag = null;
   $('#gespraechMeldung').hidden = true;
@@ -2224,9 +2226,14 @@ async function gespraechLaden(b) {
   }
   if (pruefListe[pruefI] !== b || !daten || gespraechLaeuft) return; // inzwischen weitergeblättert oder schon eine Frage unterwegs (#477: sonst überschreibt der späte Verlauf sie)
   gespraechVerlauf = daten.verlauf;
-  if (gespraechAktiv(gespraechVerlauf)) gespraechUebernehmen(b);
+  if (gespraechAktiv(gespraechVerlauf)) gespraechUebernehmen(b, kastenAngefasst); // #485: Eingaben von vor dem Eintreffen bleiben
   gespraechZeigen(); // nach dem Übernehmen: die Karte richtet sich nach der Ansicht
 }
+/** #485: Hat der Betreiber seit dem Zeigen dieser Buchung etwas eingegeben? */
+let kastenAngefasst = false;
+for (const art of ['input', 'change', 'click']) $('#pruefKasten').addEventListener(art, e => {
+  if (art !== 'click' || e.target.closest('.konten-link, .auf button, .auf-aufheben')) kastenAngefasst = true;
+});
 /** #483: Solange eine Antwort aussteht, die noch buchen kann, öffnet sich keine Steuer-Aufteilung. */
 function gespraechLaeuftSetzen(an, b = null) {
   gespraechLaeuft = $('#steuerTeilenLink').disabled = $('#kontenSteuerTeilen').disabled = an;

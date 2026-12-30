@@ -39,7 +39,8 @@ dürfen nie ins Buchungsprotokoll.
   Teile, offene Konto-Aufteilung, eigener Hinweis), bucht weder „So buchen“ noch ein Ja, und die Karte nennt den Grund. Gebucht
   wird weiter der gespeicherte Vorschlag, nie `ansicht`. Solange Claude antwortet, sind die Felder dieses Belegs gesperrt, weil
   der Dienst nur den Stand beim Absenden kennt. Eine ausgefüllte Konto-Aufteilung und von Hand geänderte Teile überstehen auch
-  einen neuen Vorschlag mit einem Satz; sonst trägt ein neuer Vorschlag wie bisher seine Werte sichtbar in die Felder ein.
+  einen neuen Vorschlag mit einem Satz, ein eigener Hinweis einen mit Teilen, und was vor dem Laden des Verlaufs eingegeben
+  wurde, bleibt stehen; sonst trägt ein neuer Vorschlag wie bisher seine Werte sichtbar in die Felder ein.
   Verworfen: nur ein Merker „geändert“ aus der Seite (der Dienst könnte ihn nicht prüfen) und die geänderten Werte auf ein Ja
   buchen (ein Ja gilt dem Vorschlag von Claude, nicht der Ansicht).
 - **Nur Namen (#479):** Antworten nennen Lieferant, Konto und Steuer so, wie sie in der Ansicht stehen. Nennt Claude trotzdem
