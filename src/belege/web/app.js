@@ -2106,14 +2106,17 @@ function gespraechMarken() {
   }
 }
 /** #479: Ansicht zur Form des Vorschlags: Teile öffnen die Steuer-Aufteilung (#480) auch bei einem erkannten Satz. Zurück
- * auf einen Satz nur bei einer neuen Antwort, damit ein geladener Verlauf keine Aufteilung von Hand aufhebt. */
+ * auf einen Satz nur bei einer neuen Antwort oder wenn die Teile von Claude stammen, damit ein geladener Verlauf keine
+ * Aufteilung von Hand aufhebt. */
 function gespraechAnsicht(b, v, neu) {
   if (v.teile && b.betrag > 0) {
     if (!mehrere(b)) steuerMehrere(b);
     b.teile = v.teile;
-  } else if (!v.teile && mehrere(b) && b.steuerVorher !== undefined && neu) {
+    b.teileVonClaude = true;
+  } else if (!v.teile && mehrere(b) && b.steuerVorher !== undefined && (neu || b.teileVonClaude)) {
     b.steuer = b.steuerVorher;
     b.teile = null;
+    b.teileVonClaude = false;
   } else return;
   teileAufbauen(b);
   kontenAufbauen(b, false);

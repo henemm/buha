@@ -345,3 +345,28 @@ def test_479_attrappe_claude_schlaegt_zwei_saetze_vor(speicher):
                                                                  "vorschlag": None}], aufruf=aufruf)
     assert erg["art"] == "antwort" and [(t["schluessel"], t["betrag"], t["steuer"]) for t in erg["vorschlag"]["teile"]] == \
         [("402", 10000, 654), ("", 1900, 0)]
+
+
+@pytest.mark.parametrize("betrag", [10 ** 30, 11901, -(10 ** 30)])
+def test_479_riesiger_teilbetrag_ist_fehler_statt_ausnahme(speicher, betrag):
+    teile = [{"schluessel": "402", "betrag": betrag}, {"schluessel": "", "betrag": 11900 - betrag}]
+    assert _pruefe_479(speicher, {**VORSCHLAG_479, "teile": teile}) == {"art": "fehler", "text": "auswahl"}
+
+
+@pytest.mark.parametrize("text, soll", [
+    # Beträge, Belegnummern und Jahre bleiben, auch wenn eine Kontonummer gleich lautet
+    ("Der Teil kostet 4964 EUR, also 4964 € oder EUR 4964.", None),
+    ("Rechnung 4964, Rechnungsnummer: 4964 und Beleg Nr. 4964.", None),
+    ("Rechnung vom Mai 2026, gültig bis 2026.", None),
+    # Konten, Lieferanten und Schlüssel werden Namen
+    ("Mit 4964 ist das Konto gemeint, Konto Nr. 4964.", "Mit „Software und Lizenzen“ ist das Konto gemeint, Konto „Software und Lizenzen“."),
+    ("Konto 2026 passt.", "Konto „Sonstiges“ passt."),
+    ("Konto 4964 (Software und Lizenzen).", "Konto „Software und Lizenzen“."),
+    ("Software und Lizenzen (4964).", "Software und Lizenzen."),
+    ("Schlüssel 402 und 401, Steuerschlüssel: 402.", "„7 % Vorsteuer“ und „19 % Vorsteuer“, „7 % Vorsteuer“."),
+    ("7 % Vorsteuer (402).", "7 % Vorsteuer."),
+])
+def test_479_nur_namen_laesst_betraege_belegnummern_und_jahre_stehen(speicher, text, soll):
+    auswahl = _auswahl(speicher)
+    auswahl = {**auswahl, "konten": [*auswahl["konten"], {"nummer": 2026, "name": "Sonstiges"}]}
+    assert bg._nur_namen(text, auswahl) == (soll or text)
