@@ -1053,10 +1053,8 @@ GESPRAECH_MAX = 500  # #459: Zeichen einer Nachricht des Betreibers
 def _gespraech_buchen(s: buchungen.Speicher, sha: str, vorschlag: dict, jetzt: str) -> bool:
     """#459: bucht den gespeicherten Vorschlag über `entscheide` (Werte prüft der Speicher gegen die Auswahl) und hängt die
     Tatsache an; True, wenn eine Regel entstand. #479: mit Teilen wie die Steuer-Aufteilung von Hand (#3)."""
-    teile = vorschlag.get("teile")
-    regel = s.entscheide(sha, vorschlag["lieferant"]["nummer"], vorschlag["konto"]["nummer"],
-                         buchungen.MEHRERE if teile else vorschlag["steuer"]["schluessel"], jetzt,
-                         teile=[{k: t[k] for k in ("schluessel", "betrag", "steuer")} for t in teile] if teile else None)
+    w = buchung_gespraech.werte(vorschlag)
+    regel = s.entscheide(sha, w["lieferant"], w["konto"], w["steuer"], jetzt, teile=w.get("teile"))
     try:
         s.sage(sha, "gebucht", buchung_gespraech.gebucht_text(vorschlag, regel), jetzt, vorschlag=vorschlag)
     except sqlite3.OperationalError:  # gebucht ist gebucht; nur die Tatsache fehlt im Verlauf
@@ -1069,12 +1067,14 @@ def _ohne_teile(verlauf: list[dict]) -> list[dict]:
     return [{**e, "vorschlag": None} if (e["vorschlag"] or {}).get("teile") else e for e in verlauf]
 
 
-def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteilung: bool | None) -> dict:
+def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteilung: bool | None,
+                       ansicht: dict | None) -> dict:
     """#459: ein Schritt im Gespräch, synchron (im Thread): `text` None ist der Knopf „So buchen“. Ein kurzes Ja auf einen
     Vorschlag bucht ohne Claude; sonst fragt Claude. _Abbruch bei unbekanntem, entschiedenem oder markiertem Beleg, ohne
     Vorschlag zum Buchen und wenn Claude abgeschaltet ist; dann ist nichts gespeichert. #483: `aufteilung` sagt, ob in der
-    Ansicht die Steuer-Aufteilung offen ist; dann bucht nur ein Vorschlag mit mindestens zwei Teilen. None ist eine alte, noch
-    offene Seite: Sie bucht nie."""
+    Ansicht die Steuer-Aufteilung offen ist; dann bucht nur ein Vorschlag mit mindestens zwei Teilen. #485: `ansicht` ist,
+    was „Stimmt so“ buchen würde; weicht es vom Vorschlag ab, bucht das Gespräch nichts. Fehlt eine der Angaben, ist es eine
+    alte, noch offene Seite: Sie bucht nie."""
     k = app[KONFIG]
     zeit = lambda: datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")  # noqa: E731
     s = buchungen.Speicher(_buchungen_db(k))
@@ -1099,17 +1099,22 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteil
     kurz = text is None or buchung_gespraech.ist_ja(text)
     if text is None and vorschlag is None:
         raise _Abbruch(409, "kein-vorschlag")
-    if kurz and vorschlag and aufteilung is None:
+    alt = aufteilung is None or ansicht is None
+    if kurz and vorschlag and alt:
         return veraltet(verlauf)
-    gesperrt = bool(vorschlag) and (aufteilung or kontext["mehrere"]) and len(vorschlag.get("teile") or []) < 2
+    gesperrt = None  # sonst der Grund, warum nur „Stimmt so“ bucht
+    if vorschlag and (aufteilung or kontext["mehrere"]) and len(vorschlag.get("teile") or []) < 2:
+        gesperrt = "mehrere"
+    elif vorschlag and not alt and not buchung_gespraech.gleich(vorschlag, ansicht):
+        gesperrt = "geaendert"
     if text is None and gesperrt:
-        raise _Abbruch(409, "mehrere")
+        raise _Abbruch(409, gesperrt)
     if not (kurz and vorschlag) and not k.hinweis_claude:
         raise _Abbruch(503, "aus")
     if text is not None:
         s.sage(sha, "betreiber", text, zeit())
     if kurz and gesperrt:
-        s.sage(sha, "fehler", "mehrere", zeit())
+        s.sage(sha, "fehler", gesperrt, zeit())
         return {"verlauf": s.gespraech(sha), "gebucht": False}
     if not (kurz and vorschlag):
         verlauf = s.gespraech(sha)
@@ -1120,10 +1125,10 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteil
                                       zeitgrenze=k.hinweis_zeitgrenze)
         if erg["art"] == "buchen" and (vorschlag is None or buchung_gespraech.mit_einwand(text)):
             erg = {"art": "fehler", "text": "kein-vorschlag" if vorschlag is None else "einwand"}
-        if erg["art"] == "buchen" and aufteilung is None:
+        if erg["art"] == "buchen" and alt:
             return veraltet(s.gespraech(sha))
         if erg["art"] == "buchen" and gesperrt:
-            erg = {"art": "fehler", "text": "mehrere"}
+            erg = {"art": "fehler", "text": gesperrt}
         if erg["art"] != "buchen":
             s.sage(sha, "claude" if erg["art"] == "antwort" else "fehler", erg["text"], zeit(), vorschlag=erg.get("vorschlag"),
                    modell=erg.get("modell"))
@@ -1166,7 +1171,8 @@ async def buchung_gespraech_lesen(anfrage: web.Request) -> web.Response:
 
 async def buchung_gespraech_schicken(anfrage: web.Request) -> web.Response:
     """POST /api/buchungen/{sha256}/claude (#459, ADR-0048) mit {text} (1 bis 500 Zeichen) oder {buchen: true} (Knopf
-    „So buchen“), dazu {aufteilung: true|false} (#483: Steuer-Aufteilung offen; ohne die Angabe bucht nichts):
+    „So buchen“), dazu {aufteilung: true|false} (#483: Steuer-Aufteilung offen) und {ansicht: {…}} (#485: was „Stimmt so“
+    buchen würde, Form wie …/entscheiden); ohne beide Angaben bucht nichts, bei Abweichung vom Vorschlag 409 „geaendert“:
     200 {verlauf, gebucht[, regel]}. Unbekannt 404, entschieden/markiert/ohne Vorschlag 409, Claude aus 503,
     Abnahme-Instanz 403, je Beleg nur ein Schritt zugleich (409 „laeuft“)."""
     k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
@@ -1178,9 +1184,9 @@ async def buchung_gespraech_schicken(anfrage: web.Request) -> web.Response:
         d = await anfrage.json()
     except ValueError:
         d = None
-    aufteilung = d.pop("aufteilung", None) if isinstance(d, dict) else None
+    aufteilung, ansicht = (d.pop(n, None) if isinstance(d, dict) else None for n in ("aufteilung", "ansicht"))
     text = d.get("text") if isinstance(d, dict) else None
-    if aufteilung is not None and not isinstance(aufteilung, bool):
+    if aufteilung is not None and not isinstance(aufteilung, bool) or ansicht is not None and not isinstance(ansicht, dict):
         return _json({"fehler": "werte"}, 400)
     if isinstance(d, dict) and set(d) == {"buchen"} and d["buchen"] is True:
         text = None
@@ -1192,7 +1198,7 @@ async def buchung_gespraech_schicken(anfrage: web.Request) -> web.Response:
         return _json({"fehler": "laeuft"}, 409)
     laufend.add(sha)
     try:
-        return _json(await asyncio.to_thread(_gespraech_schritt, anfrage.app, sha, text, aufteilung))
+        return _json(await asyncio.to_thread(_gespraech_schritt, anfrage.app, sha, text, aufteilung, ansicht))
     except _Abbruch as ab:
         if ab.status == 404:
             raise web.HTTPNotFound() from None
