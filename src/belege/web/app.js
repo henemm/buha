@@ -1836,33 +1836,23 @@ function kontenRechnen() {
 function steuerTeilenMoeglich() {
   return konten.length >= 2 && konten.length <= 3 && konten[0].wahl.value && konten.every(z => z.wahl.value === konten[0].wahl.value && z.cent > 0);
 }
-<<<<<<< HEAD
-/** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen. #482: Lieferant und übrige Eingaben bleiben
- *  stehen (kein buchungZeigen); nur die gewählte Steuer steht im ersten Teil, die anderen Sätze sind offen. */
-=======
 /** #480: Der Beleg gilt ab jetzt als „mehrere Steuersätze“; der eine Satz bleibt gemerkt (#479: Rückweg im Gespräch). */
 function steuerMehrere(b) {
   b.steuerVorher = b.steuer;
   b.steuer = { schluessel: 'mehrere', text: b.steuer?.text ?? '' };
 }
-/** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen; der Satz des Belegs steht zuerst, die anderen sind frei. */
->>>>>>> 3aae9e5 (fix: Vorschlag mit Teilen öffnet die Steuer-Aufteilung auch bei einem erkannten Satz (#479))
+/** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen. #482: Lieferant und übrige Eingaben bleiben
+ *  stehen (kein buchungZeigen); nur die gewählte Steuer steht im ersten Teil, die anderen Sätze sind offen. */
 function steuerTeilen(betraege = null) {
   const b = pruefListe[pruefI], wahl = $('#wahlSteuer').value, erster = ['k401', 'k402', 'k'].includes(wahl) ? wahl.slice(1) : SATZ_OFFEN;
   const nummer = betraege ? konten[0].wahl.value : $('#wahlKonto').value;
   b.konto = auswahl.konten.find(x => String(x.nummer) === nummer) ?? b.konto;
-<<<<<<< HEAD
   b.teile = (betraege ?? [null, null]).map((c, i) => ({ schluessel: i ? SATZ_OFFEN : erster, betrag: c }));
-  b.steuer = { schluessel: 'mehrere', text: b.steuer?.text ?? '' };
+  steuerMehrere(b);
   $('#wahlKonto').value = nummer;
   hwLeeren(); // eine noch laufende Deutung ändert nach dem Wechsel nichts mehr
   kontenAufbauen(b, false);
   teileAufbauen(b);
-=======
-  b.teile = (betraege ?? [null, null]).map((c, i) => ({ schluessel: reihe[i], betrag: c }));
-  steuerMehrere(b);
-  buchungZeigen();
->>>>>>> 3aae9e5 (fix: Vorschlag mit Teilen öffnet die Steuer-Aufteilung auch bei einem erkannten Satz (#479))
   teile?.[0]?.betrag.focus();
 }
 $('#kontenSteuerTeilen').addEventListener('click', () => steuerTeilen(konten.map(z => z.cent)));
@@ -2118,8 +2108,9 @@ function gespraechAnsicht(b, v, neu) {
     b.teile = null;
     b.teileVonClaude = false;
   } else return;
-  teileAufbauen(b);
+  hwLeeren(); // wie beim Wechsel von Hand (#482)
   kontenAufbauen(b, false);
+  teileAufbauen(b);
 }
 /** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. */
 function gespraechUebernehmen(b, neu = false) {
