@@ -129,10 +129,10 @@ def _wert(nummer, liste: list[dict], feld: str) -> dict | None:
 def _teile(teile, auswahl: dict, betrag: int | None) -> list[dict] | None:
     """#479: die Teile mit berechneter Steuer und Steuertext, wenn sie den Regeln der Steuer-Aufteilung von Hand (#3,
     `buchungen._pruefe_teile`) genügen; sonst None."""
-    if not isinstance(teile, list) or not all(isinstance(t, dict) and set(t) == {"schluessel", "betrag"} for t in teile):
+    if betrag is None or not isinstance(teile, list) or not all(isinstance(t, dict) and set(t) == {"schluessel", "betrag"} for t in teile):
         return None
     if not all(isinstance(t["schluessel"], str) and t["schluessel"] in buchungen.SATZ_JE_SCHLUESSEL and
-               buchungen._ganz_cent(t["betrag"]) for t in teile):
+               buchungen._ganz_cent(t["betrag"]) and 0 < t["betrag"] <= betrag for t in teile):
         return None
     mit = [{**t, "steuer": buchungen.berechnete_steuer(t["betrag"], buchungen.SATZ_JE_SCHLUESSEL[t["schluessel"]])}
            for t in teile]
@@ -160,17 +160,38 @@ def _vorschlag(v, auswahl: dict, mehrere: bool, betrag: int | None, waehrung: st
     return None if None in werte.values() else werte
 
 
-_NUMMER = re.compile(r"(?<![\w.,/-])(\d{4,5})(?![\w/-]|[.,]\d)")
-_SCHLUESSEL = re.compile(r"(?:Steuer-?)?[Ss]chlüssel\s+(\d{2,3})(?!\w|[.,]\d)")
+_NUMMER = re.compile(r"(?:\b(?:Nr\.|Nummer)\s*)?(?<![\w.,/-])(\d{4,5})(?![\w/-]|[.,]\d)")
+_KONTO_DAVOR = re.compile(r"(?:konto|kontos|konten|lieferant|lieferanten|kreditor)\W*$", re.I)
+_KEINE_NUMMER_DAVOR = re.compile(r"(?:€|\b[A-Z]{3}|\b(?i:rechnung|beleg|bestellung|auftrag|ticket|buchung)\w*)\W*$|[-#]\s*$")
+_WAEHRUNG_DANACH = re.compile(r"\s*(?:€|Euro\b|Cent\b|[A-Z]{3}\b)")
+_SCHLUESSEL = re.compile(r"(?:Steuer-?)?[Ss]chlüsseln?:?\s+(\d{2,3}(?:(?:, | und | oder | bzw\. )\d{2,3})*)(?!\w|[.,]\d|\s*(?:€|%|EUR))")
+_KLAMMER = re.compile(r"\((\d{3})\)")
 
 
 def _nur_namen(text: str, auswahl: dict) -> str:
     """#479, Regel vor Modell: Nummern von Konten und Lieferanten aus der Auswahl und Steuer-Schlüssel, die Claude trotz
-    Anweisung nennt, werden zu den Namen, die der Betreiber in der Ansicht sieht."""
+    Anweisung nennt, werden zu den Namen, die der Betreiber in der Ansicht sieht. Beträge, Belegnummern und Jahre bleiben."""
     namen = {str(x["nummer"]): x["name"] for x in auswahl["konten"] + auswahl["lieferanten"] if x["name"]}
     steuer = {x["schluessel"]: x["text"] for x in auswahl["steuer"] if x["schluessel"]}
-    text = _SCHLUESSEL.sub(lambda m: f"„{steuer[m[1]]}“" if m[1] in steuer else m[0], text)
-    return _NUMMER.sub(lambda m: f"„{namen[m[1]]}“" if m[1] in namen else m[0], text)
+
+    def nummer(m: re.Match) -> str:
+        davor, danach = text[:m.start()], text[m.end():]
+        konto = _KONTO_DAVOR.search(davor)
+        if m[1] not in namen or _WAEHRUNG_DANACH.match(danach) or \
+                not konto and (_KEINE_NUMMER_DAVOR.search(davor) or 1900 <= int(m[1]) <= 2099):
+            return m[0]
+        return f"„{namen[m[1]]}“"
+
+    def schluessel(m: re.Match) -> str:
+        nummern = re.findall(r"\d+", m[1])
+        return re.sub(r"\d+", lambda n: f"„{steuer[n[0]]}“", m[1]) if all(n in steuer for n in nummern) else m[0]
+
+    text = _SCHLUESSEL.sub(schluessel, text)
+    text = _KLAMMER.sub(lambda m: f"(„{steuer[m[1]]}“)" if m[1] in steuer else m[0], text)
+    text = _NUMMER.sub(nummer, text)
+    for name in {*namen.values(), *steuer.values()}:  # „Name (4930)“ und „Konto 4930 (Name)“: der Name steht nur einmal
+        text = text.replace(f"{name} („{name}“)", name).replace(f"„{name}“ ({name})", f"„{name}“")
+    return text
 
 
 def pruefe(ausgabe: str, auswahl: dict, mehrere: bool, modell: str, *, betrag: int | None = None,

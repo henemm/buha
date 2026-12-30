@@ -1,5 +1,6 @@
 """#460: Oberfläche „Mit Claude besprechen“ in der Prüfansicht (Variante A aus #459, Texte wörtlich). Claude ist eine
 Attrappe (`hinweis_claude.rufe`), alle Namen und Daten erfunden."""
+import asyncio
 import sqlite3
 
 import pytest
@@ -334,3 +335,33 @@ async def test_479_teile_schliessen_eine_offene_konto_aufteilung(pruef_seite, mo
     await _aufgeteilt_479(seite, ["100,00", "19,00"])
     await expect(seite.locator("#konten")).to_be_hidden()
     await expect(stimmt(seite)).to_be_enabled()
+
+
+async def test_479_antwort_mit_einem_satz_nach_dem_weiterblaettern_hebt_claudes_teile_auf(pruef_seite, monkeypatch):
+    """Felder und Karte dürfen nie Verschiedenes zeigen: Die Antwort kam an, während ein anderer Beleg offen war."""
+    from test_oberflaeche import baumarkt_119
+
+    seite = await pruef_seite([baumarkt_119(), baumarkt_119("zweiter.pdf", datum="2026-12-11", rechnungsnummer="B-120")])
+    seite.m.konfig.hinweis_claude = True
+    _claude_206(monkeypatch, EINZEL_TEILE_479, EINZEL_479)
+    await oeffne_pruefen(seite)
+    await _fragen(seite, "Wie buche ich das?")
+    await _aufgeteilt_479(seite, ["100,00", "19,00"])
+    gehalten = asyncio.Event()
+
+    async def halten(route):
+        antwort = await route.fetch()
+        await gehalten.wait()
+        await route.fulfill(response=antwort)
+
+    await seite.route(lambda u: u.endswith("/claude"), lambda r: halten(r) if r.request.method == "POST" else r.continue_())
+    await _fragen(seite, "Nein, alles mit 19 %")
+    await seite.locator("#pruefNach").click()
+    await expect(seite.locator("#steuerZeile")).to_be_visible()
+    async with seite.expect_response(lambda a: a.request.method == "POST"):
+        gehalten.set()
+    await seite.locator("#pruefVor").click()
+    await expect(kasten(seite).locator("li.karte")).to_have_count(2)
+    await expect(seite.locator("#aufteilen")).to_be_hidden()
+    await expect(seite.locator("#steuerZeile")).to_be_visible()
+    await expect(seite.locator("#wahlSteuer")).to_have_value("k401")
