@@ -145,7 +145,7 @@ async def _haelt_an(seite):
         await frei.wait()
         await route.continue_()
 
-    await seite.route("**/api/buchungen/*/claude", halten)
+    await seite.route("**/api/buchungen/*/claude*", halten)
     return frei
 
 

@@ -1064,6 +1064,11 @@ def _gespraech_buchen(s: buchungen.Speicher, sha: str, vorschlag: dict, jetzt: s
     return regel
 
 
+def _ohne_teile(verlauf: list[dict]) -> list[dict]:
+    """#483: Verlauf für eine alte, noch offene Seite: Einen Vorschlag mit Teilen (#479) kann sie nicht zeichnen."""
+    return [{**e, "vorschlag": None} if (e["vorschlag"] or {}).get("teile") else e for e in verlauf]
+
+
 def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteilung: bool | None) -> dict:
     """#459: ein Schritt im Gespräch, synchron (im Thread): `text` None ist der Knopf „So buchen“. Ein kurzes Ja auf einen
     Vorschlag bucht ohne Claude; sonst fragt Claude. _Abbruch bei unbekanntem, entschiedenem oder markiertem Beleg, ohne
@@ -1076,7 +1081,7 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteil
 
     def veraltet(verlauf: list[dict]) -> dict:
         # Nicht gespeichert; Rolle „gebucht“, weil eine alte Seite deren Text wörtlich als Zeile zeigt.
-        return {"verlauf": [*verlauf, {"rolle": "gebucht", "text": texte_de.GESPRAECH["veraltet"], "vorschlag": None,
+        return {"verlauf": [*_ohne_teile(verlauf), {"rolle": "gebucht", "text": texte_de.GESPRAECH["veraltet"], "vorschlag": None,
                                        "zeitpunkt": zeit()}], "gebucht": False}
     try:
         kontext = s.kontext(sha)
@@ -1122,7 +1127,10 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteil
         if erg["art"] != "buchen":
             s.sage(sha, "claude" if erg["art"] == "antwort" else "fehler", erg["text"], zeit(), vorschlag=erg.get("vorschlag"),
                    modell=erg.get("modell"))
-            return {"verlauf": s.gespraech(sha), "gebucht": False}
+            if aufteilung is None and (erg.get("vorschlag") or {}).get("teile"):
+                return veraltet(s.gespraech(sha))
+            verlauf = s.gespraech(sha)
+            return {"verlauf": _ohne_teile(verlauf) if aufteilung is None else verlauf, "gebucht": False}
     try:
         regel = _gespraech_buchen(s, sha, vorschlag, zeit())
     except KeyError:
@@ -1133,7 +1141,8 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteil
 
 
 async def buchung_gespraech_lesen(anfrage: web.Request) -> web.Response:
-    """GET /api/buchungen/{sha256}/claude (#459): 200 {"verlauf": [{rolle, text, vorschlag, zeitpunkt}]}; unbekannt 404."""
+    """GET /api/buchungen/{sha256}/claude (#459): 200 {"verlauf": [{rolle, text, vorschlag, zeitpunkt}]}; unbekannt 404.
+    Vorschläge mit Teilen nur mit `?teile=1` (#483: alte Seiten schicken das nicht)."""
     k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
     if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
         raise web.HTTPNotFound()
@@ -1144,7 +1153,8 @@ async def buchung_gespraech_lesen(anfrage: web.Request) -> web.Response:
             s.kontext(sha)
         except KeyError:
             return None
-        return s.gespraech(sha)
+        verlauf = s.gespraech(sha)
+        return verlauf if anfrage.query.get("teile") == "1" else _ohne_teile(verlauf)
     try:
         verlauf = await asyncio.to_thread(lesen)
     except (sqlite3.Error, OSError):

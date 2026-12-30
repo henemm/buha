@@ -94,7 +94,7 @@ async def _weg_und_zurueck(seite):
     await seite.locator("#pruefNach").click()
     await expect(seite.locator("#pruefStand")).to_have_text("2 von 2")
     await expect(seite.locator("#aufteilen")).to_be_hidden()
-    async with seite.expect_response(lambda a: a.url.endswith("/claude")):
+    async with seite.expect_response(lambda a: "/claude" in a.url):
         await seite.locator("#pruefVor").click()
     await expect(seite.locator("#pruefStand")).to_have_text("1 von 2")
 
@@ -205,8 +205,47 @@ async def test_483_alte_seite_zeigt_den_satz(pruef_seite, monkeypatch):
         d.pop("aufteilung")
         await route.continue_(post_data=json.dumps(d))
 
-    await seite.route("**/api/buchungen/*/claude", alt)
+    await seite.route("**/api/buchungen/*/claude*", alt)
     await _fragen(seite, "Was ist das?")
     await kasten(seite).get_by_role("button", name="So buchen").click()
     await expect(kasten(seite).locator(".hinweis-verlauf li").last).to_contain_text("Noch nicht gebucht: Diese Seite ist noch die alte Version.")
     assert entscheidungen(seite) == []
+
+
+# ---- Gegenprüfung ------------------------------------------------------------------------------------------------------
+
+async def test_483_f1_wiederholter_vorschlag_nach_dem_blaettern_steht_wieder_in_den_feldern(pruef_seite, monkeypatch):
+    _claude_206(monkeypatch, EINZEL_TEILE_479)  # antwortet jedes Mal gleich
+    seite = await pruefen_mit(pruef_seite, ZWEI)
+    seite.m.konfig.hinweis_claude = True
+    await _fragen(seite, "Wie buche ich das?")
+    await expect(teil_zeilen(seite)).to_have_count(2)
+    await teil_tippen(seite, 0, "betrag", "90,00")
+    await _weg_und_zurueck(seite)
+    await _fragen(seite, "Nimm wieder deine Aufteilung")
+    await expect(kasten(seite).locator("li.karte")).to_have_count(2)
+    assert [t[:2] for t in await _teile(seite)] == [["402", "100,00"], ["", "19,00"]]
+
+
+async def test_483_f2_aufteilung_von_hand_bleibt_auch_nach_claudes_teilen(pruef_seite, monkeypatch):
+    seite = await _vorschlag_dann_aufteilung(pruef_seite, monkeypatch, VORSCHLAG_459, EINZEL_TEILE_479, VORSCHLAG_459)
+    await _fragen(seite, "Und mit zwei Sätzen?")
+    await expect(kasten(seite).locator("li.karte")).to_have_count(2)
+    await teil_tippen(seite, 0, "betrag", "90,00")
+    await _fragen(seite, "Welches Konto passt?")
+    await expect(kasten(seite).locator("li.karte")).to_have_count(3)
+    assert [t[:2] for t in await _teile(seite)] == [["402", "90,00"], ["", "19,00"]]
+    await expect(kasten(seite).get_by_role("button", name="So buchen")).to_have_count(0)
+
+
+async def test_483_f3_alte_seite_bekommt_keinen_vorschlag_mit_teilen(buchungen_client, monkeypatch):
+    c = await _client_459(buchungen_client, [baumarkt_119()])
+    _claude_206(monkeypatch, EINZEL_TEILE_479)
+    sha = c.sha["baumarkt-119.pdf"]
+    pfad = f"/api/buchungen/{sha}/claude"
+    d = await (await c.post_an(pfad, json={"text": "Was ist das?"})).json()
+    assert d["verlauf"][-1]["text"].startswith("Noch nicht gebucht: Diese Seite ist noch die alte Version.")
+    assert [e["vorschlag"] for e in d["verlauf"]] == [None, None, None]
+    alt = await (await c.get(pfad, headers=c.kopf)).json()
+    neu = await (await c.get(pfad + "?teile=1", headers=c.kopf)).json()
+    assert alt["verlauf"][1]["vorschlag"] is None and len(neu["verlauf"][1]["vorschlag"]["teile"]) == 2

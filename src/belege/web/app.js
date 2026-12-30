@@ -2119,9 +2119,8 @@ function gespraechMarken() {
  * auf einen Satz nur, wenn die Teile von Claude stammen; eine Aufteilung von Hand hebt kein Vorschlag auf (#483). */
 function gespraechAnsicht(b, v) {
   if (v.teile && b.betrag > 0) {
-    if (!mehrere(b)) steuerMehrere(b);
+    if (!mehrere(b)) { steuerMehrere(b); b.teileVonClaude = true; }
     b.teile = v.teile;
-    b.teileVonClaude = true;
   } else if (!v.teile && mehrere(b) && b.steuerVorher !== undefined && b.teileVonClaude) {
     b.steuer = b.steuerVorher;
     b.teile = null;
@@ -2133,9 +2132,9 @@ function gespraechAnsicht(b, v) {
 /** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. #483: Stand er
  *  vor dem Blättern schon in den Feldern, bleiben die Eingaben von danach. */
 function gespraechUebernehmen(b) {
-  const v = gespraechAktiv(gespraechVerlauf), kennung = JSON.stringify(v);
-  const behalten = !!b.eingaben && mehrere(b) && b.uebernommen === kennung;
-  b.uebernommen = kennung;
+  const v = gespraechAktiv(gespraechVerlauf), stelle = gespraechVerlauf.findIndex(e => v && e.vorschlag === v); // der Verlauf wächst nur
+  const behalten = !!b.eingaben && mehrere(b) && b.uebernommen === stelle;
+  b.uebernommen = stelle;
   if (v && !behalten) gespraechAnsicht(b, v);
   gespraechVorschlag = v && !!v.teile === mehrere(b) ? v : null;
   if (gespraechVorschlag && !behalten) for (const [id, wert] of gespraechFelder(gespraechVorschlag)) $(id).value = wert(gespraechVorschlag);
@@ -2191,7 +2190,7 @@ async function gespraechLaden(b) {
   gespraechMarken();
   gespraechZeigen();
   let daten;
-  try { daten = await holen('/api/buchungen/' + b.sha256 + '/claude'); } catch (ex) {
+  try { daten = await holen('/api/buchungen/' + b.sha256 + '/claude?teile=1'); } catch (ex) {
     if (ex instanceof NichtAngemeldet) anmeldungZeigen();
     return;
   }
