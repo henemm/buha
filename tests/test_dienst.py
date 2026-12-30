@@ -337,6 +337,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.38.punkt.1": "In seinen Antworten nennt Claude nur die Namen, die du in der Ansicht siehst, und duzt dich.",
     "notiz.39.satz": "In der Steuer-Aufteilung bucht das Gespräch nichts mehr mit nur einem Steuersatz.",  # #483
     "notiz.39.punkt.1": "Auch ein Ja im Gespräch bucht dort nur einen Vorschlag mit mehreren Steuersätzen. Beim Blättern bleiben Lieferant, Konto und Beträge der Aufteilung stehen.",
+    "notiz.40.satz": "Was du beim Prüfen von Hand änderst oder aufteilst, bucht nur noch „Stimmt so“.",  # #485
+    "notiz.40.punkt.1": "Weichen deine Eingaben vom Vorschlag im Gespräch ab, verschwindet dort „So buchen“, und ein Ja bucht nichts. Solange dort eine Antwort aussteht, lassen sich die Felder nicht ändern.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
@@ -356,6 +358,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "gespraech.fehler.kein-vorschlag": "Noch nicht gebucht: Es gibt keinen Vorschlag von Claude.",
     "gespraech.fehler.einwand": "Noch nicht gebucht: Schreib, was anders sein soll.",
     "gespraech.fehler.mehrere": "Bei mehreren Steuersätzen buchst du mit „Stimmt so“.",
+    "gespraech.fehler.geaendert": "Deine Eingaben weichen vom Vorschlag ab. Du buchst sie mit „Stimmt so“.",  # #485
     "gespraech.fehler.sonst": "Claude hat nicht verständlich geantwortet. Frag bitte noch einmal.",
         "regeln.zweck": "{name} · Zweck enthält „{zweck}“",  # #351
         "zahlung.hinweis.zweck": " Gilt für alle Zahlungen an {name}, in deren Verwendungszweck „{zweck}“ steht; andere Zahlungen dorthin brauchen weiter einen Beleg.",

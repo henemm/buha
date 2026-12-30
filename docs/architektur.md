@@ -279,6 +279,7 @@ Schlüssel mit Zahl, Beispiele), zum Hinweis des Betreibers passende Konten vorn
   trägt statt `steuer` die Teile (`teile: [{schluessel, betrag, steuer, text}]`, `waehrung`) und bucht wie die
   Steuer-Aufteilung von Hand, auch bei nur einem erkannten Satz (#480). Jeder Schritt trägt
   `aufteilung` (#483): Ist sie offen, bucht nur ein Vorschlag mit mindestens zwei Teilen (sonst 409 bzw. Eintrag `mehrere`);
+  dazu `ansicht` (#485): was „Stimmt so“ buchen würde; weicht es vom Vorschlag ab, 409 bzw. Eintrag `geaendert`;
   fehlt die Angabe, bucht nichts, und eine nicht gespeicherte Zeile nennt den Grund. Vorschläge mit Teilen
   liefert GET nur mit `?teile=1` (alte Seiten können sie nicht zeichnen).
 

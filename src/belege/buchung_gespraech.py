@@ -67,6 +67,22 @@ def letzter_vorschlag(verlauf: list[dict]) -> dict | None:
     return None
 
 
+def werte(vorschlag: dict) -> dict:
+    """Was der Vorschlag bucht, in der Form von „Stimmt so“ (POST …/entscheiden)."""
+    teile = vorschlag.get("teile")
+    return {"lieferant": vorschlag["lieferant"]["nummer"], "konto": vorschlag["konto"]["nummer"],
+            "steuer": buchungen.MEHRERE if teile else vorschlag["steuer"]["schluessel"],
+            **({"teile": [{k: t[k] for k in ("schluessel", "betrag", "steuer")} for t in teile]} if teile else {})}
+
+
+def gleich(vorschlag: dict, ansicht: dict) -> bool:
+    """#485: „Stimmt so“ würde mit dem Stand der Ansicht genau dasselbe buchen; die Reihenfolge der Teile zählt nicht."""
+    soll = werte(vorschlag)
+    teile, ist = soll.pop("teile", []), dict(ansicht)
+    in_ansicht = ist.pop("teile", [])
+    return ist == soll and isinstance(in_ansicht, list) and len(in_ansicht) == len(teile) and all(t in in_ansicht for t in teile)
+
+
 def steuer_worte(vorschlag: dict) -> str:
     """Die Steuer des Vorschlags in Worten; #479 mit Teilen z. B. „7 % Vorsteuer auf 100,00 EUR und ohne Steuer auf …“."""
     if "teile" not in vorschlag:

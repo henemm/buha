@@ -1598,6 +1598,7 @@ function buchungZeigen() {
   hwLeeren();
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
+  felderSperren();
   gespraechLaden(b);
 }
 /** #483: In der geöffneten Steuer-Aufteilung (#480) bleiben Lieferant, Konto und Teile beim Blättern stehen; ohne sie setzt
@@ -1776,6 +1777,10 @@ function teileRechnen(gesamt = pruefListe[pruefI].betrag) {
   hinweisSetzen();
 }
 const teileGueltig = () => teile.gueltig;
+/** #485: Einmal angefasst, sind Claudes Teile eine Aufteilung von Hand; ein Vorschlag mit einem Satz hebt sie nicht auf (#483). */
+for (const art of ['input', 'change', 'click']) $('#aufteilen').addEventListener(art, e => {
+  if (art !== 'click' || e.target.closest('button')) pruefListe[pruefI].teileVonClaude = false;
+});
 $('#teilNeu').addEventListener('click', () => {
   const z = teilZeile(SATZ_OFFEN, null); // #482: kein Satz wird geraten
   teile.push(z);
@@ -1922,6 +1927,7 @@ async function hwDeuten(b, text, nr) {
 }
 $('#hinweisText').addEventListener('input', () => {
   const text = hwText();
+  hinweisSetzen(); // #485: ein eigener Hinweis geht nur mit dem Knopf #stimmt mit
   if (!text) return hwErgebnis(null); // leeres Feld: Zeile weg, die Auswahllisten bleiben, wie sie sind
   clearTimeout(hwUhr);
   const b = pruefListe[pruefI], nr = ++hwNr;
@@ -1939,6 +1945,7 @@ function hinweisSetzen() {
   $('#stimmt').disabled = pruefLaeuft || lieferantFehlt() || !$('#wahlKonto').value ||
     (konten ? !konten.gueltig : teile ? !teileGueltig() : !mehrere(b) && !$('#wahlSteuer').value);
   fehltZeigen(b);
+  gespraechPruefen(b);
 }
 /** #435 (BED-05): direkt am Knopf, welche Angabe zum Bestätigen noch fehlt; die leeren Felder sind markiert. */
 function fehltZeigen(b) {
@@ -2010,6 +2017,15 @@ function kurzMelden(a, b = null) {
   $('#leiste').hidden = false;
   leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
 }
+/** Was der Knopf #stimmt bucht; #485: Das Gespräch schickt dasselbe als Stand der Ansicht mit. */
+function stimmtWerte(b) {
+  const wer = neuGewaehlt() ? { neuer_lieferant: neuName() } : { lieferant: Number($('#wahlLieferant').value) }, hw = hwMitschicken();
+  return konten
+    ? { ...wer, konto: Number(b.konto?.nummer), steuer: b.steuer?.schluessel ?? null, // #8: Vorschlag des Belegs
+      teile: konten.map(z => ({ gegenkonto: Number(z.wahl.value), betrag: z.cent })), ...hw }
+    : { ...wer, konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value ? $('#wahlSteuer').value.slice(1) : null,
+      ...(teile ? { teile: teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, steuer: z.steuerCent })) } : {}), ...hw };
+}
 /** Der Knopf schickt die Werte der Auswahllisten; danach die nächste Buchung, nach der letzten die Liste (#80: nur eine Anfrage). */
 async function stimmtSo() {
   const b = pruefListe[pruefI];
@@ -2017,13 +2033,8 @@ async function stimmtSo() {
   pruefLaeuft = true;
   hinweisSetzen();
   $('#pruefMeldung').hidden = true;
-  const name = $('#wahlLieferant').selectedOptions[0].textContent, hw = hwMitschicken();
-  const wer = neuGewaehlt() ? { neuer_lieferant: neuName() } : { lieferant: Number($('#wahlLieferant').value) };
-  const [status, fehler, antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', konten
-    ? { ...wer, konto: Number(b.konto.nummer), steuer: b.steuer.schluessel, // #8: Vorschlag des Belegs
-      teile: konten.map(z => ({ gegenkonto: Number(z.wahl.value), betrag: z.cent })), ...hw }
-    : { ...wer, konto: Number($('#wahlKonto').value), steuer: mehrere(b) ? 'mehrere' : $('#wahlSteuer').value.slice(1),
-      ...(teile ? { teile: teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, steuer: z.steuerCent })) } : {}), ...hw });
+  const name = $('#wahlLieferant').selectedOptions[0].textContent;
+  const [status, fehler, antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/entscheiden', stimmtWerte(b));
   pruefLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   if (fehler === 'lieferant' && pruefListe[pruefI] === b) return lieferantVorhanden(antwort.lieferant);
@@ -2098,7 +2109,8 @@ for (const id of ['#wahlLieferant', '#wahlKonto', '#wahlSteuer']) $(id).addEvent
 
 // ---- Gespräch mit Claude (#460, Dienst #459, ADR-0048): Fragen zur Buchung, Claudes Vorschlag in den Feldern, Buchen auf ein Ja. ----
 let gespraechVerlauf = [], gespraechFuer = null, gespraechLaeuft = false, gespraechVorschlag = null;
-const GESPRAECH_FEHLER = ['zeitgrenze', 'nicht-erreichbar', 'kein-vorschlag', 'einwand', 'mehrere'];
+const GESPRAECH_FEHLER = ['zeitgrenze', 'nicht-erreichbar', 'kein-vorschlag', 'einwand', 'mehrere', 'geaendert'];
+let gespraechSperreGezeigt = null, gespraechWartet = null; // #485: Grund an der gezeigten Karte; Beleg, zu dem Claude antwortet
 const GESPRAECH_FELDER = [['#wahlLieferant', v => String(v.lieferant.nummer)], ['#wahlKonto', v => String(v.konto.nummer)],
   ['#wahlSteuer', v => 'k' + v.steuer.schluessel]];
 /** Der Vorschlag, den der Knopf an der Karte bucht: die letzte Antwort von Claude (Fehler zählen nicht), wenn sie einen trägt. */
@@ -2134,10 +2146,11 @@ function gespraechAnsicht(b, v) {
  *  vor dem Blättern schon in den Feldern, bleiben die Eingaben von danach. */
 function gespraechUebernehmen(b) {
   const v = gespraechAktiv(gespraechVerlauf), stelle = gespraechVerlauf.findIndex(e => v && e.vorschlag === v); // der Verlauf wächst nur
-  const behalten = !!b.eingaben && mehrere(b) && b.uebernommen === stelle;
+  const kontenVonHand = !!konten?.some(z => z.wahl.value || z.betrag.value.trim()); // #485: eine ausgefüllte Konto-Aufteilung bleibt
+  const behalten = kontenVonHand || (!!b.eingaben && mehrere(b) && b.uebernommen === stelle);
   b.uebernommen = stelle;
   if (v && !behalten) gespraechAnsicht(b, v);
-  gespraechVorschlag = v && !!v.teile === mehrere(b) ? v : null;
+  gespraechVorschlag = v && !kontenVonHand && !!v.teile === mehrere(b) ? v : null;
   if (gespraechVorschlag && !behalten) for (const [id, wert] of gespraechFelder(gespraechVorschlag)) $(id).value = wert(gespraechVorschlag);
   if (gespraechVorschlag) $('#lieferantNeuZeile').hidden = !neuGewaehlt();
   gespraechMarken();
@@ -2145,6 +2158,19 @@ function gespraechUebernehmen(b) {
 }
 /** #483: In der Steuer-Aufteilung bucht das Gespräch nur Vorschläge mit mindestens zwei Teilen; der Dienst prüft dasselbe. */
 const gespraechGesperrt = v => mehrere(pruefListe[pruefI]) && !(v.teile?.length > 1);
+/** #485: Die Karte bucht nur, wenn sie genau das bucht, was der Knopf #stimmt bucht; sonst der Grund. Der Dienst prüft dasselbe. */
+function gespraechSperre(b, v) {
+  if (gespraechGesperrt(v)) return 'mehrere';
+  const w = stimmtWerte(b), soll = v.teile ?? [], ist = w.teile ?? [];
+  const gleich = !w.hinweis && w.lieferant === v.lieferant.nummer && w.konto === v.konto.nummer && w.steuer === (v.teile ? 'mehrere' : v.steuer.schluessel)
+    && ist.length === soll.length && soll.every(t => ist.some(z => z.schluessel === t.schluessel && z.betrag === t.betrag && z.steuer === t.steuer));
+  return gleich ? null : 'geaendert';
+}
+/** #485: Nach jeder Eingabe; zeichnet nur, wenn die Karte ihren Knopf verliert oder zurückbekommt. */
+function gespraechPruefen(b) {
+  const v = gespraechFuer === b.sha256 && gespraechAktiv(gespraechVerlauf);
+  if (v && gespraechSperre(b, v) !== gespraechSperreGezeigt) gespraechZeigen();
+}
 function gespraechKarte(v, aktiv) {
   const li = el('li', 'karte');
   const steuer = v.teile ? v.teile.map(t => T['gespraech.teil'].replace('{steuer}', () => t.text)
@@ -2152,7 +2178,8 @@ function gespraechKarte(v, aktiv) {
   li.append(el('span', 'wer', T['gespraech.vorschlag']),
     ...[['lieferant', v.lieferant.name], ['konto', v.konto.name], ...steuer.map(w => ['steuer', w])]
       .map(([k, w]) => el('p', null, T['gespraech.' + k].replace('{wert}', () => w))));
-  if (aktiv && gespraechGesperrt(v)) li.append(el('p', 'leise', T['gespraech.fehler.mehrere']));
+  if (aktiv) gespraechSperreGezeigt = gespraechSperre(pruefListe[pruefI], v);
+  if (aktiv && gespraechSperreGezeigt) li.append(el('p', 'leise', T['gespraech.fehler.' + gespraechSperreGezeigt]));
   else if (aktiv) {
     const reihe = el('div', 'knoepfe'), knopf = el('button', 'btn primaer', T['gespraech.buchen']);
     knopf.type = 'button';
@@ -2201,15 +2228,22 @@ async function gespraechLaden(b) {
   gespraechZeigen(); // nach dem Übernehmen: die Karte richtet sich nach der Ansicht
 }
 /** #483: Solange eine Antwort aussteht, die noch buchen kann, öffnet sich keine Steuer-Aufteilung. */
-function gespraechLaeuftSetzen(an) {
+function gespraechLaeuftSetzen(an, b = null) {
   gespraechLaeuft = $('#steuerTeilenLink').disabled = $('#kontenSteuerTeilen').disabled = an;
+  gespraechWartet = b?.sha256 ?? null;
+  felderSperren();
+}
+/** #485: Ebenso ändern sich die Felder dieses Belegs nicht: Der Dienst kennt nur den Stand beim Absenden. */
+function felderSperren() {
+  const an = gespraechWartet !== null && pruefListe[pruefI]?.sha256 === gespraechWartet;
+  for (const e of $('#pruefKasten').querySelectorAll(':scope > :is(.feldzeile, .konten-link, .auf, .auf-aufheben)')) e.inert = an;
 }
 function gespraechMelden(schluessel) { $('#gespraechMeldung').textContent = T[schluessel]; $('#gespraechMeldung').hidden = false; }
 /** Eine Frage oder der Knopf an der Karte an den Dienst; gebucht geht es weiter wie nach der Entscheidung (stimmtSo). */
 async function gespraechSchicken(koerper) {
   const b = pruefListe[pruefI];
   if (!b || gespraechLaeuft) return;
-  gespraechLaeuftSetzen(true);
+  gespraechLaeuftSetzen(true, b);
   $('#gespraechMeldung').hidden = true;
   if (koerper.text) gespraechVerlauf = [...gespraechVerlauf, { rolle: 'betreiber', text: koerper.text, vorschlag: null }];
   if (koerper.text && $('#gespraechText').value.trim() === koerper.text) $('#gespraechText').value = ''; // #470: steht im Verlauf, also raus aus dem Feld
@@ -2217,7 +2251,7 @@ async function gespraechSchicken(koerper) {
   let status = 0, daten = {};
   try {
     const [a, d] = await anfrage('/api/buchungen/' + b.sha256 + '/claude', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...koerper, aufteilung: mehrere(b) }) }, jsonOderLeer, GRENZE_LANG_MS + 30000);
+      body: JSON.stringify({ ...koerper, aufteilung: mehrere(b), ansicht: stimmtWerte(b) }) }, jsonOderLeer, GRENZE_LANG_MS + 30000);
     [status, daten] = [a.status, d];
   } catch { /* Netz oder Zeitgrenze: status 0 */ }
   gespraechLaeuftSetzen(false);
@@ -2232,7 +2266,7 @@ async function gespraechSchicken(koerper) {
     if (koerper.text && !$('#gespraechText').value) $('#gespraechText').value = koerper.text; // #470: gescheitert, Text zurück
     gespraechZeigen();
     return gespraechMelden(status === 503 && daten.fehler === 'aus' ? 'gespraech.aus' : status === 403 ? 'fehler.nur_lesen'
-      : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : daten.fehler === 'mehrere' ? 'gespraech.fehler.mehrere' : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
+      : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : ['mehrere', 'geaendert'].includes(daten.fehler) ? 'gespraech.fehler.' + daten.fehler : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
   }
   gespraechVerlauf = daten.verlauf;
   if (!daten.gebucht) { gespraechUebernehmen(b); return gespraechZeigen(); }
