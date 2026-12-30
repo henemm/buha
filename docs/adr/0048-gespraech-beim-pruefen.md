@@ -34,6 +34,9 @@ dürfen nie ins Buchungsprotokoll.
   deshalb, ob sie offen ist (`aufteilung`); dann bucht der Dienst nur einen Vorschlag mit mindestens zwei Teilen. Ohne die
   Angabe (alte, noch offene Seite) bucht er nichts und nennt den Grund. Ein Vorschlag mit einem Satz hebt eine Aufteilung von
   Hand nicht auf. Verworfen: die offene Aufteilung im Dienst speichern (zweiter Zustand, der veralten kann).
+- **Je Beleg (#486):** Eine laufende Frage gehört zu ihrem Beleg. Weiterblättern bleibt möglich, auch eine Frage zum nächsten
+  Beleg; Wartehinweis, Antwort und Fehler erscheinen nur beim gefragten. Wird er währenddessen gebucht, verlässt er die Liste,
+  und die übliche Meldung „Gebucht: …“ nennt ihn; die Felder des gezeigten Belegs bleiben unberührt.
 - **Nur Namen (#479):** Antworten nennen Lieferant, Konto und Steuer so, wie sie in der Ansicht stehen. Nennt Claude trotzdem
   eine Nummer aus der Auswahl oder einen Steuer-Schlüssel, ersetzt BuHa sie nach fester Regel durch den Namen.
 - **Aufruf:** synchron im Thread über `hinweis_claude.frage` (`claude -p` ohne Werkzeug, Schalter `[hinweis] claude`); ist er
