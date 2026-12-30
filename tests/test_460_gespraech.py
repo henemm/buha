@@ -204,3 +204,47 @@ async def test_477_fragen_knopf_liegt_nie_unter_der_leiste_solange_das_feld_sich
       return bad;
     }""")
     assert zu_sehen == []
+
+
+# ---- #479: Vorschlag mit mehreren Steuersätzen ----
+
+TEILE_479 = {"antwort": "Ein Teil mit 7 %, der Rest mit 19 %.", "vorschlag": {
+    "lieferant": 70104, "konto": 4650, "teile": [{"schluessel": "402", "betrag": 2140}, {"schluessel": "401", "betrag": 1785}]}}
+
+
+async def _mehrere_479(pruef_seite, monkeypatch, *antworten):
+    from test_oberflaeche import mehrere_beleg
+
+    seite = await pruef_seite([mehrere_beleg(lieferant=70101, konto=4920)])
+    seite.m.konfig.hinweis_claude = True
+    seite.claude = _claude_206(monkeypatch, *antworten)
+    await oeffne_pruefen(seite)
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+    return seite
+
+
+async def test_479_vorschlag_mit_teilen_in_karte_und_aufteilung_so_buchen_bucht(pruef_seite, monkeypatch):
+    seite = await _mehrere_479(pruef_seite, monkeypatch, TEILE_479)
+    await _fragen(seite, "Wie buche ich das?")
+    karte = kasten(seite).locator("li.karte")
+    await expect(karte).to_contain_text("Lieferant: Beispiel Feinkost GmbH")
+    await expect(karte).to_contain_text("Konto: Bewirtung")
+    await expect(karte).to_contain_text("Steuer: 7 % Vorsteuer auf 21,40 €")
+    await expect(karte).to_contain_text("Steuer: 19 % Vorsteuer auf 17,85 €")
+    # Lieferant, Konto und die Teile stehen markiert bzw. eingetragen in der Ansicht, wie von Hand aufgeteilt
+    await expect(seite.locator("#wahlLieferant")).to_have_value("70104")
+    await expect(seite.locator("#wahlKonto")).to_have_value("4650")
+    for feld in ("#wahlLieferant", "#wahlKonto"):
+        await expect(seite.locator(feld)).to_have_class("feld von-claude")
+    zeilen = seite.locator("#aufteilen .teil-zeile")
+    await expect(zeilen).to_have_count(2)
+    assert await zeilen.locator("select.teil-satz").evaluate_all("l => l.map(s => s.value)") == ["402", "401"]
+    assert await zeilen.locator(".teil-betrag").evaluate_all("l => l.map(i => i.value)") == ["21,40", "17,85"]
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    await expect(stimmt(seite)).to_be_enabled()
+    await karte.get_by_role("button", name="So buchen", exact=True).click()
+    await expect(seite.locator("#leisteText")).to_have_text(
+        "Gebucht: Beispiel Feinkost GmbH, Bewirtung, 7 % Vorsteuer auf 21,40 € und 19 % Vorsteuer auf 17,85 €. "
+        "Gilt ab jetzt für alle Belege von Beispiel Feinkost GmbH.")
+    sha = next(iter(seite.sha.values()))
+    assert entscheidungen(seite) == [(sha, "geaendert", 70104, 4650, None)]

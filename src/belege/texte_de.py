@@ -121,6 +121,8 @@ TEXTE = {
     "notiz.35.satz": "Claudes Vorschlag im Hinweis liegt jetzt ganz frei: „Übernehmen“ und „Verwerfen“ verschwinden nicht mehr unter den Leisten, und „Fragen“ steht neben dem Eingabefeld.",  # #477
     "notiz.36.satz": "Ein Beleg lässt sich beim Prüfen nach Steuersätzen aufteilen, auch wenn das Programm nur einen Satz erkannt hat.",  # #480
     "notiz.36.punkt.1": "Der Knopf „Nach Steuersätzen aufteilen“ steht unter der Steuer. Auch aus der Konto-Aufteilung führt er dorthin, wenn dasselbe Konto doppelt steht.",
+    "notiz.37.satz": "Claude kann beim Prüfen jetzt auch Belege mit mehreren Steuersätzen aufteilen und auf ein Ja buchen.",  # #479
+    "notiz.37.punkt.1": "In seinen Antworten nennt Claude nur die Namen, die du in der Ansicht siehst, und duzt dich.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -600,6 +602,7 @@ TEXTE = {
     "gespraech.konto": "Konto: {wert}",
     "gespraech.steuer": "Steuer: {wert}",
     "gespraech.buchen": "So buchen",
+    "gespraech.teil": "{steuer} auf {betrag}",  # #479: ein Teil bei mehreren Steuersätzen
     "gespraech.wartet": "Claude antwortet …",
     "gespraech.aus": "Claude ist hier ausgeschaltet.",
     "gespraech.laeuft": "Claude antwortet noch.",
@@ -933,7 +936,8 @@ GRUND_PRIVAT = TEXTE["zahlung.grund.privat"]  # #7: das Paket erkennt private Za
 
 # #459: Tatsache nach dem Buchen aus dem Gespräch (ADR-0048). Eigener Katalog, weil der Satz im Verlauf (`gespraech`)
 # gespeichert wird und nicht zur App-Fassung gehört.
-GESPRAECH = {"gebucht": "Gebucht: {lieferant}, {konto}, {steuer}.", "regel": "Gilt ab jetzt für alle Belege von {lieferant}."}
+GESPRAECH = {"gebucht": "Gebucht: {lieferant}, {konto}, {steuer}.", "regel": "Gilt ab jetzt für alle Belege von {lieferant}.",
+             "teil": "{steuer} auf {betrag}"}  # #479: ein Teil bei mehreren Steuersätzen
 
 # #361: Eigenbeleg (ADR-0040). Eigener Katalog, weil diese Texte im Archiv stehen und nicht zur App-Fassung gehören;
 # auslesen.py liest `angabe.*` und `vermerk` aus dem PDF zurück: nie umbenennen.

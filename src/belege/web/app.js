@@ -2069,22 +2069,38 @@ function gespraechAktiv(verlauf) {
   const e = verlauf.filter(x => x.rolle !== 'fehler').at(-1);
   return e?.rolle === 'claude' ? e.vorschlag : null;
 }
+/** #479: ohne Steuer-Auswahl (Teile) gelten nur Lieferant und Konto als Felder. */
+const gespraechFelder = v => (v?.teile ? GESPRAECH_FELDER.slice(0, 2) : GESPRAECH_FELDER);
 /** Felder, deren Wert noch Claudes Vorschlag ist, bleiben markiert; eine eigene Wahl nimmt die Markierung. */
 function gespraechMarken() {
-  for (const [id, wert] of GESPRAECH_FELDER) $(id).classList.toggle('von-claude', !!gespraechVorschlag && $(id).value === wert(gespraechVorschlag));
+  for (const [id, wert] of GESPRAECH_FELDER) {
+    const im = !!gespraechVorschlag && gespraechFelder(gespraechVorschlag).some(([x]) => x === id);
+    $(id).classList.toggle('von-claude', im && $(id).value === wert(gespraechVorschlag));
+  }
 }
-/** Den aktiven Vorschlag oben in die Felder setzen (nicht bei mehreren Steuersätzen). */
+/** #479: die Teile des Vorschlags in die Steuer-Aufteilung (#3) setzen, wie von Hand eingetragen. */
+function gespraechTeile(v) {
+  if (!teile) return;
+  teile.splice(0, teile.length, ...v.teile.map(t => teilZeile(t.schluessel, t.betrag)));
+  $('#teilZeilen').replaceChildren(...teile.map(z => z.row));
+  teileRechnen();
+}
+/** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. */
 function gespraechUebernehmen(b) {
-  gespraechVorschlag = mehrere(b) ? null : gespraechAktiv(gespraechVerlauf);
-  if (gespraechVorschlag) for (const [id, wert] of GESPRAECH_FELDER) $(id).value = wert(gespraechVorschlag);
+  const v = gespraechAktiv(gespraechVerlauf);
+  gespraechVorschlag = v && !!v.teile === mehrere(b) ? v : null;
+  if (gespraechVorschlag) for (const [id, wert] of gespraechFelder(gespraechVorschlag)) $(id).value = wert(gespraechVorschlag);
   if (gespraechVorschlag) $('#lieferantNeuZeile').hidden = true;
+  if (gespraechVorschlag?.teile) gespraechTeile(gespraechVorschlag);
   gespraechMarken();
   hinweisSetzen();
 }
 function gespraechKarte(v, aktiv) {
   const li = el('li', 'karte');
+  const steuer = v.teile ? v.teile.map(t => T['gespraech.teil'].replace('{steuer}', () => t.text)
+    .replace('{betrag}', () => belegGeld({ betrag: t.betrag, waehrung: v.waehrung }))) : [v.steuer.text];
   li.append(el('span', 'wer', T['gespraech.vorschlag']),
-    ...[['lieferant', v.lieferant.name], ['konto', v.konto.name], ['steuer', v.steuer.text]]
+    ...[['lieferant', v.lieferant.name], ['konto', v.konto.name], ...steuer.map(w => ['steuer', w])]
       .map(([k, w]) => el('p', null, T['gespraech.' + k].replace('{wert}', () => w))));
   if (aktiv) {
     const reihe = el('div', 'knoepfe'), knopf = el('button', 'btn primaer', T['gespraech.buchen']);

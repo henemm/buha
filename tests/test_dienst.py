@@ -331,6 +331,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.35.satz": "Claudes Vorschlag im Hinweis liegt jetzt ganz frei: „Übernehmen“ und „Verwerfen“ verschwinden nicht mehr unter den Leisten, und „Fragen“ steht neben dem Eingabefeld.",  # #477
     "notiz.36.satz": "Ein Beleg lässt sich beim Prüfen nach Steuersätzen aufteilen, auch wenn das Programm nur einen Satz erkannt hat.",  # #480
     "notiz.36.punkt.1": "Der Knopf „Nach Steuersätzen aufteilen“ steht unter der Steuer. Auch aus der Konto-Aufteilung führt er dorthin, wenn dasselbe Konto doppelt steht.",
+    "notiz.37.satz": "Claude kann beim Prüfen jetzt auch Belege mit mehreren Steuersätzen aufteilen und auf ein Ja buchen.",  # #479
+    "notiz.37.punkt.1": "In seinen Antworten nennt Claude nur die Namen, die du in der Ansicht siehst, und duzt dich.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
@@ -341,6 +343,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "gespraech.konto": "Konto: {wert}",
     "gespraech.steuer": "Steuer: {wert}",
     "gespraech.buchen": "So buchen",
+    "gespraech.teil": "{steuer} auf {betrag}",  # #479
     "gespraech.wartet": "Claude antwortet …",
     "gespraech.aus": "Claude ist hier ausgeschaltet.",
     "gespraech.laeuft": "Claude antwortet noch.",
@@ -8844,8 +8847,8 @@ async def test_479_mehrere_saetze_vorschlag_mit_teilen_und_ja_bucht_wie_von_hand
     assert "Betrag der Buchung" in claude.eingaben[1] and _entscheidungen(c) == []
     d = await (await _gespraech_459(c, sha, {"text": "ja"})).json()
     assert d["gebucht"] is True and d["regel"] is False and len(claude.eingaben) == 2
-    assert d["verlauf"][-1]["text"] == ("Gebucht: Beispiel Feinkost GmbH, Bewirtung, 7 % Vorsteuer auf 21,40 EUR und "
-                                        "19 % Vorsteuer auf 17,85 EUR.")
+    assert d["verlauf"][-1]["text"] == ("Gebucht: Beispiel Feinkost GmbH, Bewirtung, 7 % Vorsteuer auf 21,40 € und "
+                                        "19 % Vorsteuer auf 17,85 €.")
     assert _entscheidungen(c) == [(sha, "bestaetigt", 70104, 4650, None)]
     assert _teile_3(c) == [(sha, '[["402", 2140, 140], ["401", 1785, 285]]')]
     # dasselbe von Hand aufgeteilt (#3) ergibt dasselbe Quartalspaket
