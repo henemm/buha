@@ -121,6 +121,8 @@ TEXTE = {
     "notiz.35.satz": "Claudes Vorschlag im Hinweis liegt jetzt ganz frei: „Übernehmen“ und „Verwerfen“ verschwinden nicht mehr unter den Leisten, und „Fragen“ steht neben dem Eingabefeld.",  # #477
     "notiz.36.satz": "Ein Beleg lässt sich beim Prüfen nach Steuersätzen aufteilen, auch wenn das Programm nur einen Satz erkannt hat.",  # #480
     "notiz.36.punkt.1": "Der Knopf „Nach Steuersätzen aufteilen“ steht unter der Steuer. Auch aus der Konto-Aufteilung führt er dorthin, wenn dasselbe Konto doppelt steht.",
+    "notiz.37.satz": "Beim Aufteilen nach Steuersätzen bleiben deine Angaben stehen.",  # #482
+    "notiz.37.punkt.1": "Der gewählte Lieferant geht nicht mehr verloren. Jeden weiteren Steuersatz wählst du selbst.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
