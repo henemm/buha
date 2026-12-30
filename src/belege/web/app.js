@@ -1836,18 +1836,33 @@ function kontenRechnen() {
 function steuerTeilenMoeglich() {
   return konten.length >= 2 && konten.length <= 3 && konten[0].wahl.value && konten.every(z => z.wahl.value === konten[0].wahl.value && z.cent > 0);
 }
+<<<<<<< HEAD
 /** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen. #482: Lieferant und übrige Eingaben bleiben
  *  stehen (kein buchungZeigen); nur die gewählte Steuer steht im ersten Teil, die anderen Sätze sind offen. */
+=======
+/** #480: Der Beleg gilt ab jetzt als „mehrere Steuersätze“; der eine Satz bleibt gemerkt (#479: Rückweg im Gespräch). */
+function steuerMehrere(b) {
+  b.steuerVorher = b.steuer;
+  b.steuer = { schluessel: 'mehrere', text: b.steuer?.text ?? '' };
+}
+/** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen; der Satz des Belegs steht zuerst, die anderen sind frei. */
+>>>>>>> 3aae9e5 (fix: Vorschlag mit Teilen öffnet die Steuer-Aufteilung auch bei einem erkannten Satz (#479))
 function steuerTeilen(betraege = null) {
   const b = pruefListe[pruefI], wahl = $('#wahlSteuer').value, erster = ['k401', 'k402', 'k'].includes(wahl) ? wahl.slice(1) : SATZ_OFFEN;
   const nummer = betraege ? konten[0].wahl.value : $('#wahlKonto').value;
   b.konto = auswahl.konten.find(x => String(x.nummer) === nummer) ?? b.konto;
+<<<<<<< HEAD
   b.teile = (betraege ?? [null, null]).map((c, i) => ({ schluessel: i ? SATZ_OFFEN : erster, betrag: c }));
   b.steuer = { schluessel: 'mehrere', text: b.steuer?.text ?? '' };
   $('#wahlKonto').value = nummer;
   hwLeeren(); // eine noch laufende Deutung ändert nach dem Wechsel nichts mehr
   kontenAufbauen(b, false);
   teileAufbauen(b);
+=======
+  b.teile = (betraege ?? [null, null]).map((c, i) => ({ schluessel: reihe[i], betrag: c }));
+  steuerMehrere(b);
+  buchungZeigen();
+>>>>>>> 3aae9e5 (fix: Vorschlag mit Teilen öffnet die Steuer-Aufteilung auch bei einem erkannten Satz (#479))
   teile?.[0]?.betrag.focus();
 }
 $('#kontenSteuerTeilen').addEventListener('click', () => steuerTeilen(konten.map(z => z.cent)));
@@ -2090,20 +2105,26 @@ function gespraechMarken() {
     $(id).classList.toggle('von-claude', im && $(id).value === wert(gespraechVorschlag));
   }
 }
-/** #479: die Teile des Vorschlags in die Steuer-Aufteilung (#3) setzen, wie von Hand eingetragen. */
-function gespraechTeile(v) {
-  if (!teile) return;
-  teile.splice(0, teile.length, ...v.teile.map(t => teilZeile(t.schluessel, t.betrag)));
-  $('#teilZeilen').replaceChildren(...teile.map(z => z.row));
-  teileRechnen();
+/** #479: Ansicht zur Form des Vorschlags: Teile öffnen die Steuer-Aufteilung (#480) auch bei einem erkannten Satz. Zurück
+ * auf einen Satz nur bei einer neuen Antwort, damit ein geladener Verlauf keine Aufteilung von Hand aufhebt. */
+function gespraechAnsicht(b, v, neu) {
+  if (v.teile && b.betrag > 0) {
+    if (!mehrere(b)) steuerMehrere(b);
+    b.teile = v.teile;
+  } else if (!v.teile && mehrere(b) && b.steuerVorher !== undefined && neu) {
+    b.steuer = b.steuerVorher;
+    b.teile = null;
+  } else return;
+  teileAufbauen(b);
+  kontenAufbauen(b, false);
 }
 /** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. */
-function gespraechUebernehmen(b) {
+function gespraechUebernehmen(b, neu = false) {
   const v = gespraechAktiv(gespraechVerlauf);
+  if (v) gespraechAnsicht(b, v, neu);
   gespraechVorschlag = v && !!v.teile === mehrere(b) ? v : null;
   if (gespraechVorschlag) for (const [id, wert] of gespraechFelder(gespraechVorschlag)) $(id).value = wert(gespraechVorschlag);
   if (gespraechVorschlag) $('#lieferantNeuZeile').hidden = true;
-  if (gespraechVorschlag?.teile) gespraechTeile(gespraechVorschlag);
   gespraechMarken();
   hinweisSetzen();
 }
@@ -2192,7 +2213,7 @@ async function gespraechSchicken(koerper) {
       : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
   }
   gespraechVerlauf = daten.verlauf;
-  if (!daten.gebucht) { gespraechZeigen(); return gespraechUebernehmen(b); }
+  if (!daten.gebucht) { gespraechZeigen(); return gespraechUebernehmen(b, daten.verlauf.at(-1)?.rolle === 'claude'); }
   const gebucht = daten.verlauf.filter(e => e.rolle === 'gebucht').at(-1)?.text ?? null;
   pruefListe.splice(pruefListe.indexOf(b), 1);
   if ($('#pruefen').hidden) return zahlSetzen(offenGesamt());
