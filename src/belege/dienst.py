@@ -1052,9 +1052,11 @@ GESPRAECH_MAX = 500  # #459: Zeichen einer Nachricht des Betreibers
 
 def _gespraech_buchen(s: buchungen.Speicher, sha: str, vorschlag: dict, jetzt: str) -> bool:
     """#459: bucht den gespeicherten Vorschlag über `entscheide` (Werte prüft der Speicher gegen die Auswahl) und hängt die
-    Tatsache an; True, wenn eine Regel entstand."""
+    Tatsache an; True, wenn eine Regel entstand. #479: mit Teilen wie die Steuer-Aufteilung von Hand (#3)."""
+    teile = vorschlag.get("teile")
     regel = s.entscheide(sha, vorschlag["lieferant"]["nummer"], vorschlag["konto"]["nummer"],
-                         vorschlag["steuer"]["schluessel"], jetzt)
+                         buchungen.MEHRERE if teile else vorschlag["steuer"]["schluessel"], jetzt,
+                         teile=[{k: t[k] for k in ("schluessel", "betrag", "steuer")} for t in teile] if teile else None)
     try:
         s.sage(sha, "gebucht", buchung_gespraech.gebucht_text(vorschlag, regel), jetzt, vorschlag=vorschlag)
     except sqlite3.OperationalError:  # gebucht ist gebucht; nur die Tatsache fehlt im Verlauf
@@ -1079,7 +1081,9 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None) -> dict
     if sha in zuordnung.lies_kein_beleg(_bewegungen(k)):  # #377: veralteter Tab, Beleg inzwischen markiert
         raise _Abbruch(409, "kein-beleg")
     verlauf = s.gespraech(sha)
-    vorschlag = None if kontext["mehrere"] else buchung_gespraech.letzter_vorschlag(verlauf)
+    vorschlag = buchung_gespraech.letzter_vorschlag(verlauf)
+    if vorschlag and kontext["mehrere"] and "teile" not in vorschlag:  # #479: bei mehreren Sätzen nur mit Teilen
+        vorschlag = None
     kurz = text is None or buchung_gespraech.ist_ja(text)
     if text is None and vorschlag is None:
         raise _Abbruch(409, "kein-vorschlag")

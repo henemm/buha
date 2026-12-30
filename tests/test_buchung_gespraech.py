@@ -285,9 +285,10 @@ def test_479_ungueltige_teile_sind_fehler(speicher, teile):
 
 
 def test_479_form_muss_zum_beleg_passen(speicher):
-    # mehrere Steuersätze: nur die Form mit Teilen; ein Steuersatz: nur die Form mit Schlüssel
+    # mehrere Steuersätze: nur die Form mit Teilen
     assert _pruefe_479(speicher, {"lieferant": 70102, "konto": 4964, "schluessel": "402"}) == {"art": "fehler", "text": "auswahl"}
-    assert _pruefe_479(speicher, VORSCHLAG_479, mehrere=False) == {"art": "fehler", "text": "auswahl"}
+    # ein Satz vorgeschlagen, der Beleg hat aber zwei (#480: Aufteilung auch dann): Teile gelten
+    assert _pruefe_479(speicher, VORSCHLAG_479, mehrere=False)["vorschlag"]["teile"][0]["steuer"] == 654
     assert _pruefe_479(speicher, {**VORSCHLAG_479, "lieferant": 79999}) == {"art": "fehler", "text": "auswahl"}
     assert _pruefe_479(speicher, {**VORSCHLAG_479, "schluessel": "402"}) == {"art": "fehler", "text": "auswahl"}
     assert _pruefe_479(speicher, VORSCHLAG_479, betrag=None) == {"art": "fehler", "text": "auswahl"}  # ohne Betrag keine Teile
@@ -308,11 +309,11 @@ def test_479_gebucht_text_mit_teilen():
          "teile": [{"schluessel": "402", "betrag": 10000, "steuer": 654, "text": "7 % Vorsteuer"},
                    {"schluessel": "", "betrag": 1900, "steuer": 0, "text": "ohne Steuer"}]}
     assert bg.gebucht_text(v, False) == ("Gebucht: Beispiel Mobilfunk AG, Software und Lizenzen, "
-                                         "7 % Vorsteuer auf 100,00 EUR und ohne Steuer auf 19,00 EUR.")
+                                         "7 % Vorsteuer auf 100,00 € und ohne Steuer auf 19,00 €.")
 
 
 def test_479_anweisung_nur_namen_du_und_teile(speicher):
-    e = bg.eingabe(speicher.kontext(SHA3), _auswahl(speicher), [])
+    e = " ".join(bg.eingabe(speicher.kontext(SHA3), _auswahl(speicher), []).split())
     assert "immer null" not in e
     assert '"teile": [{"schluessel": "<Schlüssel>", "betrag": <Cent>}' in e
     assert "nur die Namen" in e and "nie Nummern" in e
