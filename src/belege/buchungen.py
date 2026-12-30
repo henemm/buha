@@ -555,6 +555,9 @@ class Speicher:
             if db.execute("SELECT 1 FROM entscheidung WHERE sha256 = ?", (sha256,)).fetchone():
                 raise ValueError("Beleg ist schon entschieden")
             mehrere = v["schluessel"] == MEHRERE
+            # #480: Steuer-Teile von Hand auch bei einem Steuersatz im Vorschlag („mehrere“ im Körper); einmalig, keine Regel
+            von_teilen = not mehrere and steuer == MEHRERE and teile is not None and not _konto_teile(teile)
+            mehrere = mehrere or von_teilen
             steuer = None if mehrere else steuer
             namen = self._namen(db)
             if neuer_lieferant is not None:
@@ -570,10 +573,11 @@ class Speicher:
                     _pruefe_teile(teile, mehrere, v["betrag"])
                 gespeichert = [[x["schluessel"], x["betrag"], x["steuer"]] for x in teile or []]
             gleich = (lieferant, konto, steuer) == (v["konto"], v["gegenkonto"], None if mehrere else v["schluessel"])
+            art = "bestaetigt" if gleich and not von_teilen else "geaendert"
             db.execute("INSERT INTO entscheidung (sha256, art, konto, gegenkonto, schluessel, zeitpunkt, teile, hinweis) "
-                       "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (sha256, "bestaetigt" if gleich else "geaendert", lieferant,
-                                                           konto, steuer, jetzt, json.dumps(gespeichert), hinweis))
-            if not gleich:
+                       "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (sha256, art, lieferant, konto, steuer, jetzt,
+                                                           json.dumps(gespeichert), hinweis))
+            if not gleich and not von_teilen:
                 db.execute("INSERT INTO regel (konto, gegenkonto, schluessel, zeitpunkt, sha256) VALUES (?, ?, ?, ?, ?)",
                            (lieferant, konto, steuer, jetzt, sha256))
             db.execute("COMMIT")
@@ -581,7 +585,7 @@ class Speicher:
             if db.in_transaction:
                 db.execute("ROLLBACK")
             db.close()
-        return not gleich
+        return not gleich and not von_teilen
 
     def deute(self, sha256: str, text: str) -> hinweis_regel.Deutung:
         """#15: deutet den Hinweis zu diesem Beleg gegen die Gegenkonten, die früheren Hinweise und Schlüssel der

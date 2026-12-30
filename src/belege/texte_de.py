@@ -119,6 +119,8 @@ TEXTE = {
     "notiz.34.satz": "Belege in fremder Währung zeigen beim Prüfen jetzt ihren Betrag in dieser Währung.",  # #469
     "notiz.34.punkt.1": "Darunter steht, wann und mit wie viel Euro das Konto belastet wurde. Auch das Gespräch beim Prüfen kennt beides.",
     "notiz.35.satz": "Claudes Vorschlag im Hinweis liegt jetzt ganz frei: „Übernehmen“ und „Verwerfen“ verschwinden nicht mehr unter den Leisten, und „Fragen“ steht neben dem Eingabefeld.",  # #477
+    "notiz.36.satz": "Ein Beleg lässt sich beim Prüfen nach Steuersätzen aufteilen, auch wenn das Programm nur einen Satz erkannt hat.",  # #480
+    "notiz.36.punkt.1": "Der Knopf „Nach Steuersätzen aufteilen“ steht unter der Steuer. Auch aus der Konto-Aufteilung führt er dorthin, wenn dasselbe Konto doppelt steht.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -571,6 +573,7 @@ TEXTE = {
     "pruefen.konten.hinweis": "„Stimmt so“ geht, sobald der Restbetrag 0,00 € ist. Je Konto entsteht eine eigene Buchungszeile.",
     "pruefen.konten.meldung.konto": "Bitte für jede Zeile ein Konto wählen.",
     "pruefen.konten.meldung.doppelt": "Jedes Konto darf nur einmal vorkommen.",
+    "pruefen.konten.steuerteilen": "Nach Steuersätzen aufteilen",  # #480: Handgriff statt Anleitungstext (ADR-0049)
     "pruefen.konten.meldung.betrag": "Bitte für jede Zeile einen Betrag über 0,00 € eintragen.",
     "pruefen.konten.meldung.rest": "Der Restbetrag muss 0,00 € sein.",
     "pruefen.hw.feld": "Hinweis",
