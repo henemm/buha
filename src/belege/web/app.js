@@ -1657,6 +1657,7 @@ async function privatUmlegen() {
 $('#privatSchalter').addEventListener('click', privatUmlegen);
 // ---- Steuer von Hand aufteilen (#3): Zustand gehört zum angezeigten Beleg, buchungZeigen baut ihn neu aus dem Vorschlag ----
 const SATZ_PROZENT = { 401: 19, 402: 7, '': 0 }, SATZ_SCHLUESSEL = { 19: '401', 7: '402', 0: '' };
+const SATZ_OFFEN = 'offen'; // #482: noch kein Satz gewählt ('' heißt „ohne Steuer“)
 let teile = null; // null: kein Aufteilen; sonst Zeilen { satz, betrag, steuer, hinweis, wirkt, cent, steuerCent, ueb, fehler }
 /** Text wie „17,85“ oder „1.017,85 €“ in ganze Cent; nie Gleitkomma, null bei allem anderen. */
 function centLesen(text) {
@@ -1679,6 +1680,11 @@ function teilFeld(zeile, art) {
 function teilZeile(satz, betragCent) {
   const z = { ueb: false }, row = el('div', 'teil-zeile r'), fs = el('div', 'fl'), sel = el('select', 'feld teil-satz');
   sel.setAttribute('aria-label', T['pruefen.aufteilen.satz']);
+  if (satz === SATZ_OFFEN) {
+    const leer = el('option', null, T['pruefen.waehlen']);
+    leer.value = SATZ_OFFEN;
+    sel.append(leer);
+  }
   for (const k of ['401', '402', '']) {
     const o = el('option', null, (auswahl.steuer.find(x => x.schluessel === k)?.text ?? k).replace(' Vorsteuer', ''));
     o.value = k;
@@ -1726,8 +1732,9 @@ function teileRechnen(gesamt = pruefListe[pruefI].betrag) {
     z.cent = text ? centLesen(text) : null;
     z.steuerCent = null;
     for (const o of z.satz.options) o.disabled = o.value !== z.satz.value && teile.some(x => x !== z && x.satz.value === o.value);
-    z.steuer.readOnly = p === 0;
-    const berechnet = z.cent > 0 ? steuerBerechnet(z.cent, p) : null;
+    z.steuer.readOnly = !p; // „ohne Steuer“ und offener Satz
+    if (z.satz.value === SATZ_OFFEN) { z.ueb = false; ok = false; }
+    const berechnet = z.cent > 0 && p != null ? steuerBerechnet(z.cent, p) : null;
     if (p === 0) z.ueb = false;
     if (!z.ueb) z.steuer.value = berechnet == null ? '' : cent(berechnet);
     const abweichend = z.ueb && centLesen(z.steuer.value) !== berechnet; // gleicher Wert gilt nicht als Änderung
@@ -1738,6 +1745,7 @@ function teileRechnen(gesamt = pruefListe[pruefI].betrag) {
     if (!(z.cent > 0)) { ok = false; continue; }
     summe += z.cent;
     z.steuerCent = centLesen(z.steuer.value);
+    if (p == null) continue;
     if (z.steuerCent == null) { meldung ||= T['pruefen.aufteilen.zahl']; ok = false; }
     else if (Math.abs(z.steuerCent - berechnet) > 10) { meldung ||= T['pruefen.aufteilen.abweichung']; ok = false; }
   }
@@ -1746,15 +1754,13 @@ function teileRechnen(gesamt = pruefListe[pruefI].betrag) {
   $('#restbetrag').textContent = cent(rest) + ' €';
   $('#restbetrag').classList.toggle('ok', rest === 0);
   $('#aufteilenMeldung').textContent = meldung;
-  $('#teilNeu').hidden = !frei.length;
+  $('#teilNeu').hidden = !frei.length || teile.length >= 3;
   teile.gueltig = ok && rest === 0 && teile.length > 0;
   hinweisSetzen();
 }
 const teileGueltig = () => teile.gueltig;
 $('#teilNeu').addEventListener('click', () => {
-  const k = ['401', '402', ''].find(x => !teile.some(z => z.satz.value === x));
-  if (k == null) return;
-  const z = teilZeile(k, null);
+  const z = teilZeile(SATZ_OFFEN, null); // #482: kein Satz wird geraten
   teile.push(z);
   $('#teilZeilen').append(z.row);
   teileRechnen();
@@ -1830,14 +1836,18 @@ function kontenRechnen() {
 function steuerTeilenMoeglich() {
   return konten.length >= 2 && konten.length <= 3 && konten[0].wahl.value && konten.every(z => z.wahl.value === konten[0].wahl.value && z.cent > 0);
 }
-/** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen; der Satz des Belegs steht zuerst, die anderen sind frei. */
+/** #480: Wechselt in die Steuer-Aufteilung (#3) mit dem Konto und den Beträgen. #482: Lieferant und übrige Eingaben bleiben
+ *  stehen (kein buchungZeigen); nur die gewählte Steuer steht im ersten Teil, die anderen Sätze sind offen. */
 function steuerTeilen(betraege = null) {
-  const b = pruefListe[pruefI], alle = ['401', '402', ''], erster = alle.includes(b.steuer?.schluessel) ? b.steuer.schluessel : alle[0];
-  const reihe = [erster, ...alle.filter(k => k !== erster)], nummer = betraege ? konten[0].wahl.value : $('#wahlKonto').value;
+  const b = pruefListe[pruefI], wahl = $('#wahlSteuer').value, erster = ['k401', 'k402', 'k'].includes(wahl) ? wahl.slice(1) : SATZ_OFFEN;
+  const nummer = betraege ? konten[0].wahl.value : $('#wahlKonto').value;
   b.konto = auswahl.konten.find(x => String(x.nummer) === nummer) ?? b.konto;
-  b.teile = (betraege ?? [null, null]).map((c, i) => ({ schluessel: reihe[i], betrag: c }));
+  b.teile = (betraege ?? [null, null]).map((c, i) => ({ schluessel: i ? SATZ_OFFEN : erster, betrag: c }));
   b.steuer = { schluessel: 'mehrere', text: b.steuer?.text ?? '' };
-  buchungZeigen();
+  $('#wahlKonto').value = nummer;
+  hwLeeren(); // eine noch laufende Deutung ändert nach dem Wechsel nichts mehr
+  kontenAufbauen(b, false);
+  teileAufbauen(b);
   teile?.[0]?.betrag.focus();
 }
 $('#kontenSteuerTeilen').addEventListener('click', () => steuerTeilen(konten.map(z => z.cent)));
@@ -1910,7 +1920,9 @@ function fehltZeigen(b) {
   const felder = [['#wahlLieferant', 'lieferant', lieferantFehlt() && !neuGewaehlt()], ['#lieferantName', 'name', lieferantFehlt() && neuGewaehlt()],
     ['#wahlKonto', 'konto', !$('#wahlKonto').value], ['#wahlSteuer', 'steuer', !konten && !teile && !mehrere(b) && !$('#wahlSteuer').value]];
   for (const [id, , leer] of felder) if (leer) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid');
-  const was = felder.filter(f => f[2]).map(f => T['pruefen.fehlt.' + f[1]]);
+  for (const z of teile ?? []) // #482: offene Sätze der Teile
+    if (z.satz.value === SATZ_OFFEN) z.satz.setAttribute('aria-invalid', 'true'); else z.satz.removeAttribute('aria-invalid');
+  const was = felder.filter(f => f[2] || (f[1] === 'steuer' && teile?.some(z => z.satz.value === SATZ_OFFEN))).map(f => T['pruefen.fehlt.' + f[1]]);
   const liste = was.length > 1 ? T['pruefen.fehlt.liste'].replace('{vorne}', () => was.slice(0, -1).join(', ')).replace('{letztes}', () => was.at(-1)) : was[0];
   const satz = was.length ? T['pruefen.fehlt'].replace('{was}', () => liste) : '';
   $('#stimmtFehlt').textContent = satz;

@@ -4076,7 +4076,7 @@ async def test_3b_ac5_satz_nicht_doppelt_und_weiterer_satz_nur_frei(pruef_seite)
     await expect(neu).to_have_text("+ Weiterer Steuersatz")
     await neu.click()
     await expect(teil_zeilen(seite)).to_have_count(3)
-    assert await teil_zeilen(seite).nth(2).locator("select.teil-satz").input_value() == ""  # „ohne Steuer“, der freie Satz
+    assert await teil_zeilen(seite).nth(2).locator("select.teil-satz").input_value() == "offen"  # #482: nichts geraten
     await expect(neu).to_be_hidden()
     await teil_zeilen(seite).nth(2).locator("button.teil-weg").click()
     await expect(teil_zeilen(seite)).to_have_count(2)
@@ -4557,7 +4557,7 @@ async def test_480_konto_doppelt_bietet_den_handgriff_in_die_steuer_aufteilung(p
     await expect(teil_zeilen(seite)).to_have_count(2)
     assert await teil_zeilen(seite).locator(".teil-betrag").evaluate_all("l => l.map(i => i.value)") == ["100,00", "19,00"]
     saetze = await teil_zeilen(seite).locator("select.teil-satz").evaluate_all("l => l.map(s => s.value)")
-    assert len(set(saetze)) == 2 and saetze[0] == "401"  # Satz des Belegs zuerst, der zweite frei wählbar
+    assert saetze == ["401", "offen"]  # Satz des Belegs zuerst, der zweite noch zu wählen (#482)
     await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
     await teil_satz(seite, 1, "7 %")
     await expect(stimmt(seite)).to_be_enabled()
@@ -4588,6 +4588,7 @@ async def test_480_handgriff_an_der_steuer_zeile_oeffnet_die_aufteilung_und_spei
     await expect(teil_zeilen(seite)).to_have_count(2)
     await teil_tippen(seite, 0, "betrag", "100,00")
     await teil_tippen(seite, 1, "betrag", "19,00")
+    await teil_satz(seite, 1, "7 %")
     await expect(stimmt(seite)).to_be_enabled()
     await stimmt(seite).click()
     await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
@@ -4608,6 +4609,110 @@ async def test_480_knopf_nur_bei_demselben_konto_in_allen_zeilen(pruef_seite):
     await expect(seite.locator("#kontenSteuerTeilen")).to_be_visible()
     await konto_setzen(seite, 1, "Bewirtung")
     await expect(seite.locator("#kontenSteuerTeilen")).to_be_hidden()
+
+
+# ---- #482: der Wechsel in die Steuer-Aufteilung behält die Eingaben und rät keinen Satz ----------------------------
+
+async def in_die_aufteilung(seite, weg):
+    """`zeile`: Handgriff an der Steuer-Zeile; `doppelt`: über zweimal dasselbe Konto."""
+    if weg == "zeile":
+        await seite.locator("#steuerTeilenLink").click()
+    else:
+        await konten_oeffnen(seite)
+        await konto_setzen(seite, 0, "Bürobedarf", "100,00")
+        await konto_setzen(seite, 1, "Bürobedarf", "19,00")
+        await seite.locator("#kontenSteuerTeilen").click()
+    await expect(seite.locator("#aufteilen")).to_be_visible()
+
+
+def teil_saetze(seite):
+    return teil_zeilen(seite).locator("select.teil-satz").evaluate_all("l => l.map(s => s.value)")
+
+
+@pytest.mark.parametrize("weg", ["zeile", "doppelt"])
+async def test_482_gewaehlter_lieferant_bleibt(pruef_seite, weg):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await seite.locator("#wahlLieferant").select_option(label="Beispiel Feinkost GmbH")
+    gewaehlt = await seite.locator("#wahlLieferant").input_value()
+    await in_die_aufteilung(seite, weg)
+    await expect(seite.locator("#wahlLieferant")).to_have_value(gewaehlt)
+
+
+@pytest.mark.parametrize("weg", ["zeile", "doppelt"])
+async def test_482_neuer_lieferant_mit_eigenem_namen_bleibt(pruef_seite, weg):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await seite.locator("#wahlLieferant").select_option(label="Neuer Lieferant …")
+    await seite.locator("#lieferantName").fill("Muster Gartenbau GmbH")
+    await in_die_aufteilung(seite, weg)
+    await expect(seite.locator("#wahlLieferant")).to_have_value("neu")
+    await expect(seite.locator("#lieferantName")).to_be_visible()
+    await expect(seite.locator("#lieferantName")).to_have_value("Muster Gartenbau GmbH")
+
+
+@pytest.mark.parametrize("weg", ["zeile", "doppelt"])
+async def test_482_nur_der_satz_des_belegs_ist_vorgewaehlt(pruef_seite, weg):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await in_die_aufteilung(seite, weg)
+    if weg == "zeile":
+        await teil_tippen(seite, 0, "betrag", "100,00")
+        await teil_tippen(seite, 1, "betrag", "19,00")
+    assert await teil_saetze(seite) == ["401", "offen"]
+    await expect(seite.locator("#restbetrag")).to_have_text("0,00 €")
+    await expect(stimmt(seite)).to_be_disabled()
+    await expect(seite.locator("#stimmtFehlt")).to_have_text("Es fehlt noch: Steuer.")
+    offen = teil_zeilen(seite).nth(1).locator("select.teil-satz")
+    await expect(offen).to_have_attribute("aria-invalid", "true")
+    await teil_satz(seite, 1, "ohne Steuer")
+    await expect(stimmt(seite)).to_be_enabled()
+    await expect(offen).not_to_have_attribute("aria-invalid", "true")
+    await expect(seite.locator("#stimmtFehlt")).to_be_hidden()
+
+
+async def test_482_satz_des_betreibers_zaehlt_und_weiterer_satz_ist_offen(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await seite.locator("#wahlSteuer").select_option(label="7 % Vorsteuer")
+    await in_die_aufteilung(seite, "zeile")
+    assert await teil_saetze(seite) == ["402", "offen"]
+    await seite.locator("#teilNeu").click()
+    assert await teil_saetze(seite) == ["402", "offen", "offen"]
+    await expect(seite.locator("#teilNeu")).to_be_hidden()
+
+
+async def test_482_ohne_gewaehlte_steuer_sind_beide_teile_offen(pruef_seite):
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await seite.locator("#wahlSteuer").select_option(label="Bitte wählen …")
+    await in_die_aufteilung(seite, "zeile")
+    assert await teil_saetze(seite) == ["offen", "offen"]
+
+
+@pytest.mark.parametrize("weg", ["zeile", "doppelt"])
+async def test_482_neuer_lieferant_7_und_ohne_steuer_wird_so_gespeichert(pruef_seite, weg):
+    from datetime import date
+
+    from belege import buchungen
+
+    seite = await pruefen_mit(pruef_seite, [baumarkt_119()])
+    await seite.locator("#wahlLieferant").select_option(label="Neuer Lieferant …")
+    await seite.locator("#lieferantName").fill("Muster Gartenbau GmbH")
+    await seite.locator("#wahlSteuer").select_option(label="7 % Vorsteuer")
+    await in_die_aufteilung(seite, weg)
+    if weg == "zeile":
+        await teil_tippen(seite, 0, "betrag", "100,00")
+        await teil_tippen(seite, 1, "betrag", "19,00")
+    await teil_satz(seite, 1, "ohne Steuer")
+    await stimmt(seite).click()
+    await expect(seite.get_by_text("Alle Buchungen geprüft.", exact=True)).to_be_visible()
+    konto = 4930
+    teile = [{"schluessel": "402", "betrag": 10000, "steuer": 654}, {"schluessel": "", "betrag": 1900, "steuer": 0}]
+    assert seite.bodies == [{"neuer_lieferant": "Muster Gartenbau GmbH", "konto": konto, "steuer": "mehrere",
+                             "teile": teile}]
+    sha = seite.sha["baumarkt-119.pdf"]
+    [(_, weg_, nummer, k, _s)] = entscheidungen(seite)
+    assert (weg_, k) == ("geaendert", konto) and nummer != 70103
+    gebucht, _ = buchungen.Speicher(seite.m.buchungen_db).gebuchte(date(2026, 10, 1), date(2026, 12, 31), {sha: "rechnung"})
+    [b] = [g for g in gebucht if g["sha256"] == sha]
+    assert b["teile"] == teile
+    assert (b["personenkonto"], b["name"]) == (nummer, "Muster Gartenbau GmbH")
 
 
 # ---- #8 AC-5: aufheben und wechseln -----------------------------------------------------------------------------
