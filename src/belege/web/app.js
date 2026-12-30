@@ -1589,6 +1589,7 @@ function buchungZeigen() {
   $('#lieferantMeldung').hidden = true;
   wahlFuellen('#wahlKonto', auswahl.konten, x => String(x.nummer), name, b.konto && String(b.konto.nummer));
   wahlFuellen('#wahlSteuer', auswahl.steuer, x => 'k' + x.schluessel, x => x.text, b.steuer && 'k' + b.steuer.schluessel);
+  eingabenSetzen(b);
   $('#steuerZeile').hidden = mehrere(b);
   $('#mehrere').hidden = !mehrere(b) || b.betrag > 0;
   $('#mehrereSaetze').textContent = mehrere(b) ? b.steuer.text : '';
@@ -1598,6 +1599,21 @@ function buchungZeigen() {
   hinweisSetzen();
   vorschauZeigen(b, ++pruefNr);
   gespraechLaden(b);
+}
+/** #483: In der geöffneten Steuer-Aufteilung (#480) bleiben Lieferant, Konto und Teile beim Blättern stehen; ohne sie setzt
+ *  Blättern wie bisher auf den Vorschlag zurück (#3b AC-7). */
+function eingabenMerken() {
+  const b = pruefListe[pruefI];
+  if (!teile || b.steuerVorher === undefined) return;
+  b.teile = teile.map(z => ({ schluessel: z.satz.value, betrag: z.cent, vonHand: z.ueb ? z.steuerCent : null }));
+  b.eingaben = { lieferant: $('#wahlLieferant').value, name: $('#lieferantName').value, konto: $('#wahlKonto').value };
+}
+function eingabenSetzen(b) {
+  if (!b.eingaben || !mehrere(b)) return;
+  $('#wahlLieferant').value = b.eingaben.lieferant;
+  $('#lieferantName').value = b.eingaben.name;
+  $('#lieferantNeuZeile').hidden = !neuGewaehlt();
+  $('#wahlKonto').value = b.eingaben.konto;
 }
 // ---- Lieferant anlegen (#374, ADR-0043): Der Name geht mit der Entscheidung an den Dienst, erst dort entsteht die Nummer. ----
 const NEU = 'neu', neuGewaehlt = () => $('#wahlLieferant').value === NEU, neuName = () => $('#lieferantName').value.trim().replace(/\s+/g, ' ');
@@ -1677,7 +1693,7 @@ function teilFeld(zeile, art) {
   zeile.append(f);
   return i;
 }
-function teilZeile(satz, betragCent) {
+function teilZeile(satz, betragCent, steuerCent = null) {
   const z = { ueb: false }, row = el('div', 'teil-zeile r'), fs = el('div', 'fl'), sel = el('select', 'feld teil-satz');
   sel.setAttribute('aria-label', T['pruefen.aufteilen.satz']);
   if (satz === SATZ_OFFEN) {
@@ -1702,6 +1718,7 @@ function teilZeile(satz, betragCent) {
   weg.setAttribute('aria-label', T['pruefen.aufteilen.weg']);
   row.append(weg, z.hinweis);
   if (betragCent != null) z.betrag.value = cent(betragCent);
+  if (steuerCent != null) { z.steuer.value = cent(steuerCent); z.ueb = true; } // #483: von Hand geänderte Steuer
   const neu = () => { z.ueb = false; teileRechnen(); };
   sel.addEventListener('change', neu);
   z.betrag.addEventListener('input', neu);
@@ -1718,8 +1735,8 @@ function teileAufbauen(b) {
   if (!an) return;
   $('#gesamtbetrag').textContent = T['pruefen.aufteilen.gesamt'].replace('{betrag}', euro(b.betrag));
   $('#aufteilenMeldung').textContent = '';
-  const start = b.teile?.length ? b.teile.map(t => [t.schluessel, t.betrag]) : (b.saetze ?? []).map(x => [SATZ_SCHLUESSEL[Number(x)], null]);
-  for (const [k, c] of start) if (k != null) teile.push(teilZeile(k, c));
+  const start = b.teile?.length ? b.teile.map(t => [t.schluessel, t.betrag, t.vonHand]) : (b.saetze ?? []).map(x => [SATZ_SCHLUESSEL[Number(x)], null]);
+  for (const [k, c, s] of start) if (k != null) teile.push(teilZeile(k, c, s));
   $('#teilZeilen').append(...teile.map(z => z.row));
   teileRechnen(b.betrag);
 }
@@ -1853,6 +1870,9 @@ function steuerTeilen(betraege = null) {
   hwLeeren(); // eine noch laufende Deutung ändert nach dem Wechsel nichts mehr
   kontenAufbauen(b, false);
   teileAufbauen(b);
+  gespraechVorschlag = null; // #483: ein Vorschlag mit einem Satz gilt in der Aufteilung nicht mehr
+  gespraechMarken();
+  gespraechZeigen();
   teile?.[0]?.betrag.focus();
 }
 $('#kontenSteuerTeilen').addEventListener('click', () => steuerTeilen(konten.map(z => z.cent)));
@@ -2096,14 +2116,12 @@ function gespraechMarken() {
   }
 }
 /** #479: Ansicht zur Form des Vorschlags: Teile öffnen die Steuer-Aufteilung (#480) auch bei einem erkannten Satz. Zurück
- * auf einen Satz nur bei einer neuen Antwort oder wenn die Teile von Claude stammen, damit ein geladener Verlauf keine
- * Aufteilung von Hand aufhebt. */
-function gespraechAnsicht(b, v, neu) {
+ * auf einen Satz nur, wenn die Teile von Claude stammen; eine Aufteilung von Hand hebt kein Vorschlag auf (#483). */
+function gespraechAnsicht(b, v) {
   if (v.teile && b.betrag > 0) {
-    if (!mehrere(b)) steuerMehrere(b);
+    if (!mehrere(b)) { steuerMehrere(b); b.teileVonClaude = true; }
     b.teile = v.teile;
-    b.teileVonClaude = true;
-  } else if (!v.teile && mehrere(b) && b.steuerVorher !== undefined && (neu || b.teileVonClaude)) {
+  } else if (!v.teile && mehrere(b) && b.steuerVorher !== undefined && b.teileVonClaude) {
     b.steuer = b.steuerVorher;
     b.teile = null;
     b.teileVonClaude = false;
@@ -2112,16 +2130,21 @@ function gespraechAnsicht(b, v, neu) {
   kontenAufbauen(b, false);
   teileAufbauen(b);
 }
-/** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. */
-function gespraechUebernehmen(b, neu = false) {
-  const v = gespraechAktiv(gespraechVerlauf);
-  if (v) gespraechAnsicht(b, v, neu);
+/** Den aktiven Vorschlag oben in die Felder setzen; #479 bei mehreren Steuersätzen die Teile in die Aufteilung. #483: Stand er
+ *  vor dem Blättern schon in den Feldern, bleiben die Eingaben von danach. */
+function gespraechUebernehmen(b) {
+  const v = gespraechAktiv(gespraechVerlauf), stelle = gespraechVerlauf.findIndex(e => v && e.vorschlag === v); // der Verlauf wächst nur
+  const behalten = !!b.eingaben && mehrere(b) && b.uebernommen === stelle;
+  b.uebernommen = stelle;
+  if (v && !behalten) gespraechAnsicht(b, v);
   gespraechVorschlag = v && !!v.teile === mehrere(b) ? v : null;
-  if (gespraechVorschlag) for (const [id, wert] of gespraechFelder(gespraechVorschlag)) $(id).value = wert(gespraechVorschlag);
-  if (gespraechVorschlag) $('#lieferantNeuZeile').hidden = true;
+  if (gespraechVorschlag && !behalten) for (const [id, wert] of gespraechFelder(gespraechVorschlag)) $(id).value = wert(gespraechVorschlag);
+  if (gespraechVorschlag) $('#lieferantNeuZeile').hidden = !neuGewaehlt();
   gespraechMarken();
   hinweisSetzen();
 }
+/** #483: In der Steuer-Aufteilung bucht das Gespräch nur Vorschläge mit mindestens zwei Teilen; der Dienst prüft dasselbe. */
+const gespraechGesperrt = v => mehrere(pruefListe[pruefI]) && !(v.teile?.length > 1);
 function gespraechKarte(v, aktiv) {
   const li = el('li', 'karte');
   const steuer = v.teile ? v.teile.map(t => T['gespraech.teil'].replace('{steuer}', () => t.text)
@@ -2129,7 +2152,8 @@ function gespraechKarte(v, aktiv) {
   li.append(el('span', 'wer', T['gespraech.vorschlag']),
     ...[['lieferant', v.lieferant.name], ['konto', v.konto.name], ...steuer.map(w => ['steuer', w])]
       .map(([k, w]) => el('p', null, T['gespraech.' + k].replace('{wert}', () => w))));
-  if (aktiv) {
+  if (aktiv && gespraechGesperrt(v)) li.append(el('p', 'leise', T['gespraech.fehler.mehrere']));
+  else if (aktiv) {
     const reihe = el('div', 'knoepfe'), knopf = el('button', 'btn primaer', T['gespraech.buchen']);
     knopf.type = 'button';
     knopf.disabled = gespraechLaeuft;
@@ -2167,21 +2191,25 @@ async function gespraechLaden(b) {
   gespraechMarken();
   gespraechZeigen();
   let daten;
-  try { daten = await holen('/api/buchungen/' + b.sha256 + '/claude'); } catch (ex) {
+  try { daten = await holen('/api/buchungen/' + b.sha256 + '/claude?teile=1'); } catch (ex) {
     if (ex instanceof NichtAngemeldet) anmeldungZeigen();
     return;
   }
   if (pruefListe[pruefI] !== b || !daten || gespraechLaeuft) return; // inzwischen weitergeblättert oder schon eine Frage unterwegs (#477: sonst überschreibt der späte Verlauf sie)
   gespraechVerlauf = daten.verlauf;
-  gespraechZeigen();
   if (gespraechAktiv(gespraechVerlauf)) gespraechUebernehmen(b);
+  gespraechZeigen(); // nach dem Übernehmen: die Karte richtet sich nach der Ansicht
+}
+/** #483: Solange eine Antwort aussteht, die noch buchen kann, öffnet sich keine Steuer-Aufteilung. */
+function gespraechLaeuftSetzen(an) {
+  gespraechLaeuft = $('#steuerTeilenLink').disabled = $('#kontenSteuerTeilen').disabled = an;
 }
 function gespraechMelden(schluessel) { $('#gespraechMeldung').textContent = T[schluessel]; $('#gespraechMeldung').hidden = false; }
 /** Eine Frage oder der Knopf an der Karte an den Dienst; gebucht geht es weiter wie nach der Entscheidung (stimmtSo). */
 async function gespraechSchicken(koerper) {
   const b = pruefListe[pruefI];
   if (!b || gespraechLaeuft) return;
-  gespraechLaeuft = true;
+  gespraechLaeuftSetzen(true);
   $('#gespraechMeldung').hidden = true;
   if (koerper.text) gespraechVerlauf = [...gespraechVerlauf, { rolle: 'betreiber', text: koerper.text, vorschlag: null }];
   if (koerper.text && $('#gespraechText').value.trim() === koerper.text) $('#gespraechText').value = ''; // #470: steht im Verlauf, also raus aus dem Feld
@@ -2189,10 +2217,10 @@ async function gespraechSchicken(koerper) {
   let status = 0, daten = {};
   try {
     const [a, d] = await anfrage('/api/buchungen/' + b.sha256 + '/claude', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(koerper) }, jsonOderLeer, GRENZE_LANG_MS + 30000);
+      body: JSON.stringify({ ...koerper, aufteilung: mehrere(b) }) }, jsonOderLeer, GRENZE_LANG_MS + 30000);
     [status, daten] = [a.status, d];
   } catch { /* Netz oder Zeitgrenze: status 0 */ }
-  gespraechLaeuft = false;
+  gespraechLaeuftSetzen(false);
   if (status === 401) return anmeldungZeigen();
   if (status === 409 && ['entschieden', 'kein-beleg'].includes(daten.fehler)) {
     await aufgabenLaden();
@@ -2204,10 +2232,10 @@ async function gespraechSchicken(koerper) {
     if (koerper.text && !$('#gespraechText').value) $('#gespraechText').value = koerper.text; // #470: gescheitert, Text zurück
     gespraechZeigen();
     return gespraechMelden(status === 503 && daten.fehler === 'aus' ? 'gespraech.aus' : status === 403 ? 'fehler.nur_lesen'
-      : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
+      : status === 409 && daten.fehler === 'laeuft' ? 'gespraech.laeuft' : daten.fehler === 'mehrere' ? 'gespraech.fehler.mehrere' : status === 0 ? 'fehler.verbindung' : 'pruefen.fehler');
   }
   gespraechVerlauf = daten.verlauf;
-  if (!daten.gebucht) { gespraechZeigen(); return gespraechUebernehmen(b, daten.verlauf.at(-1)?.rolle === 'claude'); }
+  if (!daten.gebucht) { gespraechUebernehmen(b); return gespraechZeigen(); }
   const gebucht = daten.verlauf.filter(e => e.rolle === 'gebucht').at(-1)?.text ?? null;
   pruefListe.splice(pruefListe.indexOf(b), 1);
   if ($('#pruefen').hidden) return zahlSetzen(offenGesamt());
@@ -2225,8 +2253,8 @@ $('#gespraechText').addEventListener('keydown', e => {
   if (NATIV[e.key] && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); gespraechFragen(); } // mit Befehlstaste
 });
 $('#gespraechFragen').addEventListener('click', gespraechFragen);
-$('#pruefVor').addEventListener('click', () => { if (pruefI > 0) { pruefI--; buchungZeigen(); } });
-$('#pruefNach').addEventListener('click', () => { if (pruefI < pruefListe.length - 1) { pruefI++; buchungZeigen(); } });
+$('#pruefVor').addEventListener('click', () => { if (pruefI > 0) { eingabenMerken(); pruefI--; buchungZeigen(); } });
+$('#pruefNach').addEventListener('click', () => { if (pruefI < pruefListe.length - 1) { eingabenMerken(); pruefI++; buchungZeigen(); } });
 $('#pruefZurueck').addEventListener('click', () => aufgabenLaden());
 $('#zoomAus').addEventListener('click', () => zoomSetzen(zoomI - 1));
 $('#zoomEin').addEventListener('click', () => zoomSetzen(zoomI + 1));

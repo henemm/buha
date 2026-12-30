@@ -1064,13 +1064,25 @@ def _gespraech_buchen(s: buchungen.Speicher, sha: str, vorschlag: dict, jetzt: s
     return regel
 
 
-def _gespraech_schritt(app: web.Application, sha: str, text: str | None) -> dict:
+def _ohne_teile(verlauf: list[dict]) -> list[dict]:
+    """#483: Verlauf für eine alte, noch offene Seite: Einen Vorschlag mit Teilen (#479) kann sie nicht zeichnen."""
+    return [{**e, "vorschlag": None} if (e["vorschlag"] or {}).get("teile") else e for e in verlauf]
+
+
+def _gespraech_schritt(app: web.Application, sha: str, text: str | None, aufteilung: bool | None) -> dict:
     """#459: ein Schritt im Gespräch, synchron (im Thread): `text` None ist der Knopf „So buchen“. Ein kurzes Ja auf einen
     Vorschlag bucht ohne Claude; sonst fragt Claude. _Abbruch bei unbekanntem, entschiedenem oder markiertem Beleg, ohne
-    Vorschlag zum Buchen und wenn Claude abgeschaltet ist; dann ist nichts gespeichert."""
+    Vorschlag zum Buchen und wenn Claude abgeschaltet ist; dann ist nichts gespeichert. #483: `aufteilung` sagt, ob in der
+    Ansicht die Steuer-Aufteilung offen ist; dann bucht nur ein Vorschlag mit mindestens zwei Teilen. None ist eine alte, noch
+    offene Seite: Sie bucht nie."""
     k = app[KONFIG]
     zeit = lambda: datetime.fromtimestamp(app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")  # noqa: E731
     s = buchungen.Speicher(_buchungen_db(k))
+
+    def veraltet(verlauf: list[dict]) -> dict:
+        # Nicht gespeichert; Rolle „gebucht“, weil eine alte Seite deren Text wörtlich als Zeile zeigt.
+        return {"verlauf": [*_ohne_teile(verlauf), {"rolle": "gebucht", "text": texte_de.GESPRAECH["veraltet"], "vorschlag": None,
+                                       "zeitpunkt": zeit()}], "gebucht": False}
     try:
         kontext = s.kontext(sha)
     except KeyError:
@@ -1087,10 +1099,18 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None) -> dict
     kurz = text is None or buchung_gespraech.ist_ja(text)
     if text is None and vorschlag is None:
         raise _Abbruch(409, "kein-vorschlag")
+    if kurz and vorschlag and aufteilung is None:
+        return veraltet(verlauf)
+    gesperrt = bool(vorschlag) and (aufteilung or kontext["mehrere"]) and len(vorschlag.get("teile") or []) < 2
+    if text is None and gesperrt:
+        raise _Abbruch(409, "mehrere")
     if not (kurz and vorschlag) and not k.hinweis_claude:
         raise _Abbruch(503, "aus")
     if text is not None:
         s.sage(sha, "betreiber", text, zeit())
+    if kurz and gesperrt:
+        s.sage(sha, "fehler", "mehrere", zeit())
+        return {"verlauf": s.gespraech(sha), "gebucht": False}
     if not (kurz and vorschlag):
         verlauf = s.gespraech(sha)
         lieferant = (kontext["buchung"]["lieferant"] or {}).get("nummer")  # #471: Buchungen des Steuerbüros als Kontext
@@ -1100,10 +1120,17 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None) -> dict
                                       zeitgrenze=k.hinweis_zeitgrenze)
         if erg["art"] == "buchen" and (vorschlag is None or buchung_gespraech.mit_einwand(text)):
             erg = {"art": "fehler", "text": "kein-vorschlag" if vorschlag is None else "einwand"}
+        if erg["art"] == "buchen" and aufteilung is None:
+            return veraltet(s.gespraech(sha))
+        if erg["art"] == "buchen" and gesperrt:
+            erg = {"art": "fehler", "text": "mehrere"}
         if erg["art"] != "buchen":
             s.sage(sha, "claude" if erg["art"] == "antwort" else "fehler", erg["text"], zeit(), vorschlag=erg.get("vorschlag"),
                    modell=erg.get("modell"))
-            return {"verlauf": s.gespraech(sha), "gebucht": False}
+            if aufteilung is None and (erg.get("vorschlag") or {}).get("teile"):
+                return veraltet(s.gespraech(sha))
+            verlauf = s.gespraech(sha)
+            return {"verlauf": _ohne_teile(verlauf) if aufteilung is None else verlauf, "gebucht": False}
     try:
         regel = _gespraech_buchen(s, sha, vorschlag, zeit())
     except KeyError:
@@ -1114,7 +1141,8 @@ def _gespraech_schritt(app: web.Application, sha: str, text: str | None) -> dict
 
 
 async def buchung_gespraech_lesen(anfrage: web.Request) -> web.Response:
-    """GET /api/buchungen/{sha256}/claude (#459): 200 {"verlauf": [{rolle, text, vorschlag, zeitpunkt}]}; unbekannt 404."""
+    """GET /api/buchungen/{sha256}/claude (#459): 200 {"verlauf": [{rolle, text, vorschlag, zeitpunkt}]}; unbekannt 404.
+    Vorschläge mit Teilen nur mit `?teile=1` (#483: alte Seiten schicken das nicht)."""
     k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
     if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
         raise web.HTTPNotFound()
@@ -1125,7 +1153,8 @@ async def buchung_gespraech_lesen(anfrage: web.Request) -> web.Response:
             s.kontext(sha)
         except KeyError:
             return None
-        return s.gespraech(sha)
+        verlauf = s.gespraech(sha)
+        return verlauf if anfrage.query.get("teile") == "1" else _ohne_teile(verlauf)
     try:
         verlauf = await asyncio.to_thread(lesen)
     except (sqlite3.Error, OSError):
@@ -1137,7 +1166,8 @@ async def buchung_gespraech_lesen(anfrage: web.Request) -> web.Response:
 
 async def buchung_gespraech_schicken(anfrage: web.Request) -> web.Response:
     """POST /api/buchungen/{sha256}/claude (#459, ADR-0048) mit {text} (1 bis 500 Zeichen) oder {buchen: true} (Knopf
-    „So buchen“): 200 {verlauf, gebucht[, regel]}. Unbekannt 404, entschieden/markiert/ohne Vorschlag 409, Claude aus 503,
+    „So buchen“), dazu {aufteilung: true|false} (#483: Steuer-Aufteilung offen; ohne die Angabe bucht nichts):
+    200 {verlauf, gebucht[, regel]}. Unbekannt 404, entschieden/markiert/ohne Vorschlag 409, Claude aus 503,
     Abnahme-Instanz 403, je Beleg nur ein Schritt zugleich (409 „laeuft“)."""
     k, sha = anfrage.app[KONFIG], anfrage.match_info["sha256"]
     if k is None or not _KENNUNG.fullmatch(sha) or not _buchungen_db(k).exists():
@@ -1148,7 +1178,10 @@ async def buchung_gespraech_schicken(anfrage: web.Request) -> web.Response:
         d = await anfrage.json()
     except ValueError:
         d = None
+    aufteilung = d.pop("aufteilung", None) if isinstance(d, dict) else None
     text = d.get("text") if isinstance(d, dict) else None
+    if aufteilung is not None and not isinstance(aufteilung, bool):
+        return _json({"fehler": "werte"}, 400)
     if isinstance(d, dict) and set(d) == {"buchen"} and d["buchen"] is True:
         text = None
     elif not (isinstance(d, dict) and set(d) == {"text"} and isinstance(text, str) and _speicherbar(text)
@@ -1159,7 +1192,7 @@ async def buchung_gespraech_schicken(anfrage: web.Request) -> web.Response:
         return _json({"fehler": "laeuft"}, 409)
     laufend.add(sha)
     try:
-        return _json(await asyncio.to_thread(_gespraech_schritt, anfrage.app, sha, text))
+        return _json(await asyncio.to_thread(_gespraech_schritt, anfrage.app, sha, text, aufteilung))
     except _Abbruch as ab:
         if ab.status == 404:
             raise web.HTTPNotFound() from None
