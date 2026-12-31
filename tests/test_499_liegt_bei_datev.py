@@ -89,9 +89,11 @@ def test_leerer_bestandsordner_bucht_nicht_nachtraeglich_doppelt(tmp_path):
 
 
 @pytest.mark.parametrize("regel, tag, erledigt", [("name", "2026-09-01", False), ("name", "2026-09-30", True),
+                                                  ("zahlungsdienst", "2026-09-01", False), ("recherche", "2026-09-01", False),
+                                                  ("zahlungsdienst", "2026-09-30", True), ("sammel-name", "2026-09-01", False),
                                                   ("nummer", "2026-09-01", True), ("manuell", "2026-09-01", True)])
 def test_rechnung_des_vormonats_erledigt_die_zahlung_nicht(tmp_path, regel, tag, erledigt):
-    """Nur über den Namen gefunden: Die Rechnung dieses Monats fehlt womöglich noch. Rechnungsnummer oder Handgriff genügen."""
+    """Ohne Rechnungsnummer oder Handgriff gefunden: Die Rechnung dieses Monats fehlt womöglich noch. Rechnungsnummer oder Handgriff genügen."""
     k, _ = _mit_bestand(tmp_path, [b("B1", datum=tag)], [("Z1", "B1", regel)], bestand=["B1"])
     assert _gruende(k) == ([] if erledigt else [("Z1", [("B1", "Beleg vor dem Startdatum")])])
 
@@ -100,6 +102,25 @@ def test_datei_bei_datev_die_nicht_passt_kommt_nicht_noch_einmal_ins_paket(tmp_p
     k, sha = _lauf(tmp_path, _rechnung("15.10.2026", "99,00"), _rechnung("15.10.2026", "99,00"))
     gebucht, offen, _ = uebergaben.bestand(k, VON, BIS)
     assert gebucht == [] and [(o["sha256"], o["grund"]) for o in offen] == [(sha, uebergaben.UNKLAR_DATEV)]
+
+
+def test_rechnung_des_folgemonats_erledigt_die_zahlung_nicht(tmp_path):
+    k, doppel = _mit_bestand(tmp_path, [b("B1", datum="2026-11-15")], [("Z1", "B1", "frueh")], bestand=["B1"])
+    assert doppel() == (set(), set()) and zuordnung.lies_bei_datev(tmp_path / "bewegungen.sqlite") == (set(), {"B1"})
+
+
+def test_geloester_beleg_bei_datev_kommt_nicht_ins_paket(tmp_path):
+    k, sha = _lauf(tmp_path, _rechnung("01.10.2026"), _rechnung("01.10.2026"))
+    zuordnung.Speicher(tmp_path / "bewegungen.sqlite").stimmt_nicht(sha, "falsche_zahlung", ZEIT)
+    _befehle(tmp_path)
+    gebucht, offen, _ = uebergaben.bestand(k, VON, BIS)
+    assert gebucht == [] and [(o["sha256"], o["grund"]) for o in offen] == [(sha, uebergaben.UNKLAR_DATEV)]
+    assert [z["finom_id"] for z in zuordnung.lies_offene_zahlungen(tmp_path / "bewegungen.sqlite", "2026-10-01", "2026-12-31")] == ["Z1"]
+
+
+def test_weniger_bezahlt_ist_kein_trinkgeld(tmp_path):
+    k, _ = _mit_bestand(tmp_path, [b("B1", "150.00", datum="2026-09-30")], [("Z1", "B1", "nachgereicht")], bestand=["B1"])
+    assert _gruende(k) == [("Z1", [("B1", "Beleg vor dem Startdatum")])]
 
 
 def test_kleiner_beleg_am_selben_tag_erledigt_keine_grosse_zahlung(tmp_path):

@@ -45,7 +45,7 @@ TABELLEN = (
         ("uebergabe_lieferant", "nummer = NEW.nummer")))
 BELEG = ("personenkonto", "gegenkonto", "schluessel", "betrag", "datum", "rechnungsnummer", "privat")
 ZAHLUNG = ("datum", "betrag", "gegenpartei", "zweck", "grund")
-UNKLAR_DATEV = "liegt bei DATEV, passt nicht sicher zur Zahlung"  # #499: nie noch einmal ins Paket
+UNKLAR_DATEV = "liegt bei DATEV, gehört nicht sicher zu einer Zahlung"  # #499: nie noch einmal ins Paket
 TEILS_DATEV = "teils bei DATEV gedeckt"  # #450: Beleg mehrerer Zahlungen, nur ein Teil liegt schon bei DATEV
 
 

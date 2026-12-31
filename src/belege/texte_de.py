@@ -687,7 +687,7 @@ TEXTE = {
     "uebergabe.grund.gutschrift": "Gutschrift an einen Kunden.",
     "uebergabe.grund.art": "Nicht als Rechnung erkannt.",
     "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
-    "uebergabe.grund.datev-unklar": "Liegt schon bei DATEV, passt aber nicht sicher zur Zahlung.",
+    "uebergabe.grund.datev-unklar": "Liegt schon bei DATEV, gehört aber nicht sicher zu einer Zahlung.",
     "uebergabe.grund.vor-start": "Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.",  # #492
     "uebergabe.grund.folgt": "Der nächste tägliche Lauf bucht ihn. Du musst nichts tun.",
     "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",

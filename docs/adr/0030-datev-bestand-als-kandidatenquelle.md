@@ -77,12 +77,14 @@ DATEV-Funde der Stufe sicher oder mittel erscheinen im Kasten „Passt einer die
   Zahlung wieder offen.
 - **Schutz vor der falschen Zahlung:** Der Beleg zählt nur, wenn er nach den Regeln aus
   [ADR-0052](0052-abweichung-beim-zuordnen-bestaetigen.md) zu jeder seiner Zahlungen passt und nicht in `datev_deckung` schon eine
-  andere deckt. Wurde das Paar nur über den Namen gefunden, liegen Beleg und Zahlung höchstens 20 Tage auseinander: Sonst
-  verdeckt die Abo-Rechnung des Vormonats, dass die jetzige fehlt. Höchstens 3 Tage neben der Zahlung darf der Betrag bis zu
-  25 % abweichen (Trinkgeld). Eine Sammelzahlung ist erst erledigt, wenn alle ihre Belege bei DATEV liegen; von Mail und Datei
+  andere deckt. Wurde das Paar ohne Rechnungsnummer und ohne Handgriff gefunden (über den Namen, einen
+  Zahlungsdienst oder die Recherche), liegen Beleg und Zahlung höchstens 20 Tage auseinander: Sonst verdeckt die Abo-Rechnung des Vormonats, dass die jetzige fehlt. Höchstens 3 Tage neben der Zahlung darf die Zahlung bis zu
+  25 % höher sein als der Beleg (Trinkgeld). Eine Sammelzahlung ist erst erledigt, wenn alle ihre Belege bei DATEV liegen; von Mail und Datei
   derselben Rechnung genügt eine.
-- **Liegt dort, passt aber nicht sicher:** Der Beleg kommt trotzdem nicht noch einmal ins Paket. Er bleibt in der Übergabe offen
-  mit Grund „Liegt schon bei DATEV, passt aber nicht sicher zur Zahlung.“, vor dem Startdatum bleibt die Zahlung bei den Aufgaben.
+- **Von Hand zugeordnet:** Was der Beleg nicht hergibt (kein Betrag, kein Datum, Währung ohne Kurs), hindert wie in ADR-0052
+  nicht; der Betreiber hat die Zuordnung selbst getroffen.
+- **Liegt dort, gehört aber nicht sicher zu einer Zahlung** (auch nach „Stimmt nicht“ ohne Zahlung): Der Beleg kommt trotzdem nicht noch einmal ins Paket. Er bleibt in der Übergabe offen
+  mit Grund „Liegt schon bei DATEV, gehört aber nicht sicher zu einer Zahlung.“, vor dem Startdatum bleibt die Zahlung bei den Aufgaben.
 - **Alternative:** Eine Zeile in `datev_deckung` je solcher Zahlung schreiben. Verworfen: Die Zeile bliebe nach dem Lösen des Belegs
   stehen, und die Zahlung wäre still erledigt. Kippen würde das, wenn das Ableiten beim Lesen zu
   langsam wird. Eine feste Tagesgrenze für alle Paare: verworfen, weil spät bezahlte Rechnungen mit Rechnungsnummer im Zweck oder
