@@ -135,6 +135,8 @@ TEXTE = {
     "notiz.43.satz": "Hast du einen Beleg durch einen anderen ersetzt, zählt der alte nicht mehr als offen.",  # #492
     "notiz.43.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, ist auch der vorige wieder frei.",
     "notiz.43.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
+    "notiz.44.satz": "Zahlungen, deren Beleg nicht gebucht wird, stehen jetzt bei den Aufgaben.",  # #492
+    "notiz.44.punkt.1": "Dort nimmst du ein falsches Ersetzen zurück oder löst den Beleg. Beides lässt sich rückgängig machen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -298,6 +300,7 @@ TEXTE = {
     "hilfe.aus.hinweis": "(Pfeiltasten, Enter und Esc gehen weiter)",
     # #84: Zahlungen ohne Beleg
     "zahlungen.titel": "Zahlungen ohne Beleg",
+    "zahlungen.titel.gebucht": "Zahlungen ohne gebuchten Beleg",  # #492: auch welche mit einem Beleg, den kein Lauf bucht
     "zahlungen.anzahl.eins": "1 Zahlung",
     "zahlungen.anzahl.viele": "{n} Zahlungen",
     "zahlungen.datev.eins": "1 weitere liegt bei DATEV",  # #156
@@ -446,6 +449,20 @@ TEXTE = {
     "belegquelle.fehler.adresse": "Das ist keine vollständige E-Mail-Adresse.",
     "belegquelle.fehler.zu_viele": "Mehr als zehn Adressen gehen nicht.",
     # #167: Beleg mit einem Klick zuordnen (Entwurf A, ADR-0025)
+    "ohnebuchung.marke": "Nicht gebucht",  # #492: Zahlung mit einem Beleg, den kein Lauf bucht
+    "ohnebuchung.kopf": "Zahlung mit Beleg, nicht gebucht",
+    "ohnebuchung.titel": "Dieser Beleg wird nicht gebucht",
+    "ohnebuchung.grund.start": "Er ist älter als der {ab}. Erst ab diesem Tag bucht BuHa.",
+    "ohnebuchung.grund.datum": "Auf ihm hat BuHa kein Datum gefunden.",
+    "ohnebuchung.grund.art": "BuHa erkennt ihn nicht als Rechnung oder Gutschrift.",
+    "ohnebuchung.loesen": "Beleg lösen",
+    "ohnebuchung.zurueck": "Ersetzen zurücknehmen",
+    "ohnebuchung.folge.loesen": "Danach ist die Zahlung wieder ohne Beleg. Der Beleg bleibt im Archiv.",
+    "ohnebuchung.folge.sammel": "Danach ist die Zahlung wieder ohne Beleg, auch ihre anderen Belege werden gelöst. Alle bleiben im Archiv.",
+    "ohnebuchung.folge.zurueck": "Danach gehört wieder {datei} zur Zahlung. Der jetzige Beleg bleibt im Archiv.",
+    "ohnebuchung.wieder": "Wieder zugeordnet: {datei}",
+    "vergleich.beleg": "Beleg",
+    "vergleich.zahlung": "Zahlung",
     "zuordnen.titel": "Passt einer dieser Belege?",
     "zuordnen.untertitel": "Vorschläge nach Betrag, Datum und Absender.",
     "zuordnen.quelle.anhang": "Offener Anhang",
@@ -462,6 +479,7 @@ TEXTE = {
     "zuordnen.ansehen": "Ansehen",
     "zuordnen.knopf": "Zuordnen",
     "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
+    "zuordnen.ersetzt": "„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.",  # #492
     "zuordnen.erledigt": "Beleg zugeordnet: {name}",
     "eigenbeleg.erledigt": "Eigenbeleg erstellt und abgelegt: {name}",  # #361
     "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",

@@ -1016,12 +1016,35 @@ def _ersetzte_in(db: sqlite3.Connection, finom_id: str, sha256: str) -> int:
     return 0
 
 
-def _voriger_stand(db: sqlite3.Connection, finom_id: str) -> tuple[list, list]:
-    """#492: (geltende Belege der Zahlung, Paarzeilen der Belege, die deren Belegung ersetzt hatte). Beides leer, wenn sie
+def _zurueckgenommen_in(db: sqlite3.Connection, finom_id: str, sha256: str) -> int:
+    """#492: der Vorgang, in dem „Ersetzen zurücknehmen“ das Paar wiederherstellte, wenn er der jüngste des Paars ist, sonst 0.
+    Sein `bezug` ist die zurückgenommene Belegung; beim Wiederherstellen danach ist es ein Zurücknehmen, das zählt nicht."""
+    z = db.execute("SELECT vorgang, grund, bezug FROM einspruch WHERE finom_id = ? AND sha256 = ? ORDER BY nr DESC", (finom_id, sha256)).fetchone()
+    return z["vorgang"] if z and z["grund"] == _ZURUECK and db.execute(
+        "SELECT 1 FROM einspruch WHERE vorgang = ? AND finom_id = ? AND grund = ?", (z["bezug"], finom_id, _ZUGEORDNET)).fetchone() else 0
+
+
+def lies_vorige(pfad: Path, zahlungen: list[str]) -> dict[str, list[str]]:
+    """#492: je Zahlung, an der sich das Ersetzen zurücknehmen lässt (`_voriger_stand`), die Belege, die dann wieder gelten."""
+    if not pfad.exists():
+        return {}
+    db = lesend(pfad)
+    try:
+        db.row_factory = sqlite3.Row
+        if {"einspruch", "ohne_beleg", "beleg_angaben"} - {z[0] for z in db.execute("SELECT name FROM sqlite_master")}:
+            return {}
+        return {f: [z["sha256"] for z in alte] for f in zahlungen if (alte := _voriger_stand(db, f)[1])}
+    finally:
+        db.close()
+
+
+def _voriger_stand(db: sqlite3.Connection, finom_id: str, wieder: bool = False) -> tuple[list, list]:
+    """#492: (geltende Belege der Zahlung, Paarzeilen der Belege, die deren Belegung ersetzt hatte; mit `wieder` derer, die das
+    letzte Zurücknehmen von der Zahlung nahm). Beides leer, wenn sie
     nichts ersetzt hat oder der vorige Stand nicht ganz zurückkann: Eigenbeleg (ADR-0045), inzwischen „kein Beleg“ oder zu
     diesem Paar anders entschieden, Rechnung liegt an einer anderen Zahlung."""
     jetzige = db.execute("SELECT sha256, betrag, regel FROM zuordnung WHERE finom_id = ? ORDER BY sha256", (finom_id,)).fetchall()
-    stand = max((_ersetzte_in(db, finom_id, z["sha256"]) for z in jetzige), default=0)
+    stand = max(((_zurueckgenommen_in if wieder else _ersetzte_in)(db, finom_id, z["sha256"]) for z in jetzige), default=0)
     alte = {z["sha256"]: z for z in db.execute("SELECT * FROM einspruch WHERE vorgang = ? AND finom_id = ? AND grund = ? "
                                                "ORDER BY nr", (stand, finom_id, ERSETZT))}
     je_paar, markiert = {(finom_id, s): z for s, z in alte.items()}, _markierte(db)
@@ -1480,15 +1503,16 @@ class Speicher:
             db.close()
         return zahl
 
-    def ersetzen_zurueck(self, finom_id: str, sha256: str, jetzt: str) -> list[str] | None:
+    def ersetzen_zurueck(self, finom_id: str, sha256: str, jetzt: str, wieder: bool = False) -> list[str] | None:
         """#492: Nimmt das Ersetzen an der Zahlung zurück, an der jetzt `sha256` hängt: Es gilt wieder, was er ersetzt hatte,
-        ganz oder gar nicht; er selbst ist dadurch ersetzt (hängt an keiner Zahlung, zählt nicht als offen). Nur ergänzend. Gibt
+        ganz oder gar nicht; er selbst ist dadurch ersetzt (hängt an keiner Zahlung, zählt nicht als offen). Nur ergänzend.
+        Mit `wieder` nimmt es eben dieses Zurücknehmen zurück, solange seither an der Zahlung nichts geschah. Gibt
         die Prüfsummen der wieder geltenden Belege zurück, None, wenn das nicht geht (`_voriger_stand`). Laufsperre wie bei
         `stimmt_nicht`."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
-            jetzige, alte = _voriger_stand(db, finom_id)
+            jetzige, alte = _voriger_stand(db, finom_id, wieder)
             if sha256 not in {z["sha256"] for z in jetzige}:
                 return None
             _ergaenze(db, _vorgang(db), alte[0]["sha256"], _ersetzt_zeilen(db, finom_id, jetzige) + [

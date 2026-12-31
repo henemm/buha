@@ -411,7 +411,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
         **WORTLAUTE_365, **WORTLAUTE_284, **WORTLAUTE_254,  # #365: Knopf Eigenbeleg; #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
         **WORTLAUTE_383,  # #383: die spätere Rechnung ersetzt den Eigenbeleg
-        **WORTLAUTE_491}  # #491: offene Belege und DATEV-Zeile
+        **WORTLAUTE_491, **WORTLAUTE_492}  # #491: offene Belege und DATEV-Zeile; #492: Beleg ohne Buchung
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -8593,6 +8593,28 @@ async def test_377_eigenbeleg_ist_in_den_vorschlaegen_gekennzeichnet(buchungen_c
     c = await buchungen_client([buchung("eigenbeleg-parken.pdf", quelle="eigenbeleg"), buchung("hosting-4471.pdf")])
     liste = {b["dateiname"]: b for b in (await _aufgaben(c))["buchungen"]}
     assert liste["eigenbeleg-parken.pdf"]["eigenbeleg"] is True and "eigenbeleg" not in liste["hosting-4471.pdf"]
+
+
+WORTLAUTE_492 = {
+    "notiz.44.satz": "Zahlungen, deren Beleg nicht gebucht wird, stehen jetzt bei den Aufgaben.",
+    "notiz.44.punkt.1": "Dort nimmst du ein falsches Ersetzen zurück oder löst den Beleg. Beides lässt sich rückgängig machen.",
+    "ohnebuchung.marke": "Nicht gebucht",  # #492: Zahlung mit einem Beleg, den kein Lauf bucht
+    "ohnebuchung.kopf": "Zahlung mit Beleg, nicht gebucht",
+    "ohnebuchung.titel": "Dieser Beleg wird nicht gebucht",
+    "ohnebuchung.grund.start": "Er ist älter als der {ab}. Erst ab diesem Tag bucht BuHa.",
+    "ohnebuchung.grund.datum": "Auf ihm hat BuHa kein Datum gefunden.",
+    "ohnebuchung.grund.art": "BuHa erkennt ihn nicht als Rechnung oder Gutschrift.",
+    "ohnebuchung.loesen": "Beleg lösen",
+    "ohnebuchung.zurueck": "Ersetzen zurücknehmen",
+    "ohnebuchung.folge.loesen": "Danach ist die Zahlung wieder ohne Beleg. Der Beleg bleibt im Archiv.",
+    "ohnebuchung.folge.sammel": "Danach ist die Zahlung wieder ohne Beleg, auch ihre anderen Belege werden gelöst. Alle bleiben im Archiv.",
+    "ohnebuchung.folge.zurueck": "Danach gehört wieder {datei} zur Zahlung. Der jetzige Beleg bleibt im Archiv.",
+    "ohnebuchung.wieder": "Wieder zugeordnet: {datei}",
+    "zahlungen.titel.gebucht": "Zahlungen ohne gebuchten Beleg",
+    "zuordnen.ersetzt": "„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.",
+    "vergleich.beleg": "Beleg",
+    "vergleich.zahlung": "Zahlung",
+}
 
 
 # ==== #383: Spätere Rechnung ersetzt den Eigenbeleg (ADR-0045) ======================================================

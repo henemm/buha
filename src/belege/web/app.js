@@ -416,6 +416,9 @@ function anhaengeZeigen(ausSuche = false) {
   $('#zahlungGruppe').hidden = !aZahlungen.length && !datev;
   $('#anhangAnzahl').textContent = anhAnzahl(aStapel.length);
   $('#zahlungAnzahl').textContent = zahlAnzahl(aZahlungen.length);
+  const zTitel = $('#zahlungKopf b'); // #492: mit nicht gebuchten Belegen darunter
+  zTitel.dataset.t = 'zahlungen.titel' + (aZahlungen.some(p => p.beleg) ? '.gebucht' : '');
+  zTitel.textContent = T[zTitel.dataset.t];
   $('#anhangZeilen').replaceChildren(...aStapel.map(anhangZeile));
   $('#zahlungZeilen').replaceChildren(...aZahlungen.map(zahlungZeile));
   let d = $('#datevZeile'); // #156: gedeckte Zahlungen nur als Zahl, ohne Auswahl
@@ -572,7 +575,7 @@ function zahlungZeile(p) {
   sym.append($('#symGeld').content.cloneNode(true));
   txt.append(el('b', null, zahlungName(p)), el('span', null, p.zweck || ''));
   const datum = el('span', 'datum'), marke = hinweisMarke(p.hinweis_stand); // #208: Stand des Hinweises neben dem Datum
-  datum.append(...(marke ? [marke] : []), el('time', null, tag(p.datum)));
+  datum.append(...(marke ? [marke] : p.beleg ? [el('i', 'marke warnung', T['ohnebuchung.marke'])] : []), el('time', null, tag(p.datum))); // #492
   rechts.append(datum, el('span', 'betrag', geld(p.betrag)));
   z.append(sym, txt, rechts);
   z.addEventListener('click', () => zeileWaehlen(z, p.finom_id));
@@ -613,6 +616,7 @@ function zahlungZeigen(p) {
   if (p?.finom_id !== dateiFuer) dateiSetzen(null, p?.finom_id); // Wechsel der Zahlung leert die Wahl (#85)
   vorschlaegeZeigen(p);
   quelleZeigen(p);
+  ohneBuchungZeigen(p);
   $('#eigenbelegKasten').hidden = !(p && p.betrag < 0); // #365: nur Ausgaben (ADR-0040)
   if (!p) return;
   const name = zahlungName(p), voll = tag(p.datum) + p.datum.slice(0, 4);
@@ -620,6 +624,55 @@ function zahlungZeigen(p) {
   $('#zahlungSub').textContent = name + ' · ' + voll;
   angabenSetzen('#zahlungAngaben', [['zahlung.zweck', p.zweck]]); // #202: Name und Datum stehen schon in der Unterzeile
   $('#zahlungAngaben').hidden = !p.zweck;
+}
+/** #492: Beleg und Zahlung nebeneinander, je mit Tag und Betrag. */
+function vergleich(b, p) {
+  const paar = el('dl', 'vergleich'), voll = d => (d ? tag(d) + d.slice(0, 4) : '–');
+  for (const [name, d, betrag] of [['vergleich.beleg', b.datum, b.betrag == null ? '–' : fGeld.format(b.betrag / 100) + ' ' + (b.waehrung === 'EUR' ? '€' : b.waehrung)],
+    ['vergleich.zahlung', p.datum, euro(Math.abs(p.betrag))]]) {
+    const spalte = el('div');
+    spalte.append(el('dt', null, T[name]), el('dd', null, betrag), el('dd', 'leise', voll(d)));
+    paar.append(spalte);
+  }
+  return paar;
+}
+/** #492: Die Zahlung hat einen Beleg, den kein Lauf bucht: Grund, beide Werte und der Handgriff zum Lösen (ADR-0049, ADR-0051).
+ *  Die Kästen für offene Zahlungen blendet die Klasse aus; Vorschläge und Suche bleiben, sie ersetzen den Beleg. */
+function ohneBuchungZeigen(p) {
+  const b = p?.beleg, kopf = $('#zahlung .dkopf');
+  document.querySelector('#zahlung .ohne-buchung')?.remove();
+  $('#zahlung').classList.toggle('mit-beleg', !!b);
+  kopf.dataset.t = b ? 'ohnebuchung.kopf' : 'zahlung.titel';
+  kopf.textContent = T[kopf.dataset.t];
+  if (!b) return;
+  const kasten = el('div', 'kasten ohne-buchung'), datei = el('p', 'hinweis-datei'), ansehen = el('a', 'verweis', T['zuordnen.ansehen']);
+  const reihe = el('div', 'knoepfe'), knopf = el('button', 'btn primaer', T[b.ersetzt ? 'ohnebuchung.zurueck' : 'ohnebuchung.loesen']), m = el('div', 'meldung');
+  [ansehen.href, ansehen.target, ansehen.rel] = ['/api/belege/' + b.sha256 + '/datei', '_blank', 'noopener'];
+  [knopf.type, m.role, m.hidden] = ['button', 'alert', true];
+  datei.append(el('span', null, b.dateiname), ' ', ansehen);
+  knopf.addEventListener('click', () => belegLoesen(p, knopf, m));
+  reihe.append(knopf);
+  kasten.append(el('h3', null, T['ohnebuchung.titel']), el('p', 'unter', T['ohnebuchung.grund.' + b.grund].replace('{ab}', () => regelDatum(b.ab))),
+    vergleich(b, p), datei, m, reihe, el('p', 'hinweis', T['ohnebuchung.folge.' + (b.ersetzt ? 'zurueck' : b.sammel ? 'sammel' : 'loesen')].replace('{datei}', () => b.ersetzt)));
+  $('#zahlungAngaben').after(kasten);
+}
+async function belegLoesen(p, knopf, m) {
+  if (zuordnenLaeuft) return;
+  zuordnenLaeuft = knopf.disabled = true;
+  m.hidden = true;
+  const nr = ladung, b = p.beleg, [status, fehler, daten] = await (b.ersetzt ? postSenden('/api/buchungen/' + b.sha256 + '/ersetzen-zurueck', { zahlung: p.finom_id })
+    : postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht', { grund: 'falsche-zahlung' }));
+  zuordnenLaeuft = knopf.disabled = false;
+  if (status === 401) return anmeldungZeigen();
+  if (nr !== ladung) return;
+  if (status === 404 || fehler === 'nichts') return aufgabenLaden(p.finom_id);
+  if (status !== 200) {
+    [m.textContent, m.hidden] = [T[zahlungFehler(status, fehler)], false];
+    return;
+  }
+  await aufgabenLaden(p.finom_id);
+  leisteStimmtNicht({ ...b, finom_id: p.finom_id, wieder: b.ersetzt && daten.zahlungen[0] }, 'falsche-zahlung', true);
+  if (b.ersetzt) $('#leisteText').textContent = T['ohnebuchung.wieder'].replace('{datei}', () => b.ersetzt);
 }
 function anhangMeldung(schluessel, mitNochmal = false) {
   $('#anhangMeldung').hidden = !schluessel;
@@ -777,7 +830,7 @@ const tageText = n => T[n === 0 ? 'zuordnen.tage.gleich' : 'zuordnen.tage.' + (n
  *  #363: eine Meldung zu einer Zeile (bei = ihr sha256) steht direkt unter dieser Zeile und im Blick (BED-05). */
 function vorschlaegeZeigen(p, meldung, bei) {
   document.querySelector('#zahlung .vorschlaege')?.remove();
-  if (!p) return;
+  if (!p || p.beleg?.sammel) return; // #492: eine Sammelzahlung wird erst gelöst
   const kasten = el('div', 'kasten vorschlaege'), zeilen = el('div', 'vorschlagzeilen');
   kasten.append(el('h3', null, T['zuordnen.titel']));
   if (p.vorschlaege?.length) kasten.append(el('p', 'dsub', T['zuordnen.untertitel']));
@@ -789,6 +842,7 @@ function vorschlaegeZeigen(p, meldung, bei) {
   const m = el('div', 'meldung', meldung ? T[meldung] : null);
   [m.role, m.hidden] = ['alert', !meldung];
   kasten.append(m, el('p', 'hinweis', T['zuordnen.hinweis']));
+  if (p.beleg) kasten.append(el('p', 'hinweis', T['zuordnen.ersetzt'].replace('{datei}', () => p.beleg.dateiname))); // #492
   $('#zahlung .nachreichen').before(kasten);
   trefferZeigen(p);
   if (!meldung) return;
@@ -971,21 +1025,24 @@ async function zuordnen(p, v, vomAnhang = false) {
   zuordnenLaeuft = true;
   for (const k of document.querySelectorAll('.vorschlaege .vorschlag button, #archivieren, #weglassen, #ohneZahlung')) k.disabled = true;
   const nr = ladung;
-  const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256 });
+  const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256, ersetzt: p.beleg?.sha256 });
   zuordnenLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   const i = zahlungen.findIndex(x => x.finom_id === p.finom_id), j = stapel.findIndex(a => a.sha256 === v.sha256);
   if (status === 200) {
     stapel = stapel.filter(a => a.sha256 !== v.sha256);
     for (const z of zahlungen) z.vorschlaege = (z.vorschlaege ?? []).filter(x => x.sha256 !== v.sha256);
-    if (i >= 0) zahlungen.splice(i, 1);
+    if (i >= 0 && !p.beleg) zahlungen.splice(i, 1);
   }
   if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
   if (status === 404) return aufgabenLaden();
   const meldung = fehler === 'link' ? linkFehler(daten) : ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
   if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung, v.sha256);
-  offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
-  anhaengeZeigen();
+  if (p.beleg) await aufgabenLaden(p.finom_id); // #492: auch der neue Beleg kann ohne Buchung bleiben, das weiß der Dienst
+  else {
+    offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
+    anhaengeZeigen();
+  }
   leisteNachgereicht(v.dateiname || daten.dateiname, daten.datev ? 'recherche.datev.erledigt' : 'zuordnen.erledigt');
 }
 /** #179: Fund ablehnen; bei Erfolg verschwindet die Kennzeichnung (Postfach-Fund: die Zeile), sonst steht der Satz im Kasten. */
@@ -1267,6 +1324,7 @@ function leisteNachgereicht(name, schluessel = 'nachreichen.erledigt') {
   $('#leisteMeldung').hidden = $('#rueckgaengig').hidden = true;
   $('#leiste').hidden = false;
   leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
+  frisch(); // #492: Bleibt der neue Beleg ohne Buchung, steht die Zahlung gleich wieder in der Liste; das weiß nur der Dienst
 }
 /** Datei senden: bei Erfolg verschwindet die Zahlung, die nächste ist gewählt; sonst bleiben Zahlung und Datei gewählt. */
 async function belegAblegen() {
@@ -2096,13 +2154,14 @@ async function stimmtNicht(grund) {
   leisteStimmtNicht(b, grund, antwort.zahlungen.length > 0);
 }
 async function buchungZurueck(b, nr) {
-  const [status] = await postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht/zurueck');
+  const [status] = await (b.wieder ? postSenden('/api/buchungen/' + b.wieder + '/ersetzen-zurueck', { zahlung: b.finom_id, wieder: true }) // #492
+    : postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht/zurueck'));
   if (status === 401) return anmeldungZeigen();
   if (nr !== ladung) return;
   if (status !== 200) return rueckgaengigMeldung(status === 409 ? 'pruefen.nicht.zurueck.fehler' : 'fehler.verbindung', status === 0);
   $('#leiste').hidden = true;
   if (aufUebergabe()) uebergabeLaden(gezeigt?.quartal);
-  else aufgabenLaden(b.sha256);
+  else aufgabenLaden(b.finom_id ?? b.sha256);
 }
 $('#stimmtNicht').addEventListener('click', () => { nichtWahlZeigen($('#nichtWahl').hidden); if (!$('#nichtWahl').hidden) $('#nichtKein').focus(); });
 $('#nichtAbbrechen').addEventListener('click', () => { nichtWahlZeigen(false); $('#stimmtNicht').focus(); });

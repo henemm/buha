@@ -474,6 +474,12 @@ select.feld{appearance:auto;margin:0}
 .kasten .kz span{color:var(--muted);min-width:0}
 .kasten .kz b{font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .kasten .kz a{color:var(--accent);font-weight:600}
+.mit-beleg :is(.hinweise,.nachreichen,#eigenbelegKasten,.belegquelle,.ohne-grund){display:none} /* #492: gelten nur für offene Zahlungen */
+.vergleich{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.vergleich dt{color:var(--muted);font-size:.875rem}
+.vergleich dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.vergleich dd.leise{color:var(--muted);font-weight:400}
+.marke.warnung{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
 .kasten .kz b .verweis{padding:0;min-height:44px}
 .offen-belege{list-style:none;margin:0;padding:0}
 .offen-belege li{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
