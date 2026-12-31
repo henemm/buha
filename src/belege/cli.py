@@ -262,6 +262,9 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
         return 1
     jetzt = kern.jetzt_utc()
     speicher.speichere(neu, paare, jetzt)
+    # #499: was erst BuHas Übergabe zu DATEV brachte, war dort nicht vorher gebucht
+    uebergeben = ohne_buchung.shas(k.zustand_pfad.parent / "uebergaben.sqlite", "uebergabe_beleg")
+    speicher.merke_bestand({s for s, _ in bestand or []} - uebergeben)
     geprueft = zuordnung.zahlungen(transaktionen)
     zugeordnet = {f for f, _ in alte} | {p[0] for p in paare}
     ersetzt = sum(f in eigen and f in {p[0] for p in paare} for f, _ in alte)  # #383: diese Eigenbelege gelten nicht mehr
@@ -600,6 +603,8 @@ def cmd_kontieren(args, k) -> int:
     except Exception as ex:  # nur die Art, nie Dateinamen
         print(f"Archiv liefert ein Dokument nicht ({type(ex).__name__}); nichts gespeichert", file=sys.stderr)
         return 1
+    bei_datev = zuordnung.lies_bei_datev(daten / "bewegungen.sqlite")  # #499: hat das Steuerbüro schon, keine Buchung
+    belege = [e for e in belege if e.sha256 not in bei_datev]
     texte.update(neu)
     haeufig = kontierung.haeufige_woerter(regelwerk, [texte.get(e.sha256, "") for e in belege])
     bekannt = kontierung.bekannte_aussteller(entschieden, angaben, vorgaben, regelzeiten)  # #2
