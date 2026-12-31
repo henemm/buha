@@ -8620,6 +8620,8 @@ WORTLAUTE_492 = {
     "zuordnen.ersetzt": "„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.",
     "notiz.45.satz": "Passt ein Beleg nach Datum oder Betrag nicht zur Zahlung, fragt BuHa beim Zuordnen nach.",
     "notiz.45.punkt.1": "Du siehst dann Beleg und Zahlung nebeneinander und entscheidest, ob er trotzdem dazugehört.",
+    "notiz.46.satz": "Liegt ein Beleg schon beim Steuerbüro, ist die Zahlung von selbst erledigt.",  # #499
+    "notiz.46.punkt.1": "BuHa erkennt das an der gleichen Datei. Solche Zahlungen stehen nicht mehr bei den Aufgaben und kommen nicht noch einmal ins Paket.",
     "abweichung.datum": "Das Datum des Belegs liegt weit vom Zahltag entfernt.",
     "abweichung.betrag": "Der Betrag des Belegs passt nicht zur Zahlung.",
     "abweichung.beides": "Datum und Betrag des Belegs passen nicht zur Zahlung.",
