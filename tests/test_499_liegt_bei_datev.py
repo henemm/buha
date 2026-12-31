@@ -81,11 +81,30 @@ def test_andere_datei_ab_dem_startdatum_wird_gebucht(tmp_path):
     assert _vorschlaege(tmp_path) == [sha]
 
 
-def test_bestand_weg_oder_datei_entfernt_gilt_nicht_mehr(tmp_path):
-    k, sha = _lauf(tmp_path, _rechnung("30.09.2026"), _rechnung("30.09.2026"))
+def test_leerer_bestandsordner_bucht_nicht_nachtraeglich_doppelt(tmp_path):
+    k, _ = _lauf(tmp_path, _rechnung("01.10.2026"), _rechnung("01.10.2026"))
     (tmp_path / "bestand" / "2026" / "anders benannt.pdf").unlink()
     _befehle(tmp_path)
-    assert [z["finom_id"] for z in ohne_buchung.lies(k, VON, BIS)] == ["Z1"]
+    assert ohne_buchung.lies(k, VON, BIS) == [] and _vorschlaege(tmp_path) == []
+
+
+@pytest.mark.parametrize("regel, tag, erledigt", [("name", "2026-09-01", False), ("name", "2026-09-30", True),
+                                                  ("nummer", "2026-09-01", True), ("manuell", "2026-09-01", True)])
+def test_rechnung_des_vormonats_erledigt_die_zahlung_nicht(tmp_path, regel, tag, erledigt):
+    """Nur über den Namen gefunden: Die Rechnung dieses Monats fehlt womöglich noch. Rechnungsnummer oder Handgriff genügen."""
+    k, _ = _mit_bestand(tmp_path, [b("B1", datum=tag)], [("Z1", "B1", regel)], bestand=["B1"])
+    assert _gruende(k) == ([] if erledigt else [("Z1", [("B1", "Beleg vor dem Startdatum")])])
+
+
+def test_datei_bei_datev_die_nicht_passt_kommt_nicht_noch_einmal_ins_paket(tmp_path):
+    k, sha = _lauf(tmp_path, _rechnung("15.10.2026", "99,00"), _rechnung("15.10.2026", "99,00"))
+    gebucht, offen, _ = uebergaben.bestand(k, VON, BIS)
+    assert gebucht == [] and [(o["sha256"], o["grund"]) for o in offen] == [(sha, uebergaben.UNKLAR_DATEV)]
+
+
+def test_kleiner_beleg_am_selben_tag_erledigt_keine_grosse_zahlung(tmp_path):
+    k, _ = _mit_bestand(tmp_path, [b("B1", "5.00", datum="2026-09-30")], [("Z1", "B1", "manuell")], bestand=["B1"])
+    assert _gruende(k) == [("Z1", [("B1", "Beleg vor dem Startdatum")])]
 
 
 def test_ohne_eingestellten_bestand_bleibt_alles_wie_bisher(tmp_path):

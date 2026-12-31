@@ -62,9 +62,10 @@ TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha25
             "zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
 DECKUNG = ("CREATE TABLE IF NOT EXISTS datev_deckung (finom_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE, "
            "betrag INTEGER NOT NULL, regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
-# #499: Prüfsummen der Dateien im DATEV-Bestand, bei jedem Lauf erneuert; gelesen nur von `_bei_datev`
+# #499: Prüfsummen der Dateien im DATEV-Bestand, bei jedem Lauf ergänzt; gelesen nur von `_bei_datev`
 DATEV_DATEI = "CREATE TABLE IF NOT EXISTS datev_datei (sha256 TEXT PRIMARY KEY)"
-NAH = 3  # #499: Tage zwischen Beleg und Zahlung, bis zu denen ein anderer Betrag die Deckung nicht hindert
+NAH, TRINKGELD = 3, Decimal("0.25")  # #499: so nah am Zahltag darf der Betrag um so viel abweichen, ohne die Deckung zu hindern
+NAMENSFRIST = 20  # #499: nur über den Namen gefunden und älter: womöglich die Rechnung des Vormonats
 KEIN_BELEG, FALSCHE_ZAHLUNG = "kein_beleg", "falsche_zahlung"  # #375: Gründe für „Stimmt nicht“
 # Weitere Gründe: mitgelöster Beleg einer Sammelzahlung; danach neu zugeordnet; „Stimmt nicht“ zurückgenommen
 _SAMMEL, _ZUGEORDNET, _ZURUECK = "sammelzahlung", "zugeordnet", "zurueck"
@@ -669,9 +670,10 @@ def lies_zahlungen(pfad: Path) -> dict[str, list[dict]]:
 
 
 def _passt_zur_zahlung(z) -> bool:
-    """#499: Weichen Datum oder Betrag des Belegs nicht klar von der Zahlung ab (ADR-0052)? Sonst hängt womöglich die Rechnung des
-    Vorjahrs an ihr. Der Betrag zählt nicht bei Sammel- und Teilzahlungen und nicht, wenn der Beleg höchstens NAH Tage neben der
-    Zahlung liegt (Trinkgeld, Teil einer Rechnung). Ohne Kursdatei gilt für Fremdwährung das weite Band."""
+    """#499: Gehört der Beleg so sicher zur Zahlung, dass sie mit ihm erledigt ist? Sonst hängt womöglich die Rechnung des
+    Vorjahrs oder Vormonats an ihr. Datum und Betrag dürfen nicht klar abweichen (ADR-0052); nur über den Namen gefundene
+    Paare liegen höchstens NAMENSFRIST Tage auseinander. Der Betrag zählt nicht bei Sammel- und Teilzahlungen; höchstens NAH
+    Tage neben der Zahlung darf er um TRINKGELD abweichen. Ohne Kursdatei gilt für Fremdwährung das weite Band."""
     from . import abgleich, kurse  # abgleich braucht dieses Modul
 
     _, _, regel, tag, betrag, text = z
@@ -679,21 +681,28 @@ def _passt_zur_zahlung(z) -> bool:
         a = _aus_json(text)
     except Exception:  # noch nicht gelesen oder beschädigt: nichts zu vergleichen
         return True
+    belegtag = a.datum or a.leistungsdatum
+    abstand = abs((_tag(tag) - _tag(belegtag)).days) if belegtag else None
+    if regel in ("name", "sammel-name") and (abstand is None or abstand > NAMENSFRIST):
+        return False
     if regel.startswith("sammel") or regel == "teil":
         a = replace(a, brutto=None)
     mehr = abgleich.abweichung({"datum": tag, "betrag": betrag}, a, kurse.Kurse([]))
-    return mehr is None or (mehr["was"] == "betrag" and bool(mehr["beleg"]["datum"])
-                            and abs((_tag(tag) - _tag(mehr["beleg"]["datum"])).days) <= NAH)
+    if mehr is None:
+        return True
+    brutto = mehr["beleg"]["betrag"]
+    return (mehr["was"] == "betrag" and abstand is not None and abstand <= NAH and mehr["beleg"]["waehrung"] == "EUR"
+            and abs(abs(betrag) - brutto) <= TRINKGELD * brutto)
 
 
-def _bei_datev(db: sqlite3.Connection) -> tuple[set[str], set[str]]:
-    """#499: (Zahlungen, Belege), die erledigt sind, weil der geltend zugeordnete Beleg mit gleicher Prüfsumme im DATEV-Bestand
+def _bei_datev(db: sqlite3.Connection) -> tuple[set[str], set[str], set[str]]:
+    """#499: (Zahlungen, Belege, unklare Belege). Die ersten beiden sind erledigt, weil der geltend zugeordnete Beleg mit gleicher Prüfsumme im DATEV-Bestand
     liegt (`datev_datei`), zu seiner Zahlung passt und nicht schon eine andere deckt (`datev_deckung`). Mail und Datei derselben Rechnung:
     eine genügt; eine Sammelzahlung erst, wenn alle dort liegen. Ohne Tabelle (alter Stand) leer. Beim Lesen abgeleitet: Nach dem
-    Lösen des Belegs ist die Zahlung wieder offen."""
+    Lösen des Belegs ist die Zahlung wieder offen. Unklar: liegt dort, passt aber nicht sicher; nie noch einmal ins Paket."""
     da = {z[0] for z in db.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
     if {"zuordnung", "datev_datei", "beleg_angaben", "transaktion"} - da:
-        return set(), set()
+        return set(), set(), set()
     zeilen = db.execute(
         "SELECT z.finom_id, z.sha256, z.regel, t.datum, t.betrag, b.angaben FROM zuordnung z JOIN transaktion t ON t.finom_id = "
         "z.finom_id LEFT JOIN beleg_angaben b ON b.sha256 = z.sha256 WHERE z.sha256 IN (SELECT sha256 FROM datev_datei)").fetchall()
@@ -702,16 +711,16 @@ def _bei_datev(db: sqlite3.Connection) -> tuple[set[str], set[str]]:
     weg = {z[1] for z in zeilen if deckung.get(z[1], z[0]) != z[0] or not _passt_zur_zahlung(z)}
     paare = {(z[0], z[1]) for z in zeilen if z[1] not in weg}
     fehlt = {z[0] for z in db.execute("SELECT finom_id, sha256 FROM zuordnung WHERE regel LIKE 'sammel%'") if (z[0], z[1]) not in paare}
-    return {f for f, _ in paare} - fehlt, {s for _, s in paare}
+    return {f for f, _ in paare} - fehlt, {s for _, s in paare}, weg
 
 
-def lies_bei_datev(pfad: Path) -> set[str]:
-    """#499: Prüfsummen zugeordneter Belege, die schon im DATEV-Bestand liegen (`_bei_datev`). Nur lesend."""
+def lies_bei_datev(pfad: Path) -> tuple[set[str], set[str]]:
+    """#499: Prüfsummen zugeordneter Belege im DATEV-Bestand: (erledigt, unklar), siehe `_bei_datev`. Nur lesend."""
     if not pfad.exists():
-        return set()
+        return set(), set()
     db = lesend(pfad)
     try:
-        return _bei_datev(db)[1]
+        return _bei_datev(db)[1:]
     finally:
         db.close()
 
@@ -1359,12 +1368,12 @@ class Speicher:
             db.close()
 
     def merke_bestand(self, dateien) -> None:
-        """#499: hält die Prüfsummen der Dateien im DATEV-Bestand fest und ersetzt den vorigen Stand."""
+        """#499: hält die Prüfsummen der Dateien im DATEV-Bestand fest, nur ergänzend: Was das Steuerbüro einmal hatte, bucht BuHa
+        auch dann nicht, wenn der Ordner später leer oder ausgetauscht ist."""
         db = self._verbinde()
         try:
             db.execute("BEGIN IMMEDIATE")
             db.execute(DATEV_DATEI)
-            db.execute("DELETE FROM datev_datei")
             db.executemany("INSERT OR IGNORE INTO datev_datei (sha256) VALUES (?)", [(s,) for s in dateien])
             db.execute("COMMIT")
         finally:

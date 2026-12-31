@@ -76,7 +76,7 @@ def lies(k, von: date | str, bis: date | str) -> list[dict]:
     if not je_zahlung:
         return []
     gebucht = shas(daten / "buchungen.sqlite", "vorschlag") | shas(daten / "uebergaben.sqlite", "uebergabe_beleg")
-    gebucht |= zuordnung.lies_bei_datev(daten / "bewegungen.sqlite")  # #499: hat das Steuerbüro schon
+    gebucht |= zuordnung.lies_bei_datev(daten / "bewegungen.sqlite")[0]  # #499: hat das Steuerbüro schon
     angaben, liste = buchungen.lies_angaben(daten / "bewegungen.sqlite"), []
     for z in je_zahlung.values():
         fehlt = [s for s in z["belege"] if s not in gebucht]

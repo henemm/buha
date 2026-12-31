@@ -45,6 +45,7 @@ TABELLEN = (
         ("uebergabe_lieferant", "nummer = NEW.nummer")))
 BELEG = ("personenkonto", "gegenkonto", "schluessel", "betrag", "datum", "rechnungsnummer", "privat")
 ZAHLUNG = ("datum", "betrag", "gegenpartei", "zweck", "grund")
+UNKLAR_DATEV = "liegt bei DATEV, passt nicht sicher zur Zahlung"  # #499: nie noch einmal ins Paket
 TEILS_DATEV = "teils bei DATEV gedeckt"  # #450: Beleg mehrerer Zahlungen, nur ein Teil liegt schon bei DATEV
 
 
@@ -72,8 +73,10 @@ def bestand(k, von, bis) -> tuple[list[dict], list[dict], list[dict]]:
     markiert = zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite")  # #375: nie im Paket, nie offen
     gebucht, offen = ([b for b in liste if b["sha256"] not in markiert] for liste in (gebucht, offen))
     ganz, teils = zuordnung.lies_datev_doppel(daten / "bewegungen.sqlite")  # #450: Zahlung liegt schon bei DATEV
-    offen = [o for o in offen if o["sha256"] not in ganz] + [{**b, "grund": TEILS_DATEV} for b in gebucht if b["sha256"] in teils]
-    gebucht = [b for b in gebucht if b["sha256"] not in ganz | teils]
+    unklar = zuordnung.lies_bei_datev(daten / "bewegungen.sqlite")[1] - ganz
+    offen = [o for o in offen if o["sha256"] not in ganz] + [
+        {**b, "grund": UNKLAR_DATEV if b["sha256"] in unklar else TEILS_DATEV} for b in gebucht if b["sha256"] in teils | unklar]
+    gebucht = [b for b in gebucht if b["sha256"] not in ganz | teils | unklar]
     offen += _ohne_buchung(k, von, bis, {b["sha256"] for b in gebucht + offen})  # #492
     return gebucht, offen, zuordnung.lies_ohne_beleg(daten / "bewegungen.sqlite", von, bis)
 

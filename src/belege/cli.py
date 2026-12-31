@@ -603,7 +603,7 @@ def cmd_kontieren(args, k) -> int:
     except Exception as ex:  # nur die Art, nie Dateinamen
         print(f"Archiv liefert ein Dokument nicht ({type(ex).__name__}); nichts gespeichert", file=sys.stderr)
         return 1
-    bei_datev = zuordnung.lies_bei_datev(daten / "bewegungen.sqlite")  # #499: hat das Steuerbüro schon, keine Buchung
+    bei_datev = zuordnung.lies_bei_datev(daten / "bewegungen.sqlite")[0]  # #499: hat das Steuerbüro schon, keine Buchung
     belege = [e for e in belege if e.sha256 not in bei_datev]
     texte.update(neu)
     haeufig = kontierung.haeufige_woerter(regelwerk, [texte.get(e.sha256, "") for e in belege])
