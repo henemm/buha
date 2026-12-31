@@ -63,3 +63,30 @@ DATEV-Funde der Stufe sicher oder mittel erscheinen im Kasten „Passt einer die
   erkennbar. Kippen würde die Entscheidung, wenn sich zeigt, dass solche Paare oft eine andere Rechnung desselben
   Lieferanten treffen (dann gehört der Beleg zu einer anderen, offenen Zahlung): dann zusätzlich gedeckte Zahlungen beim
   Zuordnen als vergeben behandeln.
+
+## Nachtrag 31.12.2026: zugeordneter Beleg liegt bytegleich bei DATEV, die Zahlung ist erledigt (#499)
+
+- **Entscheidung von:** Betreiber (was das Steuerbüro nachweislich hat, braucht keinen Handgriff), Regeln vom Tech Lead.
+- **Kontext:** `datev_deckung` entsteht nur für Zahlungen ohne Beleg. War ein Archivbeleg schon zugeordnet und lag dieselbe
+  Datei auch im DATEV-Bestand, wertete BuHa das nicht aus: Die Zahlung stand als „Nicht gebucht“ bei den Aufgaben
+  ([ADR-0051](0051-ersetzen-zuruecknehmen-und-ohne-buchung-offen.md)), oder der Beleg kam ein zweites Mal ins Paket.
+- **Entscheidung:** `zuordnen` hält die Prüfsummen des Bestands in `datev_datei` fest, nur ergänzend: Ein später leerer oder
+  ausgetauschter Ordner führt nicht zu einer zweiten Buchung. Was BuHa selbst übergeben hat, zählt nicht dazu. Hat der
+  geltend zugeordnete Beleg eine dieser Prüfsummen, ist die Zahlung wie eine gedeckte erledigt: keine Aufgabe, kein offener Punkt der Übergabe, keine Buchung, nicht im Paket. Das wird beim Lesen abgeleitet
+  (`zuordnung._bei_datev`), nicht gespeichert; es gilt auch für bestehende Zuordnungen, und nach dem Lösen des Belegs ist die
+  Zahlung wieder offen.
+- **Schutz vor der falschen Zahlung:** Der Beleg zählt nur, wenn er nach den Regeln aus
+  [ADR-0052](0052-abweichung-beim-zuordnen-bestaetigen.md) zu jeder seiner Zahlungen passt und nicht in `datev_deckung` schon eine
+  andere deckt. Wurde das Paar ohne Rechnungsnummer und ohne Handgriff gefunden (über den Namen, einen
+  Zahlungsdienst oder die Recherche), liegen Beleg und Zahlung höchstens 20 Tage auseinander: Sonst verdeckt die Abo-Rechnung des Vormonats, dass die jetzige fehlt. Höchstens 3 Tage neben der Zahlung darf die Zahlung bis zu
+  25 % höher sein als der Beleg (Trinkgeld). Eine Sammelzahlung ist erst erledigt, wenn alle ihre Belege bei DATEV liegen; von Mail und Datei
+  derselben Rechnung genügt eine.
+- **Von Hand zugeordnet:** Was der Beleg nicht hergibt (kein Betrag, kein Datum, Währung ohne Kurs), hindert wie in ADR-0052
+  nicht; der Betreiber hat die Zuordnung selbst getroffen. Hat BuHa das Paar ohne Rechnungsnummer selbst gefunden, muss der Betrag
+  dagegen prüfbar sein, sonst bleibt die Zahlung offen.
+- **Liegt dort, gehört aber nicht sicher zu einer Zahlung** (auch nach „Stimmt nicht“ ohne Zahlung): Der Beleg kommt trotzdem nicht noch einmal ins Paket, und die Anleitung kündigt ihn nicht als Nachlieferung an. Er bleibt in der Übergabe offen
+  mit Grund „Liegt schon bei DATEV, gehört aber nicht sicher zu einer Zahlung.“, vor dem Startdatum bleibt die Zahlung bei den Aufgaben.
+- **Alternative:** Eine Zeile in `datev_deckung` je solcher Zahlung schreiben. Verworfen: Die Zeile bliebe nach dem Lösen des Belegs
+  stehen, und die Zahlung wäre still erledigt. Kippen würde das, wenn das Ableiten beim Lesen zu
+  langsam wird. Eine feste Tagesgrenze für alle Paare: verworfen, weil spät bezahlte Rechnungen mit Rechnungsnummer im Zweck oder
+  von Hand zugeordnete dann grundlos offen blieben.

@@ -17,7 +17,7 @@ import re
 import sqlite3
 from collections import Counter
 from itertools import combinations
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -62,6 +62,11 @@ TABELLEN = ("CREATE TABLE IF NOT EXISTS zuordnung (finom_id TEXT NOT NULL, sha25
             "zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
 DECKUNG = ("CREATE TABLE IF NOT EXISTS datev_deckung (finom_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE, "
            "betrag INTEGER NOT NULL, regel TEXT NOT NULL, zeitpunkt TEXT NOT NULL, programm TEXT NOT NULL)")
+# #499: Prüfsummen der Dateien im DATEV-Bestand, bei jedem Lauf ergänzt; gelesen nur von `_bei_datev`
+DATEV_DATEI = "CREATE TABLE IF NOT EXISTS datev_datei (sha256 TEXT PRIMARY KEY)"
+NAH, TRINKGELD = 3, Decimal("0.25")  # #499: so nah am Zahltag darf die Zahlung um so viel höher sein als der Beleg
+FRIST = 20  # #499: ohne Rechnungsnummer oder Handgriff gefunden und weiter auseinander: womöglich die Rechnung eines anderen Monats
+OHNE_FRIST = (*BESTAETIGT, "sammel-nummer", "teil")
 KEIN_BELEG, FALSCHE_ZAHLUNG = "kein_beleg", "falsche_zahlung"  # #375: Gründe für „Stimmt nicht“
 # Weitere Gründe: mitgelöster Beleg einer Sammelzahlung; danach neu zugeordnet; „Stimmt nicht“ zurückgenommen
 _SAMMEL, _ZUGEORDNET, _ZURUECK = "sammelzahlung", "zugeordnet", "zurueck"
@@ -665,36 +670,106 @@ def lies_zahlungen(pfad: Path) -> dict[str, list[dict]]:
     return je_beleg
 
 
-def lies_datev_doppel(pfad: Path) -> tuple[set[str], set[str]]:
-    """#450: (ganz, teils): Prüfsummen geltend zugeordneter Belege, deren Zahlungen alle bzw. nur zum Teil schon durch
-    den DATEV-Bestand gedeckt sind (`datev_deckung`). Nur lesend: fehlt die Datei oder eine Tabelle, ist beides leer."""
+def _passt_zur_zahlung(z) -> bool:
+    """#499: Gehört der Beleg so sicher zur Zahlung, dass sie mit ihm erledigt ist? Sonst hängt womöglich die Rechnung des
+    Vorjahrs oder Vormonats an ihr. Datum und Betrag dürfen nicht klar abweichen (ADR-0052); nur Paare aus
+    OHNE_FRIST liegen mehr als FRIST Tage auseinander. Der Betrag zählt nicht bei Sammel- und Teilzahlungen; höchstens NAH
+    Tage neben der Zahlung darf sie um TRINKGELD höher sein. Ohne Kursdatei gilt für Fremdwährung das weite Band."""
+    from . import abgleich, kurse  # abgleich braucht dieses Modul
+
+    _, _, regel, tag, betrag, text = z
+    try:
+        a = _aus_json(text)
+    except Exception:  # noch nicht gelesen oder beschädigt: nichts zu vergleichen
+        return regel in OHNE_FRIST
+    belegtag = a.datum or a.leistungsdatum
+    abstand = abs((_tag(tag) - _tag(belegtag)).days) if belegtag else None
+    if regel not in OHNE_FRIST and (abstand is None or abstand > FRIST):
+        return False
+    if regel.startswith("sammel") or regel == "teil":
+        a = replace(a, brutto=None)
+    elif regel not in OHNE_FRIST and (not a.brutto or (a.waehrung or "EUR") not in {"EUR", *KURS}):
+        return False  # von selbst gefunden, und der Betrag ist nicht prüfbar
+    mehr = abgleich.abweichung({"datum": tag, "betrag": betrag}, a, kurse.Kurse([]))
+    if mehr is None:
+        return True
+    brutto = mehr["beleg"]["betrag"]
+    return (mehr["was"] == "betrag" and abstand is not None and abstand <= NAH and mehr["beleg"]["waehrung"] == "EUR"
+            and 0 <= abs(betrag) - brutto <= TRINKGELD * brutto)
+
+
+def _bei_datev(db: sqlite3.Connection) -> tuple[set[str], set[str], set[str]]:
+    """#499: (Zahlungen, Belege, unklare Belege). Die ersten beiden sind erledigt, weil der geltend zugeordnete Beleg mit gleicher Prüfsumme im DATEV-Bestand
+    liegt (`datev_datei`), zu seiner Zahlung passt und nicht schon eine andere deckt (`datev_deckung`). Mail und Datei derselben Rechnung:
+    eine genügt; eine Sammelzahlung erst, wenn alle dort liegen. Ohne Tabelle (alter Stand) leer. Beim Lesen abgeleitet: Nach dem
+    Lösen des Belegs ist die Zahlung wieder offen. Unklar: liegt dort, gehört aber nicht sicher zu einer Zahlung (auch ganz
+    ohne, etwa nach dem Lösen); nie noch einmal ins Paket."""
+    da = {z[0] for z in db.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
+    if {"zuordnung", "datev_datei", "beleg_angaben", "transaktion"} - da:
+        return set(), set(), set()
+    zeilen = db.execute(
+        "SELECT z.finom_id, z.sha256, z.regel, t.datum, t.betrag, b.angaben FROM zuordnung z JOIN transaktion t ON t.finom_id = "
+        "z.finom_id LEFT JOIN beleg_angaben b ON b.sha256 = z.sha256 WHERE z.sha256 IN (SELECT sha256 FROM datev_datei)").fetchall()
+    deckung = {z[0]: z[1] for z in db.execute("SELECT sha256, finom_id FROM datev_deckung")} if "datev_deckung" in da else {}
+    # ein Beleg zählt nur, wenn er zu jeder seiner Zahlungen passt; sonst verschwände die andere mit ihm
+    weg = {z[1] for z in zeilen if deckung.get(z[1], z[0]) != z[0] or not _passt_zur_zahlung(z)}
+    paare = {(z[0], z[1]) for z in zeilen if z[1] not in weg}
+    fehlt = {z[0] for z in db.execute("SELECT finom_id, sha256 FROM zuordnung WHERE regel LIKE 'sammel%'") if (z[0], z[1]) not in paare}
+    erledigt = {s for _, s in paare}
+    return {f for f, _ in paare} - fehlt, erledigt, {z[0] for z in db.execute("SELECT sha256 FROM datev_datei")} - erledigt
+
+
+def lies_bei_datev(pfad: Path) -> tuple[set[str], set[str]]:
+    """#499: Prüfsummen im DATEV-Bestand: (erledigt, unklar), siehe `_bei_datev`. Nur lesend."""
     if not pfad.exists():
         return set(), set()
     db = lesend(pfad)
     try:
-        if {"zuordnung", "datev_deckung"} - {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
-            return set(), set()
-        zeilen = db.execute("SELECT z.sha256, count(DISTINCT z.finom_id) = count(DISTINCT d.finom_id) FROM zuordnung z "
-                            "LEFT JOIN datev_deckung d ON d.finom_id = z.finom_id GROUP BY z.sha256 "
-                            "HAVING count(d.finom_id) > 0").fetchall()
+        return _bei_datev(db)[1:]
     finally:
         db.close()
-    return {s for s, ganz in zeilen if ganz}, {s for s, ganz in zeilen if not ganz}
+
+
+def _gedeckte(db: sqlite3.Connection) -> set[str]:
+    """#156, #499: Zahlungen, deren Beleg schon bei DATEV liegt: aus `datev_deckung` und abgeleitet (`_bei_datev`)."""
+    da = db.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'datev_deckung'").fetchone()
+    return ({z[0] for z in db.execute("SELECT finom_id FROM datev_deckung")} if da else set()) | _bei_datev(db)[0]
+
+
+def lies_datev_doppel(pfad: Path) -> tuple[set[str], set[str]]:
+    """#450: (ganz, teils): Prüfsummen geltend zugeordneter Belege, deren Zahlungen alle bzw. nur zum Teil schon durch
+    den DATEV-Bestand gedeckt sind (`_gedeckte`); #499: ganz auch, wer selbst dort liegt. Nur lesend: fehlt die Datei oder
+    die Tabelle, ist beides leer."""
+    if not pfad.exists():
+        return set(), set()
+    db = lesend(pfad)
+    try:
+        if not db.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'zuordnung'").fetchone():
+            return set(), set()
+        gedeckt, ganz = _gedeckte(db), _bei_datev(db)[1]
+        je_beleg: dict[str, set[str]] = {}
+        for f, s in db.execute("SELECT finom_id, sha256 FROM zuordnung"):
+            je_beleg.setdefault(s, set()).add(f)
+    finally:
+        db.close()
+    ganz |= {s for s, z in je_beleg.items() if z <= gedeckt}
+    return ganz, {s for s, z in je_beleg.items() if z & gedeckt} - ganz
 
 
 def lies_datev_quartal(pfad: Path, von, bis) -> dict:
-    """#491: Zahlungen von `von` bis `bis`, deren Beleg schon bei DATEV liegt (`datev_deckung`): {"anzahl", "einnahmen",
+    """#491: Zahlungen von `von` bis `bis`, deren Beleg schon bei DATEV liegt (`_gedeckte`): {"anzahl", "einnahmen",
     "ausgaben"} in Cent. Nur lesend: fehlt die Datei oder eine Tabelle, ist alles 0."""
     leer = {"anzahl": 0, "einnahmen": 0, "ausgaben": 0}
     if not pfad.exists():
         return leer
     db = lesend(pfad)
     try:
-        if {"transaktion", "datev_deckung"} - {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+        if not db.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'transaktion'").fetchone():
             return leer
-        betraege = [z[0] for z in db.execute(
-            "SELECT t.betrag FROM transaktion t JOIN datev_deckung d ON d.finom_id = t.finom_id WHERE t.status = 'Completed' "
-            "AND t.waehrung = 'EUR' AND t.betrag != 0 AND substr(t.datum, 1, 10) BETWEEN ? AND ?", (str(von), str(bis)))]
+        gedeckt = _gedeckte(db)
+        betraege = [b for f, b in db.execute(
+            "SELECT finom_id, betrag FROM transaktion WHERE status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 "
+            "AND substr(datum, 1, 10) BETWEEN ? AND ?", (str(von), str(bis))) if f in gedeckt]
     finally:
         db.close()
     return {"anzahl": len(betraege), "einnahmen": sum(b for b in betraege if b > 0),
@@ -1295,6 +1370,20 @@ class Speicher:
                            "VALUES (?, ?, ?, ?, ?, ?)", [(*p, jetzt, PROGRAMM) for p in paare if p[1] not in markiert])
             db.execute("COMMIT")
         finally:
+            db.close()
+
+    def merke_bestand(self, dateien) -> None:
+        """#499: hält die Prüfsummen der Dateien im DATEV-Bestand fest, nur ergänzend: Was das Steuerbüro einmal hatte, bucht BuHa
+        auch dann nicht, wenn der Ordner später leer oder ausgetauscht ist."""
+        db = self._verbinde()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(DATEV_DATEI)
+            db.executemany("INSERT OR IGNORE INTO datev_datei (sha256) VALUES (?)", [(s,) for s in dateien])
+            db.execute("COMMIT")
+        finally:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
             db.close()
 
     def decke_einzeln(self, finom_id: str, sha256: str, betrag: int, jetzt: str, regel: str = "manuell") -> bool:

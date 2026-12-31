@@ -139,6 +139,8 @@ TEXTE = {
     "notiz.44.punkt.1": "Dort nimmst du ein falsches Ersetzen zurück oder löst den Beleg. Beides lässt sich rückgängig machen.",
     "notiz.45.satz": "Passt ein Beleg nach Datum oder Betrag nicht zur Zahlung, fragt BuHa beim Zuordnen nach.",  # #492
     "notiz.45.punkt.1": "Du siehst dann Beleg und Zahlung nebeneinander und entscheidest, ob er trotzdem dazugehört.",
+    "notiz.46.satz": "Liegt ein Beleg schon beim Steuerbüro, ist die Zahlung von selbst erledigt.",  # #499
+    "notiz.46.punkt.1": "BuHa erkennt das an der gleichen Datei. Solche Zahlungen stehen nicht mehr bei den Aufgaben und kommen nicht noch einmal ins Paket.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -685,6 +687,7 @@ TEXTE = {
     "uebergabe.grund.gutschrift": "Gutschrift an einen Kunden.",
     "uebergabe.grund.art": "Nicht als Rechnung erkannt.",
     "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
+    "uebergabe.grund.datev-unklar": "Liegt schon bei DATEV, gehört aber nicht sicher zu einer Zahlung.",
     "uebergabe.grund.vor-start": "Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.",  # #492
     "uebergabe.grund.folgt": "Der nächste tägliche Lauf bucht ihn. Du musst nichts tun.",
     "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",

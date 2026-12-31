@@ -32,7 +32,7 @@ def _grund(a: Angaben | None, ab: str) -> str:
     return VOR_START if _tag(a) else OHNE_DATUM
 
 
-def _shas(pfad, tabelle: str) -> set[str]:
+def shas(pfad, tabelle: str) -> set[str]:
     if not pfad.is_file():
         return set()
     db = sqlite3.connect(f"{pfad.resolve().as_uri()}?mode=ro", uri=True, timeout=zuordnung.WARTEN)
@@ -75,7 +75,8 @@ def lies(k, von: date | str, bis: date | str) -> list[dict]:
         z["sammel"] |= regel.startswith("sammel")
     if not je_zahlung:
         return []
-    gebucht = _shas(daten / "buchungen.sqlite", "vorschlag") | _shas(daten / "uebergaben.sqlite", "uebergabe_beleg")
+    gebucht = shas(daten / "buchungen.sqlite", "vorschlag") | shas(daten / "uebergaben.sqlite", "uebergabe_beleg")
+    gebucht |= zuordnung.lies_bei_datev(daten / "bewegungen.sqlite")[0]  # #499: hat das Steuerbüro schon
     angaben, liste = buchungen.lies_angaben(daten / "bewegungen.sqlite"), []
     for z in je_zahlung.values():
         fehlt = [s for s in z["belege"] if s not in gebucht]

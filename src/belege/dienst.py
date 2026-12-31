@@ -869,7 +869,7 @@ def _hinweise(k, zahlungen: list[dict], stapel: list[dict]) -> None:
 _OFFEN_GRUND = {"ohne Datum": "ohne-datum", "mehrere Steuersätze": "mehrere", buchungen.FREMD_OHNE_KURS: "ohne-kurs",
                 buchungen.FREMD_OHNE_EURO: "ohne-euro", "ohne Betrag": "ohne-betrag", "ohne Konto": "ohne-konto",
                 "weder Kreditor noch Debitor": "kein-partner", "Gutschrift an Kunden": "gutschrift",
-                ohne_buchung.UNBEKANNT: "art", uebergaben.TEILS_DATEV: "datev-teils",
+                ohne_buchung.UNBEKANNT: "art", uebergaben.TEILS_DATEV: "datev-teils", uebergaben.UNKLAR_DATEV: "datev-unklar",
                 ohne_buchung.VOR_START: "vor-start", ohne_buchung.FOLGT: "folgt"}
 _PRUEFEN_HILFT = {"mehrere", "ohne-konto", "kein-partner", "gutschrift"}  # #491: dort wählbar in der Prüfansicht
 

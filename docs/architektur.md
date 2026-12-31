@@ -410,6 +410,10 @@ den passenden Beleg aus dem Archiv zu, aber nur, wenn das Paar eindeutig ist; al
    diese Regel. `zuordnung_messen.py` wertet ein Paar als richtig, wenn der Beleg dieselbe Rechnung ist wie die Wahrheit
    (wie `_einzeln`, nie ohne Rechnungsnummer).
 
+Danach schreibt `zuordnen` die Prüfsummen des DATEV-Bestands in `datev_datei` (`Speicher.merke_bestand`, ohne von BuHa selbst
+Übergebenes). `_bei_datev` leitet daraus beim Lesen ab, welche zugeordneten Belege das Steuerbüro schon hat (#499, ADR-0030,
+Nachtrag 31.12.2026): keine Aufgabe, keine Buchung, nicht im Paket.
+
 Jeder Schritt bekommt die schon vergebenen Zahlungen und Belege (alte Zeilen und die der vorigen Schritte); alle neuen
 Zeilen kommen in einer Transaktion.
 
