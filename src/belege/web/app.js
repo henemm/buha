@@ -638,12 +638,12 @@ function vergleich(b, p) {
 }
 const abweichungWeg = () => { for (const k of document.querySelectorAll('.abweichung')) k.remove(); };
 /** #492 (ADR-0052): Der Beleg weicht klar von der Zahlung ab, zugeordnet ist noch nichts: beide Werte nebeneinander nach `stelle`
- *  und der Knopf, der dieselbe Anfrage mit der Prüfsumme als Bestätigung wiederholt (`nochmal`). */
+ *  und der Knopf, der dieselbe Anfrage mit der Bestätigung wiederholt (`nochmal`). */
 function abweichungZeigen(stelle, a, nochmal) {
   abweichungWeg();
   const kasten = el('div', 'abweichung'), reihe = el('div', 'knoepfe'), knopf = el('button', 'btn', T['abweichung.knopf']);
   [kasten.role, knopf.type] = ['alert', 'button'];
-  knopf.addEventListener('click', () => nochmal(a.sha256));
+  knopf.addEventListener('click', () => nochmal(a.bestaetigung));
   reihe.append(knopf);
   kasten.append(el('b', null, T['abweichung.' + a.was]), vergleich(a.beleg, a.zahlung), reihe, el('p', 'hinweis', T['abweichung.folge']));
   stelle.after(kasten);
@@ -750,7 +750,7 @@ function leisteZeigen(schluessel, a) {
 /** #356 (BED-04): Jede Bestätigung blendet von selbst aus; mit „Rückgängig“ etwas später, damit man es erreicht. */
 const LEISTE_MIT_RUECKGAENGIG_MS = 6000;
 function leisteAusblenden(ms) { leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, ms); }
-const trotzdem = sha => (sha ? { 'X-Abweichung': sha } : {}); // #492: Prüfsumme des Belegs, dessen Abweichung bestätigt ist
+const trotzdem = kennung => (kennung ? { 'X-Abweichung': kennung } : {}); // #492: die bestätigte Abweichung
 /** POST an den Dienst (mit JSON-Körper, wenn angegeben) -> [Status, Fehlerwort]; [0, null] bei Netzfehler. */
 async function postSenden(pfad, koerper, bestaetigt) {
   try {

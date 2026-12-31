@@ -9,7 +9,7 @@ from belege import abgleich, dienst, zuordnung
 from belege.auslesen import Angaben
 from belege.kurse import Kurse
 from conftest import text_pdf, zahlung
-from test_dienst import (_a167, _angaben_167, _beleg_167, _claude_206, _entscheide_205, _hinweis_205, _nachreichen, _nummer_206,
+from test_dienst import (_a167, _angaben_167, _beleg_167, _claude_206, _client_249, _entscheide_205, _hinweis_205, _nachreichen, _nummer_206,
                          _stand_167, _warte_206, _zuordnen, zahlungen_client)  # noqa: F401
 from test_oberflaeche import KEIN_SEITLICHES_ROLLEN, anhaenge_seite, ergebnis_ablegen_208, hinweis_ablegen_208  # noqa: F401
 
@@ -64,14 +64,16 @@ async def _client(zahlungen_client, **kw):
 async def _nur_mit_bestaetigung(c, senden, sha, was="beides", betrag=9900):
     """`senden(kopf)`: ohne und mit falscher Bestätigung 409 mit beiden Werten und unverändertem Stand, dann 200."""
     vorher = _stand_167(c)
-    for kopf in ({}, {"X-Abweichung": "0" * 64}, {"X-Abweichung": "ja"}):
+    for kopf in ({}, {"X-Abweichung": "0" * 64}, {"X-Abweichung": sha}):
         antwort = await senden(kopf)
         assert antwort.status == 409, await antwort.text()
-        assert await antwort.json() == {"fehler": "abweichung", "abweichung": {
-            "was": was, "sha256": sha, "beleg": {"datum": "2025-12-09", "betrag": betrag, "waehrung": "EUR"},
+        daten = await antwort.json()
+        kennung = daten["abweichung"].pop("bestaetigung")
+        assert daten == {"fehler": "abweichung", "abweichung": {
+            "was": was, "beleg": {"datum": "2025-12-09", "betrag": betrag, "waehrung": "EUR"},
             "zahlung": {"datum": "2026-12-10", "betrag": -11900}}}
         assert _stand_167(c) == vorher
-    antwort = await senden({"X-Abweichung": sha})
+    antwort = await senden({"X-Abweichung": kennung})
     assert antwort.status == 200, await antwort.text()
     assert zuordnung.Speicher(c.m.bewegungen).lese()[1] == [("Z1", sha)]
 
@@ -98,6 +100,32 @@ async def test_nachreichen_einer_datei(zahlungen_client):
     c = await _client(zahlungen_client)
     daten = _rechnung()
     await _nur_mit_bestaetigung(c, lambda kopf: _nachreichen(c, "Z1", daten, kopf=kopf), dienst.kern.sha256(daten))
+
+
+async def test_bestaetigung_gilt_auch_wenn_der_link_die_rechnung_jedes_mal_neu_baut(zahlungen_client, monkeypatch):
+    from belege.eingang import linkabruf
+
+    abrufe = []
+
+    def lade(*_, **__):
+        abrufe.append(1)
+        return linkabruf.Ergebnis(_rechnung() + b"\n%% Abruf %d" % len(abrufe), ".pdf", "")
+    monkeypatch.setattr("conftest.abruf_249", lambda *_: lade)
+    c = await _client_249(zahlungen_client, monkeypatch, "rechnung")
+    erste = await _zuordnen(c, "Z1", c.h)
+    assert erste.status == 409, await erste.text()
+    kopf = {"X-Abweichung": (await erste.json())["abweichung"]["bestaetigung"]}
+    zweite = await _zuordnen(c, "Z1", c.h, kopf=kopf)
+    assert zweite.status == 200, await zweite.text()
+    assert len(abrufe) == 2
+
+
+async def test_bestaetigung_gilt_nur_fuer_diesen_beleg_und_diese_werte(zahlungen_client):
+    c = await _client(zahlungen_client)
+    a, b = (_beleg_167(c, f"alt {i}", f"alt-{i}.pdf", 9900, "2025-12-09", NAME) for i in (1, 2))
+    kopf = {"X-Abweichung": (await (await _zuordnen(c, "Z1", a)).json())["abweichung"]["bestaetigung"]}
+    assert (await _zuordnen(c, "Z1", b, kopf=kopf)).status == 409
+    assert (await _zuordnen(c, "Z1", a, kopf=kopf)).status == 200
 
 
 async def test_vorschlag_von_claude_bleibt_offen(zahlungen_client, monkeypatch):

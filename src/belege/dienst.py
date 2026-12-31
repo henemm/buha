@@ -759,12 +759,11 @@ def _mit_rechnung(app: web.Application, k, datei: gmail.Fund) -> list[gmail.Fund
         raise _Abbruch(422, "link", grund=ex.grund) from ex
 
 
-def _pruefe_abweichung(anfrage: web.Request, z: dict, ziel: str, lies) -> None:
+def _pruefe_abweichung(anfrage: web.Request, z: dict, h: str, lies) -> None:
     """#492 (ADR-0052), vor jedem Zuordnen von Hand: Weichen Datum oder Betrag des Belegs klar von der Zahlung ab, 409 „abweichung“
-    mit beiden Wertepaaren und der Prüfsumme; die Bestätigung nennt eben diese in `X-Abweichung`. `lies` gibt die Angaben des
-    Belegs; was sich nicht auslesen lässt, wird nicht gemeldet."""
-    if anfrage.headers.get("X-Abweichung") == ziel:
-        return
+    mit beiden Wertepaaren und `bestaetigung`, die die zweite Anfrage in `X-Abweichung` nennt. Sie steht für den verlangten Beleg `h`,
+    die Zahlung und die Werte, nicht für die Bytes: Manche Portale bauen die Rechnung hinter einem Link bei jedem Abruf neu.
+    `lies` gibt die Angaben des Belegs; was sich nicht auslesen lässt, wird nicht gemeldet."""
     k = anfrage.app[KONFIG]
     try:
         a = lies()
@@ -774,8 +773,11 @@ def _pruefe_abweichung(anfrage: web.Request, z: dict, ziel: str, lies) -> None:
     except Exception as ex:  # die Prüfung verhindert kein Zuordnen
         log.warning("Datum und Betrag nicht geprüft (%s)", type(ex).__name__)  # nur die Art, nie Inhalte
         return
-    if mehr:
-        raise _Abbruch(409, "abweichung", abweichung={**mehr, "sha256": ziel})
+    if not mehr:
+        return
+    bestaetigung = hashlib.sha256(json.dumps([h, z["finom_id"], mehr], sort_keys=True).encode()).hexdigest()
+    if anfrage.headers.get("X-Abweichung") != bestaetigung:
+        raise _Abbruch(409, "abweichung", abweichung={**mehr, "bestaetigung": bestaetigung})
 
 
 def _archiv_angaben(k, h: str, name: str) -> auslesen.Angaben:
@@ -2133,7 +2135,7 @@ def _zuordnen(anfrage: web.Request, z: dict, h: str, jetzt: str, hinweis: dict |
                 raise web.HTTPNotFound()  # #167: ein durch DATEV gedeckter Beleg ist kein Kandidat
             else:
                 ablegen, lies = None, lambda: _archiv_angaben(k, h, name)
-        _pruefe_abweichung(anfrage, z, ziel, lies)
+        _pruefe_abweichung(anfrage, z, h, lies)
         if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, ziel, betrag, jetzt, ablegen=ablegen, regel="manuell",
                                                                     ersetzt=hinweis.get("ersetzt"))):  # #472
             raise _Abbruch(409, "vergeben")

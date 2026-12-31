@@ -19,7 +19,9 @@ Betrag auffielen.
   - **Fremdwährung:** mehr als 5 % neben dem EZB-Kurs am Zahltag; ohne Kurs außerhalb des Kursbands der Zuordnung.
 - **Ein Weg für alle Handgriffe:** Vorschlag, Suchtreffer, Anhang, Hochladen und „Übernehmen“ eines Hinweis-Vorschlags. Ohne
   Bestätigung antwortet der Dienst 409 „abweichung“ mit beiden Wertepaaren und schreibt nichts, auch keine Entscheidung zum
-  Vorschlag. Die Bestätigung ist dieselbe Anfrage mit der Prüfsumme des Belegs in `X-Abweichung`; sie gilt nur für diesen Beleg.
+  Vorschlag. Die Bestätigung ist dieselbe Anfrage mit der Kennung aus der
+  Antwort in `X-Abweichung`. Sie steht für Beleg, Zahlung und die gezeigten Werte, nicht für die Bytes: Manche Portale bauen die
+  Rechnung hinter einem Link bei jedem Abruf neu.
 - **Anzeige:** beide Werte nebeneinander und der Knopf „Trotzdem zuordnen“, direkt an der Stelle des Handgriffs.
 
 ## Verworfen
