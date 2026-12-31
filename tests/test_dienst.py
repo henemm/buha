@@ -2624,7 +2624,11 @@ async def test_109_ac1_uebergabe_zahlen_je_quartal(uebergabe_client):
     c = await uebergabe_client(JETZT_23_12_2026)
     antwort = await c.get("/api/uebergabe", headers=c.kopf)
     assert antwort.status == 200, await antwort.text()
-    assert _ohne_stand(await antwort.json()) == {"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": KOMMT_109,
+    daten = _ohne_stand(await antwort.json())
+    # #491: die Belege hinter „mehrere“ und „andere“ und der DATEV-Bestand des Quartals
+    assert len(daten["quartale"][0].pop("belege")) == OFFEN_109["mehrere"] + OFFEN_109["andere"]
+    assert daten["quartale"][0].pop("datev") == {"anzahl": 0, "einnahmen": 0, "ausgaben": 0}
+    assert daten == {"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": KOMMT_109,
                                                   "offen": OFFEN_109}], "gewaehlt": "2026-4",
                                     "gesperrt": True, "uebergaben": []}  # #110: ohne Berater- und Mandantennummer
 

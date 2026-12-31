@@ -30,6 +30,7 @@ from aiohttp.web_protocol import RequestPayloadError
 from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
+from .datev import quartal as quartal_mod
 from .formate import erkenne
 
 HOST, PORT = "127.0.0.1", 8437  # nur auf diesem Rechner; eine Adresse im Netz gibt es erst später
@@ -796,12 +797,49 @@ def _hinweise(k, zahlungen: list[dict], stapel: list[dict]) -> None:
             z["hinweis_stand"], z["hinweise"] = zahlungshinweis.stand(eintraege, k.hinweis_versuche), _verlauf(eintraege)
 
 
+_OFFEN_GRUND = {"ohne Datum": "ohne-datum", "mehrere Steuersätze": "mehrere", buchungen.FREMD_OHNE_KURS: "ohne-kurs",
+                buchungen.FREMD_OHNE_EURO: "ohne-euro", "ohne Betrag": "ohne-betrag", "ohne Konto": "ohne-konto",
+                "weder Kreditor noch Debitor": "kein-partner", "Gutschrift an Kunden": "gutschrift",
+                "Art unbekannt": "art", uebergaben.TEILS_DATEV: "datev-teils"}
+_PRUEFEN_HILFT = {"mehrere", "ohne-konto", "kein-partner", "gutschrift"}  # #491: dort wählbar in der Prüfansicht
+
+
+def _offene_belege(k, quartal: str) -> list[dict]:
+    """#491: die Belege hinter „mehrere Steuersätze“ und „Andere offene Belege“ der Übersicht (ohne „unsicher“), mit Grund;
+    `pruefbar`: ohne Entscheidung, und die Prüfansicht kann den Grund beheben."""
+    try:
+        offen = uebergaben.bestand(k, *quartal_mod.grenzen(quartal))[1]
+    except FileNotFoundError:
+        return []
+    offen = [o for o in offen if o["grund"] != "unsicher"]
+    if not offen:
+        return []
+    angaben = buchungen.lies_angaben(_bewegungen(k))
+    unentschieden = {b["sha256"] for b in buchungen.Speicher(_buchungen_db(k)).offene("unsicher", "wahrscheinlich", "sicher")}
+    liste = []
+    for o in sorted(offen, key=lambda o: (o.get("datum") or "9999", o["sha256"])):
+        a, grund = angaben.get(o["sha256"]), _OFFEN_GRUND.get(o["grund"], o["grund"])  # #492: unbekannte wörtlich
+        betrag, waehrung = o.get("betrag"), (a.waehrung if a else None) or "EUR"
+        if o.get("finom_id"):  # #492: der Betrag der Zahlung, in Euro
+            waehrung = "EUR"
+        elif waehrung != "EUR":
+            betrag = None if a.brutto is None else int(abs(a.brutto) * 100)
+        liste.append({"sha256": o["sha256"], "dateiname": o.get("dateiname"), "datum": o.get("datum"), "betrag": betrag,
+                      "waehrung": waehrung, "grund": grund,
+                      "name": o.get("name") or (a.aussteller if a else None) or o.get("dateiname"),
+                      **({"finom_id": o["finom_id"]} if o.get("finom_id") else {}),
+                      "pruefbar": grund in _PRUEFEN_HILFT and o["sha256"] in unentschieden})
+    return liste
+
+
 def _uebergabe_daten(anfrage: web.Request) -> dict:
     k = anfrage.app[KONFIG]
     heute = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date()
     liste, gewaehlt = uebergaben.quartale(k.zuordnung_ab, heute)
     bis = (heute - timedelta(days=7)).isoformat()
-    return {"quartale": [{"quartal": q, "jahr": int(q[:4]), "nr": int(q[5:]), **uebergaben.uebersicht(k, q, bis)}
+    return {"quartale": [{"quartal": q, "jahr": int(q[:4]), "nr": int(q[5:]), **uebergaben.uebersicht(k, q, bis),
+                          "belege": _offene_belege(k, q),
+                          "datev": zuordnung.lies_datev_quartal(_bewegungen(k), *quartal_mod.grenzen(q))}
                          for q in liste], "gewaehlt": gewaehlt, "gesperrt": _gesperrt(k), "uebergaben": uebergaben.liste(k)}
 
 
