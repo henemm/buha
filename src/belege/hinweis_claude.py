@@ -355,7 +355,7 @@ def frage(eingeben, pruefen, *, modell: str, zeitgrenze: float, aufruf=None) -> 
     (Wegwerf-Ordner, ohne Werkzeug); wirft nie."""
     ordner = tempfile.mkdtemp(prefix="belege-hinweis-")
     befehl = ["claude", "-p", "--output-format", "json", "--model", modell, "--no-session-persistence", "--tools", "",
-              "--strict-mcp-config"]
+              "--strict-mcp-config", *relevanz.STANDARDSTIL]
     try:
         erg = (aufruf or rufe)(befehl, eingabe=eingeben(), zeitgrenze=zeitgrenze, env={k: v for k, v in relevanz._umgebung().items() if k != TICKET_TOKEN},
                    cwd=ordner)

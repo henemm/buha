@@ -297,7 +297,7 @@ def _frage(k, zahlung: dict, ks: list[Kandidat], gelernt: dict, aufruf, kurse) -
     ordner = Path(tempfile.mkdtemp(prefix="belege-recherche-"))
     try:
         befehl = ["claude", "-p", "--output-format", "json", "--model", k.recherche_modell, "--no-session-persistence",
-                  "--allowedTools", "Read", "--add-dir", str(ordner)]
+                  "--allowedTools", "Read", "--add-dir", str(ordner), *relevanz.STANDARDSTIL]
         erg = (aufruf or relevanz.rufe)(befehl, eingabe=_eingabe(zahlung, ks, ordner), zeitgrenze=k.recherche_zeitgrenze,
                                         env=relevanz._umgebung())
     except (OSError, subprocess.SubprocessError, ValueError) as ex:  # ValueError: auch ungültiges UTF-8 der Ausgabe
