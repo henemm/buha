@@ -3184,8 +3184,8 @@ async def test_109_ac7_seite_mit_zahlen_wortlaut_und_kaesten_nebeneinander(ueber
     assert await _zeile(seite, "Ausgaben · Einnahmen") == "Ausgaben · Einnahmen 120,50 € · 1.000,00 €"
     assert await _zeile(seite, "Buchungen zum Prüfen") == "Buchungen zum Prüfen 2 prüfen ›"
     assert await _zeile(seite, "Zahlungen ohne Beleg") == "Zahlungen ohne Beleg 1 ansehen ›"
-    assert await _zeile(seite, "Beleg mit mehreren Steuersätzen") == "Beleg mit mehreren Steuersätzen 1"
-    assert await _zeile(seite, "Andere offene Belege") == "Andere offene Belege 1"
+    assert await _zeile(seite, "Beleg mit mehreren Steuersätzen") == "Beleg mit mehreren Steuersätzen 1 ansehen ›"
+    assert await _zeile(seite, "Andere offene Belege") == "Andere offene Belege 1 ansehen ›"
     kommt = await seite.locator("#uebergabe").get_by_text("Kommt ins Paket", exact=True).bounding_box()
     offen = await seite.locator("#uebergabe").get_by_text("Noch offen", exact=True).bounding_box()
     assert abs(kommt["y"] - offen["y"]) < 20 and offen["x"] > kommt["x"] + 200, (kommt, offen)
@@ -11512,3 +11512,56 @@ async def test_457_rechnung_hochladen_legt_die_datei_ab_und_laesst_die_mail_weg(
     await expect(anhang_zeile(seite, "Ihre Reiseunterlagen")).to_have_count(0)
     assert hashlib.sha256(daten).hexdigest() in [e.sha256 for e in seite.m.index()]
     assert seite.m.zustand()["anhaenge"][seite.m.sha("reiseunterlagen.pdf")]["stand"] == "weglassen"
+
+
+# ==== #491: „Andere offene Belege“ öffnen, DATEV-Zeile ===============================================================
+
+async def test_491_zahl_oeffnet_belege_mit_grund_und_handgriffen(uebergabe_seite, tmp_path):
+    """GIVEN eine Kundengutschrift als anderer offener Beleg WHEN die Zahl angeklickt wird THEN steht er mit Grund und
+    Handgriffen da; „Das ist kein Beleg“ nimmt ihn heraus, „Rückgängig“ holt ihn auf derselben Seite zurück."""
+    from belege import config, manifest
+    from belege.archiv import LokalesArchiv
+
+    seite = await uebergabe_seite(pfad="/#uebergabe")
+    ordner = next(tmp_path.glob("uebergabe-*"))  # der Index, den der Dienst für „Stimmt nicht“ braucht
+    manifest.baue_index(LokalesArchiv(ordner / "archiv"), config.lade(ordner / "config.toml").index_pfad)
+    zeile = seite.locator("#uebergabe .kz", has_text="Andere offene Belege")
+    await zeile.get_by_role("button", name="1 ansehen ›").click()
+    beleg = seite.locator("#uebergabe .offen-belege li")
+    await expect(beleg).to_have_count(1)
+    await expect(beleg).to_contain_text("Gutschrift an einen Kunden.")
+    await expect(beleg).to_contain_text("10,00 €")
+    await expect(beleg.get_by_role("link", name="Beleg ansehen")).to_be_visible()
+    await beleg.get_by_role("button", name="Das ist kein Beleg").click()
+    await expect(seite.locator("#uebergabe").get_by_text("Andere offene Belege", exact=True)).to_have_count(0)
+    await seite.locator("#rueckgaengig").click()
+    await expect(seite.locator("#uebergabe").get_by_text("Andere offene Belege", exact=True)).to_be_visible()
+    assert seite.url.endswith("/#uebergabe")
+
+
+async def test_491_pruefen_oeffnet_die_pruefansicht(uebergabe_seite):
+    """GIVEN ein Beleg mit mehreren Steuersätzen WHEN „1 ansehen ›“ und dann „Prüfen“ THEN steht seine Prüfansicht da."""
+    seite = await uebergabe_seite(pfad="/#uebergabe")
+    zeile = seite.locator("#uebergabe .kz", has_text="Beleg mit mehreren Steuersätzen")
+    await zeile.get_by_role("button", name="1 ansehen ›").click()
+    pruefen = seite.locator("#uebergabe .offen-belege li").get_by_role("button", name="Prüfen")
+    await seite.set_viewport_size({"width": 390, "height": 900})  # schmal: das Wort bricht nicht um
+    assert (await pruefen.bounding_box())["height"] <= 48
+    await pruefen.click()
+    await expect(seite.locator("#pruefen")).to_be_visible()
+    await expect(seite.locator("#pruefBetrag")).to_have_text("50,00 €")
+
+
+async def test_491_datev_zeile_nur_wenn_etwas_dort_liegt(uebergabe_seite, tmp_path):
+    """GIVEN ohne Deckung keine Zeile; mit einer gedeckten Einnahme steht sie unter „Kommt ins Paket“."""
+    from belege import zuordnung
+    from conftest import zahlung, zahlungen_anlegen
+
+    seite = await uebergabe_seite(pfad="/#uebergabe")
+    await expect(seite.locator("#kommtDatev")).to_be_hidden()
+    pfad = next(tmp_path.glob("uebergabe-*/bewegungen.sqlite"))
+    zahlungen_anlegen(pfad, [zahlung("D-1", "2026-11-03", 100000, "Beispiel AG", "Ausgangsrechnung")])
+    assert zuordnung.Speicher(pfad).decke_einzeln("D-1", "d" * 64, 100000, "2026-12-22T08:00:00+00:00")
+    await seite.reload()
+    await expect(seite.locator("#kommtDatev")).to_have_text(
+        "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben 0,00 € · Einnahmen 1.000,00 €")

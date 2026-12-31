@@ -1639,3 +1639,60 @@ def test_450_alter_speicher_ohne_deckungstabelle(tmp_path):
     assert zuordnung.lies_datev_doppel(tmp_path / "bewegungen.sqlite") == (set(), set())
     assert "datev_deckung" not in _tabellen(tmp_path / "bewegungen.sqlite")
     assert zuordnung.lies_datev_doppel(tmp_path / "fehlt.sqlite") == (set(), set())
+
+
+# ==== #491: die Belege hinter den Zahlen und was schon bei DATEV liegt =================================================
+
+def test_491_offene_belege_mit_grund_und_pruefbar(tmp_path):
+    """GIVEN ein Beleg mit mehreren Steuersätzen und eine Kundengutschrift, beide ohne Entscheidung WHEN die Belege der
+    Übergabe kommen THEN stehen genau sie da, mit Grund, prüfbar; die zwei unsicheren nicht (sie haben schon einen Weg)."""
+    from belege import dienst
+    from conftest import uebersicht_bestand
+
+    k, shas = uebersicht_bestand(tmp_path)
+    belege = dienst._offene_belege(k, "2026-4")
+    assert [(b["sha256"], b["grund"], b["pruefbar"], b["betrag"]) for b in belege] == [
+        (shas[5], "mehrere", True, 5000), (shas[6], "gutschrift", True, 1000)]
+
+
+def test_491_entschiedener_beleg_ist_nicht_pruefbar(tmp_path):
+    """GIVEN der Beleg mit mehreren Steuersätzen ist ohne Teile entschieden THEN steht er weiter da, aber ohne „Prüfen“."""
+    from belege import buchungen, dienst
+    from conftest import uebersicht_bestand
+
+    k, shas = uebersicht_bestand(tmp_path)
+    buchungen.Speicher(tmp_path / "buchungen.sqlite").entscheide(shas[5], 70001, 6805, None, "2026-12-22T08:00:00+00:00")
+    assert [(b["grund"], b["pruefbar"]) for b in dienst._offene_belege(k, "2026-4") if b["sha256"] == shas[5]] == [
+        ("mehrere", False)]
+
+
+def test_491_datev_im_quartal(tmp_path):
+    """GIVEN je eine gedeckte Ausgabe und Einnahme im Quartal und eine davor THEN zählen nur die im Quartal."""
+    from belege import zuordnung
+    from conftest import zahlung, zahlungen_anlegen
+
+    pfad = tmp_path / "bewegungen.sqlite"
+    assert zuordnung.lies_datev_quartal(pfad, "2026-10-01", "2026-12-31") == {"anzahl": 0, "einnahmen": 0, "ausgaben": 0}
+    zahlungen_anlegen(pfad, [zahlung("D-1", "2026-10-02", -5000, "Beispiel GmbH", "R1"),
+                             zahlung("D-2", "2026-12-31", 100000, "Beispiel AG", "R2"),
+                             zahlung("D-3", "2026-09-30", -700, "Beispiel GmbH", "R3")])
+    s = zuordnung.Speicher(pfad)
+    for fid, betrag in (("D-1", 5000), ("D-2", 100000), ("D-3", 700)):
+        assert s.decke_einzeln(fid, fid.ljust(64, "0"), betrag, "2026-12-22T08:00:00+00:00")
+    assert zuordnung.lies_datev_quartal(pfad, "2026-10-01", "2026-12-31") == {
+        "anzahl": 2, "einnahmen": 100000, "ausgaben": 5000}
+
+
+def test_491_fremde_gruende_und_fehlende_felder(tmp_path, monkeypatch):
+    """#492 hängt Zahlungs-Einträge an `offen`: unbekannter Grund wörtlich, `finom_id` geht mit, Fehlendes bricht nichts."""
+    from belege import dienst, uebergaben
+    from conftest import uebersicht_bestand
+
+    k, shas = uebersicht_bestand(tmp_path)
+    monkeypatch.setattr(uebergaben, "bestand", lambda *_: ([], [
+        {"sha256": "a" * 64, "grund": "Buchung folgt"},
+        {"sha256": "b" * 64, "grund": "Art unbekannt", "finom_id": "Z-1", "betrag": 1500, "datum": "2026-11-02",
+         "dateiname": "x.pdf"}], []))
+    belege = dienst._offene_belege(k, "2026-4")
+    assert [(b["grund"], b.get("finom_id"), b["betrag"], b["pruefbar"]) for b in belege] == [
+        ("art", "Z-1", 1500, False), ("Buchung folgt", None, None, False)]
