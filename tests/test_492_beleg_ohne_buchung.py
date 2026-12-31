@@ -221,6 +221,22 @@ async def test_zuordnen_nennt_die_folge_und_zeigt_die_zahlung_weiter(anhaenge_se
     await expect(seite.locator("#zahlungKopf b")).to_have_text("Zahlungen ohne Beleg")
 
 
+async def test_offene_zahlung_bleibt_sichtbar_wenn_ihr_neuer_beleg_nicht_gebucht_wird(anhaenge_seite):
+    async def vorher(seite):
+        class C:
+            m = seite.m
+        buchungsdaten(seite.m.buchungen_db, [])
+        _beleg_167(C, "alt", "rechnung-alt.pdf", 11900, "2025-12-30", NAME)
+    seite = await anhaenge_seite([], vorher=vorher, zahlungen=[
+        zahlung("Z1", "2026-12-10", -11900, NAME, "Verlängerung"), zahlung("Z2", "2026-12-09", -500, "Andere GmbH", "x")])
+    await seite.locator("#zahlungZeilen .zeile").filter(has_text=NAME).click()
+    await seite.locator("#zahlung .vorschlag").get_by_role("button", name="Zuordnen", exact=True).click()
+    await seite.get_by_role("button", name="Trotzdem zuordnen", exact=True).click()  # das Datum weicht ab
+    await expect(seite.locator("#leisteText")).to_have_text("Beleg zugeordnet: rechnung-alt.pdf")
+    await expect(seite.locator("#zahlungZeilen .zeile").filter(has_text=NAME).locator(".marke")).to_have_text("Nicht gebucht")
+    await expect(seite.locator("#zahlungZeilen .zeile.gewaehlt")).to_contain_text("Andere GmbH")  # die nächste bleibt gewählt
+
+
 async def test_uebergabe_fuehrt_zur_zahlung_mit_dem_ungebuchten_beleg(anhaenge_seite, tmp_path):
     # Zusammenspiel mit #491: Grund in der Übergabe, „Zahlung ansehen“ öffnet sie in den Aufgaben, danach zählt sie nicht mehr
     seite = await _seite(anhaenge_seite)

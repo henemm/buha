@@ -1351,6 +1351,7 @@ function leisteNachgereicht(name, schluessel = 'nachreichen.erledigt') {
   $('#leisteMeldung').hidden = $('#rueckgaengig').hidden = true;
   $('#leiste').hidden = false;
   leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
+  frisch(); // #492: Bleibt der neue Beleg ohne Buchung, steht die Zahlung gleich wieder in der Liste; das weiß nur der Dienst
 }
 /** Datei senden: bei Erfolg verschwindet die Zahlung, die nächste ist gewählt; sonst bleiben Zahlung und Datei gewählt. */
 async function belegAblegen(bestaetigt) {
