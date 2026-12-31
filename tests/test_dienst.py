@@ -97,6 +97,29 @@ class _Sichtbar(HTMLParser):
         self.attribute += [a for a, _ in attrs]
 
 
+# #491: die offenen Belege auf „Übergabe“
+WORTLAUTE_491 = {
+    "notiz.42.satz": "Auf „Übergabe“ öffnet die Zahl bei den offenen Belegen jetzt die Belege mit Grund.",
+    "notiz.42.punkt.1": "Dort prüfst du sie oder markierst sie als „kein Beleg“. Außerdem steht da, was schon bei DATEV liegt.",
+    "uebergabe.beleg.pruefen": "Prüfen",
+    "uebergabe.beleg.ansehen": "Beleg ansehen",
+    "uebergabe.beleg.zahlungen": "Offene Zahlungen ansehen",
+    "uebergabe.beleg.zahlung": "Zahlung ansehen",
+    "uebergabe.grund.ohne-datum": "Auf dem Beleg ist kein Datum erkannt.",
+    "uebergabe.grund.mehrere": "Mehrere Steuersätze, noch nicht aufgeteilt.",
+    "uebergabe.grund.ohne-kurs": "Für die fremde Währung fehlt der Euro-Kurs.",
+    "uebergabe.grund.ohne-euro": "Fremde Währung: Der Euro-Betrag der Zahlung fehlt.",
+    "uebergabe.grund.ohne-betrag": "Es ist kein Betrag über 0 erkannt.",
+    "uebergabe.grund.ohne-konto": "Lieferant oder Konto fehlt.",
+    "uebergabe.grund.kein-partner": "Die Buchung hat weder Lieferant noch Kunde.",
+    "uebergabe.grund.gutschrift": "Gutschrift an einen Kunden.",
+    "uebergabe.grund.art": "Nicht als Rechnung erkannt.",
+    "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
+    "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
+    "uebergabe.datev.viele": "Schon bei DATEV und deshalb nicht im Paket: {n} Zahlungen · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
+}
+
+
 async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     erwartet = {
         "app.name": "BuHa", "aufgaben.titel": "Aufgaben", "aufgaben.leer.titel": "Alles erledigt",
@@ -382,7 +405,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "beleg.pruefung": "Prüfung",  # #377
         "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
         **WORTLAUTE_365, **WORTLAUTE_284, **WORTLAUTE_254,  # #365: Knopf Eigenbeleg; #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
-        **WORTLAUTE_383}  # #383: die spätere Rechnung ersetzt den Eigenbeleg
+        **WORTLAUTE_383,  # #383: die spätere Rechnung ersetzt den Eigenbeleg
+        **WORTLAUTE_491}  # #491: offene Belege und DATEV-Zeile
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 

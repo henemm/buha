@@ -2391,7 +2391,7 @@ async function belegPruefen(sha) {
     if (i >= 0) return pruefenOeffnen(i, liste);
   }
 }
-/** #491: „Das ist kein Beleg“ (wie in der Prüfansicht, ADR-0041), mit Rückgängig. */
+/** #491: als kein Beleg markieren (wie in der Prüfansicht, ADR-0041), mit Rückgängig. */
 async function ausUebergabeWeg(b, knopf) {
   knopf.disabled = true;
   const [status, fehler, antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht', { grund: 'kein-beleg' });
