@@ -15,6 +15,7 @@ import threading
 import time
 import unicodedata
 from datetime import datetime, timedelta
+from decimal import Decimal
 from email.utils import parseaddr
 from html import escape
 from pathlib import Path
@@ -27,7 +28,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, ohne_buchung, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abgleich, abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, kurse, mailfassung, manifest, oauth, ohne_buchung, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .datev import quartal as quartal_mod
@@ -758,14 +759,49 @@ def _mit_rechnung(app: web.Application, k, datei: gmail.Fund) -> list[gmail.Fund
         raise _Abbruch(422, "link", grund=ex.grund) from ex
 
 
+def _pruefe_abweichung(anfrage: web.Request, z: dict, ziel: str, lies) -> None:
+    """#492 (ADR-0052), vor jedem Zuordnen von Hand: Weichen Datum oder Betrag des Belegs klar von der Zahlung ab, 409 „abweichung“
+    mit beiden Wertepaaren und der Prüfsumme; die Bestätigung nennt eben diese in `X-Abweichung`. `lies` gibt die Angaben des
+    Belegs; was sich nicht auslesen lässt, wird nicht gemeldet."""
+    if anfrage.headers.get("X-Abweichung") == ziel:
+        return
+    k = anfrage.app[KONFIG]
+    try:
+        a = lies()
+        mehr = a and abgleich.abweichung(z, a, kurse.lies(k.zustand_pfad.parent / kurse.DATEI))
+    except _Abbruch:
+        raise
+    except Exception as ex:  # die Prüfung verhindert kein Zuordnen
+        log.warning("Datum und Betrag nicht geprüft (%s)", type(ex).__name__)  # nur die Art, nie Inhalte
+        return
+    if mehr:
+        raise _Abbruch(409, "abweichung", abweichung={**mehr, "sha256": ziel})
+
+
+def _archiv_angaben(k, h: str, name: str) -> auslesen.Angaben:
+    """Die gespeicherten Angaben eines archivierten Belegs; hat der Lauf ihn noch nicht gelesen, aus dem Archiv."""
+    return buchungen.lies_angaben(_bewegungen(k)).get(h) or auslesen.lies(
+        archiv.oeffne(k).lese(archiv.dokument_schluessel(h)), name, k.regeln)
+
+
+def _merk_angaben(app: web.Application, k, eintrag: dict, h: str) -> auslesen.Angaben:
+    """Betrag und Datum aus der Merkliste (`vorlage._angaben`, nur Euro); fehlt eins davon, aus der Datei gelesen."""
+    g = eintrag.get("angaben") if isinstance(eintrag.get("angaben"), dict) else {}
+    if g.get("betrag") and g.get("datum"):
+        return auslesen.Angaben(datum=g["datum"], brutto=Decimal(g["betrag"]) / 100, waehrung="EUR",
+                                positionen=[Decimal(p) / 100 for p in g.get("positionen", [])])
+    return auslesen.lies(_hole_eintrag(app, k, eintrag, h).daten, eintrag["dateiname"], k.regeln)
+
+
 def _aus_der_merkliste(app: web.Application, k, zustand: dict, eintrag: dict, h: str):
-    """(Prüfsumme, Name, ablegen) zu einem Eintrag der Merkliste. #249: eine Mail wird vor der Schreib-Transaktion
+    """(Prüfsumme, Name, ablegen, Angaben lesen) zu einem Eintrag der Merkliste. #249: eine Mail wird vor der Schreib-Transaktion
     geholt; ein Link-Fall bringt die Rechnung aus dem Link mit, ihre Prüfsumme wird zugeordnet."""
     if eintrag.get("teil_id") != gmail.MAIL_TEIL:
-        return h, eintrag["dateiname"], lambda: _archivieren(app, k, zustand, h)
+        return h, eintrag["dateiname"], lambda: _archivieren(app, k, zustand, h), lambda: _merk_angaben(app, k, eintrag, h)
     funde = _mit_rechnung(app, k, _hole(app, eintrag, h))
     name = funde[0].dateiname if len(funde) > 1 else eintrag["dateiname"]
-    return kern.sha256(funde[0].daten), name, lambda: (_fund_ablegen(k, *funde), vorlage.liste(zustand).pop(h))
+    return kern.sha256(funde[0].daten), name, lambda: (_fund_ablegen(k, *funde), vorlage.liste(zustand).pop(h)), \
+        lambda: auslesen.lies(funde[0].daten, funde[0].dateiname, k.regeln)
 
 
 async def zahlung_suche(anfrage: web.Request) -> web.Response:
@@ -1726,7 +1762,7 @@ def _ausfuehren(anfrage: web.Request, z: dict, aktion: dict, jetzt: str) -> None
     #206: „zuordnen“ wie der Knopf „Zuordnen“."""
     f, name = z["finom_id"], z.get("gegenpartei") or ""
     if aktion["aktion"] == "zuordnen":
-        _zuordnen(anfrage, f, aktion["sha256"], abs(z["betrag"]), jetzt, aktion)
+        _zuordnen(anfrage, z, aktion["sha256"], jetzt, aktion)
         return
     if aktion["aktion"] == "kein-beleg":
         grund = _grund({"grund": aktion["grund"]})
@@ -1925,9 +1961,10 @@ async def zahlung_beleg(anfrage: web.Request) -> web.Response:
     try:
         if await asyncio.to_thread(_zahlung_schreiben, anfrage, lambda s: s.vergeben(h)):
             return _json({"fehler": "vergeben"}, 409)
+        await asyncio.to_thread(_pruefe_abweichung, anfrage, zahlung, h, lambda: auslesen.lies(daten, name, anfrage.app[KONFIG].regeln))
         await asyncio.to_thread(_nachreichen_ablegen, anfrage, f, abs(zahlung["betrag"]), daten, name, jetzt)
     except _Abbruch as ab:
-        return _json({"fehler": ab.fehler}, ab.status)
+        return _json({"fehler": ab.fehler, **ab.mehr}, ab.status)
     return _json({"ok": True, "sha256": h, "dateiname": name})
 
 
@@ -2058,15 +2095,14 @@ async def beleg_ablegen(anfrage: web.Request) -> web.Response:
                   **({"finom_id": urteil["finom_id"]} if soll[0] == "zahlung" else {})})
 
 
-def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
-              hinweis: dict | None = None) -> tuple[str, bool, str]:
+def _zuordnen(anfrage: web.Request, z: dict, h: str, jetzt: str, hinweis: dict | None = None) -> tuple[str, bool, str]:
     """#167, in der Sperre des Laufs: ein offener Anhang (oder eine Mail) kommt beim Zuordnen unverändert ins Archiv
     (in derselben Schreib-Transaktion, Merkliste erst nach dem Commit gespeichert); ein archivierter Beleg ohne Zahlung
     bekommt nur die Zeile; #198: ein DATEV-Fund wird nur in `datev_deckung` bestätigt. Gibt (Dateiname, DATEV) zurück.
     #247: Mit der Aktion `hinweis` eines Hinweis-Vorschlags auch ein weggelassener Anhang (wie ein offener) und eine
     Mail aus dem Postfach (`mail_id`, die Prüfsumme muss stimmen). #249: Gibt dazu die zugeordnete Prüfsumme zurück; bei
-    einem Link-Fall die der Rechnung aus dem Link (Abruf vor der Schreib-Transaktion)."""
-    app, k = anfrage.app, anfrage.app[KONFIG]
+    einem Link-Fall die der Rechnung aus dem Link (Abruf vor der Schreib-Transaktion). #492: vorher `_pruefe_abweichung`."""
+    app, k, f, betrag = anfrage.app, anfrage.app[KONFIG], z["finom_id"], abs(z["betrag"])
     hinweis, ziel = hinweis or {}, h
     with _sperre(k):
         zustand = _merkliste(k)
@@ -2074,10 +2110,11 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
         if eintrag is None and hinweis.get("quelle") == "weggelassen":
             eintrag = vorlage.mit_stand(zustand, vorlage.WEGLASSEN).get(h)
         if eintrag is not None:
-            ziel, name, ablegen = _aus_der_merkliste(app, k, zustand, eintrag, h)
+            ziel, name, ablegen, lies = _aus_der_merkliste(app, k, zustand, eintrag, h)
         elif (fund := _fund_von(k, zustand, f, h)) is not None and fund["quelle"] == "datev":
             if (pfad := recherche.bestand_datei(k, h)) is None:
                 raise _Abbruch(410, "bestand")
+            _pruefe_abweichung(anfrage, z, h, lambda: auslesen.lies(pfad.read_bytes(), pfad.name, k.regeln))
             if not _zahlung_schreiben(anfrage, lambda s: s.decke_einzeln(f, h, betrag, jetzt)):
                 raise _Abbruch(409, "vergeben")
             return pfad.name, True, h
@@ -2091,10 +2128,12 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
             if name is None and fund is not None:
                 funde = _mit_rechnung(app, k, _hole(app, fund, h))  # #177: ein Postfach-Fund kommt aus Gmail ins Archiv
                 ziel, name, ablegen = kern.sha256(funde[0].daten), funde[0].dateiname, lambda: _fund_ablegen(k, *funde)
+                lies = lambda: auslesen.lies(funde[0].daten, name, k.regeln)  # noqa: E731
             elif name is None or _zahlung_schreiben(anfrage, lambda s: h in {x[1] for x in s.gedeckte()}):
                 raise web.HTTPNotFound()  # #167: ein durch DATEV gedeckter Beleg ist kein Kandidat
             else:
-                ablegen = None
+                ablegen, lies = None, lambda: _archiv_angaben(k, h, name)
+        _pruefe_abweichung(anfrage, z, ziel, lies)
         if not _zahlung_schreiben(anfrage, lambda s: s.nachreichen(f, ziel, betrag, jetzt, ablegen=ablegen, regel="manuell",
                                                                     ersetzt=hinweis.get("ersetzt"))):  # #472
             raise _Abbruch(409, "vergeben")
@@ -2122,7 +2161,7 @@ async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
         raise web.HTTPNotFound()
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     try:
-        name, datev, h = await asyncio.to_thread(_zuordnen, anfrage, f, h, abs(zahlung["betrag"]), jetzt,
+        name, datev, h = await asyncio.to_thread(_zuordnen, anfrage, zahlung, h, jetzt,
                                                  {"ersetzt": zahlung["beleg"]["sha256"]} if "beleg" in zahlung else None)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler, **ab.mehr}, ab.status)
