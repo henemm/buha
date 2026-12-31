@@ -1016,6 +1016,14 @@ def _ersetzte_in(db: sqlite3.Connection, finom_id: str, sha256: str) -> int:
     return 0
 
 
+def _zurueckgenommen_in(db: sqlite3.Connection, finom_id: str, sha256: str) -> int:
+    """#492: der Vorgang, in dem „Ersetzen zurücknehmen“ das Paar wiederherstellte, wenn er der jüngste des Paars ist, sonst 0.
+    Sein `bezug` ist die zurückgenommene Belegung; beim Wiederherstellen danach ist es ein Zurücknehmen, das zählt nicht."""
+    z = db.execute("SELECT vorgang, grund, bezug FROM einspruch WHERE finom_id = ? AND sha256 = ? ORDER BY nr DESC", (finom_id, sha256)).fetchone()
+    return z["vorgang"] if z and z["grund"] == _ZURUECK and db.execute(
+        "SELECT 1 FROM einspruch WHERE vorgang = ? AND finom_id = ? AND grund = ?", (z["bezug"], finom_id, _ZUGEORDNET)).fetchone() else 0
+
+
 def lies_vorige(pfad: Path, zahlungen: list[str]) -> dict[str, list[str]]:
     """#492: je Zahlung, an der sich das Ersetzen zurücknehmen lässt (`_voriger_stand`), die Belege, die dann wieder gelten."""
     if not pfad.exists():
@@ -1036,8 +1044,7 @@ def _voriger_stand(db: sqlite3.Connection, finom_id: str, wieder: bool = False) 
     nichts ersetzt hat oder der vorige Stand nicht ganz zurückkann: Eigenbeleg (ADR-0045), inzwischen „kein Beleg“ oder zu
     diesem Paar anders entschieden, Rechnung liegt an einer anderen Zahlung."""
     jetzige = db.execute("SELECT sha256, betrag, regel FROM zuordnung WHERE finom_id = ? ORDER BY sha256", (finom_id,)).fetchall()
-    stand = max((db.execute("SELECT vorgang FROM einspruch WHERE finom_id = ? AND sha256 = ? UNION ALL SELECT 0 ORDER BY 1 DESC",
-                            (finom_id, z["sha256"])).fetchone()[0] for z in jetzige), default=0) if wieder else max((_ersetzte_in(db, finom_id, z["sha256"]) for z in jetzige), default=0)
+    stand = max(((_zurueckgenommen_in if wieder else _ersetzte_in)(db, finom_id, z["sha256"]) for z in jetzige), default=0)
     alte = {z["sha256"]: z for z in db.execute("SELECT * FROM einspruch WHERE vorgang = ? AND finom_id = ? AND grund = ? "
                                                "ORDER BY nr", (stand, finom_id, ERSETZT))}
     je_paar, markiert = {(finom_id, s): z for s, z in alte.items()}, _markierte(db)

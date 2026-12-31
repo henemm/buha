@@ -300,6 +300,7 @@ TEXTE = {
     "hilfe.aus.hinweis": "(Pfeiltasten, Enter und Esc gehen weiter)",
     # #84: Zahlungen ohne Beleg
     "zahlungen.titel": "Zahlungen ohne Beleg",
+    "zahlungen.titel.gebucht": "Zahlungen ohne gebuchten Beleg",  # #492: auch welche mit einem Beleg, den kein Lauf bucht
     "zahlungen.anzahl.eins": "1 Zahlung",
     "zahlungen.anzahl.viele": "{n} Zahlungen",
     "zahlungen.datev.eins": "1 weitere liegt bei DATEV",  # #156
@@ -478,6 +479,7 @@ TEXTE = {
     "zuordnen.ansehen": "Ansehen",
     "zuordnen.knopf": "Zuordnen",
     "zuordnen.hinweis": "Ein offener Anhang oder eine Mail kommt beim Zuordnen unverändert ins Archiv.",
+    "zuordnen.ersetzt": "„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.",  # #492
     "zuordnen.erledigt": "Beleg zugeordnet: {name}",
     "eigenbeleg.erledigt": "Eigenbeleg erstellt und abgelegt: {name}",  # #361
     "zuordnen.fehler.vergeben": "Dieser Beleg gehört schon zu einer anderen Zahlung.",

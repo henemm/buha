@@ -95,10 +95,32 @@ async def test_anderer_beleg_ersetzt_den_ungebuchten(zahlungen_client):
     _, vorjahr = _alt_und_neu(c)
     suche = await c.get("/api/zahlungen/Z1/suche?q=offen", headers=c.kopf)
     assert suche.status == 200
-    antwort = await _zuordnen(c, "Z1", c.m.sha("offen.pdf"))
+    antwort = await _zuordnen(c, "Z1", c.m.sha("offen.pdf"), koerper={"sha256": c.m.sha("offen.pdf"), "ersetzt": vorjahr})
     assert antwort.status == 200, await antwort.text()
     assert zuordnung.Speicher(c.m.bewegungen).lese()[1] == [("Z1", c.m.sha("offen.pdf"))]
     assert zuordnung.lies_ersetzt(c.m.bewegungen)[vorjahr]["durch"] == c.m.sha("offen.pdf")
+
+
+async def test_veralteter_stand_ersetzt_keinen_beleg_den_er_nicht_kennt(zahlungen_client):
+    # GIVEN eine Seite, die von dem Beleg an der Zahlung nichts weiß oder noch einen anderen zeigt
+    c = await _client(zahlungen_client, anhaenge=[_a167("offen.pdf")])
+    richtig, vorjahr = _alt_und_neu(c)
+    offen = c.m.sha("offen.pdf")
+    for mehr in ({}, {"ersetzt": richtig}, {"ersetzt": None}, {"ersetzt": 1}):
+        assert (await _zuordnen(c, "Z1", offen, koerper={"sha256": offen, **mehr})).status == 404
+    assert zuordnung.Speicher(c.m.bewegungen).lese()[1] == [("Z1", vorjahr)]
+
+
+async def test_wieder_geht_nur_nach_einem_zuruecknehmen(zahlungen_client):
+    c = await _client(zahlungen_client)
+    richtig, vorjahr = _alt_und_neu(c)
+    s = zuordnung.Speicher(c.m.bewegungen)
+    assert (await _zurueck(c, vorjahr, wieder=True)).status == 409  # noch nichts zurückgenommen
+    assert s.lese()[1] == [("Z1", vorjahr)]
+    assert (await _zurueck(c, vorjahr)).status == 200 and (await _zurueck(c, richtig, wieder=True)).status == 200
+    assert (await _zurueck(c, vorjahr, wieder=True)).status == 409  # das letzte war schon das Wiederherstellen
+    assert s.lese()[1] == [("Z1", vorjahr)]
+    assert (await _zurueck(c, vorjahr)).status == 200 and (await _zurueck(c, richtig, wieder=True)).status == 200
 
 
 async def test_buchung_folgt_und_sammelzahlung(zahlungen_client):
@@ -174,6 +196,28 @@ async def test_beleg_loesen_macht_die_zahlung_wieder_offen(anhaenge_seite):
     await expect(seite.locator("#keinBeleg")).to_be_visible()
     await seite.locator("#rueckgaengig").click()
     await expect(kasten).to_be_visible()
+
+
+async def test_zuordnen_nennt_die_folge_und_zeigt_die_zahlung_weiter(anhaenge_seite):
+    # GIVEN eine Zahlung mit ungebuchtem Beleg / WHEN ein ebenso alter ihn ersetzt / THEN steht sie weiter in der Liste
+    async def vorher(seite):
+        await _vorher(ersetzt=False)(seite)
+
+        class C:
+            m = seite.m
+        seite.zweiter = _beleg_167(C, "alt 2", "auch-alt.pdf", 11900, "2025-12-29", NAME)
+    seite = await anhaenge_seite([], zahlungen=[zahlung("Z1", "2026-12-10", -11900, NAME, "Verlängerung")], vorher=vorher)
+    await expect(seite.locator("#zahlungKopf b")).to_have_text("Zahlungen ohne gebuchten Beleg")
+    kasten = seite.locator("#zahlung .vorschlaege")
+    await expect(kasten).to_contain_text("„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.".replace("{datei}", "rechnung-alt.pdf"))
+    await kasten.locator(".vorschlag").filter(has_text="auch-alt.pdf").get_by_role("button", name="Zuordnen", exact=True).click()
+    await expect(seite.locator("#leisteText")).to_have_text("Beleg zugeordnet: auch-alt.pdf")
+    await expect(seite.locator("#zahlungZeilen .zeile .marke")).to_have_text("Nicht gebucht")
+    await expect(seite.locator("#zahlung .ohne-buchung .hinweis-datei span")).to_have_text("auch-alt.pdf")
+    assert zuordnung.Speicher(seite.m.bewegungen).lese()[1] == [("Z1", seite.zweiter)]
+    await seite.locator("#zahlung .ohne-buchung").get_by_role("button", name="Ersetzen zurücknehmen", exact=True).click()
+    await seite.locator("#zahlung .ohne-buchung").get_by_role("button", name="Beleg lösen", exact=True).click()
+    await expect(seite.locator("#zahlungKopf b")).to_have_text("Zahlungen ohne Beleg")
 
 
 async def test_uebergabe_fuehrt_zur_zahlung_mit_dem_ungebuchten_beleg(anhaenge_seite, tmp_path):
