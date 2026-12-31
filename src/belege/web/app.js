@@ -636,6 +636,19 @@ function vergleich(b, p) {
   }
   return paar;
 }
+const abweichungWeg = () => { for (const k of document.querySelectorAll('.abweichung')) k.remove(); };
+/** #492 (ADR-0052): Der Beleg weicht klar von der Zahlung ab, zugeordnet ist noch nichts: beide Werte nebeneinander nach `stelle`
+ *  und der Knopf, der dieselbe Anfrage mit der Prüfsumme als Bestätigung wiederholt (`nochmal`). */
+function abweichungZeigen(stelle, a, nochmal) {
+  abweichungWeg();
+  const kasten = el('div', 'abweichung'), reihe = el('div', 'knoepfe'), knopf = el('button', 'btn', T['abweichung.knopf']);
+  [kasten.role, knopf.type] = ['alert', 'button'];
+  knopf.addEventListener('click', () => nochmal(a.sha256));
+  reihe.append(knopf);
+  kasten.append(el('b', null, T['abweichung.' + a.was]), vergleich(a.beleg, a.zahlung), reihe, el('p', 'hinweis', T['abweichung.folge']));
+  stelle.after(kasten);
+  kasten.scrollIntoView({ block: 'nearest' });
+}
 /** #492: Die Zahlung hat einen Beleg, den kein Lauf bucht: Grund, beide Werte und der Handgriff zum Lösen (ADR-0049, ADR-0051).
  *  Die Kästen für offene Zahlungen blendet die Klasse aus; Vorschläge und Suche bleiben, sie ersetzen den Beleg. */
 function ohneBuchungZeigen(p) {
@@ -737,11 +750,12 @@ function leisteZeigen(schluessel, a) {
 /** #356 (BED-04): Jede Bestätigung blendet von selbst aus; mit „Rückgängig“ etwas später, damit man es erreicht. */
 const LEISTE_MIT_RUECKGAENGIG_MS = 6000;
 function leisteAusblenden(ms) { leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, ms); }
+const trotzdem = sha => (sha ? { 'X-Abweichung': sha } : {}); // #492: Prüfsumme des Belegs, dessen Abweichung bestätigt ist
 /** POST an den Dienst (mit JSON-Körper, wenn angegeben) -> [Status, Fehlerwort]; [0, null] bei Netzfehler. */
-async function postSenden(pfad, koerper) {
+async function postSenden(pfad, koerper, bestaetigt) {
   try {
-    const [antwort, daten] = await anfrage(pfad, koerper ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(koerper) }
-      : { method: 'POST' }, jsonOderLeer);
+    const [antwort, daten] = await anfrage(pfad, { method: 'POST', headers: { ...(koerper && { 'Content-Type': 'application/json' }), ...trotzdem(bestaetigt) },
+      body: koerper && JSON.stringify(koerper) }, jsonOderLeer);
     return [antwort.status, daten.fehler, daten];
   } catch { return [0, null, {}]; }
 }
@@ -1020,12 +1034,13 @@ const ZUORDNEN_FEHLER = { vergeben: 'zuordnen.fehler.vergeben', teilbezahlt: 'zu
   postfach: 'anhang.fehler.postfach', bestand: 'recherche.datev.fehler' };
 /** Zuordnen: bei Erfolg verschwinden Zahlung und offener Anhang, die nächste Zahlung (#171: vom Anhang aus der nächste
  * Anhang) ist gewählt; sonst steht der Satz im Kasten. */
-async function zuordnen(p, v, vomAnhang = false) {
+async function zuordnen(p, v, vomAnhang = false, bestaetigt = null) {
   if (zuordnenLaeuft) return;
   zuordnenLaeuft = true;
+  abweichungWeg();
   for (const k of document.querySelectorAll('.vorschlaege .vorschlag button, #archivieren, #weglassen, #ohneZahlung')) k.disabled = true;
   const nr = ladung;
-  const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256, ersetzt: p.beleg?.sha256 });
+  const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256, ersetzt: p.beleg?.sha256 }, bestaetigt);
   zuordnenLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   const i = zahlungen.findIndex(x => x.finom_id === p.finom_id), j = stapel.findIndex(a => a.sha256 === v.sha256);
@@ -1036,6 +1051,13 @@ async function zuordnen(p, v, vomAnhang = false) {
   }
   if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
   if (status === 404) return aufgabenLaden();
+  if (fehler === 'abweichung') { // #492: der Kasten steht wieder frei, die Abweichung unter der Zeile bzw. über dem Hauptknopf
+    if (offen !== (vomAnhang ? v.sha256 : p.finom_id)) return anhaengeZeigen();
+    vomAnhang ? zahlungenZeigen(v) : vorschlaegeZeigen(p);
+    const stelle = vomAnhang ? $('#entscheiden').previousElementSibling
+      : [...document.querySelectorAll('#zahlung .vorschlag')].find(z => z.dataset.sha === v.sha256) ?? $('#zahlung .suchfeld');
+    return abweichungZeigen(stelle, daten.abweichung, sha => zuordnen(p, v, vomAnhang, sha));
+  }
   const meldung = fehler === 'link' ? linkFehler(daten) : ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
   if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung, v.sha256);
   if (p.beleg) await aufgabenLaden(p.finom_id); // #492: auch der neue Beleg kann ohne Buchung bleiben, das weiß der Dienst
@@ -1078,6 +1100,7 @@ function hinweisWaehlen(g) {
   if (g) $(hinweisAnhang(g) ? '#anhangAngaben' : '#zahlungAngaben').after($('#hinweisKasten'));
   if ((g && hinweisKennung(g)) !== hinweisFuer) { hinweisFuer = g && hinweisKennung(g); $('#zhinweisText').value = ''; }
   hinweisMeldung();
+  abweichungWeg(); // #492: gehört zum vorigen Stand der Ansicht
   hinweisZeigen(g);
 }
 /** Marke des Stands (Listenzeile und Kopf des Kastens); `erledigt`, `verworfen` und ohne Stand: keine. */
@@ -1151,12 +1174,13 @@ function hinweisStand(p, stand, verlauf) {
   alt?.replaceWith(hinweisAnhang(p) ? anhangZeile(p) : zahlungZeile(p));
   if (offen === hinweisKennung(p)) { hinweisZeigen(p); vorschlagSichtbar(); }
 }
-async function hinweisPost(p, weg, koerper) {
+async function hinweisPost(p, weg, koerper, bestaetigt) {
   hinweisLaeuft = true;
+  abweichungWeg();
   hinweisSchreibNr++;
   hinweisMeldung();
   hinweisKnopf();
-  const antwort = await postSenden(hinweisPfad(p, weg), koerper);
+  const antwort = await postSenden(hinweisPfad(p, weg), koerper, bestaetigt);
   hinweisLaeuft = false;
   hinweisKnopf();
   return antwort;
@@ -1183,10 +1207,12 @@ async function hinweisSenden() {
   hinweiseZeigen(); // #317: Das Feld ist leer, die Karten kommen gleich und nicht erst beim nächsten Tipp
 }
 /** Übernehmen oder Verwerfen; ist die Zahlung danach erledigt, wie nach den Knöpfen kein-beleg bzw. zuordnen. */
-async function hinweisEntscheiden(p, e, weg) {
+async function hinweisEntscheiden(p, e, weg, bestaetigt) {
   if (hinweisLaeuft) return;
   const nr = ladung, a = e.aktion ?? {};
-  const [status, fehler, daten] = await hinweisPost(p, 'hinweis/' + e.nr + '/' + weg);
+  const [status, fehler, daten] = await hinweisPost(p, 'hinweis/' + e.nr + '/' + weg, undefined, bestaetigt);
+  const karte = fehler === 'abweichung' && document.querySelector('#hinweisKasten li.karte');
+  if (karte) return offen === hinweisKennung(p) && abweichungZeigen(karte.lastElementChild, daten.abweichung, sha => hinweisEntscheiden(p, e, weg, sha)); // #492
   if (status !== 200) return hinweisFehler(p, status, fehler, daten);
   if (weg === 'verwerfen' || a.aktion === 'quelle') {
     hinweisStand(p, daten.stand, daten.verlauf);
@@ -1308,6 +1334,7 @@ function nachreichenMeldung(schluessel) {
 /** Ohne Wahl: Ablagefeld; mit Wahl: Name, Art und Größe, Wechselknopf, Ablegeknopf und Warnhinweis. */
 function dateiSetzen(d, fuer = dateiFuer) {
   [datei, dateiFuer] = [d, fuer];
+  abweichungWeg(); // #492: galt der vorigen Datei
   nachreichenMeldung(d && d.size > NACHREICHEN_MAX ? 'nachreichen.fehler.gross' : null);
   $('#ablage').hidden = $('#nachreichenHinweis').hidden = !!d;
   $('#gewaehlteDatei').hidden = $('#ablegenKnoepfe').hidden = $('#nachreichenWarnung').hidden = !d;
@@ -1326,18 +1353,19 @@ function leisteNachgereicht(name, schluessel = 'nachreichen.erledigt') {
   leisteUhr = setTimeout(() => { $('#leiste').hidden = true; }, 4000);
 }
 /** Datei senden: bei Erfolg verschwindet die Zahlung, die nächste ist gewählt; sonst bleiben Zahlung und Datei gewählt. */
-async function belegAblegen() {
+async function belegAblegen(bestaetigt) {
   const p = zahlungen.find(x => x.finom_id === offen), d = datei;
   if (!p || !d || ablegenLaeuft) return;
   if (d.size > NACHREICHEN_MAX) return nachreichenMeldung('nachreichen.fehler.gross');
   ablegenLaeuft = $('#belegAblegen').disabled = true;
   nachreichenMeldung();
+  abweichungWeg();
   const nr = ladung;
-  let status = 0, fehler = null;
+  let status = 0, fehler = null, ab = null;
   try {
-    const [antwort, daten] = await anfrage(zahlungPfad(p, 'beleg'), { method: 'POST', headers: { 'X-Dateiname': encodeURIComponent(d.name) }, body: d },
+    const [antwort, daten] = await anfrage(zahlungPfad(p, 'beleg'), { method: 'POST', headers: { 'X-Dateiname': encodeURIComponent(d.name), ...trotzdem(bestaetigt) }, body: d },
       jsonOderLeer, GRENZE_LANG_MS);
-    [status, fehler] = [antwort.status, daten.fehler];
+    [status, fehler, ab] = [antwort.status, daten.fehler, daten.abweichung];
   } catch {}
   ablegenLaeuft = $('#belegAblegen').disabled = false;
   if (status === 401) return anmeldungZeigen();
@@ -1348,6 +1376,7 @@ async function belegAblegen() {
     return zahlSetzen(offenGesamt());
   }
   if (status === 404) return aufgabenLaden();
+  if (ab) return offen === p.finom_id && datei === d && abweichungZeigen($('#gewaehlteDatei'), ab, belegAblegen); // #492
   if (status !== 200) return nachreichenMeldung(NACHREICHEN_FEHLER[fehler] ?? zahlungFehler(status, fehler));
   zahlungen.splice(i, 1);
   offen = (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
@@ -1363,7 +1392,7 @@ $('#ablage').addEventListener('drop', e => {
   $('#ablage').classList.remove('ueber');
   if (e.dataTransfer.files[0]) dateiSetzen(e.dataTransfer.files[0]);
 });
-$('#belegAblegen').addEventListener('click', belegAblegen);
+$('#belegAblegen').addEventListener('click', () => belegAblegen());
 // ---- Beleg an BuHa geben (#254, Entwurf A aus #252): Knopf und Ziehen über der Seite, Ergebnis als Fenster in der Mitte ----
 let geben = null, gebenNr = 0, gebenLaeuft = false, ziehTiefe = 0;
 const TITEL = { zahlung: 'geben.zahlung.titel', ohne_zahlung: 'geben.ohne.titel', schon_da: 'geben.schon.titel',

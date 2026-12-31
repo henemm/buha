@@ -2355,7 +2355,8 @@ async def test_85_ac1_foto_und_e_rechnung_werden_angenommen(zahlungen_client, ub
     c = await zahlungen_client([zahlung("Z1", "2026-11-30", -1), zahlung("Z2", "2026-11-29", -2)], anhaenge=[])
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
     assert (await _nachreichen(c, "Z1", png, name="foto.png")).status == 200
-    assert (await _nachreichen(c, "Z2", ubl_xml, name="rechnung.xml")).status == 200
+    trotzdem = {"X-Abweichung": dienst.kern.sha256(ubl_xml)}  # #492: der Betrag weicht ab
+    assert (await _nachreichen(c, "Z2", ubl_xml, name="rechnung.xml", kopf=trotzdem)).status == 200
     assert sorted(e.format for e in c.m.index()) == ["bild", "e-rechnung-xml"]
 
 
@@ -3665,7 +3666,7 @@ async def test_167_ac4_archivierter_beleg_nur_eine_zeile_archiv_und_index_unvera
 async def test_167_ac5_datei_schon_einer_anderen_zahlung_409_vergeben_nichts_geschrieben(zahlungen_client):
     c = await zahlungen_client([_z167(), _z167("Z2", datum="2026-12-09", betrag=-5)], anhaenge=[])
     sha = _beleg_167(c, "archiv-passt", "im-archiv.pdf", 11900)
-    assert (await _zuordnen(c, "Z2", sha)).status == 200
+    assert (await _zuordnen(c, "Z2", sha, kopf={"X-Abweichung": sha})).status == 200  # #492: der Betrag weicht ab
     vorher = _stand_167(c)
     antwort = await _zuordnen(c, "Z1", sha)
     assert antwort.status == 409 and await antwort.json() == {"fehler": "vergeben"}
@@ -8612,6 +8613,13 @@ WORTLAUTE_492 = {
     "ohnebuchung.wieder": "Wieder zugeordnet: {datei}",
     "zahlungen.titel.gebucht": "Zahlungen ohne gebuchten Beleg",
     "zuordnen.ersetzt": "„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.",
+    "notiz.45.satz": "Passt ein Beleg nach Datum oder Betrag nicht zur Zahlung, fragt BuHa beim Zuordnen nach.",
+    "notiz.45.punkt.1": "Du siehst dann Beleg und Zahlung nebeneinander und entscheidest, ob er trotzdem dazugehört.",
+    "abweichung.datum": "Das Datum des Belegs liegt weit vom Zahltag entfernt.",
+    "abweichung.betrag": "Der Betrag des Belegs passt nicht zur Zahlung.",
+    "abweichung.beides": "Datum und Betrag des Belegs passen nicht zur Zahlung.",
+    "abweichung.knopf": "Trotzdem zuordnen",
+    "abweichung.folge": "Noch ist nichts zugeordnet.",
     "vergleich.beleg": "Beleg",
     "vergleich.zahlung": "Zahlung",
 }

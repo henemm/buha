@@ -137,6 +137,8 @@ TEXTE = {
     "notiz.43.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
     "notiz.44.satz": "Zahlungen, deren Beleg nicht gebucht wird, stehen jetzt bei den Aufgaben.",  # #492
     "notiz.44.punkt.1": "Dort nimmst du ein falsches Ersetzen zurück oder löst den Beleg. Beides lässt sich rückgängig machen.",
+    "notiz.45.satz": "Passt ein Beleg nach Datum oder Betrag nicht zur Zahlung, fragt BuHa beim Zuordnen nach.",  # #492
+    "notiz.45.punkt.1": "Du siehst dann Beleg und Zahlung nebeneinander und entscheidest, ob er trotzdem dazugehört.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -461,6 +463,11 @@ TEXTE = {
     "ohnebuchung.folge.sammel": "Danach ist die Zahlung wieder ohne Beleg, auch ihre anderen Belege werden gelöst. Alle bleiben im Archiv.",
     "ohnebuchung.folge.zurueck": "Danach gehört wieder {datei} zur Zahlung. Der jetzige Beleg bleibt im Archiv.",
     "ohnebuchung.wieder": "Wieder zugeordnet: {datei}",
+    "abweichung.datum": "Das Datum des Belegs liegt weit vom Zahltag entfernt.",  # #492 (ADR-0052)
+    "abweichung.betrag": "Der Betrag des Belegs passt nicht zur Zahlung.",
+    "abweichung.beides": "Datum und Betrag des Belegs passen nicht zur Zahlung.",
+    "abweichung.knopf": "Trotzdem zuordnen",
+    "abweichung.folge": "Noch ist nichts zugeordnet.",
     "vergleich.beleg": "Beleg",
     "vergleich.zahlung": "Zahlung",
     "zuordnen.titel": "Passt einer dieser Belege?",

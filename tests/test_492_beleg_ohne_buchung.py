@@ -211,6 +211,7 @@ async def test_zuordnen_nennt_die_folge_und_zeigt_die_zahlung_weiter(anhaenge_se
     kasten = seite.locator("#zahlung .vorschlaege")
     await expect(kasten).to_contain_text("„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.".replace("{datei}", "rechnung-alt.pdf"))
     await kasten.locator(".vorschlag").filter(has_text="auch-alt.pdf").get_by_role("button", name="Zuordnen", exact=True).click()
+    await seite.get_by_role("button", name="Trotzdem zuordnen", exact=True).click()  # das Datum weicht ab
     await expect(seite.locator("#leisteText")).to_have_text("Beleg zugeordnet: auch-alt.pdf")
     await expect(seite.locator("#zahlungZeilen .zeile .marke")).to_have_text("Nicht gebucht")
     await expect(seite.locator("#zahlung .ohne-buchung .hinweis-datei span")).to_have_text("auch-alt.pdf")
