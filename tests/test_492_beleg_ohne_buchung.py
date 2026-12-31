@@ -174,3 +174,19 @@ async def test_beleg_loesen_macht_die_zahlung_wieder_offen(anhaenge_seite):
     await expect(seite.locator("#keinBeleg")).to_be_visible()
     await seite.locator("#rueckgaengig").click()
     await expect(kasten).to_be_visible()
+
+
+async def test_uebergabe_fuehrt_zur_zahlung_mit_dem_ungebuchten_beleg(anhaenge_seite, tmp_path):
+    # Zusammenspiel mit #491: Grund in der Übergabe, „Zahlung ansehen“ öffnet sie in den Aufgaben, danach zählt sie nicht mehr
+    seite = await _seite(anhaenge_seite)
+    await seite.get_by_role("link", name="Übergabe").click()
+    await seite.locator("#uebergabe").get_by_text("4. Quartal 2026", exact=True).click()
+    await seite.locator("#offenZeilen button[aria-expanded]").last.click()
+    beleg = seite.locator(".offen-belege li")
+    await expect(beleg).to_have_count(1)
+    await expect(beleg).to_contain_text("Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.")
+    await expect(beleg.get_by_role("button", name="Als kein Beleg", exact=False)).to_have_count(0)
+    await seite.screenshot(path=str(tmp_path / "492-uebergabe.png"))
+    await beleg.get_by_role("button", name="Zahlung ansehen", exact=True).click()
+    await seite.locator("#zahlung .ohne-buchung").get_by_role("button", name="Ersetzen zurücknehmen", exact=True).click()
+    await expect(seite.locator("#leisteText")).to_have_text("Wieder zugeordnet: verlaengerung-2026.pdf")

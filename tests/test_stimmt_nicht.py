@@ -817,6 +817,14 @@ def test_492_alter_beleg_bleibt_sichtbar_wenn_seine_rechnung_anderswo_lag(tmp_pa
     assert "A" in zuordnung.lies_freie_belege(s.pfad)[0]
 
 
+@GRUENDE
+def test_492_dritter_beleg_laesst_den_alten_nicht_wieder_verschwinden(tmp_path, grund):  # dritte Gegenprüfung F001
+    s = _kette(tmp_path, "B")
+    s.stimmt_nicht("B", grund, "j1")
+    assert s.nachreichen("Z1", "C", 11900, "j2", regel="manuell") and _ersetzt(s) == {}
+    assert "A" in zuordnung.lies_freie_belege(s.pfad)[0]
+
+
 @pytest.mark.parametrize("saat", range(150))
 def test_492_zufaellige_folgen_halten_die_regeln_des_ersetzens_ein(tmp_path, saat):
     # Je Zahlung höchstens ein Beleg; ersetzt ist nur, wer frei ist und dessen Zahlung belegt ist; ein Ersetzen geht sofort
@@ -826,7 +834,6 @@ def test_492_zufaellige_folgen_halten_die_regeln_des_ersetzens_ein(tmp_path, saa
         f, x, art = r.choice(["Z1", "Z2"]), r.choice("ABCD"), r.choice(["neu", "neu", "neu", "zurueck", "falsch", "kein", "nimm"])
         da = dict(_paare(s)).get(f)
         if art == "neu" and s.nachreichen(f, x, 11900, f"n{nr}", regel="manuell", ersetzt=da) and da:
-            assert da in _ersetzt(s) or f == "Z2" or "Z2" not in dict(_paare(s)) or "Z1" not in dict(_paare(s))
             if r.random() < .5:
                 assert s.ersetzen_zurueck(f, x, f"u{nr}") == [da] and dict(_paare(s))[f] == da
         elif art == "zurueck" and da:

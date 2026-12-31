@@ -480,6 +480,13 @@ select.feld{appearance:auto;margin:0}
 .vergleich dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .vergleich dd.leise{color:var(--muted);font-weight:400}
 .marke.warnung{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
+.kasten .kz b .verweis{padding:0;min-height:44px}
+.offen-belege{list-style:none;margin:0;padding:0}
+.offen-belege li{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.offen-belege .angabe{color:var(--muted);font-size:.875rem}
+.offen-belege .knoepfe{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;margin-top:4px}
+.offen-belege a.verweis{text-decoration:none}
+.offen-belege .knoepfe>*{white-space:nowrap}
 .kasten.offen{box-shadow:inset 3px 0 0 var(--warn),var(--shadow)}
 .kasten.offen h2,.kasten.offen h3{color:var(--warn)}
 .kasten .unter{margin:2px 0 8px;color:var(--muted);font-size:.875rem}

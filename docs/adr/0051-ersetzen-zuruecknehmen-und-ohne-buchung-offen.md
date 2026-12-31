@@ -14,8 +14,9 @@ Buchung; die Zahlung galt als belegt und fehlte in Paket und offenen Punkten.
 ## Entscheidung
 
 - **Ersetzen:** Jeder von Hand ersetzte Beleg bekommt in `einspruch` das gelöste Paar mit Grund `ersetzt`. Ob er ersetzt ist, wird
-  beim Lesen abgeleitet, nicht markiert: Er gehört zu keiner Zahlung, die jüngste Entscheidung zu ihm ist die Ersetzung, und jede
-  Zahlung, an der er ersetzt ist, hat einen Beleg. Dann fehlt er in Paket, offenen Belegen und Vorschlägen und trägt im Archiv
+  beim Lesen abgeleitet, nicht markiert: Er gehört zu keiner Zahlung, die jüngste Entscheidung zu ihm ist die Ersetzung, und an
+  jeder Zahlung, an der er ersetzt ist, hängt der neue Beleg oder einer, der wiederum diesen ersetzt hat. Kommt nach dem Lösen des
+  neuen ein dritter an die Zahlung, bleibt der frühere sichtbar. Dann fehlt er in Paket, offenen Belegen und Vorschlägen und trägt im Archiv
   „Ersetzt durch …“. Der tägliche Lauf bildet das Paar nicht wieder. Eine Sammelzahlung wird nicht ersetzt. Eigenbelege behalten
   ihre Marke aus ADR-0045.
 - **Ersetzen zurücknehmen** (`ersetzen_zurueck`): ein eigener Handgriff an der Zahlung. Es gilt genau wieder, was der jetzige Beleg

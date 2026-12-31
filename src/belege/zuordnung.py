@@ -174,19 +174,29 @@ def _markierte(db: sqlite3.Connection) -> dict[str, str]:
 
 def _ersetzte(db: sqlite3.Connection) -> dict[str, dict]:
     """#492 (ADR-0051): von Hand ersetzte Belege → {"zeit", "durch"}, abgeleitet statt markiert: Die jüngste Entscheidung zu
-    einem Paar des Belegs ist die Ersetzung, er gehört zu keiner Zahlung, und jede, an der er ersetzt ist, hat einen Beleg.
+    einem Paar des Belegs ist die Ersetzung, er gehört zu keiner Zahlung, und wo er ersetzt ist, gilt der neue (oder wer den ersetzte).
     Wird der neue gelöst, ist er damit von selbst wieder frei, und mit dessen Rücknahme wieder ersetzt."""
     if not db.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'einspruch'").fetchone():
         return {}
-    geltend = [(z[0], z[1]) for z in db.execute("SELECT finom_id, sha256 FROM zuordnung")]
-    zahlungen, belege = {f for f, _ in geltend}, {s for _, s in geltend}
+    geltend = {(z[0], z[1]) for z in db.execute("SELECT finom_id, sha256 FROM zuordnung")}
+    belege = {s for _, s in geltend}
     je_beleg: dict[str, list[tuple]] = {}
     for z in db.execute("SELECT sha256, finom_id, grund, regel, zeitpunkt, ausloeser FROM einspruch WHERE nr IN (SELECT max(nr) "
                         "FROM einspruch WHERE finom_id IS NOT NULL GROUP BY finom_id, sha256) ORDER BY nr"):
         je_beleg.setdefault(z[0], []).append(tuple(z)[1:])
+    durch = {(f, s): neu for s, z in je_beleg.items() for f, grund, _, _, neu in z if grund == ERSETZT}
+
+    def gilt(f: str, s: str) -> bool:
+        gesehen = set()
+        while (f, s) not in geltend:
+            if s in gesehen or (f, s) not in durch:
+                return False
+            gesehen.add(s)
+            s = durch[f, s]
+        return True
     return {s: {"zeit": z[-1][3], "durch": z[-1][4]} for s, z in je_beleg.items()
             if z[-1][1] == ERSETZT and z[-1][2] != "eigenbeleg" and s not in belege
-            and all(f in zahlungen for f, grund, *_ in z if grund == ERSETZT)}
+            and all(gilt(f, s) for f, grund, *_ in z if grund == ERSETZT)}
 
 
 def _zaehlt_nicht(db: sqlite3.Connection) -> dict[str, str]:
@@ -670,6 +680,25 @@ def lies_datev_doppel(pfad: Path) -> tuple[set[str], set[str]]:
     finally:
         db.close()
     return {s for s, ganz in zeilen if ganz}, {s for s, ganz in zeilen if not ganz}
+
+
+def lies_datev_quartal(pfad: Path, von, bis) -> dict:
+    """#491: Zahlungen von `von` bis `bis`, deren Beleg schon bei DATEV liegt (`datev_deckung`): {"anzahl", "einnahmen",
+    "ausgaben"} in Cent. Nur lesend: fehlt die Datei oder eine Tabelle, ist alles 0."""
+    leer = {"anzahl": 0, "einnahmen": 0, "ausgaben": 0}
+    if not pfad.exists():
+        return leer
+    db = lesend(pfad)
+    try:
+        if {"transaktion", "datev_deckung"} - {z[0] for z in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+            return leer
+        betraege = [z[0] for z in db.execute(
+            "SELECT t.betrag FROM transaktion t JOIN datev_deckung d ON d.finom_id = t.finom_id WHERE t.status = 'Completed' "
+            "AND t.waehrung = 'EUR' AND t.betrag != 0 AND substr(t.datum, 1, 10) BETWEEN ? AND ?", (str(von), str(bis)))]
+    finally:
+        db.close()
+    return {"anzahl": len(betraege), "einnahmen": sum(b for b in betraege if b > 0),
+            "ausgaben": -sum(b for b in betraege if b < 0)}
 
 
 def lies_teilzahlungen(pfad: Path) -> dict[str, dict]:
