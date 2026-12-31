@@ -262,7 +262,7 @@ def test_207_deute_ruft_wie_206_und_legt_die_auswahl_vor():
     assert ergebnis["aktion"]["finom_id"] == "FID-EINS" and ergebnis["aktion"]["modell"] == "haiku"
     (befehl, eingabe, zeitgrenze, env, cwd, inhalt), = gesehen
     assert befehl == ["claude", "-p", "--output-format", "json", "--model", "haiku", "--no-session-persistence", "--tools", "",
-                      "--strict-mcp-config"]
+                      "--strict-mcp-config", "--settings", '{"outputStyle":"default"}']
     assert zeitgrenze == 7 and "ANTHROPIC_API_KEY" not in env and inhalt == [] and not os.path.exists(cwd)
     assert "Zahlung 1: " in eingabe and "Andere Muster AG" not in eingabe  # die Rückfrage zählt nicht als Text des Betreibers
 
