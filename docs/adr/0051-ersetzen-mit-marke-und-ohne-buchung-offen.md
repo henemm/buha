@@ -16,9 +16,11 @@ Buchung; die Zahlung galt als belegt und fehlte in Paket und offenen Punkten.
 - **Ersetzen:** Jeder von Hand ersetzte Beleg bekommt in `einspruch` Marke und gelöstes Paar mit Grund `ersetzt`, wie der
   Eigenbeleg in ADR-0045. Er fehlt in Paket, offenen Belegen und Vorschlägen und trägt im Archiv „Ersetzt durch …“. Keine Marke,
   solange er noch zu einer weiteren Zahlung gehört. Eine Sammelzahlung wird nicht ersetzt.
-- **Richtigstellen:** Wird der neue Beleg mit „Stimmt nicht“ gelöst, gilt der ersetzte wieder, sofern Zahlung und Beleg
-  inzwischen nicht anders entschieden sind; Rückgängig kehrt auch das um. Ein Eigenbeleg kommt weiterhin nicht zurück.
-- **Früher Ersetztes:** `zuordnen` trägt die Marke für Ersetzungen aus der Zeit davor einmal nach, nur ergänzend.
+- **Richtigstellen:** Wird der neue Beleg mit „Stimmt nicht“ gelöst, gilt der ersetzte wieder; Rückgängig kehrt auch das um.
+  Zurück kommt genau, was der Vorgang des gelösten Belegs ersetzt hatte. Ist darüber inzwischen anders entschieden (verworfen,
+  neu zugeordnet, Rechnung liegt an einer anderen Zahlung), gilt der Beleg davor und so weiter. Ein Eigenbeleg kommt nie zurück.
+- **Früher Ersetztes:** `zuordnen` trägt die Marke für Ersetzungen aus der Zeit davor einmal nach, auch über
+  mehrere Schritte, nur ergänzend und nur, wo über den alten Beleg seither nicht anders entschieden ist.
 - **Belegt, aber ohne Buchung:** Hat eine Zahlung ab dem Startdatum nur Belege ohne Buchungsvorschlag (bei einer Sammelzahlung:
   mindestens einen), nennt die Übergabe sie als offen, mit Zahltag, Betrag und Grund („Beleg vor dem Startdatum“, „ohne Datum“,
   „Art unbekannt“, „Buchung folgt“). Ausgenommen ist, was schon übergeben oder durch DATEV gedeckt ist.
