@@ -132,6 +132,9 @@ TEXTE = {
     "notiz.41.satz": "Beim Weiterblättern stehen „Claude antwortet …“ und die Antwort nur noch bei dem Beleg, zu dem du gefragt hast.",  # #486
     "notiz.42.satz": "Auf „Übergabe“ öffnet die Zahl bei den offenen Belegen jetzt die Belege mit Grund.",  # #491
     "notiz.42.punkt.1": "Dort prüfst du sie oder markierst sie als „kein Beleg“. Außerdem steht da, was schon bei DATEV liegt.",
+    "notiz.43.satz": "Hast du einen Beleg durch einen anderen ersetzt, zählt der alte nicht mehr als offen.",  # #492
+    "notiz.43.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, ist auch der vorige wieder frei.",
+    "notiz.43.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -657,6 +660,8 @@ TEXTE = {
     "uebergabe.grund.gutschrift": "Gutschrift an einen Kunden.",
     "uebergabe.grund.art": "Nicht als Rechnung erkannt.",
     "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
+    "uebergabe.grund.vor-start": "Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.",  # #492
+    "uebergabe.grund.folgt": "Der nächste tägliche Lauf bucht ihn. Du musst nichts tun.",
     "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
     "uebergabe.datev.viele": "Schon bei DATEV und deshalb nicht im Paket: {n} Zahlungen · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
     # #110: Knopf und bisherige Übergaben (Wortlaut aus der Freigabe in #23 und der Spec quartal-download)

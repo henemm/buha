@@ -115,6 +115,8 @@ WORTLAUTE_491 = {
     "uebergabe.grund.gutschrift": "Gutschrift an einen Kunden.",
     "uebergabe.grund.art": "Nicht als Rechnung erkannt.",
     "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
+    "uebergabe.grund.vor-start": "Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.",  # #492
+    "uebergabe.grund.folgt": "Der nächste tägliche Lauf bucht ihn. Du musst nichts tun.",
     "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
     "uebergabe.datev.viele": "Schon bei DATEV und deshalb nicht im Paket: {n} Zahlungen · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
 }
@@ -363,6 +365,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.40.satz": "Was du beim Prüfen von Hand änderst oder aufteilst, bucht nur noch „Stimmt so“.",  # #485
     "notiz.40.punkt.1": "Weichen deine Eingaben vom Vorschlag im Gespräch ab, verschwindet dort „So buchen“, und ein Ja bucht nichts. Solange dort eine Antwort aussteht, lassen sich die Felder nicht ändern.",
     "notiz.41.satz": "Beim Weiterblättern stehen „Claude antwortet …“ und die Antwort nur noch bei dem Beleg, zu dem du gefragt hast.",  # #486
+    "notiz.43.satz": "Hast du einen Beleg durch einen anderen ersetzt, zählt der alte nicht mehr als offen.",  # #492
+    "notiz.43.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, ist auch der vorige wieder frei.",
+    "notiz.43.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",

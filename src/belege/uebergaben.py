@@ -19,7 +19,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import archiv as archiv_mod
-from . import buchungen, kurse, zuordnung
+from . import buchungen, kurse, manifest, ohne_buchung, zuordnung
 from .datev import paket
 from .datev import quartal as quartal_mod
 from .zuordnung import PROGRAMM, WARTEN
@@ -74,7 +74,22 @@ def bestand(k, von, bis) -> tuple[list[dict], list[dict], list[dict]]:
     ganz, teils = zuordnung.lies_datev_doppel(daten / "bewegungen.sqlite")  # #450: Zahlung liegt schon bei DATEV
     offen = [o for o in offen if o["sha256"] not in ganz] + [{**b, "grund": TEILS_DATEV} for b in gebucht if b["sha256"] in teils]
     gebucht = [b for b in gebucht if b["sha256"] not in ganz | teils]
+    offen += _ohne_buchung(k, von, bis, {b["sha256"] for b in gebucht + offen})  # #492
     return gebucht, offen, zuordnung.lies_ohne_beleg(daten / "bewegungen.sqlite", von, bis)
+
+
+def _ohne_buchung(k, von: date, bis: date, schon: set[str]) -> list[dict]:
+    """#492: belegte Zahlungen ohne Buchung als offene Belege (jeder einmal), mit Zahltag und Betrag der Zahlung; `finom_id`
+    nur, wo du etwas tun kannst (nicht bei „Buchung folgt“, das erledigt der nächste Lauf)."""
+    zeilen = []
+    for z in ohne_buchung.lies(k, von, bis):
+        for b in z["belege"]:
+            if b["sha256"] not in schon:
+                schon.add(b["sha256"])
+                zeilen.append({"sha256": b["sha256"], "datum": z["datum"], "betrag": abs(z["betrag"]), "grund": b["grund"],
+                               **({} if b["grund"] == ohne_buchung.FOLGT else {"finom_id": z["finom_id"]})})
+    namen = {e.sha256: e.dateiname for e in manifest.lese_index(k.index_pfad)} if zeilen else {}
+    return [{**z, "dateiname": namen.get(z["sha256"], "")} for z in zeilen]
 
 
 def _verbinde(pfad: Path | None) -> sqlite3.Connection:

@@ -2371,8 +2371,8 @@ function offenerBeleg(b, q) {
   if (b.finom_id) knopf('btn', 'uebergabe.beleg.zahlung', () => zurZahlung(b.finom_id)); // #492: dort lösen oder ersetzen
   if (b.pruefbar) knopf('btn', 'uebergabe.beleg.pruefen', () => belegPruefen(b.sha256));
   if (b.grund === 'ohne-euro' && q.offen.zahlungen) knopf('btn', 'uebergabe.beleg.zahlungen', () => gehe('/'));
-  const grund = T['uebergabe.grund.' + b.grund]; // ohne Satz im Katalog (#492) kommt er wörtlich, ohne „kein Beleg“
-  if (!b.finom_id && grund) knopf('verweis', 'pruefen.nicht.kein', k => ausUebergabeWeg(b, k));
+  const grund = T['uebergabe.grund.' + b.grund]; // ohne Satz im Katalog kommt er wörtlich
+  if (!b.finom_id && grund && b.grund !== 'folgt') knopf('verweis', 'pruefen.nicht.kein', k => ausUebergabeWeg(b, k));
   tun.append(ansehen);
   li.append(el('b', null, b.name), el('span', 'angabe', [vollDatum(b.datum), belegGeld(b)].filter(Boolean).join(' · ')),
     el('span', null, grund ?? b.grund), tun);

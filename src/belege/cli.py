@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
-from . import bewegungen, buchungen, kurse, linkreparatur, mailfassung, recherche, selbstablage, texte_de, zuordnung
+from . import bewegungen, buchungen, kurse, linkreparatur, mailfassung, ohne_buchung, recherche, selbstablage, texte_de, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
@@ -231,6 +231,7 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     if vorlage.lies_hochgeladene_neu(zustand, vorlage.hochgeladen_ordner(k.zustand_pfad), k.regeln):
         kern.speichere_zustand(k.zustand_pfad, zustand)
     speicher = zuordnung.Speicher(k.zustand_pfad.parent / "bewegungen.sqlite")
+    speicher.ersetzungen_nachtragen(kern.jetzt_utc())  # #492: Ersetztes aus der Zeit vor der Marke
     transaktionen, alte, zwischen = speicher.lese()
     eintraege, neu, arch = manifest.lese_index(k.index_pfad), {}, None
     try:
@@ -551,10 +552,6 @@ def cmd_vorschlagen(args, k) -> int:
     return rc
 
 
-def _im_zeitraum(a: auslesen.Angaben, ab: str | None) -> bool:
-    return bool(ab) and a.art in ("rechnung", "gutschrift") and (a.datum or a.leistungsdatum or "")[:10] >= ab
-
-
 def _kontier_belege(k, angaben: dict, texte: dict) -> tuple[list, dict]:
     """(Index-Einträge im Zeitraum, neue Belegtexte); liest das Archiv nur, wo Angaben oder Text fehlen."""
     if not k.zuordnung_ab:  # ohne Startdatum keine Belege
@@ -563,16 +560,16 @@ def _kontier_belege(k, angaben: dict, texte: dict) -> tuple[list, dict]:
     neu, arch = {}, None
     for e in eintraege:
         bekannt = e.sha256 in angaben
-        if bekannt and ((e.sha256 in texte and not _rohe_mail(e, texte)) or not _im_zeitraum(angaben[e.sha256],
-                                                                                              k.zuordnung_ab)):
+        if bekannt and ((e.sha256 in texte and not _rohe_mail(e, texte)) or
+                        not ohne_buchung.im_zeitraum(angaben[e.sha256], k.zuordnung_ab)):
             continue
         arch = arch or archiv_mod.oeffne(k)
         daten = arch.lese(archiv_mod.dokument_schluessel(e.sha256))
         if not bekannt:
             angaben[e.sha256] = auslesen.lies(daten, e.dateiname, k.regeln)
-        if _im_zeitraum(angaben[e.sha256], k.zuordnung_ab):
+        if ohne_buchung.im_zeitraum(angaben[e.sha256], k.zuordnung_ab):
             neu[e.sha256] = _belegtext(daten, e.dateiname)
-    return [e for e in eintraege if _im_zeitraum(angaben[e.sha256], k.zuordnung_ab)], neu
+    return [e for e in eintraege if ohne_buchung.im_zeitraum(angaben[e.sha256], k.zuordnung_ab)], neu
 
 
 def cmd_kontieren(args, k) -> int:

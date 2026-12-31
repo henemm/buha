@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, ohne_buchung, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .datev import quartal as quartal_mod
@@ -800,7 +800,8 @@ def _hinweise(k, zahlungen: list[dict], stapel: list[dict]) -> None:
 _OFFEN_GRUND = {"ohne Datum": "ohne-datum", "mehrere Steuersätze": "mehrere", buchungen.FREMD_OHNE_KURS: "ohne-kurs",
                 buchungen.FREMD_OHNE_EURO: "ohne-euro", "ohne Betrag": "ohne-betrag", "ohne Konto": "ohne-konto",
                 "weder Kreditor noch Debitor": "kein-partner", "Gutschrift an Kunden": "gutschrift",
-                "Art unbekannt": "art", uebergaben.TEILS_DATEV: "datev-teils"}
+                ohne_buchung.UNBEKANNT: "art", uebergaben.TEILS_DATEV: "datev-teils",
+                ohne_buchung.VOR_START: "vor-start", ohne_buchung.FOLGT: "folgt"}
 _PRUEFEN_HILFT = {"mehrere", "ohne-konto", "kein-partner", "gutschrift"}  # #491: dort wählbar in der Prüfansicht
 
 

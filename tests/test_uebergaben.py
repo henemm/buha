@@ -1690,9 +1690,9 @@ def test_491_fremde_gruende_und_fehlende_felder(tmp_path, monkeypatch):
 
     k, shas = uebersicht_bestand(tmp_path)
     monkeypatch.setattr(uebergaben, "bestand", lambda *_: ([], [
-        {"sha256": "a" * 64, "grund": "Buchung folgt"},
+        {"sha256": "a" * 64, "grund": "Etwas Neues"}, {"sha256": "c" * 64, "grund": "Buchung folgt"},
         {"sha256": "b" * 64, "grund": "Art unbekannt", "finom_id": "Z-1", "betrag": 1500, "datum": "2026-11-02",
          "dateiname": "x.pdf"}], []))
     belege = dienst._offene_belege(k, "2026-4")
     assert [(b["grund"], b.get("finom_id"), b["betrag"], b["pruefbar"]) for b in belege] == [
-        ("art", "Z-1", 1500, False), ("Buchung folgt", None, None, False)]
+        ("art", "Z-1", 1500, False), ("Etwas Neues", None, None, False), ("folgt", None, None, False)]
