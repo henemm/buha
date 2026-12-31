@@ -609,16 +609,17 @@ def test_472_ersetzen_loest_den_bisherigen_und_ordnet_den_neuen_zu_in_einem_schr
                          regel="manuell", ersetzt="MAIL")
     assert abgelegt == [1] and _paare(s) == [("Z1", "PDF")] and _offen(s) == []
     assert _roh(s)[:len(vorher)] == vorher  # bestehende Zeilen unverändert, nur ergänzt
-    assert set(zuordnung.lies_freie_belege(s.pfad)[0]) == {"MAIL"}  # die Mail bleibt, nur ohne Zahlung
-    assert ("Z1", "MAIL") in s.gesperrt()  # der Lauf ordnet sie nicht wieder zu
+    assert zuordnung.lies_ersetzt(s.pfad) == {"MAIL": {"zeit": "2026-04-12T08:00:00+00:00", "durch": "PDF"}}
+    assert "MAIL" in zuordnung.lies_kein_beleg(s.pfad)  # #492: nicht mehr offen, nie im Paket, nie ein Vorschlag, auch im Lauf nicht
+    assert zuordnung.lies_freie_belege(s.pfad)[0] == {}
 
 
 def test_472_ersetzen_rueckgaengig_ueber_stimmt_nicht_und_ruecknahme(tmp_path):
     s = _db(tmp_path, [t("Z1")], [b("MAIL"), b("PDF")], [("Z1", "MAIL", 11900, "name")])
     assert s.nachreichen("Z1", "PDF", 11900, "j1", regel="manuell", ersetzt="MAIL")
-    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j2") == ["Z1"]
-    assert s.stimmt_nicht_zurueck("MAIL", "j3") == ["Z1"]
-    assert _paare(s) == [("Z1", "MAIL")] and _offen(s) == []
+    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j2") == []  # #492: der bisherige gilt sofort wieder, nichts ist offen
+    assert _paare(s) == [("Z1", "MAIL")] and _offen(s) == [] and zuordnung.lies_ersetzt(s.pfad) == {}
+    assert ("Z1", "PDF") in s.gesperrt()  # der Lauf ordnet das falsche nicht wieder zu
 
 
 def test_472_ersetzen_nur_wenn_der_bisherige_noch_an_der_zahlung_haengt(tmp_path):
@@ -644,3 +645,70 @@ def test_472_ersetzen_ohne_zuordnung_loest_auch_nichts(tmp_path):
     s = _db(tmp_path, [t("Z1"), t("Z2")], [b("MAIL"), b("PDF")], [("Z1", "MAIL", 11900, "name"), ("Z2", "PDF", 11900, "name")])
     assert not s.nachreichen("Z1", "PDF", 11900, "j", regel="manuell", ersetzt="MAIL")
     assert _paare(s) == [("Z1", "MAIL"), ("Z2", "PDF")] and _roh(s, "einspruch") == [] and ("Z1", "MAIL") not in s.gesperrt()
+
+
+# ==== #492: ersetzte Belege zählen nicht mehr, und ein falsches Ersetzen geht ganz zurück ==============================
+
+def _getauscht(tmp_path, *weitere):
+    s = _db(tmp_path, [t("Z1"), t("Z2")], [b("MAIL"), b("PDF"), b("DRITTES")], [("Z1", "MAIL", 11900, "name"), *weitere])
+    assert s.nachreichen("Z1", "PDF", 11900, "j1", regel="manuell", ersetzt="MAIL")
+    return s
+
+
+@pytest.mark.parametrize("grund", ["kein_beleg", "falsche_zahlung"])
+def test_492_loesen_des_neuen_stellt_den_alten_her_und_ruecknahme_wieder_den_neuen(tmp_path, grund):
+    s = _getauscht(tmp_path)
+    vorher = _roh(s, "einspruch")
+    assert s.stimmt_nicht("PDF", grund, "j2") == [] and _paare(s) == [("Z1", "MAIL")]
+    assert s.stimmt_nicht_zurueck("PDF", "j3") == ["Z1"]
+    assert _paare(s) == [("Z1", "PDF")] and zuordnung.lies_ersetzt(s.pfad)["MAIL"]["durch"] == "PDF"
+    assert set(zuordnung.lies_kein_beleg(s.pfad)) == {"MAIL"} and s.gesperrt() == set()
+    assert s.stimmt_nicht("PDF", grund, "j4") == [] and _paare(s) == [("Z1", "MAIL")]  # beliebig oft
+    assert _roh(s, "einspruch")[:len(vorher)] == vorher  # nur ergänzt
+
+
+def test_492_kette_geht_schrittweise_zurueck(tmp_path):
+    s = _getauscht(tmp_path)
+    assert s.nachreichen("Z1", "DRITTES", 11900, "j2", regel="manuell", ersetzt="PDF")
+    assert set(zuordnung.lies_ersetzt(s.pfad)) == {"MAIL", "PDF"}
+    assert s.stimmt_nicht("DRITTES", "falsche_zahlung", "j3") == [] and _paare(s) == [("Z1", "PDF")]
+    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j4") == [] and _paare(s) == [("Z1", "MAIL")]
+
+
+def test_492_ersetzter_der_inzwischen_anderswo_liegt_kommt_nicht_zurueck(tmp_path):
+    s = _getauscht(tmp_path)
+    assert s.nachreichen("Z2", "MAIL", 11900, "j2", regel="manuell")  # von Hand anders entschieden: die Marke fällt
+    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j3") == ["Z1"]
+    assert _paare(s) == [("Z2", "MAIL")]
+
+
+def test_492_ruecknahme_nur_wenn_der_alte_noch_gilt(tmp_path):
+    s = _getauscht(tmp_path)
+    s.stimmt_nicht("PDF", "falsche_zahlung", "j2")
+    assert s.nachreichen("Z1", "DRITTES", 11900, "j3", regel="manuell", ersetzt="MAIL")
+    vorher = _roh(s, "einspruch")
+    assert s.stimmt_nicht_zurueck("PDF", "j4") is None
+    assert _paare(s) == [("Z1", "DRITTES")] and _roh(s, "einspruch") == vorher
+
+
+def test_492_beleg_mit_weiterer_zahlung_wird_nur_hier_geloest(tmp_path):
+    s = _db(tmp_path, [t("Z1", betrag=-5000), t("Z2", betrag=-6900)], [b("RATEN"), b("PDF")],
+            [("Z1", "RATEN", 5000, "teil"), ("Z2", "RATEN", 6900, "teil")])
+    assert s.nachreichen("Z1", "PDF", 5000, "j1", regel="manuell", ersetzt="RATEN")
+    assert _paare(s) == [("Z1", "PDF"), ("Z2", "RATEN")] and zuordnung.lies_kein_beleg(s.pfad) == {}
+    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j2") == []
+    assert _paare(s) == [("Z1", "RATEN"), ("Z2", "RATEN")]
+
+
+def test_492_ersetzte_von_vorher_werden_nachgetragen(tmp_path):
+    # GIVEN ein Ersetzen nach altem Stand (#472): gelöst als falsche Zahlung, im selben Augenblick neu zugeordnet
+    s = _db(tmp_path, [t("Z1"), t("Z2")], [b("MAIL"), b("PDF"), b("X"), b("Y")],
+            [("Z1", "MAIL", 11900, "name"), ("Z2", "X", 11900, "name")])
+    assert s.stimmt_nicht("MAIL", "falsche_zahlung", "j1") and s.nachreichen("Z1", "PDF", 11900, "j1", regel="manuell")
+    assert s.stimmt_nicht("X", "falsche_zahlung", "j2") and s.nachreichen("Z2", "Y", 11900, "j3", regel="manuell")  # von Hand
+    assert zuordnung.lies_ersetzt(s.pfad) == {}
+    # WHEN der Lauf nachträgt THEN zählt nur die Mail als ersetzt, einmal, und das Lösen stellt sie wieder her
+    assert (s.ersetzungen_nachtragen("j4"), s.ersetzungen_nachtragen("j5")) == (1, 0)
+    assert zuordnung.lies_ersetzt(s.pfad) == {"MAIL": {"zeit": "j4", "durch": "PDF"}}
+    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j6") == [] and _paare(s) == [("Z1", "MAIL"), ("Z2", "Y")]
+    assert s.ersetzungen_nachtragen("j7") == 0
