@@ -495,6 +495,7 @@ def test_ac11_aufruf_nur_read_ohne_schluessel_ordner_danach_weg(fall, monkeypatc
     befehl = a.befehl
     assert os.path.basename(befehl[0]) == "claude"
     assert "-p" in befehl and "--no-session-persistence" in befehl
+    assert befehl[befehl.index("--settings") + 1] == '{"outputStyle":"default"}'  # #497: Stil der Einstellung aus
     assert befehl[befehl.index("--output-format") + 1] == "json"
     assert befehl[befehl.index("--allowedTools") + 1] == "Read"
     assert befehl[befehl.index("--model") + 1] == "haiku" and a.zeitgrenze == 77

@@ -30,6 +30,8 @@ MAX_BEGRUENDUNG = 300
 KURZ_FELDER = ("an", "wofuer", "betrag", "datum", "nummer")  # #359
 MAX_FELD = 120
 _LINK = re.compile(r"(?:https?://|www\.)\S+", re.I)
+# #497: Der Antwortstil aus der persönlichen Einstellung darf die Ausgabe nicht verändern (henemm-infra#1157).
+STANDARDSTIL = ("--settings", '{"outputStyle":"default"}')
 _OHNE = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")  # nie mit eigenem Schlüssel, nur über das Abo
 
 log = logging.getLogger(__name__)
@@ -71,7 +73,7 @@ class Stufe:
         ordner = Path(tempfile.mkdtemp(prefix="belege-relevanz-"))
         try:
             befehl = ["claude", "-p", "--output-format", "json", "--model", self.modell, "--no-session-persistence",
-                      "--allowedTools", "Read", "--add-dir", str(ordner)]
+                      "--allowedTools", "Read", "--add-dir", str(ordner), *STANDARDSTIL]
             eingabe = _eingabe(fund, grund, ordner)
             try:
                 erg = (self.aufruf or rufe)(befehl, eingabe=eingabe, zeitgrenze=self.zeitgrenze, env=_umgebung())

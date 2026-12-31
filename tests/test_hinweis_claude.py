@@ -30,7 +30,7 @@ NAME = "Beispiel Versand GmbH"
 ZAHLUNG = {"finom_id": "Z1", "datum": "2026-12-10", "betrag": -11900, "gegenpartei": NAME, "zweck": "Rechnung RE-2026-77"}
 BEGR = "Datum und Betrag passen zur Rechnung vom 3.12."
 BEFEHL = ["claude", "-p", "--output-format", "json", "--model", "sonnet", "--no-session-persistence", "--tools", "",
-          "--strict-mcp-config"]
+          "--strict-mcp-config", "--settings", '{"outputStyle":"default"}']
 
 
 def _e(nr, art, text, bezug=None, aktion=None):

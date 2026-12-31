@@ -150,6 +150,7 @@ def test_relevanz_ac10_aufruf_nur_read_ohne_schluessel_ordner_danach_weg(monkeyp
     befehl = a.befehl
     assert os.path.basename(befehl[0]) == "claude"
     assert "-p" in befehl and "--no-session-persistence" in befehl
+    assert befehl[befehl.index("--settings") + 1] == '{"outputStyle":"default"}'  # #497: Stil der Einstellung aus
     assert _werte(befehl, ("--output-format",)) == ["json"]
     assert _werte(befehl, ("--model",)) == ["sonnet"]  # Vorgabe
     assert _werte(befehl, ("--allowedTools", "--allowed-tools")) == ["Read"]  # nur Read, keine Shell
