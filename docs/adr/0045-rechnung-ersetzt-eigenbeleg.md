@@ -1,6 +1,6 @@
 # ADR-0045: Spätere Rechnung ersetzt den Eigenbeleg, gespeichert nur als Ergänzung
 
-- **Status:** gilt; [ADR-0051](0051-ersetzen-mit-marke-und-ohne-buchung-offen.md) gilt für Belege, die keine Eigenbelege sind
+- **Status:** gilt; [ADR-0051](0051-ersetzen-zuruecknehmen-und-ohne-buchung-offen.md) gilt für Belege, die keine Eigenbelege sind
 - **Datum:** 2026-12-29
 - **Quelle:** Issue #383 (Epic #367); baut auf [ADR-0040](0040-eigenbeleg-aus-dem-hinweis.md) und [ADR-0041](0041-stimmt-nicht-nur-ergaenzend.md) auf
 - **Entscheidung von:** Betreiber (28.12.2026: „Ja, die spätere Rechnung soll den Eigenbeleg ersetzen.“), Umsetzung Tech Lead

@@ -131,7 +131,7 @@ TEXTE = {
     "notiz.40.punkt.1": "Weichen deine Eingaben vom Vorschlag im Gespräch ab, verschwindet dort „So buchen“, und ein Ja bucht nichts. Solange dort eine Antwort aussteht, lassen sich die Felder nicht ändern.",
     "notiz.41.satz": "Beim Weiterblättern stehen „Claude antwortet …“ und die Antwort nur noch bei dem Beleg, zu dem du gefragt hast.",  # #486
     "notiz.42.satz": "Hast du einen Beleg durch einen anderen ersetzt, zählt der alte nicht mehr als offen.",  # #492
-    "notiz.42.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, gilt der vorige von selbst wieder.",
+    "notiz.42.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, ist auch der vorige wieder frei.",
     "notiz.42.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",

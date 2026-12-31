@@ -618,9 +618,10 @@ def test_472_ersetzen_loest_den_bisherigen_und_ordnet_den_neuen_zu_in_einem_schr
 def test_472_ersetzen_rueckgaengig_ueber_stimmt_nicht_und_ruecknahme(tmp_path):
     s = _db(tmp_path, [t("Z1")], [b("MAIL"), b("PDF")], [("Z1", "MAIL", 11900, "name")])
     assert s.nachreichen("Z1", "PDF", 11900, "j1", regel="manuell", ersetzt="MAIL")
-    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j2") == []  # #492: der bisherige gilt sofort wieder, nichts ist offen
-    assert _paare(s) == [("Z1", "MAIL")] and _offen(s) == [] and zuordnung.lies_ersetzt(s.pfad) == {}
-    assert ("Z1", "PDF") in s.gesperrt()  # der Lauf ordnet das falsche nicht wieder zu
+    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j2") == ["Z1"]  # #492: die Zahlung ist offen, beide Belege sind sichtbar frei
+    assert set(zuordnung.lies_freie_belege(s.pfad)[0]) == {"MAIL", "PDF"} and zuordnung.lies_ersetzt(s.pfad) == {}
+    assert s.gesperrt() == {("Z1", "MAIL"), ("Z1", "PDF")}  # der Lauf ordnet keinen von beiden wieder zu
+    assert s.nachreichen("Z1", "MAIL", 11900, "j3", regel="manuell") and _paare(s) == [("Z1", "MAIL")]
 
 
 def test_472_ersetzen_nur_wenn_der_bisherige_noch_an_der_zahlung_haengt(tmp_path):
@@ -650,55 +651,97 @@ def test_472_ersetzen_ohne_zuordnung_loest_auch_nichts(tmp_path):
 
 # ==== #492: ersetzte Belege zählen nicht mehr, und ein falsches Ersetzen geht ganz zurück ==============================
 
-def _getauscht(tmp_path, *weitere):
-    s = _db(tmp_path, [t("Z1"), t("Z2")], [b("MAIL"), b("PDF"), b("DRITTES")], [("Z1", "MAIL", 11900, "name"), *weitere])
-    assert s.nachreichen("Z1", "PDF", 11900, "j1", regel="manuell", ersetzt="MAIL")
+GRUENDE = pytest.mark.parametrize("grund", ["kein_beleg", "falsche_zahlung"])
+
+
+def _kette(tmp_path, *folge, belege=(), paare=(("Z1", "A", 11900, "name"),)):
+    """A an Z1, dann nacheinander durch die Belege in `folge` ersetzt."""
+    s = _db(tmp_path, [t("Z1"), t("Z2")], [*belege, *(b(x) for x in "ABCD" if x not in dict(belege))], list(paare))
+    for nr, (alt, neu) in enumerate(zip("A" + "".join(folge), folge)):
+        assert s.nachreichen("Z1", neu, 11900, f"e{nr}", regel="manuell", ersetzt=alt)
     return s
 
 
-@pytest.mark.parametrize("grund", ["kein_beleg", "falsche_zahlung"])
-def test_492_loesen_des_neuen_stellt_den_alten_her_und_ruecknahme_wieder_den_neuen(tmp_path, grund):
-    s = _getauscht(tmp_path)
+def _gleiche(*namen, **mehr):
+    return [(x, dataclasses.replace(b(x)[1], rechnungsnummer="R-4711", **mehr)) for x in namen]
+
+
+def _ersetzt(s):
+    return {x: z["durch"] for x, z in zuordnung.lies_ersetzt(s.pfad).items()}
+
+
+def test_492_ersetzen_zurueck_stellt_den_vorigen_zustand_her(tmp_path):
+    s = _kette(tmp_path, "B")
+    vorher, zeilen = _roh(s, "einspruch"), _roh(s)
+    assert s.ersetzen_zurueck("Z1", "B", "j1") == ["A"]
+    assert _paare(s) == [("Z1", "A")] and "Z1" not in _offen(s)
+    assert _ersetzt(s) == {"B": "A"} and "B" not in zuordnung.lies_freie_belege(s.pfad)[0]  # das falsche zählt nicht als offen
+    db = zuordnung.lesend(s.pfad)
+    assert db.execute("SELECT betrag, regel FROM zuordnung").fetchall() == [(11900, "name")]  # mit Betrag und Regel von damals
+    db.close()
+    assert _roh(s, "einspruch")[:len(vorher)] == vorher and _roh(s) == zeilen  # nur ergänzt
+    assert s.ersetzen_zurueck("Z1", "A", "j2") is None  # davor war nichts
+
+
+def test_492_ersetzen_zurueck_nur_fuer_den_beleg_der_dort_haengt(tmp_path):
+    s = _kette(tmp_path, "B")
     vorher = _roh(s, "einspruch")
-    assert s.stimmt_nicht("PDF", grund, "j2") == [] and _paare(s) == [("Z1", "MAIL")]
-    assert s.stimmt_nicht_zurueck("PDF", "j3") == ["Z1"]
-    assert _paare(s) == [("Z1", "PDF")] and zuordnung.lies_ersetzt(s.pfad)["MAIL"]["durch"] == "PDF"
-    assert set(zuordnung.lies_kein_beleg(s.pfad)) == {"MAIL"} and s.gesperrt() == set()
-    assert s.stimmt_nicht("PDF", grund, "j4") == [] and _paare(s) == [("Z1", "MAIL")]  # beliebig oft
-    assert _roh(s, "einspruch")[:len(vorher)] == vorher  # nur ergänzt
+    assert s.ersetzen_zurueck("Z1", "A", "j") is None and s.ersetzen_zurueck("Z2", "B", "j") is None
+    assert _roh(s, "einspruch") == vorher
 
 
 def test_492_kette_geht_schrittweise_zurueck(tmp_path):
-    s = _getauscht(tmp_path)
-    assert s.nachreichen("Z1", "DRITTES", 11900, "j2", regel="manuell", ersetzt="PDF")
-    assert set(zuordnung.lies_ersetzt(s.pfad)) == {"MAIL", "PDF"}
-    assert s.stimmt_nicht("DRITTES", "falsche_zahlung", "j3") == [] and _paare(s) == [("Z1", "PDF")]
-    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j4") == [] and _paare(s) == [("Z1", "MAIL")]
+    s = _kette(tmp_path, "B", "C", "B")
+    assert s.ersetzen_zurueck("Z1", "B", "j1") == ["C"] and _ersetzt(s) == {"A": "B", "B": "C"}
+    assert s.ersetzen_zurueck("Z1", "C", "j2") == ["B"] and s.ersetzen_zurueck("Z1", "B", "j3") == ["A"]
+    assert _paare(s) == [("Z1", "A")] and set(_ersetzt(s)) == {"B", "C"}
+    assert s.nachreichen("Z1", "B", 11900, "j4", regel="manuell", ersetzt="A") and s.ersetzen_zurueck("Z1", "B", "j5") == ["A"]
 
 
-def test_492_ersetzter_der_inzwischen_anderswo_liegt_kommt_nicht_zurueck(tmp_path):
-    s = _getauscht(tmp_path)
-    assert s.nachreichen("Z2", "MAIL", 11900, "j2", regel="manuell")  # von Hand anders entschieden: die Marke fällt
-    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j3") == ["Z1"]
-    assert _paare(s) == [("Z2", "MAIL")]
+def test_492_mail_und_datei_derselben_rechnung_kommen_zurueck(tmp_path):
+    s = _db(tmp_path, [t("Z1")], [*_gleiche("MAIL", "PDF"), b("NEU")], [("Z1", "MAIL", 11900, "nummer"), ("Z1", "PDF", 11900, "nummer")])
+    assert s.nachreichen("Z1", "NEU", 11900, "j1", regel="manuell", ersetzt="MAIL") and set(_ersetzt(s)) == {"MAIL", "PDF"}
+    assert s.ersetzen_zurueck("Z1", "NEU", "j2") == ["MAIL", "PDF"] and _paare(s) == [("Z1", "MAIL"), ("Z1", "PDF")]
 
 
-def test_492_ruecknahme_nur_wenn_der_alte_noch_gilt(tmp_path):
-    s = _getauscht(tmp_path)
-    s.stimmt_nicht("PDF", "falsche_zahlung", "j2")
-    assert s.nachreichen("Z1", "DRITTES", 11900, "j3", regel="manuell", ersetzt="MAIL")
+def test_492_ersetzen_durch_die_datei_derselben_rechnung_geht_zurueck(tmp_path):
+    s = _kette(tmp_path, "B", belege=_gleiche("A", "B"))
+    assert s.ersetzen_zurueck("Z1", "B", "j1") == ["A"] and _paare(s) == [("Z1", "A")]
+    assert s.ergaenze_wie("A", "B", "j2") == 0 and _paare(s) == [("Z1", "A")]  # der Lauf hängt die Datei nicht wieder daneben
+
+
+@pytest.mark.parametrize("folge", ["zahlung", "kein_beleg", "doppel"])
+def test_492_ersetzen_zurueck_nicht_gegen_eine_andere_entscheidung(tmp_path, folge):
+    s = _kette(tmp_path, "B", belege=_gleiche("A", "D", waehrung="USD"))
+    if folge == "kein_beleg":
+        assert s.stimmt_nicht("A", "kein_beleg", "j1") == []
+    else:
+        assert s.nachreichen("Z2", "A" if folge == "zahlung" else "D", 11900, "j1", regel="manuell")
     vorher = _roh(s, "einspruch")
-    assert s.stimmt_nicht_zurueck("PDF", "j4") is None
-    assert _paare(s) == [("Z1", "DRITTES")] and _roh(s, "einspruch") == vorher
+    assert s.ersetzen_zurueck("Z1", "B", "j2") is None and _roh(s, "einspruch") == vorher and ("Z1", "B") in _paare(s)
 
 
-def test_492_beleg_mit_weiterer_zahlung_wird_nur_hier_geloest(tmp_path):
-    s = _db(tmp_path, [t("Z1", betrag=-5000), t("Z2", betrag=-6900)], [b("RATEN"), b("PDF")],
-            [("Z1", "RATEN", 5000, "teil"), ("Z2", "RATEN", 6900, "teil")])
-    assert s.nachreichen("Z1", "PDF", 5000, "j1", regel="manuell", ersetzt="RATEN")
-    assert _paare(s) == [("Z1", "PDF"), ("Z2", "RATEN")] and zuordnung.lies_kein_beleg(s.pfad) == {}
-    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j2") == []
-    assert _paare(s) == [("Z1", "RATEN"), ("Z2", "RATEN")]
+def test_492_eigenbeleg_kommt_nicht_zurueck(tmp_path):  # ADR-0045
+    s = _kette(tmp_path, "B", paare=(("Z1", "A", 11900, "eigenbeleg"),))
+    assert _ersetzt(s) == {"A": "B"} and s.ersetzen_zurueck("Z1", "B", "j") is None
+
+
+def test_492_teilzahlung_bleibt_an_der_anderen_zahlung(tmp_path):
+    s = _db(tmp_path, [t("Z1", betrag=-5000), t("Z2", betrag=-6900)], [b("R"), b("N1"), b("N2")],
+            [("Z1", "R", 5000, "teil"), ("Z2", "R", 6900, "teil")])
+    assert s.nachreichen("Z1", "N1", 5000, "j1", regel="manuell", ersetzt="R") and _ersetzt(s) == {}  # R belegt noch Z2
+    assert s.nachreichen("Z2", "N2", 6900, "j2", regel="manuell", ersetzt="R") and _ersetzt(s) == {"R": "N2"}
+    assert s.ersetzen_zurueck("Z1", "N1", "j3") == ["R"] and s.ersetzen_zurueck("Z2", "N2", "j4") == ["R"]
+    assert _paare(s) == [("Z1", "R"), ("Z2", "R")] and set(_ersetzt(s)) == {"N1", "N2"}
+
+
+@GRUENDE
+def test_492_stimmt_nicht_zum_neuen_macht_den_alten_sichtbar_und_ruecknahme_wieder_ersetzt(tmp_path, grund):
+    s = _kette(tmp_path, "B")
+    for _ in range(2):  # beliebig oft
+        assert s.stimmt_nicht("B", grund, "j1") == ["Z1"]
+        assert "A" in zuordnung.lies_freie_belege(s.pfad)[0] and _ersetzt(s) == {}
+        assert s.stimmt_nicht_zurueck("B", "j2") == ["Z1"] and _paare(s) == [("Z1", "B")] and _ersetzt(s) == {"A": "B"}
 
 
 def test_492_ersetzte_von_vorher_werden_nachgetragen(tmp_path):
@@ -708,82 +751,11 @@ def test_492_ersetzte_von_vorher_werden_nachgetragen(tmp_path):
     assert s.stimmt_nicht("MAIL", "falsche_zahlung", "j1") and s.nachreichen("Z1", "PDF", 11900, "j1", regel="manuell")
     assert s.stimmt_nicht("X", "falsche_zahlung", "j2") and s.nachreichen("Z2", "Y", 11900, "j3", regel="manuell")  # von Hand
     assert zuordnung.lies_ersetzt(s.pfad) == {}
-    # WHEN der Lauf nachträgt THEN zählt nur die Mail als ersetzt, einmal, und das Lösen stellt sie wieder her
+    # WHEN der Lauf nachträgt THEN zählt nur die Mail als ersetzt, einmal, und das Ersetzen geht zurück
     assert (s.ersetzungen_nachtragen("j4"), s.ersetzungen_nachtragen("j5")) == (1, 0)
     assert zuordnung.lies_ersetzt(s.pfad) == {"MAIL": {"zeit": "j4", "durch": "PDF"}}
-    assert s.stimmt_nicht("PDF", "falsche_zahlung", "j6") == [] and _paare(s) == [("Z1", "MAIL"), ("Z2", "Y")]
+    assert s.ersetzen_zurueck("Z1", "PDF", "j6") == ["MAIL"] and _paare(s) == [("Z1", "MAIL"), ("Z2", "Y")]
     assert s.ersetzungen_nachtragen("j7") == 0
-
-
-# Funde der Gegenprüfung: zurück kommt genau, was der Ersetzungsvorgang der gelösten Belegung ersetzt hatte ------------
-
-GRUENDE = pytest.mark.parametrize("grund", ["kein_beleg", "falsche_zahlung"])
-
-
-def _kette(tmp_path, *folge, belege=(), paare=(("Z1", "A", 11900, "manuell"),)):
-    """A an Z1, dann nacheinander durch die Belege in `folge` ersetzt."""
-    s = _db(tmp_path, [t("Z1"), t("Z2")], [*belege, *(b(x) for x in "ABCD" if x not in dict(belege))], list(paare))
-    for nr, (alt, neu) in enumerate(zip("A" + "".join(folge), folge)):
-        assert s.nachreichen("Z1", neu, 11900, f"e{nr}", regel="manuell", ersetzt=alt)
-    return s
-
-
-@GRUENDE
-def test_492_wieder_eingesetzter_beleg_gibt_nur_den_letzten_vorgaenger_frei(tmp_path, grund):
-    s = _kette(tmp_path, "B", "C", "B")
-    assert s.stimmt_nicht("B", grund, "j1") == [] and _paare(s) == [("Z1", "C")]
-    assert set(zuordnung.lies_ersetzt(s.pfad)) == {"A"}
-    assert s.stimmt_nicht("C", grund, "j2") == [] and _paare(s) == [("Z1", "A")]  # B ist verworfen: weiter zurück
-    assert s.stimmt_nicht_zurueck("C", "j3") == ["Z1"] and _paare(s) == [("Z1", "C")]
-    assert s.stimmt_nicht_zurueck("B", "j4") == ["Z1"] and _paare(s) == [("Z1", "B")]
-    assert set(zuordnung.lies_ersetzt(s.pfad)) == {"A", "C"}
-
-
-def test_492_aelterer_vorgaenger_der_anders_entschieden_ist_haelt_den_letzten_nicht_auf(tmp_path):
-    s = _kette(tmp_path, "C", "D")
-    assert s.nachreichen("Z2", "A", 11900, "j1", regel="manuell") and s.stimmt_nicht("A", "falsche_zahlung", "j2") == ["Z2"]
-    assert s.nachreichen("Z1", "C", 11900, "j3", regel="manuell", ersetzt="D")
-    assert s.stimmt_nicht("C", "kein_beleg", "j4") == [] and _paare(s) == [("Z1", "D")]
-
-
-@GRUENDE
-def test_492_mail_und_datei_einzeln_geloest_stellen_den_alten_her(tmp_path, grund):
-    s = _kette(tmp_path, "B")
-    assert s.ergaenze_wie("B", "C", "j1") == 1
-    assert s.stimmt_nicht("B", "kein_beleg", "j2") == [] and _paare(s) == [("Z1", "C")]
-    assert s.stimmt_nicht("C", grund, "j3") == [] and _paare(s) == [("Z1", "A")]
-    assert s.stimmt_nicht_zurueck("C", "j4") == ["Z1"] and _paare(s) == [("Z1", "C")]
-
-
-def test_492_kein_zurueck_wenn_die_rechnung_inzwischen_anderswo_liegt(tmp_path):
-    # GIVEN A und A2 sind dieselbe Rechnung in Fremdwährung (kein Vergleich mit dem Rechnungsbetrag)
-    doppel = [(x, dataclasses.replace(b(x)[1], rechnungsnummer="R-4711", waehrung="USD")) for x in ("A", "A2")]
-    s = _kette(tmp_path, "B", belege=doppel)
-    assert s.nachreichen("Z2", "A2", 11900, "j1", regel="manuell")
-    assert s.stimmt_nicht("B", "falsche_zahlung", "j2") == ["Z1"] and _paare(s) == [("Z2", "A2")]
-
-
-def test_492_rueckgaengig_schrittweise_bis_zum_letzten_stand(tmp_path):
-    s = _kette(tmp_path, "B", "C")
-    assert s.stimmt_nicht("C", "falsche_zahlung", "j1") == [] and s.stimmt_nicht("B", "falsche_zahlung", "j2") == []
-    assert s.stimmt_nicht_zurueck("B", "j3") == ["Z1"] and _paare(s) == [("Z1", "B")]
-    assert s.stimmt_nicht_zurueck("C", "j4") == ["Z1"] and _paare(s) == [("Z1", "C")]
-    assert set(zuordnung.lies_ersetzt(s.pfad)) == {"A", "B"}
-
-
-@pytest.mark.parametrize("folge", [("N1", "N2"), ("N2", "N1")])
-@pytest.mark.parametrize("zurueck", [("N1", "N2"), ("N2", "N1")])
-def test_492_teilzahlungen_kommen_in_jeder_reihenfolge_zurueck(tmp_path, folge, zurueck):
-    s = _db(tmp_path, [t("Z1", betrag=-5000), t("Z2", betrag=-6900)], [b("R"), b("N1"), b("N2")],
-            [("Z1", "R", 5000, "teil"), ("Z2", "R", 6900, "teil")])
-    assert s.nachreichen("Z1", "N1", 5000, "j1", regel="manuell", ersetzt="R")
-    assert s.nachreichen("Z2", "N2", 6900, "j2", regel="manuell", ersetzt="R")
-    for n in folge:
-        assert s.stimmt_nicht(n, "falsche_zahlung", "j3") == []
-    assert _paare(s) == [("Z1", "R"), ("Z2", "R")] and zuordnung.lies_ersetzt(s.pfad) == {}
-    assert s.stimmt_nicht_zurueck(zurueck[0], "j4") and zuordnung.lies_ersetzt(s.pfad) == {}  # R belegt noch eine Zahlung
-    assert s.stimmt_nicht_zurueck(zurueck[1], "j5")
-    assert _paare(s) == [("Z1", "N1"), ("Z2", "N2")] and set(zuordnung.lies_ersetzt(s.pfad)) == {"R"}
 
 
 def _alt_ersetzt(s, alt, neu, jetzt):
@@ -801,30 +773,74 @@ def test_492_nachtrag_erfasst_die_ganze_kette(tmp_path):
     s = _kette(tmp_path)
     _alt_ersetzt(s, "A", "B", "j1")
     _alt_ersetzt(s, "B", "C", "j2")
-    assert (s.ersetzungen_nachtragen("j3"), s.ersetzungen_nachtragen("j4")) == (2, 0)
-    assert {x: z["durch"] for x, z in zuordnung.lies_ersetzt(s.pfad).items()} == {"A": "B", "B": "C"}
-    assert s.stimmt_nicht("C", "falsche_zahlung", "j5") == [] and _paare(s) == [("Z1", "B")]
-    assert s.stimmt_nicht("B", "falsche_zahlung", "j6") == [] and _paare(s) == [("Z1", "A")]
+    assert (s.ersetzungen_nachtragen("j3"), s.ersetzungen_nachtragen("j4")) == (2, 0) and _ersetzt(s) == {"A": "B", "B": "C"}
+    assert s.ersetzen_zurueck("Z1", "C", "j5") == ["B"] and s.ersetzen_zurueck("Z1", "B", "j6") == ["A"]
+
+
+# Funde der zweiten Gegenprüfung -----------------------------------------------------------------------------------------
+
+def test_492_ruecknahme_laesst_die_marke_auch_dann_fallen_wenn_der_alte_anderswo_liegt(tmp_path):  # F001
+    s = _kette(tmp_path, "B")
+    s.stimmt_nicht("B", "kein_beleg", "j1")
+    assert s.nachreichen("Z2", "A", 11900, "j2", regel="manuell")
+    assert s.stimmt_nicht_zurueck("B", "j3") == ["Z1"] and zuordnung.lies_kein_beleg(s.pfad) == {}
+
+
+def test_492_falsche_zahlung_gilt_fuer_jede_datei_derselben_rechnung(tmp_path):  # F002
+    s = _kette(tmp_path, "B", belege=_gleiche("A", "B"))
+    assert s.stimmt_nicht("B", "falsche_zahlung", "j1") == ["Z1"] and _paare(s) == []
+
+
+@pytest.mark.parametrize("zurueck", ["BC", "CB"])
+def test_492_mail_und_datei_beide_zurueck_nach_einem_ersetzen(tmp_path, zurueck):  # F003
+    s = _kette(tmp_path, "B")
+    assert s.ergaenze_wie("B", "C", "j1") == 1
+    s.stimmt_nicht("C", "kein_beleg", "j2"), s.stimmt_nicht("B", "kein_beleg", "j3")
+    for x in zurueck:
+        s.stimmt_nicht_zurueck(x, "j4")
+    assert _paare(s) == [("Z1", "B"), ("Z1", "C")] and _ersetzt(s) == {"A": "B"}
+
+
+def test_492_geloeste_teilzahlung_bleibt_nach_loesen_und_ruecknahme_frei(tmp_path):  # F004
+    s = _db(tmp_path, [t("Z1", betrag=-5000), t("Z2", betrag=-6900)], [b("R"), b("N")],
+            [("Z1", "R", 5000, "teil"), ("Z2", "R", 6900, "teil")])
+    assert s.nachreichen("Z1", "N", 5000, "j1", regel="manuell", ersetzt="R")
+    assert s.stimmt_nicht("R", "falsche_zahlung", "j2") == ["Z2"]
+    assert s.stimmt_nicht("N", "falsche_zahlung", "j3") == ["Z1"] and s.stimmt_nicht_zurueck("N", "j4") == ["Z1"]
+    assert "R" in zuordnung.lies_freie_belege(s.pfad)[0]
+
+
+def test_492_alter_beleg_bleibt_sichtbar_wenn_seine_rechnung_anderswo_lag(tmp_path):  # F005
+    s = _kette(tmp_path, "B", belege=_gleiche("A", "D"), paare=(("Z1", "A", 11900, "name"),))
+    s.stimmt_nicht("B", "falsche_zahlung", "j1")
+    assert s.nachreichen("Z2", "D", 11900, "j2", regel="manuell") and s.stimmt_nicht("D", "falsche_zahlung", "j3") == ["Z2"]
+    assert "A" in zuordnung.lies_freie_belege(s.pfad)[0]
 
 
 @pytest.mark.parametrize("saat", range(150))
-def test_492_zufaellige_folgen_lassen_nie_zwei_ersetzte_zugleich_gelten(tmp_path, saat):
-    # Nachgebildet: je Zahlung höchstens ein Beleg; wer verworfen ist, kommt nicht von selbst zurück; ein ersetzter Beleg
-    # bleibt nur ersetzt, solange die Zahlung belegt ist
-    r, s = random.Random(saat), _kette(tmp_path)
-    for nr in range(14):
-        da = [x for f, x in _paare(s) if f == "Z1"]
-        assert len(da) <= 1
-        verworfen = {x for f, x in s.gesperrt() if f == "Z1"}
-        if da and r.random() < .6:
-            neu = r.choice([x for x in "ABCD" if x != da[0]])
-            assert s.nachreichen("Z1", neu, 11900, f"n{nr}", regel="manuell", ersetzt=da[0])
-            assert _paare(s) == [("Z1", neu)] and da[0] in zuordnung.lies_ersetzt(s.pfad)
-        elif da:
-            s.stimmt_nicht(da[0], "falsche_zahlung", f"l{nr}")
-            nun = [x for _, x in _paare(s)]
-            assert not set(nun) & (verworfen | set(da)) and (nun or zuordnung.lies_ersetzt(s.pfad) == {})
+def test_492_zufaellige_folgen_halten_die_regeln_des_ersetzens_ein(tmp_path, saat):
+    # Je Zahlung höchstens ein Beleg; ersetzt ist nur, wer frei ist und dessen Zahlung belegt ist; ein Ersetzen geht sofort
+    # ganz zurück; kein Beleg verschwindet: jeder ist zugeordnet, frei, „kein Beleg“ oder ersetzt
+    r, s, zeilen = random.Random(saat), _kette(tmp_path), []
+    for nr in range(25):
+        f, x, art = r.choice(["Z1", "Z2"]), r.choice("ABCD"), r.choice(["neu", "neu", "neu", "zurueck", "falsch", "kein", "nimm"])
+        da = dict(_paare(s)).get(f)
+        if art == "neu" and s.nachreichen(f, x, 11900, f"n{nr}", regel="manuell", ersetzt=da) and da:
+            assert da in _ersetzt(s) or f == "Z2" or "Z2" not in dict(_paare(s)) or "Z1" not in dict(_paare(s))
             if r.random() < .5:
-                assert s.stimmt_nicht_zurueck(da[0], f"z{nr}") == ["Z1"] and _paare(s) == [("Z1", da[0])]
-        else:
-            assert s.nachreichen("Z1", r.choice("ABCD"), 11900, f"o{nr}", regel="manuell")
+                assert s.ersetzen_zurueck(f, x, f"u{nr}") == [da] and dict(_paare(s))[f] == da
+        elif art == "zurueck" and da:
+            wieder = s.ersetzen_zurueck(f, da, f"r{nr}")
+            assert wieder is None or [dict(_paare(s))[f]] == wieder
+        elif art in ("falsch", "kein"):
+            s.stimmt_nicht(x, "falsche_zahlung" if art == "falsch" else "kein_beleg", f"s{nr}")
+        elif art == "nimm":
+            s.stimmt_nicht_zurueck(x, f"m{nr}")
+        paare = _paare(s)
+        geltend, frei = [y for _, y in paare], set(zuordnung.lies_freie_belege(s.pfad)[0])
+        assert len({g for g, _ in paare}) == len(paare) == len(set(geltend))
+        assert not set(geltend) & (weg := set(zuordnung.lies_kein_beleg(s.pfad))) and not set(paare) & s.gesperrt()
+        assert set(geltend) | frei | weg == set("ABCD") and not frei & weg
+        assert paare or not _ersetzt(s)
+        assert _roh(s, "einspruch")[:len(zeilen)] == zeilen  # nur ergänzt
+        zeilen = _roh(s, "einspruch")
