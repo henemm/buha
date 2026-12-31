@@ -44,7 +44,7 @@ def _modell(text: str, konten: dict[int, str]) -> int | None:
     liste = "\n".join(f"{n} {name}" for n, name in sorted(konten.items()))
     frage = (f"Welches Konto passt zum Hinweis? Antworte nur mit der Kontonummer oder mit 'keins'.\n"
              f"Konten:\n{liste}\nHinweis: {text}")
-    antwort = subprocess.run(["claude", "-p", frage], capture_output=True, text=True, timeout=120).stdout
+    antwort = subprocess.run(["claude", "-p", "--settings", '{"outputStyle":"default"}', frage], capture_output=True, text=True, timeout=120).stdout
     treffer = re.search(r"\d+", antwort)
     return int(treffer.group()) if treffer and int(treffer.group()) in konten else None
 
