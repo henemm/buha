@@ -27,7 +27,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, mailfassung, manifest, oauth, ohne_buchung, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .formate import erkenne
@@ -443,6 +443,34 @@ def _eigenbeleg_zahlungen(k, bis: str) -> list[dict]:
         return []
 
 
+_OHNE_BUCHUNG = {ohne_buchung.VOR_START: "start", ohne_buchung.OHNE_DATUM: "datum", ohne_buchung.UNBEKANNT: "art"}
+
+
+def _ohne_buchung(anfrage: web.Request) -> list[dict]:
+    """#492: Zahlungen bis heute mit einem Beleg, den kein Lauf bucht (`ohne_buchung.lies` ohne „Buchung folgt“), in den Feldern
+    von `_offene_zahlungen`, dazu `beleg`: der Beleg mit Datum und Betrag, warum nicht gebucht wird (`grund`, `ab`), ob er zu
+    einer Sammelzahlung gehört und welche Datei er ersetzt hat. Nur lesend; Fehler beim Lesen ergeben keine."""
+    if (k := anfrage.app[KONFIG]) is None:
+        return []
+    heute = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date()
+    try:
+        zeilen = [(z, b) for z in ohne_buchung.lies(k, k.zuordnung_ab or "", heute)
+                  if (b := next((x for x in z["belege"] if x["grund"] in _OHNE_BUCHUNG), None))]
+        if not zeilen:
+            return []
+        namen = {e.sha256: e.dateiname for e in manifest.lese_index(k.index_pfad)}
+        angaben = buchungen.lies_angaben(_bewegungen(k))
+        vorher = {r["durch"]: s for s, r in zuordnung.lies_ersetzt(_bewegungen(k)).items()
+                  if s in angaben and angaben[s].hinweis != "eigenbeleg"}  # ein Eigenbeleg kommt nicht zurück (ADR-0045)
+    except (sqlite3.Error, OSError, ValueError):
+        return []
+    return [{**{n: z[n] for n in ("finom_id", "datum", "betrag", "gegenpartei", "zweck")}, "vorschlaege": [], "beleg": {
+        "sha256": b["sha256"], "dateiname": namen[b["sha256"]], "datum": a.datum or a.leistungsdatum,
+        "betrag": int(abs(a.brutto) * 100) if a.brutto is not None else None, "waehrung": a.waehrung or "EUR",
+        "grund": _OHNE_BUCHUNG[b["grund"]], "ab": k.zuordnung_ab, "sammel": z["sammel"], "ersetzt": namen.get(vorher.get(b["sha256"]))}}
+        for z, b in reversed(zeilen) if b["sha256"] in namen and (a := angaben[b["sha256"]])]
+
+
 def _regeln(k) -> list[dict]:
     """#155: Regeln „Kein Beleg nötig“ je Gegenpartei, Zeitpunkt als Datum; eine unlesbare Datenbank ergibt keine."""
     try:
@@ -508,6 +536,9 @@ async def aufgaben(anfrage: web.Request) -> web.Response:
     await asyncio.to_thread(_vorschlaege, k, zahlungen, zustand, stapel, _bis_zahlungen(anfrage))
     await asyncio.to_thread(_quellen, k, zahlungen)
     await asyncio.to_thread(_hinweise, k, zahlungen, stapel)
+    if mit_beleg := await asyncio.to_thread(_ohne_buchung, anfrage):  # #492: keine Ziele für den Stapel
+        await asyncio.to_thread(_vorschlaege, k, [z for z in mit_beleg if not z["beleg"]["sammel"]], zustand, [])
+        zahlungen = sorted(zahlungen + mit_beleg, key=lambda z: z["datum"], reverse=True)
     automatik = await asyncio.to_thread(_automatik, k)
     return _mit_stand(anfrage, {"stapel": stapel, "weggelassen": weggelassen, "zahlungen": zahlungen, "buchungen": offen,
                                 "auswahl": auswahl, "gebucht": gebucht, "regeln": await asyncio.to_thread(_regeln, k),
@@ -544,7 +575,7 @@ def _vorschlaege(k, zahlungen: list[dict], zustand: dict, stapel: list[dict], bi
     Stapel trägt `zahlungen` (die Umkehrung, `zuordnung.zahlungsvorschlaege`); #219: mit `bis` dazu `konto`."""
     mit_konto = bool(bis and k.zuordnung_ab and stapel)
     kandidaten, gelernt = _kandidaten(k, zustand) if zahlungen or mit_konto else ([], {})
-    funde = _funde(k, zustand) if zahlungen else {}
+    funde = _funde(k, zustand) if any("beleg" not in z for z in zahlungen) else {}  # #492
     for z in zahlungen:
         z["vorschlaege"] = zuordnung.vorschlaege(z, kandidaten, gelernt)
         if (f := funde.get(z["finom_id"])) is not None:
@@ -746,7 +777,8 @@ async def zahlung_suche(anfrage: web.Request) -> web.Response:
     q = anfrage.query.get("q")
     if q is None or len(q) > SUCHE_LAENGE:
         return _json({"fehler": "suche"}, 400)
-    zahlung = next((z for z in await asyncio.to_thread(_offene_zahlungen, anfrage) if z["finom_id"] == f), None)
+    zahlung = next((z for z in await asyncio.to_thread(lambda: _offene_zahlungen(anfrage) + _ohne_buchung(anfrage))
+                    if z["finom_id"] == f), None)  # #492
     if zahlung is None:
         raise web.HTTPNotFound()
     try:
@@ -2032,12 +2064,14 @@ async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
         return _json({"fehler": "kennung"}, 400)
     zahlung = next((z for z in await asyncio.to_thread(_offene_zahlungen, anfrage) if z["finom_id"] == f), None) or next(
         (z for z in await asyncio.to_thread(_eigenbeleg_zahlungen, anfrage.app[KONFIG], _bis_zahlungen(anfrage))
-         if z["finom_id"] == f), None)  # #383: die Rechnung ersetzt den Eigenbeleg
+         if z["finom_id"] == f), None) or next(  # #383: die Rechnung ersetzt den Eigenbeleg
+        (z for z in await asyncio.to_thread(_ohne_buchung, anfrage) if z["finom_id"] == f), None)  # #492: den nicht gebuchten
     if zahlung is None:
         raise web.HTTPNotFound()
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     try:
-        name, datev, h = await asyncio.to_thread(_zuordnen, anfrage, f, h, abs(zahlung["betrag"]), jetzt)
+        name, datev, h = await asyncio.to_thread(_zuordnen, anfrage, f, h, abs(zahlung["betrag"]), jetzt,
+                                                 {"ersetzt": zahlung["beleg"]["sha256"]} if "beleg" in zahlung else None)
     except _Abbruch as ab:
         return _json({"fehler": ab.fehler, **ab.mehr}, ab.status)
     return _json({"ok": True, "sha256": h, "dateiname": name, **({"datev": True} if datev else {})})

@@ -1,0 +1,145 @@
+"""#492: Eine Zahlung mit einem Beleg, den kein Lauf bucht, steht in den Aufgaben und lässt sich richtigstellen.
+Alle Namen, Tage und Beträge sind erfunden."""
+from decimal import Decimal
+
+import pytest
+from playwright.async_api import expect
+
+from belege import zuordnung
+from belege.auslesen import Angaben
+from conftest import buchungsdaten, zahlung
+from test_dienst import (_a167, _angaben_167, _aufgaben_171, _beleg_167, _zuordnen, buchungen_client,  # noqa: F401
+                         zahlungen_client)
+from test_oberflaeche import KEIN_SEITLICHES_ROLLEN, anhaenge_seite  # noqa: F401
+
+NAME = "Beispiel Software GmbH"
+ZEIT = "2026-12-04T05:17:00+00:00"
+
+
+def _alt_und_neu(c, sammel=False):
+    """Z1 (10.12.2026, 119,00 €) trägt die Verlängerung vom Vorjahr; sie hat die richtige Rechnung ersetzt."""
+    buchungsdaten(c.m.buchungen_db, [])
+    richtig = _beleg_167(c, "Verlängerung 2026", "verlaengerung-2026.pdf", 11900, "2026-12-09", NAME, zugeordnet_an="Z1")
+    vorjahr = _beleg_167(c, "Verlängerung 2025", "verlaengerung-2025.pdf", 9900, "2025-12-09", NAME)
+    s = zuordnung.Speicher(c.m.bewegungen)
+    assert s.nachreichen("Z1", vorjahr, 11900, ZEIT, regel="manuell", ersetzt=richtig)
+    return richtig, vorjahr
+
+
+async def _client(zahlungen_client, **kw):
+    return await zahlungen_client([zahlung("Z1", "2026-12-10", -11900, NAME, "Verlängerung")], **kw)
+
+
+def _loesen(c, sha, weg=""):
+    return c.post_an(f"/api/buchungen/{sha}/stimmt-nicht{weg}", json={"grund": "falsche-zahlung"})
+
+
+async def test_zahlung_mit_ungebuchtem_beleg_steht_in_den_aufgaben(zahlungen_client):
+    c = await _client(zahlungen_client, anhaenge=[_a167("offen.pdf")])
+    _, vorjahr = _alt_und_neu(c)
+    _angaben_167(c, "offen.pdf", 11900, "2026-12-09", NAME)
+    daten = await _aufgaben_171(c)
+    [z] = daten["zahlungen"]
+    assert (z["finom_id"], z["datum"], z["betrag"]) == ("Z1", "2026-12-10", -11900)
+    assert z["beleg"] == {"sha256": vorjahr, "dateiname": "verlaengerung-2025.pdf", "datum": "2025-12-09", "betrag": 9900,
+                          "waehrung": "EUR", "grund": "start", "ab": "2026-01-01", "sammel": False, "ersetzt": "verlaengerung-2026.pdf"}
+    assert [v["sha256"] for v in z["vorschlaege"]] == [c.m.sha("offen.pdf")]
+    assert daten["stapel"][0]["zahlungen"] == []  # die Zahlung hat einen Beleg, der Anhang schlägt sie nicht vor
+
+
+async def test_loesen_stellt_den_ersetzten_beleg_wieder_her_und_rueckgaengig_geht(zahlungen_client):
+    c = await _client(zahlungen_client)
+    richtig, vorjahr = _alt_und_neu(c)
+    buchungsdaten(c.m.buchungen_db, [dict(sha256=richtig, konto=70001, gegenkonto=6805, betrag=11900, datum="2026-12-09")])
+    antwort = await _loesen(c, vorjahr)
+    assert (antwort.status, await antwort.json()) == (200, {"zahlungen": []})
+    assert (await _aufgaben_171(c))["zahlungen"] == []
+    assert zuordnung.Speicher(c.m.bewegungen).lese()[1] == [("Z1", richtig)]
+    assert (await _loesen(c, vorjahr, "/zurueck")).status == 200
+    assert (await _aufgaben_171(c))["zahlungen"][0]["beleg"]["sha256"] == vorjahr
+
+
+async def test_anderer_beleg_ersetzt_den_ungebuchten(zahlungen_client):
+    c = await _client(zahlungen_client, anhaenge=[_a167("offen.pdf")])
+    _, vorjahr = _alt_und_neu(c)
+    suche = await c.get("/api/zahlungen/Z1/suche?q=offen", headers=c.kopf)
+    assert suche.status == 200
+    antwort = await _zuordnen(c, "Z1", c.m.sha("offen.pdf"))
+    assert antwort.status == 200, await antwort.text()
+    assert zuordnung.Speicher(c.m.bewegungen).lese()[1] == [("Z1", c.m.sha("offen.pdf"))]
+    assert zuordnung.lies_ersetzt(c.m.bewegungen)[vorjahr]["durch"] == c.m.sha("offen.pdf")
+
+
+async def test_buchung_folgt_und_sammelzahlung(zahlungen_client):
+    c = await zahlungen_client([zahlung("Z1", "2026-12-10", -11900, NAME), zahlung("Z2", "2026-12-11", -20000, NAME)])
+    buchungsdaten(c.m.buchungen_db, [])
+    _beleg_167(c, "neu", "neu.pdf", 11900, "2026-12-09", NAME, zugeordnet_an="Z1")  # bucht der nächste Lauf
+    teile = [_beleg_167(c, f"alt {i}", f"alt-{i}.pdf", 10000, "2025-12-09", NAME) for i in (1, 2)]
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [("Z2", s, 10000, "sammel") for s in teile], ZEIT)
+    [z] = (await _aufgaben_171(c))["zahlungen"]
+    assert z["finom_id"] == "Z2" and z["beleg"]["sammel"] and z["vorschlaege"] == [] and z["beleg"]["ersetzt"] is None
+
+
+async def test_eigenbeleg_kommt_nicht_als_ruecknahme(zahlungen_client):
+    c = await _client(zahlungen_client)
+    buchungsdaten(c.m.buchungen_db, [])
+    eigen = _beleg_167(c, "Eigenbeleg", "Eigenbeleg.pdf", 11900, "2026-12-10")
+    s = zuordnung.Speicher(c.m.bewegungen)
+    s.speichere({eigen: Angaben(art="rechnung", brutto=Decimal(119), datum="2026-12-10", hinweis="eigenbeleg")}, [], ZEIT)
+    assert s.nachreichen("Z1", eigen, 11900, ZEIT, regel="eigenbeleg")
+    alt = _beleg_167(c, "alt", "alt.pdf", 11900, "2025-12-09", NAME)
+    assert s.nachreichen("Z1", alt, 11900, ZEIT, regel="manuell")
+    assert (await _aufgaben_171(c))["zahlungen"][0]["beleg"]["ersetzt"] is None
+
+
+# ---- Im Browser ----
+
+def _vorher(ersetzt=True):
+    async def vorher(seite):
+        class C:
+            m = seite.m
+        if ersetzt:
+            seite.shas = _alt_und_neu(C)
+        else:
+            buchungsdaten(seite.m.buchungen_db, [])
+            seite.shas = _beleg_167(C, "alt", "rechnung-alt.pdf", 11900, "2025-12-30", NAME, zugeordnet_an="Z1")
+    return vorher
+
+
+async def _seite(anhaenge_seite, ersetzt=True, **kw):
+    return await anhaenge_seite([], zahlungen=[zahlung("Z1", "2026-12-10", -11900, NAME, "Verlängerung")], vorher=_vorher(ersetzt), **kw)
+
+
+@pytest.mark.parametrize("groesse", [(1440, 900), (390, 844)])
+async def test_ansicht_zeigt_beide_werte_und_nimmt_das_ersetzen_zurueck(anhaenge_seite, tmp_path, groesse):
+    seite = await _seite(anhaenge_seite, groesse=groesse)
+    zeile = seite.locator("#zahlungZeilen .zeile")
+    await expect(zeile.locator(".marke")).to_have_text("Nicht gebucht")
+    await zeile.click()
+    kasten = seite.locator("#zahlung .ohne-buchung")
+    await expect(seite.locator("#zahlung .dkopf")).to_have_text("Zahlung mit Beleg, nicht gebucht")
+    await expect(kasten).to_contain_text("Er ist älter als der 01.01.2026. Erst ab diesem Tag bucht BuHa.")
+    await expect(kasten.locator(".vergleich div").nth(0).locator("dt, dd")).to_have_text(["Beleg", "99,00 €", "09.12.2025"])
+    await expect(kasten.locator(".vergleich div").nth(1).locator("dt, dd")).to_have_text(["Zahlung", "119,00 €", "10.12.2026"])
+    for weg in ("#hinweisKasten", "#zahlung .nachreichen", "#eigenbelegKasten", "#zahlung .belegquelle", "#keinBeleg"):
+        await expect(seite.locator(weg)).to_be_hidden()
+    await expect(seite.locator("#zahlung .suchfeld")).to_be_visible()
+    assert await seite.evaluate(KEIN_SEITLICHES_ROLLEN)
+    await seite.screenshot(path=str(tmp_path / "492.png"))
+    await kasten.get_by_role("button", name="Ersetzen zurücknehmen", exact=True).click()
+    await expect(seite.locator("#leisteText")).to_have_text("Wieder zugeordnet: verlaengerung-2026.pdf")
+    assert zuordnung.Speicher(seite.m.bewegungen).lese()[1] == [("Z1", seite.shas[0])]
+    await seite.locator("#rueckgaengig").click()
+    await expect(zeile.locator(".marke")).to_have_text("Nicht gebucht")
+
+
+async def test_beleg_loesen_macht_die_zahlung_wieder_offen(anhaenge_seite):
+    seite = await _seite(anhaenge_seite, ersetzt=False)
+    kasten = seite.locator("#zahlung .ohne-buchung")
+    await kasten.get_by_role("button", name="Beleg lösen", exact=True).click()
+    await expect(seite.locator("#leisteText")).to_have_text("Zuordnung gelöst: rechnung-alt.pdf. Die Zahlung ist wieder offen.")
+    await expect(seite.locator("#zahlung .dkopf")).to_have_text("Zahlung ohne Beleg")
+    await expect(kasten).to_have_count(0)
+    await expect(seite.locator("#keinBeleg")).to_be_visible()
+    await seite.locator("#rueckgaengig").click()
+    await expect(kasten).to_be_visible()

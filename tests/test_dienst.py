@@ -385,7 +385,7 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "beleg.pruefung": "Prüfung",  # #377
         "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
         **WORTLAUTE_365, **WORTLAUTE_284, **WORTLAUTE_254,  # #365: Knopf Eigenbeleg; #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
-        **WORTLAUTE_383}  # #383: die spätere Rechnung ersetzt den Eigenbeleg
+        **WORTLAUTE_383, **WORTLAUTE_492}  # #383: die spätere Rechnung ersetzt den Eigenbeleg; #492: Beleg ohne Buchung
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -8563,6 +8563,24 @@ async def test_377_eigenbeleg_ist_in_den_vorschlaegen_gekennzeichnet(buchungen_c
     c = await buchungen_client([buchung("eigenbeleg-parken.pdf", quelle="eigenbeleg"), buchung("hosting-4471.pdf")])
     liste = {b["dateiname"]: b for b in (await _aufgaben(c))["buchungen"]}
     assert liste["eigenbeleg-parken.pdf"]["eigenbeleg"] is True and "eigenbeleg" not in liste["hosting-4471.pdf"]
+
+
+WORTLAUTE_492 = {
+    "ohnebuchung.marke": "Nicht gebucht",  # #492: Zahlung mit einem Beleg, den kein Lauf bucht
+    "ohnebuchung.kopf": "Zahlung mit Beleg, nicht gebucht",
+    "ohnebuchung.titel": "Dieser Beleg wird nicht gebucht",
+    "ohnebuchung.grund.start": "Er ist älter als der {ab}. Erst ab diesem Tag bucht BuHa.",
+    "ohnebuchung.grund.datum": "Auf ihm hat BuHa kein Datum gefunden.",
+    "ohnebuchung.grund.art": "BuHa erkennt ihn nicht als Rechnung oder Gutschrift.",
+    "ohnebuchung.loesen": "Beleg lösen",
+    "ohnebuchung.zurueck": "Ersetzen zurücknehmen",
+    "ohnebuchung.folge.loesen": "Danach ist die Zahlung wieder ohne Beleg. Der Beleg bleibt im Archiv.",
+    "ohnebuchung.folge.sammel": "Danach ist die Zahlung wieder ohne Beleg, auch ihre anderen Belege werden gelöst. Alle bleiben im Archiv.",
+    "ohnebuchung.folge.zurueck": "Danach gehört wieder {datei} zur Zahlung. Der jetzige Beleg bleibt im Archiv.",
+    "ohnebuchung.wieder": "Wieder zugeordnet: {datei}",
+    "vergleich.beleg": "Beleg",
+    "vergleich.zahlung": "Zahlung",
+}
 
 
 # ==== #383: Spätere Rechnung ersetzt den Eigenbeleg (ADR-0045) ======================================================
