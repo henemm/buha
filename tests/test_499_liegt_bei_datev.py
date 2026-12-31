@@ -6,14 +6,16 @@ import sqlite3
 from datetime import date
 
 import pytest
+from playwright.async_api import expect
 
 from belege import config, ohne_buchung, uebergaben, zuordnung
 from belege.archiv import LokalesArchiv
 from belege.cli import main
 from belege.eingang.kern import nimm_auf
-from conftest import text_pdf, zahlung, zahlungen_anlegen
+from conftest import buchungsdaten, text_pdf, zahlung, zahlungen_anlegen
 from test_cli import CONFIG, KONTOBLATT_96
 from test_dienst import _aufgaben_171, _beleg_167, buchungen_client, zahlungen_client  # noqa: F401
+from test_oberflaeche import anhaenge_seite  # noqa: F401
 from test_ohne_buchung import _gruende, _k
 from test_zuordnung import b
 
@@ -134,8 +136,6 @@ def test_nach_dem_loesen_ist_die_zahlung_wieder_offen(tmp_path):
 
 
 async def test_aufgabe_verschwindet_auch_fuer_bestehende_zuordnungen(zahlungen_client):  # noqa: F811
-    from conftest import buchungsdaten
-
     c = await zahlungen_client([zahlung("Z1", "2026-01-05", -11900, NAME)])
     buchungsdaten(c.m.buchungen_db, [])
     sha = _beleg_167(c, "Fahrkarte", "fahrkarte.pdf", 11900, "2025-12-30", NAME, zugeordnet_an="Z1")
@@ -169,3 +169,23 @@ def test_beleg_an_zwei_zahlungen_passt_nur_zu_einer(tmp_path):
                              tage={"Z2": "2027-06-20"}, bestand=["B1"])
     assert _gruende(k, VON, date(2027, 6, 30)) == [(f, [("B1", "Beleg vor dem Startdatum")]) for f in ("Z1", "Z2")]
     assert doppel() == (set(), set())
+
+
+@pytest.mark.parametrize("groesse", [(1440, 900), (390, 844)])
+async def test_im_browser_bleibt_nur_die_zahlung_ohne_datei_bei_datev(anhaenge_seite, tmp_path, groesse):  # noqa: F811
+    async def vorher(seite):
+        class C:
+            m = seite.m
+        buchungsdaten(seite.m.buchungen_db, [])
+        seite.shas = [_beleg_167(C, n, f"{n}.pdf", 11900, "2025-12-30", NAME, zugeordnet_an=z) for n, z in (("alt", "Z1"), ("neu", "Z2"))]
+
+    seite = await anhaenge_seite([], zahlungen=[zahlung("Z1", "2026-01-05", -11900, "Muster Bahn AG"),
+                                                zahlung("Z2", "2026-01-06", -11900, NAME)], vorher=vorher, groesse=groesse)
+    zeilen = seite.locator("#zahlungZeilen .zeile")
+    await expect(zeilen).to_have_count(2)
+    await seite.screenshot(path=str(tmp_path / "499-vorher.png"))
+    zuordnung.Speicher(seite.m.bewegungen).merke_bestand([seite.shas[0]])  # wie nach dem täglichen Lauf
+    await seite.reload()
+    await expect(zeilen).to_have_count(1)
+    await expect(zeilen).to_contain_text(NAME)
+    await seite.screenshot(path=str(tmp_path / "499-nachher.png"))
