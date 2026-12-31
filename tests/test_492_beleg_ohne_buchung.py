@@ -211,6 +211,7 @@ async def test_zuordnen_nennt_die_folge_und_zeigt_die_zahlung_weiter(anhaenge_se
     kasten = seite.locator("#zahlung .vorschlaege")
     await expect(kasten).to_contain_text("„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.".replace("{datei}", "rechnung-alt.pdf"))
     await kasten.locator(".vorschlag").filter(has_text="auch-alt.pdf").get_by_role("button", name="Zuordnen", exact=True).click()
+    await seite.get_by_role("button", name="Trotzdem zuordnen", exact=True).click()  # das Datum weicht ab
     await expect(seite.locator("#leisteText")).to_have_text("Beleg zugeordnet: auch-alt.pdf")
     await expect(seite.locator("#zahlungZeilen .zeile .marke")).to_have_text("Nicht gebucht")
     await expect(seite.locator("#zahlung .ohne-buchung .hinweis-datei span")).to_have_text("auch-alt.pdf")
@@ -230,6 +231,7 @@ async def test_offene_zahlung_bleibt_sichtbar_wenn_ihr_neuer_beleg_nicht_gebucht
         zahlung("Z1", "2026-12-10", -11900, NAME, "Verlängerung"), zahlung("Z2", "2026-12-09", -500, "Andere GmbH", "x")])
     await seite.locator("#zahlungZeilen .zeile").filter(has_text=NAME).click()
     await seite.locator("#zahlung .vorschlag").get_by_role("button", name="Zuordnen", exact=True).click()
+    await seite.get_by_role("button", name="Trotzdem zuordnen", exact=True).click()  # das Datum weicht ab
     await expect(seite.locator("#leisteText")).to_have_text("Beleg zugeordnet: rechnung-alt.pdf")
     await expect(seite.locator("#zahlungZeilen .zeile").filter(has_text=NAME).locator(".marke")).to_have_text("Nicht gebucht")
     await expect(seite.locator("#zahlungZeilen .zeile.gewaehlt")).to_contain_text("Andere GmbH")  # die nächste bleibt gewählt
