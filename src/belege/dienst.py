@@ -2105,7 +2105,8 @@ def _zuordnen(anfrage: web.Request, f: str, h: str, betrag: int, jetzt: str,
 
 async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
     """POST …/zuordnen (#167): Körper {"sha256": …}; nur für Zahlungen, die gerade offen sind oder nur einen Eigenbeleg
-    tragen (#383)."""
+    tragen (#383). #492: Trägt sie einen nicht gebuchten Beleg, nennt `ersetzt` ihn, sonst 404: Eine veraltete Seite ersetzt
+    nichts, was sie nicht zeigt."""
     f = await _zahlung_kennung(anfrage)
     try:
         daten = await anfrage.json()
@@ -2118,7 +2119,7 @@ async def zahlung_zuordnen(anfrage: web.Request) -> web.Response:
         (z for z in await asyncio.to_thread(_eigenbeleg_zahlungen, anfrage.app[KONFIG], _bis_zahlungen(anfrage))
          if z["finom_id"] == f), None) or next(  # #383: die Rechnung ersetzt den Eigenbeleg
         (z for z in await asyncio.to_thread(_ohne_buchung, anfrage) if z["finom_id"] == f), None)  # #492: den nicht gebuchten
-    if zahlung is None:
+    if zahlung is None or ("beleg" in zahlung and daten.get("ersetzt") != zahlung["beleg"]["sha256"]):
         raise web.HTTPNotFound()
     jetzt = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), ZoneInfo("UTC")).isoformat(timespec="seconds")
     try:

@@ -416,6 +416,9 @@ function anhaengeZeigen(ausSuche = false) {
   $('#zahlungGruppe').hidden = !aZahlungen.length && !datev;
   $('#anhangAnzahl').textContent = anhAnzahl(aStapel.length);
   $('#zahlungAnzahl').textContent = zahlAnzahl(aZahlungen.length);
+  const zTitel = $('#zahlungKopf b'); // #492: mit nicht gebuchten Belegen darunter
+  zTitel.dataset.t = 'zahlungen.titel' + (aZahlungen.some(p => p.beleg) ? '.gebucht' : '');
+  zTitel.textContent = T[zTitel.dataset.t];
   $('#anhangZeilen').replaceChildren(...aStapel.map(anhangZeile));
   $('#zahlungZeilen').replaceChildren(...aZahlungen.map(zahlungZeile));
   let d = $('#datevZeile'); // #156: gedeckte Zahlungen nur als Zahl, ohne Auswahl
@@ -839,6 +842,7 @@ function vorschlaegeZeigen(p, meldung, bei) {
   const m = el('div', 'meldung', meldung ? T[meldung] : null);
   [m.role, m.hidden] = ['alert', !meldung];
   kasten.append(m, el('p', 'hinweis', T['zuordnen.hinweis']));
+  if (p.beleg) kasten.append(el('p', 'hinweis', T['zuordnen.ersetzt'].replace('{datei}', () => p.beleg.dateiname))); // #492
   $('#zahlung .nachreichen').before(kasten);
   trefferZeigen(p);
   if (!meldung) return;
@@ -1021,21 +1025,24 @@ async function zuordnen(p, v, vomAnhang = false) {
   zuordnenLaeuft = true;
   for (const k of document.querySelectorAll('.vorschlaege .vorschlag button, #archivieren, #weglassen, #ohneZahlung')) k.disabled = true;
   const nr = ladung;
-  const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256 });
+  const [status, fehler, daten] = await postSenden(zahlungPfad(p, 'zuordnen'), { sha256: v.sha256, ersetzt: p.beleg?.sha256 });
   zuordnenLaeuft = false;
   if (status === 401) return anmeldungZeigen();
   const i = zahlungen.findIndex(x => x.finom_id === p.finom_id), j = stapel.findIndex(a => a.sha256 === v.sha256);
   if (status === 200) {
     stapel = stapel.filter(a => a.sha256 !== v.sha256);
     for (const z of zahlungen) z.vorschlaege = (z.vorschlaege ?? []).filter(x => x.sha256 !== v.sha256);
-    if (i >= 0) zahlungen.splice(i, 1);
+    if (i >= 0 && !p.beleg) zahlungen.splice(i, 1);
   }
   if (nr !== ladung) return !aufBelegen() && !$('#anhaenge').hidden ? anhaengeZeigen() : zahlSetzen(offenGesamt());
   if (status === 404) return aufgabenLaden();
   const meldung = fehler === 'link' ? linkFehler(daten) : ZUORDNEN_FEHLER[fehler] ?? zahlungFehler(status, fehler);
   if (status !== 200) return vomAnhang ? offen === v.sha256 && zahlungenZeigen(v, meldung) : vorschlaegeZeigen(p, meldung, v.sha256);
-  offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
-  anhaengeZeigen();
+  if (p.beleg) await aufgabenLaden(p.finom_id); // #492: auch der neue Beleg kann ohne Buchung bleiben, das weiß der Dienst
+  else {
+    offen = vomAnhang ? (stapel[j] ?? stapel[j - 1])?.sha256 ?? null : (zahlungen[i] ?? zahlungen[i - 1])?.finom_id ?? null;
+    anhaengeZeigen();
+  }
   leisteNachgereicht(v.dateiname || daten.dateiname, daten.datev ? 'recherche.datev.erledigt' : 'zuordnen.erledigt');
 }
 /** #179: Fund ablehnen; bei Erfolg verschwindet die Kennzeichnung (Postfach-Fund: die Zeile), sonst steht der Satz im Kasten. */

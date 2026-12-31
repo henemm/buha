@@ -8610,6 +8610,8 @@ WORTLAUTE_492 = {
     "ohnebuchung.folge.sammel": "Danach ist die Zahlung wieder ohne Beleg, auch ihre anderen Belege werden gelöst. Alle bleiben im Archiv.",
     "ohnebuchung.folge.zurueck": "Danach gehört wieder {datei} zur Zahlung. Der jetzige Beleg bleibt im Archiv.",
     "ohnebuchung.wieder": "Wieder zugeordnet: {datei}",
+    "zahlungen.titel.gebucht": "Zahlungen ohne gebuchten Beleg",
+    "zuordnen.ersetzt": "„Zuordnen“ ersetzt den jetzigen Beleg {datei}. Er bleibt im Archiv.",
     "vergleich.beleg": "Beleg",
     "vergleich.zahlung": "Zahlung",
 }
