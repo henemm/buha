@@ -3,7 +3,9 @@ Aufgabe, keine Buchung, nicht im Paket. Alle Namen, Tage und Beträge sind erfun
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import replace
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from playwright.async_api import expect
@@ -191,6 +193,20 @@ def test_falscher_beleg_bei_datev_erledigt_die_zahlung_nicht(tmp_path, beleg):
     k, doppel = _mit_bestand(tmp_path, [beleg], [("Z1", "B1", "manuell")], bestand=["B1"])
     grund = "Beleg vor dem Startdatum" if beleg[1].datum else "ohne Datum"
     assert _gruende(k) == [("Z1", [("B1", grund)])] and doppel() == (set(), set())
+
+
+@pytest.mark.parametrize("regel, erledigt", [("recherche", False), ("name", False), ("manuell", True), ("nummer", True)])
+@pytest.mark.parametrize("betrag, waehrung", [(None, "EUR"), ("10.00", "XYZ")])
+def test_nicht_pruefbarer_betrag_genuegt_nur_mit_nummer_oder_handgriff(tmp_path, betrag, waehrung, regel, erledigt):
+    sha, a = b("B1", datum="2026-09-30")
+    a = replace(a, brutto=None if betrag is None else Decimal(betrag), waehrung=waehrung)
+    _, doppel = _mit_bestand(tmp_path, [(sha, a)], [("Z1", "B1", regel)], bestand=["B1"])
+    assert doppel() == (({"B1"} if erledigt else set()), set())
+
+
+def test_anleitung_verspricht_keine_nachlieferung_fuer_belege_die_bei_datev_liegen():
+    offen = [{"sha256": "B1", "grund": uebergaben.UNKLAR_DATEV}, {"sha256": "B2", "grund": "ohne Konto"}]
+    assert uebergaben.folgt_noch(offen) == 1
 
 
 def test_gleicher_tag_mit_trinkgeld_ist_erledigt(tmp_path):

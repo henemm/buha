@@ -681,13 +681,15 @@ def _passt_zur_zahlung(z) -> bool:
     try:
         a = _aus_json(text)
     except Exception:  # noch nicht gelesen oder beschädigt: nichts zu vergleichen
-        return True
+        return regel in OHNE_FRIST
     belegtag = a.datum or a.leistungsdatum
     abstand = abs((_tag(tag) - _tag(belegtag)).days) if belegtag else None
     if regel not in OHNE_FRIST and (abstand is None or abstand > FRIST):
         return False
     if regel.startswith("sammel") or regel == "teil":
         a = replace(a, brutto=None)
+    elif regel not in OHNE_FRIST and (not a.brutto or (a.waehrung or "EUR") not in {"EUR", *KURS}):
+        return False  # von selbst gefunden, und der Betrag ist nicht prüfbar
     mehr = abgleich.abweichung({"datum": tag, "betrag": betrag}, a, kurse.Kurse([]))
     if mehr is None:
         return True

@@ -81,6 +81,11 @@ def bestand(k, von, bis) -> tuple[list[dict], list[dict], list[dict]]:
     return gebucht, offen, zuordnung.lies_ohne_beleg(daten / "bewegungen.sqlite", von, bis)
 
 
+def folgt_noch(offen: list[dict]) -> int:
+    """#499: So viele offene Belege kündigt die Anleitung als Nachlieferung an; was schon bei DATEV liegt, folgt nie."""
+    return sum(o["grund"] != UNKLAR_DATEV for o in offen)
+
+
 def _ohne_buchung(k, von: date, bis: date, schon: set[str]) -> list[dict]:
     """#492: belegte Zahlungen ohne Buchung als offene Belege (jeder einmal), mit Zahltag und Betrag der Zahlung; `finom_id`
     nur, wo du etwas tun kannst (nicht bei „Buchung folgt“, das erledigt der nächste Lauf)."""
@@ -217,7 +222,7 @@ def uebergib(k, quartal: str, jetzt: datetime, probe: Path | None = None) -> Ueb
         ordner = Path(probe) if probe else daten / "uebergaben" / f"{name}_{lauf}"
         if ordner.exists():
             raise FileExistsError(f"Ordner {ordner} gibt es schon; nichts überschrieben, nichts festgehalten")
-        begleit = paket.Begleit(lauf=lauf, frueher=frueher, offen=len(offen), probe=bool(probe),
+        begleit = paket.Begleit(lauf=lauf, frueher=frueher, offen=folgt_noch(offen), probe=bool(probe),
                                 geaendert=_geaendert(db, name, gebucht, offen,
                                                      zuordnung.lies_kein_beleg(daten / "bewegungen.sqlite"),
                                                      zuordnung.lies_datev_doppel(daten / "bewegungen.sqlite")[0]),

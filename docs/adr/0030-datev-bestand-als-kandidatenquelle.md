@@ -82,8 +82,9 @@ DATEV-Funde der Stufe sicher oder mittel erscheinen im Kasten „Passt einer die
   25 % höher sein als der Beleg (Trinkgeld). Eine Sammelzahlung ist erst erledigt, wenn alle ihre Belege bei DATEV liegen; von Mail und Datei
   derselben Rechnung genügt eine.
 - **Von Hand zugeordnet:** Was der Beleg nicht hergibt (kein Betrag, kein Datum, Währung ohne Kurs), hindert wie in ADR-0052
-  nicht; der Betreiber hat die Zuordnung selbst getroffen.
-- **Liegt dort, gehört aber nicht sicher zu einer Zahlung** (auch nach „Stimmt nicht“ ohne Zahlung): Der Beleg kommt trotzdem nicht noch einmal ins Paket. Er bleibt in der Übergabe offen
+  nicht; der Betreiber hat die Zuordnung selbst getroffen. Hat BuHa das Paar ohne Rechnungsnummer selbst gefunden, muss der Betrag
+  dagegen prüfbar sein, sonst bleibt die Zahlung offen.
+- **Liegt dort, gehört aber nicht sicher zu einer Zahlung** (auch nach „Stimmt nicht“ ohne Zahlung): Der Beleg kommt trotzdem nicht noch einmal ins Paket, und die Anleitung kündigt ihn nicht als Nachlieferung an. Er bleibt in der Übergabe offen
   mit Grund „Liegt schon bei DATEV, gehört aber nicht sicher zu einer Zahlung.“, vor dem Startdatum bleibt die Zahlung bei den Aufgaben.
 - **Alternative:** Eine Zeile in `datev_deckung` je solcher Zahlung schreiben. Verworfen: Die Zeile bliebe nach dem Lösen des Belegs
   stehen, und die Zahlung wäre still erledigt. Kippen würde das, wenn das Ableiten beim Lesen zu
