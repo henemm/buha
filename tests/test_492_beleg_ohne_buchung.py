@@ -1,11 +1,12 @@
 """#492: Eine Zahlung mit einem Beleg, den kein Lauf bucht, steht in den Aufgaben und lässt sich richtigstellen.
 Alle Namen, Tage und Beträge sind erfunden."""
+from datetime import date
 from decimal import Decimal
 
 import pytest
 from playwright.async_api import expect
 
-from belege import zuordnung
+from belege import dienst, uebergaben, zuordnung
 from belege.auslesen import Angaben
 from conftest import buchungsdaten, zahlung
 from test_dienst import (_a167, _angaben_167, _aufgaben_171, _beleg_167, _zuordnen, buchungen_client,  # noqa: F401
@@ -30,8 +31,8 @@ async def _client(zahlungen_client, **kw):
     return await zahlungen_client([zahlung("Z1", "2026-12-10", -11900, NAME, "Verlängerung")], **kw)
 
 
-def _loesen(c, sha, weg=""):
-    return c.post_an(f"/api/buchungen/{sha}/stimmt-nicht{weg}", json={"grund": "falsche-zahlung"})
+def _zurueck(c, sha, **mehr):
+    return c.post_an(f"/api/buchungen/{sha}/ersetzen-zurueck", json={"zahlung": "Z1", **mehr})
 
 
 async def test_zahlung_mit_ungebuchtem_beleg_steht_in_den_aufgaben(zahlungen_client):
@@ -47,16 +48,46 @@ async def test_zahlung_mit_ungebuchtem_beleg_steht_in_den_aufgaben(zahlungen_cli
     assert daten["stapel"][0]["zahlungen"] == []  # die Zahlung hat einen Beleg, der Anhang schlägt sie nicht vor
 
 
-async def test_loesen_stellt_den_ersetzten_beleg_wieder_her_und_rueckgaengig_geht(zahlungen_client):
+async def test_ersetzen_zurueck_bringt_die_rechnung_wieder_ins_paket_und_rueckgaengig_geht(zahlungen_client):
     c = await _client(zahlungen_client)
     richtig, vorjahr = _alt_und_neu(c)
     buchungsdaten(c.m.buchungen_db, [dict(sha256=richtig, konto=70001, gegenkonto=6805, betrag=11900, datum="2026-12-09")])
-    antwort = await _loesen(c, vorjahr)
-    assert (antwort.status, await antwort.json()) == (200, {"zahlungen": []})
+    k, jahr = c.app[dienst.KONFIG], (date(2026, 1, 1), date(2026, 12, 31))
+    gebucht, offen, _ = uebergaben.bestand(k, *jahr)
+    assert gebucht == [] and [(o["sha256"], o["grund"]) for o in offen] == [(vorjahr, "Beleg vor dem Startdatum")]
+    antwort = await _zurueck(c, vorjahr)
+    assert (antwort.status, await antwort.json()) == (200, {"zahlungen": [richtig]})
     assert (await _aufgaben_171(c))["zahlungen"] == []
     assert zuordnung.Speicher(c.m.bewegungen).lese()[1] == [("Z1", richtig)]
-    assert (await _loesen(c, vorjahr, "/zurueck")).status == 200
+    gebucht, offen, _ = uebergaben.bestand(k, *jahr)
+    assert vorjahr not in {b["sha256"] for b in gebucht + offen} and richtig in {b["sha256"] for b in gebucht + offen}
+    assert (await _zurueck(c, richtig)).status == 409  # davor war nichts
+    assert (await _zurueck(c, richtig, wieder=True)).status == 200
     assert (await _aufgaben_171(c))["zahlungen"][0]["beleg"]["sha256"] == vorjahr
+    assert (await _zurueck(c, vorjahr)).status == 200  # und noch einmal
+
+
+async def test_ersetzen_zurueck_prueft_die_anfrage(zahlungen_client):
+    c = await _client(zahlungen_client)
+    _, vorjahr = _alt_und_neu(c)
+    pfad = f"/api/buchungen/{vorjahr}/ersetzen-zurueck"
+    assert [(await c.post_an(pfad, json=j)).status for j in ({}, [], {"zahlung": 1}, {"zahlung": "Z1", "wieder": "ja"})] == [400] * 4
+    assert (await c.post_an(pfad, json={"zahlung": "Z9"})).status == 409
+    assert (await c.post_an(f"/api/buchungen/{'0' * 64}/ersetzen-zurueck", json={"zahlung": "Z1"})).status == 404
+
+
+async def test_altes_ersetzen_laesst_sich_nach_dem_nachtrag_zuruecknehmen(zahlungen_client):
+    # GIVEN ein Ersetzen von vor #492: „falsche Zahlung“ und Zuordnung im selben Augenblick
+    c = await _client(zahlungen_client)
+    buchungsdaten(c.m.buchungen_db, [])
+    richtig = _beleg_167(c, "Verlängerung 2026", "verlaengerung-2026.pdf", 11900, "2026-12-09", NAME, zugeordnet_an="Z1")
+    vorjahr = _beleg_167(c, "Verlängerung 2025", "verlaengerung-2025.pdf", 9900, "2025-12-09", NAME)
+    s = zuordnung.Speicher(c.m.bewegungen)
+    assert s.stimmt_nicht(richtig, "falsche_zahlung", ZEIT) == ["Z1"] and s.nachreichen("Z1", vorjahr, 11900, ZEIT, regel="manuell")
+    assert (await _aufgaben_171(c))["zahlungen"][0]["beleg"]["ersetzt"] is None
+    assert s.ersetzungen_nachtragen(ZEIT) == 1
+    assert (await _aufgaben_171(c))["zahlungen"][0]["beleg"]["ersetzt"] == "verlaengerung-2026.pdf"
+    assert (await _zurueck(c, vorjahr)).status == 200 and s.lese()[1] == [("Z1", richtig)]
 
 
 async def test_anderer_beleg_ersetzt_den_ungebuchten(zahlungen_client):

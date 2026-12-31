@@ -449,7 +449,7 @@ _OHNE_BUCHUNG = {ohne_buchung.VOR_START: "start", ohne_buchung.OHNE_DATUM: "datu
 def _ohne_buchung(anfrage: web.Request) -> list[dict]:
     """#492: Zahlungen bis heute mit einem Beleg, den kein Lauf bucht (`ohne_buchung.lies` ohne „Buchung folgt“), in den Feldern
     von `_offene_zahlungen`, dazu `beleg`: der Beleg mit Datum und Betrag, warum nicht gebucht wird (`grund`, `ab`), ob er zu
-    einer Sammelzahlung gehört und welche Datei er ersetzt hat. Nur lesend; Fehler beim Lesen ergeben keine."""
+    einer Sammelzahlung gehört und welche Datei nach „Ersetzen zurücknehmen“ wieder gilt (`ersetzt`). Nur lesend; Fehler beim Lesen ergeben keine."""
     if (k := anfrage.app[KONFIG]) is None:
         return []
     heute = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date()
@@ -460,14 +460,13 @@ def _ohne_buchung(anfrage: web.Request) -> list[dict]:
             return []
         namen = {e.sha256: e.dateiname for e in manifest.lese_index(k.index_pfad)}
         angaben = buchungen.lies_angaben(_bewegungen(k))
-        vorher = {r["durch"]: s for s, r in zuordnung.lies_ersetzt(_bewegungen(k)).items()
-                  if s in angaben and angaben[s].hinweis != "eigenbeleg"}  # ein Eigenbeleg kommt nicht zurück (ADR-0045)
+        vorige = zuordnung.lies_vorige(_bewegungen(k), [z["finom_id"] for z, _ in zeilen])
     except (sqlite3.Error, OSError, ValueError):
         return []
     return [{**{n: z[n] for n in ("finom_id", "datum", "betrag", "gegenpartei", "zweck")}, "vorschlaege": [], "beleg": {
         "sha256": b["sha256"], "dateiname": namen[b["sha256"]], "datum": a.datum or a.leistungsdatum,
         "betrag": int(abs(a.brutto) * 100) if a.brutto is not None else None, "waehrung": a.waehrung or "EUR",
-        "grund": _OHNE_BUCHUNG[b["grund"]], "ab": k.zuordnung_ab, "sammel": z["sammel"], "ersetzt": namen.get(vorher.get(b["sha256"]))}}
+        "grund": _OHNE_BUCHUNG[b["grund"]], "ab": k.zuordnung_ab, "sammel": z["sammel"], "ersetzt": namen.get(vorige.get(z["finom_id"], [None])[0])}}
         for z, b in reversed(zeilen) if b["sha256"] in namen and (a := angaben[b["sha256"]])]
 
 
@@ -1291,6 +1290,20 @@ async def buchung_stimmt_nicht_zurueck(anfrage: web.Request) -> web.Response:
     """#377: POST /api/buchungen/{sha256}/stimmt-nicht/zurueck nimmt die jüngste Entscheidung zurück; 200 {"zahlungen": […]}
     mit den wieder geltenden Zahlungen (leer: nur die Marke fällt weg), 409 „nichts“, wenn es nichts zurückzunehmen gibt."""
     return await _stimmt_nicht_ausfuehren(anfrage, lambda s, jetzt: s.stimmt_nicht_zurueck(anfrage.match_info["sha256"], jetzt))
+
+
+async def ersetzen_zurueck(anfrage: web.Request) -> web.Response:
+    """#492: POST /api/buchungen/{sha256}/ersetzen-zurueck mit {"zahlung": finom_id}: An der Zahlung gilt wieder, was dieser Beleg
+    ersetzt hatte (ADR-0051); mit "wieder": true nimmt es das Zurücknehmen zurück. 200 {"zahlungen": [Prüfsummen, die jetzt
+    gelten]}, 409 „nichts“, wenn das nicht geht."""
+    try:
+        d = await anfrage.json()
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or not isinstance(f := d.get("zahlung"), str) or not isinstance(wieder := d.get("wieder", False), bool):
+        return _json({"fehler": "zahlung"}, 400)
+    return await _stimmt_nicht_ausfuehren(
+        anfrage, lambda s, jetzt: s.ersetzen_zurueck(f, anfrage.match_info["sha256"], jetzt, wieder))
 
 
 async def buchung_privat(anfrage: web.Request) -> web.Response:
@@ -2592,6 +2605,7 @@ def app_bauen(einstellungen: anmeldung.Einstellungen, jetzt=time.time, konfig=No
     app.router.add_post("/api/buchungen/{sha256}/privat", buchung_privat)
     app.router.add_post("/api/buchungen/{sha256}/stimmt-nicht", buchung_stimmt_nicht)
     app.router.add_post("/api/buchungen/{sha256}/stimmt-nicht/zurueck", buchung_stimmt_nicht_zurueck)
+    app.router.add_post("/api/buchungen/{sha256}/ersetzen-zurueck", ersetzen_zurueck)
     app.router.add_post("/api/buchungen/{sha256}/hinweis", buchung_hinweis)
     app.router.add_get("/api/buchungen/{sha256}/claude", buchung_gespraech_lesen)
     app.router.add_post("/api/buchungen/{sha256}/claude", buchung_gespraech_schicken)

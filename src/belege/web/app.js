@@ -657,7 +657,8 @@ async function belegLoesen(p, knopf, m) {
   if (zuordnenLaeuft) return;
   zuordnenLaeuft = knopf.disabled = true;
   m.hidden = true;
-  const nr = ladung, [status, fehler, daten] = await postSenden('/api/buchungen/' + p.beleg.sha256 + '/stimmt-nicht', { grund: 'falsche-zahlung' });
+  const nr = ladung, b = p.beleg, [status, fehler, daten] = await (b.ersetzt ? postSenden('/api/buchungen/' + b.sha256 + '/ersetzen-zurueck', { zahlung: p.finom_id })
+    : postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht', { grund: 'falsche-zahlung' }));
   zuordnenLaeuft = knopf.disabled = false;
   if (status === 401) return anmeldungZeigen();
   if (nr !== ladung) return;
@@ -667,8 +668,8 @@ async function belegLoesen(p, knopf, m) {
     return;
   }
   await aufgabenLaden(p.finom_id);
-  leisteStimmtNicht({ ...p.beleg, finom_id: p.finom_id }, 'falsche-zahlung', daten.zahlungen.length > 0);
-  if (p.beleg.ersetzt && !daten.zahlungen.length) $('#leisteText').textContent = T['ohnebuchung.wieder'].replace('{datei}', () => p.beleg.ersetzt);
+  leisteStimmtNicht({ ...b, finom_id: p.finom_id, wieder: b.ersetzt && daten.zahlungen[0] }, 'falsche-zahlung', true);
+  if (b.ersetzt) $('#leisteText').textContent = T['ohnebuchung.wieder'].replace('{datei}', () => b.ersetzt);
 }
 function anhangMeldung(schluessel, mitNochmal = false) {
   $('#anhangMeldung').hidden = !schluessel;
@@ -2145,7 +2146,8 @@ async function stimmtNicht(grund) {
   leisteStimmtNicht(b, grund, antwort.zahlungen.length > 0);
 }
 async function buchungZurueck(b, nr) {
-  const [status] = await postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht/zurueck');
+  const [status] = await (b.wieder ? postSenden('/api/buchungen/' + b.wieder + '/ersetzen-zurueck', { zahlung: b.finom_id, wieder: true }) // #492
+    : postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht/zurueck'));
   if (status === 401) return anmeldungZeigen();
   if (nr !== ladung) return;
   if (status !== 200) return rueckgaengigMeldung(status === 409 ? 'pruefen.nicht.zurueck.fehler' : 'fehler.verbindung', status === 0);
