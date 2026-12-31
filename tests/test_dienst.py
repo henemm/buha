@@ -97,6 +97,31 @@ class _Sichtbar(HTMLParser):
         self.attribute += [a for a, _ in attrs]
 
 
+# #491: die offenen Belege auf „Übergabe“
+WORTLAUTE_491 = {
+    "notiz.42.satz": "Auf „Übergabe“ öffnet die Zahl bei den offenen Belegen jetzt die Belege mit Grund.",
+    "notiz.42.punkt.1": "Dort prüfst du sie oder markierst sie als „kein Beleg“. Außerdem steht da, was schon bei DATEV liegt.",
+    "uebergabe.beleg.pruefen": "Prüfen",
+    "uebergabe.beleg.ansehen": "Beleg ansehen",
+    "uebergabe.beleg.zahlungen": "Offene Zahlungen ansehen",
+    "uebergabe.beleg.zahlung": "Zahlung ansehen",
+    "uebergabe.grund.ohne-datum": "Auf dem Beleg ist kein Datum erkannt.",
+    "uebergabe.grund.mehrere": "Mehrere Steuersätze, noch nicht aufgeteilt.",
+    "uebergabe.grund.ohne-kurs": "Für die fremde Währung fehlt der Euro-Kurs.",
+    "uebergabe.grund.ohne-euro": "Fremde Währung: Der Euro-Betrag der Zahlung fehlt.",
+    "uebergabe.grund.ohne-betrag": "Es ist kein Betrag über 0 erkannt.",
+    "uebergabe.grund.ohne-konto": "Lieferant oder Konto fehlt.",
+    "uebergabe.grund.kein-partner": "Die Buchung hat weder Lieferant noch Kunde.",
+    "uebergabe.grund.gutschrift": "Gutschrift an einen Kunden.",
+    "uebergabe.grund.art": "Nicht als Rechnung erkannt.",
+    "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
+    "uebergabe.grund.vor-start": "Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.",  # #492
+    "uebergabe.grund.folgt": "Der nächste tägliche Lauf bucht ihn. Du musst nichts tun.",
+    "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
+    "uebergabe.datev.viele": "Schon bei DATEV und deshalb nicht im Paket: {n} Zahlungen · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
+}
+
+
 async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     erwartet = {
         "app.name": "BuHa", "aufgaben.titel": "Aufgaben", "aufgaben.leer.titel": "Alles erledigt",
@@ -340,9 +365,9 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
     "notiz.40.satz": "Was du beim Prüfen von Hand änderst oder aufteilst, bucht nur noch „Stimmt so“.",  # #485
     "notiz.40.punkt.1": "Weichen deine Eingaben vom Vorschlag im Gespräch ab, verschwindet dort „So buchen“, und ein Ja bucht nichts. Solange dort eine Antwort aussteht, lassen sich die Felder nicht ändern.",
     "notiz.41.satz": "Beim Weiterblättern stehen „Claude antwortet …“ und die Antwort nur noch bei dem Beleg, zu dem du gefragt hast.",  # #486
-    "notiz.42.satz": "Hast du einen Beleg durch einen anderen ersetzt, zählt der alte nicht mehr als offen.",  # #492
-    "notiz.42.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, ist auch der vorige wieder frei.",
-    "notiz.42.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
+    "notiz.43.satz": "Hast du einen Beleg durch einen anderen ersetzt, zählt der alte nicht mehr als offen.",  # #492
+    "notiz.43.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, ist auch der vorige wieder frei.",
+    "notiz.43.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
     "gespraech.titel": "Mit Claude besprechen",
     "gespraech.platzhalter": "Frag nach Konto, Steuer oder Lieferant",
     "gespraech.fragen": "Fragen",
@@ -385,7 +410,8 @@ async def test_ac3_katalog_enthaelt_die_festgelegten_wortlaute(client):
         "beleg.pruefung": "Prüfung",  # #377
         "beleg.kein": "Kein Beleg, markiert am {zeit}",  # #377
         **WORTLAUTE_365, **WORTLAUTE_284, **WORTLAUTE_254,  # #365: Knopf Eigenbeleg; #284: Fenster „Claude“; #254: Beleg hochladen (Knopf, Schleier, Fenster)
-        **WORTLAUTE_383}  # #383: die spätere Rechnung ersetzt den Eigenbeleg
+        **WORTLAUTE_383,  # #383: die spätere Rechnung ersetzt den Eigenbeleg
+        **WORTLAUTE_491}  # #491: offene Belege und DATEV-Zeile
     assert await (await client.get("/api/texte/de")).json() == erwartet == texte_de.TEXTE
 
 
@@ -2627,7 +2653,11 @@ async def test_109_ac1_uebergabe_zahlen_je_quartal(uebergabe_client):
     c = await uebergabe_client(JETZT_23_12_2026)
     antwort = await c.get("/api/uebergabe", headers=c.kopf)
     assert antwort.status == 200, await antwort.text()
-    assert _ohne_stand(await antwort.json()) == {"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": KOMMT_109,
+    daten = _ohne_stand(await antwort.json())
+    # #491: die Belege hinter „mehrere“ und „andere“ und der DATEV-Bestand des Quartals
+    assert len(daten["quartale"][0].pop("belege")) == OFFEN_109["mehrere"] + OFFEN_109["andere"]
+    assert daten["quartale"][0].pop("datev") == {"anzahl": 0, "einnahmen": 0, "ausgaben": 0}
+    assert daten == {"quartale": [{"quartal": "2026-4", "jahr": 2026, "nr": 4, "kommt": KOMMT_109,
                                                   "offen": OFFEN_109}], "gewaehlt": "2026-4",
                                     "gesperrt": True, "uebergaben": []}  # #110: ohne Berater- und Mandantennummer
 

@@ -130,9 +130,11 @@ TEXTE = {
     "notiz.40.satz": "Was du beim Prüfen von Hand änderst oder aufteilst, bucht nur noch „Stimmt so“.",  # #485
     "notiz.40.punkt.1": "Weichen deine Eingaben vom Vorschlag im Gespräch ab, verschwindet dort „So buchen“, und ein Ja bucht nichts. Solange dort eine Antwort aussteht, lassen sich die Felder nicht ändern.",
     "notiz.41.satz": "Beim Weiterblättern stehen „Claude antwortet …“ und die Antwort nur noch bei dem Beleg, zu dem du gefragt hast.",  # #486
-    "notiz.42.satz": "Hast du einen Beleg durch einen anderen ersetzt, zählt der alte nicht mehr als offen.",  # #492
-    "notiz.42.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, ist auch der vorige wieder frei.",
-    "notiz.42.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
+    "notiz.42.satz": "Auf „Übergabe“ öffnet die Zahl bei den offenen Belegen jetzt die Belege mit Grund.",  # #491
+    "notiz.42.punkt.1": "Dort prüfst du sie oder markierst sie als „kein Beleg“. Außerdem steht da, was schon bei DATEV liegt.",
+    "notiz.43.satz": "Hast du einen Beleg durch einen anderen ersetzt, zählt der alte nicht mehr als offen.",  # #492
+    "notiz.43.punkt.1": "Löst du den neuen Beleg wieder von der Zahlung, ist auch der vorige wieder frei.",
+    "notiz.43.punkt.2": "Hat eine Zahlung einen Beleg, der nicht gebucht wird, zählt sie in der Übergabe unter „Andere offene Belege“, statt zu fehlen.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -643,6 +645,25 @@ TEXTE = {
     "uebergabe.offen.zahlungen.link": "{n} ansehen ›",
     "uebergabe.offen.mehrere": "Beleg mit mehreren Steuersätzen",
     "uebergabe.offen.andere": "Andere offene Belege",
+    # #491: die offenen Belege in „Noch offen“ und was schon bei DATEV liegt
+    "uebergabe.beleg.pruefen": "Prüfen",
+    "uebergabe.beleg.ansehen": "Beleg ansehen",
+    "uebergabe.beleg.zahlungen": "Offene Zahlungen ansehen",
+    "uebergabe.beleg.zahlung": "Zahlung ansehen",
+    "uebergabe.grund.ohne-datum": "Auf dem Beleg ist kein Datum erkannt.",
+    "uebergabe.grund.mehrere": "Mehrere Steuersätze, noch nicht aufgeteilt.",
+    "uebergabe.grund.ohne-kurs": "Für die fremde Währung fehlt der Euro-Kurs.",
+    "uebergabe.grund.ohne-euro": "Fremde Währung: Der Euro-Betrag der Zahlung fehlt.",
+    "uebergabe.grund.ohne-betrag": "Es ist kein Betrag über 0 erkannt.",
+    "uebergabe.grund.ohne-konto": "Lieferant oder Konto fehlt.",
+    "uebergabe.grund.kein-partner": "Die Buchung hat weder Lieferant noch Kunde.",
+    "uebergabe.grund.gutschrift": "Gutschrift an einen Kunden.",
+    "uebergabe.grund.art": "Nicht als Rechnung erkannt.",
+    "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
+    "uebergabe.grund.vor-start": "Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.",  # #492
+    "uebergabe.grund.folgt": "Der nächste tägliche Lauf bucht ihn. Du musst nichts tun.",
+    "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
+    "uebergabe.datev.viele": "Schon bei DATEV und deshalb nicht im Paket: {n} Zahlungen · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
     # #110: Knopf und bisherige Übergaben (Wortlaut aus der Freigabe in #23 und der Spec quartal-download)
     "uebergabe.knopf": "Paket erzeugen und herunterladen",
     "uebergabe.hinweis": "Offenes bleibt draußen und kommt später mit einer Nachlieferung. Schon Übergebenes wird nie ein "

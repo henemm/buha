@@ -2101,7 +2101,8 @@ async function buchungZurueck(b, nr) {
   if (nr !== ladung) return;
   if (status !== 200) return rueckgaengigMeldung(status === 409 ? 'pruefen.nicht.zurueck.fehler' : 'fehler.verbindung', status === 0);
   $('#leiste').hidden = true;
-  aufgabenLaden(b.sha256);
+  if (aufUebergabe()) uebergabeLaden(gezeigt?.quartal);
+  else aufgabenLaden(b.sha256);
 }
 $('#stimmtNicht').addEventListener('click', () => { nichtWahlZeigen($('#nichtWahl').hidden); if (!$('#nichtWahl').hidden) $('#nichtKein').focus(); });
 $('#nichtAbbrechen').addEventListener('click', () => { nichtWahlZeigen(false); $('#stimmtNicht').focus(); });
@@ -2337,6 +2338,71 @@ function kastenZeile(ziel, schluessel, wert, link = null) {
   z.append(el('span', null, T[schluessel]), b);
   $(ziel).append(z);
 }
+/** #491: Zeile mit Zahl, die die gemeinten Belege darunter auf- und zuklappt. */
+let offeneArt = null; // 'mehrere' | 'andere' | null; bleibt beim Neuzeichnen stehen
+function belegeKasten(q, art) {
+  const wert = q.offen[art], schluessel = 'uebergabe.offen.' + art;
+  if (!wert) return art === 'andere' ? null : kastenZeile('#offenZeilen', schluessel, wert);
+  const z = el('div', 'kz'), b = el('b'), knopf = el('button', 'verweis', T['uebergabe.offen.zahlungen.link'].replace('{n}', wert));
+  knopf.type = 'button';
+  knopf.setAttribute('aria-expanded', String(offeneArt === art));
+  knopf.addEventListener('click', () => {
+    offeneArt = offeneArt === art ? null : art;
+    quartalZeigen(q);
+    $('#offenZeilen [aria-expanded="true"]')?.focus();
+  });
+  b.append(knopf);
+  z.append(el('span', null, T[schluessel]), b);
+  $('#offenZeilen').append(z);
+  if (offeneArt !== art) return;
+  const liste = el('ul', 'offen-belege');
+  liste.append(...q.belege.filter(x => (x.grund === 'mehrere') === (art === 'mehrere')).map(x => offenerBeleg(x, q)));
+  $('#offenZeilen').append(liste);
+}
+function offenerBeleg(b, q) {
+  const li = el('li'), tun = el('div', 'knoepfe'), ansehen = el('a', 'verweis', T['uebergabe.beleg.ansehen']);
+  const knopf = (klasse, schluessel, los) => {
+    const k = el('button', klasse, T[schluessel]);
+    k.type = 'button';
+    k.addEventListener('click', () => los(k));
+    tun.append(k);
+  };
+  Object.assign(ansehen, { href: '/api/belege/' + b.sha256 + '/datei', target: '_blank', rel: 'noopener' });
+  if (b.finom_id) knopf('btn', 'uebergabe.beleg.zahlung', () => zurZahlung(b.finom_id)); // #492: dort lösen oder ersetzen
+  if (b.pruefbar) knopf('btn', 'uebergabe.beleg.pruefen', () => belegPruefen(b.sha256));
+  if (b.grund === 'ohne-euro' && q.offen.zahlungen) knopf('btn', 'uebergabe.beleg.zahlungen', () => gehe('/'));
+  const grund = T['uebergabe.grund.' + b.grund]; // ohne Satz im Katalog kommt er wörtlich
+  if (!b.finom_id && grund && b.grund !== 'folgt') knopf('verweis', 'pruefen.nicht.kein', k => ausUebergabeWeg(b, k));
+  tun.append(ansehen);
+  li.append(el('b', null, b.name), el('span', 'angabe', [vollDatum(b.datum), belegGeld(b)].filter(Boolean).join(' · ')),
+    el('span', null, grund ?? b.grund), tun);
+  return li;
+}
+function zurZahlung(finomId) {
+  history.pushState(null, '', '/');
+  aufgabenLaden(finomId);
+}
+/** #491: öffnet die Prüfansicht zu diesem Beleg; ist er inzwischen nicht mehr offen, bleibt die Aufgabenliste stehen. */
+async function belegPruefen(sha) {
+  history.pushState(null, '', '/');
+  await aufgabenLaden();
+  for (const liste of [buchungen, gebucht]) {
+    const i = liste.findIndex(x => x.sha256 === sha);
+    if (i >= 0) return pruefenOeffnen(i, liste);
+  }
+}
+/** #491: als kein Beleg markieren (wie in der Prüfansicht, ADR-0041), mit Rückgängig. */
+async function ausUebergabeWeg(b, knopf) {
+  knopf.disabled = true;
+  const [status, fehler, antwort] = await postSenden('/api/buchungen/' + b.sha256 + '/stimmt-nicht', { grund: 'kein-beleg' });
+  if (status === 401) return anmeldungZeigen();
+  if (status !== 200 && fehler !== 'nichts') {
+    knopf.disabled = false;
+    return kurzMelden(T[status === 409 ? 'anhang.fehler.lauf' : 'pruefen.fehler']);
+  }
+  await uebergabeLaden(gezeigt.quartal); // vor der Leiste: das Laden räumt sie weg
+  if (status === 200) leisteStimmtNicht(b, 'kein-beleg', antwort.zahlungen.length > 0);
+}
 /** Zeigt die Zahlen des Quartals q aus der schon geladenen Antwort (Reiterwechsel ohne neue Anfrage). */
 function quartalZeigen(q) {
   gezeigt = q;
@@ -2351,8 +2417,12 @@ function quartalZeigen(q) {
   kastenZeile('#kommtZeilen', 'uebergabe.kommt.summen', euro(k.ausgaben) + ' · ' + euro(k.einnahmen));
   kastenZeile('#offenZeilen', 'uebergabe.offen.pruefen', o.pruefen, 'uebergabe.offen.pruefen.link');
   kastenZeile('#offenZeilen', 'uebergabe.offen.zahlungen', o.zahlungen, 'uebergabe.offen.zahlungen.link');
-  kastenZeile('#offenZeilen', 'uebergabe.offen.mehrere', o.mehrere);
-  if (o.andere > 0) kastenZeile('#offenZeilen', 'uebergabe.offen.andere', o.andere);
+  belegeKasten(q, 'mehrere');
+  belegeKasten(q, 'andere');
+  const d = q.datev;
+  $('#kommtDatev').hidden = !d.anzahl;
+  $('#kommtDatev').textContent = !d.anzahl ? '' : T['uebergabe.datev.' + (d.anzahl === 1 ? 'eins' : 'viele')]
+    .replace('{n}', d.anzahl).replace('{ausgaben}', () => euro(d.ausgaben)).replace('{einnahmen}', () => euro(d.einnahmen));
 }
 function reiter(q) {
   const r = el('button', null, T['uebergabe.quartal'].replace('{n}', q.nr).replace('{jahr}', q.jahr));
