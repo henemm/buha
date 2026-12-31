@@ -63,3 +63,23 @@ DATEV-Funde der Stufe sicher oder mittel erscheinen im Kasten „Passt einer die
   erkennbar. Kippen würde die Entscheidung, wenn sich zeigt, dass solche Paare oft eine andere Rechnung desselben
   Lieferanten treffen (dann gehört der Beleg zu einer anderen, offenen Zahlung): dann zusätzlich gedeckte Zahlungen beim
   Zuordnen als vergeben behandeln.
+
+## Nachtrag 31.12.2026: zugeordneter Beleg liegt bytegleich bei DATEV, die Zahlung ist erledigt (#499)
+
+- **Entscheidung von:** Betreiber (was das Steuerbüro nachweislich hat, braucht keinen Handgriff), Regeln vom Tech Lead.
+- **Kontext:** `datev_deckung` entsteht nur für Zahlungen ohne Beleg. War ein Archivbeleg schon zugeordnet und lag dieselbe
+  Datei auch im DATEV-Bestand, wertete BuHa das nicht aus: Die Zahlung stand als „Nicht gebucht“ bei den Aufgaben
+  ([ADR-0051](0051-ersetzen-zuruecknehmen-und-ohne-buchung-offen.md)), oder der Beleg kam ein zweites Mal ins Paket.
+- **Entscheidung:** `zuordnen` hält die Prüfsummen des Bestands in `datev_datei` fest und ersetzt sie bei jedem Lauf. Was BuHa selbst
+  übergeben hat, zählt nicht dazu. Hat der geltend zugeordnete Beleg eine dieser Prüfsummen, ist die Zahlung wie eine gedeckte
+  erledigt: keine Aufgabe, kein offener Punkt der Übergabe, keine Buchung, nicht im Paket. Das wird beim Lesen abgeleitet
+  (`zuordnung._bei_datev`), nicht gespeichert; es gilt auch für bestehende Zuordnungen, und nach dem Lösen des Belegs ist die
+  Zahlung wieder offen.
+- **Schutz vor der falschen Zahlung:** Der Beleg zählt nur, wenn er nach den Regeln aus
+  [ADR-0052](0052-abweichung-beim-zuordnen-bestaetigen.md) zu jeder seiner Zahlungen passt und nicht in `datev_deckung` schon eine
+  andere deckt. Ein anderer Betrag stört nicht, wenn der Beleg höchstens 3 Tage neben der Zahlung liegt (Trinkgeld). Eine
+  Sammelzahlung ist erst erledigt, wenn alle ihre Belege bei DATEV liegen; von Mail und Datei derselben Rechnung genügt eine.
+- **Alternative:** Eine Zeile in `datev_deckung` je solcher Zahlung schreiben. Verworfen: Die Zeile bliebe nach dem Lösen des Belegs
+  stehen, und die Zahlung wäre still erledigt. Kippen würde das, wenn der Bestand nicht mehr bei jedem Lauf lesbar ist.
+- **Bekannter Rest:** Ein Beleg ab dem Startdatum, der bytegleich bei DATEV liegt, aber klar nicht zu seiner Zahlung passt, wird wie
+  bisher gebucht. Ob die Zuordnung oder die Deckung stimmt, können Regeln hier nicht entscheiden.

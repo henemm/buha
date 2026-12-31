@@ -139,6 +139,8 @@ TEXTE = {
     "notiz.44.punkt.1": "Dort nimmst du ein falsches Ersetzen zurück oder löst den Beleg. Beides lässt sich rückgängig machen.",
     "notiz.45.satz": "Passt ein Beleg nach Datum oder Betrag nicht zur Zahlung, fragt BuHa beim Zuordnen nach.",  # #492
     "notiz.45.punkt.1": "Du siehst dann Beleg und Zahlung nebeneinander und entscheidest, ob er trotzdem dazugehört.",
+    "notiz.46.satz": "Liegt ein Beleg schon beim Steuerbüro, ist die Zahlung von selbst erledigt.",  # #499
+    "notiz.46.punkt.1": "BuHa erkennt das an der gleichen Datei. Solche Zahlungen stehen nicht mehr bei den Aufgaben und kommen nicht noch einmal ins Paket.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",

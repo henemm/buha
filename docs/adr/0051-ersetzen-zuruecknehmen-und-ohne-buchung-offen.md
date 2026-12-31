@@ -29,7 +29,9 @@ Buchung; die Zahlung galt als belegt und fehlte in Paket und offenen Punkten.
   mehrere Schritte, nur ergänzend und nur, wo über den alten Beleg seither nicht anders entschieden ist.
 - **Belegt, aber ohne Buchung:** Hat eine Zahlung ab dem Startdatum nur Belege ohne Buchungsvorschlag (bei einer Sammelzahlung:
   mindestens einen), nennt die Übergabe sie als offen, mit Zahltag, Betrag und Grund („Beleg vor dem Startdatum“, „ohne Datum“,
-  „Art unbekannt“, „Buchung folgt“). Ausgenommen ist, was schon übergeben oder durch DATEV gedeckt ist.
+  „Art unbekannt“, „Buchung folgt“). Ausgenommen ist, was schon übergeben oder durch DATEV gedeckt ist;
+  seit #499 auch, wessen Beleg bytegleich im DATEV-Bestand liegt
+  ([ADR-0030](0030-datev-bestand-als-kandidatenquelle.md), Nachtrag 31.12.2026).
 
 ## Alternative
 
