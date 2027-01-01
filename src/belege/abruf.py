@@ -17,7 +17,11 @@ from .eingang import gmail, imap, kern
 
 ZUSTAND = "abruf"
 PAUSE = timedelta(hours=1)  # so lange lässt der häufige Takt die Bank in Ruhe, wenn Finom zu viele Anfragen meldet
-ZU_OFT = 5  # Exit-Code von `belege finom` dafür
+ZU_OFT = 5  # Exit-Code dafür, von `belege finom` und `belege abruf`: kein Fehler, aber auch kein voller Erfolg
+
+
+class Pause(Exception):
+    """Die Bank bleibt aus, weil Finom zu viele Anfragen meldet."""
 
 
 class Gescheitert(Exception):
@@ -53,11 +57,11 @@ def _bei_neuem(k: config.Konfiguration, name: str, kennungen: list[str], hole: C
 def _bank(k: config.Konfiguration, befehle: dict) -> str:
     jetzt, pause = datetime.fromisoformat(kern.jetzt_utc()), _stand(k).get("bank_pause_bis")
     if pause and jetzt < datetime.fromisoformat(pause):
-        return "Pause"
+        raise Pause("Pause")
     rc = befehle["finom"]()
     if rc == ZU_OFT:  # kein Fehler des Abrufs: abwarten; der tägliche Lauf fragt trotzdem und warnt
         _merke(k, bank_pause_bis=(jetzt + PAUSE).isoformat())
-        return "zu viele Anfragen, eine Stunde Pause"
+        raise Pause("zu viele Anfragen, eine Stunde Pause")
     if rc != 0:
         raise Gescheitert
     return "abgerufen"
@@ -110,11 +114,15 @@ SCHRITTE = (("Bank", _bank), ("Firmenpostfach", _firmenpostfach), ("Gmail", _gma
 
 
 def lauf(k: config.Konfiguration, befehle: dict[str, Callable[[], int]]) -> int:
-    """Alle Schritte nacheinander; 1, wenn einer scheitert. `befehle`: finom, imap, gmail, zuordnen, kontieren als Aufruf."""
+    """Alle Schritte nacheinander; 1, wenn einer scheitert, sonst ZU_OFT, wenn die Bank pausiert.
+    `befehle`: finom, imap, gmail, zuordnen, kontieren als Aufruf."""
     ergebnisse, rc = [], 0
     for name, schritt in SCHRITTE:
         try:
             ergebnisse.append(f"{name}: {schritt(k, befehle)}")
+        except Pause as ex:
+            ergebnisse.append(f"{name}: {ex}")
+            rc = ZU_OFT
         except Exception as ex:  # nur die Art: Fehlertexte enthalten Suchen und Absender
             grund = "" if isinstance(ex, Gescheitert) else f" ({ex if isinstance(ex, imap.Fehler) else type(ex).__name__})"
             print(f"{name}: gescheitert{grund}, nächster Abruf versucht es erneut", file=sys.stderr)

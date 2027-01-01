@@ -171,9 +171,9 @@ def test_gescheiterte_zuordnung_wird_wiederholt(takt, monkeypatch):
 def test_bank_pausiert_bei_zu_vielen_anfragen_ohne_fehler(takt, monkeypatch):
     takt.bank_fehler = finom_modul.ZuOft("Finom-MCP initialize: 429")
     rc, aus, _ = takt()
-    assert rc == 0 and "eine Stunde Pause" in aus
+    assert rc == 5 and "eine Stunde Pause" in aus
     takt.bank_fehler = None
-    assert takt()[0] == 0 and takt.bankabrufe == 0
+    assert takt()[0] == 5 and takt.bankabrufe == 0
     assert takt.firma.belege("finom")[0] == 0 and takt.bankabrufe == 1  # der tägliche Lauf fragt trotzdem
     spaeter = (datetime.now(timezone.utc) + timedelta(minutes=61)).isoformat(timespec="seconds")
     monkeypatch.setattr(kern, "jetzt_utc", lambda: spaeter)
@@ -232,6 +232,7 @@ def skript(tmp_path):
 
 def test_skript_stempelt_nur_nach_erfolg(skript):
     assert skript(CODE="1")[0] == 1 and not skript(CODE="1")[3]
+    assert skript(CODE="5") == (0, "", "abruf 1\n", False)  # Bank pausiert
     assert skript() == (0, "", "abruf 1\n", True)
 
 

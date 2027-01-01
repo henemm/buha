@@ -15,7 +15,10 @@ main() {
     exec 9>daten/lauf.lock  # nie zwei Läufe zugleich
     flock -n 9 || exit 0
     export BELEGE_SPERRE_GEHALTEN=1
-    timeout -k 10 9m "$BELEGE" abruf  # kürzer als die 10 Minuten, die der tägliche Lauf auf die Sperre wartet
+    local rc=0
+    timeout -k 10 9m "$BELEGE" abruf || rc=$?  # kürzer als die 10 Minuten, die der tägliche Lauf auf die Sperre wartet
+    [ "$rc" -eq 5 ] && exit 0  # die Bank pausiert: kein Fehler, aber kein Stempel; hält das an, warnt das Monitoring
+    [ "$rc" -eq 0 ] || exit "$rc"
     touch "$STEMPEL"
 }
 

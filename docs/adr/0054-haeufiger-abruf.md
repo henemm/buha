@@ -24,7 +24,8 @@ deshalb kann der Abruf öfter kommen. Fast immer ist dabei nichts neu.
 - **Fehler** einer Quelle halten die anderen nicht auf und lösen keinen Alarm je Takt aus. Ein eigener Stempel
   (`~/backups/belege-abruf.success`) zeigt den letzten ganz gelungenen Abruf; das Server-Monitoring meldet erst nach mehreren
   Stunden. Erfolgsstempel und Überwachung des täglichen Laufs bleiben unverändert.
-- **Finom meldet zu viele Anfragen (429):** Der häufige Takt lässt die Bank eine Stunde in Ruhe, das zählt nicht als Fehler.
+- **Finom meldet zu viele Anfragen (429):** Der häufige Takt lässt die Bank eine Stunde in Ruhe, das zählt nicht als Fehler,
+  erneuert aber auch den Stempel nicht, damit eine dauerhafte Ablehnung auffällt.
   Der tägliche Lauf fragt trotzdem.
 
 ## Verworfen
