@@ -165,7 +165,7 @@ Rechner). Die folgende Beschreibung geht von Archiven `~/backups/buha-data_<datu
 - **Enthalten:** `daten/anmeldung/anmeldung.sqlite`, `daten/buchungen.sqlite`, `daten/bewegungen.sqlite`, sobald es eine
   Übergabe gab `daten/uebergaben.sqlite` und der Ordner `daten/uebergaben/` mit den Paketen, dazu `daten/zustand.json`, `config.toml`, `token.json`,
   `credentials.json`, `belege-job.key.json` und `buha.env` (liegt im Archiv ganz oben). Das Archiv enthält also Zugangsdaten.
-- **Nicht enthalten:** das Belegarchiv (liegt im Bucket), `manifest.jsonl` (neu aufbaubar) und `daten/finom.json` (nach
+- **Nicht enthalten:** das Belegarchiv (liegt im Bucket), `manifest.jsonl` und `bestand.sqlite` (neu aufbaubar) und `daten/finom.json` (nach
   einer Wiederherstellung neu verbinden, siehe „Finom verbinden“).
 - **Datenbanken:** Kopie über `sqlite3 .backup`, danach `integrity_check` und Prüfung auf die erwarteten Tabellen; die
   laufenden Dateien werden nie direkt kopiert. Die Pakete werden nach dem Übergabeprotokoll kopiert.

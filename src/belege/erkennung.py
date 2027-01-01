@@ -226,8 +226,8 @@ def merke(bekannt: Bekannt, text: str, regeln: Regeln) -> None:
         bekannt.kaufbelege[auftrag] = privat_bezahlt(text, regeln)
 
 
-def lies_bestand(ordner: Path, regeln: Regeln) -> Bekannt:
-    """Belege, die schon bei DATEV liegen (heruntergeladener Bestand)."""
+def lies_bestand(ordner: Path, regeln: Regeln, text_aus=None) -> Bekannt:
+    """Belege, die schon bei DATEV liegen (heruntergeladener Bestand). `text_aus` statt `pdf_text`: gemerkter Text (#502)."""
     if not ordner.is_dir():
         raise FileNotFoundError(f"Bestand {ordner} fehlt (config.toml, [erkennung] bestand)")
     bekannt = Bekannt()
@@ -235,7 +235,7 @@ def lies_bestand(ordner: Path, regeln: Regeln) -> Bekannt:
         daten = pfad.read_bytes()
         bekannt.hashes.add(hashlib.sha256(daten).hexdigest())
         if mime_typ(daten, pfad.name) == "application/pdf":
-            text = pdf_text(daten)
+            text = (text_aus or pdf_text)(daten)
             if len(normiert(text)) > MIN_VERGLEICH:
                 bekannt.texte.add(normiert(text))
             merke(bekannt, text, regeln)
