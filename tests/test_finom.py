@@ -843,7 +843,7 @@ def test_ac13_keine_echte_client_id_im_repo():
 
 # ---- #103: Rücksprung reparieren, Ablehnungsgrund protokollieren ------------------------------------------------
 
-SEITE_OK = ("Finom ist verbunden. Die Kontobewegungen kommen ab dem nächsten täglichen Lauf automatisch. "
+SEITE_OK = ("Finom ist verbunden. Die Kontobewegungen kommen in den nächsten Minuten von selbst. "
             "Du kannst dieses Fenster schließen.")
 SEITE_FEHLER = ("Die Verbindung mit Finom hat nicht geklappt. Bitte öffne die Verbinden-Adresse noch einmal und stimme "
                 "bei Finom zu. Der Grund steht im Protokoll von BuHa.")

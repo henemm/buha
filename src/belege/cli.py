@@ -10,6 +10,7 @@ import json
 import os
 import sqlite3
 import sys
+import time
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
@@ -244,10 +245,13 @@ def cmd_finom(args, k: config.Konfiguration) -> int:
 
 
 def cmd_abruf(args, k: config.Konfiguration) -> int:
-    """#504: Bank und Postfächer häufig abrufen, nur Neues zuordnen und kontieren; ohne Claude (das holt der tägliche Lauf nach)."""
+    """#504: Bank und Postfächer häufig abrufen, nur Neues zuordnen und kontieren; Claude nur für neu dazugekommene unklare Anhänge (#508)."""
     still = argparse.Namespace(seit=None, rueckwirkend=False, trocken=False, ohne_browser=True, haeufig=True)
     befehle = {"finom": cmd_finom, "imap": cmd_imap, "gmail": cmd_gmail, "zuordnen": cmd_zuordnen, "kontieren": cmd_kontieren}
-    return abruf.lauf(k, {name: functools.partial(befehl, still, k) for name, befehl in befehle.items()})
+    def pruefe(nur: set[str], bis: float) -> int:
+        return cmd_relevanz(argparse.Namespace(messen=False, ohne_browser=True, nur=nur, bis=bis), k)
+    return abruf.lauf(k, {"relevanz": pruefe,
+                          **{name: functools.partial(befehl, still, k) for name, befehl in befehle.items()}})
 
 
 def cmd_zuordnen(args, k: config.Konfiguration) -> int:
@@ -342,7 +346,7 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
         return 0
     zustand, vorher = kern.lade_stand(k.zustand_pfad)
     offen = [(h, a) for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()  # #359: auch ohne Kurzfassung
-             if not a.get("relevanz_geprueft") or not a.get("kurzfassung_am")]
+             if (not a.get("relevanz_geprueft") or not a.get("kurzfassung_am")) and (args.nur is None or h in args.nur)]
     ordner = vorlage.hochgeladen_ordner(k.zustand_pfad)
     urteile, fehlt = [], 0
     if offen:
@@ -350,7 +354,7 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
         postfach = imap.Bedarf(k.imap)  # #255: Firmenpostfach erst beim ersten `imap:`-Eintrag verbinden
         try:
             for h, a in offen:
-                if len(urteile) >= k.relevanz_max_je_lauf:
+                if len(urteile) >= k.relevanz_max_je_lauf or (args.bis is not None and time.monotonic() >= args.bis):
                     break
                 fund = vorlage.hole_datei(a, h, service, ordner, postfach)
                 if fund is None:  # nicht mehr im Postfach: bleibt offen ohne Marke
@@ -830,7 +834,7 @@ def baue_parser() -> argparse.ArgumentParser:
                                          "nur „sicher irrelevant“ wird automatisch weggelassen")
     s.add_argument("--messen", action="store_true", help="nur messen und Zählungen ausgeben, nichts ändern")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
-    s.set_defaults(func=cmd_relevanz, schreibend=True)
+    s.set_defaults(func=cmd_relevanz, schreibend=True, nur=None, bis=None)
 
     s = sub.add_parser("recherche", help="offene Ausgaben ohne Beleg von Claude (claude -p) unter gesammelten Kandidaten "
                                           "recherchieren lassen; Funde nur als Vorschlag gespeichert")

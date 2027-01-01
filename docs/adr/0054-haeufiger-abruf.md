@@ -1,8 +1,8 @@
-# ADR-0054: Bank und Postfächer alle 10 Minuten abrufen, ohne Claude; Aufwendiges bleibt täglich
+# ADR-0054: Bank und Postfächer alle 10 Minuten abrufen; Aufwendiges bleibt täglich
 
 - **Status:** gilt
 - **Datum:** 2027-01-01
-- **Quelle:** Issues #501 und #504; baut auf [ADR-0053](0053-schreibsperre-und-laufsperre.md) auf
+- **Quelle:** Issues #501, #504 und #508; baut auf [ADR-0053](0053-schreibsperre-und-laufsperre.md) auf
 - **Entscheidung von:** Betreiber (Takt, Bank gehört dazu, Belegsuche bleibt täglich); Tech Lead (Umsetzung)
 
 ## Kontext
@@ -17,7 +17,10 @@ deshalb kann der Abruf öfter kommen. Fast immer ist dabei nichts neu.
 - **Nichts Neues heißt fertig.** Der Abruf listet nur die Kennungen der Mails im Suchfenster und vergleicht sie mit den zuletzt
   vollständig verarbeiteten (`abruf` in `zustand.json`). Ist eine neu, verarbeitet er das ganze Fenster wie der tägliche Lauf,
   denn Bestätigungen werden erst mit ihrer Rechnung beurteilt. Gemerkt wird nur nach Erfolg.
-- **Ohne Claude.** Unklare Anhänge stehen bis zum nächsten täglichen Schritt `belege relevanz` offen in BuHa. Nachsuche,
+- **Claude nur für neue unklare Anhänge** (#508): Kommt einer dazu, läuft danach `belege relevanz` genau dafür, sonst wird
+  Claude nicht gefragt. Ein Fehler lässt den Abruf nicht scheitern und wird nicht im nächsten Takt wiederholt; das holt der
+  tägliche Lauf nach. Nach Ablauf der Zeit (9 Minuten abzüglich Reserve und Zeitgrenze je Aufruf) beginnt kein Aufruf mehr.
+- **Täglich bleiben** Nachsuche,
   Recherche, Link-Nachladen, PDF-Fassungen und Archivprüfung bleiben täglich.
 - **Nie zwei Läufe zugleich.** Ist `daten/lauf.lock` belegt, endet der häufige Abruf still. Der tägliche Lauf wartet bis zu
   10 Minuten; der Abruf darf höchstens 9 dauern.

@@ -709,7 +709,7 @@ async def test_12_ac7_suche_auf_dem_geraet(belege_seite):
 async def test_12_ac8_leeres_archiv(belege_seite):
     seite = await belege_seite([])
     await expect(seite.get_by_text("Noch keine Belege", exact=True)).to_be_visible()
-    await expect(seite.get_by_text("Sobald der tägliche Lauf Belege archiviert, stehen sie hier.", exact=True)).to_be_visible()
+    await expect(seite.get_by_text("Sobald Belege archiviert sind, stehen sie hier.", exact=True)).to_be_visible()
     await expect(seite.locator("#beleg")).to_be_hidden()
 
 

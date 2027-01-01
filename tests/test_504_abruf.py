@@ -1,4 +1,4 @@
-"""#504: Bank und Postfächer alle 10 Minuten abrufen: ohne Neues sofort fertig, ohne Claude, nie neben einem Lauf."""
+"""#504: Bank und Postfächer alle 10 Minuten abrufen: ohne Neues sofort fertig und ohne Claude, nie neben einem Lauf."""
 import fcntl
 import os
 import subprocess
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from belege import cli, zuordnung
+from belege import cli, relevanz, zuordnung
 from belege.eingang import finom as finom_modul
 from belege.eingang import gmail, kern
 from conftest import text_pdf
@@ -133,12 +133,52 @@ def test_neue_zahlung_allein_loest_die_zuordnung_aus(takt):
     assert takt()[0] == 0 and not takt.mails_geladen() and len(takt.paare()) == 1
 
 
-def test_claude_wird_nie_gefragt_der_taegliche_schritt_holt_es_nach(takt):
-    takt.firma.server.lege_ab("INBOX", foto_mail(), eingang=datetime.now(timezone.utc))
-    assert takt()[0] == 0 and not takt.firma.claude.aufrufe
+def _foto(takt, betreff="Fotos vom Termin", daten=b"\xff\xd8\xff" + b"erfunden" * 4000):
+    takt.firma.server.lege_ab("INBOX", foto_mail(betreff, daten=daten), eingang=datetime.now(timezone.utc))
+
+
+def test_neuer_unklarer_anhang_wird_im_selben_takt_beurteilt_und_nur_er(takt):  # #508
+    _foto(takt)
+    assert takt()[0] == 0 and len(takt.firma.claude.aufrufe) == 1
     [eintrag] = takt.firma.zustand()["anhaenge"].values()
-    assert eintrag["stand"] == "offen" and not eintrag.get("relevanz_geprueft")
-    assert takt.firma.belege("relevanz", "--ohne-browser")[0] == 0 and len(takt.firma.claude.aufrufe) == 1
+    assert eintrag.get("relevanz_geprueft")
+    assert takt()[0] == 0 and len(takt.firma.claude.aufrufe) == 1  # nichts Neues: Claude nicht gefragt
+    takt.gmail.lege_ab("m1", _rechnung("ERF-1", "119,00"))
+    assert takt()[0] == 0 and len(takt.firma.claude.aufrufe) == 1  # Neues, aber nichts Unklares
+
+
+def test_modellfehler_laesst_den_abruf_gelingen_und_wird_nicht_je_takt_wiederholt(takt, monkeypatch):  # #508
+    aufrufe = []
+
+    def kaputt(*_a, **_kw):
+        aufrufe.append(1)
+        raise OSError("geheimer Text")
+    with monkeypatch.context() as m:
+        m.setattr(relevanz, "rufe", kaputt)
+        _foto(takt)
+        rc, aus, err = takt()
+        assert rc == 0 and len(aufrufe) == 1 and "geheimer Text" not in aus + err
+        takt.gmail.lege_ab("m1", _rechnung("ERF-1", "119,00"))
+        assert takt()[0] == 0 and len(aufrufe) == 1
+    assert takt.firma.belege("relevanz", "--ohne-browser")[0] == 0  # der tägliche Lauf holt es nach
+    [eintrag] = [a for a in takt.firma.zustand()["anhaenge"].values() if a["stand"] != "archiviert"]
+    assert eintrag.get("relevanz_geprueft")
+
+
+def test_scheitert_die_pruefung_selbst_bleibt_der_abruf_erfolgreich(takt, monkeypatch):  # #508
+    def bumm(*_a):
+        raise RuntimeError("geheimer Text")
+    monkeypatch.setattr(cli, "cmd_relevanz", bumm)
+    _foto(takt)
+    rc, aus, err = takt()
+    assert rc == 0 and "geheimer Text" not in aus + err and "RuntimeError" in err
+
+
+def test_ohne_zeit_wird_nichts_mehr_begonnen(takt):  # #508: der Abruf darf höchstens 9 Minuten dauern
+    takt.firma.config_pfad.write_text(takt.firma.config_pfad.read_text(encoding="utf-8")
+                                      + "[relevanz]\nzeitgrenze = 600\n", encoding="utf-8")
+    _foto(takt)
+    assert takt()[0] == 0 and not takt.firma.claude.aufrufe
 
 
 @pytest.mark.parametrize("quelle", ["bank", "imap", "gmail"])

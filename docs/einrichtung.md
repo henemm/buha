@@ -52,7 +52,7 @@ max_je_lauf = 40    # `belege relevanz`: so viele offene je Lauf, der Rest beim 
 
 Vor dem Einschalten auf dem Server `belege relevanz --messen` laufen lassen (ändert nichts, gibt nur Zählungen aus):
 Bereits archivierte Belege dürfen dabei nie als „weggelassen“ erscheinen, sonst `aktiv = false` lassen. Danach
-prüft `belege relevanz` die heute offenen Anhänge einmal nach; der tägliche Lauf ruft es nach `belege gmail` auf.
+prüft `belege relevanz` die heute offenen Anhänge einmal nach; der tägliche Lauf ruft es auf, der häufige Abruf für neu dazugekommene Anhänge (#508).
 
 **Zahlungen ohne Beleg.** Dieselbe Liste zeigt in einer zweiten Gruppe Zahlungen, zu denen der Lauf keinen Beleg
 zugeordnet hat (mindestens 7 Tage alt, Ein- und Ausgänge). „Kein Beleg nötig“ mit Grund nimmt eine Zahlung aus der
@@ -228,7 +228,8 @@ vollständig gelungenen Lauf erneuert es `~/backups/belege-lauf.success`. Ist di
 als 26 Stunden, sollte das Server-Monitoring (außerhalb dieses Repos) warnen.
 
 **Häufiger Abruf.** Alle 10 Minuten holt `scripts/haeufiger-lauf.sh` mit `belege abruf` Neues von Bank, Firmenpostfach und
-Gmail und ordnet es zu, ohne Claude ([ADR-0054](adr/0054-haeufiger-abruf.md)). Ohne Neues ist er nach Sekunden fertig. Läuft
+Gmail und ordnet es zu; Claude prüft nur neu dazugekommene unklare Anhänge ([ADR-0054](adr/0054-haeufiger-abruf.md)).
+Ohne Neues ist er nach Sekunden fertig. Läuft
 schon ein Lauf, endet er still; der tägliche Lauf wartet umgekehrt bis zu 10 Minuten auf ihn. Die Minuten sind versetzt,
 damit er nicht mit der Auslieferung (alle 5 Minuten) zusammenfällt.
 

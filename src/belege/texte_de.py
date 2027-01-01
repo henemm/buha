@@ -141,6 +141,8 @@ TEXTE = {
     "notiz.45.punkt.1": "Du siehst dann Beleg und Zahlung nebeneinander und entscheidest, ob er trotzdem dazugehört.",
     "notiz.46.satz": "Liegt ein Beleg schon beim Steuerbüro, ist die Zahlung von selbst erledigt.",  # #499
     "notiz.46.punkt.1": "BuHa erkennt das an der gleichen Datei. Solche Zahlungen stehen nicht mehr bei den Aufgaben und kommen nicht noch einmal ins Paket.",
+    "notiz.47.satz": "Neue Anhänge prüft BuHa jetzt in den Minuten, nachdem sie angekommen sind.",  # #508
+    "notiz.47.punkt.1": "Auch einige Hinweise, die noch vom täglichen Lauf sprachen, stimmen jetzt.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -174,7 +176,7 @@ TEXTE = {
     "belege.marke.teilweise": "teilweise bezahlt",
     "belege.keine.treffer": "Keine Belege gefunden.",
     "belege.leer.titel": "Noch keine Belege",
-    "belege.leer.satz": "Sobald der tägliche Lauf Belege archiviert, stehen sie hier.",
+    "belege.leer.satz": "Sobald Belege archiviert sind, stehen sie hier.",
     "belege.fehler.archiv": "Das Archiv ist gerade nicht erreichbar.",
     "beleg.titel": "Beleg",
     "beleg.oeffnen": "Original öffnen",
@@ -689,7 +691,7 @@ TEXTE = {
     "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
     "uebergabe.grund.datev-unklar": "Liegt schon bei DATEV, gehört aber nicht sicher zu einer Zahlung.",
     "uebergabe.grund.vor-start": "Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.",  # #492
-    "uebergabe.grund.folgt": "Der nächste tägliche Lauf bucht ihn. Du musst nichts tun.",
+    "uebergabe.grund.folgt": "BuHa bucht ihn von selbst. Du musst nichts tun.",
     "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
     "uebergabe.datev.viele": "Schon bei DATEV und deshalb nicht im Paket: {n} Zahlungen · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
     # #110: Knopf und bisherige Übergaben (Wortlaut aus der Freigabe in #23 und der Spec quartal-download)
@@ -751,7 +753,7 @@ ZUSTIMMUNG = {
 
 # #103: Seiten nach dem Rücksprung von Finom (GET /api/finom/rueckruf, vom Server als HTML). Eigener Katalog.
 FINOM = {
-    "finom.verbunden": ("Finom ist verbunden. Die Kontobewegungen kommen ab dem nächsten täglichen Lauf automatisch. "
+    "finom.verbunden": ("Finom ist verbunden. Die Kontobewegungen kommen in den nächsten Minuten von selbst. "
                         "Du kannst dieses Fenster schließen."),
     "finom.fehler": ("Die Verbindung mit Finom hat nicht geklappt. Bitte öffne die Verbinden-Adresse noch einmal und "
                      "stimme bei Finom zu. Der Grund steht im Protokoll von BuHa."),

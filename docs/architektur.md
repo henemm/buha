@@ -387,7 +387,7 @@ eine lesbare deutsche Seite statt eines rohen Fehlers.
 
 `belege abruf` (`src/belege/abruf.py`, [ADR-0054](adr/0054-haeufiger-abruf.md)) läuft alle 10 Minuten über
 `scripts/haeufiger-lauf.sh`: Bank, Firmenpostfach, Gmail, dann `zuordnen` und `kontieren`. Er nutzt dieselben Befehle wie der
-tägliche Lauf, aber ohne Claude. Unter `abruf` in `zustand.json` merkt er sich nach Erfolg: `imap` und `gmail` (Kennungen der
+tägliche Lauf. Claude prüft nur unklare Anhänge, die in diesem Abruf neu dazukamen (`belege relevanz`, #508). Unter `abruf` in `zustand.json` merkt er sich nach Erfolg: `imap` und `gmail` (Kennungen der
 Mails im zuletzt verarbeiteten Suchfenster; ohne neue wird keine Mail geladen), `zugeordnet` (Fingerabdruck aus Index und
 Kontobewegungen; unverändert entfällt die Zuordnung) und `bank_pause_bis` (nach 429 von Finom eine Stunde).
 
