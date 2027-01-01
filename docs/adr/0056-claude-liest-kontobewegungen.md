@@ -1,4 +1,4 @@
-# ADR-0055: Claude liest Kontobewegungen, ändert daran aber nichts
+# ADR-0056: Claude liest Kontobewegungen, ändert daran aber nichts
 
 - **Status:** gilt
 - **Datum:** 2027-01-01

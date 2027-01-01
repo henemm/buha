@@ -57,7 +57,7 @@ als 60 Tage ist. Nachlesen auf dem Server direkt per `sqlite3` ([docs/betrieb.md
 Dialog und Tastenzeichen in `index.html` und `app.css`, Wortlaute im Textkatalog). Pfeil runter/hoch oder J/K wählen den
 nächsten/vorherigen Eintrag, Pos1/Ende den ersten/letzten, Enter oder O öffnen Original bzw. Anhang, `/` springt ins
 Suchfeld (Esc zurück zur Liste), W lässt einen Anhang weg, Z macht das rückgängig, A fragt erst „Wirklich archivieren?“ und
-archiviert erst nach Enter oder Klick (Archiv bleibt unveränderbar, ADR-0008). `?` oder „Tastenkürzel“ im Kopf
+archiviert erst nach Enter oder Klick (Archiv bleibt unveränderbar, ADR-0008). `?` oder „Tastenkürzel“ im Konto-Menü (ADR-0055)
 öffnet die Übersicht mit dem Schalter „Buchstaben-Kürzel ausschalten“ (im Browser gespeichert; Pfeile, Pos1/Ende, Enter,
 Esc und `?` wirken weiter). In Eingabefeldern, mit Strg/Cmd/Alt und bei offenem Dialog lösen Kürzel nichts aus. Tastenzeichen
 an den Knöpfen und der Listenhinweis erscheinen nur ab 900 px Breite. Spec: [docs/specs/fast/tastaturbedienung.md](specs/fast/tastaturbedienung.md).
@@ -329,7 +329,7 @@ steht). Beide gehen über `Zugang.stimmt_nicht` (`dienst._stimmt_nicht_fuer_clau
 Zahlung wieder offen ist, und „nichts zu tun“ bzw. „nicht mehr rücknehmbar“ als Fehlertext. `buchung_entscheiden` lehnt einen
 inzwischen als „kein Beleg“ markierten Beleg ab (`buchung.markiert`). In der Abnahme-Instanz lehnen beide ab, bevor sie etwas berühren.
 
-Kontobewegungen im Gespräch (#511, [ADR-0055](adr/0055-claude-liest-kontobewegungen.md)): `kontobewegungen_suchen` (nur lesend;
+Kontobewegungen im Gespräch (#511, [ADR-0056](adr/0056-claude-liest-kontobewegungen.md)): `kontobewegungen_suchen` (nur lesend;
 alle Angaben freiwillig und zusammen einschränkend: `von`, `bis` als JJJJ-MM-TT, `name` mit Wörtern aus Name oder
 Verwendungszweck, `betrag` genau in Euro ohne Vorzeichen, `nur_offene`). Je Zahlung (ausgeführt, EUR) Datum, Name, Betrag,
 Verwendungszweck, Stand und zugeordneter Beleg mit Kennung für `beleg_lesen`; höchstens 50 (`ZAHLUNGEN_MAX`), die Antwort nennt

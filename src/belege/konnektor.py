@@ -4,7 +4,7 @@ Eine JSON-RPC-Nachricht hinein, eine Antwort heraus (Weg POST /mcp in dienst.py)
 Index und die Merkliste, wie /api/belege und /api/aufgaben; sie öffnen das Archiv nicht und schreiben nichts. Die beiden
 Schreibwerkzeuge (#17, ADR-0010) archivieren einen offenen Anhang, lassen ihn weg oder holen einen weggelassenen zurück,
 über denselben Weg wie die Knöpfe der Web-App (Zugang.entscheiden); löschen kann keins. Für die Buchungen (#97) liest
-Zugang.buchungen dasselbe wie die Prüfansicht, und Zugang.buchung entscheidet wie „Stimmt so“ und „Ändern“. Kontobewegungen (#511, ADR-0055)
+Zugang.buchungen dasselbe wie die Prüfansicht, und Zugang.buchung entscheidet wie „Stimmt so“ und „Ändern“. Kontobewegungen (#511, ADR-0056)
 liest Zugang.zahlungen nur, mit dem Stand der Web-App; Kontostand und IBAN gibt es hier nicht. Alle Wortlaute stehen im Textkatalog unter konnektor.…
 (texte_de.KONNEKTOR), Quelle und Art wie in der Web-App.
 """

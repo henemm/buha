@@ -1,4 +1,4 @@
-"""#511 (ADR-0055): alle Kontobewegungen mit ihrem Stand, für die Suche der Claude-Anbindung. Nur lesend.
+"""#511 (ADR-0056): alle Kontobewegungen mit ihrem Stand, für die Suche der Claude-Anbindung. Nur lesend.
 
 Der Stand wird nicht neu abgeleitet: Jede Frage beantwortet die Funktion, die auch die Web-App und die Übergabe nehmen (offen:
 `zuordnung.lies_offene_zahlungen`, kein Beleg nötig: `lies_ohne_beleg`, DATEV und geltende Zuordnungen: `lies_alle_zahlungen`,

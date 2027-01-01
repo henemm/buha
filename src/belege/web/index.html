@@ -32,13 +32,13 @@
     </nav>
     <button type="button" id="gebenKnopf" class="geben" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 14v4.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V14"/></svg><span data-t="geben.knopf"></span></button>
     <input id="gebenDatei" type="file" accept="application/pdf,.pdf,image/*,.heic,.tif,.tiff,application/xml,text/xml,.xml" hidden>
-    <button type="button" id="tasten" class="tk" data-tk="tasten.knopf" hidden></button>
     <div class="konto" id="konto" hidden>
       <button type="button" id="kontoKnopf" class="abmelden konto-knopf" aria-haspopup="menu" aria-expanded="false" aria-controls="kontoMenue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg><span data-t="konto.knopf"></span><svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="konto-menue" id="kontoMenue" role="menu" aria-labelledby="kontoKnopf" hidden>
         <div class="konto-kopf" id="kontoKopf" role="none" hidden><span class="ueber" data-t="konto.version"></span><b id="versionWort"></b><span class="zeile-klein" data-t="version.zeile"></span></div>
         <div class="version-block" id="versionBlock" role="group" hidden><div id="versionStatus" aria-hidden="true"></div><button type="button" role="menuitem" tabindex="-1" id="versionKnopf"></button></div>
         <button type="button" role="menuitem" tabindex="-1" data-oeffnet="claude" data-t="claude.titel"></button>
+        <button type="button" role="menuitem" tabindex="-1" id="tasten" class="tk" data-tk="tasten.knopf"></button>
         <button type="button" role="menuitem" tabindex="-1" id="kontoInstallieren" data-t="konto.installieren"></button>
         <button type="button" role="menuitem" tabindex="-1" id="kontoNeuigkeiten"><span data-t="konto.neu"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button type="button" role="menuitem" tabindex="-1" id="abmelden" data-t="aufgaben.abmelden"></button>

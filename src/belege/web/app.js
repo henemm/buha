@@ -134,7 +134,7 @@ function knoepfe() {
 function ansicht(liste, titel, schritt) {
   $('#titel').textContent = T[titel];
   $('#anmeldung').hidden = liste;
-  $('#konto').hidden = $('#tasten').hidden = $('#gebenKnopf').hidden = !liste;
+  $('#konto').hidden = $('#gebenKnopf').hidden = !liste;
   menueZu();
   $('#leer').hidden = $('#fehler').hidden = $('#belege').hidden = $('#belegeLeer').hidden = true;
   $('#anhaenge').hidden = $('#leiste').hidden = $('#pruefen').hidden = $('#uebergabe').hidden = true;
@@ -2998,7 +2998,7 @@ $('#hilfe').addEventListener('close', () => {
   vorFokus?.focus();
   if ($('#hilfe').contains(document.activeElement)) document.activeElement.blur(); // WebKit lässt den Fokus im geschlossenen Dialog; dann ginge Enter verloren (#88)
 });
-$('#tasten').addEventListener('click', e => hilfeZeigen(e.currentTarget));
+$('#tasten').addEventListener('click', () => hilfeZeigen($('#kontoKnopf'))); // #510: aus dem Menü: zurück auf „Konto“
 $('#hilfeZu').addEventListener('click', () => $('#hilfe').close());
 
 // ---- #284: Fenster „Claude“: Verbindungen sehen und trennen, Adresse zum Verbinden kopieren --------------------------
@@ -3135,8 +3135,8 @@ const NATIV = { Enter: true }; // Enter auf einem Knopf oder Verweis (außer der
 
 // ---- #266: Konto-Menü (WAI-ARIA Menu Button) und Fenster der Neuerungen (#neuListe) ---------------------------------
 const KONTO = $('#kontoKnopf'), MENUE = $('#kontoMenue');
-/** Bedienbare Menüpunkte, bei jedem Aufruf frisch: ohne verborgene (auch in verborgenem Vorfahren) und gesperrte. */
-const menuePunkte = () => [...MENUE.querySelectorAll('[role="menuitem"]')].filter(p => !p.closest('[hidden]') && !p.disabled);
+/** Bedienbare Menüpunkte, bei jedem Aufruf frisch: ohne verborgene (auch in verborgenem Vorfahren oder per CSS, #510) und gesperrte. */
+const menuePunkte = () => [...MENUE.querySelectorAll('[role="menuitem"]')].filter(p => p.getClientRects().length && !p.disabled);
 function menueAuf(letzter = false) {
   MENUE.hidden = false;
   KONTO.setAttribute('aria-expanded', 'true');

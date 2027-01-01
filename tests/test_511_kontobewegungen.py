@@ -1,4 +1,4 @@
-"""#511 (ADR-0055): Claude sucht Kontobewegungen und sieht, ob ein Beleg da ist; nur lesend, Stand wie in der Web-App.
+"""#511 (ADR-0056): Claude sucht Kontobewegungen und sieht, ob ein Beleg da ist; nur lesend, Stand wie in der Web-App.
 Geprüft über POST /mcp. Alle Zahlungen, Namen und Belege sind erfunden; die Uhr des Dienstes steht auf dem 17.03.2030."""
 import contextlib
 import hashlib
