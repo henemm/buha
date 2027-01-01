@@ -28,6 +28,10 @@ class AntwortFehler(Exception):
     """Finom antwortet anders als erwartet (Text ohne Schlüssel und Kopfzeilen)."""
 
 
+class ZuOft(AntwortFehler):
+    """Finom lehnt wegen zu vieler Anfragen ab (429, #504)."""
+
+
 def speichere(pfad: Path, inhalt: dict) -> None:
     fd, tmp = tempfile.mkstemp(dir=pfad.parent, prefix=".zugang-")  # atomar; mkstemp legt mit Rechten 600 an
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -47,6 +51,8 @@ async def _oauth(pfad: str, **senden) -> dict:
         inhalt = await r.json(content_type=None) if "json" in r.content_type else None
     if r.status in (400, 401) and senden.get("data", {}).get("grant_type") == "refresh_token":
         raise ZugangFehler
+    if r.status == 429:
+        raise ZuOft(f"Finom {pfad}: 429")
     if r.status >= 300 or not isinstance(inhalt, dict):
         wort = str(inhalt.get("error", ""))[:40] if isinstance(inhalt, dict) else ""  # nie error_description
         raise AntwortFehler(f"Finom {pfad}: {r.status} {wort}".strip())
@@ -97,6 +103,8 @@ async def _rpc(s: aiohttp.ClientSession, kopf: dict, methode: str, params: dict,
     async with s.post(basis() + "/mcp", json=nachricht, headers=kopf) as r:
         if r.status == 401:
             raise ZugangFehler
+        if r.status == 429:
+            raise ZuOft(f"Finom-MCP {methode}: 429")
         if r.status >= 300:
             raise AntwortFehler(f"Finom-MCP {methode}: {r.status}")
         if r.headers.get("Mcp-Session-Id"):

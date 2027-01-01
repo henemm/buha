@@ -155,12 +155,22 @@ def _lies(conn, kennung: str, uid: str) -> tuple[list[gmail.Fund], gmail.Fund] |
     return anhaenge, ganz
 
 
-def _mails(conn, ordner: str, seit: date | None):
+def _je_ordner(conn, ordner: str, seit: date | None) -> list[tuple[str, str]]:
+    """Öffnet den Ordner und gibt (Kennung, UID) je Mail ab `seit`."""
     uidvalidity = _oeffne(conn, ordner)
     if uidvalidity is None:
         raise Fehler(f"Ordner {ordner} im Firmenpostfach nicht gefunden")
-    for uid in _uids(conn, seit):
-        gelesen = _lies(conn, f"{PRAEFIX}{ordner}:{uidvalidity}:{uid}", uid)
+    return [(f"{PRAEFIX}{ordner}:{uidvalidity}:{uid}", uid) for uid in _uids(conn, seit)]
+
+
+def kennungen(conn, ordner: list[str], seit: date | None) -> list[str]:
+    """#504: die Kennungen aller Mails im Suchfenster, ohne sie zu laden."""
+    return [kennung for name in ordner for kennung, _ in _je_ordner(conn, name, seit)]
+
+
+def _mails(conn, ordner: str, seit: date | None):
+    for kennung, uid in _je_ordner(conn, ordner, seit):
+        gelesen = _lies(conn, kennung, uid)
         if gelesen is not None:
             yield gelesen
 

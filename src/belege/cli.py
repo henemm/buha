@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import functools
 import json
 import os
 import sqlite3
@@ -13,6 +14,7 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
+from . import abruf
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
 from . import bewegungen, buchungen, kurse, linkreparatur, mailfassung, ohne_buchung, recherche, selbstablage, texte_de, zuordnung
@@ -65,13 +67,13 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         bestand=bestand,
         weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
         suche_mail=k.gmail_suche_mail,
-        relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
+        relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken and not args.haeufig else None,
         geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
         linkabruf=linkabruf.lade,
         schutz=lambda: kern.archivierschutz(k.zustand_pfad),
     )
     vorlage.aktualisiere(zustand, b, archiv, k.regeln)
-    _zeige_bericht(b, zustand, args.trocken)
+    _zeige_bericht(b, zustand, args.trocken, args.haeufig)
     if not args.trocken and gmail.schliesst_an(zustand, seit):
         zustand["gmail_letzter_lauf"] = lauf_beginn
     kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
@@ -90,8 +92,8 @@ def cmd_link_nachladen(args, k: config.Konfiguration) -> int:
         return 1
     if args.trocken:
         print("Probelauf: nichts archiviert, nichts zugeordnet.")
-    if args.still:  # #438: im täglichen Lauf nicht jeden Tag dieselben abgelaufenen Links melden
-        ergebnisse = [(n, e) for n, e in ergebnisse if not e.startswith("nicht ladbar")]
+    if args.still:  # #438: im täglichen Lauf nicht jeden Tag dieselben abgelaufenen oder weggelassenen Links melden
+        ergebnisse = [(n, e) for n, e in ergebnisse if not e.startswith(("nicht ladbar", "in BuHa weggelassen"))]
     for name, ergebnis in ergebnisse:
         print(f"{name}: {ergebnis}")
     for ergebnis, n in Counter(e for _, e in ergebnisse).most_common():
@@ -99,12 +101,14 @@ def cmd_link_nachladen(args, k: config.Konfiguration) -> int:
     return 0
 
 
-def _zeige_bericht(b: gmail.Bericht, zustand: dict, trocken: bool) -> None:
+def _zeige_bericht(b: gmail.Bericht, zustand: dict, trocken: bool, kurz: bool = False) -> None:
     print(f"{b.mails} Mails, {len(b.neu)} neu archiviert, {len(b.doppelt)} schon vorhanden")
     if b.relevanz:
         print(_relevanz_bericht(b.relevanz.values()))
     for e in b.neu:
         print("  neu   " + _kurz(e))
+    if kurz:  # #504: Offenes und Übersprungenes meldet der tägliche Lauf
+        return
     if trocken:
         print(f"Probelauf: {len(b.vorgesehen)} Anhänge würden archiviert:")
         for f in b.vorgesehen:
@@ -141,7 +145,7 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
             index_pfad=k.index_pfad, regeln=k.regeln, stichwoerter=k.imap.stichwoerter, trocken=args.trocken,
             bestand=_bekannt(k),
             weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
-            relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
+            relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken and not args.haeufig else None,
             geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
             linkabruf=linkabruf.lade,  # #277
             schutz=lambda: kern.archivierschutz(k.zustand_pfad))
@@ -153,7 +157,7 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
         imap.schliesse(conn)
     if not args.trocken:
         vorlage.aktualisiere(zustand, b, archiv, k.regeln)
-    _zeige_bericht(b, zustand, args.trocken)
+    _zeige_bericht(b, zustand, args.trocken, args.haeufig)
     if args.trocken:
         return 0
     if gmail.schliesst_an(zustand, seit, schluessel=imap.STEMPEL):
@@ -216,7 +220,8 @@ def _durchsuche(args, k: config.Konfiguration, zustand: dict, plan: list, db: Pa
 
 
 def cmd_finom(args, k: config.Konfiguration) -> int:
-    """Kontobewegungen von Finom holen und speichern; 4: Zugang fehlt oder abgelaufen, 1: anderer Fehler."""
+    """Kontobewegungen von Finom holen und speichern; 4: Zugang fehlt oder abgelaufen, 5: zu viele Anfragen,
+    1: anderer Fehler."""
     daten, (zustand, vorher), lauf_beginn = k.zustand_pfad.parent, kern.lade_stand(k.zustand_pfad), kern.jetzt_utc()
     try:
         liste = asyncio.run(finom.hole_bewegungen(daten / "finom.json", finom.startzeit(zustand)))
@@ -226,6 +231,9 @@ def cmd_finom(args, k: config.Konfiguration) -> int:
         print("Finom-Zugang fehlt oder ist abgelaufen. Neu verbinden: "
               f"{os.environ.get('BUHA_BASIS', '')}/api/finom/verbinden", file=sys.stderr)
         return 4
+    except finom.ZuOft as ex:
+        print(f"Finom nimmt gerade keine Anfragen an: {ex}", file=sys.stderr)
+        return abruf.ZU_OFT
     except Exception as ex:  # nur der eigene Fehlertext, sonst die Art (nie Kopfzeilen oder Schlüssel)
         print(f"Finom-Abruf gescheitert: {ex if isinstance(ex, finom.AntwortFehler) else type(ex).__name__}", file=sys.stderr)
         return 1
@@ -233,6 +241,13 @@ def cmd_finom(args, k: config.Konfiguration) -> int:
     kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
     print(f"{len(liste)} Bewegungen geholt, {neu} neu, {aktualisiert} aktualisiert")
     return 0
+
+
+def cmd_abruf(args, k: config.Konfiguration) -> int:
+    """#504: Bank und Postfächer häufig abrufen, nur Neues zuordnen und kontieren; ohne Claude (das holt der tägliche Lauf nach)."""
+    still = argparse.Namespace(seit=None, rueckwirkend=False, trocken=False, ohne_browser=True, haeufig=True)
+    befehle = {"finom": cmd_finom, "imap": cmd_imap, "gmail": cmd_gmail, "zuordnen": cmd_zuordnen, "kontieren": cmd_kontieren}
+    return abruf.lauf(k, {name: functools.partial(befehl, still, k) for name, befehl in befehle.items()})
 
 
 def cmd_zuordnen(args, k: config.Konfiguration) -> int:
@@ -792,7 +807,7 @@ def baue_parser() -> argparse.ArgumentParser:
                    help="ab dem Tag vor [zuordnung] ab suchen, auch wenn der letzte Lauf jünger ist (nicht mit --seit)")
     s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
-    s.set_defaults(func=cmd_gmail, schreibend=True)
+    s.set_defaults(func=cmd_gmail, schreibend=True, haeufig=False)
 
     s = sub.add_parser("link-nachladen", help="Rechnungen hinter den Links schon archivierter Mails nachladen und der "
                                                "Zahlung der Mail zuordnen (#278; nur ergänzen)")
@@ -803,7 +818,7 @@ def baue_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("imap", help="Belege aus dem Firmenpostfach holen (IMAP, nur lesend; ohne [imap] aus)")
     s.add_argument("--seit", help="ab Datum JJJJ-MM-TT suchen (Standard: seit letztem Lauf)")
     s.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts archivieren, nichts speichern")
-    s.set_defaults(func=cmd_imap, schreibend=True)
+    s.set_defaults(func=cmd_imap, schreibend=True, haeufig=False)
 
     s = sub.add_parser("nachsuchen", help="je offener Zahlung bei den bisherigen Absendern ihrer Gegenpartei im Zeitfenster "
                                            "um den Zahltag suchen und Funde wie `gmail` aufnehmen (#159)")
@@ -831,6 +846,10 @@ def baue_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("finom", help="Kontobewegungen von Finom holen (nur lesend)")
     s.set_defaults(func=cmd_finom, schreibend=True)
+
+    s = sub.add_parser("abruf", help="Bank und Postfächer abrufen, nur Neues zuordnen und kontieren; ohne Claude, für den "
+                                      "häufigen Takt (#504)")
+    s.set_defaults(func=cmd_abruf, schreibend=True)
 
     s = sub.add_parser("zuordnen", help="Zahlungen eindeutig passenden Belegen zuordnen (Archiv nur lesend)")
     s.set_defaults(func=cmd_zuordnen, schreibend=True)

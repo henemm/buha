@@ -132,6 +132,11 @@ def _nachrichten_ids(service, suche: str) -> Iterator[str]:
             return
 
 
+def kennungen(service, suchen: list[str], seit: date | None) -> list[str]:
+    """#504: die Kennungen aller Mails im Suchfenster, ohne sie zu laden."""
+    return sorted({m for s in suchen for m in _nachrichten_ids(service, suche_mit_zeitraum(s, seit))})
+
+
 def suche_mit_zeitraum(suche: str, seit: date | None) -> str:
     return f"{suche} after:{seit:%Y/%m/%d}" if seit else suche
 

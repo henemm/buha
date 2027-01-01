@@ -227,6 +227,19 @@ gemeinsame Schreibsperre `daten/schreiben.lock` aber nur, solange er wirklich sc
 vollständig gelungenen Lauf erneuert es `~/backups/belege-lauf.success`. Ist dieser Stempel älter
 als 26 Stunden, sollte das Server-Monitoring (außerhalb dieses Repos) warnen.
 
+**Häufiger Abruf.** Alle 10 Minuten holt `scripts/haeufiger-lauf.sh` mit `belege abruf` Neues von Bank, Firmenpostfach und
+Gmail und ordnet es zu, ohne Claude ([ADR-0054](adr/0054-haeufiger-abruf.md)). Ohne Neues ist er nach Sekunden fertig. Läuft
+schon ein Lauf, endet er still; der tägliche Lauf wartet umgekehrt bis zu 10 Minuten auf ihn. Die Minuten sind versetzt,
+damit er nicht mit der Auslieferung (alle 5 Minuten) zusammenfällt.
+
+```
+3-59/10 * * * * bash -o pipefail -c 'GOOGLE_APPLICATION_CREDENTIALS=$HOME/henemm-buchfuhrung/belege-job.key.json $HOME/henemm-buchfuhrung/scripts/haeufiger-lauf.sh >> $HOME/backups/belege-abruf.log 2>&1'
+```
+
+Nur ein Abruf ohne Fehler erneuert `~/backups/belege-abruf.success`. Einzelne Fehlschläge sind normal (Netz, Anbieter);
+warnen sollte das Server-Monitoring erst, wenn der Stempel mehrere Stunden alt ist. Meldet Finom zu viele Anfragen, pausiert
+die Bank hier eine Stunde.
+
 **Postfach rückwirkend lesen.** Der tägliche Lauf sucht nur seit dem letzten Lauf. Sollen auch ältere Mails ab dem
 Startdatum `[zuordnung] ab` ins Archiv, führt man einmal von Hand
 `.venv/bin/belege gmail --rueckwirkend --ohne-browser` aus (auf dem Server mit gesetztem
