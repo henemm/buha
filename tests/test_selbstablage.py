@@ -291,6 +291,45 @@ def test_datei_die_schon_eine_andere_zahlung_per_datev_deckt_kommt_nicht_ins_arc
     assert m.archiv_dateien() == [] and zuordnungen(m) == []
 
 
+def test_503_was_waehrend_des_laufs_abgelehnt_wird_bleibt_liegen(fall, monkeypatch):
+    from belege import selbstablage
+
+    m, echt, aufrufe = bereit(fall), selbstablage._auswahl, []
+
+    def auswahl(*a):  # ab dem zweiten Lesen hat BuHa den Fund abgelehnt
+        aufrufe.append(a)
+        return echt(*a) if len(aufrufe) == 1 else []
+    monkeypatch.setattr(selbstablage, "_auswahl", auswahl)
+    nichts_passiert(m, ablegen(m))
+    assert len(aufrufe) == 2
+
+
+@pytest.mark.parametrize("quelle", ["postfach", "merkliste", "datev"])
+def test_503_holen_und_suchen_laufen_ohne_schreibsperre(fall, monkeypatch, quelle):
+    """Ein langsames Postfach oder ein großer DATEV-Bestand darf BuHa nicht sperren."""
+    from belege import recherche
+    from belege.eingang import imap
+    from test_503_schreibsperre import _ist_frei
+
+    if quelle == "datev":
+        m = fall([zahlung_a()], {})
+        bestand_anlegen(m, {"muster-rechnung.pdf": RECHNUNG_119})
+        lauf(m, FakeClaude(waehle("Quelle: datev", 90)))
+        m.konfig.recherche_schwelle_sicher, m.konfig.recherche_selbst_ablegen = 60, True
+    elif quelle == "merkliste":
+        m = bereit(fall, mails={}, anhaenge=[anhang("rechnung.pdf", von=MUSTER_VON, betreff=WAHL, datum="2026-12-14",
+                                                    grund="Erfundener Grund", daten=RECHNUNG_119, mail_id="m-rechnung")])
+    else:
+        m = bereit(fall)
+    frei = []
+    for modul, name in ((imap, "hole_vorgemerkt"), (recherche, "bestand_datei")):
+        echt = getattr(modul, name)
+        monkeypatch.setattr(modul, name, lambda *a, _echt=echt: (frei.append(_ist_frei(m.konfig.zustand_pfad.parent)), _echt(*a))[1])
+    a = ablegen(m)
+    assert (a.abgelegt + a.gedeckt, a.fehler) == (1, 0)
+    assert frei == [True]
+
+
 def test_merklisteneintrag_bleibt_wenn_die_zuordnung_scheitert(fall, monkeypatch):
     from belege import zuordnung
     from belege.eingang import kern

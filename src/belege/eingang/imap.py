@@ -168,7 +168,7 @@ def _mails(conn, ordner: str, seit: date | None):
 def importiere(conn, archiv: Archiv, *, ordner: list[str], seit: date | None, endungen: list[str],
                min_bildgroesse_kb: int, index_pfad: Path | None, regeln: erkennung.Regeln, stichwoerter: list[str],
                trocken: bool = False, bestand: erkennung.Bekannt | None = None, weglassen: Collection[str] = (),
-               relevanz=None, geprueft: Collection[str] = (), linkabruf=None) -> gmail.Bericht:
+               relevanz=None, geprueft: Collection[str] = (), linkabruf=None, schutz=None) -> gmail.Bericht:
     """Wie `gmail.importiere`: Anhänge nach Endung, Größe und Regeln; eine Mail ohne Anhang nur, wenn Betreff oder Text
     eines der `stichwoerter` als ganzes Wort enthält (Groß/Klein egal), als ganze Mail (.eml). #277: Mit `linkabruf`
     (etwa `linkabruf.lade`) kommt die Rechnung hinter einem Link mit der Mail ins Archiv, wie im Gmail-Weg (#235)."""
@@ -185,7 +185,7 @@ def importiere(conn, archiv: Archiv, *, ordner: list[str], seit: date | None, en
     kandidaten = gmail._belege(kandidaten, archiv, regeln, bekannt, bericht, weglassen)
     for fund in ohne:
         kandidaten += gmail.beurteile_ohne_anhang(fund, archiv, regeln, bekannt, bericht, weglassen, linkabruf)
-    gmail.abschliesse(archiv, kandidaten, bericht, index_pfad, trocken, weglassen, relevanz, geprueft)
+    gmail.abschliesse(archiv, kandidaten, bericht, index_pfad, trocken, weglassen, relevanz, geprueft, schutz)
     return bericht
 
 

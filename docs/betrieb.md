@@ -79,7 +79,7 @@ Neuer Programmstand kommt automatisch, siehe [Auslieferung](#auslieferung). Von 
 `scripts/auslieferung.sh` läuft alle 5 Minuten per Cron (Einrichtung: [einrichtung.md](einrichtung.md), Abschnitt 6)
 im selben Klon `~/henemm-buchfuhrung`. Ist der GitHub-Workflow „Tests“ für den neuesten Commit auf `main` grün, spielt
 es ihn per fast-forward ein, installiert (`pip install -e '.[google,web]'`), prüft `belege --help`, startet `buha` und
-`buha-abnahme` neu und wartet je Dienst bis zu 30 s auf `/api/gesundheit` (8437, 8438). Protokoll:
+`buha-abnahme` neu (nie, während BuHa gerade schreibt: `daten/schreiben.lock`, höchstens eine Minute Warten) und wartet je Dienst bis zu 30 s auf `/api/gesundheit` (8437, 8438). Protokoll:
 `~/backups/buha-auslieferung.log`.
 
 - **Maßstab** ist der zuletzt ausgelieferte Stand (`daten/auslieferung/ausgeliefert`): Ist der Ordner schon

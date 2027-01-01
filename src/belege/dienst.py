@@ -1479,11 +1479,14 @@ def _grund(daten) -> str | None:
 
 
 def _zahlung_schreiben(anfrage: web.Request, aktion) -> bool:
-    """Schreibt in bewegungen.sqlite; belegt der Lauf die Datenbank: 409 „lauf“, anderer Datenbankfehler: 503.
+    """Schreibt in bewegungen.sqlite, in der Schreibsperre (#503); ist sie oder die Datenbank belegt: 409 „lauf“, anderer Datenbankfehler: 503.
     Fehlt die Datenbank, wird sie nicht angelegt: False."""
     pfad = _bewegungen(anfrage.app[KONFIG])
+    if not pfad.exists():
+        return False
     try:
-        return pfad.exists() and aktion(zuordnung.Speicher(pfad))
+        with _sperre(anfrage.app[KONFIG]):
+            return aktion(zuordnung.Speicher(pfad))
     except zuordnung.ZuvielZugeordnet as ex:  # #422: die Rechnung ist schon zum Teil bezahlt
         raise _Abbruch(409, "teilbezahlt") from ex
     except sqlite3.OperationalError as ex:
@@ -2360,14 +2363,33 @@ async def aufgabe_datei(anfrage: web.Request) -> web.Response:
 
 @contextlib.contextmanager
 def _sperre(k):
-    """Dieselbe Sperre wie scripts/taeglicher-lauf.sh (flock auf daten/lauf.lock); belegt: 409."""
+    """#503: die Schreibsperre (`kern.schreibsperre`), nur im Thread. Der Lauf hält sie nur um jedes Schreiben, darum wartet
+    BuHa kurz; bleibt sie belegt: 409."""
+    try:
+        with kern.schreibsperre(k.zustand_pfad):
+            yield
+    except kern.SperreBelegt:
+        raise _Abbruch(409, "lauf") from None
+
+
+FINOM_WARTEN = 20.0  # Sekunden, die das Verbinden mit Finom auf den Lauf wartet
+
+
+@contextlib.asynccontextmanager
+async def _laufsperre(k):
+    """Für finom.json: kein Lauf daneben (er erneuert den Zugang). Wartet im Event-Loop, ohne ihn anzuhalten; belegt: 409."""
     pfad = k.zustand_pfad.parent / "lauf.lock"
     pfad.parent.mkdir(parents=True, exist_ok=True)
+    ende = time.monotonic() + FINOM_WARTEN
     with open(pfad, "a") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise _Abbruch(409, "lauf") from None
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= ende:
+                    raise _Abbruch(409, "lauf") from None
+                await asyncio.sleep(0.2)
         yield  # die Sperre endet mit dem Schließen der Datei
 
 
@@ -2443,7 +2465,7 @@ async def _finom(anfrage: web.Request, schritt, art: str, gescheitert):
         return None, _json({"fehler": "archiv"}, 503)
     zurueck = anfrage.app[ANMELDUNG].e.basis + RUECKRUF_PFAD
     try:
-        with _sperre(k):
+        async with _laufsperre(k):
             return await schritt(k.zustand_pfad.parent / "finom.json", zurueck, anfrage.app[ANMELDUNG].jetzt()), None
     except _Abbruch as ab:
         return None, _json({"fehler": ab.fehler}, ab.status)

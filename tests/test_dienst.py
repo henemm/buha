@@ -1141,12 +1141,27 @@ async def test_13_ac6_sperre_des_taeglichen_laufs_409_nichts_geaendert(anhaenge_
     c = await anhaenge_client()
     vorher = c.m.zustand_roh()
     with open(c.m.sperre, "w") as sperre:
-        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wie scripts/taeglicher-lauf.sh (flock -n)
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wie der Lauf beim Schreiben
         antwort = await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")
         assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
         assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == [] and c.m.index() == []
     # Sperre wieder frei: jetzt geht es.
     assert (await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")).status == 200
+
+
+@pytest.mark.parametrize("weg", ["archivieren", "weglassen"])
+async def test_503_waehrend_eines_laufs_geht_das_entscheiden(anhaenge_client, weg):
+    import fcntl
+
+    c = await anhaenge_client()
+    h = c.m.sha("scan-auftrag-118.pdf")
+    with open(c.m.konfig.zustand_pfad.parent / "lauf.lock", "w") as lauf:
+        fcntl.flock(lauf, fcntl.LOCK_EX | fcntl.LOCK_NB)  # hält scripts/taeglicher-lauf.sh den ganzen Lauf über
+        assert (await c.post_an(f"/api/aufgaben/{h}/{weg}")).status == 200
+    if weg == "archivieren":
+        assert [e.sha256 for e in c.m.index()] == [h] and h not in c.m.zustand()["anhaenge"]
+    else:
+        assert c.m.zustand()["anhaenge"][h]["stand"] == "weglassen"
 
 
 async def test_13_ac6_aenderung_liest_zustand_frisch(anhaenge_client):
@@ -1474,7 +1489,7 @@ async def test_62_ac1_nur_lesen_403_ohne_sperre_postfach_archiv(nur_lesen_client
     antwort = await c.post_an(f"/api/aufgaben/{c.m.sha(name)}/{weg}")
     assert antwort.status == 403 and await antwort.json() == {"fehler": "nur-lesen"}
     assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == archiv_vorher
-    assert not os.path.exists(c.m.sperre)  # die Sperre daten/lauf.lock wurde nicht genommen
+    assert not os.path.exists(c.m.sperre)  # die Schreibsperre wurde nicht genommen
     assert c.m.verbindungen == 0 and c.archiv_geoeffnet == []
 
 
@@ -4880,7 +4895,7 @@ async def test_179_ac4_sperre_des_laufs_409_dann_geht_es(zahlungen_client):
     _recherche_177(c.m, "Z1", sha256=sha, mail_id="m-fund-177")
     vorher = _roh_179(c)
     with open(c.m.sperre, "w") as sperre:
-        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wie scripts/taeglicher-lauf.sh (flock -n)
+        fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)  # wie der Lauf beim Schreiben
         antwort = await _ablehnen_179(c, "Z1", sha)
         assert antwort.status == 409 and await antwort.json() == {"fehler": "lauf"}
         assert _ablehnungen_179(c) == [] and _roh_179(c) == vorher
@@ -7523,7 +7538,7 @@ def _ablegen_253(c, daten, urteil, zahlung=None, name="rechnung.pdf", **kw):
 
 def _baum_253(c):
     """Wie `_baum_252`, ohne die Sperrdatei des Laufs (die Sperre selbst legt sie an)."""
-    return {p: s for p, s in _baum_252(c).items() if not p.endswith("lauf.lock")}
+    return {p: s for p, s in _baum_252(c).items() if not p.endswith("schreiben.lock")}
 
 
 def _ordner_253(c):
@@ -8451,7 +8466,7 @@ async def test_361_waehrend_des_laufs_409_nichts_gespeichert(zahlungen_client):
     import fcntl
 
     c = await _client_361(zahlungen_client)
-    sperre = c.m.konfig.zustand_pfad.parent / "lauf.lock"
+    sperre = c.m.sperre
     with open(sperre, "a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         antwort = await _hinweis_205(c, "Z1", "Bitte Eigenbeleg erstellen: Parken Musterstadt")

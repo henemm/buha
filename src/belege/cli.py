@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import sqlite3
@@ -42,7 +43,7 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         return 2
     archiv = archiv_mod.oeffne(k)
     service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
-    zustand = kern.lade_zustand(k.zustand_pfad)
+    zustand, vorher = kern.lade_stand(k.zustand_pfad)
     seit = date.fromisoformat(args.seit) if args.seit else gmail.startdatum(zustand)
     if args.rueckwirkend:  # Vortag als Puffer: Gmail rechnet `after:` ab Mitternacht US-Pazifikzeit (#153)
         seit = date.fromisoformat(k.zuordnung_ab) - timedelta(days=1)
@@ -67,12 +68,13 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
         relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
         geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
         linkabruf=linkabruf.lade,
+        schutz=lambda: kern.archivierschutz(k.zustand_pfad),
     )
     vorlage.aktualisiere(zustand, b, archiv, k.regeln)
     _zeige_bericht(b, zustand, args.trocken)
     if not args.trocken and gmail.schliesst_an(zustand, seit):
         zustand["gmail_letzter_lauf"] = lauf_beginn
-    kern.speichere_zustand(k.zustand_pfad, zustand)
+    kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
     return 0
 
 
@@ -81,7 +83,8 @@ def cmd_link_nachladen(args, k: config.Konfiguration) -> int:
     try:
         ergebnisse = linkreparatur.nachladen(
             archiv_mod.oeffne(k), k.index_pfad, zuordnung.Speicher(k.zustand_pfad.parent / "bewegungen.sqlite"),
-            linkabruf.lade, k.regeln, kern.jetzt_utc(), trocken=args.trocken)
+            linkabruf.lade, k.regeln, kern.jetzt_utc(), trocken=args.trocken,
+            schutz=lambda: kern.archivierschutz(k.zustand_pfad))
     except Exception as ex:  # Archiv- oder Datenbankfehler: was schon geschrieben ist, bleibt (nur ergänzt)
         print(f"Fehler beim Nachladen: {ex}", file=sys.stderr)
         return 1
@@ -123,7 +126,7 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
     if k.imap is None:
         print("Firmenpostfach nicht eingerichtet ([imap] fehlt in config.toml). Nichts geändert.")
         return 0
-    zustand = kern.lade_zustand(k.zustand_pfad)
+    zustand, vorher = kern.lade_stand(k.zustand_pfad)
     seit = date.fromisoformat(args.seit) if args.seit else gmail.startdatum(zustand, schluessel=imap.STEMPEL)
     lauf_beginn = kern.jetzt_utc()
     try:
@@ -140,7 +143,8 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
             weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
             relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
             geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
-            linkabruf=linkabruf.lade)  # #277
+            linkabruf=linkabruf.lade,  # #277
+            schutz=lambda: kern.archivierschutz(k.zustand_pfad))
     except imap.LESEFEHLER as ex:  # nur die Art des Fehlers, nie Inhalte
         print(f"Fehler beim Lesen des Firmenpostfachs: {ex if isinstance(ex, imap.Fehler) else type(ex).__name__}. "
               "Kein neuer Stand gespeichert.", file=sys.stderr)
@@ -154,7 +158,7 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
         return 0
     if gmail.schliesst_an(zustand, seit, schluessel=imap.STEMPEL):
         zustand[imap.STEMPEL] = lauf_beginn
-    kern.speichere_zustand(k.zustand_pfad, zustand)
+    kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
     return 0
 
 
@@ -164,7 +168,7 @@ def cmd_nachsuchen(args, k: config.Konfiguration) -> int:
     if not k.zuordnung_ab:
         print("Ohne [zuordnung] ab in config.toml gibt es keine offenen Zahlungen; nichts durchsucht.")
         return 0
-    zustand, db = kern.lade_zustand(k.zustand_pfad), k.zustand_pfad.parent / "bewegungen.sqlite"
+    (zustand, vorher), db = kern.lade_stand(k.zustand_pfad), k.zustand_pfad.parent / "bewegungen.sqlite"
     heute = date.fromisoformat(kern.jetzt_utc()[:10])
     offene = zuordnung.lies_offene_zahlungen(db, k.zuordnung_ab, heute.isoformat())
     bekannt = nachsuche.mit_quelle(offene, nachsuche.wirksame_quellen(db, manifest.lese_index(k.index_pfad)))  # #158
@@ -185,7 +189,7 @@ def cmd_nachsuchen(args, k: config.Konfiguration) -> int:
         return 0
     zustand[nachsuche.ZUSTAND] = nachsuche.vermerke(durchsucht, offene, plan)
     zustand[nachsuche.ZUSTAND_ERKENNUNG] = nachsuche.ERKENNUNG
-    kern.speichere_zustand(k.zustand_pfad, zustand)
+    kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
     return 0
 
 
@@ -203,7 +207,7 @@ def _durchsuche(args, k: config.Konfiguration, zustand: dict, plan: list, db: Pa
                              min_bildgroesse_kb=k.min_bildgroesse_kb, index_pfad=k.index_pfad, trocken=args.trocken,
                              regeln=k.regeln, bestand=bekannt, weglassen=weglassen,
                              suche_mail=f"{suche} -has:attachment" if k.gmail_suche_mail else "",
-                             linkabruf=linkabruf.lade,
+                             linkabruf=linkabruf.lade, schutz=lambda: kern.archivierschutz(k.zustand_pfad),
                              bestaetigung=nachsuche.bestaetigung(t, genannt, tabelle, k.regeln, bekannt))
         if not args.trocken:
             vorlage.aktualisiere(zustand, b, archiv)
@@ -213,10 +217,11 @@ def _durchsuche(args, k: config.Konfiguration, zustand: dict, plan: list, db: Pa
 
 def cmd_finom(args, k: config.Konfiguration) -> int:
     """Kontobewegungen von Finom holen und speichern; 4: Zugang fehlt oder abgelaufen, 1: anderer Fehler."""
-    daten, zustand, lauf_beginn = k.zustand_pfad.parent, kern.lade_zustand(k.zustand_pfad), kern.jetzt_utc()
+    daten, (zustand, vorher), lauf_beginn = k.zustand_pfad.parent, kern.lade_stand(k.zustand_pfad), kern.jetzt_utc()
     try:
         liste = asyncio.run(finom.hole_bewegungen(daten / "finom.json", finom.startzeit(zustand)))
-        neu, aktualisiert = bewegungen.Speicher(daten / "bewegungen.sqlite").speichere(liste, lauf_beginn)
+        with kern.schreibsperre(k.zustand_pfad, kern.LAUF_WARTEN):
+            neu, aktualisiert = bewegungen.Speicher(daten / "bewegungen.sqlite").speichere(liste, lauf_beginn)
     except finom.ZugangFehler:
         print("Finom-Zugang fehlt oder ist abgelaufen. Neu verbinden: "
               f"{os.environ.get('BUHA_BASIS', '')}/api/finom/verbinden", file=sys.stderr)
@@ -225,20 +230,22 @@ def cmd_finom(args, k: config.Konfiguration) -> int:
         print(f"Finom-Abruf gescheitert: {ex if isinstance(ex, finom.AntwortFehler) else type(ex).__name__}", file=sys.stderr)
         return 1
     zustand["finom_letzter_lauf"] = lauf_beginn
-    kern.speichere_zustand(k.zustand_pfad, zustand)
+    kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
     print(f"{len(liste)} Bewegungen geholt, {neu} neu, {aktualisiert} aktualisiert")
     return 0
 
 
 def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     """Zahlungen und Belege nach festen Regeln zuordnen (#19); Archiv, Index und transaktion nur lesen; 1: Archiv liefert nicht.
-    #399: in der Merkliste nur die Angaben offener, in BuHa gegebener Dateien neu (läuft im täglichen Lauf unter dessen Sperre)."""
-    zustand = kern.lade_zustand(k.zustand_pfad)  # #399: gegebene Dateien neu auslesen, für die Vorschläge in BuHa
+    #399: in der Merkliste nur die Angaben offener, in BuHa gegebener Dateien neu. #503: Archiv und DATEV-Bestand werden ohne
+    Sperre gelesen; was inzwischen dazukommt, nimmt der nächste Lauf."""
+    zustand, vorher = kern.lade_stand(k.zustand_pfad)  # #399: gegebene Dateien neu auslesen, für die Vorschläge in BuHa
     if vorlage.lies_hochgeladene_neu(zustand, vorlage.hochgeladen_ordner(k.zustand_pfad), k.regeln):
-        kern.speichere_zustand(k.zustand_pfad, zustand)
+        kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
     speicher = zuordnung.Speicher(k.zustand_pfad.parent / "bewegungen.sqlite")
-    speicher.ersetzungen_nachtragen(kern.jetzt_utc())  # #492: Ersetztes aus der Zeit vor der Marke
-    transaktionen, alte, zwischen = speicher.lese()
+    with kern.schreibsperre(k.zustand_pfad, kern.LAUF_WARTEN):
+        speicher.ersetzungen_nachtragen(kern.jetzt_utc())  # #492: Ersetztes aus der Zeit vor der Marke
+    zwischen = speicher.lese()[2]
     eintraege, neu, arch = manifest.lese_index(k.index_pfad), {}, None
     try:
         for e in eintraege:
@@ -250,8 +257,21 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
         print(f"Archiv liefert ein Dokument nicht ({type(ex).__name__}); nichts gespeichert", file=sys.stderr)
         return 1
     angaben = {**zwischen, **neu}
-    markiert, gesperrt = zuordnung.lies_kein_beleg(speicher.pfad), speicher.gesperrt()  # #375
     alle = [(s, angaben[s]) for s in dict.fromkeys(e.sha256 for e in eintraege)]
+    try:  # #156: Belege im DATEV-Bestand decken die danach noch offenen Zahlungen; nichts davon kommt ins Archiv
+        bestand = zuordnung.lies_bestand(k.bestand, k.regeln, Bestandsspeicher(k.zustand_pfad, k.regeln).angaben) if k.bestand else None
+    except OSError as ex:  # nur die Art, nie Pfade
+        print(f"Bestandsordner nicht lesbar ({type(ex).__name__}, [erkennung] bestand); nichts gespeichert", file=sys.stderr)
+        return 1
+    with kern.schreibsperre(k.zustand_pfad, kern.LAUF_WARTEN):
+        _ordne_zu(k, speicher, alle, neu, bestand)
+    return 0
+
+
+def _ordne_zu(k: config.Konfiguration, speicher: zuordnung.Speicher, alle: list, neu: dict, bestand: list | None) -> None:
+    """#503, in der Schreibsperre: Paare, Ablehnungen und Marken frisch lesen, rechnen und speichern; BuHa entscheidet solange nichts."""
+    transaktionen, alte, _ = speicher.lese()
+    markiert, gesperrt = zuordnung.lies_kein_beleg(speicher.pfad), speicher.gesperrt()  # #375
     gesperrt = zuordnung.ganze_rechnung(gesperrt, alle)  # samt markierten: deren Sperre gilt auch für ihre Doppel
     belege = [(s, a) for s, a in alle if s not in markiert]
     eigen = speicher.nur_eigenbeleg()  # #383: für die Regeln offen, die neue Rechnung ersetzt den Eigenbeleg
@@ -261,11 +281,6 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     sammel = zuordnung.ordne_sammel_zu(transaktionen, belege, vergeben, gesperrt)  # #140
     vergeben |= {x for p in sammel for x in p[:2]}
     paare += sammel + zuordnung.ordne_teil_zu(transaktionen, belege, vergeben, speicher.teilbetraege(), gesperrt)
-    try:  # #156: Belege im DATEV-Bestand decken die danach noch offenen Zahlungen; nichts davon kommt ins Archiv
-        bestand = zuordnung.lies_bestand(k.bestand, k.regeln, Bestandsspeicher(k.zustand_pfad, k.regeln).angaben) if k.bestand else None
-    except OSError as ex:  # nur die Art, nie Pfade
-        print(f"Bestandsordner nicht lesbar ({type(ex).__name__}, [erkennung] bestand); nichts gespeichert", file=sys.stderr)
-        return 1
     jetzt = kern.jetzt_utc()
     speicher.speichere(neu, paare, jetzt)
     # #499: was erst BuHas Übergabe zu DATEV brachte, war dort nicht vorher gebucht
@@ -287,7 +302,6 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
           f"{offen} offen")
     if bestand is not None:
         print(f"{len(datev)} bei DATEV gedeckt ({len(gedeckt)} neu)")
-    return 0
 
 
 def _stufe(k: config.Konfiguration) -> relevanz.Stufe:
@@ -311,7 +325,7 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
     if not k.relevanz_aktiv:
         print("Relevanzprüfung abgeschaltet ([relevanz] aktiv = false). Nichts geändert.")
         return 0
-    zustand = kern.lade_zustand(k.zustand_pfad)
+    zustand, vorher = kern.lade_stand(k.zustand_pfad)
     offen = [(h, a) for h, a in vorlage.mit_stand(zustand, vorlage.OFFEN).items()  # #359: auch ohne Kurzfassung
              if not a.get("relevanz_geprueft") or not a.get("kurzfassung_am")]
     ordner = vorlage.hochgeladen_ordner(k.zustand_pfad)
@@ -333,7 +347,7 @@ def cmd_relevanz(args, k: config.Konfiguration) -> int:
             return _imap_fehler(ex)
         finally:
             postfach.schliesse()
-            kern.speichere_zustand(k.zustand_pfad, zustand)
+            kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
     print(_relevanz_bericht(urteile, fehlt))
     return 0
 
@@ -628,8 +642,9 @@ def cmd_kontieren(args, k) -> int:
     # #374: auch Kreditoren ohne Rechnungszeile; in BuHa angelegte (ohne Buchung) stehen in ihrer eigenen Tabelle
     lieferanten = kreditoren | {n: l.name for n, l in regelwerk.items() if l.anzahl}
     namen = [(n, s, "lieferant") for n, s in lieferanten.items()]
-    speicher.speichere(zeilen, neu, namen + [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()],
-                       bar, jetzt)
+    namen += [(n, s, "gegenkonto") for n, s in regelwerk.gegenkonto_namen.items()]
+    with kern.schreibsperre(k.zustand_pfad, kern.LAUF_WARTEN):  # #503
+        speicher.speichere(zeilen, neu, namen, bar, jetzt)
     stufen = Counter(z[5] for z in zeilen)
     print(f"{len(belege)} Belege, {stufen['sicher']} sicher, {stufen['wahrscheinlich']} wahrscheinlich, "
           f"{stufen['unsicher']} unsicher, {len(belege) - len(zeilen)} entschieden")
@@ -830,17 +845,17 @@ def baue_parser() -> argparse.ArgumentParser:
     s.add_argument("--weglassen", nargs="+", default=[], metavar="PRÜFSUMME",
                    help="nie archivieren, nie wieder vorlegen (mit --nimm umkehrbar)")
     s.add_argument("--ohne-browser", action="store_true", help="Anmelde-Link nur ausgeben")
-    s.set_defaults(func=cmd_entscheiden, schreibend=True)
+    s.set_defaults(func=cmd_entscheiden, schreibend=True, ganz=True)
 
     s = sub.add_parser("ordner", help="alle Dateien eines Ordners archivieren")
     s.add_argument("pfad")
     s.add_argument("--trocken", action="store_true")
-    s.set_defaults(func=cmd_ordner, schreibend=True)
+    s.set_defaults(func=cmd_ordner, schreibend=True, ganz=True)
 
     s = sub.add_parser("datei", help="einzelne Dateien archivieren")
     s.add_argument("pfade", nargs="+")
     s.add_argument("--trocken", action="store_true")
-    s.set_defaults(func=cmd_datei, schreibend=True)
+    s.set_defaults(func=cmd_datei, schreibend=True, ganz=True)
 
     s = sub.add_parser("format", help="E-Rechnungsformat einer Datei prüfen (archiviert nichts)")
     s.add_argument("pfade", nargs="+")
@@ -859,7 +874,7 @@ def baue_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_pruefen)
 
     s = sub.add_parser("index", help="lokalen Index aus dem Archiv neu aufbauen")
-    s.set_defaults(func=cmd_index, schreibend=True)
+    s.set_defaults(func=cmd_index, schreibend=True, ganz=True)
 
     s = sub.add_parser("mailfassungen", help="zu jedem Mail-Beleg (.eml) die PDF-Fassung ablegen, die noch fehlt")
     s.set_defaults(func=cmd_mailfassungen, schreibend=True)
@@ -900,10 +915,13 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args, k)
     try:
         with kern.sperre(k.zustand_pfad):
-            return args.func(args, k)
-    except kern.SperreBelegt:
-        print("Es läuft schon ein Lauf oder ein anderer schreibender Befehl (daten/lauf.lock ist belegt). "
-              "Nichts geändert; bitte später erneut versuchen.", file=sys.stderr)
+            # #503: `ganz`: Handbefehle halten auch die Schreibsperre durchgehend, der Lauf nur um jedes Schreiben
+            with kern.schreibsperre(k.zustand_pfad, kern.LAUF_WARTEN) if getattr(args, "ganz", False) else contextlib.nullcontext():
+                return args.func(args, k)
+    except kern.SperreBelegt as ex:
+        ende = "Nichts geändert; bitte" if str(ex) == "daten/lauf.lock" else "Nicht alles gespeichert; bitte"
+        print(f"Es läuft schon ein Lauf oder ein anderer schreibender Befehl ({ex} ist belegt). {ende} später erneut versuchen.",
+              file=sys.stderr)
         return 3
 
 

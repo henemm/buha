@@ -14,7 +14,7 @@ STEMPEL="${BELEGE_STEMPEL:-$HOME/backups/belege-lauf.success}"
 
 main() {
     cd "$ORDNER"
-    exec 9>daten/lauf.lock
+    exec 9>daten/lauf.lock  # nie zwei Läufe zugleich; BuHa sperren die Befehle nur beim Schreiben (daten/schreiben.lock, #503)
     flock -n 9 || { echo "Es läuft schon ein Lauf."; exit 1; }
     export BELEGE_SPERRE_GEHALTEN=1  # die Befehle unten nehmen die Sperre nicht noch einmal
     # Zeitgrenze: ohne gültige Anmeldung würde das Programm sonst endlos auf den Browser warten.

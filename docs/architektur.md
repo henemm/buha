@@ -170,11 +170,18 @@ Zeile erreichbar ist (#202; nur Oberfläche in `src/belege/web/`, keine Änderun
 - `POST /api/aufgaben/<sha256>/archivieren`: Anhang aus dem Postfach (Gmail oder Firmenpostfach) holen und ins Archiv legen (nur ergänzen), danach aus der
   Merkliste streichen. `…/weglassen`: nie archivieren, nie wieder vorlegen. `…/zurueck`: macht ein Weglassen rückgängig
   (nur bei Stand „weggelassen“, solange die Mail noch im Postfach liegt). Nach einem Archivieren gibt es kein Rückgängig.
-- Jede Änderung läuft in der Sperre `daten/lauf.lock` (`flock`, dieselbe Datei wie `scripts/taeglicher-lauf.sh`);
-  `zustand.json` wird darin frisch gelesen, geprüft und gespeichert. Läuft der tägliche Lauf, antwortet der Dienst mit
-  409 `{"fehler": "lauf"}` und ändert nichts; die App meldet das und lässt die Ansicht stehen. Archiv-Fehler: 503 `archiv`.
-  Dieselbe Sperre nehmen die schreibenden Befehle `gmail`, `imap`, `entscheiden`, `ordner`, `datei`, `index` (Abbruch mit Rückgabewert 3, nichts geändert);
-  das Skript des täglichen Laufs hält sie selbst und gibt das mit `BELEGE_SPERRE_GEHALTEN=1` an `belege` weiter (#52).
+- **Zwei Sperren (#503, [ADR-0053](adr/0053-schreibsperre-und-laufsperre.md)):** `daten/lauf.lock` heißt „ein Lauf zugleich“:
+  Das Skript des täglichen Laufs hält sie durchgehend und gibt das mit `BELEGE_SPERRE_GEHALTEN=1` an `belege` weiter (#52);
+  sonst nehmen sie die schreibenden Befehle selbst (belegt: Abbruch mit Rückgabewert 3). `daten/schreiben.lock`
+  (`kern.schreibsperre`) schützt das Schreiben selbst: BuHa hält sie um jede Änderung, der Lauf nur um jedes Ablegen, das
+  Zusammenführen von `zustand.json` und das Zuordnen; `entscheiden`, `ordner`, `datei` und `index` halten beide ganz.
+  Reihenfolge immer `lauf.lock`, `schreiben.lock`, Datenbank-Transaktion.
+- BuHa liest `zustand.json` in der Schreibsperre frisch, prüft und speichert. Schreibt gerade der Lauf, wartet der Dienst bis
+  zu 15 Sekunden, erst dann antwortet er mit 409 `{"fehler": "lauf"}` und ändert nichts; die App meldet das und lässt die
+  Ansicht stehen. Archiv-Fehler: 503 `archiv`.
+- Der Lauf rechnet auf einem Schnappschuss von `zustand.json` und führt am Ende zusammen (`kern.fuehre_zusammen`): Nur was er
+  selbst geändert hat, kommt in den frischen Stand, Merkliste und Nachsuche je Eintrag; hat BuHa denselben Eintrag inzwischen
+  geändert, gilt BuHa. Vor jedem Ablegen prüft er frisch, ob der Anhang inzwischen weggelassen ist.
 - Mit `BUHA_NUR_LESEN=1` (Abnahme-Instanz, #62) antworten diese drei POSTs sofort mit 403 `{"fehler": "nur-lesen"}`, noch
   vor Sperre, Postfach und Archiv; alles Lesende bleibt. Siehe [betrieb.md](betrieb.md#abnahme-instanz).
 - Alle Routen setzen die Anmeldung voraus (kein `@frei`); POSTs prüfen zusätzlich die Herkunft (siehe oben). Die Wortlaute
@@ -370,7 +377,7 @@ nicht ins Archiv.
 Zugang: einmalig verbinden im Browser über `<BUHA_BASIS>/api/finom/verbinden` (angemeldet). BuHa registriert sich bei
 Finom als öffentliches Programm (RFC 7591), meldet sich mit PKCE (S256) an, und der Rücksprung
 `/api/finom/rueckruf` (state geprüft, höchstens 10 Minuten) speichert Zugangs- und Erneuerungsschlüssel in
-`daten/finom.json` (Rechte 600, atomar, in der Sperre `daten/lauf.lock`). Nur der Lauf erneuert den Zugang; ein rotierter
+`daten/finom.json` (Rechte 600, atomar, in der Sperre `daten/lauf.lock`; beim Verbinden wartet BuHa bis zu 20 Sekunden auf einen Lauf). Nur der Lauf erneuert den Zugang; ein rotierter
 Erneuerungsschlüssel wird sofort gespeichert. Fehlt der Zugang oder lehnt Finom ihn ab, endet `belege finom` mit 4.
 Die Autorisierung sendet keinen Parameter `resource` (die Verbindung gelingt ohne). Lehnt Finom den Rücksprung ab
 (#103), protokolliert der Dienst nur den Ablehnungsgrund, ohne Werte (keine Codes, `state` oder Schlüssel), und zeigt
@@ -443,7 +450,7 @@ Zu einer Zahlung ohne Beleg legt die Web-App einen Beleg nach (Entwurf A, ADR-00
   oder ungültiger Name), 409 `vergeben` (Datei gehört schon einer anderen Zahlung oder die Zahlung ist erledigt), 409
   `lauf` (Sperre belegt), 503 `archiv`; mit `BUHA_NUR_LESEN=1` sofort 403 `nur-lesen`. Bei jedem Fehler wird nichts
   geschrieben.
-- Ablauf in der Sperre `daten/lauf.lock`: `zuordnung.Speicher.nachreichen` fügt in einer Schreib-Transaktion eine neue
+- Ablauf in der Schreibsperre: `zuordnung.Speicher.nachreichen` fügt in einer Schreib-Transaktion eine neue
   Zeile in `zuordnung` mit Regel `nachgereicht` ein, nur wenn die Zahlung weder zugeordnet noch „Kein Beleg nötig“ ist;
   erst danach läuft als Schritt `ablegen` `eingang.kern.nimm_auf` mit `quelle = "nachgereicht"` und der Zahlungskennung
   als `quell_info` (Archiv nur ergänzen, Index ergänzen; dieselbe Datei zweimal ist kein Fehler). Scheitert das
@@ -518,8 +525,8 @@ ohne Herunter- und Hochladen.
 - **Kandidaten:** offene Anhänge, offene Mails ohne Anhang und archivierte Belege, die weder einer Zahlung zugeordnet
   noch durch DATEV gedeckt sind. Weggelassene Anhänge nie. Der tägliche Lauf legt beim Merken und Wiederfinden Betrag,
   Datum, Aussteller und Nummer im Merklisten-Eintrag ab; scheitert das Auslesen, läuft er weiter.
-- **Zuordnen:** `POST /api/zahlungen/<finom_id>/zuordnen` mit Körper `{"sha256": …}` (`dienst.py`, Sperre
-  `daten/lauf.lock`). Ein offener Anhang oder eine Mail kommt unverändert aus dem Postfach ins Archiv (wie bei
+- **Zuordnen:** `POST /api/zahlungen/<finom_id>/zuordnen` mit Körper `{"sha256": …}` (`dienst.py`,
+  Schreibsperre). Ein offener Anhang oder eine Mail kommt unverändert aus dem Postfach ins Archiv (wie bei
   „Beleg nachreichen“, in derselben Schreib-Transaktion; die Merkliste wird erst nach dem Commit gespeichert); ein
   archivierter Beleg bekommt nur die neue Zeile in `zuordnung` mit Regel `manuell`. Archiv und bestehende Zeilen bleiben
   unverändert (GoBD). Antworten: 400 `kennung`, 404 (Zahlung nicht mehr offen, Beleg unbekannt oder durch DATEV

@@ -16,6 +16,7 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 from . import kurse as kurse_mod
@@ -381,7 +382,9 @@ def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
     """Höchstens `max_je_lauf` offene Ausgaben ab [zuordnung] ab bis heute minus `tage_nachlauf`, neueste zuerst;
     unveränderte Kandidaten fragen nicht neu. Ohne `aufruf`: `relevanz.rufe`, zur Zeit des Aufrufs nachgeschlagen."""
     pfad, b = k.zustand_pfad.parent / "bewegungen.sqlite", Bericht()
-    _neu_stufen(pfad, k)
+    sperre = partial(kern.schreibsperre, k.zustand_pfad, kern.LAUF_WARTEN)  # #503: nur um jedes Schreiben
+    with sperre():
+        _neu_stufen(pfad, k)
     bis = (heute - timedelta(days=k.recherche_tage_nachlauf)).isoformat()
     offen = [z for z in zuordnung.lies_offene_zahlungen(pfad, k.zuordnung_ab, bis) if z["betrag"] < 0] if k.zuordnung_ab else []
     if not offen:
@@ -390,9 +393,10 @@ def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
     merkliste = vorlage.mit_stand(kern.lade_zustand(k.zustand_pfad), vorlage.OFFEN)
     if (datev := _datev_oder_fehler(k)) is None:
         b.fehler, datev = b.fehler + 1, []  # Lauf geht ohne DATEV-Quelle weiter
-    db =sqlite3.connect(pfad, timeout=zuordnung.WARTEN, isolation_level=None)
+    db = sqlite3.connect(pfad, timeout=zuordnung.WARTEN, isolation_level=None)
     try:
-        db.execute(TABELLE)
+        with sperre():
+            db.execute(TABELLE)
         for z in offen[:k.recherche_max_je_lauf]:
             try:
                 ks = kandidaten(z, gelernt, service, merkliste, k.regeln, datev, kurse)
@@ -409,8 +413,9 @@ def lauf(k, service, *, heute: date, aufruf=None) -> Bericht:
                 b.fehler += 1
                 continue
             zeile |= {"finom_id": z["finom_id"], "zeitpunkt": kern.jetzt_utc(), "kandidaten_hash": h}
-            db.execute(f"INSERT INTO recherche ({', '.join(FELDER)}) VALUES ({', '.join('?' * len(FELDER))})",
-                       [zeile.get(f) for f in FELDER])
+            with sperre():
+                db.execute(f"INSERT INTO recherche ({', '.join(FELDER)}) VALUES ({', '.join('?' * len(FELDER))})",
+                           [zeile.get(f) for f in FELDER])
             b.funde, b.nicht_gefunden = b.funde + (zeile["ausgang"] == "fund"), b.nicht_gefunden + (zeile["ausgang"] != "fund")
     finally:
         db.close()

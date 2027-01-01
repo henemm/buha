@@ -54,6 +54,16 @@ gesund() {
     done
 }
 
+# Startet die Dienste neu, nie mitten in einem Schreiben von BuHa (Schreibsperre, #503); nach einer Minute trotzdem.
+neustart() {
+    exec 8>daten/schreiben.lock
+    flock -w 60 8 || echo "Schreibsperre belegt, starte trotzdem neu."
+    local rc=0
+    sudo systemctl restart buha buha-abnahme || rc=$?
+    exec 8>&-
+    return "$rc"
+}
+
 # Installiert, prüft und startet den Stand, auf dem der Klon gerade steht.
 # Gibt bei einem Fehler den Grund aus (pip, Rauchtest, Neustart, Gesundheit).
 starte_stand() {
@@ -64,7 +74,7 @@ starte_stand() {
     fi
     .venv/bin/pip install -e '.[google,web]' -q >&2 || { echo "pip"; return 1; }
     .venv/bin/belege --help > /dev/null || { echo "Rauchtest"; return 1; }
-    sudo systemctl restart buha buha-abnahme >&2 || { echo "Neustart"; return 1; }
+    neustart >&2 || { echo "Neustart"; return 1; }
     { gesund 8437 && gesund 8438; } || { echo "Gesundheit"; return 1; }
 }
 
