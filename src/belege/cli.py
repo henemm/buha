@@ -15,6 +15,7 @@ from pathlib import Path
 from . import archiv as archiv_mod
 from . import auslesen, config, erkennung, formate, kontierung, manifest, pflichtangaben, relevanz, vorlage
 from . import bewegungen, buchungen, kurse, linkreparatur, mailfassung, ohne_buchung, recherche, selbstablage, texte_de, zuordnung
+from .bestandsspeicher import Bestandsspeicher
 from .eingang import gmail, imap, kern, linkabruf, nachsuche, ordner
 from .eingang import finom
 from .formate import erkenne
@@ -26,6 +27,11 @@ def _kurz(e: manifest.Eintrag) -> str:
     if e.erkennung.get("profil"):
         fmt += f" ({e.erkennung['profil']})"
     return f"{e.sha256[:12]}  {fmt:<26} {e.dateiname}"
+
+
+def _bekannt(k: config.Konfiguration) -> erkennung.Bekannt | None:
+    """Der DATEV-Bestand für die Erkennung, mit gemerkten Texten (#502); ohne `[erkennung] bestand` None."""
+    return erkennung.lies_bestand(k.bestand, k.regeln, Bestandsspeicher(k.zustand_pfad, k.regeln).text) if k.bestand else None
 
 
 def cmd_gmail(args, k: config.Konfiguration) -> int:
@@ -40,7 +46,7 @@ def cmd_gmail(args, k: config.Konfiguration) -> int:
     seit = date.fromisoformat(args.seit) if args.seit else gmail.startdatum(zustand)
     if args.rueckwirkend:  # Vortag als Puffer: Gmail rechnet `after:` ab Mitternacht US-Pazifikzeit (#153)
         seit = date.fromisoformat(k.zuordnung_ab) - timedelta(days=1)
-    bestand = erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
+    bestand = _bekannt(k)
     lauf_beginn = kern.jetzt_utc()
     print(f"Suche: {gmail.suche_mit_zeitraum(k.gmail_suche, seit)}")
     if k.gmail_suche_mail:
@@ -130,7 +136,7 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
         b = imap.importiere(
             conn, archiv, ordner=k.imap.ordner, seit=seit, endungen=k.endungen, min_bildgroesse_kb=k.min_bildgroesse_kb,
             index_pfad=k.index_pfad, regeln=k.regeln, stichwoerter=k.imap.stichwoerter, trocken=args.trocken,
-            bestand=erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None,
+            bestand=_bekannt(k),
             weglassen=vorlage.mit_stand(zustand, vorlage.WEGLASSEN),
             relevanz=_stufe(k) if k.relevanz_aktiv and not args.trocken else None,
             geprueft={h for h, a in vorlage.liste(zustand).items() if a.get("relevanz_geprueft")},
@@ -188,7 +194,7 @@ def _durchsuche(args, k: config.Konfiguration, zustand: dict, plan: list, db: Pa
     #350: mit der Prüfung auf Bestätigungen genannter Belegquellen; ohne Kursdatei gilt nur der Vergleich in Euro."""
     archiv = archiv_mod.oeffne(k)
     service = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser)
-    bestand = erkennung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
+    bestand = _bekannt(k)
     weglassen, berichte = vorlage.mit_stand(zustand, vorlage.WEGLASSEN), []
     genannt, tabelle = nachsuche.genannte(db), kurse.lies(k.zustand_pfad.parent / kurse.DATEI)
     for t, adressen in plan:
@@ -256,7 +262,7 @@ def cmd_zuordnen(args, k: config.Konfiguration) -> int:
     vergeben |= {x for p in sammel for x in p[:2]}
     paare += sammel + zuordnung.ordne_teil_zu(transaktionen, belege, vergeben, speicher.teilbetraege(), gesperrt)
     try:  # #156: Belege im DATEV-Bestand decken die danach noch offenen Zahlungen; nichts davon kommt ins Archiv
-        bestand = zuordnung.lies_bestand(k.bestand, k.regeln) if k.bestand else None
+        bestand = zuordnung.lies_bestand(k.bestand, k.regeln, Bestandsspeicher(k.zustand_pfad, k.regeln).angaben) if k.bestand else None
     except OSError as ex:  # nur die Art, nie Pfade
         print(f"Bestandsordner nicht lesbar ({type(ex).__name__}, [erkennung] bestand); nichts gespeichert", file=sys.stderr)
         return 1

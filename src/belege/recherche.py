@@ -21,6 +21,7 @@ from pathlib import Path
 from . import kurse as kurse_mod
 from . import manifest, relevanz, vorlage, zuordnung
 from .auslesen import Angaben, lies, summenbetraege
+from .bestandsspeicher import Bestandsspeicher
 from .eingang import gmail, kern
 from .erkennung import normiert
 from .formate import mime_typ
@@ -158,14 +159,14 @@ def datev_bestand(k, frei=()) -> list[DatevDatei]:
         raise FileNotFoundError("Bestandsordner fehlt")
     gesehen = _vergeben(k.zustand_pfad.parent / "bewegungen.sqlite", frei)
     gesehen |= {e.sha256 for e in manifest.lese_index(k.index_pfad)}
-    rest = []
+    rest, speicher = [], Bestandsspeicher(k.zustand_pfad, k.regeln)
     for pfad in sorted(p for p in k.bestand.rglob("*") if p.is_file() and not p.name.startswith(".")):
         daten = pfad.read_bytes()
         if (sha := kern.sha256(daten)) in gesehen:
             continue
         gesehen.add(sha)
         try:
-            angaben = lies(daten, pfad.name, k.regeln)
+            angaben = speicher.angaben(daten, pfad.name)
         except Exception:  # unlesbar: leere Angaben, damit kein Kandidat
             angaben = Angaben()
         rest.append(DatevDatei(pfad, sha, angaben))

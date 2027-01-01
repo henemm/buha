@@ -500,8 +500,9 @@ def ordne_datev_zu(transaktionen: list[dict], belege: list[tuple[str, Angaben]],
     return [p for p in ordne_zu(transaktionen, [*belege, *bestand], vergeben, bestaetigt, gesperrt) if p[1] in eigene]
 
 
-def lies_bestand(ordner: Path, regeln: Regeln) -> list[tuple[str, Angaben]]:
-    """#156: (sha256, Angaben) je Datei im DATEV-Bestand, nur lesend; fehlt der Ordner: FileNotFoundError."""
+def lies_bestand(ordner: Path, regeln: Regeln, lesen=None) -> list[tuple[str, Angaben]]:
+    """#156: (sha256, Angaben) je Datei im DATEV-Bestand, nur lesend; fehlt der Ordner: FileNotFoundError. `lesen` statt
+    `auslesen.lies`: gemerkte Angaben (#502)."""
     if not ordner.is_dir():
         raise FileNotFoundError("Bestandsordner fehlt")
     aus: dict[str, Angaben] = {}
@@ -509,7 +510,7 @@ def lies_bestand(ordner: Path, regeln: Regeln) -> list[tuple[str, Angaben]]:
         daten = pfad.read_bytes()
         sha = hashlib.sha256(daten).hexdigest()
         if sha not in aus:
-            aus[sha] = lies(daten, pfad.name, regeln)
+            aus[sha] = (lesen or lies)(daten, pfad.name, regeln)
     return list(aus.items())
 
 

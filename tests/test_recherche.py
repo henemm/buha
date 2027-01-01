@@ -1123,7 +1123,7 @@ def test_datev_ac2_betrag_weicht_ab_hoechstens_39_auch_bei_modell_95(fall):
 
 
 def test_datev_ac3_vergebene_dateien_sind_kein_kandidat_und_werden_nicht_gelesen(fall, monkeypatch):
-    from belege import manifest, recherche, zuordnung
+    from belege import bestandsspeicher, manifest, zuordnung
 
     andere = [zahlung("Z-X", "2026-12-10", -2500, "Unbekannt Shop", ""), zahlung("Z-Y", "2026-12-11", -2600, "Unbekannt Shop", "")]
     m = fall([zahlung_a(), *andere])
@@ -1137,8 +1137,8 @@ def test_datev_ac3_vergebene_dateien_sind_kein_kandidat_und_werden_nicht_gelesen
         sha256=shas["archiviert"], groesse=len(d), mime="application/pdf", format="pdf", dateiname="archiviert.pdf",
         quelle="gmail", quell_id="m-alt/1", empfangen_am=None, aufgenommen_am=ZEIT))
     gelesen = []
-    echt = recherche.lies
-    monkeypatch.setattr(recherche, "lies", lambda daten, name, regeln=None: gelesen.append(name) or echt(daten, name, regeln))
+    echt = bestandsspeicher.lies
+    monkeypatch.setattr(bestandsspeicher, "lies", lambda daten, name, regeln=None: gelesen.append(name) or echt(daten, name, regeln))
     assert [x.sha256 for x in datev_ks(m)] == [shas["frei"]]
     assert gelesen == ["frei.pdf"]  # für die übrigen wird lies nicht aufgerufen
 
