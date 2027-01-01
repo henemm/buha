@@ -117,7 +117,7 @@ WORTLAUTE_491 = {
     "uebergabe.grund.datev-teils": "Nur ein Teil der Zahlungen liegt schon bei DATEV.",
     "uebergabe.grund.datev-unklar": "Liegt schon bei DATEV, gehört aber nicht sicher zu einer Zahlung.",
     "uebergabe.grund.vor-start": "Der Beleg liegt vor dem Starttag, BuHa bucht ihn nicht.",  # #492
-    "uebergabe.grund.folgt": "Der nächste tägliche Lauf bucht ihn. Du musst nichts tun.",
+    "uebergabe.grund.folgt": "BuHa bucht ihn von selbst. Du musst nichts tun.",
     "uebergabe.datev.eins": "Schon bei DATEV und deshalb nicht im Paket: 1 Zahlung · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
     "uebergabe.datev.viele": "Schon bei DATEV und deshalb nicht im Paket: {n} Zahlungen · Ausgaben {ausgaben} · Einnahmen {einnahmen}",
 }
@@ -441,7 +441,7 @@ NEUE_WORTLAUTE_12 = {
     "nav.belege": "Belege", "belege.titel": "Belege", "belege.suche": "Suchen: Absender, Betreff, Datei",
     "belege.anzahl.eins": "1 Beleg", "belege.anzahl.viele": "{n} Belege", "belege.marke.erechnung": "E-Rechnung",
     "belege.keine.treffer": "Keine Belege gefunden.", "belege.leer.titel": "Noch keine Belege",
-    "belege.leer.satz": "Sobald der tägliche Lauf Belege archiviert, stehen sie hier.",
+    "belege.leer.satz": "Sobald Belege archiviert sind, stehen sie hier.",
     "belege.fehler.archiv": "Das Archiv ist gerade nicht erreichbar.", "beleg.titel": "Beleg",
     "beleg.oeffnen": "Original öffnen", "beleg.oeffnen.hinweis": "Öffnet die archivierte Datei unverändert in einem neuen Fenster.",
     "beleg.eingegangen": "Eingegangen", "beleg.archiviert": "Archiviert", "beleg.herkunft": "Herkunft",
@@ -8637,6 +8637,8 @@ WORTLAUTE_492 = {
     "notiz.45.punkt.1": "Du siehst dann Beleg und Zahlung nebeneinander und entscheidest, ob er trotzdem dazugehört.",
     "notiz.46.satz": "Liegt ein Beleg schon beim Steuerbüro, ist die Zahlung von selbst erledigt.",  # #499
     "notiz.46.punkt.1": "BuHa erkennt das an der gleichen Datei. Solche Zahlungen stehen nicht mehr bei den Aufgaben und kommen nicht noch einmal ins Paket.",
+    "notiz.47.satz": "Neue Anhänge prüft BuHa jetzt in den Minuten, nachdem sie angekommen sind.",  # #508
+    "notiz.47.punkt.1": "Auch einige Hinweise, die noch vom täglichen Lauf sprachen, stimmen jetzt.",
     "abweichung.datum": "Das Datum des Belegs liegt weit vom Zahltag entfernt.",
     "abweichung.betrag": "Der Betrag des Belegs passt nicht zur Zahlung.",
     "abweichung.beides": "Datum und Betrag des Belegs passen nicht zur Zahlung.",

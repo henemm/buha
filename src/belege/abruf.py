@@ -1,4 +1,5 @@
-"""#504 (ADR-0054): Der kleine, häufige Abruf: Bank, Firmenpostfach, Gmail; zugeordnet und kontiert nur bei Neuem, ohne Claude.
+"""#504 (ADR-0054): Der kleine, häufige Abruf: Bank, Firmenpostfach, Gmail; zugeordnet und kontiert nur bei Neuem.
+Claude (#508) beurteilt nur, was in diesem Abruf neu unklar dazukam.
 
 Ein Abruf ohne Neues vergleicht nur die Kennungen der Mails im Suchfenster mit den zuletzt vollständig verarbeiteten. Gemerkt
 wird erst nach Erfolg, unter `abruf` in zustand.json. Die Quellen sind unabhängig: Scheitert eine, laufen die anderen weiter.
@@ -9,14 +10,17 @@ import contextlib
 import hashlib
 import sqlite3
 import sys
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from . import config, manifest
+from . import config, manifest, vorlage
 from .eingang import gmail, imap, kern
 
 ZUSTAND = "abruf"
 PAUSE = timedelta(hours=1)  # so lange lässt der häufige Takt die Bank in Ruhe, wenn Finom zu viele Anfragen meldet
+GRENZE = 9 * 60  # Sekunden, die scripts/haeufiger-lauf.sh dem Abruf lässt
+RESERVE = 60  # davon bleiben nach dem letzten Aufruf von Claude zum Speichern
 ZU_OFT = 5  # Exit-Code dafür, von `belege finom` und `belege abruf`: kein Fehler, aber auch kein voller Erfolg
 
 
@@ -113,10 +117,27 @@ def _zuordnung(k: config.Konfiguration, befehle: dict) -> str:
 SCHRITTE = (("Bank", _bank), ("Firmenpostfach", _firmenpostfach), ("Gmail", _gmail), ("Zuordnung", _zuordnung))
 
 
-def lauf(k: config.Konfiguration, befehle: dict[str, Callable[[], int]]) -> int:
+def _anhaenge(k: config.Konfiguration) -> dict:
+    return vorlage.liste(kern.lade_zustand(k.zustand_pfad))
+
+
+def _relevanz(k: config.Konfiguration, befehle: dict, vorher: set[str], bis: float) -> None:
+    """#508: Nur neu dazugekommene unklare Anhänge; was scheitert oder keine Zeit mehr hat, holt der tägliche Lauf.
+    Ein Fehler hier lässt den Abruf nicht scheitern."""
+    try:
+        neu = {h for h, a in _anhaenge(k).items()
+               if h not in vorher and a["stand"] == vorlage.OFFEN and not a.get("relevanz_geprueft")}
+        if neu and k.relevanz_aktiv and befehle["relevanz"](neu, bis) != 0:
+            raise Gescheitert
+    except Exception as ex:  # nur die Art
+        print(f"Relevanzprüfung gescheitert ({type(ex).__name__}), der tägliche Lauf holt sie nach", file=sys.stderr)
+
+
+def lauf(k: config.Konfiguration, befehle: dict[str, Callable[..., int]]) -> int:
     """Alle Schritte nacheinander; 1, wenn einer scheitert, sonst ZU_OFT, wenn die Bank pausiert.
-    `befehle`: finom, imap, gmail, zuordnen, kontieren als Aufruf."""
-    ergebnisse, rc = [], 0
+    `befehle`: finom, imap, gmail, zuordnen, kontieren als Aufruf; relevanz mit Prüfsummen und Frist."""
+    bis = time.monotonic() + GRENZE - RESERVE - k.relevanz_zeitgrenze  # danach beginnt kein Aufruf von Claude mehr
+    ergebnisse, rc, vorher = [], 0, set(_anhaenge(k))
     for name, schritt in SCHRITTE:
         try:
             ergebnisse.append(f"{name}: {schritt(k, befehle)}")
@@ -128,5 +149,6 @@ def lauf(k: config.Konfiguration, befehle: dict[str, Callable[[], int]]) -> int:
             print(f"{name}: gescheitert{grund}, nächster Abruf versucht es erneut", file=sys.stderr)
             ergebnisse.append(f"{name}: gescheitert")
             rc = 1
+    _relevanz(k, befehle, vorher, bis)
     print("Abruf: " + "; ".join(ergebnisse))
     return rc

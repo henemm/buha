@@ -38,7 +38,7 @@ Mengengerüst: TODO Banktransaktionen und Ausgangsrechnungen pro Jahr.
 ### 2.1 Belegeingang
 | Belegart | Eingangsweg | Aufnahme ins Archiv |
 |---|---|---|
-| Eingangsrechnungen per Mail | Gmail, alle Anhänge; Auswahl nach festen Regeln, siehe 2.1.1 | täglicher Lauf `belege gmail` |
+| Eingangsrechnungen per Mail | Gmail, alle Anhänge; Auswahl nach festen Regeln, siehe 2.1.1 | alle 10 Minuten `belege abruf`, täglich `belege gmail` |
 | Rechnungen aus Kundenportalen | Download durch GF | `belege ordner`/`belege datei` |
 | Papierbelege | Scan (TODO: App/Gerät), siehe 2.3 | `belege ordner`/`belege datei` |
 | Ausgangsrechnungen | Erstellung in Finom, Download als ZUGFeRD | `belege datei` |
@@ -72,7 +72,7 @@ Belege, die vor Einführung des Archivs an DATEV übergeben wurden, werden dort 
 doppelt archiviert.
 
 ### 2.2 Zeitgerechte Erfassung
-Elektronische Belege werden täglich automatisch archiviert. Portal- und Papierbelege werden
+Elektronische Belege werden automatisch archiviert, in der Regel innerhalb weniger Minuten, spätestens mit dem täglichen Lauf. Portal- und Papierbelege werden
 spätestens wöchentlich aufgenommen. Die Übergabe an den Steuerberater erfolgt quartalsweise,
 spätestens zum TODO. Tag nach Quartalsende.
 
@@ -130,7 +130,8 @@ Jede Änderung am Programm ist in der Git-Historie dieses Repositorys nachvollzi
 - täglich um 05:17 UTC (06:17 MEZ, 07:17 MESZ) auf dem Server des Unternehmens: `belege gmail` über
   `scripts/taeglicher-lauf.sh`; ein ausbleibender oder fehlgeschlagener Lauf wird gemeldet, der
   nächste Lauf holt alles seit dem letzten Erfolg nach
-- am 1. jedes Monats im selben Lauf: `belege pruefen`
+- alle 10 Minuten `belege abruf` (Bank, Firmenpostfach, Gmail) über `scripts/haeufiger-lauf.sh`
+- am 1. jedes Monats im täglichen Lauf: `belege pruefen`
 - bei Bedarf: `belege ordner`, `belege datei`
 - einmalig oder bei Bedarf: `belege gmail --rueckwirkend` (liest das Postfach ab dem Vortag des
   Zuordnungsbeginns erneut; das Postfach wird nur gelesen, nichts wird doppelt archiviert)

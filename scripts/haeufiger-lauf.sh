@@ -1,7 +1,7 @@
 #!/bin/bash
 # Häufiger Abruf auf dem Server (#504, ADR-0054; Cron alle 10 Minuten, siehe docs/einrichtung.md Abschnitt 6).
 #
-# Holt Neues von Bank, Firmenpostfach und Gmail und ordnet es zu, ohne Claude. Läuft schon ein Lauf (oder eine
+# Holt Neues von Bank, Firmenpostfach und Gmail und ordnet es zu; Claude prüft nur neue unklare Anhänge (#508). Läuft schon ein Lauf (oder eine
 # Auslieferung), endet er still und versucht es beim nächsten Takt. Der eigene Stempel sagt dem Server-Monitoring
 # (außerhalb dieses Repos), wann zuletzt ein Abruf ganz gelang; den Erfolgsstempel des täglichen Laufs setzt er nie.
 set -euo pipefail
