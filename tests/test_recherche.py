@@ -1583,3 +1583,31 @@ def test_180_recherche_lauf_nimmt_die_sperre_weiter(fall, monkeypatch, capsys):
         fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
         assert cli.main(["--config", str(m.config_pfad), "recherche"]) == 3
     assert "lauf.lock ist belegt" in capsys.readouterr().err
+
+
+def test_503_recherche_wartet_wenn_buha_gerade_laenger_schreibt(fall, monkeypatch):
+    """Während Claude antwortet, hält BuHa eine Transaktion länger, als die Datenbank wartet: Das Ergebnis geht nicht verloren."""
+    import threading
+    import time
+
+    from belege import zuordnung
+    from belege.eingang import kern
+
+    monkeypatch.setattr(zuordnung, "WARTEN", 0.1)
+    m, drin = fall([zahlung_a()]), threading.Event()
+
+    def buha():
+        with kern.schreibsperre(m.konfig.zustand_pfad):
+            db = sqlite3.connect(m.bewegungen, isolation_level=None)
+            db.execute("BEGIN IMMEDIATE")
+            drin.set()
+            time.sleep(0.6)
+            db.execute("COMMIT")
+            db.close()
+
+    from belege import recherche
+    echt, t = recherche._ohne_kandidat, threading.Thread(target=buha)
+    monkeypatch.setattr(recherche, "_ohne_kandidat", lambda z: (t.start(), drin.wait(5), echt(z))[2])
+    lauf(m, None)
+    t.join()
+    assert [z["ausgang"] for z in zeilen(m)] == ["nicht_gefunden"]

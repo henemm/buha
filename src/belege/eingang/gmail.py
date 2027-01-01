@@ -232,13 +232,14 @@ def importiere(
     geprueft: Collection[str] = (),
     linkabruf=None,
     bestaetigung=None,
+    schutz=None,
 ) -> Bericht:
     """Ohne `regeln` kommt jeder Anhang mit passender Endung ins Archiv, außer seine
     Prüfsumme steht in `weglassen`. Mit `suche_mail` holt ein zweiter Suchlauf Mails ohne Anhang und
     nimmt die Mail selbst auf, wenn die Regeln sie als Beleg erkennen (#154). Mit `relevanz` (#163) beurteilt diese Stufe
     jeden unklaren Fund, dessen Prüfsumme nicht in `geprueft` steht; das Urteil steht in `Bericht.relevanz`. Mit `linkabruf`
     (#235, etwa `linkabruf.lade`) lädt die zweite Stufe die Datei hinter einem Rechnungslink; ohne ihn wird nichts geladen.
-    #350: `bestaetigung` (Fund → bool, nur aus der Nachsuche) reicht bis `beurteile_ohne_anhang`."""
+    #350: `bestaetigung` (Fund → bool, nur aus der Nachsuche) reicht bis `beurteile_ohne_anhang`. `schutz`: siehe `abschliesse`."""
     bericht = Bericht()
     kandidaten: list[Fund] = []
     for mid in _nachrichten_ids(service, suche_mit_zeitraum(suche, seit)):
@@ -253,7 +254,7 @@ def importiere(
         kandidaten += _mails_ohne_anhang(service, suche_mit_zeitraum(suche_mail, seit), archiv,
                                          regeln or erkennung.Regeln(), bekannt, bericht, weglassen, linkabruf,
                                          bestaetigung)
-    abschliesse(archiv, kandidaten, bericht, index_pfad, trocken, weglassen, relevanz, geprueft)
+    abschliesse(archiv, kandidaten, bericht, index_pfad, trocken, weglassen, relevanz, geprueft, schutz)
     return bericht
 
 
@@ -273,15 +274,43 @@ def vorpruefe(funde: list[Fund], empfangen: str, info: dict, endungen: list[str]
 
 
 def abschliesse(archiv: Archiv, kandidaten: list[Fund], bericht: Bericht, index_pfad: Path | None, trocken: bool,
-                weglassen: Collection[str], relevanz, geprueft: Collection[str]) -> None:
-    """Nimmt die Kandidaten auf (außer Weggelassenem) und legt unklare Funde der Relevanzstufe vor (#163)."""
-    for fund in kandidaten:
-        if sha256(fund.daten) not in weglassen:
-            nimm_fund(archiv, fund, bericht, index_pfad, trocken)
+                weglassen: Collection[str], relevanz, geprueft: Collection[str], schutz=None) -> None:
+    """Nimmt die Kandidaten auf (außer Weggelassenem) und legt unklare Funde der Relevanzstufe vor (#163). #503: `schutz()`
+    (`kern.archivierschutz`) hält die Schreibsperre um jedes neue Ablegen und nennt, was BuHa inzwischen weggelassen hat.
+    Die Datei hinter einem Rechnungslink folgt ihrer Mail: Ist die inzwischen weggelassen oder archiviert, hat BuHa entschieden."""
+    for gruppe in _mit_mail(kandidaten):
+        gruppe = [(sha256(f.daten), f) for f in gruppe]
+        mail = gruppe[-1][0]
+        if mail in weglassen:
+            continue
+        gruppe = [(h, f) for h, f in gruppe if h not in weglassen]
+        if schutz is None or trocken or all(archiv.existiert(meta_schluessel(h)) for h, _ in gruppe):  # nichts zu schreiben
+            for _, fund in gruppe:
+                nimm_fund(archiv, fund, bericht, index_pfad, trocken)
+            continue
+        with schutz() as jetzt_weg:
+            if len(gruppe) > 1 and (mail in jetzt_weg or archiv.existiert(meta_schluessel(mail))):
+                gruppe = gruppe[1:]
+            for h, fund in gruppe:
+                if h not in jetzt_weg:
+                    nimm_fund(archiv, fund, bericht, index_pfad)
     for fund, grund in bericht.unklar if relevanz is not None else ():
         h = sha256(fund.daten)
         if h not in geprueft and h not in bericht.relevanz:
             bericht.relevanz[h] = relevanz.beurteile(fund, grund)
+
+
+def _mit_mail(kandidaten: list[Fund]) -> Iterator[list[Fund]]:
+    """Je Kandidat eine Gruppe; die Datei hinter dem Link zusammen mit ihrer Mail, die `beurteile_ohne_anhang` gleich danach nennt."""
+    link = []
+    for fund in kandidaten:
+        if fund.teil_id == LINK_TEIL:
+            link = [fund]
+        else:
+            yield [*link, fund]
+            link = []
+    if link:
+        yield link
 
 
 def _belege(funde: list[Fund], archiv: Archiv, regeln, bekannt, bericht: Bericht, weglassen) -> list[Fund]:

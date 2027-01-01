@@ -221,8 +221,9 @@ eindeutig passenden Belegen zu (höchstens 15 Minuten; scheitert der Schritt, gi
 mit `belege kontieren` die Buchungsvorschläge in `daten/buchungen.sqlite` (ebenso höchstens 15 Minuten, ohne
 Erfolgsstempel bei Fehler) und prüft am Monatsersten zusätzlich das
 ganze Archiv. Offene Anhänge legt es nicht mehr in einem GitHub-Issue ab; sie stehen in BuHa unter
-„Aufgaben“. BuHa nimmt beim Archivieren, Weglassen und Rückgängigmachen dieselbe Sperre
-`daten/lauf.lock` wie der Lauf; läuft er gerade, meldet BuHa das und ändert nichts. Nur nach einem
+„Aufgaben“. BuHa bleibt während des Laufs benutzbar: Der Lauf hält `daten/lauf.lock` (nie zwei Läufe zugleich), die
+gemeinsame Schreibsperre `daten/schreiben.lock` aber nur, solange er wirklich schreibt; BuHa wartet so lange
+([ADR-0053](adr/0053-schreibsperre-und-laufsperre.md)). Nur nach einem
 vollständig gelungenen Lauf erneuert es `~/backups/belege-lauf.success`. Ist dieser Stempel älter
 als 26 Stunden, sollte das Server-Monitoring (außerhalb dieses Repos) warnen.
 

@@ -477,8 +477,8 @@ class Merkliste:
 
     @property
     def sperre(self) -> str:
-        """Die Datei, die auch scripts/taeglicher-lauf.sh sperrt."""
-        return os.path.join(os.path.dirname(str(self.konfig.zustand_pfad)), "lauf.lock")
+        """Die Schreibsperre, die der Lauf um jedes Schreiben hält (#503)."""
+        return os.path.join(os.path.dirname(str(self.konfig.zustand_pfad)), "schreiben.lock")
 
 
 def zahlung(finom_id: str, datum: str, betrag: int, gegenpartei: str | None = "Beispiel Software GmbH", zweck: str = "",
@@ -801,6 +801,14 @@ def scan_png(zeilen: list[str], dpi: int = 200) -> bytes:
 GRUSS_BEGRUENDUNG = "Private Weihnachtsgrüße ohne Bezug zur Buchhaltung."
 MOEGLICH_BEGRUENDUNG = "Könnte ein Rechnungsvorschlag sein."
 GRUSS_JPG = b"\xff\xd8\xff\xe0" + b"\x02" * (40 * 1024)  # erfundenes Foto, größer als ein Logo (30 KB)
+
+
+@pytest.fixture(autouse=True)
+def _kurz_auf_die_schreibsperre_warten(monkeypatch):
+    """#503: BuHa wartet im Betrieb länger auf ein laufendes Schreiben; Tests mit gehaltener Sperre sollen nicht trödeln."""
+    from belege.eingang import kern
+
+    monkeypatch.setattr(kern, "SCHREIB_WARTEN", 0.3, raising=False)
 
 
 @pytest.fixture(autouse=True)

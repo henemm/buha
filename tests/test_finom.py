@@ -796,7 +796,8 @@ async def test_ac11_rechte_600_und_700(tmp_path, umgebung, finom):
 
 # ---- AC-12: gemeinsame Sperre ----------------------------------------------------------------------------------
 
-async def test_ac12_dienst_bei_belegter_sperre_409(dienst_client, finom, umgebung):
+async def test_ac12_dienst_bei_belegter_sperre_409(dienst_client, finom, umgebung, monkeypatch):
+    monkeypatch.setattr("belege.dienst.FINOM_WARTEN", 0.3)
     c = dienst_client
     zurueck = await _bei_finom_bestaetigen((await _verbinden(c)).headers["Location"])
     vorher = umgebung.zugang_roh()
