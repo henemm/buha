@@ -1589,18 +1589,28 @@ async def test_57_ac7_fragezeichen_zeigt_alle_kuerzel_esc_schliesst(anhaenge_sei
     await expect(anhang_zeile(seite, "Beispiel Bahn")).to_be_focused()
 
 
-async def test_57_ac7_knopf_im_kopf_und_schliessen(belege_seite):
+async def test_510_tastenkuerzel_steht_im_konto_menue(belege_seite):
     seite = await belege_seite()
-    knopf_tk = seite.get_by_role("button", name="Tastenkürzel")
-    await expect(knopf_tk).to_be_visible()
-    assert (await knopf_tk.bounding_box())["x"] > BREIT[0] / 2  # #165: oben rechts neben „Konto“ (#266)
-    await knopf_tk.click()
+    await expect(seite.locator("#belegListe .zeile")).to_have_count(3)
+    await expect(seite.get_by_role("button", name="Tastenkürzel")).to_have_count(0)  # nicht mehr in der Kopfzeile
     dialog = seite.get_by_role("dialog", name="Tastenkürzel")
-    await expect(dialog).to_be_visible()
-    await dialog.get_by_role("button", name="Schließen", exact=True).click()
-    await expect(dialog).to_be_hidden()
-    await expect(knopf_tk).to_be_focused()
-    await hilfe_oeffnen(seite)  # auch in der Ansicht „Belege“
+    for wie in ("klick", "enter"):
+        menue = await konto_oeffnen(seite)
+        eintrag = menue.get_by_role("menuitem", name="Tastenkürzel")
+        await expect(eintrag).to_have_text("Tastenkürzel ?")
+        await expect(eintrag.locator("kbd")).to_have_text("?")
+        await expect(eintrag).to_have_attribute("title", "Tastenkürzel (?)")  # ADR-0017
+        if wie == "klick":
+            await eintrag.click()
+        else:
+            await eintrag.focus()
+            await seite.keyboard.press("Enter")
+        await expect(dialog).to_be_visible()
+        await expect(menue).to_be_hidden()
+        await dialog.get_by_role("button", name="Schließen", exact=True).click()
+        await expect(dialog).to_be_hidden()
+        await expect(konto_knopf(seite)).to_be_focused()
+    await hilfe_oeffnen(seite)  # die Taste ? öffnet weiter direkt
 
 
 # ---- #57 AC-8 --------------------------------------------------------------------------------------------------
@@ -1733,7 +1743,9 @@ async def test_57_ac10_handy_ohne_tastenzeichen_und_hinweis(anhaenge_seite):
     seite = await anhaenge_seite(groesse=HANDY)
     await expect(anhang_zeilen(seite)).to_have_count(3)
     await expect(seite.get_by_text(LISTHINWEIS, exact=True)).to_be_hidden()
-    await expect(seite.get_by_role("button", name="Tastenkürzel")).to_be_hidden()
+    await konto_oeffnen(seite)
+    await expect(seite.get_by_role("menuitem", name="Tastenkürzel")).to_be_hidden()
+    await seite.keyboard.press("Escape")
     await anhang_zeile(seite, "Beispiel Bahn").click()
     await expect(knopf(seite, "Archivieren")).to_be_visible()
     sichtbar = await seite.evaluate("[...document.querySelectorAll('kbd')].filter(k => k.getClientRects().length).length")
@@ -5055,20 +5067,30 @@ async def test_165_ac4_farben_wie_die_anderen_pwas(anhaenge_seite, schema):
     assert farbe == [["(prefers-color-scheme: light)", "#F2F4F0"], ["(prefers-color-scheme: dark)", "#111614"]]
 
 
-async def test_165_ac5_tastenkuerzel_knopf_nur_mit_maus(anhaenge_seite):
+async def test_165_ac5_tastenkuerzel_eintrag_nur_mit_maus(anhaenge_seite):
     seite = await anhaenge_seite()
     await expect(anhang_zeilen(seite)).to_have_count(3)
-    tk, ab = seite.get_by_role("button", name="Tastenkürzel"), konto_knopf(seite)  # #266: Konto statt Abmelden
-    await expect(tk).to_be_visible()
-    await expect(ab).to_be_visible()
-    t, a = await tk.bounding_box(), await ab.bounding_box()
-    assert t["x"] + t["width"] <= a["x"] and t["x"] > BREIT[0] / 2 and abs(t["y"] - a["y"]) <= 2 and a["y"] < 80
+    await konto_oeffnen(seite)
+    await expect(menuepunkt_tasten(seite)).to_be_visible()
+    await seite.keyboard.press("Escape")
     await hilfe_oeffnen(seite)  # die Taste ? öffnet weiter die Übersicht
     for groesse in ((1024, 1366), HANDY):  # Tablet und Handy mit Touch
         beruehrt = await anhaenge_seite(groesse=groesse, touch=True)
         await expect(anhang_zeilen(beruehrt)).to_have_count(3)
-        await expect(konto_knopf(beruehrt)).to_be_visible()
-        await expect(beruehrt.get_by_role("button", name="Tastenkürzel")).to_be_hidden()
+        menue = await konto_oeffnen(beruehrt)
+        await expect(menuepunkt_tasten(beruehrt)).to_be_hidden()
+        # #510: der verborgene Eintrag wird auch beim Blättern im Menü übersprungen
+        punkte = menue.get_by_role("menuitem")
+        await punkte.first.focus()
+        for i in range(1, await punkte.count()):
+            await beruehrt.keyboard.press("ArrowDown")
+            await expect(punkte.nth(i)).to_be_focused()
+        await beruehrt.keyboard.press("ArrowDown")
+        await expect(punkte.first).to_be_focused()
+
+
+def menuepunkt_tasten(seite):
+    return seite.get_by_role("menuitem", name="Tastenkürzel")
 
 
 @pytest.mark.parametrize("groesse", [BREIT, DESKTOP, HANDY], ids=["breit", "desktop", "handy"])
@@ -9459,6 +9481,7 @@ VERSION_ZEILE = "So heißt die Version, die du gerade benutzt."
 WAS_IST_NEU = re.compile(r"^\s*Was ist neu")  # der Pfeil „›“ dahinter gehört nicht zum Namen
 INSTALLIEREN_316 = "Als App installieren"  # #316 (BED-09): Menüpunkt zwischen „Claude“ und „Was ist neu“
 PUNKT_316 = re.compile(r"^\s*Als App installieren\s*$")
+PUNKT_510 = re.compile(r"^\s*Tastenkürzel \?\s*$")  # #510: zwischen „Claude“ und „Als App installieren“
 
 
 def konto_knopf(seite):
@@ -9550,7 +9573,7 @@ async def test_266_ac2_menue_mit_versionskopf_und_drei_punkten(buehne, monkeypat
     farbe = await menue.get_by_text(wort, exact=True).evaluate("e => getComputedStyle(e).color")
     assert farbe == AKZENT["hell"]
     await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"),  # #237 K4
-                                                              re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316 BED-09
+                                                              re.compile(r"^\s*Claude\s*$"), PUNKT_510, PUNKT_316,  # #316 BED-09
                                                               WAS_IST_NEU, re.compile(r"^\s*Abmelden\s*$")])
     # Der Kopf ist kein Menüpunkt und steht über den Punkten; das Menü steht rechtsbündig unter dem Knopf.
     kopf = await menue.get_by_text(wort, exact=True).bounding_box()
@@ -9575,6 +9598,8 @@ async def test_266_ac3_tastatur_oeffnen_wandern_und_esc(buehne):
     await expect(konto).to_have_attribute("aria-expanded", "true")
     await seite.keyboard.press("ArrowDown")  # #316 BED-09: Claude, Als App installieren, Was ist neu, Abmelden
     await expect(menuepunkt(seite, "Claude")).to_be_focused()
+    await seite.keyboard.press("ArrowDown")
+    await expect(menuepunkt(seite, "Tastenkürzel ?")).to_be_focused()  # #510
     await seite.keyboard.press("ArrowDown")
     await expect(menuepunkt(seite, INSTALLIEREN_316)).to_be_focused()
     await seite.keyboard.press("ArrowDown")
@@ -9714,7 +9739,7 @@ async def test_266_ac8_ohne_wort_ohne_kopf_punkte_bedienbar(aiohttp_server, aioh
     await kurz_warten_266(seite)
     await expect(menue.get_by_text("Version", exact=True)).to_be_hidden()
     await expect(menue.get_by_text(VERSION_ZEILE, exact=True)).to_be_hidden()
-    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_510, PUNKT_316,  # #316
                                                               WAS_IST_NEU, re.compile(r"^\s*Abmelden\s*$")])
     await menuepunkt(seite, "Was ist neu").click()
     dialog = seite.get_by_role("dialog", name="Was ist neu")
@@ -9842,7 +9867,7 @@ async def test_266_ac4_tab_im_menue_geht_vom_knopf_aus_weiter(belege_seite):
         await expect(konto_menue(seite)).to_be_hidden()
         assert not await seite.evaluate(imkonto), (taste, await seite.evaluate("document.activeElement.outerHTML.slice(0, 120)"))
     if len(tasten) == 2:
-        await expect(seite.get_by_role("button", name="Tastenkürzel")).to_be_focused()  # das Element vor „Konto“
+        await expect(seite.get_by_role("button", name=texte_de.TEXTE["geben.knopf"])).to_be_focused()  # das Element vor „Konto“
 
 
 # ---- #237: „Auf Neueres prüfen“ und „Aktualisieren“ im Konto-Menü (docs/specs/fast/versionszeile-pruefen-aktualisieren.md)
@@ -9977,7 +10002,7 @@ async def test_237_ac1_block_unter_dem_versionskopf_vor_was_ist_neu(helfer_diens
     await expect(status).to_have_text("")  # in Ruhe keine Statuszeile
     await frei_237(knopf)
     await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Auf Neueres prüfen\s*$"),
-                                                              re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+                                                              re.compile(r"^\s*Claude\s*$"), *([PUNKT_510] if await seite.locator("#tasten").is_visible() else []), PUNKT_316,  # #316
                                                               WAS_IST_NEU, re.compile(r"^\s*Abmelden\s*$")])
     assert await seite.evaluate(LAGE_237) == {"imMenue": True, "nachKopf": True, "vorNeu": True, "knopfNachStatus": True,
                                               "art": "button", "rolle": "menuitem", "marke": "BUTTON DIV",
@@ -10035,7 +10060,7 @@ async def test_237_ac1_ohne_helfer_kein_block_menue_wie_266(aiohttp_server, aioh
     await kurz_warten_266(seite)
     await expect(seite.locator("#versionBlock")).to_have_count(1)  # das Markup steht da, bleibt aber verborgen
     await expect(seite.locator("#versionBlock")).to_be_hidden()
-    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316,  # #316
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_510, PUNKT_316,  # #316
                                                               WAS_IST_NEU, re.compile(r"^\s*Abmelden\s*$")])
     await konto_knopf(seite).click()
     await expect(menue).to_be_hidden()
@@ -10434,7 +10459,7 @@ async def test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten(geraet_316):
     seite = await geraet_316(RECHNER_CHROME)
     await expect(seite.locator("#installieren")).to_be_hidden()  # von selbst kommt am Rechner keine Karte (#285)
     menue = await konto_oeffnen(seite)
-    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_316, WAS_IST_NEU,
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), PUNKT_510, PUNKT_316, WAS_IST_NEU,
                                                               re.compile(r"^\s*Abmelden\s*$")])
     punkt = menuepunkt(seite, INSTALLIEREN_316)
     await expect(punkt).to_have_attribute("id", "kontoInstallieren")
@@ -10443,12 +10468,12 @@ async def test_316_ac1_rechner_menue_reihenfolge_und_pfeiltasten(geraet_316):
     await expect(menue).to_be_hidden()
     await konto_knopf(seite).focus()
     await seite.keyboard.press("Enter")
-    reihe = ["Claude", INSTALLIEREN_316, "Was ist neu", "Abmelden", "Claude"]
+    reihe = ["Claude", "Tastenkürzel ?", INSTALLIEREN_316, "Was ist neu", "Abmelden", "Claude"]
     await expect(menuepunkt(seite, reihe[0])).to_be_focused()
     for name in reihe[1:]:
         await seite.keyboard.press("ArrowDown")
         await expect(menuepunkt(seite, name)).to_be_focused()
-    for name in ["Abmelden", "Was ist neu", INSTALLIEREN_316, "Claude"]:
+    for name in ["Abmelden", "Was ist neu", INSTALLIEREN_316, "Tastenkürzel ?", "Claude"]:
         await seite.keyboard.press("ArrowUp")
         await expect(menuepunkt(seite, name)).to_be_focused()
     await seite.keyboard.press("Escape")
@@ -10562,7 +10587,7 @@ async def test_316_ac7_installierte_app_ohne_menuepunkt(geraet_316, ua, wie):
     menue = await konto_oeffnen(seite)
     await expect(seite.locator("#kontoInstallieren")).to_have_count(1)
     await expect(seite.locator("#kontoInstallieren")).to_be_hidden()
-    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), WAS_IST_NEU,
+    await expect(menue.get_by_role("menuitem")).to_have_text([re.compile(r"^\s*Claude\s*$"), *([PUNKT_510] if await seite.locator("#tasten").is_visible() else []), WAS_IST_NEU,
                                                               re.compile(r"^\s*Abmelden\s*$")])
     await konto_knopf(seite).click()
     await expect(menue).to_be_hidden()
@@ -10570,8 +10595,13 @@ async def test_316_ac7_installierte_app_ohne_menuepunkt(geraet_316, ua, wie):
     await seite.keyboard.press("Enter")
     await expect(menuepunkt(seite, "Claude")).to_be_focused()
     await seite.keyboard.press("ArrowDown")
+    if await seite.locator("#tasten").is_visible():  # #510: nur am Rechner
+        await expect(menuepunkt(seite, "Tastenkürzel ?")).to_be_focused()
+        await seite.keyboard.press("ArrowDown")
     await expect(menuepunkt(seite, "Was ist neu")).to_be_focused()
     await seite.keyboard.press("ArrowUp")
+    if await seite.locator("#tasten").is_visible():
+        await seite.keyboard.press("ArrowUp")
     await expect(menuepunkt(seite, "Claude")).to_be_focused()
     await seite.keyboard.press("Escape")
 

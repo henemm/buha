@@ -60,3 +60,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0052](0052-abweichung-beim-zuordnen-bestaetigen.md) | Weicht ein von Hand zugeordneter Beleg nach Datum oder Betrag klar von der Zahlung ab (feste Regeln), wird erst nach „Trotzdem zuordnen“ geschrieben; ein Weg für alle Handgriffe | 2026-12-31 |
 | [0053](0053-schreibsperre-und-laufsperre.md) | Zwei Sperren: `lauf.lock` verhindert zwei Läufe zugleich, `schreiben.lock` schützt nur das Schreiben; BuHa bleibt während eines Laufs benutzbar, bei gleichzeitiger Änderung gilt BuHa | 2027-01-01 |
 | [0054](0054-haeufiger-abruf.md) | Bank und Postfächer alle 10 Minuten abrufen und Neues zuordnen, ohne Claude; Nachsuche, Claude und Prüfung bleiben täglich; baut auf [ADR-0053](0053-schreibsperre-und-laufsperre.md) auf | 2027-01-01 |
+| [0055](0055-tastenkuerzel-im-konto-menue.md) | „Tastenkürzel“ steht im Konto-Menü, nicht mehr in der Kopfzeile | 2027-01-01 |

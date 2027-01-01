@@ -143,6 +143,8 @@ TEXTE = {
     "notiz.46.punkt.1": "BuHa erkennt das an der gleichen Datei. Solche Zahlungen stehen nicht mehr bei den Aufgaben und kommen nicht noch einmal ins Paket.",
     "notiz.47.satz": "Neue Anhänge prüft BuHa jetzt in den Minuten, nachdem sie angekommen sind.",  # #508
     "notiz.47.punkt.1": "Auch einige Hinweise, die noch vom täglichen Lauf sprachen, stimmen jetzt.",
+    "notiz.48.satz": "„Tastenkürzel“ findest du jetzt im Menü „Konto“.",  # #510
+    "notiz.48.punkt.1": "Die Taste ? öffnet die Übersicht weiter direkt.",
     "mail.code.betreff": "{code} ist dein BuHa-Code",
     "mail.code.titel": "Dein Anmeldecode für BuHa",
     "mail.code.code": "Dein Code: {code}",
@@ -275,7 +277,7 @@ TEXTE = {
     "frage.satz": "Das lässt sich nicht rückgängig machen.",
     "frage.ja": "Ja, archivieren",
     "frage.nein": "Abbrechen",
-    "tasten.knopf": "{?} Tastenkürzel",
+    "tasten.knopf": "Tastenkürzel {?}",
     "hilfe.titel": "Tastenkürzel",
     "hilfe.zu": "Schließen",
     "hilfe.liste": "Liste",
