@@ -1627,6 +1627,15 @@ def test_438_still_meldet_abgelaufene_links_nicht_aber_neue(tmp_path, capsys, mo
     assert "nicht ladbar" in capsys.readouterr().out  # ohne --still wie bisher
 
 
+def test_504_still_meldet_weggelassenes_nicht(tmp_path, capsys, monkeypatch):
+    from belege import linkreparatur
+
+    cfg, _ = _linkfall_278(tmp_path, monkeypatch)
+    monkeypatch.setattr(linkreparatur, "nachladen", lambda *_a, **_k: [("Mail_erfunden.eml", "in BuHa weggelassen")])
+    assert main(cfg + ["link-nachladen", "--still"]) == 0 and "weggelassen" not in capsys.readouterr().out
+    assert main(cfg + ["link-nachladen"]) == 0 and "in BuHa weggelassen" in capsys.readouterr().out
+
+
 def test_438_still_meldet_nachgeladenes(tmp_path, capsys, monkeypatch):
     cfg, _ = _linkfall_278(tmp_path, monkeypatch)
     assert main(cfg + ["link-nachladen", "--still"]) == 0

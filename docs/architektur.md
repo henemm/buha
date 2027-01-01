@@ -171,7 +171,7 @@ Zeile erreichbar ist (#202; nur Oberfläche in `src/belege/web/`, keine Änderun
   Merkliste streichen. `…/weglassen`: nie archivieren, nie wieder vorlegen. `…/zurueck`: macht ein Weglassen rückgängig
   (nur bei Stand „weggelassen“, solange die Mail noch im Postfach liegt). Nach einem Archivieren gibt es kein Rückgängig.
 - **Zwei Sperren (#503, [ADR-0053](adr/0053-schreibsperre-und-laufsperre.md)):** `daten/lauf.lock` heißt „ein Lauf zugleich“:
-  Das Skript des täglichen Laufs hält sie durchgehend und gibt das mit `BELEGE_SPERRE_GEHALTEN=1` an `belege` weiter (#52);
+  Die Skripte des täglichen Laufs und des häufigen Abrufs (#504) halten sie durchgehend und geben das mit `BELEGE_SPERRE_GEHALTEN=1` an `belege` weiter (#52);
   sonst nehmen sie die schreibenden Befehle selbst (belegt: Abbruch mit Rückgabewert 3). `daten/schreiben.lock`
   (`kern.schreibsperre`) schützt das Schreiben selbst: BuHa hält sie um jede Änderung, der Lauf nur um jedes Ablegen, das
   Zusammenführen von `zustand.json` und das Zuordnen; `entscheiden`, `ordner`, `datei` und `index` halten beide ganz.
@@ -382,6 +382,14 @@ Erneuerungsschlüssel wird sofort gespeichert. Fehlt der Zugang oder lehnt Finom
 Die Autorisierung sendet keinen Parameter `resource` (die Verbindung gelingt ohne). Lehnt Finom den Rücksprung ab
 (#103), protokolliert der Dienst nur den Ablehnungsgrund, ohne Werte (keine Codes, `state` oder Schlüssel), und zeigt
 eine lesbare deutsche Seite statt eines rohen Fehlers.
+
+### Häufiger Abruf (#504)
+
+`belege abruf` (`src/belege/abruf.py`, [ADR-0054](adr/0054-haeufiger-abruf.md)) läuft alle 10 Minuten über
+`scripts/haeufiger-lauf.sh`: Bank, Firmenpostfach, Gmail, dann `zuordnen` und `kontieren`. Er nutzt dieselben Befehle wie der
+tägliche Lauf, aber ohne Claude. Unter `abruf` in `zustand.json` merkt er sich nach Erfolg: `imap` und `gmail` (Kennungen der
+Mails im zuletzt verarbeiteten Suchfenster; ohne neue wird keine Mail geladen), `zugeordnet` (Fingerabdruck aus Index und
+Kontobewegungen; unverändert entfällt die Zuordnung) und `bank_pause_bis` (nach 429 von Finom eine Stunde).
 
 ### Zuordnung Zahlung ↔ Beleg (#19)
 

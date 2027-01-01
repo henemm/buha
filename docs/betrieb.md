@@ -216,7 +216,7 @@ Der tägliche Lauf holt nach `gmail` die Kontobewegungen mit `belege finom` (#18
 verbunden“. Der Zugang liegt in `~/henemm-buchfuhrung/daten/finom.json` (Rechte 600, nicht im Repo).
 
 Exit-Codes von `belege finom`: 0 erfolgreich, 1 Fehler bei Finom (Netz, 5xx, unbekannte Antwort), 3 Sperre belegt,
-4 Zugang fehlt oder abgelaufen. Bei 4 (und 1) setzt der Lauf keinen Erfolgsstempel, und `check_belege` warnt nach 26
+4 Zugang fehlt oder abgelaufen, 5 zu viele Anfragen (429). Bei 1, 4 und 5 setzt der Lauf keinen Erfolgsstempel, und `check_belege` warnt nach 26
 Stunden; im Protokoll `~/backups/belege-lauf.log` steht „Finom-Zugang fehlt oder ist abgelaufen“, dann neu verbinden wie
 oben. Läuft gerade der tägliche Lauf, antwortet das Verbinden mit 409; später erneut versuchen.
 
