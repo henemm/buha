@@ -28,7 +28,7 @@ from aiohttp.web_log import AccessLogger
 from aiohttp.http_exceptions import PayloadEncodingError
 from aiohttp.web_protocol import RequestPayloadError
 
-from . import abgleich, abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, kurse, mailfassung, manifest, oauth, ohne_buchung, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zuordnung
+from . import abgleich, abrufweg_ticket, anhanghinweis, anmeldung, archiv, auslesen, belegpruefung, buchung_gespraech, buchungen, config, eigenbeleg, erkennung, geraetelog, hinweis, hinweis_claude, hinweis_suche, konnektor, kontierung, kurse, mailfassung, manifest, oauth, ohne_buchung, pdf, recherche, steuerbuero, texte_de, uebergaben, versionswort, vorlage, zahlungshinweis, zahlungsstand, zuordnung
 from .eingang import gmail, imap, kern, linkabruf, nachsuche
 from .eingang import finom
 from .datev import quartal as quartal_mod
@@ -448,28 +448,33 @@ def _eigenbeleg_zahlungen(k, bis: str) -> list[dict]:
 _OHNE_BUCHUNG = {ohne_buchung.VOR_START: "start", ohne_buchung.OHNE_DATUM: "datum", ohne_buchung.UNBEKANNT: "art"}
 
 
-def _ohne_buchung(anfrage: web.Request) -> list[dict]:
+def _lies_ohne_buchung(anfrage: web.Request) -> list[dict]:
     """#492: Zahlungen bis heute mit einem Beleg, den kein Lauf bucht (`ohne_buchung.lies` ohne „Buchung folgt“), in den Feldern
     von `_offene_zahlungen`, dazu `beleg`: der Beleg mit Datum und Betrag, warum nicht gebucht wird (`grund`, `ab`), ob er zu
-    einer Sammelzahlung gehört und welche Datei nach „Ersetzen zurücknehmen“ wieder gilt (`ersetzt`). Nur lesend; Fehler beim Lesen ergeben keine."""
+    einer Sammelzahlung gehört und welche Datei nach „Ersetzen zurücknehmen“ wieder gilt (`ersetzt`). Nur lesend; Fehler beim Lesen kommen als Ausnahme."""
     if (k := anfrage.app[KONFIG]) is None:
         return []
     heute = datetime.fromtimestamp(anfrage.app[ANMELDUNG].jetzt(), _BERLIN).date()
-    try:
-        zeilen = [(z, b) for z in ohne_buchung.lies(k, k.zuordnung_ab or "", heute)
-                  if (b := next((x for x in z["belege"] if x["grund"] in _OHNE_BUCHUNG), None))]
-        if not zeilen:
-            return []
-        namen = {e.sha256: e.dateiname for e in manifest.lese_index(k.index_pfad)}
-        angaben = buchungen.lies_angaben(_bewegungen(k))
-        vorige = zuordnung.lies_vorige(_bewegungen(k), [z["finom_id"] for z, _ in zeilen])
-    except (sqlite3.Error, OSError, ValueError):
+    zeilen = [(z, b) for z in ohne_buchung.lies(k, k.zuordnung_ab or "", heute)
+              if (b := next((x for x in z["belege"] if x["grund"] in _OHNE_BUCHUNG), None))]
+    if not zeilen:
         return []
+    namen = {e.sha256: e.dateiname for e in manifest.lese_index(k.index_pfad)}
+    angaben = buchungen.lies_angaben(_bewegungen(k))
+    vorige = zuordnung.lies_vorige(_bewegungen(k), [z["finom_id"] for z, _ in zeilen])
     return [{**{n: z[n] for n in ("finom_id", "datum", "betrag", "gegenpartei", "zweck")}, "vorschlaege": [], "beleg": {
         "sha256": b["sha256"], "dateiname": namen[b["sha256"]], "datum": a.datum or a.leistungsdatum,
         "betrag": int(abs(a.brutto) * 100) if a.brutto is not None else None, "waehrung": a.waehrung or "EUR",
         "grund": _OHNE_BUCHUNG[b["grund"]], "ab": k.zuordnung_ab, "sammel": z["sammel"], "ersetzt": namen.get(vorige.get(z["finom_id"], [None])[0])}}
         for z, b in reversed(zeilen) if b["sha256"] in namen and (a := angaben[b["sha256"]])]
+
+
+def _ohne_buchung(anfrage: web.Request) -> list[dict]:
+    """`_lies_ohne_buchung` für die Web-App: Fehler beim Lesen ergeben keine."""
+    try:
+        return _lies_ohne_buchung(anfrage)
+    except (sqlite3.Error, OSError, ValueError):
+        return []
 
 
 def _regeln(k) -> list[dict]:
@@ -1045,15 +1050,15 @@ def _offene_buchungen(k) -> tuple[list[dict], dict, list[dict]]:
 
 
 @contextlib.contextmanager
-def _buchungsfehler():
-    """#97: Fehler der Datenbank -> konnektor.Fehler: Lauf belegt „lauf“, sonst „buchungen“ (nicht lesbar)."""
+def _buchungsfehler(wort: str = "buchungen"):
+    """#97: Fehler der Datenbank -> konnektor.Fehler: Lauf belegt „lauf“, sonst `wort` (nicht lesbar)."""
     try:
         yield
     except sqlite3.OperationalError as ex:
         belegt = "locked" in str(ex) or "busy" in str(ex)
-        raise konnektor.Fehler("lauf" if belegt else "buchungen") from None
+        raise konnektor.Fehler("lauf" if belegt else wort) from None
     except (sqlite3.Error, OSError, ValueError):
-        raise konnektor.Fehler("buchungen") from None
+        raise konnektor.Fehler(wort) from None
 
 
 def _buchungen_fuer_claude(app: web.Application, k):
@@ -1077,6 +1082,16 @@ def _buchungen_fuer_claude(app: web.Application, k):
             except ValueError as ex:  # zwischen Finden und Speichern anderswo entschieden, oder Wert außerhalb der Auswahl
                 raise konnektor.Fehler("buchung.stand" if "entschieden" in str(ex) else "buchung.auswahl") from None
     return lesen, entscheiden
+
+
+def _zahlungen_fuer_claude(app: web.Application, k):
+    """#511: alle Kontobewegungen mit dem Stand der Web-App (`zahlungsstand.lies`), für den Konnektor; nur lesend."""
+    def lesen() -> list[dict]:
+        anfrage = SimpleNamespace(app=app)
+        with _buchungsfehler("zahlungen"):
+            ohne = {z["finom_id"]: z["beleg"]["grund"] for z in _lies_ohne_buchung(anfrage)}
+            return zahlungsstand.lies(_bewegungen(k), k.zuordnung_ab, _bis_zahlungen(anfrage), ohne)
+    return lesen
 
 
 def _stimmt_nicht_fuer_claude(app: web.Application, k):
@@ -2587,7 +2602,8 @@ async def mcp(anfrage: web.Request) -> web.Response:
     k, e = anfrage.app[KONFIG], anfrage.app[ANMELDUNG].e
     lesen, entscheiden = _buchungen_fuer_claude(anfrage.app, k)
     zugang = konnektor.Zugang(k, e.basis, entscheiden=_entscheiden_fuer_claude(anfrage.app, k), nur_lesen=e.nur_lesen,
-                              buchungen=lesen, buchung=entscheiden, stimmt_nicht=_stimmt_nicht_fuer_claude(anfrage.app, k))
+                              buchungen=lesen, buchung=entscheiden, stimmt_nicht=_stimmt_nicht_fuer_claude(anfrage.app, k),
+                              zahlungen=_zahlungen_fuer_claude(anfrage.app, k))
     antwort = await asyncio.to_thread(konnektor.antwort, zugang, nachricht)
     if antwort is None:
         return web.Response(status=202)  # Mitteilung ohne id: angenommen, nichts zu sagen

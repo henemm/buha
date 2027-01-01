@@ -7820,7 +7820,7 @@ WORTLAUTE_365 = {  # #365: Knopf „Eigenbeleg erstellen“ an der Zahlung
 
 WORTLAUTE_284 = {  # Wortlaut aus der Spec (docs/specs/fast/claude-zugaenge.md)
     "claude.titel": "Claude",
-    "claude.unter": "Claude kann über diese Verbindungen Belege lesen und offene Anhänge nach deinem Ja ablegen.",
+    "claude.unter": "Claude kann über diese Verbindungen Belege und Kontobewegungen lesen und offene Anhänge nach deinem Ja ablegen.",
     "claude.verbindungen": "Verbindungen", "claude.seit": "Verbunden am {datum}",
     "claude.zuletzt": "Zuletzt genutzt am {datum}", "claude.keine": "Noch keine Verbindung.", "claude.trennen": "Trennen",
     "claude.frage": "Verbindung vom {datum} trennen? Claude kann über sie danach nichts mehr in BuHa lesen oder ändern. "
@@ -8639,6 +8639,8 @@ WORTLAUTE_492 = {
     "notiz.46.punkt.1": "BuHa erkennt das an der gleichen Datei. Solche Zahlungen stehen nicht mehr bei den Aufgaben und kommen nicht noch einmal ins Paket.",
     "notiz.47.satz": "Neue Anhänge prüft BuHa jetzt in den Minuten, nachdem sie angekommen sind.",  # #508
     "notiz.47.punkt.1": "Auch einige Hinweise, die noch vom täglichen Lauf sprachen, stimmen jetzt.",
+    "notiz.48.satz": "In der Claude-App kannst du jetzt nach Kontobewegungen fragen.",  # #511
+    "notiz.48.punkt.1": "Claude findet sie nach Zeitraum, Name oder Betrag und sagt dir, ob ein Beleg da ist. Ändern kann Claude daran nichts.",
     "abweichung.datum": "Das Datum des Belegs liegt weit vom Zahltag entfernt.",
     "abweichung.betrag": "Der Betrag des Belegs passt nicht zur Zahlung.",
     "abweichung.beides": "Datum und Betrag des Belegs passen nicht zur Zahlung.",

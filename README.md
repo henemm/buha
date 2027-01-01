@@ -96,7 +96,7 @@ Original unverändert in einem neuen Fenster; das Archiv wird dabei nur gelesen.
 die Claude-App (MCP; lesend: `offene_anhaenge`, `belege_monat`, `beleg_lesen`, `weggelassene_anhaenge`; nach dem Ja des Nutzers:
 `anhang_archivieren`, `anhang_weglassen`, `anhang_zurueckholen` über denselben Weg wie die Knöpfe, #17, ADR-0010; Buchungen
 prüfen, #97: lesend `offene_buchungen`, `buchungsauswahl`, nach dem Ja des Nutzers `buchung_entscheiden` wie „Stimmt so“ und
-„Ändern“ in der Prüfansicht, #378: `buchung_stimmt_nicht` und `buchung_stimmt_nicht_zurueck` wie „Stimmt nicht“ und „Rückgängig“; Löschen gibt es nicht), nur mit Zugangsschlüssel (OAuth 2.1 mit PKCE, #16: `/register`, `/token` und die
+„Ändern“ in der Prüfansicht, #378: `buchung_stimmt_nicht` und `buchung_stimmt_nicht_zurueck` wie „Stimmt nicht“ und „Rückgängig“; Kontobewegungen suchen, #511: lesend `kontobewegungen_suchen`; Löschen gibt es nicht), nur mit Zugangsschlüssel (OAuth 2.1 mit PKCE, #16: `/register`, `/token` und die
 Metadaten unter `/.well-known/…`; #66: Zustimmungsseite `/authorize`, nach der Anmeldung in der Web-App „Erlauben“ oder „Abbrechen“; #284: das Fenster „Claude“ in der Web-App listet die Verbindungen, trennt einzelne und zeigt die Adresse zum Einrichten), siehe [docs/architektur.md](docs/architektur.md#konnektor-für-die-claude-app-15). Den Archivzugang liest der Dienst aus
 `BUHA_KONFIG`:
 
