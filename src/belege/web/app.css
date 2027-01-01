@@ -198,7 +198,6 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .kuerzel kbd{margin-right:4px;color:var(--ink);background:var(--col);border-color:var(--line)}
 .ohne-buchstaben kbd.buchstabe{display:none}
 .listhinweis{margin:12px 4px;color:var(--muted);font-size:.8125rem}
-.tk{border:0;background:var(--surface);box-shadow:var(--shadow);border-radius:99px;color:var(--muted);font-weight:600;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px}
 .frage{margin-top:18px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px;border-left:3px solid var(--warn)}
 .frage b{display:block;font:700 1.0625rem/1.2 var(--f-display)}
 .frage > span{color:var(--muted)}
@@ -245,8 +244,8 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .knipser::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
 .knipser:checked{background:var(--accent)}
 .knipser:checked::after{left:19px}
-@media (max-width:899px){ .page kbd,.tk,.listhinweis{display:none} }
-@media not all and (hover:hover) and (pointer:fine){ .tk{display:none} } /* #165: Knopf nur mit Maus oder Trackpad */
+@media (max-width:899px){ .page kbd,.konto-menue .tk,.listhinweis{display:none} }
+@media not all and (hover:hover) and (pointer:fine){ .konto-menue .tk{display:none} } /* #165, #510: Eintrag nur mit Maus oder Trackpad */
 
 /* Offene Zahlungen (#84, Entwurf A): zweite Gruppe in der Liste, Auswahlknöpfe im Detail */
 .detail[hidden]{display:none!important}

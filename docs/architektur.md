@@ -57,7 +57,7 @@ als 60 Tage ist. Nachlesen auf dem Server direkt per `sqlite3` ([docs/betrieb.md
 Dialog und Tastenzeichen in `index.html` und `app.css`, Wortlaute im Textkatalog). Pfeil runter/hoch oder J/K wählen den
 nächsten/vorherigen Eintrag, Pos1/Ende den ersten/letzten, Enter oder O öffnen Original bzw. Anhang, `/` springt ins
 Suchfeld (Esc zurück zur Liste), W lässt einen Anhang weg, Z macht das rückgängig, A fragt erst „Wirklich archivieren?“ und
-archiviert erst nach Enter oder Klick (Archiv bleibt unveränderbar, ADR-0008). `?` oder „Tastenkürzel“ im Kopf
+archiviert erst nach Enter oder Klick (Archiv bleibt unveränderbar, ADR-0008). `?` oder „Tastenkürzel“ im Konto-Menü (ADR-0055)
 öffnet die Übersicht mit dem Schalter „Buchstaben-Kürzel ausschalten“ (im Browser gespeichert; Pfeile, Pos1/Ende, Enter,
 Esc und `?` wirken weiter). In Eingabefeldern, mit Strg/Cmd/Alt und bei offenem Dialog lösen Kürzel nichts aus. Tastenzeichen
 an den Knöpfen und der Listenhinweis erscheinen nur ab 900 px Breite. Spec: [docs/specs/fast/tastaturbedienung.md](specs/fast/tastaturbedienung.md).
