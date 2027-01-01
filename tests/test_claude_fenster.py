@@ -18,7 +18,7 @@ TAG = 86400
 SEIT = datetime(2030, 3, 14, 23, 30, tzinfo=timezone.utc).timestamp()
 ZULETZT = SEIT + 2 * TAG  # 16.03.2030 23:30 UTC
 SEIT_TEXT, ZULETZT_TEXT = "Verbunden am 15.03.2030", "Zuletzt genutzt am 17.03.2030"
-UNTER = "Claude kann über diese Verbindungen Belege lesen und offene Anhänge nach deinem Ja ablegen."
+UNTER = "Claude kann über diese Verbindungen Belege und Kontobewegungen lesen und offene Anhänge nach deinem Ja ablegen."
 KEINE = "Noch keine Verbindung."
 FRAGE = ("Verbindung vom 15.03.2030 trennen? Claude kann über sie danach nichts mehr in BuHa lesen oder ändern. "
          "Du kannst Claude später neu verbinden.")

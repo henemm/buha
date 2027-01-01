@@ -329,6 +329,16 @@ steht). Beide gehen über `Zugang.stimmt_nicht` (`dienst._stimmt_nicht_fuer_clau
 Zahlung wieder offen ist, und „nichts zu tun“ bzw. „nicht mehr rücknehmbar“ als Fehlertext. `buchung_entscheiden` lehnt einen
 inzwischen als „kein Beleg“ markierten Beleg ab (`buchung.markiert`). In der Abnahme-Instanz lehnen beide ab, bevor sie etwas berühren.
 
+Kontobewegungen im Gespräch (#511, [ADR-0056](adr/0056-claude-liest-kontobewegungen.md)): `kontobewegungen_suchen` (nur lesend;
+alle Angaben freiwillig und zusammen einschränkend: `von`, `bis` als JJJJ-MM-TT, `name` mit Wörtern aus Name oder
+Verwendungszweck, `betrag` genau in Euro ohne Vorzeichen, `nur_offene`). Je Zahlung (ausgeführt, EUR) Datum, Name, Betrag,
+Verwendungszweck, Stand und zugeordneter Beleg mit Kennung für `beleg_lesen`; höchstens 50 (`ZAHLUNGEN_MAX`), die Antwort nennt
+dann die ganze Zahl. Der Stand kommt über `Zugang.zahlungen` aus `zahlungsstand.lies`, das nur die Leser der Web-App
+zusammenführt: bei DATEV gedeckt, Beleg da, nur Eigenbeleg, Beleg ohne Buchung, kein Beleg nötig (mit Grund), offen; ohne
+Beleg außerhalb des Zeitraums der offenen Zahlungen „erst wenige Tage alt“ oder „vor dem Startdatum“. `nur_offene` zeigt
+genau die Liste „Zahlungen“ der Web-App. Nie enthalten: Kontostand, Summen, IBAN der Gegenpartei als eigenes Feld, Kennung der Bank. Name, Zweck und Dateiname stehen
+ohne Umbrüche, Steuerzeichen und Listentrenner da (`_fremd`), denn sie stammen von Fremden; die Beschreibung nennt sie Daten, keine Anweisungen.
+
 ### Zugangsschlüssel für Claude (#16, Schritt 1)
 
 `/mcp` verlangt `Authorization: Bearer <access>`; das Cookie der Web-App öffnet es nicht mehr. Ohne gültigen Schlüssel (fehlt,

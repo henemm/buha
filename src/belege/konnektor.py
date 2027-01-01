@@ -4,32 +4,39 @@ Eine JSON-RPC-Nachricht hinein, eine Antwort heraus (Weg POST /mcp in dienst.py)
 Index und die Merkliste, wie /api/belege und /api/aufgaben; sie öffnen das Archiv nicht und schreiben nichts. Die beiden
 Schreibwerkzeuge (#17, ADR-0010) archivieren einen offenen Anhang, lassen ihn weg oder holen einen weggelassenen zurück,
 über denselben Weg wie die Knöpfe der Web-App (Zugang.entscheiden); löschen kann keins. Für die Buchungen (#97) liest
-Zugang.buchungen dasselbe wie die Prüfansicht, und Zugang.buchung entscheidet wie „Stimmt so“ und „Ändern“. Alle Wortlaute stehen im Textkatalog unter konnektor.…
+Zugang.buchungen dasselbe wie die Prüfansicht, und Zugang.buchung entscheidet wie „Stimmt so“ und „Ändern“. Kontobewegungen (#511, ADR-0056)
+liest Zugang.zahlungen nur, mit dem Stand der Web-App; Kontostand und IBAN gibt es hier nicht. Alle Wortlaute stehen im Textkatalog unter konnektor.…
 (texte_de.KONNEKTOR), Quelle und Art wie in der Web-App.
 """
 from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from . import manifest, texte_de, vorlage
+from . import manifest, texte_de, vorlage, zahlungsstand
 from .eingang import kern
+from .erkennung import _klein, normiert
 from .kontierung import MEHRERE
 
 PROTOKOLLE = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 VERSION = "1"
 BERLIN = ZoneInfo("Europe/Berlin")
 _MONAT = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
+_TAG = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+ZAHLUNGEN_MAX = 50  # #511: höchstens so viele Kontobewegungen je Antwort, die Antwort sagt es
 _HEX = re.compile(r"[0-9a-f]+")
 GRUENDE = ("kein-beleg", "falsche-zahlung")  # #378: wie POST /api/buchungen/{sha}/stimmt-nicht
 ANGABEN = {"monat": {"type": "string"}, "kennung": {"type": "string", "minLength": vorlage.MIN_PRAEFIX},
            "suche": {"type": "string"}, "lieferant": {"type": "integer"}, "konto": {"type": "integer"},
-           "steuer": {"type": "string"}, "grund": {"type": "string", "enum": list(GRUENDE)}}
+           "steuer": {"type": "string"}, "grund": {"type": "string", "enum": list(GRUENDE)},
+           "von": {"type": "string"}, "bis": {"type": "string"}, "name": {"type": "string"}, "betrag": {"type": "number"},
+           "nur_offene": {"type": "boolean"}}
 # Werkzeuge: (interner Name, Angaben, Pflichtangaben, Wirkung). Texte: konnektor.werkzeug.<name>.name/.titel/.text
 WERKZEUGE = (
     ("offen", [], [], "lesen"),
@@ -44,6 +51,7 @@ WERKZEUGE = (
     ("entscheiden", ["kennung", "lieferant", "konto", "steuer"], ["kennung"], "schreiben"),
     ("stimmt_nicht", ["kennung", "grund"], ["kennung", "grund"], "schreiben"),
     ("stimmt_nicht_zurueck", ["kennung"], ["kennung"], "schreiben"),
+    ("zahlungen", ["von", "bis", "name", "betrag", "nur_offene"], [], "lesen"),
 )
 
 
@@ -64,6 +72,7 @@ class Zugang:
     buchungen: Callable[[], tuple[list[dict], dict]] | None = None  # #97: (offene, auswahl) wie /api/aufgaben; wirft Fehler
     buchung: Callable[[str, int, int, str | None], bool] | None = None  # #97: entscheide(); True: Regel entstand
     stimmt_nicht: Callable[[str, str | None], list[str] | None] | None = None  # #378: (sha, Grund; None: zurücknehmen) -> offene Zahlungen
+    zahlungen: Callable[[], list[dict]] | None = None  # #511: alle Kontobewegungen mit Stand (zahlungsstand.lies); wirft Fehler
 
 
 def t(schluessel: str, /, **angaben) -> str:
@@ -90,7 +99,11 @@ def _angabe(name: str, a: str, wirkung: str) -> str:
 
 
 def _passt(wert, art: str) -> bool:
-    return isinstance(wert, int) and not isinstance(wert, bool) if art == "integer" else isinstance(wert, str)
+    if art == "boolean" or isinstance(wert, bool):
+        return art == "boolean" and isinstance(wert, bool)
+    if art == "number":
+        return isinstance(wert, (int, float)) and abs(wert) < 1e12  # auch kein NaN, kein Unendlich
+    return isinstance(wert, int if art == "integer" else str)
 
 
 def _intern(name, eingabe) -> str:
@@ -361,13 +374,76 @@ def _stimmt_nicht_zurueck(z: Zugang, a: dict) -> str:
         "aus.stimmt_nicht.zurueck." + ("zahlung" if zahlungen else "marke"))
 
 
+# ---- Kontobewegungen (#511): nur suchen und ansehen, Stand wie in der Web-App (zahlungsstand.py) ------------------------
+
+def _tag(a: dict, feld: str) -> str | None:
+    if feld not in a:
+        return None
+    try:
+        if _TAG.fullmatch(wert := a[feld].strip()):
+            return date.fromisoformat(wert).isoformat()
+    except ValueError:
+        pass
+    raise Fehler("tag")
+
+
+def _suchtext(text: str | None) -> str:
+    """Groß-/Kleinschreibung, Umlaute, Leer- und Satzzeichen zählen nicht („Müller“ findet „MUELLER“)."""
+    return normiert(_klein(unicodedata.normalize("NFC", text or "")))
+
+
+_TRENNER = str.maketrans({"·": "-", "•": "-", "„": "'", "“": "'", "”": "'"})
+
+
+def _fremd(text: str | None) -> str:
+    """Name, Zweck und Dateiname schreibt, wer überweist oder mailt: ohne Umbrüche, Steuerzeichen und die Trenner der Liste,
+    damit daraus weder eine eigene Zeile noch ein falscher Stand wird."""
+    sichtbar = "".join(" " if c.isspace() else c for c in text or "" if c.isspace() or unicodedata.category(c)[0] != "C")
+    return " ".join(sichtbar.translate(_TRENNER).split())
+
+
+def _zahlung_zeile(z: dict, namen: dict[str, str]) -> str:
+    belege = ", ".join(t("aus.zahlung.datei", datei=_fremd(namen[s]), k=s[:vorlage.KURZ]) for s in z["belege"] if s in namen)
+    grund = t("aus.zahlung.grund." + z["grund"]) if z["stand"] == zahlungsstand.OHNE_BUCHUNG else z["grund"]
+    art, zweck = "eingang" if z["betrag"] > 0 else "ausgang", _fremd(z["zweck"])
+    return _zeile((_datum(z["datum"]), _fremd(z["gegenpartei"]) or t("aus.zahlung.ohne_namen"),
+                   t("aus.zahlung." + art, betrag=_euro(abs(z["betrag"]))), zweck and t("aus.zahlung.zweck", zweck=zweck),
+                   t("aus.zahlung.stand." + z["stand"]) + (f" ({_fremd(grund)})" if grund else ""), belege))
+
+
+def _zahlungen(z: Zugang, a: dict) -> str:
+    von, bis = _tag(a, "von"), _tag(a, "bis")
+    worte = [_suchtext(w) for w in a.get("name", "").split()]
+    worte = [w for w in worte if w]
+    if von and bis and von > bis:
+        raise Fehler("zeitraum")
+    if "name" in a and not worte:
+        raise Fehler("name")
+    cent = abs(round(a["betrag"] * 100)) if "betrag" in a else None
+    alle = z.zahlungen()
+    if not alle:
+        return t("aus.zahlungen.leer")
+    treffer = [x for x in alle if (not von or x["datum"] >= von) and (not bis or x["datum"] <= bis)
+               and (cent is None or abs(x["betrag"]) == cent)
+               and (not a.get("nur_offene") or x["stand"] in zahlungsstand.IN_BUHA_OFFEN)
+               and all(w in _suchtext(f"{x['gegenpartei'] or ''} {x['zweck'] or ''}") for w in worte)]
+    if not treffer:
+        return t("aus.zahlungen.keine", von=_datum(alle[-1]["datum"]), bis=_datum(alle[0]["datum"]))
+    namen = {e.sha256: e.dateiname for e in manifest.lese_index(z.konfig.index_pfad)}
+    n = len(treffer)
+    kopf = t("aus.zahlungen.eins") if n == 1 else t("aus.zahlungen.viele", n=n) if n <= ZAHLUNGEN_MAX else \
+        t("aus.zahlungen.gekuerzt", n=n, max=ZAHLUNGEN_MAX)
+    return "\n".join([kopf, *(_zahlung_zeile(x, namen) for x in treffer[:ZAHLUNGEN_MAX])])
+
+
 _SCHREIBEN = {name for name, *_, wirkung in WERKZEUGE if wirkung == "schreiben"}
 _SCHREIBEN_ANHANG = {"archivieren", "weglassen", "zurueckholen"}
 _AUSFUEHREN = {"offen": _liste(vorlage.OFFEN, "offen"), "monat": _monat, "lesen": _lesen,
                "weggelassen": _liste(vorlage.WEGLASSEN, "weggelassen"), "archivieren": _schreiben("archivieren"),
                "weglassen": _schreiben("weglassen"), "zurueckholen": _schreiben("zurueck", vorlage.WEGLASSEN),
                "buchungen": _buchungen, "auswahl": _auswahl, "entscheiden": _entscheiden,
-               "stimmt_nicht": _stimmt_nicht, "stimmt_nicht_zurueck": _stimmt_nicht_zurueck}
+               "stimmt_nicht": _stimmt_nicht, "stimmt_nicht_zurueck": _stimmt_nicht_zurueck,
+               "zahlungen": _zahlungen}
 
 
 def aufrufen(z: Zugang, name, eingabe) -> tuple[str, bool]:

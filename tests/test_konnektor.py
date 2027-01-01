@@ -26,7 +26,8 @@ ANWEISUNG = (
     "bestätigen. Eine Änderung gilt ab jetzt für alle Belege dieses Lieferanten. Eine Entscheidung lässt sich nicht "
     "zurücknehmen, und gelöscht wird nichts. Passt ein Beleg nicht (kein Beleg, etwa Werbung oder ein Doppel, oder "
     "falsche Zahlung), markierst du ihn mit buchung_stimmt_nicht, auch das nur nach ausdrücklichem Ja mit dem Grund; "
-    "buchung_stimmt_nicht_zurueck nimmt es zurück.")
+    "buchung_stimmt_nicht_zurueck nimmt es zurück. Kontobewegungen und ob ein Beleg da ist, zeigt "
+    "kontobewegungen_suchen, nur zum Lesen: kein Zuordnen, kein Kontostand, keine Überweisung.")
 
 
 def _anhaenge(*namen):
@@ -270,7 +271,7 @@ async def test_15_ac7_ohne_konfiguration(mcp_client):
     assert await c.ruf("belege_monat", {"monat": "2026-12"}, fehler=True) == archiv
     assert await c.ruf("beleg_lesen", {"kennung": "abcdef"}, fehler=True) == archiv
     assert (await c.frage("initialize", {"protocolVersion": "2025-06-18"}))["result"]["instructions"] == ANWEISUNG
-    assert len((await c.frage("tools/list"))["result"]["tools"]) == 12  # #97: drei Werkzeuge für Buchungen dazu, #378: zwei für „Stimmt nicht“
+    assert len((await c.frage("tools/list"))["result"]["tools"]) == 13  # #97: drei Werkzeuge für Buchungen dazu, #378: zwei für „Stimmt nicht“, #511: Kontobewegungen
 
 
 # ---- AC-8 ------------------------------------------------------------------------------------------------------
@@ -529,7 +530,7 @@ async def test_97_ac1_drei_neue_werkzeuge_ohne_loeschen(mcp_client):
     werkzeuge = (await c.frage("tools/list"))["result"]["tools"]
     assert [w["name"] for w in werkzeuge] == ["offene_anhaenge", "belege_monat", "beleg_lesen", "weggelassene_anhaenge",
                                               "anhang_archivieren", "anhang_weglassen", "anhang_zurueckholen",
-                                              *NEUE_WERKZEUGE_97, *NEUE_WERKZEUGE_378]
+                                              *NEUE_WERKZEUGE_97, *NEUE_WERKZEUGE_378, "kontobewegungen_suchen"]
     titel = {"offene_buchungen": "Buchungen zum Prüfen", "buchungsauswahl": "Auswahl für Buchungen",
              "buchung_entscheiden": "Buchung entscheiden"}
     for w, intern in zip(werkzeuge[7:10], ("buchungen", "auswahl", "entscheiden")):
@@ -857,7 +858,7 @@ def _offene_zahlungen_378(c):
 
 async def test_378_werkzeuge_schema_und_hinweise(mcp_client):
     c = await mcp_client()
-    nicht, zurueck = (await c.frage("tools/list"))["result"]["tools"][10:]
+    nicht, zurueck = (await c.frage("tools/list"))["result"]["tools"][10:12]
     assert (nicht["name"], zurueck["name"]) == tuple(NEUE_WERKZEUGE_378)
     assert nicht["inputSchema"]["required"] == ["kennung", "grund"]
     assert nicht["inputSchema"]["properties"]["grund"]["enum"] == ["kein-beleg", "falsche-zahlung"]

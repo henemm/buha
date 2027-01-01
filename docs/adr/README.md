@@ -61,3 +61,4 @@ Technische Entscheidungen zum Aufbau stehen weiter in [../architektur.md](../arc
 | [0053](0053-schreibsperre-und-laufsperre.md) | Zwei Sperren: `lauf.lock` verhindert zwei Läufe zugleich, `schreiben.lock` schützt nur das Schreiben; BuHa bleibt während eines Laufs benutzbar, bei gleichzeitiger Änderung gilt BuHa | 2027-01-01 |
 | [0054](0054-haeufiger-abruf.md) | Bank und Postfächer alle 10 Minuten abrufen und Neues zuordnen, ohne Claude; Nachsuche, Claude und Prüfung bleiben täglich; baut auf [ADR-0053](0053-schreibsperre-und-laufsperre.md) auf | 2027-01-01 |
 | [0055](0055-tastenkuerzel-im-konto-menue.md) | „Tastenkürzel“ steht im Konto-Menü, nicht mehr in der Kopfzeile | 2027-01-01 |
+| [0056](0056-claude-liest-kontobewegungen.md) | Claude sucht Kontobewegungen und sieht den Stand des Belegs, nur lesend und mit dem Stand der Web-App; kein Zuordnen, kein Kontostand, keine Überweisung | 2027-01-01 |

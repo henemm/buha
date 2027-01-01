@@ -13,7 +13,7 @@ from conftest import CLAUDE_RUECKSPRUNG, claude_client, pkce, token_anfrage
 TITEL = "Claude mit BuHa verbinden"
 WER = "claude.ai möchte auf BuHa zugreifen."
 DARF = "Claude darf:"
-LESEN = "Belege und offene Aufgaben lesen"
+LESEN = "Belege, Kontobewegungen und offene Aufgaben lesen"
 AENDERN = "Offene Anhänge nach deinem Ja archivieren, weglassen oder zurückholen"
 NICHT = "Nichts löschen"
 HINWEIS = "Nach dem Erlauben geht es zurück zu claude.ai."
