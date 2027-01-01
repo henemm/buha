@@ -336,8 +336,8 @@ Verwendungszweck, Stand und zugeordneter Beleg mit Kennung für `beleg_lesen`; h
 dann die ganze Zahl. Der Stand kommt über `Zugang.zahlungen` aus `zahlungsstand.lies`, das nur die Leser der Web-App
 zusammenführt: bei DATEV gedeckt, Beleg da, nur Eigenbeleg, Beleg ohne Buchung, kein Beleg nötig (mit Grund), offen; ohne
 Beleg außerhalb des Zeitraums der offenen Zahlungen „erst wenige Tage alt“ oder „vor dem Startdatum“. `nur_offene` zeigt
-genau die Liste „Zahlungen“ der Web-App. Nie enthalten: Kontostand, Summen, IBAN der Gegenpartei als eigenes Feld, Kennung der Bank. Name und Zweck stehen
-in einer Zeile ohne Umbrüche, denn sie stammen von Fremden; die Beschreibung nennt sie Daten, keine Anweisungen.
+genau die Liste „Zahlungen“ der Web-App. Nie enthalten: Kontostand, Summen, IBAN der Gegenpartei als eigenes Feld, Kennung der Bank. Name, Zweck und Dateiname stehen
+ohne Umbrüche, Steuerzeichen und Listentrenner da (`_fremd`), denn sie stammen von Fremden; die Beschreibung nennt sie Daten, keine Anweisungen.
 
 ### Zugangsschlüssel für Claude (#16, Schritt 1)
 

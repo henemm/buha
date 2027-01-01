@@ -738,7 +738,7 @@ def _gedeckte(db: sqlite3.Connection) -> set[str]:
 
 
 def lies_alle_zahlungen(pfad: Path) -> list[dict]:
-    """#511: alle Zahlungen (erledigt, EUR, Betrag ≠ 0), neueste zuerst, in den Feldern von `lies_offene_zahlungen`, dazu
+    """#511: alle Zahlungen (erledigt, EUR, Betrag ≠ 0, mit Datum), neueste zuerst, in den Feldern von `lies_offene_zahlungen`, dazu
     `belege` (Prüfsummen der geltenden Zuordnungen), `eigenbeleg` (alle davon Eigenbelege) und `datev` (`_gedeckte`). Nur
     lesend: fehlt die Datei oder `transaktion`, ist die Liste leer, und nichts wird angelegt."""
     if not pfad.exists():
@@ -753,10 +753,10 @@ def lies_alle_zahlungen(pfad: Path) -> list[dict]:
             for f, sha, regel in db.execute("SELECT finom_id, sha256, regel FROM zuordnung ORDER BY finom_id, sha256"):
                 je_zahlung.setdefault(f, []).append((sha, regel))
         zeilen = db.execute("SELECT finom_id, substr(datum, 1, 10) AS tag, betrag, gegenpartei, zweck FROM transaktion WHERE "
-                            "status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 ORDER BY tag DESC, finom_id").fetchall()
+                            "status = 'Completed' AND waehrung = 'EUR' AND betrag != 0 AND datum IS NOT NULL ORDER BY tag DESC, finom_id").fetchall()
     finally:
         db.close()
-    return [{"finom_id": f, "datum": d or "", "betrag": b, "gegenpartei": g, "zweck": z, "datev": f in gedeckt,
+    return [{"finom_id": f, "datum": d, "betrag": b, "gegenpartei": g, "zweck": z, "datev": f in gedeckt,
              "belege": [s for s, _ in je_zahlung.get(f, [])],
              "eigenbeleg": f in je_zahlung and all(r == "eigenbeleg" for _, r in je_zahlung[f])} for f, d, b, g, z in zeilen]
 

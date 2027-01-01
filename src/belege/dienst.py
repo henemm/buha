@@ -1089,7 +1089,7 @@ def _zahlungen_fuer_claude(app: web.Application, k):
     def lesen() -> list[dict]:
         anfrage = SimpleNamespace(app=app)
         with _buchungsfehler("zahlungen"):
-            ohne = {z["finom_id"]: z["beleg"]["grund"] for z in _lies_ohne_buchung(anfrage)}
+            ohne = {z["finom_id"]: (z["beleg"]["sha256"], z["beleg"]["grund"]) for z in _lies_ohne_buchung(anfrage)}
             return zahlungsstand.lies(_bewegungen(k), k.zuordnung_ab, _bis_zahlungen(anfrage), ohne)
     return lesen
 

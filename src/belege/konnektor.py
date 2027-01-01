@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -388,21 +389,26 @@ def _tag(a: dict, feld: str) -> str | None:
 
 def _suchtext(text: str | None) -> str:
     """Groß-/Kleinschreibung, Umlaute, Leer- und Satzzeichen zählen nicht („Müller“ findet „MUELLER“)."""
-    return normiert(_klein(text or ""))
+    return normiert(_klein(unicodedata.normalize("NFC", text or "")))
 
 
-def _einzeilig(text: str | None) -> str:
-    """Name und Zweck schreibt, wer überweist: ohne Umbrüche, damit daraus keine eigene Zeile der Liste wird."""
-    return " ".join((text or "").split())
+_TRENNER = str.maketrans({"·": "-", "•": "-", "„": "'", "“": "'", "”": "'"})
+
+
+def _fremd(text: str | None) -> str:
+    """Name, Zweck und Dateiname schreibt, wer überweist oder mailt: ohne Umbrüche, Steuerzeichen und die Trenner der Liste,
+    damit daraus weder eine eigene Zeile noch ein falscher Stand wird."""
+    sichtbar = "".join(" " if c.isspace() else c for c in text or "" if c.isspace() or unicodedata.category(c)[0] != "C")
+    return " ".join(sichtbar.translate(_TRENNER).split())
 
 
 def _zahlung_zeile(z: dict, namen: dict[str, str]) -> str:
-    belege = ", ".join(t("aus.zahlung.datei", datei=namen[s], k=s[:vorlage.KURZ]) for s in z["belege"] if s in namen)
+    belege = ", ".join(t("aus.zahlung.datei", datei=_fremd(namen[s]), k=s[:vorlage.KURZ]) for s in z["belege"] if s in namen)
     grund = t("aus.zahlung.grund." + z["grund"]) if z["stand"] == zahlungsstand.OHNE_BUCHUNG else z["grund"]
-    art, zweck = "eingang" if z["betrag"] > 0 else "ausgang", _einzeilig(z["zweck"])
-    return _zeile((_datum(z["datum"]), _einzeilig(z["gegenpartei"]) or t("aus.zahlung.ohne_namen"),
+    art, zweck = "eingang" if z["betrag"] > 0 else "ausgang", _fremd(z["zweck"])
+    return _zeile((_datum(z["datum"]), _fremd(z["gegenpartei"]) or t("aus.zahlung.ohne_namen"),
                    t("aus.zahlung." + art, betrag=_euro(abs(z["betrag"]))), zweck and t("aus.zahlung.zweck", zweck=zweck),
-                   t("aus.zahlung.stand." + z["stand"]) + (f" ({_einzeilig(grund)})" if grund else ""), belege))
+                   t("aus.zahlung.stand." + z["stand"]) + (f" ({_fremd(grund)})" if grund else ""), belege))
 
 
 def _zahlungen(z: Zugang, a: dict) -> str:

@@ -17,10 +17,10 @@ IN_BUHA_OFFEN = (OFFEN, OHNE_BUCHUNG)  # die Liste „Zahlungen“ der Web-App
 _IMMER = ("0000-00-00", "9999-12-31")
 
 
-def lies(pfad: Path, ab: str | None, bis: str, ohne_buchung: dict[str, str]) -> list[dict]:
+def lies(pfad: Path, ab: str | None, bis: str, ohne_buchung: dict[str, tuple[str, str]]) -> list[dict]:
     """Zahlungen (ausgeführt, EUR, Betrag ≠ 0), neueste zuerst: finom_id, datum, betrag, gegenpartei, zweck, belege
     [Prüfsummen], stand und grund. `ab` bis `bis`: Zeitraum, in dem BuHa fehlende Belege als offen zeigt; `ohne_buchung`:
-    Zahlung → Grund, warum ihr Beleg nicht gebucht wird."""
+    Zahlung → (Prüfsumme, Grund) des Belegs, der nicht gebucht wird; wie in der Web-App steht dann nur er da."""
     offen = {z["finom_id"] for z in zuordnung.lies_offene_zahlungen(pfad, *_IMMER)}
     gruende = {z["finom_id"]: z["grund"] for z in zuordnung.lies_ohne_beleg(pfad, *_IMMER)}
 
@@ -30,7 +30,7 @@ def lies(pfad: Path, ab: str | None, bis: str, ohne_buchung: dict[str, str]) -> 
             return DATEV, ""
         if z["belege"]:
             if f in ohne_buchung:
-                return OHNE_BUCHUNG, ohne_buchung[f]
+                return OHNE_BUCHUNG, ohne_buchung[f][1]
             return EIGENBELEG if z["eigenbeleg"] else BELEG, ""
         if f in gruende:
             return KEIN_BELEG, gruende[f]
@@ -38,4 +38,5 @@ def lies(pfad: Path, ab: str | None, bis: str, ohne_buchung: dict[str, str]) -> 
             return UNKLAR, ""
         return VOR_START if not ab or z["datum"] < ab else NEU if z["datum"] > bis else OFFEN, ""
 
-    return [{**z, **dict(zip(("stand", "grund"), stand(z)))} for z in zuordnung.lies_alle_zahlungen(pfad)]
+    liste = [{**z, **dict(zip(("stand", "grund"), stand(z)))} for z in zuordnung.lies_alle_zahlungen(pfad)]
+    return [{**z, "belege": [ohne_buchung[z["finom_id"]][0]]} if z["stand"] == OHNE_BUCHUNG else z for z in liste]

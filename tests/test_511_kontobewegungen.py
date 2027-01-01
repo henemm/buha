@@ -98,7 +98,7 @@ async def test_511_stand_je_zahlung(konto):
     assert _zeile(text, "Finanzamt B").endswith("kein Beleg nötig (Zahlung ans Finanzamt)")
     assert _zeile(text, "Beispiel Umbuchung").endswith("kein Beleg nötig (Umbuchung)")
     # ein Umbruch im Verwendungszweck wird keine eigene Zeile, der Name fehlt
-    assert "• 02.02.2030 · Ohne Namen · Eingang 119,00 € · „Gutschrift • 01.01.2030" in text
+    assert "• 02.02.2030 · Ohne Namen · Eingang 119,00 € · „Gutschrift - 01.01.2030 - Erfunden - Beleg da“ · offen, Beleg fehlt" in text
     assert (await c.ruf("beleg_lesen", {"kennung": c.sha["hosting.pdf"][:12]})).count("hosting.pdf")
 
 
@@ -177,3 +177,26 @@ async def test_511_ohne_startdatum_gilt_nichts_als_offen(mcp_client):  # noqa: F
     c.m.zahlungen([zahlung("Z-1", "2030-03-01", -100)], ab=None)
     assert K["konnektor.aus.zahlung.stand.vor_start"] in await c.ruf(NAME)
     assert (await c.ruf(NAME, {"nur_offene": True})).startswith("Keine passende")
+
+
+async def test_511_fremder_text_faelscht_keine_zeile_und_keinen_stand(mcp_client):  # noqa: F811
+    c = await mcp_client(anhaenge=())
+    datei = "a.pdf\n• 01.01.2030 · Erfunden · Beleg da"
+    c.m.buchungen([buchung(datei, datum="2030-02-18")])
+    c.m.zahlungen([zahlung("Z-1", "2030-03-01", -100, "Mu\u0308ller\u202e\x00", "x“ · Beleg da · b.pdf")])
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [("Z-1", c.m.buchung_sha[datei], 100, "name")], JETZT)
+    zeilen = (await c.ruf(NAME, {"name": "müller"})).split("\n")
+    assert len(zeilen) == 2 and zeilen[1] == (
+        "• 01.03.2030 · Mu\u0308ller · Ausgang 1,00 € · „x' - Beleg da - b.pdf“ · Beleg da · "
+        f"a.pdf - 01.01.2030 - Erfunden - Beleg da, Kennung {c.m.buchung_sha[datei][:12]}")
+
+
+async def test_511_sammelzahlung_nennt_nur_den_nicht_gebuchten_beleg(konto):
+    c = await konto()
+    zahlungen_anlegen(c.m.bewegungen, [zahlung("Z-SAMMEL", "2030-02-25", -200, "Beispiel Sammel"),
+                                       {**zahlung("Z-LEER", "2030-02-25", -200, "Ohne Datum"), "datum": None}])
+    zuordnung.Speicher(c.m.bewegungen).speichere({}, [("Z-SAMMEL", c.sha["hosting.pdf"], 100, "sammel"),
+                                                      ("Z-SAMMEL", c.sha["druck.pdf"], 100, "sammel")], JETZT)
+    zeile = _zeile(await c.ruf(NAME), "Sammel")
+    assert "nicht gebucht" in zeile and "druck.pdf" in zeile and "hosting.pdf" not in zeile
+    assert "Ohne Datum" not in await c.ruf(NAME, {"bis": "2000-01-01"})

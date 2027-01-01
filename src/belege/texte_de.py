@@ -1001,7 +1001,7 @@ KONNEKTOR = {
     "konnektor.aus.zahlung.stand.kein_beleg": "kein Beleg nötig",
     "konnektor.aus.zahlung.stand.offen": "offen, Beleg fehlt",
     "konnektor.aus.zahlung.stand.neu": "noch kein Beleg, Zahlung erst wenige Tage alt",
-    "konnektor.aus.zahlung.stand.vor_start": "kein Beleg in BuHa, Zahlung liegt vor dem Startdatum von BuHa",
+    "konnektor.aus.zahlung.stand.vor_start": "kein Beleg in BuHa; fehlende Belege verfolgt BuHa erst ab seinem Startdatum",
     "konnektor.aus.zahlung.stand.unklar": "Stand ändert sich gerade, bitte noch einmal abrufen",
     "konnektor.aus.zahlung.grund.start": "Beleg ist älter als das Startdatum von BuHa",
     "konnektor.aus.zahlung.grund.datum": "kein Datum auf dem Beleg gefunden",
