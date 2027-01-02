@@ -12,10 +12,11 @@ import contextlib
 import email
 import email.policy
 import imaplib
+import logging
 import re
 import ssl
 from collections.abc import Collection
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .. import erkennung
@@ -27,6 +28,8 @@ PRAEFIX = "imap:"
 STEMPEL = "imap_letzter_lauf"
 MONATE = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 INTERNALDATE = re.compile(r'INTERNALDATE "\s?(\d{1,2})-(\w{3})-(\d{4}) (\d\d:\d\d:\d\d [+-]\d{4})"')
+
+log = logging.getLogger(__name__)
 
 
 class Fehler(Exception):
@@ -103,8 +106,9 @@ def _oeffne(conn, ordner: str) -> str | None:
     return wert.decode() if isinstance(wert, bytes) else str(wert)
 
 
-def _uids(conn, seit: date | None) -> list[str]:
-    kriterien = ["SINCE", f"{seit.day}-{MONATE[seit.month - 1]}-{seit.year}"] if seit else ["ALL"]
+def _uids(conn, seit: date | None, vor: date | None = None) -> list[str]:
+    kriterien = [x for wort, tag in (("SINCE", seit), ("BEFORE", vor)) if tag
+                 for x in (wort, f"{tag.day}-{MONATE[tag.month - 1]}-{tag.year}")] or ["ALL"]
     typ, daten = conn.uid("SEARCH", None, *kriterien)
     if typ != "OK":
         raise Fehler("Suche im Firmenpostfach gescheitert")
@@ -155,23 +159,33 @@ def _lies(conn, kennung: str, uid: str) -> tuple[list[gmail.Fund], gmail.Fund] |
     return anhaenge, ganz
 
 
-def _je_ordner(conn, ordner: str, seit: date | None) -> list[tuple[str, str]]:
-    """Öffnet den Ordner und gibt (Kennung, UID) je Mail ab `seit`."""
-    uidvalidity = _oeffne(conn, ordner)
-    if uidvalidity is None:
-        raise Fehler(f"Ordner {ordner} im Firmenpostfach nicht gefunden")
-    return [(f"{PRAEFIX}{ordner}:{uidvalidity}:{uid}", uid) for uid in _uids(conn, seit)]
+def _je_mail(conn, ordner: list[str], seit: date | None, vor: date | None = None):
+    """(Kennung, UID) je Mail ab `seit` (und vor `vor`), Ordner für Ordner; der Ordner der Mail ist dabei geöffnet. #514: Nur
+    der erste Ordner muss da sein; fehlt ein weiterer (Archivordner), warnt das Protokoll und der Rest wird gelesen."""
+    for i, name in enumerate(ordner):
+        uidvalidity = _oeffne(conn, name)
+        if uidvalidity is None:
+            fehlt = f"Ordner {name} im Firmenpostfach nicht gefunden"
+            if i == 0:
+                raise Fehler(fehlt)
+            log.warning("%s, übrige Ordner gelesen", fehlt)
+            continue
+        for uid in _uids(conn, seit, vor):
+            yield f"{PRAEFIX}{name}:{uidvalidity}:{uid}", uid
 
 
 def kennungen(conn, ordner: list[str], seit: date | None) -> list[str]:
     """#504: die Kennungen aller Mails im Suchfenster, ohne sie zu laden."""
-    return [kennung for name in ordner for kennung, _ in _je_ordner(conn, name, seit)]
+    return [kennung for kennung, _ in _je_mail(conn, ordner, seit)]
 
 
-def _mails(conn, ordner: str, seit: date | None):
-    for kennung, uid in _je_ordner(conn, ordner, seit):
+def _mails(conn, ordner: list[str], seit: date | None):
+    """Jede Mail einmal, auch wenn sie während des Lesens in einen späteren Ordner verschoben wird (#514)."""
+    gesehen = set()
+    for kennung, uid in _je_mail(conn, ordner, seit):
         gelesen = _lies(conn, kennung, uid)
-        if gelesen is not None:
+        if gelesen is not None and (h := sha256(gelesen[1].daten)) not in gesehen:
+            gesehen.add(h)
             yield gelesen
 
 
@@ -184,13 +198,12 @@ def importiere(conn, archiv: Archiv, *, ordner: list[str], seit: date | None, en
     (etwa `linkabruf.lade`) kommt die Rechnung hinter einem Link mit der Mail ins Archiv, wie im Gmail-Weg (#235)."""
     bericht, kandidaten, ohne = gmail.Bericht(), [], []
     stichwort = re.compile(r"\b(?:" + "|".join(map(re.escape, stichwoerter)) + r")\b", re.I) if stichwoerter else None
-    for name in ordner:
-        for anhaenge, ganz in _mails(conn, name, seit):
-            bericht.mails += 1
-            if anhaenge:
-                kandidaten += gmail.vorpruefe(anhaenge, ganz.empfangen, ganz.info, endungen, min_bildgroesse_kb, bericht)
-            elif stichwort and stichwort.search(f"{ganz.info['betreff'] or ''}\n{ganz.text}"):
-                ohne.append(ganz)
+    for anhaenge, ganz in _mails(conn, ordner, seit):
+        bericht.mails += 1
+        if anhaenge:
+            kandidaten += gmail.vorpruefe(anhaenge, ganz.empfangen, ganz.info, endungen, min_bildgroesse_kb, bericht)
+        elif stichwort and stichwort.search(f"{ganz.info['betreff'] or ''}\n{ganz.text}"):
+            ohne.append(ganz)
     bekannt = bestand or erkennung.Bekannt()
     kandidaten = gmail._belege(kandidaten, archiv, regeln, bekannt, bericht, weglassen)
     for fund in ohne:
@@ -199,22 +212,34 @@ def importiere(conn, archiv: Archiv, *, ordner: list[str], seit: date | None, en
     return bericht
 
 
-def hole(conn, kennung: str, pruefsumme: str) -> gmail.Fund | None:
-    """Lädt einen vorgemerkten Anhang (oder die ganze Mail) erneut; None, wenn es die Mail, den Ordner oder die
-    UIDVALIDITY nicht mehr gibt oder die Prüfsumme nicht passt."""
-    ordner, uidvalidity, uid = kennung[len(PRAEFIX):].rsplit(":", 2)
-    if _oeffne(conn, ordner) != uidvalidity:
-        return None
+def _passend(conn, kennung: str, uid: str, pruefsumme: str) -> gmail.Fund | None:
+    """Der Anhang (oder die ganze Mail) mit dieser Prüfsumme aus einer Mail des geöffneten Ordners."""
     gelesen = _lies(conn, kennung, uid)
     funde = [*gelesen[0], gelesen[1]] if gelesen else []
     return next((f for f in funde if sha256(f.daten) == pruefsumme), None)
 
 
-def hole_vorgemerkt(service, postfach, mail_id: str, pruefsumme: str) -> gmail.Fund | None:
-    """Weiche: je nach Kennung aus dem Firmenpostfach (`postfach()` verbindet bei Bedarf) oder aus Gmail."""
+def hole(conn, kennung: str, pruefsumme: str, ordner: Collection[str] = (), datum: str | None = None) -> gmail.Fund | None:
+    """Lädt einen vorgemerkten Anhang (oder die ganze Mail) erneut. #514: Liegt die Mail nicht mehr dort (verschoben oder
+    neue UIDVALIDITY), sucht die Prüfsumme sie in den eingestellten `ordner` unter den Mails um den Eingangstag `datum`
+    (JJJJ-MM-TT, UTC; je ein Tag Spielraum, weil der Server in seiner Zeitzone sucht). None, wenn es sie nicht mehr gibt."""
+    name, uidvalidity, uid = kennung[len(PRAEFIX):].rsplit(":", 2)
+    if _oeffne(conn, name) == uidvalidity and (fund := _passend(conn, kennung, uid, pruefsumme)) is not None:
+        return fund
+    try:
+        tag = date.fromisoformat(datum or "")
+    except ValueError:
+        return None
+    mails = _je_mail(conn, list(ordner), tag - timedelta(days=1), tag + timedelta(days=2))
+    return next((f for k, u in mails if k != kennung and (f := _passend(conn, k, u, pruefsumme)) is not None), None)
+
+
+def hole_vorgemerkt(service, postfach, mail_id: str, pruefsumme: str, datum: str | None = None) -> gmail.Fund | None:
+    """Weiche: je nach Kennung aus dem Firmenpostfach (`postfach()` verbindet bei Bedarf) oder aus Gmail. `datum`: der
+    Eingangstag, um eine verschobene Mail im Firmenpostfach wiederzufinden (#514)."""
     if not mail_id.startswith(PRAEFIX):
         return gmail.hole(service, mail_id, pruefsumme)
     try:
-        return hole(postfach(), mail_id, pruefsumme)
+        return hole(postfach(), mail_id, pruefsumme, postfach.konfig.ordner, datum)
     except (imaplib.IMAP4.error, OSError) as ex:  # nur die Art des Fehlers, nie Inhalte; Gmail-Fehler bleiben, wie sie sind
         raise Fehler(f"Verbindung zum Firmenpostfach abgebrochen ({type(ex).__name__})") from None

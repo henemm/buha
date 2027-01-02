@@ -7397,7 +7397,7 @@ async def test_260_ac4_archivieren_aus_dem_firmenpostfach(firmen_client):
 
 
 @pytest.mark.parametrize("fall,status,fehler", [
-    ("mail-weg", 410, "weg"), ("uidvalidity", 410, "weg"), ("nicht-erreichbar", 503, "postfach"),
+    ("mail-weg", 410, "weg"), ("nicht-erreichbar", 503, "postfach"),
     ("anmeldung", 503, "postfach"), ("ohne-imap", 503, "postfach")])
 async def test_260_ac5_firmenpostfach_fehler_lassen_offen(firmen_client, fall, status, fehler):
     from test_imap import PASSWORT
@@ -7405,8 +7405,6 @@ async def test_260_ac5_firmenpostfach_fehler_lassen_offen(firmen_client, fall, s
     c = firmen_client
     if fall == "mail-weg":
         c.imap_server.ordner["INBOX"][1].clear()
-    elif fall == "uidvalidity":
-        c.imap_server.ordner["INBOX"][0] = 1600000000
     elif fall == "nicht-erreichbar":
         c.imap_server.fehler_verbindung = ConnectionRefusedError(61, "Connection refused")
     elif fall == "anmeldung":
@@ -7421,6 +7419,28 @@ async def test_260_ac5_firmenpostfach_fehler_lassen_offen(firmen_client, fall, s
         assert antwort.status == status and json.loads(text) == {"fehler": fehler}
         assert PASSWORT not in text and "falsch-erfunden" not in text
     assert c.m.zustand_roh() == vorher and c.m.archiv_dateien() == []
+
+
+@pytest.mark.parametrize("fall", ["verschoben", "uidvalidity"])
+async def test_514_ansehen_und_archivieren_nach_dem_verschieben(firmen_client, fall):
+    from test_imap import RECHNUNG_PDF, UV_ARCHIV, pruefe_nur_lesend
+
+    c = firmen_client
+    c.imap.ordner = ["INBOX", "Archive"]
+    c.imap_server.lege_ab("Archive", b"Subject: andere Mail\r\n\r\nerfunden")
+    if fall == "verschoben":
+        uid, = c.imap_server.ordner["INBOX"][1]
+        neu = f"imap:Archive:{UV_ARCHIV}:{c.imap_server.verschiebe(uid)}/2"
+    else:
+        c.imap_server.ordner["INBOX"][0] = 1600000000
+        neu = "imap:INBOX:1600000000:1/2"
+    antwort = await c.get(f"/api/aufgaben/{c.sha_imap}/datei", headers=c.kopf)
+    assert antwort.status == 200 and await antwort.read() == RECHNUNG_PDF
+    antwort = await c.post_an(f"/api/aufgaben/{c.sha_imap}/archivieren")
+    assert antwort.status == 200 and await antwort.json() == {"ok": True}
+    [eintrag] = c.m.index()
+    assert eintrag.quell_id == neu and c.sha_imap not in c.m.zustand()["anhaenge"]
+    pruefe_nur_lesend(c.imap_server)
 
 
 async def test_260_ac6_gmail_anhang_wie_bisher_ohne_imap_verbindung(firmen_client):

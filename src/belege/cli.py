@@ -407,9 +407,9 @@ def _relevanz_messen(args, k: config.Konfiguration) -> int:
     """#163, AC-13: (a) archivierte Belege aus dem Postfach, (b) vom Menschen weggelassene Anhänge; nur Zählungen."""
     zustand, n = kern.lade_zustand(k.zustand_pfad), k.relevanz_max_je_lauf
     # #260: auch Belege aus dem Firmenpostfach; dort enthalten Ordnernamen „/“, der Teil steht nach dem letzten
-    archiviert = [(e.sha256, e.quell_id.rsplit("/", 1)[0], MESS_GRUND) for e in manifest.lese_index(k.index_pfad)
+    archiviert = [(e.sha256, e.quell_id.rsplit("/", 1)[0], MESS_GRUND, (e.empfangen_am or "")[:10]) for e in manifest.lese_index(k.index_pfad)
                   if e.quelle in ("gmail", "imap") and e.quell_id][-n:]
-    weggelassen = [(h, a["mail_id"], a["grund"]) for h, a in vorlage.mit_stand(zustand, vorlage.WEGLASSEN).items()
+    weggelassen = [(h, a["mail_id"], a["grund"], a["datum"]) for h, a in vorlage.mit_stand(zustand, vorlage.WEGLASSEN).items()
                    if not a.get("automatisch") and a.get("teil_id") != vorlage.HOCHGELADEN][-n:]  # #253: keine Mail
     service, stufe = gmail.verbinde(k.gmail_credentials, k.gmail_token, browser=not args.ohne_browser), _stufe(k)
     postfach = imap.Bedarf(k.imap)
@@ -417,8 +417,8 @@ def _relevanz_messen(args, k: config.Konfiguration) -> int:
         for name, gruppe in (("a (archivierte Belege, bekannt relevant)", archiviert),
                              ("b (vom Menschen weggelassen, bekannt irrelevant)", weggelassen)):
             urteile, fehlt = [], 0
-            for h, mail_id, grund in gruppe:
-                fund = imap.hole_vorgemerkt(service, postfach, mail_id, h)
+            for h, mail_id, grund, datum in gruppe:
+                fund = imap.hole_vorgemerkt(service, postfach, mail_id, h, datum)
                 if fund is None:
                     fehlt += 1
                     continue

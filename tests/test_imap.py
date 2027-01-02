@@ -48,7 +48,7 @@ from test_gmail import FakeGmail
 from test_taeglicher_lauf import lauf  # noqa: F401  (Fixture des täglichen Laufs)
 
 HOST, BENUTZER, PASSWORT = "mail.example.com", "belege@example.com", "Erfunden-Geheim-4711"
-UV, UV_RECHNUNGEN, UV_PRIVAT = 1700000001, 1700000002, 1700000003
+UV, UV_RECHNUNGEN, UV_PRIVAT, UV_ARCHIV = 1700000001, 1700000002, 1700000003, 1700000004
 VON_DRUCK = "Beispiel Druck GmbH <rechnung@druck.example>"
 VON_STUDIO = "Beispiel Fotostudio <fotos@studio.example>"
 VON_SHOP = "Beispiel Shop <service@shop.example>"
@@ -126,11 +126,16 @@ class Firmenpostfach:
         self.fehler_fetch: BaseException | None = None
 
     def lege_ab(self, ordner: str, roh: bytes, eingang: datetime = EINGANG, uid: int | None = None) -> int:
-        uv = {"INBOX": UV, "Rechnungen": UV_RECHNUNGEN, "Privat": UV_PRIVAT}.get(ordner, 1700000099)
+        uv = {"INBOX": UV, "Rechnungen": UV_RECHNUNGEN, "Privat": UV_PRIVAT,
+              "Archive": UV_ARCHIV}.get(ordner, 1700000099)
         uidvalidity, mails = self.ordner.setdefault(ordner, [uv, {}])
         uid = uid if uid is not None else max(mails, default=0) + 1
         mails[uid] = (roh, eingang)
         return uid
+
+    def verschiebe(self, uid: int, nach: str = "Archive", von: str = "INBOX") -> int:
+        """#514: wie das Archivieren im Mailprogramm: neue UID im Zielordner, Inhalt und Eingang bleiben."""
+        return self.lege_ab(nach, *self.ordner[von][1].pop(uid))
 
     def fabrik(self, host="", port=993, *rest, ssl_context=None, timeout=None, **weitere):
         self.verbindungen.append({"host": host, "port": port, "ssl_context": ssl_context, "rest": rest, **weitere})
@@ -244,10 +249,14 @@ class FakeImap:
         seit = None
         if m := re.search(r'SINCE\s+"?(\d{1,2})-([A-Za-z]{3})-(\d{4})"?', kriterien, re.I):
             seit = date(int(m[3]), MONATE[m[2].capitalize()], int(m[1]))
-        rest = re.sub(r'SINCE\s+"?\d{1,2}-[A-Za-z]{3}-\d{4}"?|\bALL\b|[()]', "", kriterien, flags=re.I).strip()
+        vor = None
+        if m := re.search(r'BEFORE\s+"?(\d{1,2})-([A-Za-z]{3})-(\d{4})"?', kriterien, re.I):
+            vor = date(int(m[3]), MONATE[m[2].capitalize()], int(m[1]))
+        rest = re.sub(r'(?:SINCE|BEFORE)\s+"?\d{1,2}-[A-Za-z]{3}-\d{4}"?|\bALL\b|[()]', "", kriterien, flags=re.I).strip()
         assert rest in ("", "CHARSET UTF-8", "UTF-8"), f"unerwartete Suchbedingung: {kriterien}"
         self.server.suchen.append((self.offen, seit))
-        treffer = [(s, u) for s, u, _, eingang in self._mails() if seit is None or eingang.date() >= seit]
+        treffer = [(s, u) for s, u, _, eingang in self._mails()
+                   if (seit is None or eingang.date() >= seit) and (vor is None or eingang.date() < vor)]
         return "OK", [" ".join(str(u if uid else s) for s, u in treffer).encode()]
 
     def _menge(self, menge, hoechste: int) -> set[int]:
@@ -771,12 +780,13 @@ def test_ac10_relevanz_holt_firmenpostfach_ueber_die_weiche(firma, monkeypatch):
     assert rc == 0, err  # kein Abbruch
     assert "Traceback" not in err
     anhaenge = firma.zustand()["anhaenge"]
-    for daten in (foto_da, eml, gmail_a["daten"]):  # Firmenpostfach (Anhang und ganze Mail) und Gmail beurteilt
+    # Firmenpostfach (Anhang und ganze Mail) und Gmail beurteilt; #514: auch nach geänderter UIDVALIDITY wiedergefunden
+    for daten in (foto_da, foto_uv, eml, gmail_a["daten"]):
         assert anhaenge[sha(daten)]["relevanz_geprueft"], anhaenge[sha(daten)]["dateiname"]
-    for daten in (foto_uv, foto_weg, foto_anders):  # nicht mehr im Postfach: offen ohne Marke
+    for daten in (foto_weg, foto_anders):  # nicht mehr im Postfach: offen ohne Marke
         assert anhaenge[sha(daten)]["stand"] == "offen" and "relevanz_geprueft" not in anhaenge[sha(daten)]
-    assert "3 im Postfach nicht mehr gefunden" in out
-    assert len(firma.claude.aufrufe) == 3
+    assert "2 im Postfach nicht mehr gefunden" in out
+    assert len(firma.claude.aufrufe) == 4
     assert any(f"imap:INBOX:{UV}:{uid_da}" in map(str, a) for a in aufrufe)  # über die Weiche
     assert any("m-gmail" in map(str, a) for a in aufrufe)
     assert len(s.verbindungen) == 1  # einmal verbunden, beim ersten Bedarf

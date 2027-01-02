@@ -43,6 +43,8 @@ def _merke(zustand: dict, fund: Fund, grund: str, regeln=None) -> None:
     })
     if eintrag["stand"] == OFFEN:  # #235: offene Einträge tragen den aktuellen Grund, Entscheidungen bleiben
         eintrag["grund"] = grund
+        if fund.quelle == "imap" and fund.empfangen[:10] == eintrag["datum"]:  # #514: verschobene Mail, neuer Ort
+            eintrag.update(mail_id=fund.mail_id, teil_id=fund.teil_id)
     if regeln is not None and "angaben" not in eintrag and eintrag["stand"] == OFFEN and (a := _angaben(fund, regeln)):
         eintrag["angaben"] = a
 
@@ -185,7 +187,7 @@ def hole_datei(eintrag: dict, h: str, service, ordner: Path | None, postfach=Non
     """#253: Weiche: ein hochgeladener Eintrag kommt aus `ordner` (die Prüfsumme muss stimmen, sonst None wie „nicht mehr
     im Postfach“), alles andere über `imap.hole_vorgemerkt` (#260: Firmenpostfach oder Gmail)."""
     if eintrag.get("teil_id") != HOCHGELADEN:
-        return imap.hole_vorgemerkt(service, postfach or imap.Bedarf(None), eintrag["mail_id"], h)
+        return imap.hole_vorgemerkt(service, postfach or imap.Bedarf(None), eintrag["mail_id"], h, eintrag["datum"])
     try:
         daten = (ordner / h).read_bytes() if ordner is not None else None
     except OSError:

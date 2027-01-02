@@ -2343,7 +2343,7 @@ def _hole(app: web.Application, eintrag: dict, h: str) -> gmail.Fund:
     service = _gmail_fuer(app, eintrag["mail_id"])
     try:
         with _firmenpostfach(app) as postfach:
-            fund = imap.hole_vorgemerkt(service, postfach, eintrag["mail_id"], h)
+            fund = imap.hole_vorgemerkt(service, postfach, eintrag["mail_id"], h, eintrag.get("datum"))
     except Exception as ex:  # Postfach antwortet mit einem Fehler (außer „nicht gefunden“) oder ist nicht erreichbar
         raise _Abbruch(503, "postfach") from ex
     if fund is None:
