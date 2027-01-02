@@ -302,6 +302,12 @@ Belegliste das Mail-Zeichen, als Herkunft steht „Firmenpostfach“. Nachsuche 
    ```
 2. In `config.toml` den Abschnitt `[imap]` aus `config.example.toml` übernehmen und anpassen (`host`, `benutzer`,
    `passwort_datei`, `ordner`). Das Passwort selbst gehört nie in `config.toml`.
+   In `ordner` steht zuerst der Posteingang, danach der Ordner, in den das Mailprogramm archivierte Mails legt (meist
+   `Archive`), sonst sieht BuHa eine vor dem nächsten Abruf archivierte Mail nie (#514). Der erste Ordner muss da sein;
+   fehlt ein weiterer, steht eine Warnung im Protokoll und der Rest wird gelesen. Papierkorb, Junk, Entwürfe und
+   Gesendet gehören nicht hinein. Kommt ein Ordner später dazu, gilt auch für ihn nur das übliche Fenster (letzter Lauf
+   minus drei Tage), sein alter Bestand wird nicht nachgelesen. Nur der allererste Lauf liest alle Ordner ganz.
+   BuHa liest `config.toml` beim Start: nach einer Änderung den Dienst neu starten.
 3. Probelauf, ändert nichts: `.venv/bin/belege imap --trocken`.
 4. Danach einmal echt: `.venv/bin/belege imap`; er muss mit 0 enden. Ab dann liest der tägliche Lauf das Postfach.
 
