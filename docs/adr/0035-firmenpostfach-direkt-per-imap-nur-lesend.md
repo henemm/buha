@@ -57,12 +57,14 @@ Anlass: Der Betreiber archiviert Mails mit Rechnungen gleich aus dem Posteingang
 behandelt, ob sie im Posteingang oder im Archivordner liegt.
 
 - `[imap] ordner` nennt zusätzlich den Archivordner (`["INBOX", "Archive"]`). Die Vorgabe im Code bleibt `["INBOX"]`,
-  weil der Name vom Mailprogramm abhängt. Der erste Ordner ist Pflicht; fehlt ein weiterer, warnt das Protokoll und der
-  Rest wird gelesen. Papierkorb, Junk, Entwürfe und Gesendet bleiben außen vor.
+  weil der Name vom Mailprogramm abhängt. Der erste Ordner ist Pflicht; fehlt ein weiterer, wird der
+  Rest gelesen und archiviert, der Lauf endet aber mit Exit 1, ohne Erfolgsstempel und ohne das Suchfenster
+  vorzurücken: sonst fehlten archivierte Mails still. Papierkorb, Junk, Entwürfe und Gesendet bleiben außen vor.
 - Es gilt das bestehende Zeitfenster; der alte Bestand des Archivordners wird nicht nachgelesen.
 - Beim Verschieben ändert sich die Kennung, nicht der Inhalt. Doppeltes verhindert wie bisher die Prüfsumme. Ist ein
   vorgemerkter Anhang unter seiner Kennung nicht mehr da, sucht `imap.hole` ihn in den eingestellten Ordnern unter den
-  Mails um den Eingangstag; der nächste Lauf übernimmt den neuen Ort in den offenen Eintrag.
+  Mails um den Eingangstag; der nächste Lauf übernimmt den neuen Ort in den offenen Eintrag (nur
+  Einträge aus dem Firmenpostfach; Hochgeladenes und Gmail behalten ihren Ort).
 - Gmail braucht nichts: Die Suche dort ist nicht auf den Posteingang beschränkt.
 
 Alternative: die `Message-ID` merken und danach suchen. Verworfen, weil schon vorgemerkte Anhänge keine haben, sie fehlen

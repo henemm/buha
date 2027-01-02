@@ -26,7 +26,7 @@ token = "token.json"               # entsteht beim ersten Anmelden
 # port = 993                         # IMAP über TLS, Zertifikat wird geprüft
 # benutzer = "belege@example.com"
 # passwort_datei = "imap-passwort"
-# Nur diese Ordner werden gelesen. Der erste muss da sein; fehlt ein weiterer, wird gewarnt und der Rest gelesen (#514).
+# Nur diese Ordner werden gelesen. Der erste muss da sein; fehlt ein weiterer, wird der Rest gelesen und ein Fehler gemeldet (#514).
 # Den Archivordner mit angeben, damit archivierte Mails nicht durchrutschen; nie Papierkorb, Junk, Entwürfe, Gesendet.
 # ordner = ["INBOX", "Archive"]
 # stichwoerter = ["Rechnung", "Invoice", "Beleg", "Quittung", "Receipt", "Gutschrift"]  # Mails ohne Anhang

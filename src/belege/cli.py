@@ -159,12 +159,16 @@ def cmd_imap(args, k: config.Konfiguration) -> int:
     if not args.trocken:
         vorlage.aktualisiere(zustand, b, archiv, k.regeln)
     _zeige_bericht(b, zustand, args.trocken, args.haeufig)
+    if b.fehlende_ordner:  # #514: Gelesenes gilt, aber kein Erfolg: das Suchfenster bleibt stehen, bis der Ordner da ist
+        print(f"Fehler: Ordner {', '.join(b.fehlende_ordner)} im Firmenpostfach nicht gefunden; die übrigen sind gelesen.",
+              file=sys.stderr)
+    rc = 1 if b.fehlende_ordner else 0
     if args.trocken:
-        return 0
-    if gmail.schliesst_an(zustand, seit, schluessel=imap.STEMPEL):
+        return rc
+    if rc == 0 and gmail.schliesst_an(zustand, seit, schluessel=imap.STEMPEL):
         zustand[imap.STEMPEL] = lauf_beginn
     kern.fuehre_zusammen(k.zustand_pfad, vorher, zustand, k.index_pfad)
-    return 0
+    return rc
 
 
 def cmd_nachsuchen(args, k: config.Konfiguration) -> int:

@@ -90,6 +90,7 @@ class Bericht:
     unklar: list = field(default_factory=list)  # (Fund, Grund): nicht archiviert, bitte ansehen
     ohne_anhang: list = field(default_factory=list)  # (Datum, Von, Betreff)
     kein_beleg: set = field(default_factory=set)  # Prüfsummen, nach den Regeln ausgelassen
+    fehlende_ordner: list = field(default_factory=list)  # #514: eingestellte Ordner, die das Firmenpostfach nicht hergab
     relevanz: dict = field(default_factory=dict)  # #163: Prüfsumme -> relevanz.Urteil zu einem unklaren Fund
 
 

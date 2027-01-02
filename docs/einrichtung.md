@@ -304,7 +304,8 @@ Belegliste das Mail-Zeichen, als Herkunft steht „Firmenpostfach“. Nachsuche 
    `passwort_datei`, `ordner`). Das Passwort selbst gehört nie in `config.toml`.
    In `ordner` steht zuerst der Posteingang, danach der Ordner, in den das Mailprogramm archivierte Mails legt (meist
    `Archive`), sonst sieht BuHa eine vor dem nächsten Abruf archivierte Mail nie (#514). Der erste Ordner muss da sein;
-   fehlt ein weiterer, steht eine Warnung im Protokoll und der Rest wird gelesen. Papierkorb, Junk, Entwürfe und
+   fehlt ein weiterer, wird der Rest gelesen, der Lauf gilt aber als gescheitert (Exit 1, kein Erfolgsstempel), und das
+   Suchfenster bleibt stehen, bis der Ordner wieder da ist. Papierkorb, Junk, Entwürfe und
    Gesendet gehören nicht hinein. Kommt ein Ordner später dazu, gilt auch für ihn nur das übliche Fenster (letzter Lauf
    minus drei Tage), sein alter Bestand wird nicht nachgelesen. Nur der allererste Lauf liest alle Ordner ganz.
    BuHa liest `config.toml` beim Start: nach einer Änderung den Dienst neu starten.

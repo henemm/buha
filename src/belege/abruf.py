@@ -75,11 +75,13 @@ def _firmenpostfach(k: config.Konfiguration, befehle: dict) -> str:
     if k.imap is None:
         return "nicht eingerichtet"
     seit = gmail.startdatum(kern.lade_zustand(k.zustand_pfad), schluessel=imap.STEMPEL)
-    conn = imap.verbinde(k.imap)
+    conn, fehlend = imap.verbinde(k.imap), []
     try:
-        kennungen = imap.kennungen(conn, k.imap.ordner, seit)
+        kennungen = imap.kennungen(conn, k.imap.ordner, seit, fehlend)
     finally:
         imap.schliesse(conn)
+    if fehlend:  # #514: auch ohne Neues lesen, was da ist; der Befehl meldet den fehlenden Ordner als Fehler
+        _fuehre_aus(befehle["imap"])
     return _bei_neuem(k, "imap", kennungen, befehle["imap"])
 
 

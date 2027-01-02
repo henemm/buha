@@ -159,9 +159,10 @@ def _lies(conn, kennung: str, uid: str) -> tuple[list[gmail.Fund], gmail.Fund] |
     return anhaenge, ganz
 
 
-def _je_mail(conn, ordner: list[str], seit: date | None, vor: date | None = None):
+def _je_mail(conn, ordner: list[str], seit: date | None, vor: date | None = None, fehlend: list[str] | None = None):
     """(Kennung, UID) je Mail ab `seit` (und vor `vor`), Ordner für Ordner; der Ordner der Mail ist dabei geöffnet. #514: Nur
-    der erste Ordner muss da sein; fehlt ein weiterer (Archivordner), warnt das Protokoll und der Rest wird gelesen."""
+    der erste Ordner muss da sein; fehlt ein weiterer (Archivordner), warnt das Protokoll, er kommt in `fehlend` und der
+    Rest wird gelesen."""
     for i, name in enumerate(ordner):
         uidvalidity = _oeffne(conn, name)
         if uidvalidity is None:
@@ -169,20 +170,22 @@ def _je_mail(conn, ordner: list[str], seit: date | None, vor: date | None = None
             if i == 0:
                 raise Fehler(fehlt)
             log.warning("%s, übrige Ordner gelesen", fehlt)
+            if fehlend is not None:
+                fehlend.append(name)
             continue
         for uid in _uids(conn, seit, vor):
             yield f"{PRAEFIX}{name}:{uidvalidity}:{uid}", uid
 
 
-def kennungen(conn, ordner: list[str], seit: date | None) -> list[str]:
+def kennungen(conn, ordner: list[str], seit: date | None, fehlend: list[str] | None = None) -> list[str]:
     """#504: die Kennungen aller Mails im Suchfenster, ohne sie zu laden."""
-    return [kennung for kennung, _ in _je_mail(conn, ordner, seit)]
+    return [kennung for kennung, _ in _je_mail(conn, ordner, seit, fehlend=fehlend)]
 
 
-def _mails(conn, ordner: list[str], seit: date | None):
+def _mails(conn, ordner: list[str], seit: date | None, fehlend: list[str]):
     """Jede Mail einmal, auch wenn sie während des Lesens in einen späteren Ordner verschoben wird (#514)."""
     gesehen = set()
-    for kennung, uid in _je_mail(conn, ordner, seit):
+    for kennung, uid in _je_mail(conn, ordner, seit, fehlend=fehlend):
         gelesen = _lies(conn, kennung, uid)
         if gelesen is not None and (h := sha256(gelesen[1].daten)) not in gesehen:
             gesehen.add(h)
@@ -198,7 +201,7 @@ def importiere(conn, archiv: Archiv, *, ordner: list[str], seit: date | None, en
     (etwa `linkabruf.lade`) kommt die Rechnung hinter einem Link mit der Mail ins Archiv, wie im Gmail-Weg (#235)."""
     bericht, kandidaten, ohne = gmail.Bericht(), [], []
     stichwort = re.compile(r"\b(?:" + "|".join(map(re.escape, stichwoerter)) + r")\b", re.I) if stichwoerter else None
-    for anhaenge, ganz in _mails(conn, ordner, seit):
+    for anhaenge, ganz in _mails(conn, ordner, seit, bericht.fehlende_ordner):
         bericht.mails += 1
         if anhaenge:
             kandidaten += gmail.vorpruefe(anhaenge, ganz.empfangen, ganz.info, endungen, min_bildgroesse_kb, bericht)

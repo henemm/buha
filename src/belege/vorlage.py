@@ -43,7 +43,8 @@ def _merke(zustand: dict, fund: Fund, grund: str, regeln=None) -> None:
     })
     if eintrag["stand"] == OFFEN:  # #235: offene Einträge tragen den aktuellen Grund, Entscheidungen bleiben
         eintrag["grund"] = grund
-        if fund.quelle == "imap" and fund.empfangen[:10] == eintrag["datum"]:  # #514: verschobene Mail, neuer Ort
+        # #514: verschobene Mail, neuer Ort; Hochgeladenes und Gmail behalten ihren
+        if all(m.startswith(imap.PRAEFIX) for m in (fund.mail_id, eintrag["mail_id"])) and fund.empfangen[:10] == eintrag["datum"]:
             eintrag.update(mail_id=fund.mail_id, teil_id=fund.teil_id)
     if regeln is not None and "angaben" not in eintrag and eintrag["stand"] == OFFEN and (a := _angaben(fund, regeln)):
         eintrag["angaben"] = a

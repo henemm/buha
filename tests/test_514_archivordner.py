@@ -91,6 +91,19 @@ def test_verschobener_offener_anhang_einmal_offen_und_einmal_beurteilt(takt):
     assert len(firma_.claude.aufrufe) == 1
 
 
+@pytest.mark.parametrize("ort", [{"mail_id": "hochgeladen:abc", "teil_id": "hochgeladen"}, {"mail_id": "gmail-1", "teil_id": "2"}])
+def test_eintrag_anderer_herkunft_behaelt_seinen_ort(archiv, ort):
+    """Dieselbe Datei hochgeladen oder über Gmail vorgemerkt und am selben Tag im Firmenpostfach."""
+    archiv.server.lege_ab("INBOX", foto_mail())
+    assert archiv.belege("imap")[0] == 0
+    zustand = archiv.zustand()
+    zustand["anhaenge"][sha(GRUSS_JPG)].update(ort)
+    archiv.setze_zustand({**zustand, "imap_letzter_lauf": ALT})
+    assert archiv.belege("imap")[0] == 0
+    eintrag = archiv.zustand()["anhaenge"][sha(GRUSS_JPG)]
+    assert {s: eintrag[s] for s in ort} == ort
+
+
 def test_weggelassenes_bleibt_nach_dem_verschieben_weg(takt):
     firma_, s = takt.firma, takt.firma.server
     uid = s.lege_ab("INBOX", foto_mail())
@@ -173,9 +186,17 @@ def test_messen_findet_verschobene_belege(archiv):
 def test_fehlender_archivordner_haelt_den_posteingang_nicht_auf(takt, caplog):
     del takt.firma.server.ordner["Archive"]
     takt.firma.server.lege_ab("INBOX", rechnung_mail())
-    _, aus, err = takt()
+    for _ in range(2):  # auch wenn beim zweiten Mal nichts Neues da ist: gelesen wird, aber es gilt nicht als Erfolg
+        rc, aus, err = takt()
+        assert rc == 1 and "Firmenpostfach: gescheitert" in aus
+        assert "Ordner Archive im Firmenpostfach nicht gefunden; die übrigen sind gelesen" in err
+        assert len(takt.firma.index()) == 1
+        assert takt.firma.zustand()["imap_letzter_lauf"] == ALT  # das Suchfenster wartet auf den Ordner
+    takt.firma.server.ordner["Archive"] = [UV_ARCHIV, {}]
+    takt.firma.server.lege_ab("Archive", rechnung_mail("Neu", RECHNUNG2_PDF))
+    rc, aus, err = takt()
     assert "Firmenpostfach: verarbeitet" in aus, err
-    assert len(takt.firma.index()) == 1
+    assert len(takt.firma.index()) == 2 and takt.firma.zustand()["imap_letzter_lauf"] > ALT
     assert "Ordner Archive im Firmenpostfach nicht gefunden" in caplog.text and PASSWORT not in caplog.text
 
 
