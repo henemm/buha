@@ -50,3 +50,23 @@ keinen Erfolgsstempel und Exit 1. Begründung: Zuordnung, Kontierung und Relevan
 ein Ausfall des eigenen Mailservers soll nicht einen ganzen Tag Gmail- und Bankarbeit kosten, der Alarm über den
 fehlenden Stempel bleibt. Ein Fehler von `belege gmail` hält den Lauf weiter sofort an (ADR-0026). Verworfen: alles
 bleibt bei `set -e` (einfacher, aber ein Mailserver-Ausfall hielte dann auch Bank und Zuordnung an).
+
+## Nachtrag #514: Archivierte und verschobene Mails
+
+Anlass: Der Betreiber archiviert Mails mit Rechnungen gleich aus dem Posteingang (02.01.2027). Eine Mail wird gleich
+behandelt, ob sie im Posteingang oder im Archivordner liegt.
+
+- `[imap] ordner` nennt zusätzlich den Archivordner (`["INBOX", "Archive"]`). Die Vorgabe im Code bleibt `["INBOX"]`,
+  weil der Name vom Mailprogramm abhängt. Der erste Ordner ist Pflicht; fehlt ein weiterer, wird der
+  Rest gelesen und archiviert, der Lauf endet aber mit Exit 1, ohne Erfolgsstempel und ohne das Suchfenster
+  vorzurücken: sonst fehlten archivierte Mails still. Papierkorb, Junk, Entwürfe und Gesendet bleiben außen vor.
+- Es gilt das bestehende Zeitfenster; der alte Bestand des Archivordners wird nicht nachgelesen.
+- Beim Verschieben ändert sich die Kennung, nicht der Inhalt. Doppeltes verhindert wie bisher die Prüfsumme. Ist ein
+  vorgemerkter Anhang unter seiner Kennung nicht mehr da, sucht `imap.hole` ihn in den eingestellten Ordnern unter den
+  Mails um den Eingangstag; der nächste Lauf übernimmt den neuen Ort in den offenen Eintrag (nur
+  Einträge aus dem Firmenpostfach; Hochgeladenes und Gmail behalten ihren Ort).
+- Gmail braucht nichts: Die Suche dort ist nicht auf den Posteingang beschränkt.
+
+Alternative: die `Message-ID` merken und danach suchen. Verworfen, weil schon vorgemerkte Anhänge keine haben, sie fehlen
+oder doppelt sein kann und die Prüfsumme am Ende ohnehin entscheidet. Kippen würde das, wenn der Mailserver das
+Eingangsdatum beim Verschieben nicht erhält oder an einem Tag so viele Mails kommen, dass die Suche spürbar dauert.

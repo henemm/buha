@@ -827,6 +827,10 @@ Entscheidungen des Betreibers stehen in [adr/](adr/README.md); hier die technisc
   nur EXAMINE und BODY.PEEK[], nichts wird markiert, verschoben oder gelöscht; je Mail dieselben Regeln wie bei Gmail,
   Belege tragen `quelle = "imap"`. Ohne Abschnitt `[imap]` ist der Schritt aus. Unklare Anhänge landen wie bei Gmail
   unter „Aufgaben“ (ansehen, archivieren, weglassen; `belege entscheiden` ebenso), #260.
+  Gelesen werden die Ordner aus `[imap] ordner` der Reihe nach, üblich Posteingang und Archivordner (#514). Eine
+  verschobene Mail bekommt eine neue Kennung, ihre Prüfsumme bleibt: daran hängen Archiv, Merkliste, Weglass-Liste und
+  Urteil, also entsteht nichts doppelt. `imap.hole` findet sie über Eingangstag und Prüfsumme wieder, der nächste Lauf
+  trägt den neuen Ort in den offenen Eintrag ein.
 - **Format wird bei der Aufnahme erkannt** (ZUGFeRD/Factur-X, XRechnung CII/UBL, Profil). Die
   Kopfdaten der Rechnung werden erst in Phase 2 ausgelesen und *nicht* in die unveränderbaren
   Metadaten geschrieben, damit ein späterer Fehler im Auslesen nicht festgeschrieben ist.

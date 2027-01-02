@@ -328,6 +328,8 @@ class _KeinGmail:
 
 
 def _imap_merkliste():
+    from types import SimpleNamespace
+
     from test_imap import BENUTZER, PASSWORT, RECHNUNG_PDF, UV, Firmenpostfach, rechnung_mail
 
     server = Firmenpostfach()
@@ -341,6 +343,7 @@ def _imap_merkliste():
         conn = server.fabrik()
         conn.login(BENUTZER, PASSWORT)
         return conn
+    postfach.konfig = SimpleNamespace(ordner=["INBOX"])  # wie imap.Bedarf (#514)
     return server, zustand, h, postfach
 
 
