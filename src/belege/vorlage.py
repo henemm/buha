@@ -188,7 +188,7 @@ def hole_datei(eintrag: dict, h: str, service, ordner: Path | None, postfach=Non
     """#253: Weiche: ein hochgeladener Eintrag kommt aus `ordner` (die Prüfsumme muss stimmen, sonst None wie „nicht mehr
     im Postfach“), alles andere über `imap.hole_vorgemerkt` (#260: Firmenpostfach oder Gmail)."""
     if eintrag.get("teil_id") != HOCHGELADEN:
-        return imap.hole_vorgemerkt(service, postfach or imap.Bedarf(None), eintrag["mail_id"], h, eintrag["datum"])
+        return imap.hole_vorgemerkt(service, postfach or imap.Bedarf(None), eintrag["mail_id"], h, eintrag.get("datum"))
     try:
         daten = (ordner / h).read_bytes() if ordner is not None else None
     except OSError:
